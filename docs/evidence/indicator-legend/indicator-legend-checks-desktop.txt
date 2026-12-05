@@ -5,25 +5,26 @@ ok   every button has an aria-label naming the action and the indicator - Volume
 ok   every button has a title
 pointer-events: {"legend":"none","rows":"none","paneLegends":"none","row":"auto","head":"none"}
 ok   containers click through, rows take events - {"legend":"none","rows":"none","paneLegends":"none","row":"auto","head":"none"}
-ok   rows stay inside the chart - {"x":52,"y":100,"width":183.46875,"height":18} in {"x":40,"y":41,"width":1096,"height":511}
+ok   rows stay inside the chart - {"x":52,"y":100,"width":183.46875,"height":18} in {"x":40,"y":41,"width":1096,"height":787}
 actions opacity 0 -> 1
 ok   buttons appear on hover
 ok   menu items - Settings...|Hide|Remove
 ok   an outside click closes it too
-ok   the SMA is drawn - 2506
-SMA pixels 2506 -> 0; hidden row "SMA 20  -"
+ok   the SMA is drawn - 1551
+SMA pixels 1551 -> 0; hidden row "SMA 20  -"
 ok   the SMA series is gone - 0
 ok   its row is dimmed with na values - SMA 20  -
 ok   the row keeps its place (2 rows)
-ok   Show draws the SMA again - 2506
+ok   Show draws the SMA again - 1551
 ok   titled SMA
 ok   a double click on the name opens it too
-bar under the centre: 27 Jul 2025, 00:00 -> 11 Jun 2024, 00:00
-ok   the visible range moved - 27 Jul 2025, 00:00 -> 11 Jun 2024, 00:00
+bar under the centre: 23 Nov 2026, 00:00 -> 09 Nov 2026, 00:00
+ok   the visible range moved - 23 Nov 2026, 00:00 -> 09 Nov 2026, 00:00
 ok   the RSI has its pane legend - RSI 14 44.00
 ok   and no price-pane row
+ok   the pane buttons stay shown along the mouse path to them - 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
 ok   the pane is gone
-ok   a dimmed RSI row is listed last - Volume 18.35K | SMA 20 81.89 | RSI 14 -
+ok   a dimmed RSI row is listed last - Volume 63.09K | SMA 20 64.66 | RSI 14 -
 ok   Show brings the pane back
 ok   the Pine row shows its title and inputs - Volume 36.94K | SMA 20 59.98 | EMA cross 9 21 Fast 57.36 Slow 59.22
 ok   the editor opened

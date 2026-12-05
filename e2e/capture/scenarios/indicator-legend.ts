@@ -22,7 +22,7 @@ async function pixels(page: Page, hex: string): Promise<number> {
 export const indicatorLegend: Scenario = {
   name: 'indicator-legend',
   description:
-    'Indicator legend rows on the chart: the default chart lists Volume and SMA 20 under the OHLC legend, a hovered row shows its eye, gear, Pine source and trash buttons and a "..." menu (closed by Escape), the eye hides the SMA (dimmed row, series gone) and shows it again, the gear opens the settings dialog, a hidden RSI keeps a dimmed row on the price pane, the {} button of a Pine row opens the editor, trash drops the row, and a drag started just below the rows still pans; desktop and narrow',
+    'Indicator legend rows on the chart: the default chart lists Volume and SMA 20 under the OHLC legend, a hovered row shows its eye, gear, Pine source and trash buttons and a "..." menu (closed by Escape), the eye hides the SMA (dimmed row, series gone) and shows it again, the gear opens the settings dialog, a hidden RSI keeps a dimmed row on the price pane (its pane legend keeps its buttons shown while the mouse moves stepwise from the name to them), the {} button of a Pine row opens the editor, trash drops the row, and a drag started just below the rows still pans; desktop and narrow',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -176,6 +176,20 @@ export const indicatorLegend: Scenario = {
       check('the RSI has its pane legend', /^RSI 14\s*[\d-]/.test(sub), sub);
       check('and no price-pane row', (await rows.count()) === 2);
       await page.locator('.pane-legend .pane-legend-title').hover();
+      const hideBox = (await btn('RSI 14 - Hide').boundingBox())!;
+      const titleBox = (await page.locator('.pane-legend .pane-legend-title').boundingBox())!;
+      const opacities: string[] = [];
+      const steps = 24;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        await page.mouse.move(
+          titleBox.x + titleBox.width / 2 + (hideBox.x + hideBox.width / 2 - titleBox.x - titleBox.width / 2) * t,
+          titleBox.y + titleBox.height / 2 + (hideBox.y + hideBox.height / 2 - titleBox.y - titleBox.height / 2) * t,
+        );
+        opacities.push(await page.locator('.pane-legend .legend-actions').evaluate((el) => getComputedStyle(el).opacity));
+        if (i === Math.round(steps * 0.8)) await ctx.screenshot('pane-hover');
+      }
+      check('the pane buttons stay shown along the mouse path to them', opacities.every((o) => o === '1'), opacities.join(','));
       await btn('RSI 14 - Hide').click();
       await settleRows(3);
       check('the pane is gone', (await page.locator('.pane-legend').count()) === 0);

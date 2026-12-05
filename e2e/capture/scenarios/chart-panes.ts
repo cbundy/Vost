@@ -7,7 +7,7 @@ import { setPineSource } from '../pine-editor.ts';
 const fixture = readFileSync(new URL('../../../client/src/lib/pine/fixtures/pane-legend.pine', import.meta.url), 'utf8');
 
 interface PaneProbe {
-  legends: Array<{ id: string; text: string; left: number; top: number; right: number; bottom: number; pointerEvents: string }>;
+  legends: Array<{ id: string; text: string; left: number; top: number; right: number; bottom: number; pointerEvents: string; lastBtnRight: number; besideTag: string }>;
   /** The pane boxes, top to bottom (the price pane first). */
   panes: Array<{ top: number; bottom: number; left: number; right: number }>;
 }
@@ -22,6 +22,11 @@ async function probe(page: Page): Promise<PaneProbe> {
         text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
         left: r.left, top: r.top, right: r.right, bottom: r.bottom,
         pointerEvents: getComputedStyle(el).pointerEvents,
+        lastBtnRight: Math.max(0, ...[...el.querySelectorAll<HTMLElement>('.legend-btn')].map((b) => b.getBoundingClientRect().right)),
+        besideTag: (() => {
+          const at = document.elementFromPoint(r.right + 40, (r.top + r.bottom) / 2);
+          return at ? at.tagName : '';
+        })(),
       };
     });
     const rows = [...document.querySelectorAll<HTMLElement>('.chart-container table tr')]
@@ -85,10 +90,12 @@ export const chartPanes: Scenario = {
         if (!box) throw new Error(`${label}: no pane box for legend ${i}`);
         const inside = l.top >= box.top - 1 && l.bottom <= box.bottom + 1 && l.left >= box.left - 1;
         const clearOfScale = l.right <= box.right - 40;
-        log.push(`${label}: legend ${i} "${l.text}" top=${Math.round(l.top - box.top)} fromRight=${Math.round(box.right - l.right)} inside=${inside} clearOfScale=${clearOfScale} pointer-events=${l.pointerEvents}`);
+        log.push(`${label}: legend ${i} "${l.text}" top=${Math.round(l.top - box.top)} fromRight=${Math.round(box.right - l.right)} inside=${inside} clearOfScale=${clearOfScale} pointer-events=${l.pointerEvents} height=${Math.round(l.bottom - l.top)} lastBtnGap=${Math.round(l.right - l.lastBtnRight)} beside=${l.besideTag}`);
         if (!inside) throw new Error(`${label}: legend ${i} lies outside its pane`);
         if (!clearOfScale) throw new Error(`${label}: legend ${i} covers the price scale`);
-        if (l.pointerEvents !== 'none') throw new Error(`${label}: legend ${i} catches pointer events`);
+        if (l.pointerEvents !== 'auto') throw new Error(`${label}: legend ${i} does not take pointer events`);
+        if (l.lastBtnRight > 0 && l.bottom - l.top < 24 && l.right - l.lastBtnRight > 4) throw new Error(`${label}: legend ${i} is not shrink-wrapped (${Math.round(l.right - l.lastBtnRight)}px past its last button)`);
+        if (l.besideTag !== 'CANVAS') throw new Error(`${label}: legend ${i} has ${l.besideTag} to its right, not the chart canvas`);
       });
       const heights = subs.map((b) => Math.round(b.bottom - b.top));
       log.push(`${label}: pane heights price=${Math.round(p.panes[0].bottom - p.panes[0].top)} subs=${heights.join(',')}`);

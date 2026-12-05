@@ -830,8 +830,8 @@ button.icon {
 }
 
 /*
- * Indicator legend rows. The legend layers stay click-through; only the row elements take pointer events, so a pan or
- * a drawing that starts anywhere else works as it always did. The buttons show while a row is hovered or focused (and
+ * Indicator legend rows. The legend layers stay click-through; only the row elements and the shrink-wrapped pane legend
+ * box take pointer events, so a pan or a drawing that starts anywhere else works as it always did. The buttons show while a row is hovered or focused (and
  * always on touch, where there is no hover).
  */
 .legend-rows {
@@ -895,7 +895,7 @@ button.icon {
 
 .legend-row:hover .legend-actions,
 .legend-row:focus-within .legend-actions,
-.pane-legend:has(:is(.pane-legend-title, .pane-legend-params, .pane-legend-entry):hover) .legend-actions,
+.pane-legend:hover .legend-actions,
 .pane-legend:focus-within .legend-actions,
 .legend-actions:hover,
 .legend-actions.open {
@@ -959,7 +959,9 @@ button.icon {
   outline: none;
 }
 
-/* Legend at the top-left of each indicator sub pane; the hook sets top, left and right from the pane's box. */
+/* Legend at the top-left of each indicator sub pane; the hook sets top, left and right from the pane's box.
+   The box shrinks to its content and takes events whole, like a price-pane row, so its buttons stay shown while the
+   mouse crosses the gaps; right still bounds the wrapping. */
 .pane-legends {
   position: absolute;
   inset: 0;
@@ -974,7 +976,8 @@ button.icon {
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 10px;
-  pointer-events: none;
+  width: fit-content;
+  pointer-events: auto;
   font-size: 11px;
 }
 
@@ -985,12 +988,6 @@ button.icon {
 
 .pane-legend .legend-actions-host {
   display: inline-flex;
-}
-
-.pane-legend .pane-legend-title,
-.pane-legend .pane-legend-params,
-.pane-legend .pane-legend-entry {
-  pointer-events: auto;
 }
 
 .pane-legend .pane-legend-title {

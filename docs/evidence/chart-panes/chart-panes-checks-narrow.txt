@@ -1,20 +1,20 @@
-last bar: legend 0 "RSI 14 44.00" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-last bar: legend 1 "MACD 12 26 9 Histogram -0.1547 MACD -1.96 Signal -1.81" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-last bar: legend 2 "Momentum pair 10 Fast -0.3448 Slow -0.1783" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-last bar: pane heights price=328 subs=98,98,99,28
-price pane share of the chart: 0.50 (RSI pane 98px)
-crosshair: legend 0 "RSI 14 52.49"
-crosshair: legend 1 "MACD 12 26 9 Histogram -0.7456 MACD 0.9976 Signal 1.74"
-crosshair: legend 2 "Momentum pair 10 Fast -0.6803 Slow 0.2799"
-after drag: legend 0 "RSI 14 44.00" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-after drag: legend 1 "MACD 12 26 9 Histogram -0.1547 MACD -1.96 Signal -1.81" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-after drag: legend 2 "Momentum pair 10 Fast -0.3448 Slow -0.1783" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-after drag: pane heights price=328 subs=98,38,159,28
+last bar: legend 0 "RSI 14 44.00" top=4 fromRight=156 inside=true clearOfScale=true pointer-events=auto height=16 lastBtnGap=0 beside=CANVAS
+last bar: legend 1 "MACD 12 26 9 Histogram -0.1547 MACD -1.96 Signal -1.81" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=auto height=30 lastBtnGap=19 beside=CANVAS
+last bar: legend 2 "Momentum pair 10 Fast -0.3448 Slow -0.1783" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=auto height=30 lastBtnGap=75 beside=CANVAS
+last bar: pane heights price=368 subs=110,110,111,28
+price pane share of the chart: 0.50 (RSI pane 110px)
+crosshair: legend 0 "RSI 14 50.61"
+crosshair: legend 1 "MACD 12 26 9 Histogram -0.0472 MACD -0.6963 Signal -0.6491"
+crosshair: legend 2 "Momentum pair 10 Fast 0.000229700 Slow -0.0203"
+after drag: legend 0 "RSI 14 44.00" top=4 fromRight=156 inside=true clearOfScale=true pointer-events=auto height=16 lastBtnGap=0 beside=CANVAS
+after drag: legend 1 "MACD 12 26 9 Histogram -0.1547 MACD -1.96 Signal -1.81" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=auto height=30 lastBtnGap=19 beside=CANVAS
+after drag: legend 2 "Momentum pair 10 Fast -0.3448 Slow -0.1783" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=auto height=30 lastBtnGap=75 beside=CANVAS
+after drag: pane heights price=368 subs=110,50,171,28
 Pine pane grew by 60px
-after SMA: legend 0 "RSI 14 44.00" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-after SMA: legend 1 "MACD 12 26 9 Histogram -0.1547 MACD -1.96 Signal -1.81" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-after SMA: legend 2 "Momentum pair 10 Fast -0.3448 Slow -0.1783" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=none
-after SMA: pane heights price=328 subs=98,38,159,28
-pane 1 height 98 -> 98 (changed 0px)
-pane 2 height 38 -> 38 (changed 0px)
-pane 3 height 159 -> 159 (changed 0px)
+after SMA: legend 0 "RSI 14 44.00" top=4 fromRight=156 inside=true clearOfScale=true pointer-events=auto height=16 lastBtnGap=0 beside=CANVAS
+after SMA: legend 1 "MACD 12 26 9 Histogram -0.1547 MACD -1.96 Signal -1.81" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=auto height=30 lastBtnGap=19 beside=CANVAS
+after SMA: legend 2 "Momentum pair 10 Fast -0.3448 Slow -0.1783" top=4 fromRight=70 inside=true clearOfScale=true pointer-events=auto height=30 lastBtnGap=75 beside=CANVAS
+after SMA: pane heights price=368 subs=110,50,171,28
+pane 1 height 110 -> 110 (changed 0px)
+pane 2 height 50 -> 50 (changed 0px)
+pane 3 height 171 -> 171 (changed 0px)
