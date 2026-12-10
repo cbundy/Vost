@@ -7,6 +7,7 @@
  */
 import { DEFAULT_BAR_POS, sanitizeBarPos, sanitizeCursorKind, sanitizeFavorites, sanitizeLastTool, type BarPos, type CursorKind } from '../lib/drawingRail';
 import { create } from 'zustand';
+import { DEFAULT_THEME_ID, isThemeId, setTheme as setActiveTheme } from '../lib/theme';
 import type { Dataset } from '../types';
 import { uid } from '../types';
 import { appendMessage, markAllRead, type InboxMessage, type MessageSeverity } from '../lib/messages';
@@ -102,6 +103,7 @@ interface Prefs {
   buildTimeframes?: boolean;
   historyLoading?: HistoryLoading;
   barCountdown?: boolean;
+  theme?: string;
   highLowLabels?: boolean;
   pineHigherBars?: 'forming' | 'finished';
   jobPlace?: JobSetting;
@@ -114,6 +116,14 @@ const SIDE_PANEL_SECTIONS: readonly SidePanelSection[] = ['watchlist', 'data', '
 
 
 const PREFS_KEY = 'prefs.v1';
+
+/** A stored theme id as a known one; anything else is the default theme. */
+const sanitizeTheme = (v: unknown): string => (isThemeId(v) ? v : DEFAULT_THEME_ID);
+
+/** Applies the saved theme (registry and `data-theme`); the page calls it once storage is ready, before it mounts. */
+export function applyStoredTheme(): void {
+  setActiveTheme(sanitizeTheme(loadJson<Prefs>(PREFS_KEY, defaultPrefs).theme));
+}
 const DATASETS_KEY = 'datasets.v1';
 const MAX_PERSISTED_DATASETS_BYTES = 4_500_000;
 
@@ -226,6 +236,8 @@ export interface AppState {
   historyLoading: HistoryLoading;
   /** Show the time left in the last bar under the last price. */
   barCountdown: boolean;
+  /** The colour theme's id (a registered theme; `classic` when unknown). */
+  theme: string;
   /** Show High and Low labels on the price scale for the bars on screen. */
   highLowLabels: boolean;
   /** Pine: whether the live bar sees the forming higher-timeframe bar or only finished ones. */
@@ -308,6 +320,8 @@ export interface AppState {
   setBuildTimeframes(v: boolean): void;
   setHistoryLoading(v: HistoryLoading): void;
   setBarCountdown(v: boolean): void;
+  /** Switches the colour theme now (charts, drawings and the editor repaint) and saves the choice. */
+  setTheme(id: string): void;
   setHighLowLabels(v: boolean): void;
   setPineHigherBars(v: 'forming' | 'finished'): void;
   setJobPlace(v: JobSetting): void;
@@ -396,6 +410,7 @@ export const useStore = create<AppState>()((set, get) => {
       buildTimeframes: s.buildTimeframes,
       historyLoading: s.historyLoading,
       barCountdown: s.barCountdown,
+      theme: s.theme,
       highLowLabels: s.highLowLabels,
       pineHigherBars: s.pineHigherBars,
       jobPlace: s.jobPlace,
@@ -598,6 +613,7 @@ export const useStore = create<AppState>()((set, get) => {
     buildTimeframes: false,
     historyLoading: 'scroll',
     barCountdown: true,
+    theme: DEFAULT_THEME_ID,
     highLowLabels: true,
     pineHigherBars: 'forming',
     jobPlace: 'browser',
@@ -708,6 +724,7 @@ export const useStore = create<AppState>()((set, get) => {
         buildTimeframes: prefs.buildTimeframes === true,
         historyLoading: prefs.historyLoading === 'all' ? 'all' : 'scroll',
         barCountdown: prefs.barCountdown !== false,
+        theme: sanitizeTheme(prefs.theme),
         highLowLabels: prefs.highLowLabels !== false,
         pineHigherBars: prefs.pineHigherBars === 'finished' ? 'finished' : 'forming',
         jobPlace: sanitizeJobSetting(prefs.jobPlace),
@@ -864,6 +881,13 @@ export const useStore = create<AppState>()((set, get) => {
 
     setBarCountdown(v) {
       set({ barCountdown: v !== false });
+      persistPrefs();
+    },
+
+    setTheme(id) {
+      const next = sanitizeTheme(id);
+      setActiveTheme(next);
+      set({ theme: next });
       persistPrefs();
     },
 

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { candlesFromCsvText } from '../csv';
 import { buildPineChart, cssColor, fadedColor, separatePosition } from './chartSeries';
-import { DOWN_COLOR, UP_COLOR } from '../theme';
+import { downColor, upColor } from '../theme';
 import { runPine } from './runtime';
 import type { PineResult } from './types';
 
@@ -215,8 +215,8 @@ describe('buildPineChart candles, bars, bar colors and arrows', () => {
     const m = buildPineChart(r, candles, '#123456');
     const flat = candles.filter((c, i) => i > 0 && c.close === candles[i - 1].close).length;
     expect(m.markers.length).toBe(candles.length - 1 - flat);
-    expect(m.markers.find((k) => k.shape === 'arrowUp')!.color).toBe(UP_COLOR);
-    expect(m.markers.find((k) => k.shape === 'arrowDown')!.color).toBe(DOWN_COLOR);
+    expect(m.markers.find((k) => k.shape === 'arrowUp')!.color).toBe(upColor());
+    expect(m.markers.find((k) => k.shape === 'arrowDown')!.color).toBe(downColor());
   });
 
   it('cssColor turns #RRGGBBAA into rgba in barColors', () => {

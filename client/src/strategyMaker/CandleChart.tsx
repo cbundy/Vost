@@ -12,7 +12,7 @@ import {
 } from 'lightweight-charts';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Candle } from '../../../shared/market.ts';
-import { DOWN_COLOR, UP_COLOR, chartTheme, theme } from '../lib/theme';
+import { chartTheme, downColor, theme, upColor, useActiveTheme } from '../lib/theme';
 import { strokeTrade, type HighlightTrade, type Tool } from './brush';
 import { openingRange } from './data';
 import { FoundMarks } from './foundMarks';
@@ -42,6 +42,8 @@ const NO_FOUND: readonly FoundTrade[] = [];
 export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrades = NO_FOUND }: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const themeId = useActiveTheme();
   const bands = useRef(new TradeBands());
   const foundMarks = useRef(new FoundMarks());
   const latestFound = useRef(foundTrades);
@@ -58,21 +60,12 @@ export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrade
     if (!el) return;
     const chart = createChart(el, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: chartTheme.text, fontSize: 11 },
-      grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
-      rightPriceScale: { borderColor: chartTheme.scaleBorder },
-      timeScale: { borderColor: chartTheme.scaleBorder, timeVisible: true, secondsVisible: false },
-      crosshair: { vertLine: { color: chartTheme.crosshair }, horzLine: { color: chartTheme.crosshair } },
+      ...chartOptions(),
       handleScroll: !latest.current.tool,
       handleScale: !latest.current.tool,
     });
     const series: ISeriesApi<'Candlestick'> = chart.addSeries(CandlestickSeries, {
-      upColor: UP_COLOR,
-      downColor: DOWN_COLOR,
-      borderUpColor: UP_COLOR,
-      borderDownColor: DOWN_COLOR,
-      wickUpColor: UP_COLOR,
-      wickDownColor: DOWN_COLOR,
+      ...candleColors(),
     });
     series.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close })));
     const opening = openingRange(candles.length);
@@ -86,6 +79,7 @@ export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrade
     const mk = createSeriesMarkers(series, markersFor(latest.current.trades));
     markers.current = mk;
     chartRef.current = chart;
+    seriesRef.current = series;
 
     // Painting: pointer events on the chart box, only while a tool is active (the chart does not pan then).
     const indexAt = (e: PointerEvent): number => {
@@ -148,6 +142,7 @@ export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrade
       el.removeEventListener('pointercancel', cancel);
       markers.current = null;
       chartRef.current = null;
+      seriesRef.current = null;
       chart.remove();
     };
   }, [candles]);
@@ -161,6 +156,15 @@ export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrade
   useEffect(() => {
     foundMarks.current.setTrades(foundTrades);
   }, [foundTrades]);
+
+  // A theme change repaints the chart, the candles, the markers and the primitives in place.
+  useEffect(() => {
+    chartRef.current?.applyOptions(chartOptions());
+    seriesRef.current?.applyOptions(candleColors());
+    markers.current?.setMarkers(markersFor(latest.current.trades));
+    bands.current.repaint();
+    foundMarks.current.repaint();
+  }, [themeId]);
 
   // A tool turns the chart's own pan and zoom off, and back on when it is left.
   useEffect(() => {
@@ -179,6 +183,28 @@ export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrade
   }, [focus]);
 
   return <div ref={ref} className={`sm-chart${tool ? ' sm-chart-tool' : ''}`} role="img" aria-label="Candle chart" />;
+}
+
+/** The theme-dependent chart options, applied at creation and again on a theme change. */
+function chartOptions() {
+  return {
+    layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: chartTheme.text, fontSize: 11 },
+    grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
+    rightPriceScale: { borderColor: chartTheme.scaleBorder },
+    timeScale: { borderColor: chartTheme.scaleBorder, timeVisible: true, secondsVisible: false },
+    crosshair: { vertLine: { color: chartTheme.crosshair }, horzLine: { color: chartTheme.crosshair } },
+  } as const;
+}
+
+function candleColors() {
+  return {
+    upColor: upColor(),
+    downColor: downColor(),
+    borderUpColor: upColor(),
+    borderDownColor: downColor(),
+    wickUpColor: upColor(),
+    wickDownColor: downColor(),
+  };
 }
 
 function markersFor(trades: readonly HighlightTrade[]): SeriesMarker<Time>[] {

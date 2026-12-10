@@ -1,4 +1,4 @@
-import { editorTheme } from '../lib/theme';
+import { editorTheme, useActiveTheme } from '../lib/theme';
 import { useEffect, useRef } from 'react';
 import { ChangeSet, Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view';
@@ -22,19 +22,22 @@ const highlight = HighlightStyle.define([
   { tag: t.operator, color: '#89ddff' },
 ]);
 
-const theme = EditorView.theme(
+/** The editor's CodeMirror theme in the active theme's colours (rebuilt through a Compartment on a theme change). */
+export function editorThemeExtension(): Extension {
+  const e = editorTheme();
+  return EditorView.theme(
   {
-    '&': { backgroundColor: editorTheme.background, border: '1px solid var(--border-2)', borderRadius: 'var(--radius-sm)', fontSize: '12.5px' },
+    '&': { backgroundColor: e.background, border: '1px solid var(--border-2)', borderRadius: 'var(--radius-sm)', fontSize: '12.5px' },
     '&.cm-focused': { outline: '1px solid var(--border-2)' },
     '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.55' },
-    '.cm-content': { caretColor: editorTheme.text },
-    '.cm-cursor': { borderLeftColor: editorTheme.text },
-    '.cm-gutters': { backgroundColor: editorTheme.background, color: editorTheme.gutterText, border: 'none' },
+    '.cm-content': { caretColor: e.text },
+    '.cm-cursor': { borderLeftColor: e.text },
+    '.cm-gutters': { backgroundColor: e.background, color: e.gutterText, border: 'none' },
     '.cm-activeLine': { backgroundColor: 'rgba(255,255,255,0.03)' },
     '.cm-activeLineGutter': { backgroundColor: 'rgba(255,255,255,0.03)' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'rgba(100,140,255,0.3)' },
-    '.cm-tooltip': { backgroundColor: editorTheme.tooltip, border: '1px solid var(--border-2)', color: editorTheme.text },
-    '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'rgba(100,140,255,0.3)', color: editorTheme.text },
+    '.cm-tooltip': { backgroundColor: e.tooltip, border: '1px solid var(--border-2)', color: e.text },
+    '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'rgba(100,140,255,0.3)', color: e.text },
     '&.cm-focused .cm-matchingBracket': { backgroundColor: 'rgba(100,140,255,0.35)', outline: 'none' },
     // compare mode (unifiedMergeView): low-alpha green/red so syntax colours stay readable
     '.cm-changedLine, .cm-insertedLine': { backgroundColor: 'rgba(34,197,94,0.12)' },
@@ -51,10 +54,11 @@ const theme = EditorView.theme(
     '&.cm-merge-b .cm-deletedText': { background: 'rgba(239,68,68,0.3)', textDecoration: 'line-through', textDecorationColor: 'var(--red)' },
     // folded unchanged runs
     '&.cm-merge-b .cm-collapsedLines': { color: 'var(--muted)', background: 'rgba(255,255,255,0.05)', cursor: 'pointer', fontSize: '12px' },
-    '&.cm-merge-b .cm-collapsedLines:hover': { color: editorTheme.text, background: 'rgba(255,255,255,0.09)' },
+    '&.cm-merge-b .cm-collapsedLines:hover': { color: e.text, background: 'rgba(255,255,255,0.09)' },
   },
   { dark: true },
-);
+  );
+}
 
 interface Props {
   value: string;
@@ -89,6 +93,8 @@ export function PineEditor({ value, onChange, error, ariaLabel = 'Pine source', 
   onCursorRef.current = onCursor;
   const sizing = useRef(new Compartment());
   const merge = useRef(new Compartment());
+  const themeSlot = useRef(new Compartment());
+  const themeId = useActiveTheme();
   const onReplaceRef = useRef(onReplace);
   onReplaceRef.current = onReplace;
   const compareRef = useRef(compareTo);
@@ -151,7 +157,7 @@ export function PineEditor({ value, onChange, error, ariaLabel = 'Pine source', 
             ]),
           ),
           keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
-          theme,
+          themeSlot.current.of(editorThemeExtension()),
           sizing.current.of(EditorView.theme({ '.cm-scroller': { minHeight: `${minHeight}px` } })),
           merge.current.of([]),
           EditorState.tabSize.of(2),
@@ -183,6 +189,11 @@ export function PineEditor({ value, onChange, error, ariaLabel = 'Pine source', 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A theme change swaps the editor's colours through the compartment; the document, selection and history stay.
+  useEffect(() => {
+    view.current?.dispatch({ effects: themeSlot.current.reconfigure(editorThemeExtension()) });
+  }, [themeId]);
 
   // Keep an external value in sync without resetting the cursor on our own edits.
   useEffect(() => {

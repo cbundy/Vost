@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { StartupView, createStartup } from './components/Startup';
 import { hydrate } from './lib/storage';
+import { applyStoredTheme } from './state/store';
 import { isComparePath, isStrategyMakerPath } from './lib/route';
 
 // The compare page is its own chunk and never starts the chart app (market data, sockets, alert polling).
@@ -32,10 +33,16 @@ function Startup({ startup, page }: { startup: ReturnType<typeof createStartup>;
   return <StartupView status={status} onRetry={startup.retry} page={page} />;
 }
 
+/** Loads the saved settings, then applies the saved theme so the first paint already has it. */
+async function hydrateWithTheme(): Promise<void> {
+  await hydrate();
+  applyStoredTheme();
+}
+
 export function start(root: HTMLElement): void {
   createRoot(root).render(
     <StrictMode>
-      <Startup startup={createStartup(hydrate)} page={() => pageFor(location.pathname)} />
+      <Startup startup={createStartup(hydrateWithTheme)} page={() => pageFor(location.pathname)} />
     </StrictMode>,
   );
 }

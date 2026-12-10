@@ -25,8 +25,8 @@ export class CountdownPrimitive implements ISeriesPrimitive<Time> {
     private readonly getBar: () => CountdownBar | null,
     private readonly getTimeframe: () => string,
     private readonly isEnabled: () => boolean,
-    private readonly upColor: string,
-    private readonly downColor: string,
+    private readonly upColor: string | (() => string),
+    private readonly downColor: string | (() => string),
     private readonly now: () => number = Date.now,
   ) {
     this.axisView = {
@@ -76,8 +76,9 @@ export class CountdownPrimitive implements ISeriesPrimitive<Time> {
 
   private backColor(): string {
     const bar = this.getBar();
-    if (!bar) return this.upColor;
-    return bar.color ?? (bar.up ? this.upColor : this.downColor);
+    const pick = (c: string | (() => string)) => (typeof c === 'function' ? c() : c);
+    if (!bar) return pick(this.upColor);
+    return bar.color ?? pick(bar.up ? this.upColor : this.downColor);
   }
 
   private visible(): boolean {

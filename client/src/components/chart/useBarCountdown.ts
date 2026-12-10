@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
-import { DOWN_COLOR, UP_COLOR } from '../../lib/theme';
+import { downColor, upColor } from '../../lib/theme';
 import { useStore } from '../../state/store';
 import { CountdownPrimitive, type CountdownBar } from './countdownPrimitive';
 
@@ -19,7 +19,7 @@ export function useBarCountdown(
 
   useEffect(() => {
     if (!chart || !series) return;
-    const prim = new CountdownPrimitive(() => live.current.getBar(), () => live.current.timeframe, () => live.current.on, UP_COLOR, DOWN_COLOR);
+    const prim = new CountdownPrimitive(() => live.current.getBar(), () => live.current.timeframe, () => live.current.on, upColor, downColor);
     series.attachPrimitive(prim);
     primRef.current = prim;
     const timer = setInterval(() => {

@@ -330,6 +330,56 @@ describe('barCountdown setting', () => {
   });
 });
 
+describe('theme setting', () => {
+  async function fresh(saved?: unknown) {
+    vi.resetModules();
+    stubStorage();
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    if (saved !== undefined) {
+      seedRaw('prefs.v1', JSON.stringify({ providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, theme: saved }));
+    }
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    return useStore;
+  }
+
+  it('defaults to classic; a known id loads; an unknown value loads classic', async () => {
+    expect((await fresh()).getState().theme).toBe('classic');
+    expect((await fresh('classic')).getState().theme).toBe('classic');
+    for (const bad of ['nope', 1, null, '__proto__']) expect((await fresh(bad)).getState().theme).toBe('classic');
+  });
+
+  it('setTheme saves to prefs.v1, applies it, and an unknown id saves classic', async () => {
+    const useStore = await fresh();
+    const { registerTheme, getTheme, theme, setTheme: activate } = await import('../lib/theme');
+    registerTheme('fixture', { ...theme } as never);
+    useStore.getState().setTheme('fixture');
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1').theme).toBe('fixture');
+    expect(getTheme()).toBe('fixture');
+    useStore.getState().setTheme('nope');
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1').theme).toBe('classic');
+    activate('classic');
+  });
+
+  it('applyStoredTheme applies the saved id before the page mounts', async () => {
+    vi.resetModules();
+    stubStorage();
+    seedRaw('prefs.v1', JSON.stringify({ providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, theme: 'fixture' }));
+    const attrs = new Map<string, string>();
+    vi.stubGlobal('document', { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } });
+    const lib = await import('../lib/theme');
+    lib.registerTheme('fixture', { ...lib.theme } as never);
+    const { applyStoredTheme } = await import('./store');
+    applyStoredTheme();
+    expect(lib.getTheme()).toBe('fixture');
+    expect(attrs.get('data-theme')).toBe('fixture');
+    lib.setTheme('classic');
+  });
+});
+
 describe('highLowLabels setting', () => {
   async function fresh(saved?: unknown) {
     vi.resetModules();
@@ -632,6 +682,7 @@ describe('chart registry and flat prefs', () => {
     buildTimeframes: true,
     historyLoading: 'all',
     barCountdown: false,
+    theme: 'classic',
     highLowLabels: false,
     pineHigherBars: 'finished',
     jobPlace: 'server',

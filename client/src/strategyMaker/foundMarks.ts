@@ -3,8 +3,6 @@ import type { ISeriesApi, ISeriesPrimitive, IPrimitivePaneRenderer, IPrimitivePa
 import { theme } from '../lib/theme';
 import type { FoundTrade } from './run';
 
-export const FOUND_COLOR = theme.amber;
-
 export class FoundMarks implements ISeriesPrimitive<Time> {
   private series: ISeriesApi<SeriesType, Time> | null = null;
   private chart: SeriesAttachedParameter<Time>['chart'] | null = null;
@@ -35,6 +33,11 @@ export class FoundMarks implements ISeriesPrimitive<Time> {
     return [this.view];
   }
 
+  /** Repaints with the colours of the active theme. */
+  repaint(): void {
+    this.requestUpdate?.();
+  }
+
   setTrades(trades: readonly FoundTrade[]): void {
     this.trades = trades;
     this.requestUpdate?.();
@@ -45,7 +48,7 @@ export class FoundMarks implements ISeriesPrimitive<Time> {
     if (!chart || !series) return;
     const ts = chart.timeScale();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = FOUND_COLOR;
+    ctx.strokeStyle = theme.amber;
     for (const t of this.trades) {
       const x1 = ts.timeToCoordinate(t.entryTime as Time);
       const x2 = ts.timeToCoordinate(t.exitTime as Time);
