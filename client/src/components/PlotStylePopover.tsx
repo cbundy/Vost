@@ -1,7 +1,7 @@
 import { LINE_STYLES, type LineStyle } from '../lib/drawingStyle';
 import { colorToHex, LINE_DRAWN, type PlotStyle, type PlotType } from '../lib/plotStyle';
 import { SWATCHES, widthChoices } from '../lib/toolbarPickers';
-import { theme } from '../lib/theme';
+import { theme, useActiveTheme } from '../lib/theme';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const WIDTHS = widthChoices({ min: 1, max: 4 });
@@ -30,6 +30,7 @@ export function PlotStylePopover({
   lineStyle: LineStyle;
   onChange: (patch: Partial<PlotStyle>) => void;
 }) {
+  useActiveTheme(); // the swatches show the active theme's colours
   const hex = colorToHex(color);
   const lineDrawn = hline || LINE_DRAWN.has(type);
   return (

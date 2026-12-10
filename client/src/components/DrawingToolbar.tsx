@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { colorHex, LINE_STYLES } from '../lib/drawingStyle';
 import { placeToolbar, type ToolbarSpot } from '../lib/toolbarPlacement';
 import { SWATCHES, widthChoices } from '../lib/toolbarPickers';
-import { theme } from '../lib/theme';
+import { theme, useActiveTheme } from '../lib/theme';
 import { drawingMenuItems } from './chart/drawingMenuItems';
 import type { ToolbarModel } from './chart/useDrawingToolbar';
 import type { DrawingActions } from './chart/useDrawingActions';
@@ -18,6 +18,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
  * its pointer events, so a press on it never draws, drags, deselects or pans.
  */
 export function DrawingToolbar({ model, actions, onStyle }: { model: ToolbarModel; actions: DrawingActions; onStyle(id: string, key: string, value: unknown): void }) {
+  useActiveTheme(); // the swatches show the active theme's colours
   const ref = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<Popover, HTMLButtonElement>());
   const [open, setOpen] = useState<Popover | null>(null);

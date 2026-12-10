@@ -1,4 +1,4 @@
-import { DOWN_COLOR, UP_COLOR, chartTheme, theme } from '../lib/theme';
+import { chartTheme, downColor, theme, upColor, useActiveTheme } from '../lib/theme';
 import {
   AreaSeries,
   CandlestickSeries,
@@ -67,8 +67,6 @@ type IndEntry = {
 
 const RIGHT_OFFSET = 3;
 const LINE_STYLE = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted } as const;
-const UP = UP_COLOR;
-const DOWN = DOWN_COLOR;
 
 function toCandleData(c: { time: number; open: number; high: number; low: number; close: number }, barColors?: Map<number, string>) {
   const color = barColors?.get(c.time);
@@ -196,11 +194,11 @@ export function ChartPanel({
     });
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: UP,
-      downColor: DOWN,
+      upColor: upColor(),
+      downColor: downColor(),
       borderVisible: false,
-      wickUpColor: UP,
-      wickDownColor: DOWN,
+      wickUpColor: upColor(),
+      wickDownColor: downColor(),
       priceLineWidth: 1,
       priceLineStyle: LineStyle.Dotted,
     });
@@ -220,6 +218,27 @@ export function ChartPanel({
       chart.remove();
     };
   }, []);
+
+  /* ---------------- theme change: repaint the chart and its candles in place ---------------- */
+  const themeId = useActiveTheme();
+  useEffect(() => {
+    chartRef.current?.applyOptions({
+      layout: { background: { type: ColorType.Solid, color: chartTheme.background }, textColor: chartTheme.text },
+      grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
+      crosshair: {
+        vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshairLabel },
+        horzLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshairLabel },
+      },
+      rightPriceScale: { borderColor: chartTheme.scaleBorder },
+      timeScale: { borderColor: chartTheme.scaleBorder },
+    });
+    candleSeriesRef.current?.applyOptions({
+      upColor: upColor(),
+      downColor: downColor(),
+      wickUpColor: upColor(),
+      wickDownColor: downColor(),
+    });
+  }, [themeId]);
 
   /* ---------------- price precision ---------------- */
   useEffect(() => {
@@ -802,7 +821,7 @@ export function ChartPanel({
       markers.push({
         time: t.entryTime as UTCTimestamp,
         position: t.side === 'long' ? 'belowBar' : 'aboveBar',
-        color: t.side === 'long' ? UP : DOWN,
+        color: t.side === 'long' ? upColor() : downColor(),
         shape: t.side === 'long' ? 'arrowUp' : 'arrowDown',
         text: t.side === 'long' ? 'L' : 'S',
         size: 1,
@@ -818,7 +837,7 @@ export function ChartPanel({
     }
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     plugin.setMarkers(markers);
-  }, [btResult, showTrades, chartApi, replayCutoff]);
+  }, [btResult, showTrades, chartApi, replayCutoff, themeId]);
 
   const priceScale = usePriceScale(chartApi, containerRef, priceScaleMode);
   const provider = getProvider(providerId);

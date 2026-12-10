@@ -38,6 +38,11 @@ export class TradeBands implements ISeriesPrimitive<Time> {
     return [this.view];
   }
 
+  /** Repaints with the colours of the active theme. */
+  repaint(): void {
+    this.requestUpdate?.();
+  }
+
   setTrades(trades: readonly HighlightTrade[]): void {
     this.bands = trades;
     this.requestUpdate?.();

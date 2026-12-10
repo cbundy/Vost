@@ -1,4 +1,4 @@
-import { DOWN_COLOR, UP_COLOR, chartTheme } from '../lib/theme';
+import { chartTheme, downColor, rgba, upColor, useActiveTheme } from '../lib/theme';
 import { MetricTip } from './MetricTip';
 import {
   AreaSeries,
@@ -21,12 +21,13 @@ export function EquityChart({ result }: { result: BacktestResult }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const timeZone = useStore((s) => s.timeZone);
+  const themeId = useActiveTheme();
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const positive = result.metrics.totalReturnPct >= 0;
-    const mainColor = positive ? UP_COLOR : DOWN_COLOR;
+    const mainColor = positive ? upColor() : downColor();
 
     const chart = createChart(el, {
       autoSize: true,
@@ -54,7 +55,7 @@ export function EquityChart({ result }: { result: BacktestResult }) {
 
     const equitySeries = chart.addSeries(AreaSeries, {
       lineColor: mainColor,
-      topColor: positive ? 'rgba(34,197,94,0.28)' : 'rgba(239,68,68,0.28)',
+      topColor: rgba(mainColor, 0.28),
       bottomColor: 'rgba(0,0,0,0)',
       lineWidth: 2,
       priceLineVisible: false,
@@ -84,7 +85,7 @@ export function EquityChart({ result }: { result: BacktestResult }) {
     const ddSeries = chart.addSeries(
       HistogramSeries,
       {
-        color: 'rgba(239,68,68,0.55)',
+        color: rgba(downColor(), 0.55),
         priceFormat: { type: 'custom', formatter: (v: number) => `${v.toFixed(1)}%` },
         priceLineVisible: false,
         lastValueVisible: false,
@@ -103,7 +104,7 @@ export function EquityChart({ result }: { result: BacktestResult }) {
       chartRef.current = null;
       chart.remove();
     };
-  }, [result]);
+  }, [result, themeId]);
 
   /* Zone change: swap the formatters in place, keeping the visible range. */
   useEffect(() => {
@@ -119,7 +120,7 @@ export function EquityChart({ result }: { result: BacktestResult }) {
     <div>
       <div className="equity-legend">
         <MetricTip help="legendStrategy" className="equity-legend-item">
-          <span className="equity-swatch" style={{ background: positive ? UP_COLOR : DOWN_COLOR }} />
+          <span className="equity-swatch" style={{ background: positive ? upColor() : downColor() }} />
           Strategy <b className="mono">{fmtMoney(result.metrics.finalEquity)}</b>
         </MetricTip>
         <MetricTip help="legendBuyHold" className="equity-legend-item">

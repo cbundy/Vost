@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { THEME_CSS_VARS, theme } from './theme';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getTheme, isThemeId, onThemeChange, registerTheme, setTheme, theme, themeVar, upColor, type ThemeColors } from './theme';
 
 const css = readFileSync(fileURLToPath(new URL('../styles.css', import.meta.url)), 'utf8');
 const rootBlock = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
@@ -54,4 +54,66 @@ describe('theme.ts', () => {
       expect(contrast(theme.muted2, theme[bg])).toBeGreaterThanOrEqual(3);
     });
   }
+});
+
+describe('switching theme', () => {
+  const fixture: ThemeColors = Object.fromEntries(Object.keys(THEME_CSS_VARS).map((k, i) => [k, `#${(i + 1).toString(16).padStart(2, '0')}0000`])) as ThemeColors;
+  registerTheme('fixture', fixture);
+
+  // The suite runs in node: a stand-in document keeps the attribute `setTheme` writes.
+  const attrs = new Map<string, string>();
+  beforeEach(() => {
+    attrs.clear();
+    vi.stubGlobal('document', { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v), getAttribute: (k: string) => attrs.get(k) ?? null } });
+  });
+  afterEach(() => {
+    setTheme('classic');
+    vi.unstubAllGlobals();
+  });
+
+  it('starts on classic', () => {
+    expect(getTheme()).toBe('classic');
+    expect(isThemeId('classic')).toBe(true);
+    expect(isThemeId('nope')).toBe(false);
+  });
+
+  it('changes what every live value gives, and puts the id on the page', () => {
+    const classic = { theme: { ...theme }, chart: { ...chartTheme }, editor: editorTheme(), up: upColor(), down: downColor() };
+    setTheme('fixture');
+    expect(getTheme()).toBe('fixture');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('fixture');
+    expect(theme.bg).toBe(fixture.bg);
+    expect(chartTheme.background).toBe(fixture.bg);
+    expect(chartTheme.text).toBe(fixture.muted);
+    expect(editorTheme().background).toBe(fixture.bg2);
+    expect(upColor()).toBe(fixture.green);
+    expect(downColor()).toBe(fixture.red);
+    setTheme('classic');
+    expect({ theme: { ...theme }, chart: { ...chartTheme }, editor: editorTheme(), up: upColor(), down: downColor() }).toEqual(classic);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('classic');
+  });
+
+  it('calls each subscriber once per change until it unsubscribes', () => {
+    const a = vi.fn();
+    const b = vi.fn();
+    const offA = onThemeChange(a);
+    onThemeChange(b);
+    setTheme('fixture');
+    expect([a.mock.calls.length, b.mock.calls.length]).toEqual([1, 1]);
+    offA();
+    setTheme('classic');
+    expect([a.mock.calls.length, b.mock.calls.length]).toEqual([1, 2]);
+  });
+
+  it('falls back to classic for an unknown id', () => {
+    setTheme('fixture');
+    setTheme('does-not-exist');
+    expect(getTheme()).toBe('classic');
+    expect(theme.bg).toBe('#09090b');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('classic');
+  });
+
+  it('gives a var() reference for a key', () => {
+    expect(themeVar('accent2')).toBe('var(--accent-2)');
+  });
 });

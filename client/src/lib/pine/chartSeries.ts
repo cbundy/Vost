@@ -2,7 +2,7 @@
  * Pure mapping from a Pine run (PineResult) to chart series descriptions.
  * No chart library imports: ChartPanel's pine hook turns these into series.
  */
-import { DOWN_COLOR, UP_COLOR, chartTheme } from '../theme';
+import { downColor, upColor, chartTheme } from '../theme';
 import type { Candle } from '../../types';
 import type { PinePlot, PineResult } from './types';
 
@@ -106,10 +106,6 @@ const SIZES: Record<string, { marker: number; font: number }> = {
   huge: { marker: 2, font: 28 },
 };
 const sizeOf = (size: string | undefined) => SIZES[(size ?? '').toLowerCase()] ?? SIZES.normal;
-
-const UP = UP_COLOR;
-const DOWN = DOWN_COLOR;
-const EXIT = chartTheme.exit;
 
 /** lightweight-charts does not parse #RRGGBBAA, so turn it into rgba(). */
 export function cssColor(c: string | null | undefined, fallback: string): string {
@@ -250,7 +246,7 @@ export function buildPineChart(result: PineResult, candles: Candle[], fallbackCo
           position: location(loc),
           ...separatePosition(loc),
           shape: up ? 'arrowUp' : 'arrowDown',
-          color: plot.colors?.[i] ? cssColor(plot.colors[i], up ? UP : DOWN) : up ? UP : DOWN,
+          color: plot.colors?.[i] ? cssColor(plot.colors[i], up ? upColor() : downColor()) : up ? upColor() : downColor(),
           size: 0.5 + (1.5 * h) / 100,
         });
       });
@@ -322,12 +318,12 @@ export function buildPineChart(result: PineResult, candles: Candle[], fallbackCo
       price: 0.5,
       position: long ? 'belowBar' : 'aboveBar',
       shape: long ? 'arrowUp' : 'arrowDown',
-      color: long ? UP : DOWN,
+      color: long ? upColor() : downColor(),
       text: long ? 'L' : 'S',
       size: 1,
     });
     if (t.exitTime !== null) {
-      markers.push({ time: t.exitTime, pane: 'price', panePosition: 'atPriceMiddle', price: 0.5, position: long ? 'aboveBar' : 'belowBar', shape: 'circle', color: EXIT, size: 0.6 });
+      markers.push({ time: t.exitTime, pane: 'price', panePosition: 'atPriceMiddle', price: 0.5, position: long ? 'aboveBar' : 'belowBar', shape: 'circle', color: chartTheme.exit, size: 0.6 });
     }
   }
   markers.sort((a, b) => a.time - b.time);

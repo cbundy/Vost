@@ -7,7 +7,7 @@ import type { Span } from '../lib/backtest/validation';
 import type { WalkForwardOutput, WalkForwardWindow } from '../lib/backtest/walkForward';
 import { fmtNum, fmtPct, fmtTime, pnlClass } from '../lib/format';
 import { fmtTick } from '../lib/time';
-import { DOWN_COLOR, UP_COLOR, chartTheme } from '../lib/theme';
+import { chartTheme, downColor, rgba, upColor, useActiveTheme } from '../lib/theme';
 import { useStore } from '../state/store';
 
 /** The walk-forward section: one row per window, the combined held-out figures and the joined held-out equity. */
@@ -148,6 +148,7 @@ function WindowRow({
 function StitchedEquity({ equity, initialCapital, positive }: { equity: EquityPoint[]; initialCapital: number; positive: boolean }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const timeZone = useStore((s) => s.timeZone);
+  const themeId = useActiveTheme();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -166,8 +167,8 @@ function StitchedEquity({ equity, initialCapital, positive }: { equity: EquityPo
       crosshair: { vertLine: { color: chartTheme.crosshairFaint }, horzLine: { color: chartTheme.crosshairFaint } },
     });
     const series = chart.addSeries(AreaSeries, {
-      lineColor: positive ? UP_COLOR : DOWN_COLOR,
-      topColor: positive ? 'rgba(34,197,94,0.28)' : 'rgba(239,68,68,0.28)',
+      lineColor: positive ? upColor() : downColor(),
+      topColor: rgba(positive ? upColor() : downColor(), 0.28),
       bottomColor: 'rgba(0,0,0,0)',
       lineWidth: 2,
       priceLineVisible: false,
@@ -176,7 +177,7 @@ function StitchedEquity({ equity, initialCapital, positive }: { equity: EquityPo
     series.createPriceLine({ price: initialCapital, color: chartTheme.refLine, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'initial' });
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [equity, initialCapital, positive, timeZone]);
+  }, [equity, initialCapital, positive, timeZone, themeId]);
   return (
     <div className="mt-2">
       <div className="hint mb-1">Held-out equity, joined window by window</div>
