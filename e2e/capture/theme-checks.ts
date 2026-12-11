@@ -55,4 +55,8 @@ export const OM = {
   hover: 'rgba(219, 219, 219, 0.07)',
   tabRule: 'rgb(242, 242, 242)',
   controlH: 34,
+  railW: 53,
+  railRowH: 38,
+  favBarH: 35,
+  mobileTriggerH: 32,
 };

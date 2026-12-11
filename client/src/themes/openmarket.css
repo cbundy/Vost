@@ -714,3 +714,99 @@
     width: 64px;
   }
 }
+
+/* frame: left toolbar (docs/spikes/openmarket-theme/tokens.md "Left tool sidebar") */
+:root[data-theme='openmarket'] .drawing-rail {
+  flex: 0 0 53px;
+  width: 53px;
+  gap: 0;
+  padding: 4px 0 4px 3px;
+  border-right-width: 1px;
+}
+
+/* a row spans the bar's width (the 3px padding included) so a 36px button and its 16px arrow sit side by side */
+:root[data-theme='openmarket'] .drawing-rail .rail-group {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  flex: 0 0 38px;
+  height: 38px;
+  margin-left: -3px;
+}
+
+:root[data-theme='openmarket'] .drawing-rail > .rail-btn {
+  align-self: flex-start;
+  margin: 1px 0 1px -3px;
+}
+
+:root[data-theme='openmarket'] .drawing-rail > .rail-btn,
+:root[data-theme='openmarket'] .drawing-rail .rail-group > .rail-btn {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:root[data-theme='openmarket'] .drawing-rail .rail-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+:root[data-theme='openmarket'] .drawing-rail .rail-chevron {
+  position: static;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+:root[data-theme='openmarket'] .drawing-rail .rail-chevron svg {
+  width: 6px;
+  height: 10px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout {
+  --rail-flyout-gap: 2px;
+  min-width: 160px;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+:root[data-theme='openmarket'] .favorites-bar {
+  box-sizing: border-box;
+  height: 35px;
+  gap: 0;
+  padding: 0;
+  border-radius: 5px;
+}
+
+:root[data-theme='openmarket'] .favorites-bar > * + * {
+  box-shadow: inset 1px 0 0 var(--border);
+}
+
+:root[data-theme='openmarket'] .favorites-bar .rail-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:root[data-theme='openmarket'] .favorites-bar .rail-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 600px) {
+  :root[data-theme='openmarket'] .chart-toolbar .drawing-menu > button {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+  }
+}

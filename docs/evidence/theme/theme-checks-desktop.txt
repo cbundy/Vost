@@ -67,6 +67,30 @@ menu item hover: rgba(219, 219, 219, 0.07)
 layout menu background: rgb(24, 24, 24)
 layout menu radius: 8px
 layout menu shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
+rail width (ref 53px): 53
+rail padding (ref 4px 0 4px 3px): 4px 0px 4px 3px
+rail right border (ref 1px): 1px
+family row height (ref 38px): 38
+rail button (ref 36 x 36px): 36px x 36px
+rail button radius (ref 8px): 8px
+rail icon (ref 24 x 24px): 24px x 24px
+arrow (ref 16 x 24px): 16px x 24px
+arrow radius (ref 6px): 6px
+arrow glyph (ref 6 x 10px): 6px x 10px
+arrow sits right of its button, not over it: true
+every family and switch row is 38px: 38
+rail has no horizontal scroll: true
+flyout min-width (ref 160px): 160px
+flyout radius (ref 8px): 8px
+flyout border (ref 1px): 1px
+flyout padding (ref 4px): 4px
+flyout gap to the family row (ref 2px): 2px
+favourites bar height (ref 35px): 35
+favourites bar radius (ref 5px): 5px
+favourites button (ref 34 x 34px): 34px x 34px
+favourites button radius (ref 3px): 3px
+favourites icon (ref 18 x 18px): 18px x 18px
+favourites divider is 1px: true
 toast background: rgb(22, 22, 24)
 toast border (top): rgb(51, 51, 51)
 toast radius: 8px
