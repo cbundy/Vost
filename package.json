@@ -41,6 +41,8 @@
     "@codemirror/merge": "^6.12.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/roboto-mono": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
     "lightweight-charts": "^5.0.0",
     "papaparse": "^5.5.2",

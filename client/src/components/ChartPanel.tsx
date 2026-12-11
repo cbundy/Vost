@@ -1,4 +1,4 @@
-import { chartTheme, downColor, theme, upColor, useActiveTheme } from '../lib/theme';
+import { chartTheme, downColor, theme, themeFont, upColor, useActiveTheme } from '../lib/theme';
 import {
   AreaSeries,
   CandlestickSeries,
@@ -168,7 +168,7 @@ export function ChartPanel({
         background: { type: ColorType.Solid, color: chartTheme.background },
         textColor: chartTheme.text,
         fontSize: 11,
-        fontFamily: "Inter, 'Segoe UI', system-ui, sans-serif",
+        fontFamily: themeFont().ui,
       },
       grid: {
         vertLines: { color: chartTheme.grid },
@@ -222,8 +222,8 @@ export function ChartPanel({
   /* ---------------- theme change: repaint the chart and its candles in place ---------------- */
   const themeId = useActiveTheme();
   useEffect(() => {
-    chartRef.current?.applyOptions({
-      layout: { background: { type: ColorType.Solid, color: chartTheme.background }, textColor: chartTheme.text },
+    const repaint = () => chartRef.current?.applyOptions({
+      layout: { background: { type: ColorType.Solid, color: chartTheme.background }, textColor: chartTheme.text, fontFamily: themeFont().ui },
       grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
       crosshair: {
         vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshairLabel },
@@ -232,12 +232,23 @@ export function ChartPanel({
       rightPriceScale: { borderColor: chartTheme.scaleBorder },
       timeScale: { borderColor: chartTheme.scaleBorder },
     });
+    repaint();
     candleSeriesRef.current?.applyOptions({
       upColor: upColor(),
       downColor: downColor(),
       wickUpColor: upColor(),
       wickDownColor: downColor(),
     });
+    // A bundled face may still be downloading: once it is ready, apply the options again so the axis text does
+    // not stay on the fallback font.
+    let live = true;
+    const faces = themeFont().faces;
+    if (faces.length && typeof document !== 'undefined' && document.fonts) {
+      void Promise.all(faces.map((f) => document.fonts.load(`12px "${f}"`)))
+        .then(() => { if (live) repaint(); })
+        .catch(() => {});
+    }
+    return () => { live = false; };
   }, [themeId]);
 
   /* ---------------- price precision ---------------- */
