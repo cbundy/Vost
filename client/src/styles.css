@@ -28,6 +28,8 @@
   --font-ui: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
   --radius: 8px;
   --radius-sm: 6px;
+  --radius-lg: 12px;
+  --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   font-size: 14px;
 }
@@ -360,7 +362,7 @@ button.icon {
   background: var(--panel);
   border: 1px solid var(--border-2);
   border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow-floating, 0 12px 32px rgba(0, 0, 0, 0.55));
   z-index: 60;
 }
 
@@ -946,7 +948,7 @@ button.icon {
   background: var(--panel);
   border: 1px solid var(--border-2);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 8px 24px rgba(0, 0, 0, 0.5));
 }
 
 .legend-menu-item {
@@ -1288,7 +1290,7 @@ button.icon {
   background: var(--bg-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-floating, 0 6px 20px rgba(0, 0, 0, 0.4));
 }
 
 .fly-heading {
@@ -1804,8 +1806,8 @@ table.data-table td.side-short {
 .modal {
   background: var(--panel);
   border: 1px solid var(--border-2);
-  border-radius: 12px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dialog);
   width: min(880px, 100%);
   max-height: min(86vh, 900px);
   display: flex;
@@ -2214,7 +2216,7 @@ a:hover {
   background: var(--panel);
   border: 1px solid var(--border-2, var(--border));
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.5));
   z-index: 60;
   padding: 10px;
   display: flex;
@@ -2339,7 +2341,7 @@ a:hover {
   background: var(--panel);
   border: 1px solid var(--border-2, var(--border));
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.5));
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -2452,7 +2454,7 @@ a:hover {
   background: var(--panel-2);
   border: 1px solid var(--border-2);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-floating, 0 8px 24px rgba(0, 0, 0, 0.4));
   width: max-content;
   max-width: calc(100vw - 24px);
 }
@@ -2677,7 +2679,7 @@ a:hover {
   background: var(--panel);
   border: 1px solid var(--border-2, var(--border));
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.5));
 }
 
 .topbar-more-pop.topbar-pop-left {
@@ -3020,7 +3022,7 @@ a:hover {
   border: 1px solid var(--border-2);
   border-left: 3px solid var(--amber);
   border-radius: var(--radius);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 10px 28px rgba(0, 0, 0, 0.5));
   padding: 10px 12px;
   font-size: 13px;
   animation: toast-in 0.18s ease;
@@ -3054,7 +3056,7 @@ a:hover {
   background: var(--panel);
   border: 1px solid var(--border-2);
   border-radius: var(--radius);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 10px 28px rgba(0, 0, 0, 0.5));
   padding: 8px 10px;
   font-size: 12px;
   line-height: 1.45;
@@ -3074,7 +3076,7 @@ a:hover {
   background: var(--panel);
   border: 1px solid var(--border-2);
   border-radius: var(--radius);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 10px 28px rgba(0, 0, 0, 0.5));
   padding: 4px;
 }
 .chart-context-menu button {
@@ -3133,7 +3135,7 @@ a:hover {
   background: var(--bg-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-floating, 0 6px 20px rgba(0, 0, 0, 0.4));
 }
 
 .drawing-menu-pop .rail-divider {
@@ -3324,7 +3326,7 @@ a:hover {
   background: var(--panel);
   border: 1px solid var(--border-2, var(--border));
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.5));
 }
 
 .layout-row {
@@ -3582,7 +3584,7 @@ a:hover {
   background: var(--panel);
   border: 1px solid var(--border-2, var(--border));
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.5));
 }
 
 .chart-switcher-menu button {
@@ -3934,7 +3936,7 @@ a:hover {
   background: var(--panel);
   border: 1px solid var(--border-2, var(--border));
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.5));
 }
 
 .lm-menu .lm-item {
@@ -4346,7 +4348,7 @@ table.data-table th.sortable .sort-btn:focus-visible {
   background: var(--panel);
   border: 1px solid var(--border-2);
   border-radius: var(--radius);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-floating, 0 10px 28px rgba(0, 0, 0, 0.5));
 }
 .dt-swatches {
   display: flex;
@@ -4555,7 +4557,7 @@ table.data-table th.sortable .sort-btn:focus-visible {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 6px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-floating, 0 4px 16px rgba(0, 0, 0, 0.35));
 }
 
 .ind-defaults-menu button {
