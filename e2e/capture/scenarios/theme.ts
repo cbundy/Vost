@@ -129,6 +129,10 @@ export const theme: Scenario = {
       const mono = await page.evaluate(() => getComputedStyle(document.querySelector('.pine-editor .cm-content')!).fontFamily);
       notes.push(`pine editor font: ${mono}`);
       if (!mono.includes('Vost Roboto Mono')) throw new Error(`editor font ${mono}`);
+      await page.locator('.legend-row-entry b').first().waitFor();
+      const entry = await page.evaluate(() => getComputedStyle(document.querySelector('.legend-row-entry b')!).color);
+      notes.push(`indicator legend value colour: ${entry}`);
+      if (entry !== 'rgb(219, 219, 219)') throw new Error(`indicator legend value ${entry}`);
     });
     await ctx.screenshot('openmarket-pine');
     await ctx.step('the choice is kept after a reload', async () => {

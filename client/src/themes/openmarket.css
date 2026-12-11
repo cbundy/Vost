@@ -151,6 +151,13 @@
   background: #0f0f0fb3;
 }
 
+/* The entries carry an inline plot colour, which beats any rule on the entry;
+   the value is the bold child, so colour it directly. */
+:root[data-theme='openmarket'] .legend-row-entry b,
+:root[data-theme='openmarket'] .pane-legend .pane-legend-entry b {
+  color: #dbdbdb;
+}
+
 :root[data-theme='openmarket'] .legend-btn {
   color: #8c8c8c;
   height: 20px;
