@@ -51,24 +51,111 @@ describe('openmarket theme', () => {
     }
   });
 
+  it('names the bundled legend face in --font-legend and loads weights 500 and 600 of it', () => {
+    expect(declared(omBlock, '--font-legend')).toContain("'Vost Barlow Semi Condensed'");
+    const weights = [...omCss.matchAll(/@font-face\s*\{[^}]*font-family:\s*'Vost Barlow Semi Condensed';[^}]*font-weight:\s*(\d+);/g)].map((m) => m[1]);
+    expect(weights).toEqual(['500', '600']);
+  });
+
+  it('scopes the legend rules to the theme: Classic styles.css is unchanged by them', () => {
+    const idx = omCss.indexOf('Chart legend.');
+    expect(idx).toBeGreaterThan(0);
+    const rules = [...omCss.slice(idx).matchAll(/^\s*(:root\[data-theme='openmarket'\][^{]*)\{/gm)];
+    expect(rules.length).toBeGreaterThan(5);
+    for (const sel of omCss.slice(idx).split('{').slice(0, -1).map((x) => x.split('}').pop()!.trim()).filter((x) => x && !x.startsWith('@media') && !x.startsWith('/*') && !x.includes('*/'))) {
+      for (const one of sel.split(',')) expect(one.trim().startsWith(":root[data-theme='openmarket']")).toBe(true);
+    }
+    expect(omCss).toContain('#9a9a9a');
+    expect(omCss).toContain('#dbdbdb');
+    expect(omCss).toContain('#0f0f0fb3');
+    expect(omCss).toMatch(/@media \(max-width: 600px\)[\s\S]*font-size: 9px/);
+  });
+
   it('classic keeps its chart font and loads no bundled face', () => {
     expect(themeFont()).toEqual({ ui: "Inter, 'Segoe UI', system-ui, sans-serif", faces: [] });
   });
 
   it('declares no @font-face under the family Inter or Roboto Mono, and loads every file from @fontsource', () => {
     const faces = [...omCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
-    expect(faces.length).toBe(8);
+    expect(faces.length).toBe(10);
     for (const f of faces) {
-      expect(/font-family:\s*'(Vost Inter|Vost Roboto Mono)'/.test(f)).toBe(true);
+      expect(/font-family:\s*'(Vost Inter|Vost Roboto Mono|Vost Barlow Semi Condensed)'/.test(f)).toBe(true);
       const urls = [...f.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)].map((m) => m[1]);
       expect(urls.length).toBe(1);
-      expect(urls[0]).toMatch(/^@fontsource\/(inter|roboto-mono)\/files\/[\w-]+\.woff2$/);
+      expect(urls[0]).toMatch(/^@fontsource\/(inter|roboto-mono|barlow-semi-condensed)\/files\/[\w-]+\.woff2$/);
     }
     expect(omCss).not.toMatch(/font-family:\s*'?(Inter|Roboto Mono)'?\s*;/);
   });
 
   it('classic :root has the tokens the stylesheet now reads', () => {
     for (const t of ['--on-accent', '--accent-end', '--font-ui']) expect(rootBlock).toContain(`${t}:`);
+  });
+});
+
+describe('chart colours', () => {
+  const attrs = new Map<string, string>();
+  beforeEach(() => {
+    vi.stubGlobal('document', { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } });
+  });
+  afterEach(() => {
+    setTheme('classic');
+    vi.unstubAllGlobals();
+  });
+
+  it('Classic equals its values from before the chart overrides, plus the library pane defaults', () => {
+    expect({ ...chartTheme }).toEqual({
+      background: '#09090b',
+      text: '#9b9ba6',
+      grid: 'rgba(255,255,255,0.035)',
+      gridFaint: 'rgba(255,255,255,0.03)',
+      crosshair: 'rgba(155,155,166,0.45)',
+      crosshairFaint: 'rgba(155,155,166,0.4)',
+      crosshairLabel: '#2f2f36',
+      scaleBorder: '#212126',
+      refLine: 'rgba(155,155,166,0.7)',
+      exit: 'rgba(155,155,166,0.9)',
+      benchmark: '#e8e8ed',
+      highLowLabel: '#1e3a8a',
+      paneSeparator: '#E0E3EB',
+      paneSeparatorHover: 'rgba(178, 181, 189, 0.2)',
+      highLowText: '#e8e8ed',
+    });
+  });
+
+  it('OpenMarket gives each measured chart value and derives the rest from its palette', () => {
+    setTheme('openmarket');
+    expect({ ...chartTheme }).toEqual({
+      background: '#121214',
+      text: '#9a9a9a',
+      grid: 'rgba(255,255,255,0.07)',
+      gridFaint: 'rgba(255,255,255,0.03)',
+      crosshair: '#797979',
+      crosshairFaint: 'rgba(154,154,154,0.4)',
+      crosshairLabel: '#3d3d3d',
+      scaleBorder: 'rgba(255,255,255,0.07)',
+      refLine: 'rgba(154,154,154,0.7)',
+      exit: 'rgba(154,154,154,0.9)',
+      benchmark: '#dbdbdb',
+      highLowLabel: '#3d3d3d',
+      paneSeparator: 'rgba(255,255,255,0.07)',
+      paneSeparatorHover: 'rgba(255,255,255,0.05)',
+      highLowText: '#f2f2f2',
+    });
+    expect(upColor()).toBe('#23d18b');
+    expect(downColor()).toBe('#d9303e');
+  });
+
+  it('a theme registered with chart overrides gets them; one without gets the palette-derived values', () => {
+    const colors: ThemeColors = { ...themeColors('classic')!, bg: '#102030', muted: '#808080' };
+    registerTheme('chart-fixture', colors, undefined, { background: '#abcdef', paneSeparator: '#123456' });
+    registerTheme('plain-fixture', colors);
+    setTheme('chart-fixture');
+    expect(chartTheme.background).toBe('#abcdef');
+    expect(chartTheme.paneSeparator).toBe('#123456');
+    expect(chartTheme.text).toBe('#808080');
+    setTheme('plain-fixture');
+    expect(chartTheme.background).toBe('#102030');
+    expect(chartTheme.paneSeparator).toBe('#E0E3EB');
   });
 });
 

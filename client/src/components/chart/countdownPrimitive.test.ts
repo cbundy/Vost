@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { downColor, setTheme, upColor } from '../../lib/theme';
 import { CountdownPrimitive, LABEL_HEIGHT, type CountdownBar } from './countdownPrimitive';
 
 const OPEN = Date.UTC(2024, 0, 10, 12, 0, 0) / 1000;
@@ -38,5 +39,25 @@ describe('CountdownPrimitive', () => {
     const { prim, requestUpdate } = make();
     prim.tick();
     expect(requestUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CountdownPrimitive under OpenMarket', () => {
+  afterEach(() => {
+    setTheme('classic');
+    vi.unstubAllGlobals();
+  });
+  it('wears the theme up and down colours with readable text', () => {
+    vi.stubGlobal('document', { documentElement: { setAttribute: () => {} } });
+    setTheme('openmarket');
+    const mk = (up: boolean) => {
+      const prim = new CountdownPrimitive(() => ({ time: OPEN, close: 50, up }), () => '1m', () => true, upColor, downColor, () => NOW);
+      prim.attached({ series: { priceToCoordinate: () => 100 }, requestUpdate: vi.fn() } as never);
+      return prim.priceAxisViews()[0];
+    };
+    expect(mk(true).backColor()).toBe('#23d18b');
+    expect(mk(true).textColor()).toBe('#ffffff'); // textOn: luminance 0.58 is under its 0.6 cut
+    expect(mk(false).backColor()).toBe('#d9303e');
+    expect(mk(false).textColor()).toBe('#ffffff');
   });
 });

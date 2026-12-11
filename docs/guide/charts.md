@@ -6,6 +6,12 @@
 
 A candlestick chart with a volume pane, drawn with TradingView's open-source lightweight-charts. Drag to pan and use the wheel or pinch to zoom. Right-click the chart for its menu, which has "Add alert at" the price you clicked ([Alerts](alerts.md)).
 
+## In the OpenMarket theme
+
+With the OpenMarket theme picked in [Settings](getting-started.md#the-settings-popup) the chart wears the theme's own look: a slightly lighter ground than the page, faint grid and pane edges, a grey crosshair with dark labels, the High and Low labels in the same dark grey, and a legend set in Barlow Semi Condensed (smaller on a phone). Switching theme repaints all of it at once, drawings included, and Classic looks exactly as before.
+
+![The chart, an indicator legend and a trend line in the OpenMarket theme](../evidence/theme/theme-openmarket-chart-detail-desktop.png)
+
 ## Legend
 
 The one-line legend at the top of the chart shows the symbol, the open, high, low and close under the crosshair, the change and the volume, coloured by direction. Under it, every indicator drawn on the price pane (Volume included) has its own row, and the indicator panes below the chart have their own legends (see [Indicator legend rows](#indicator-legend-rows)).
