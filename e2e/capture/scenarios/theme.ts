@@ -36,7 +36,6 @@ export const theme: Scenario = {
     const narrow = viewport === 'narrow';
     const notes: string[] = [];
     const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
-    const gear = page.getByRole('button', { name: 'Settings', exact: true });
     const vars = () => page.evaluate(() => {
       const cs = getComputedStyle(document.documentElement);
       return {
@@ -52,8 +51,14 @@ export const theme: Scenario = {
       if (v.id !== want.id || v.bg !== want.bg || v.accent !== want.accent) throw new Error(`${label}: ${JSON.stringify(v)}`);
       return v;
     };
+    // OpenMarket keeps Settings (and Import CSV) in the profile menu; Classic has the gear in the top bar.
+    const openMenuItem = async (name: string) => {
+      const openMarket = (await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) === 'openmarket';
+      if (openMarket) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await page.getByRole('button', { name: new RegExp(name) }).first().click();
+    };
     const openSettings = async () => {
-      await gear.click();
+      await openMenuItem('^Settings$');
       await dialog.waitFor();
     };
     const closeSettings = async () => {
@@ -82,9 +87,7 @@ export const theme: Scenario = {
     await ctx.screenshot('openmarket-chart');
     await ctx.step('the chart wears the OpenMarket colours and legend', async () => {
       // The demo chart already lists Volume and SMA 20; add a trend line and hover a candle for the crosshair.
-      const settings = page.getByRole('button', { name: 'Settings', exact: true });
-      await settings.click();
-      await dialog.waitFor();
+      await openSettings();
       const hl = dialog.getByLabel(/High and low price labels/);
       if (!(await hl.isChecked())) await hl.check();
       await closeSettings();
@@ -171,6 +174,124 @@ export const theme: Scenario = {
     });
     await ctx.screenshot('openmarket-dialog');
     await closeSettings();
+    await ctx.step('OpenMarket top area: two rows, each box against tokens.md, the placement order, the profile menu', async () => {
+      const topbar = page.locator('header.topbar.topbar-om');
+      await topbar.waitFor();
+      /** A box measured in the page: its rect and the computed style values the tokens name. */
+      const read = (sel: string) =>
+        page.locator(sel).first().evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          return { x: r.x, y: r.y, w: r.width, h: r.height, radius: cs.borderTopLeftRadius, gap: cs.columnGap, pad: cs.padding, mLeft: cs.marginLeft };
+        });
+      const near = (label: string, got: number, want: number) => {
+        const ok = Math.abs(got - want) <= 1;
+        notes.push(`${label}: ${Math.round(got * 10) / 10}px (tokens.md ${want}px)${ok ? '' : ' MISMATCH'}`);
+        if (!ok) throw new Error(`${label}: got ${got}, want ${want}`);
+      };
+      const same = (label: string, got: string, want: string) => {
+        notes.push(`${label}: ${got} (tokens.md ${want})${got === want ? '' : ' MISMATCH'}`);
+        if (got !== want) throw new Error(`${label}: got ${got}, want ${want}`);
+      };
+      // The phone values apply at <= 600px; the narrow viewport is 390px wide.
+      const v = narrow
+        ? { nav: 54, tool: 48, navBtn: 38, toolGap: '3px', toolPad: '0px 12px 0px 8px' }
+        : { nav: 40, tool: 44, navBtn: 28, toolGap: '12px', toolPad: '0px 16px 0px 8px' };
+      const top = await read('header.topbar-om');
+      near('top area height', top.h, v.nav + v.tool);
+      const nav = await read('.topbar-nav');
+      near('global nav height', nav.h, v.nav);
+      same('global nav padding', nav.pad, '0px 16px');
+      same('global nav gap', nav.gap, '10px');
+      const tool = await read('.topbar-toolbar');
+      near('chart toolbar height', tool.h, v.tool);
+      same('chart toolbar padding', tool.pad, v.toolPad);
+      same('chart toolbar gap', tool.gap, v.toolGap);
+      near('chart toolbar top (under the nav row)', tool.y - nav.y, v.nav);
+      near('logo mark height', (await read('.topbar-nav .brand-logo svg')).h, 20);
+      const lm = await read('.topbar-nav .layout-name-btn');
+      near('Layout menu height', lm.h, v.navBtn);
+      same('Layout menu radius', lm.radius, '8px');
+      same('Layout menu left margin', (await read('.topbar-nav .layout-name-wrap')).mLeft, '6px');
+      const bell = await read('.topbar-nav-right button[aria-label="Inbox"]');
+      near('Inbox bell width', bell.w, v.navBtn);
+      near('Inbox bell height', bell.h, v.navBtn);
+      same('Inbox bell radius', bell.radius, '8px');
+      const right = await read('.topbar-nav-right');
+      same('nav right group gap', right.gap, '6px');
+      near('nav right group is pushed right', page.viewportSize()!.width - 16 - (right.x + right.w), 0);
+      const av = await read('.topbar-nav-right button[aria-label="Menu"]');
+      near('profile avatar width', av.w, 26);
+      near('profile avatar height', av.h, 26);
+      const pinned = await read('.topbar-pinned');
+      same('pinned right group gap', pinned.gap, '4px');
+      same('pinned right group padding', pinned.pad, '0px 8px');
+      for (const name of ['Chart data', 'Pine Editor', 'Alerts']) near(`${name} height`, (await read(`.topbar-pinned button[aria-label="${name}"]`)).h, 32);
+      same('Chart data radius', (await read('.topbar-pinned button[aria-label="Chart data"]')).radius, '8px');
+      if (!narrow) {
+        const replay = await read('.topbar-pinned button[aria-label="Replay"]');
+        near('Replay width', replay.w, 32);
+        near('Replay height', replay.h, 32);
+        same('Replay radius', replay.radius, '8px');
+        if (await page.locator('.topbar-pinned button[data-live-status]').count()) near('Live height', (await read('.topbar-pinned button[data-live-status]')).h, 32);
+        else notes.push('Live: the demo provider has no live feed, not measured');
+      }
+      const cc = await read('.topbar-chart-controls');
+      same('chart-controls cluster gap', cc.gap, '2px');
+      const lp = await read('.topbar-chart-controls button[aria-label="Select layout"]');
+      near('Layout picker height', lp.h, 28);
+      same('Layout picker radius', lp.radius, '6px');
+      // The top row's text and the toolbar's order, left to right, then the tab order (the DOM order) of the same controls.
+      const seq = await topbar.evaluate((root) => {
+        const scroll = root.querySelector('.topbar-scroll')!.getBoundingClientRect();
+        // What the sideways-scrolling part holds beyond its edge is clipped, not on screen: left out of the visual order.
+        const els = [...root.querySelectorAll<HTMLElement>('a[href], button, select, input')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && (!e.closest('.topbar-scroll') || r.right <= scroll.right + 1);
+        });
+        return els.map((e) => {
+          const r = e.getBoundingClientRect();
+          const name = e.getAttribute('aria-label') ?? e.getAttribute('title') ?? e.textContent?.trim() ?? e.tagName;
+          return { name: name.slice(0, 40), row: e.closest('.topbar-nav') ? 0 : 1, x: r.x };
+        });
+      });
+      notes.push(`visual and tab order: ${seq.map((e) => e.name).join(' > ')}`);
+      for (let i = 1; i < seq.length; i++) {
+        const a = seq[i - 1];
+        const b = seq[i];
+        if (b.row < a.row || (b.row === a.row && b.x < a.x - 1)) throw new Error(`tab order differs from the visual order at ${a.name} > ${b.name}`);
+      }
+      const iw = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth, body: document.body.scrollWidth }));
+      notes.push(`page width: scrollWidth ${iw.scroll}, body ${iw.body}, innerWidth ${iw.inner}`);
+      if (iw.scroll > iw.inner || iw.body > iw.inner) throw new Error(`page scrolls sideways: ${JSON.stringify(iw)}`);
+      await ctx.screenshot('openmarket-top-area');
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      const pop = page.getByRole('dialog', { name: 'Menu' });
+      await pop.waitFor();
+      for (const n of ['Settings', 'Import CSV']) await pop.getByRole('button', { name: n }).waitFor();
+      notes.push('profile menu holds: Settings, Import CSV');
+      await ctx.screenshot('openmarket-profile-menu');
+      await page.keyboard.press('Escape');
+      await pop.waitFor({ state: 'detached' });
+      if (!narrow) {
+        // The picker sits in the sideways-scrolling part: its menu must still open whole under the row, not be clipped by the scroll box.
+        await page.getByRole('button', { name: 'Select layout', exact: true }).click();
+        const menu = page.getByRole('dialog', { name: 'Select layout' });
+        await menu.waitFor();
+        const m = (await menu.boundingBox())!;
+        notes.push(`layout picker menu: top ${Math.round(m.y)}, left ${Math.round(m.x)}, ${Math.round(m.width)}x${Math.round(m.height)} (picker button bottom ${Math.round(lp.y + lp.h)})`);
+        if (m.y < lp.y + lp.h || m.y > lp.y + lp.h + 12 || m.height < 100) throw new Error(`layout picker menu is clipped or misplaced: ${notes[notes.length - 1]}`);
+        await ctx.screenshot('openmarket-layout-picker');
+        await page.keyboard.press('Escape');
+      }
+      if (await page.getByRole('button', { name: 'More', exact: true }).count()) {
+        await page.getByRole('button', { name: 'More', exact: true }).click();
+        await page.getByRole('dialog', { name: 'More' }).waitFor();
+        notes.push(`More rows: ${(await page.getByRole('dialog', { name: 'More' }).locator('.more-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).join(' | ')}`);
+        await ctx.screenshot('openmarket-more-menu');
+        await page.keyboard.press('Escape');
+      }
+    });
     await ctx.step('OpenMarket indicator settings: tabs, a checkbox, a focused number input, a hovered button', async () => {
       await showSideSection(page, 'Indicators', narrow);
       await page.locator('#add-indicator-select').selectOption('ema');
@@ -333,8 +454,7 @@ export const theme: Scenario = {
       await page.keyboard.press('Escape');
     });
     await ctx.step('OpenMarket toast (Load demo dataset)', async () => {
-      await page.getByRole('button', { name: 'More', exact: true }).click();
-      await page.getByRole('button', { name: /Import CSV/ }).first().click();
+      await openMenuItem('Import CSV');
       await page.getByRole('button', { name: 'Load demo dataset' }).click();
       const toast = page.locator('.toast.success');
       await toast.waitFor();

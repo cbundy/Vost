@@ -471,6 +471,250 @@
   }
 }
 
+/* frame: top bar - a global nav row (40px) over a chart toolbar row (44px); phone 54px over 48px (tokens.md, "Global nav" and "Chart toolbar") */
+:root[data-theme='openmarket'] .app {
+  grid-template-rows: 84px minmax(0, 1fr) auto;
+}
+
+:root[data-theme='openmarket'] .topbar-om {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  min-width: 0;
+  max-width: 100vw;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 16px;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+:root[data-theme='openmarket'] .topbar-om .brand {
+  margin-right: 0;
+}
+
+:root[data-theme='openmarket'] .topbar-om .brand-logo {
+  width: auto;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-theme='openmarket'] .topbar-om .brand-logo svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .layout-name-wrap {
+  margin-left: 6px;
+  min-width: 0;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-nav .layout-name-btn {
+  height: 28px;
+  padding: 0 6px 0 8px;
+  gap: 4px;
+  border-radius: 8px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex: none;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-nav-right button.inbox-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-profile > button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-nav .topbar-more-pop {
+  top: 48px;
+  right: 12px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 16px 0 8px;
+  min-width: 0;
+}
+
+/* The left part scrolls sideways when it is wider than the row; the pinned right group never scrolls away. */
+:root[data-theme='openmarket'] .topbar-om .topbar-scroll {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 auto;
+  min-width: 200px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-scroll > * {
+  flex: none;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-symbol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-chart-controls .layout-btn {
+  height: 28px;
+  border-radius: 6px;
+}
+
+/* Pop-ups of the scrolling part leave it: fixed, at their place in the flow, so the scroll box does not clip them. */
+:root[data-theme='openmarket'] .topbar-om .topbar-scroll .layout-menu,
+:root[data-theme='openmarket'] .topbar-om .topbar-scroll .symbol-suggestions {
+  position: fixed;
+  top: auto;
+  left: auto;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-scroll .layout-menu {
+  margin-top: 34px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-scroll .symbol-suggestions {
+  margin-top: 6px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 0 8px;
+  margin-left: auto;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned button,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .badge {
+  height: 32px;
+  min-width: 32px;
+  border-radius: 8px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned button.icon,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .badge.live-btn,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .topbar-popwrap > button,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .topbar-more > button,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button.badge {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .pine-toggle:has(.btn-label) {
+  width: auto;
+  padding: 0 10px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .topbar-more-pop {
+  top: 88px;
+}
+
+/* The footer-bound group (Undo, Redo, the connection light, GitHub, Help) waits here until the footer takes it. */
+:root[data-theme='openmarket'] .topbar-om .topbar-footer-bound {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  :root[data-theme='openmarket'] .app {
+    grid-template-rows: 102px minmax(0, 1fr) auto;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-nav {
+    height: 54px;
+  }
+
+  /* Classic hides the brand on a small phone to make room; the nav row has room for the logo mark. */
+  :root[data-theme='openmarket'] .topbar-om .brand {
+    display: flex;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-nav .layout-name-btn,
+  :root[data-theme='openmarket'] .topbar-om .topbar-nav-right button.inbox-btn {
+    height: 38px;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-nav-right button.inbox-btn {
+    width: 38px;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-nav .topbar-more-pop {
+    top: 58px;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-toolbar {
+    height: 48px;
+    gap: 3px;
+    padding: 0 12px 0 8px;
+  }
+
+  /* The reference's 200px floor does not fit a phone beside the pinned group: the part still scrolls inside the row. */
+  :root[data-theme='openmarket'] .topbar-om .topbar-scroll {
+    min-width: 0;
+    gap: 3px;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-pinned .topbar-more-pop {
+    top: 106px;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-scroll .layout-menu {
+    margin-top: 34px;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-symbol .symbol-search {
+    flex: none;
+    width: 84px;
+  }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-scroll .field select {
+    width: 64px;
+  }
+}
+
 /* frame: left toolbar (docs/spikes/openmarket-theme/tokens.md "Left tool sidebar") */
 :root[data-theme='openmarket'] .drawing-rail {
   flex: 0 0 53px;
