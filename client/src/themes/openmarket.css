@@ -116,7 +116,292 @@
   --font-ui: 'Vost Inter', Inter, sans-serif;
   --mono: 'Vost Roboto Mono', 'Roboto Mono', ui-monospace, monospace;
   --font-legend: 'Vost Barlow Semi Condensed', 'Barlow Semi Condensed', sans-serif;
+  --menu-bg: #181818;
+  --floating: #161618;
+  --floating-border: #333333;
+  --shadow-floating: 0 4px 12px rgb(0 0 0 / 40%);
+  --shadow-dialog: 0 8px 24px rgb(0 0 0 / 48%);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --hover: rgba(219, 219, 219, 0.07);
+  --active: rgba(219, 219, 219, 0.1);
+  --tooltip-bg: #3d3d3d;
+  --tooltip-ink: #f2f2f2;
+  --tooltip-title: #ffffff;
+  --input-bg: rgba(255, 255, 255, 0.03);
+  --input-border: #4a4a4a;
+  --input-border-hover: #707070;
+  --focus: #8c8c8c;
+  --primary-bg: #f2f2f2;
+  --primary-hover: #dbdbdb;
+  --primary-pressed: #c4c4c4;
+  --primary-ink: #0f0f0f;
+  --check-off-border: #8c8c8c;
+  --tab-rule: #f2f2f2;
+  --radius-lg: 12px;
+  --control-h: 34px;
 }
+
+/* controls: dialogs, menus, tooltips, toasts, form controls */
+
+/* dialogs */
+:root[data-theme='openmarket'] .modal-overlay {
+  background: var(--scrim);
+}
+
+:root[data-theme='openmarket'] .modal {
+  background: var(--panel-2);
+  border-color: var(--floating-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dialog);
+}
+
+:root[data-theme='openmarket'] .modal-head {
+  border-bottom-color: var(--border-2);
+}
+
+:root[data-theme='openmarket'] .modal-foot {
+  background: var(--panel-2);
+  border-top-color: var(--border-2);
+}
+
+/* menus and popovers */
+:root[data-theme='openmarket'] .symbol-suggestions,
+:root[data-theme='openmarket'] .legend-menu,
+:root[data-theme='openmarket'] .drawing-flyout,
+:root[data-theme='openmarket'] .conn-pop,
+:root[data-theme='openmarket'] .zone-pop,
+:root[data-theme='openmarket'] .chart-range-panel,
+:root[data-theme='openmarket'] .topbar-more-pop,
+:root[data-theme='openmarket'] .chart-context-menu,
+:root[data-theme='openmarket'] .drawing-menu-pop,
+:root[data-theme='openmarket'] .layout-menu,
+:root[data-theme='openmarket'] .chart-switcher-menu,
+:root[data-theme='openmarket'] .lm-menu,
+:root[data-theme='openmarket'] .dt-popover,
+:root[data-theme='openmarket'] .ind-defaults-menu,
+:root[data-theme='openmarket'] .alert-popup {
+  background: var(--menu-bg);
+  border-top-color: var(--floating-border);
+  border-right-color: var(--floating-border);
+  border-bottom-color: var(--floating-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-floating);
+}
+
+:root[data-theme='openmarket'] .symbol-suggestions,
+:root[data-theme='openmarket'] .legend-menu,
+:root[data-theme='openmarket'] .drawing-flyout,
+:root[data-theme='openmarket'] .conn-pop,
+:root[data-theme='openmarket'] .zone-pop,
+:root[data-theme='openmarket'] .chart-range-panel,
+:root[data-theme='openmarket'] .topbar-more-pop,
+:root[data-theme='openmarket'] .chart-context-menu,
+:root[data-theme='openmarket'] .drawing-menu-pop,
+:root[data-theme='openmarket'] .layout-menu,
+:root[data-theme='openmarket'] .chart-switcher-menu,
+:root[data-theme='openmarket'] .lm-menu,
+:root[data-theme='openmarket'] .dt-popover,
+:root[data-theme='openmarket'] .ind-defaults-menu {
+  border-left-color: var(--floating-border);
+}
+
+:root[data-theme='openmarket'] .legend-menu-item:hover,
+:root[data-theme='openmarket'] .legend-menu-item:focus-visible,
+:root[data-theme='openmarket'] .chart-context-menu button:hover:not(:disabled),
+:root[data-theme='openmarket'] .layout-menu .layout-option:hover {
+  background: var(--hover);
+}
+
+:root[data-theme='openmarket'] .chart-context-menu-sep,
+:root[data-theme='openmarket'] .lm-sep {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* tooltip */
+:root[data-theme='openmarket'] .metric-tip {
+  background: var(--tooltip-bg);
+  border-color: var(--tooltip-bg);
+  color: var(--tooltip-ink);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-floating);
+}
+
+:root[data-theme='openmarket'] .metric-tip-title {
+  color: var(--tooltip-title);
+}
+
+/* toast: the coloured left edge stays */
+:root[data-theme='openmarket'] .toast {
+  background: var(--floating);
+  border-top-color: var(--floating-border);
+  border-right-color: var(--floating-border);
+  border-bottom-color: var(--floating-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-floating);
+}
+
+/* buttons */
+:root[data-theme='openmarket'] button:not([class]):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-defaults-menu, .topbar) *) {
+  background: var(--panel-3);
+  border-color: var(--border-2);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+
+:root[data-theme='openmarket'] button:not([class]):hover:not(:disabled):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-defaults-menu, .topbar) *) {
+  background: var(--panel-3);
+  border-color: #3d3d3d;
+  color: #ffffff;
+}
+
+:root[data-theme='openmarket'] button.primary {
+  background: var(--primary-bg);
+  border-color: var(--primary-bg);
+  color: var(--primary-ink);
+}
+
+:root[data-theme='openmarket'] button.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--primary-ink);
+}
+
+:root[data-theme='openmarket'] button.primary:active:not(:disabled) {
+  background: var(--primary-pressed);
+  border-color: var(--primary-pressed);
+}
+
+:root[data-theme='openmarket'] button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+:root[data-theme='openmarket'] button.ghost:hover:not(:disabled),
+:root[data-theme='openmarket'] button.icon:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+:root[data-theme='openmarket'] button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* inputs */
+:root[data-theme='openmarket'] select:not(.topbar *),
+:root[data-theme='openmarket'] input[type='text']:not(.topbar *),
+:root[data-theme='openmarket'] input[type='number']:not(.topbar *),
+:root[data-theme='openmarket'] textarea:not(.topbar *) {
+  background: var(--input-bg);
+  border-color: var(--input-border);
+  border-radius: var(--radius-sm);
+}
+
+:root[data-theme='openmarket'] select:hover:not(.topbar *),
+:root[data-theme='openmarket'] input[type='text']:hover:not(.topbar *),
+:root[data-theme='openmarket'] input[type='number']:hover:not(.topbar *),
+:root[data-theme='openmarket'] textarea:hover:not(.topbar *) {
+  border-color: var(--input-border-hover);
+}
+
+:root[data-theme='openmarket'] select:focus:not(.topbar *),
+:root[data-theme='openmarket'] input[type='text']:focus:not(.topbar *),
+:root[data-theme='openmarket'] input[type='number']:focus:not(.topbar *),
+:root[data-theme='openmarket'] textarea:focus:not(.topbar *) {
+  border-color: var(--focus);
+}
+
+:root[data-theme='openmarket'] .modal select,
+:root[data-theme='openmarket'] .modal input[type='text'],
+:root[data-theme='openmarket'] .modal input[type='number'],
+:root[data-theme='openmarket'] .ds-row select,
+:root[data-theme='openmarket'] .ds-row input[type='text'],
+:root[data-theme='openmarket'] .ds-row input[type='number'],
+:root[data-theme='openmarket'] .symbol-suggestions select,
+:root[data-theme='openmarket'] .legend-menu select,
+:root[data-theme='openmarket'] .drawing-flyout select,
+:root[data-theme='openmarket'] .conn-pop select,
+:root[data-theme='openmarket'] .zone-pop select,
+:root[data-theme='openmarket'] .chart-range-panel select,
+:root[data-theme='openmarket'] .topbar-more-pop select,
+:root[data-theme='openmarket'] .chart-context-menu select,
+:root[data-theme='openmarket'] .drawing-menu-pop select,
+:root[data-theme='openmarket'] .layout-menu select,
+:root[data-theme='openmarket'] .chart-switcher-menu select,
+:root[data-theme='openmarket'] .lm-menu select,
+:root[data-theme='openmarket'] .dt-popover select,
+:root[data-theme='openmarket'] .ind-defaults-menu select,
+:root[data-theme='openmarket'] .symbol-suggestions input[type="text"],
+:root[data-theme='openmarket'] .legend-menu input[type="text"],
+:root[data-theme='openmarket'] .drawing-flyout input[type="text"],
+:root[data-theme='openmarket'] .conn-pop input[type="text"],
+:root[data-theme='openmarket'] .zone-pop input[type="text"],
+:root[data-theme='openmarket'] .chart-range-panel input[type="text"],
+:root[data-theme='openmarket'] .topbar-more-pop input[type="text"],
+:root[data-theme='openmarket'] .chart-context-menu input[type="text"],
+:root[data-theme='openmarket'] .drawing-menu-pop input[type="text"],
+:root[data-theme='openmarket'] .layout-menu input[type="text"],
+:root[data-theme='openmarket'] .chart-switcher-menu input[type="text"],
+:root[data-theme='openmarket'] .lm-menu input[type="text"],
+:root[data-theme='openmarket'] .dt-popover input[type="text"],
+:root[data-theme='openmarket'] .ind-defaults-menu input[type="text"],
+:root[data-theme='openmarket'] .symbol-suggestions input[type="number"],
+:root[data-theme='openmarket'] .legend-menu input[type="number"],
+:root[data-theme='openmarket'] .drawing-flyout input[type="number"],
+:root[data-theme='openmarket'] .conn-pop input[type="number"],
+:root[data-theme='openmarket'] .zone-pop input[type="number"],
+:root[data-theme='openmarket'] .chart-range-panel input[type="number"],
+:root[data-theme='openmarket'] .topbar-more-pop input[type="number"],
+:root[data-theme='openmarket'] .chart-context-menu input[type="number"],
+:root[data-theme='openmarket'] .drawing-menu-pop input[type="number"],
+:root[data-theme='openmarket'] .layout-menu input[type="number"],
+:root[data-theme='openmarket'] .chart-switcher-menu input[type="number"],
+:root[data-theme='openmarket'] .lm-menu input[type="number"],
+:root[data-theme='openmarket'] .dt-popover input[type="number"],
+:root[data-theme='openmarket'] .ind-defaults-menu input[type="number"] {
+  min-height: var(--control-h);
+  box-sizing: border-box;
+}
+
+/* checkboxes and radios */
+:root[data-theme='openmarket'] input[type='checkbox'],
+:root[data-theme='openmarket'] input[type='radio'] {
+  accent-color: var(--primary-bg);
+}
+
+:root[data-theme='openmarket'] input[type='checkbox']:focus-visible,
+:root[data-theme='openmarket'] input[type='radio']:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* tab strips inside dialogs */
+:root[data-theme='openmarket'] .ds-tab,
+:root[data-theme='openmarket'] .glyph-tab {
+  color: var(--muted);
+}
+
+:root[data-theme='openmarket'] .ds-tab:hover,
+:root[data-theme='openmarket'] .glyph-tab:hover,
+:root[data-theme='openmarket'] .glyph-tab:focus-visible {
+  color: #b8b8b8;
+}
+
+:root[data-theme='openmarket'] .ds-tab.active,
+:root[data-theme='openmarket'] .glyph-tab.active {
+  color: #ffffff;
+}
+
+:root[data-theme='openmarket'] .ds-tab.active {
+  border-bottom-color: var(--tab-rule);
+}
+
+:root[data-theme='openmarket'] .glyph-tab.active {
+  border-color: var(--tab-rule);
+}
+
 
 /*
  * Chart legend. Values are the measured legend tokens of docs/spikes/openmarket-theme/tokens.md ("Chart: legend,

@@ -5,6 +5,36 @@ pine editor font: "Vost Roboto Mono", "Roboto Mono", ui-monospace, monospace
 indicator legend value colour: rgb(219, 219, 219)
 prefs.v1 theme: openmarket
 after reload: {"id":"openmarket","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
+dialog background: rgb(31, 31, 31)
+dialog border: rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)
+dialog radius: 12px
+dialog shadow: rgba(0, 0, 0, 0.48) 0px 8px 24px 0px
+scrim: rgba(0, 0, 0, 0.5)
+close button hover wash: rgba(219, 219, 219, 0.07)
+close button focus ring: ring
+menu item height: a gap in tokens.md, Vost keeps its own
+active tab ink: rgb(255, 255, 255)
+active tab rule: rgb(242, 242, 242)
+number input focus border: rgb(140, 140, 140)
+number input radius: 6px
+number input height: 34
+checkbox accent: rgb(242, 242, 242)
+button hover border: rgb(61, 61, 61)
+button hover ink: rgb(255, 255, 255)
+button radius: 6px
+menu background: rgb(24, 24, 24)
+menu border: rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)
+menu radius: 8px
+menu shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
+menu item hover: rgba(219, 219, 219, 0.07)
+layout menu background: rgb(24, 24, 24)
+layout menu radius: 8px
+layout menu shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
+toast background: rgb(22, 22, 24)
+toast border (top): rgb(51, 51, 51)
+toast radius: 8px
+toast shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
+metric tooltip: not reachable from the same page without a dedicated fixture, checked by the unit tests on the tokens
 back to classic: {"id":"classic","bg":"#09090b","accent":"#3b82f6","onAccent":"#fff","mono":"ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace","body":"Inter, \"Segoe UI\", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif","bodyBg":"rgb(9, 9, 11)","interLoaded":true,"monoLoaded":true}
 classic chart ground #09090b
 requests outside the Vost server: 0
