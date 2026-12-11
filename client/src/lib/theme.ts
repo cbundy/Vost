@@ -17,6 +17,8 @@ export type ThemeColors = Record<ThemeKey, string>;
 export interface ChartColors {
   background: string; text: string; grid: string; gridFaint: string; crosshair: string; crosshairFaint: string;
   crosshairLabel: string; scaleBorder: string; refLine: string; exit: string; benchmark: string; highLowLabel: string;
+  /** The pane edge and its hover wash, and the text on a high-low label. */
+  paneSeparator: string; paneSeparatorHover: string; highLowText: string;
 }
 
 const CLASSIC = {
@@ -81,14 +83,36 @@ export const DEFAULT_THEME_ID = 'classic';
 const THEMES: Record<string, ThemeColors> = { [DEFAULT_THEME_ID]: CLASSIC, openmarket: OPENMARKET };
 const FONTS: Record<string, ThemeFont> = { [DEFAULT_THEME_ID]: CLASSIC_FONT, openmarket: OPENMARKET_FONT };
 
+/**
+ * The OpenMarket chart values, laid over the palette-derived ones. Each names its row in
+ * `docs/spikes/openmarket-theme/tokens.md` ("Chart: legend, scales, crosshair", "Bottom area", "Open menu"), or
+ * "gap: from the palette" where the reference sets the value by script and the theme's own palette is used.
+ */
+const OPENMARKET_CHART: Partial<ChartColors> = {
+  background: '#121214', // chart ground
+  grid: 'rgba(255,255,255,0.07)', // gridline hairline, white at 7%
+  scaleBorder: 'rgba(255,255,255,0.07)', // chart edge: 1px chart-cell hairline
+  paneSeparator: 'rgba(255,255,255,0.07)', // chart-cell hairline
+  paneSeparatorHover: 'rgba(255,255,255,0.05)', // summary hover wash
+  crosshair: '#797979', // crosshair
+  crosshairLabel: '#3d3d3d', // open menu: tooltip background (the floating-label surface)
+  highLowLabel: '#3d3d3d', // open menu: tooltip background
+  highLowText: '#f2f2f2', // open menu: tooltip text
+  // text (#9a9a9a muted), candle colours (live/danger), gridFaint, crosshairFaint, refLine, exit, benchmark:
+  // gap: from the palette
+};
+/** Chart-colour overrides by theme id, laid over `chartColors(palette)`. */
+const CHART_OVERRIDES: Record<string, Partial<ChartColors> | undefined> = { openmarket: OPENMARKET_CHART };
+
 let activeId = DEFAULT_THEME_ID;
 let active: ThemeColors = CLASSIC;
 const listeners = new Set<() => void>();
 
 /** Registers (or replaces) a theme; it becomes selectable with `setTheme`. */
-export function registerTheme(id: string, colors: ThemeColors, font: ThemeFont = CLASSIC_FONT): void {
+export function registerTheme(id: string, colors: ThemeColors, font: ThemeFont = CLASSIC_FONT, chart?: Partial<ChartColors>): void {
   THEMES[id] = colors;
   FONTS[id] = font;
+  CHART_OVERRIDES[id] = chart;
 }
 
 /** The chart-canvas font of the active theme. */
@@ -175,7 +199,7 @@ export function rgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
-function chartColors(t: ThemeColors): ChartColors {
+function chartColors(t: ThemeColors, over?: Partial<ChartColors>): ChartColors {
   return {
     background: t.bg,
     text: t.muted,
@@ -189,6 +213,10 @@ function chartColors(t: ThemeColors): ChartColors {
     exit: rgba(t.muted, 0.9),
     benchmark: t.text,
     highLowLabel: '#1e3a8a',
+    paneSeparator: '#E0E3EB', // the library defaults, which Classic always painted
+    paneSeparatorHover: 'rgba(178, 181, 189, 0.2)',
+    highLowText: t.text,
+    ...over,
   };
 }
 
@@ -196,7 +224,7 @@ function chartColors(t: ThemeColors): ChartColors {
 export const chartTheme: Readonly<ChartColors> = Object.defineProperties(
   {} as ChartColors,
   Object.fromEntries(
-    Object.keys(chartColors(CLASSIC)).map((k) => [k, { get: () => chartColors(active)[k as keyof ChartColors], enumerable: true }]),
+    Object.keys(chartColors(CLASSIC)).map((k) => [k, { get: () => chartColors(active, CHART_OVERRIDES[activeId])[k as keyof ChartColors], enumerable: true }]),
   ),
 );
 

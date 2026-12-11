@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setTheme } from '../../lib/theme';
 import { DrawingPrimitive } from './drawingPrimitive';
 import { getTool } from './tools';
 
@@ -218,5 +219,27 @@ describe('note popups', () => {
     expect(prim.hit(inPopup)).toBeNull();
     prim.setPopups(null, new Set(['n']));
     expect(prim.hit(inPopup)).toEqual({ id: 'n', handle: null });
+  });
+});
+
+describe('axis label colours follow the theme', () => {
+  afterEach(() => {
+    setTheme('classic');
+    vi.unstubAllGlobals();
+  });
+  const label = () => {
+    const prim = make();
+    prim.set([{ id: 'c', tool: 'crossLine', anchors: [{ time: 200, price: 40 }] }], ['c'], null);
+    return prim.priceAxisViews()[0];
+  };
+  it('Classic keeps near-black text on the blue', () => {
+    expect(label().textColor()).toBe('#09090b');
+    expect(label().backColor()).toBe('#60a5fa');
+  });
+  it('OpenMarket paints the chart ground as text on its accent', () => {
+    vi.stubGlobal('document', { documentElement: { setAttribute: () => {} } });
+    setTheme('openmarket');
+    expect(label().textColor()).toBe('#121214');
+    expect(label().backColor()).toBe('#f2f2f2');
   });
 });

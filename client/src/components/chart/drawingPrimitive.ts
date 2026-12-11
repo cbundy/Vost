@@ -14,7 +14,7 @@ import { cssColor, resolveStyle, timeframeKind, visibleOn } from '../../lib/draw
 import { anchorRange, type Anchor, type Drawing } from '../../lib/drawings';
 import { inBox, type Rect } from '../../lib/drawingSelection';
 import { onGlyphLoaded } from '../../lib/iconSets';
-import { theme } from '../../lib/theme';
+import { chartTheme, rgba, theme } from '../../lib/theme';
 import { drawingBox } from '../../lib/toolbarPlacement';
 import { fractionToPoint, pointToFraction } from './paneAnchor';
 import { getTool } from './tools';
@@ -322,7 +322,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
           for (const h of tool.handles(pts, view)) {
             ctx.beginPath();
             ctx.arc(h.x, h.y, HANDLE_RADIUS, 0, Math.PI * 2);
-            ctx.fillStyle = theme.bg;
+            ctx.fillStyle = chartTheme.background;
             ctx.fill();
             ctx.lineWidth = 2;
             ctx.strokeStyle = theme.text;
@@ -337,7 +337,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
           for (const p0 of pts.slice(0, placed)) {
             ctx.beginPath();
             ctx.arc(p0.x, p0.y, HANDLE_RADIUS, 0, Math.PI * 2);
-            ctx.fillStyle = theme.bg;
+            ctx.fillStyle = chartTheme.background;
             ctx.fill();
             ctx.lineWidth = 2;
             ctx.strokeStyle = theme.text;
@@ -359,7 +359,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
       const box = this.box;
       if (box) {
         ctx.save();
-        ctx.fillStyle = 'rgba(96, 165, 250, 0.15)';
+        ctx.fillStyle = rgba(theme.accent2, 0.15);
         ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
         ctx.setLineDash([4, 3]);
         ctx.lineWidth = 1;
@@ -391,7 +391,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
         price.push({
           coordinate: () => series.priceToCoordinate(p) ?? -1000,
           text: () => series.priceFormatter().format(p),
-          textColor: () => '#09090b',
+          textColor: () => chartTheme.background,
           backColor: back,
           visible: () => this.shown(d) && series.priceToCoordinate(p) !== null,
         });
@@ -403,7 +403,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
             const fmt = chart.options().localization.timeFormatter;
             return fmt ? fmt(t as Time) : String(t);
           },
-          textColor: () => '#09090b',
+          textColor: () => chartTheme.background,
           backColor: back,
           visible: () => this.shown(d) && chart.timeScale().logicalToCoordinate(timeToLogical(this.getTimes(), t) as never) !== null,
         });

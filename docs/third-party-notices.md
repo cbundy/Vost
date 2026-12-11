@@ -1,6 +1,6 @@
 # Third-party notices
 
-Vost itself is MIT licensed (see [LICENSE](../LICENSE)). The pictures of the Icons, Emojis and Stickers drawing tools are bundled from the open sets below, as curated subsets stored in `client/src/lib/iconSets/`. They are loaded only when the picker opens or a stored picture is drawn, and nothing is fetched from the internet. The OpenMarket theme bundles two fonts (Inter and Roboto Mono) from `@fontsource` packages; they load from the Vost server too.
+Vost itself is MIT licensed (see [LICENSE](../LICENSE)). The pictures of the Icons, Emojis and Stickers drawing tools are bundled from the open sets below, as curated subsets stored in `client/src/lib/iconSets/`. They are loaded only when the picker opens or a stored picture is drawn, and nothing is fetched from the internet. The OpenMarket theme bundles three fonts (Inter, Roboto Mono and Barlow Semi Condensed) from `@fontsource` packages; they load from the Vost server too.
 
 ## Lucide icons
 
@@ -36,3 +36,9 @@ Vost itself is MIT licensed (see [LICENSE](../LICENSE)). The pictures of the Ico
 - Used for: the code and number font of the **OpenMarket** theme, the latin subset in weights 400, 500, 600 and 700, self-hosted from `client/src/themes/openmarket.css` under the family name `Vost Roboto Mono`.
 - Source: <https://github.com/googlefonts/robotomono>, package `@fontsource/roboto-mono` 5.3.1.
 - Licence: SIL Open Font License 1.1 (<https://openfontlicense.org>). "Copyright 2015 The Roboto Mono Project Authors (https://github.com/googlefonts/robotomono)". The full text is in the `LICENSE` file of the package.
+
+## Barlow Semi Condensed
+
+- Used for: the chart legend font of the **OpenMarket** theme, the latin subset in weights 500 and 600, self-hosted from `client/src/themes/openmarket.css` under the family name `Vost Barlow Semi Condensed`.
+- Source: <https://github.com/jpt/barlow>, package `@fontsource/barlow-semi-condensed` 5.3.1.
+- Licence: SIL Open Font License 1.1 (<https://openfontlicense.org>). "Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)". The full text is in the `LICENSE` file of the package.

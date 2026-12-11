@@ -72,6 +72,24 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+@font-face {
+  font-family: 'Vost Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Vost Barlow Semi Condensed';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root[data-theme='openmarket'] {
   --bg: #0f0f0f;
   --bg-2: #161616;
@@ -97,6 +115,7 @@
   --backdrop-rgb: 10, 10, 10;
   --font-ui: 'Vost Inter', Inter, sans-serif;
   --mono: 'Vost Roboto Mono', 'Roboto Mono', ui-monospace, monospace;
+  --font-legend: 'Vost Barlow Semi Condensed', 'Barlow Semi Condensed', sans-serif;
   --menu-bg: #181818;
   --floating: #161618;
   --floating-border: #333333;
@@ -381,4 +400,73 @@
 
 :root[data-theme='openmarket'] .glyph-tab.active {
   border-color: var(--tab-rule);
+}
+
+
+/*
+ * Chart legend. Values are the measured legend tokens of docs/spikes/openmarket-theme/tokens.md ("Chart: legend,
+ * scales, crosshair"): title #9a9a9a, value #dbdbdb on a #0f0f0fb3 backing, buttons #8c8c8c (hover #b8b8b8 on a 5%
+ * white wash with a #ffffff26 border), 20px bar height, Barlow Semi Condensed (9px on phones).
+ */
+:root[data-theme='openmarket'] .chart-legend,
+:root[data-theme='openmarket'] .pane-legend {
+  font-family: var(--font-legend);
+  font-weight: 500;
+}
+
+:root[data-theme='openmarket'] .chart-legend .legend-title,
+:root[data-theme='openmarket'] .legend-row-name,
+:root[data-theme='openmarket'] .pane-legend .pane-legend-title {
+  color: #9a9a9a;
+  font-weight: 600;
+}
+
+:root[data-theme='openmarket'] .chart-legend .legend-ohlc,
+:root[data-theme='openmarket'] .chart-legend .legend-sub,
+:root[data-theme='openmarket'] .legend-row-entry,
+:root[data-theme='openmarket'] .pane-legend .pane-legend-entry {
+  font-family: var(--font-legend);
+}
+
+:root[data-theme='openmarket'] .chart-legend .legend-ohlc b,
+:root[data-theme='openmarket'] .chart-legend .legend-sub b,
+:root[data-theme='openmarket'] .legend-row-entry,
+:root[data-theme='openmarket'] .pane-legend .pane-legend-entry {
+  color: #dbdbdb;
+  background: #0f0f0fb3;
+}
+
+/* The entries carry an inline plot colour, which beats any rule on the entry;
+   the value is the bold child, so colour it directly. */
+:root[data-theme='openmarket'] .legend-row-entry b,
+:root[data-theme='openmarket'] .pane-legend .pane-legend-entry b {
+  color: #dbdbdb;
+}
+
+:root[data-theme='openmarket'] .legend-btn {
+  color: #8c8c8c;
+  height: 20px;
+  border: 1px solid transparent;
+}
+
+:root[data-theme='openmarket'] .legend-btn:hover,
+:root[data-theme='openmarket'] .legend-btn:focus-visible {
+  color: #b8b8b8;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: #ffffff26;
+}
+
+@media (max-width: 600px) {
+  :root[data-theme='openmarket'] .chart-legend,
+  :root[data-theme='openmarket'] .pane-legend {
+    font-size: 9px;
+  }
+
+  :root[data-theme='openmarket'] .chart-legend .legend-title,
+  :root[data-theme='openmarket'] .chart-legend .legend-ohlc,
+  :root[data-theme='openmarket'] .chart-legend .legend-sub,
+  :root[data-theme='openmarket'] .legend-row,
+  :root[data-theme='openmarket'] .pane-legend .pane-legend-title {
+    font-size: 9px;
+  }
 }

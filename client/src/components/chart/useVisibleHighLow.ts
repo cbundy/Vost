@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { IChartApi, IPriceLine, ISeriesApi } from 'lightweight-charts';
-import { chartTheme, theme, useActiveTheme } from '../../lib/theme';
+import { chartTheme, useActiveTheme } from '../../lib/theme';
 import { visibleHighLow } from '../../lib/visibleHighLow';
 import { useStore } from '../../state/store';
 
@@ -21,7 +21,7 @@ export function useVisibleHighLow(chart: IChartApi | null, series: ISeriesApi<'C
         axisLabelVisible: false,
         title: '',
         axisLabelColor: chartTheme.highLowLabel,
-        axisLabelTextColor: theme.text,
+        axisLabelTextColor: chartTheme.highLowText,
       });
     const hi: IPriceLine = make();
     const lo: IPriceLine = make();

@@ -169,6 +169,7 @@ export function ChartPanel({
         textColor: chartTheme.text,
         fontSize: 11,
         fontFamily: themeFont().ui,
+        panes: { separatorColor: chartTheme.paneSeparator, separatorHoverColor: chartTheme.paneSeparatorHover },
       },
       grid: {
         vertLines: { color: chartTheme.grid },
@@ -223,7 +224,8 @@ export function ChartPanel({
   const themeId = useActiveTheme();
   useEffect(() => {
     const repaint = () => chartRef.current?.applyOptions({
-      layout: { background: { type: ColorType.Solid, color: chartTheme.background }, textColor: chartTheme.text, fontFamily: themeFont().ui },
+      layout: { background: { type: ColorType.Solid, color: chartTheme.background }, textColor: chartTheme.text, fontFamily: themeFont().ui,
+        panes: { separatorColor: chartTheme.paneSeparator, separatorHoverColor: chartTheme.paneSeparatorHover } },
       grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
       crosshair: {
         vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshairLabel },
