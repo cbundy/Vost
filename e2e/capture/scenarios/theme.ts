@@ -1,6 +1,7 @@
 import type { Scenario } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
+import { OM, expectStyle, readStyles } from '../theme-checks.ts';
 
 const SCRIPT = '//@version=6\nindicator("Theme check", overlay=true)\nplot(ta.sma(close, 20), "SMA 20", color=color.orange)\n';
 
@@ -80,6 +81,108 @@ export const theme: Scenario = {
       if (!(await dialog.getByLabel(/^OpenMarket/).isChecked())) throw new Error('OpenMarket is not still checked');
     });
     await ctx.screenshot('openmarket-kept');
+    await ctx.step('OpenMarket dialog: surface, border, radius, shadow, a hovered button and a focused input', async () => {
+      const modal = dialog;
+      const m = await readStyles(modal);
+      expectStyle(notes, 'dialog background', m.background, OM.dialogBg);
+      expectStyle(notes, 'dialog border', m.border, Array(4).fill(OM.floatingBorder).join('|'));
+      expectStyle(notes, 'dialog radius', m.radius, OM.radiusLg);
+      expectStyle(notes, 'dialog shadow', m.shadow.split(') ')[0] + ') ' + m.shadow.split(') ')[1], OM.dialogShadow);
+      const scrim = await page.locator('.modal-overlay').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+      expectStyle(notes, 'scrim', scrim, 'rgba(0, 0, 0, 0.5)');
+      const close = dialog.locator('.modal-head button').first();
+      await close.hover();
+      await page.waitForTimeout(250);
+      const c = await readStyles(close);
+      expectStyle(notes, 'close button hover wash', c.background, OM.hover);
+      await close.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      const f = await readStyles(close);
+      expectStyle(notes, 'close button focus ring', f.outline.endsWith(OM.focus) && f.outline.includes('2px') ? 'ring' : f.outline, 'ring');
+      notes.push('menu item height: a gap in tokens.md, Vost keeps its own');
+    });
+    await ctx.screenshot('openmarket-dialog');
+    await closeSettings();
+    await ctx.step('OpenMarket indicator settings: tabs, a checkbox, a focused number input, a hovered button', async () => {
+      await showSideSection(page, 'Indicators', narrow);
+      await page.locator('#add-indicator-select').selectOption('ema');
+      await page.getByRole('button', { name: 'Settings Exponential moving average' }).click();
+      const dlg = page.locator('.modal').filter({ has: page.getByRole('tab', { name: 'Visibility' }) });
+      await dlg.waitFor();
+      const active = await readStyles(dlg.locator('.ds-tab.active'));
+      expectStyle(notes, 'active tab ink', active.color, OM.white);
+      const rule = await dlg.locator('.ds-tab.active').evaluate((el) => getComputedStyle(el).borderBottomColor);
+      expectStyle(notes, 'active tab rule', rule, OM.tabRule);
+      const num = dlg.locator('input[type="number"]').first();
+      await num.focus();
+      await page.waitForTimeout(250);
+      const n = await readStyles(num);
+      expectStyle(notes, 'number input focus border', n.border.split('|')[0], OM.focus);
+      expectStyle(notes, 'number input radius', n.radius, OM.radiusSm);
+      expectStyle(notes, 'number input height', n.height, OM.controlH);
+      await dlg.getByRole('tab', { name: 'Visibility' }).click();
+      const check = dlg.locator('input[type="checkbox"]').first();
+      await check.waitFor();
+      expectStyle(notes, 'checkbox accent', (await readStyles(check)).accent, OM.primaryBg);
+      const save = dlg.getByRole('button', { name: 'Cancel' });
+      await save.hover();
+      await page.waitForTimeout(250);
+      const b = await readStyles(save);
+      expectStyle(notes, 'button hover border', b.border.split('|')[0], OM.buttonHoverBorder);
+      expectStyle(notes, 'button hover ink', b.color, OM.white);
+      expectStyle(notes, 'button radius', b.radius, OM.radiusSm);
+      await ctx.screenshot('openmarket-indicator-settings');
+      await dlg.getByRole('button', { name: 'Cancel' }).click();
+      await dlg.waitFor({ state: 'detached' });
+      if (narrow && (await page.getByRole('dialog', { name: 'Sidebar' }).count()) > 0) {
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+      }
+    });
+    await ctx.step('OpenMarket chart context menu with a hovered item', async () => {
+      const box = (await page.locator('.chart-container canvas').first().boundingBox())!;
+      await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.4, { button: 'right' });
+      const menu = page.locator('.chart-context-menu');
+      await menu.waitFor();
+      await menu.getByRole('menuitem').first().hover();
+      await page.waitForTimeout(250);
+      const s = await readStyles(menu);
+      expectStyle(notes, 'menu background', s.background, OM.menuBg);
+      expectStyle(notes, 'menu border', s.border, Array(4).fill(OM.floatingBorder).join('|'));
+      expectStyle(notes, 'menu radius', s.radius, OM.radius);
+      expectStyle(notes, 'menu shadow', s.shadow, OM.floatingShadow);
+      expectStyle(notes, 'menu item hover', (await readStyles(menu.getByRole('menuitem').first())).background, OM.hover);
+      await ctx.screenshot('openmarket-context-menu');
+      await page.keyboard.press('Escape');
+    });
+    await ctx.step('OpenMarket layout menu', async () => {
+      if (!(await page.locator('.layout-name-btn').first().isVisible())) await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.locator('.layout-name-btn').first().click();
+      const menu = page.locator('.lm-menu');
+      await menu.waitFor();
+      const s = await readStyles(menu);
+      expectStyle(notes, 'layout menu background', s.background, OM.menuBg);
+      expectStyle(notes, 'layout menu radius', s.radius, OM.radius);
+      expectStyle(notes, 'layout menu shadow', s.shadow, OM.floatingShadow);
+      await ctx.screenshot('openmarket-layout-menu');
+      await page.keyboard.press('Escape');
+    });
+    await ctx.step('OpenMarket toast (Load demo dataset)', async () => {
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('button', { name: /Import CSV/ }).first().click();
+      await page.getByRole('button', { name: 'Load demo dataset' }).click();
+      const toast = page.locator('.toast.success');
+      await toast.waitFor();
+      const s = await readStyles(toast);
+      expectStyle(notes, 'toast background', s.background, OM.toastBg);
+      expectStyle(notes, 'toast border (top)', s.border.split('|')[0], OM.floatingBorder);
+      expectStyle(notes, 'toast radius', s.radius, OM.radius);
+      expectStyle(notes, 'toast shadow', s.shadow, OM.floatingShadow);
+      await ctx.screenshot('openmarket-toast');
+    });
+    notes.push('metric tooltip: not reachable from the same page without a dedicated fixture, checked by the unit tests on the tokens');
+    await openSettings();
     await ctx.step('pick Classic: the page repaints back', async () => {
       await dialog.getByLabel(/^Classic/).check();
       await page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'classic');

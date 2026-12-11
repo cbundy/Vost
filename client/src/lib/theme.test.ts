@@ -72,6 +72,47 @@ describe('openmarket theme', () => {
   });
 });
 
+describe('openmarket controls', () => {
+  const raw = JSON.parse(readFileSync(fileURLToPath(new URL('../../../docs/spikes/openmarket-theme/raw/openmarket-tokens.json', import.meta.url)), 'utf8')).appearances.dark as Record<string, string>;
+  const norm = (v: string | undefined): string => (v ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/\b0\./g, '.').trim();
+  const measured: Record<string, string> = {
+    '--floating': '--mode-floating', '--floating-border': '--mode-floating-border', '--shadow-floating': '--mode-floating-shadow', '--shadow-dialog': '--mode-dialog-shadow',
+    '--scrim': '--mode-scrim', '--hover': '--mode-hover', '--active': '--mode-active', '--tooltip-bg': '--mode-tooltip-bg', '--tooltip-ink': '--mode-tooltip-ink',
+    '--tooltip-title': '--mode-tooltip-title', '--input-bg': '--mode-input-bg', '--input-border': '--mode-input-border', '--input-border-hover': '--mode-input-border-hover',
+    '--focus': '--mode-focus', '--primary-bg': '--mode-primary-bg', '--primary-hover': '--mode-primary-hover', '--primary-pressed': '--mode-primary-pressed',
+    '--primary-ink': '--mode-primary-ink', '--check-off-border': '--mode-check-off-border', '--tab-rule': '--mode-tab-rule',
+  };
+  for (const [tok, key] of Object.entries(measured)) {
+    it(`${tok} equals ${key} in the measured tokens`, () => {
+      expect(norm(declared(omBlock, tok))).toBe(norm(raw[key]));
+    });
+  }
+
+  it('declares the dialog and control sizes', () => {
+    expect(declared(omBlock, '--radius-lg')).toBe('12px');
+    expect(declared(omBlock, '--control-h')).toBe('34px');
+    expect(declared(omBlock, '--menu-bg')).toBe('#181818');
+  });
+
+  it('scopes every rule after @font-face to the OpenMarket theme', () => {
+    const body = omCss.replace(/@font-face\s*\{[^}]*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules = [...body.matchAll(/([^{}]+)\{[^}]*\}/g)].map((m) => m[1].trim());
+    expect(rules.length).toBeGreaterThan(20);
+    for (const sel of rules) for (const one of sel.split(/,\s*(?![^(]*\))/)) expect(one.trim().startsWith(":root[data-theme='openmarket']")).toBe(true);
+  });
+
+  it('classic :root keeps the dialog radius and shadow it had', () => {
+    expect(declared(rootBlock, '--radius-lg')).toBe('12px');
+    expect(declared(rootBlock, '--shadow-dialog')).toBe('0 24px 64px rgba(0, 0, 0, 0.6)');
+  });
+
+  it('every shadow read from --shadow-floating in styles.css has a fallback', () => {
+    const uses = [...css.matchAll(/box-shadow:\s*var\(--shadow-floating([^;]*);/g)];
+    expect(uses.length).toBeGreaterThanOrEqual(15);
+    for (const m of uses) expect(m[1].startsWith(',')).toBe(true);
+  });
+});
+
 describe('theme.ts', () => {
   it('has a :root block to compare against', () => {
     expect(rootBlock).toContain('--bg:');
