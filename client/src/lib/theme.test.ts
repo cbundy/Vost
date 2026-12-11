@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getTheme, isThemeId, onThemeChange, registerTheme, setTheme, theme, themeVar, upColor, type ThemeColors } from './theme';
+import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getTheme, isThemeId, onThemeChange, registerTheme, setTheme, theme, themeColors, themeFont, themeIds, themeVar, upColor, type ThemeColors } from './theme';
 
 const css = readFileSync(fileURLToPath(new URL('../styles.css', import.meta.url)), 'utf8');
 const rootBlock = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
@@ -24,6 +24,54 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+const omCss = readFileSync(fileURLToPath(new URL('../themes/openmarket.css', import.meta.url)), 'utf8');
+const omBlock = /:root\[data-theme='openmarket'\]\s*\{([^}]*)\}/.exec(omCss)?.[1] ?? '';
+const declared = (block: string, name: string): string | undefined => new RegExp(`${name}:\\s*([^;]+);`).exec(block)?.[1].trim();
+
+describe('openmarket theme', () => {
+  it('is registered when the module loads', () => {
+    expect(isThemeId('openmarket')).toBe(true);
+    expect(themeIds()).toEqual(expect.arrayContaining(['classic', 'openmarket']));
+  });
+
+  for (const [key, cssVar] of Object.entries(THEME_CSS_VARS)) {
+    it(`${key} equals ${cssVar} in openmarket.css`, () => {
+      expect(declared(omBlock, cssVar)?.toLowerCase()).toBe(themeColors('openmarket')![key as keyof ThemeColors].toLowerCase());
+    });
+  }
+
+  it('its font strings equal the --font-ui and --mono tokens, and the chart font is the same family list', () => {
+    setTheme('openmarket');
+    try {
+      expect(declared(omBlock, '--font-ui')).toBe(themeFont().ui);
+      expect(declared(omBlock, '--mono')).toBe("'Vost Roboto Mono', 'Roboto Mono', ui-monospace, monospace");
+      expect(themeFont().faces).toEqual(['Vost Inter']);
+    } finally {
+      setTheme('classic');
+    }
+  });
+
+  it('classic keeps its chart font and loads no bundled face', () => {
+    expect(themeFont()).toEqual({ ui: "Inter, 'Segoe UI', system-ui, sans-serif", faces: [] });
+  });
+
+  it('declares no @font-face under the family Inter or Roboto Mono, and loads every file from @fontsource', () => {
+    const faces = [...omCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    expect(faces.length).toBe(8);
+    for (const f of faces) {
+      expect(/font-family:\s*'(Vost Inter|Vost Roboto Mono)'/.test(f)).toBe(true);
+      const urls = [...f.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)].map((m) => m[1]);
+      expect(urls.length).toBe(1);
+      expect(urls[0]).toMatch(/^@fontsource\/(inter|roboto-mono)\/files\/[\w-]+\.woff2$/);
+    }
+    expect(omCss).not.toMatch(/font-family:\s*'?(Inter|Roboto Mono)'?\s*;/);
+  });
+
+  it('classic :root has the tokens the stylesheet now reads', () => {
+    for (const t of ['--on-accent', '--accent-end', '--font-ui']) expect(rootBlock).toContain(`${t}:`);
+  });
+});
+
 describe('theme.ts', () => {
   it('has a :root block to compare against', () => {
     expect(rootBlock).toContain('--bg:');
@@ -45,13 +93,22 @@ describe('theme.ts', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
   });
 
-  for (const bg of ['bg', 'panel'] as const) {
-    it(`body text on ${bg} is at least 4.5:1`, () => {
-      expect(contrast(theme.text, theme[bg])).toBeGreaterThanOrEqual(4.5);
-    });
-    it(`muted labels on ${bg} are at least 3:1`, () => {
-      expect(contrast(theme.muted, theme[bg])).toBeGreaterThanOrEqual(3);
-      expect(contrast(theme.muted2, theme[bg])).toBeGreaterThanOrEqual(3);
+  for (const id of ['classic', 'openmarket']) {
+    const t = () => themeColors(id)!;
+    for (const bg of ['bg', 'panel'] as const) {
+      it(`${id}: body text on ${bg} is at least 4.5:1`, () => {
+        expect(contrast(t().text, t()[bg])).toBeGreaterThanOrEqual(4.5);
+      });
+      it(`${id}: muted labels on ${bg} are at least 3:1`, () => {
+        expect(contrast(t().muted, t()[bg])).toBeGreaterThanOrEqual(3);
+        expect(contrast(t().muted2, t()[bg])).toBeGreaterThanOrEqual(3);
+      });
+    }
+    it(`${id}: the on-accent ink is readable on the accent`, () => {
+      const block = id === 'classic' ? rootBlock : omBlock;
+      const ink = declared(block, '--on-accent') ?? declared(rootBlock, '--on-accent')!;
+      const full = ink === '#fff' ? '#ffffff' : ink;
+      expect(contrast(full, t().accent)).toBeGreaterThanOrEqual(3);
     });
   }
 });

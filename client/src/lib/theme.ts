@@ -38,18 +38,67 @@ const CLASSIC = {
   amber: '#f59e0b',
 } as const;
 
+/**
+ * The OpenMarket palette. Each value is a measured token of the reference, `docs/spikes/openmarket-theme/tokens.md`
+ * ("Page ground and text" table), flattened to `#rrggbb`; the accent is the one gap in the reference (see the
+ * comment on it).
+ */
+const OPENMARKET = {
+  bg: '#0f0f0f', // page ground
+  bg2: '#161616', // input wash (3% white) over the ground, flattened
+  panel: '#171717', // raised ground
+  panel2: '#1f1f1f', // raised wash
+  panel3: '#2e2e2e', // strong wash
+  border: '#282828', // hairline border
+  border2: '#2e2e2e', // control border
+  border3: '#4a4a4a', // strong border
+  text: '#dbdbdb', // body ink
+  muted: '#9a9a9a', // secondary ink
+  muted2: '#8a8a8a', // tertiary ink
+  // The site sets its accent by script, so the sheets only hold fallbacks: the first, #e0e0e0, is monochrome like
+  // the dark appearance's controls (primary button #f2f2f2 on ink #0f0f0f).
+  accent: '#e0e0e0',
+  accent2: '#f2f2f2',
+  green: '#23d18b', // up
+  red: '#d9303e', // down
+  amber: '#e0af68', // warning
+} as const;
+
+/** The fonts a theme paints with on the chart canvases (CSS cannot reach them). */
+export interface ThemeFont {
+  /** The `font-family` value for chart text. */
+  ui: string;
+  /** Bundled families to load before the chart text can use them (empty when the theme uses system fonts). */
+  faces: string[];
+}
+
+const CLASSIC_FONT: ThemeFont = { ui: "Inter, 'Segoe UI', system-ui, sans-serif", faces: [] };
+const OPENMARKET_FONT: ThemeFont = { ui: "'Vost Inter', Inter, sans-serif", faces: ['Vost Inter'] };
+
 export const DEFAULT_THEME_ID = 'classic';
 
 /** Every theme by id. */
-const THEMES: Record<string, ThemeColors> = { [DEFAULT_THEME_ID]: CLASSIC };
+const THEMES: Record<string, ThemeColors> = { [DEFAULT_THEME_ID]: CLASSIC, openmarket: OPENMARKET };
+const FONTS: Record<string, ThemeFont> = { [DEFAULT_THEME_ID]: CLASSIC_FONT, openmarket: OPENMARKET_FONT };
 
 let activeId = DEFAULT_THEME_ID;
 let active: ThemeColors = CLASSIC;
 const listeners = new Set<() => void>();
 
 /** Registers (or replaces) a theme; it becomes selectable with `setTheme`. */
-export function registerTheme(id: string, colors: ThemeColors): void {
+export function registerTheme(id: string, colors: ThemeColors, font: ThemeFont = CLASSIC_FONT): void {
   THEMES[id] = colors;
+  FONTS[id] = font;
+}
+
+/** The chart-canvas font of the active theme. */
+export function themeFont(): ThemeFont {
+  return FONTS[activeId] ?? CLASSIC_FONT;
+}
+
+/** The registered palette of theme `id` (for tests and previews). */
+export function themeColors(id: string): ThemeColors | undefined {
+  return isThemeId(id) ? THEMES[id] : undefined;
 }
 
 /** Whether `id` names a registered theme. */
