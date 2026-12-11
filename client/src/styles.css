@@ -1280,6 +1280,7 @@ button.icon {
 
 /* the family's pop-out list; fixed so the rail's scrolling does not clip it */
 .drawing-flyout {
+  --rail-flyout-gap: 4px;
   position: fixed;
   z-index: 70;
   min-width: 190px;

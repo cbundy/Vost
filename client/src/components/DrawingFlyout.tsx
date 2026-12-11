@@ -17,7 +17,8 @@ export type FlyoutProps = {
   onClose: (restoreFocus: boolean) => void;
 };
 
-const GAP = 4;
+/** Used when the stylesheet leaves --rail-flyout-gap unset. */
+const DEFAULT_GAP = 4;
 const MARGIN = 8;
 
 /** The pop-out list of a rail family: sections of radio items with a star each. Fully keyboard operable. */
@@ -31,8 +32,10 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
     if (!el) return;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    let left = anchor.right + GAP;
-    if (left + w > window.innerWidth - MARGIN) left = Math.max(MARGIN, anchor.left - GAP - w);
+    const read = parseFloat(getComputedStyle(el).getPropertyValue('--rail-flyout-gap'));
+    const gap = Number.isFinite(read) ? read : DEFAULT_GAP;
+    let left = anchor.right + gap;
+    if (left + w > window.innerWidth - MARGIN) left = Math.max(MARGIN, anchor.left - gap - w);
     const top = Math.max(MARGIN, Math.min(anchor.top, window.innerHeight - h - MARGIN));
     setPos({ left, top });
   }, [anchor]);
