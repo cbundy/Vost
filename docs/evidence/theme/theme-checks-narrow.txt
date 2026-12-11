@@ -30,6 +30,14 @@ menu item hover: rgba(219, 219, 219, 0.07)
 layout menu background: rgb(24, 24, 24)
 layout menu radius: 8px
 layout menu shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
+drawing-tools trigger height (ref 32px): 32
+drawing-tools trigger padding (ref 0 10px): 0px 10px 0px 10px
+drawing-tools trigger radius (ref 8px): 8px
+rail hidden on a phone: true
+menu lists Trend line: true
+menu lists a star: true
+menu lists the magnet radios: true
+no horizontal scroll (scrollWidth <= innerWidth): true
 toast background: rgb(22, 22, 24)
 toast border (top): rgb(51, 51, 51)
 toast radius: 8px
