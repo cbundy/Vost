@@ -1,0 +1,9 @@
+-- ran 2026-12-15T10:34:24Z
+-- dev-query --factory -c "select device, count(*), max(ts) as last_event from factory.event_log where repo='cbundy/Vost' group by 1 order by 3 desc"
+
+            device            | count |         last_event         
+------------------------------+-------+----------------------------
+ coder-vost-loop              |  1359 | 2026-12-15 10:34:00.044+00
+ coder-vost-orchestrator-loop | 90580 | 2026-12-14 12:42:00.03+00
+(2 rows)
+

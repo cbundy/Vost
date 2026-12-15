@@ -1,0 +1,146 @@
+issue: #493
+state: open
+labels: 
+author: cbundy
+title: OpenMarket theme: top bar, toolbars, side panels and dock take openmarket layout
+blocked by #491 closed [] Theme setting with an OpenMarket theme: reference captures, colours and fonts
+blocks #495 open [ready] OpenMarket theme across the remaining screens, and a final check against the reference
+body:
+In the OpenMarket theme, gives the app frame openmarket's layout: the top bar, the left drawing toolbar, the right side rail and panels, and the bottom dock take its positions, sizes, spacing, icon sizes and control shapes. High risk: layout, not only colour, changes, and every screen sits in this frame.
+
+<details><summary>Exploration</summary>
+
+- Frame: `.app` grid in `client/src/styles.css:72-77` (40px top bar row), `App.tsx` (141 lines), `TopBar.tsx` (297), `TopBarData.tsx`, `TopBarMore.tsx`, `DrawingRail.tsx`, `DrawingFlyout.tsx`, `FavoritesBar.tsx`, `SideRail.tsx`, `Sidebar.tsx`, `BottomDock.tsx`, `Splitter.tsx`, `ChartGrid.tsx`; narrow layout in the `responsive` capture.
+- The measured openmarket frame (bar heights, toolbar widths, gaps, icon sizes, button radii, where each control sits) is in `docs/spikes/openmarket-theme/tokens.md` and its reference captures.
+
+</details>
+
+## Acceptance criteria
+With OpenMarket picked, the app frame captured at desktop and narrow matches the openmarket reference in placement, size and spacing; every Vost control stays reachable; Classic is unchanged.
+
+<details><summary>Details</summary>
+
+- Top bar, left toolbar, right rail and panel, and bottom area have the reference's heights, widths, paddings, gaps, separators, icon sizes and button shapes (within 1 px at 1440x900).
+- Where openmarket places a control Vost also has (symbol, interval, layout, settings, drawing tools, panels), the Vost control sits in the same place; Vost controls openmarket lacks keep a place in the nearest matching group, styled the same way, and none is lost.
+- Layout changes are scoped to `[data-theme='openmarket']` in `client/src/themes/openmarket.css`; a component changes its markup only when CSS cannot reach the reference, and then branches on the active theme in one place.
+- Keyboard focus order and labels stay as today; the narrow (390x844) layout has no horizontal scroll.
+- Classic captures of `topbar`, `drawing-rail`, `layouts`, `responsive` and `pane-resize` are unchanged.
+
+</details>
+
+## Files to touch
+The top bar, the side toolbars and panels, the bottom dock and the OpenMarket stylesheet.
+
+<details><summary>Details</summary>
+
+- `client/src/themes/openmarket.css` - frame rules.
+- `client/src/App.tsx`, `TopBar.tsx`, `TopBarData.tsx`, `TopBarMore.tsx`, `DrawingRail.tsx`, `DrawingFlyout.tsx`, `FavoritesBar.tsx`, `SideRail.tsx`, `Sidebar.tsx`, `BottomDock.tsx` - only where markup must differ.
+- `e2e/capture/scenarios/theme.ts` - frame steps at desktop and narrow.
+- `docs/guide/getting-started.md` - the frame in OpenMarket, where the guide describes control positions.
+
+</details>
+
+## Risk
+high - it moves controls on every screen; scoping to the theme and the Classic captures guard today's look.
+
+## Test plan
+Captures compare the frame with the reference in both sizes; the Classic captures show no change.
+
+<details><summary>Details</summary>
+
+- `npm run -s e2e:capture -- theme`: whole page in OpenMarket at desktop and narrow beside the reference captures, plus a note of each frame region's measured box against `tokens.md`.
+- `npm run -s e2e:capture -- topbar`, `-- drawing-rail`, `-- responsive` in Classic unchanged; `-- ui-audit` with OpenMarket picked reports no new layout or a11y finding.
+- `npm test` passes (existing tests of `sideRail`, `drawingRail`, `toolbarPlacement`).
+
+</details>
+
+## Observability
+- none - no new decision
+
+## Compatibility
+- none - no schema, event or reader change
+
+## Sequencing
+- after the theme-switch part.
+
+## Rollout
+merge - a whole build change, done when its PR merges.
+
+## Open decisions
+- none
+
+Part of #490, split by the factory loop.
+
+<!-- factory-loop:i490/ltpubac/s5/child/frame -->
+
+comments:
+--- 7606649570 cbundy 2026-12-11T01:35:20Z
+claimed-by: coder-vost-orchestrator-loop at 2026-12-11T01:35:18Z lease: 120
+<!-- callum-flow-claim -->
+renewed: 2026-12-11T10:20:15Z
+--- 7606766230 cbundy 2026-12-11T01:40:55Z
+### Waiting on the owner
+
+**Decision needed:** With no openmarket screenshots to compare against, what should the app frame be matched to?
+
+#### Context
+
+This part asks the frame to match openmarket's reference captures within 1 px, but there are none: the bot check blocked the browser and you chose to keep only what the site's style files give. Moving controls on every screen with no picture to check needs your call.
+
+<details><summary>Details</summary>
+
+spikes/openmarket-theme/README.md: no PNGs; tokens.md marks top bar height, toolbar width, icon size and panel widths as gaps (the probe read only custom properties). The component style sheets, fetched with curl today, hold some sizes: .tool-sidebar 53px wide, 24px icons, 1px edge; footer 36/50px; phone nav 54px, 38px buttons; 34px controls. Sizes only, not where controls sit.
+
+</details>
+
+#### Options
+
+- [ ] **A** - Match the sizes the site's style files give; keep Vost's control placement
+  The builder first adds the frame sizes from the component style sheets to tokens.md, then applies them under the OpenMarket theme. Checked against those numbers, not pictures.
+- [x] **B** - As A, and also move controls to where openmarket's page markup puts them
+  Placement inferred from the site's markup and styles, with no screenshot to confirm it.
+- [ ] **C** - I will add dark-theme screenshots of the frame at 1440x900 and 390x844 to the reference
+  Taken in a normal browser; the build matches sizes and placement against them.
+- [ ] **D** - Skip frame layout; the frame keeps Vost's sizes in OpenMarket colours
+  Close this part; only colours and shapes from the other parts apply.
+
+_Tick one box and remove the `factory:parked` label. `/factory resume` does not read the ticks: the note you give it is the answer._
+
+#### Recommendation
+
+**A** - It uses real measured values, needs no work from you, and does not move controls on every screen by guesswork.
+
+#### How to resume
+
+1. Tick one option, or write your answer as a comment.
+2. Then remove the `factory:parked` label, or run `/factory resume 493 "your answer"`. A comment or a tick alone does not resume.
+
+It parked from designing (question), and a resume goes on with designing.
+
+<!-- factory-loop:i493/ltpuxqo/s3/comment -->
+
+--- 7617719605 cbundy 2026-12-11T10:38:19Z
+The owner chose option B: the OpenMarket frame takes the sizes the site's style sheets give and also moves Vost's controls to where openmarket's page puts them, inferred from its markup and styles, with no screenshot to check against. That is a reference step and three frame regions, so this issue splits into four parts:
+
+1. **Frame reference** - extend the spike probe to read openmarket's layout sheets and component templates, and add to the reference the frame sizes and a placement map: for every Vost frame control, the openmarket spot it takes (or the nearest group for a control openmarket lacks). Documents only.
+2. **Top bar** - under OpenMarket, the top area takes the map's rows, heights, gaps, control shapes and order, at desktop and narrow.
+3. **Left drawing toolbar** - the drawing rail, its flyouts and the favourites bar take the map's width, icon size, edge and order.
+4. **Right rail, side panel and bottom dock** - the right rail, the side panel and its splitter, and the dock take the map's widths, heights, edges, tabs and order.
+
+Parts 2 to 4 wait for part 1 and are otherwise independent: each changes its own region, under OpenMarket only, and keeps Classic as it is. This issue stays open as the tracking issue and closes when all four are closed; the remaining-screens part waits for this issue.
+
+Why this split:
+- Why split: High risk and large: the owner chose to move controls by inferred placement, which first needs a reference spike (sizes plus a placement map) before any build, then three frame regions across about ten components that sit under every screen.
+- Why this many parts: One reference part plus one part per frame region (top, left, right and bottom). Fewer would mix the spike with risky layout moves or put all regions in one hard-to-review change; more would split regions that share one component set.
+- Why these parts: The reference is documents only and must exist before any region can be checked. Each region owns its own components and Classic captures (top bar; drawing rail and favourites; side rail, panel and dock), so each change is reviewable and guarded on its own.
+- Why this order: The three region parts wait for the reference, since their sizes and control places come from it; they are independent of each other and touch separate sections of the OpenMarket stylesheet and the theme capture.
+
+Split by the factory loop into:
+- #506: OpenMarket theme: frame sizes and a placement map in the reference - The layout parts need measured frame sizes and a control-by-control placement map before they can be built or checked.
+- #507: OpenMarket theme: the top bar takes openmarket layout and control placement - The top bar is its own component set and the riskiest move: every screen sits under it.
+- #508: OpenMarket theme: the left drawing toolbar takes openmarket layout - The drawing rail, flyouts and favourites bar live in the chart panel, apart from the app frame.
+- #509: OpenMarket theme: side rail, side panel and bottom dock take openmarket layout - The right rail, panel, splitter and dock share the app body grid and the saved size logic.
+
+<!-- factory-loop:i493/ltpuxqo/s5/comment -->
+
+stripped: 0
