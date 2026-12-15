@@ -1,0 +1,180 @@
+issue: #511
+state: closed
+labels: 
+author: cbundy
+title: OpenMarket theme: the top area becomes the global nav and chart toolbar rows
+blocks #512 open [ready] OpenMarket theme: a footer bar takes undo, redo, GitHub, range, connection and Help
+body:
+Under OpenMarket, the top of the app becomes two rows taken from the reference: a global nav row over a chart toolbar row, with each top-bar control in the place the placement map names, at desktop and narrow. High risk: every screen sits under it and controls move; Classic must stay exactly as it is. The controls the map sends to the footer (undo, redo, GitHub, range, connection, Help) stay where they are today; a sibling part moves them.
+
+<details><summary>Exploration</summary>
+
+- Read at `origin/main` (5e93b94): `docs/spikes/openmarket-theme/tokens.md` "Frame layout" (`### Global nav (top bar)` line 162, `### Chart toolbar` line 183) and "Placement map" (`### TopBar.tsx` 259, `### TopBarData.tsx` 290, `### TopBarMore.tsx` 299).
+- Frame grid: `.app` at `client/src/styles.css:82` (rows `40px minmax(0, 1fr) auto`), `.app-body` `:89`, `.topbar` `:106`, `.topbar-sep` `:146`, `.topbar-right` `:153`.
+- `client/src/components/TopBar.tsx` (297 lines): one flat `<header className="topbar">`; visibility by `topbarTier()` (`client/src/lib/paneSizes.ts:46`) and `UNDO_IN_MORE_MAX` 768; control elements built inline (`providerSelect`, `liveButton`, `replayButton`, `undoButtons`, `importButton`, `githubLink`, `helpLink`). `TopBarData.tsx` (99), `TopBarMore.tsx` (105). Mounted in `client/src/App.tsx:82`.
+- Theme hook: `useActiveTheme()` at `client/src/lib/theme.ts:237`, already used by `ChartPanel.tsx:224`. `client/src/themes/openmarket.css` (472 lines): every rule after `@font-face` must start `:root[data-theme='openmarket']`, enforced by `client/src/lib/theme.test.ts:188` ("scopes every rule after @font-face").
+- No size cap applies (no `scripts/lint.sh`; the gate is `npm run typecheck`, `npm test`, `npm run build`), but `TopBar.tsx` should not grow into a second layout inline (see Files to touch).
+- Capture: `e2e/capture/scenarios/theme.ts` (269 lines, desktop and narrow; helpers in `e2e/capture/theme-checks.ts`). Classic guards: `e2e/capture/scenarios/topbar.ts`, `layouts.ts`, `responsive.ts`, `ui-audit.ts`.
+- Guide: `docs/guide/getting-started.md:13` "The top bar" lists controls left to right; `:38` says the gear is at the right end of the top bar.
+- Siblings in flight: #508 (left toolbar) and #509 (right panel, dock) also add sections to `openmarket.css` and steps to `theme.ts`; #509 also touches `App.tsx`. Separate sections, no shared lines expected.
+
+</details>
+
+## Acceptance criteria
+With OpenMarket picked, the top area is two rows with the reference sizes and the placement map's order at desktop and narrow, every control stays reachable, and Classic is unchanged.
+
+<details><summary>Details</summary>
+
+- Global nav row: 40px high, padding `0 16px`, gap 10px (phone 54px, nav buttons 38px); left to right: Brand (logo mark 20px high), Layout menu (28px high, radius 8px, 6px left margin), then the right group (gap 6px, `margin-left: auto`): Inbox as the notification bell (28 x 28px, radius 8px), then one profile-style menu button (avatar 26 x 26px) whose menu holds Settings and Import CSV. Settings and Import CSV keep their accessible names and open the same dialogs.
+- Chart toolbar row: 44px high (phone 48px), content gap 12px, padding `0 16px 0 8px` (phone gap 3px, padding `0 12px 0 8px`), controls 32px high radius 8px; left to right: Symbol search (symbol button) with the Provider select in the symbol group, Timeframe, the Layout picker in the chart-controls cluster (gap 2px, trigger 28px high radius 6px), then the pinned right group (gap 4px, padding `0 8px`): Chart data, Live (go-live), Replay (32 x 32px), Pine Editor, Alerts, More.
+- Each box above equals its tokens.md value within 1 px at 1440x900 and the phone values at 390x844; the capture records each measured box beside its reference value.
+- Undo, Redo, GitHub, the Range control, the connection light and Help keep today's place and behaviour in OpenMarket (the footer part moves them); the More menu keeps today's rows for whatever does not fit.
+- Markup: OpenMarket's two rows are a separate component chosen once in `TopBar` on `useActiveTheme()`; the Classic render path produces the same DOM as today. Layout rules live in a "frame: top bar" section of `client/src/themes/openmarket.css`, every selector scoped to `:root[data-theme='openmarket']`, including the `.app` first row height (84px desktop, 102px phone).
+- Tab order follows the new visual order in OpenMarket and is unchanged in Classic; accessible names unchanged; no page-level horizontal scroll at 390x844.
+- Classic captures `topbar`, `layouts`, `responsive` are pixel-identical to `origin/main`.
+
+</details>
+
+## Files to touch
+The top bar components, a new OpenMarket top-bar component, the OpenMarket stylesheet, the theme capture and the guide.
+
+<details><summary>Details</summary>
+
+- `client/src/components/TopBar.tsx` - move the inline control builders into a shared module so both layouts render the same elements; branch once on `useActiveTheme()` to render the OpenMarket layout; Classic JSX unchanged.
+- `client/src/components/topBarControls.tsx` (new) - the shared control elements (provider select, timeframe select, live, replay, undo/redo, import, GitHub, help).
+- `client/src/components/TopBarOpenMarket.tsx` (new) - the nav row and the chart toolbar row, and the profile-style menu (reuse the pop-up pattern of `TopBarMore.tsx`).
+- `client/src/components/TopBarData.tsx`, `TopBarMore.tsx` - only if a class or alignment prop is needed.
+- `client/src/themes/openmarket.css` - new "frame: top bar" section; `.app` first-row height under OpenMarket.
+- `e2e/capture/scenarios/theme.ts` - a top-area step at desktop and narrow measuring each box against tokens.md and opening the profile menu.
+- `docs/guide/getting-started.md` "The top bar" (line 13) and "The Settings popup" (line 38) - where the controls sit in OpenMarket, with the new capture.
+
+</details>
+
+## Risk
+high - it moves the controls every screen uses; theme scoping and the pixel-identical Classic captures guard today's look.
+
+## Test plan
+The theme capture measures both rows against the reference at both sizes, and the Classic captures show no change.
+
+<details><summary>Details</summary>
+
+- `npm run -s e2e:capture -- theme`: OpenMarket at desktop and narrow, a top-area screenshot, the profile menu open, and a note of each measured box against its tokens.md value.
+- `npm run -s e2e:capture -- topbar`, `-- layouts`, `-- responsive` in Classic are pixel-identical to `origin/main`; `npm run -s e2e:capture -- ui-audit` with OpenMarket picked reports no new layout or a11y finding.
+- `npm test` passes, including `client/src/lib/theme.test.ts` (selector scoping) and `scripts/guide.test.ts`; a unit test for any order or fold logic the OpenMarket layout adds.
+
+</details>
+
+## Observability
+- none - no new decision
+
+## Compatibility
+- none - no schema, event or reader change
+
+## Sequencing
+- none (the frame reference, #506, is closing)
+
+## Rollout
+merge - a whole build change, done when its PR merges.
+
+## Open decisions
+- none
+
+Part of #507, split by the factory loop.
+
+<!-- factory-loop:i507/ltpvobd/s2/child/top -->
+
+comments:
+--- 7618656708 cbundy 2026-12-11T11:15:48Z
+claimed-by: coder-vost-orchestrator-loop at 2026-12-11T11:15:46Z lease: 120
+<!-- callum-flow-claim -->
+renewed: 2026-12-11T11:51:16Z
+--- 7618753224 cbundy 2026-12-11T11:20:10Z
+## Design brief (designer, 2026-12-11)
+
+Under the OpenMarket theme the top of the app becomes two rows, a global nav row over a chart toolbar row, with each top-bar control where the placement map puts it, at desktop and on a phone. High risk because every screen sits under it, but the Classic look and markup stay exactly as they are. The controls that move to the footer (undo, redo, GitHub, range, connection light and Help) wait in one marked group at the end of the toolbar row until the footer part takes them.
+
+<details><summary>Exploration</summary>
+
+- Read at `origin/main` (5e93b94): `docs/spikes/openmarket-theme/tokens.md` "Frame layout" (`### Global nav (top bar)` at line 162, `### Chart toolbar` at 183) and "Placement map" (`### TopBar.tsx` at 259, `### TopBarData.tsx` at 290, `### TopBarMore.tsx` at 299).
+- Frame grid: `.app` at `client/src/styles.css:82` (`grid-template-rows: 40px minmax(0, 1fr) auto`), `.app-body` at :89, `.topbar` at :106, `.brand` at :115, `.topbar-sep` at :146, `.topbar-right` at :153. 53 `.topbar`/`.brand` hits in `styles.css`.
+- `client/src/components/TopBar.tsx` (297 lines): one flat `<header className="topbar">` (line 155). Fold rules come from `topbarTier()` (`client/src/lib/paneSizes.ts:46`; full > 1600, compact <= 1600, narrow <= 1160, tiny <= 600) and `UNDO_IN_MORE_MAX` 768 (line 28). The control elements are built inline: `providerSelect` (75), `liveButton` (87), `replayButton` (99), `undoButtons` (118), `importButton` (128), `githubLink` (140), `helpLink` (148); the timeframe select is inline at 179-193, the brand at 159-171, the More rows at 229-287, Settings at 289. Mounted at `client/src/App.tsx:82`.
+- `client/src/components/TopBarMore.tsx` exports a generic `TopBarPopover` (line 5, props `label`, `className`, `align`, render-prop `children(close)`; renders `.topbar-more-pop` with `role` dialog named by `label`), reusable for the profile menu. `TopBarData.tsx` is 99 lines.
+- Theme hook: `useActiveTheme()` at `client/src/lib/theme.ts:257` (`useSyncExternalStore`). `client/src/themes/openmarket.css` (472 lines; sections at 144 "controls", 167 "menus and popovers", 243 "buttons", 292 "inputs"); its input rules exclude the top bar with `:not(.topbar *)` (lines 293-312) and style `.topbar-more-pop` inputs (328-356). `client/src/lib/theme.test.ts:184` ("scopes every rule after @font-face to the OpenMarket theme") strips comments and `@media` heads, then requires every selector to start `:root[data-theme='openmarket']`.
+- e2e selectors that assume `.topbar` as the header's class: `e2e/capture/topbar.ts:7,12` (`.topbar [data-live-status]`), `scenarios/layouts.ts:25,72,105,186,250`, `responsive.ts:31,63,72`, `pane-resize.ts:15`, `bar-countdown.ts:25`, `built-timeframe.ts:12,14`, `custom-timeframe.ts:13,15`, `drawing-manage.ts:99-104,644`, `network-audit.ts:21`, `outage.ts:29,52`, `symbol-view.ts:44,60`, `chart-history.ts:40`, `chart-reset.ts:38`, `pine-security.ts:31`. They run in Classic, but keeping `.topbar` on the OpenMarket header keeps the helpers (and the `:not(.topbar *)` input exclusion) valid there too.
+- Tests run in Vitest with `environment: 'node'` (`vitest.config.ts`); there is no DOM renderer, so fold/order logic belongs in a pure function under `client/src/lib/` with a `.test.ts`.
+- Capture: `e2e/capture/scenarios/theme.ts` (269 lines, viewports desktop and narrow, steps from line 64; OpenMarket layout-menu step at 226); helpers `readStyles`, `expectStyle`, `OM` in `e2e/capture/theme-checks.ts`. Classic guards: `topbar`, `layouts`, `responsive`, `ui-audit` scenarios.
+- Guide: `docs/guide/getting-started.md:13` "The top bar" (left-to-right list), `:25` "The manual" ("left of the Settings gear"), `:33` "The Settings popup" ("The gear at the right end of the top bar").
+- No size cap applies (no `scripts/lint.sh`; the gate is `npm run typecheck`, `npm test`, `npm run build`), but `TopBar.tsx` must not grow a second layout inline: the shared controls move out and the OpenMarket layout gets its own file.
+- Siblings: `issue-508` (left toolbar) has no branch on origin yet; #508 and #509 (right panel) each add their own section to `openmarket.css` and steps to `theme.ts`, and #509 touches `App.tsx`. Separate sections, no shared lines expected; whichever merges second rebases. #512 (footer) is blocked by this issue and lifts the footer-bound group this change leaves.
+
+</details>
+
+## Acceptance criteria
+With OpenMarket picked, the top area is two rows with the reference sizes and the placement map's order at desktop and on a phone, every control stays reachable with the same name and behaviour, and Classic looks and behaves exactly as today.
+
+<details><summary>Details</summary>
+
+- Global nav row: 40px high, padding `0 16px`, gap 10px (phone, viewport <= 600px: 54px high, nav buttons 38px). Left to right: Brand (logo mark 20px high, same `title` as today), the Layout menu (`LayoutMenu`, 28px high, radius 8px, 6px left margin), then the right group (gap 6px, `margin-left: auto`): Inbox as the notification bell (28 x 28px, radius 8px, unread badge kept), then one profile-style menu button (avatar 26 x 26px, a generic person glyph, `aria-label="Menu"`, `title="Settings and Import CSV"`) whose pop-up (reusing `TopBarPopover`) holds Settings and Import CSV. Both keep their accessible names and open the same dialogs (`SettingsDialog`, the CSV import via `onImportCsv`).
+- Chart toolbar row: 44px high (phone 48px), content gap 12px, padding `0 16px 0 8px` (phone gap 3px, padding `0 12px 0 8px`), its buttons 32px high radius 8px. Left to right: the symbol group (Symbol search, then the Provider select), Timeframe (the same select with "Add interval..."), the chart-controls cluster (gap 2px) holding the Layout picker (`LayoutPicker`, trigger 28px high radius 6px), then the pinned right group (gap 4px, padding `0 8px`, `margin-left: auto`): Chart data, Live, Replay (32 x 32px), Pine Editor, Alerts, More.
+- The footer-bound controls (Undo, Redo, the connection light, GitHub, Help, and the Range row) keep today's behaviour and fold rules in OpenMarket: they sit in one group with a single wrapper class (`topbar-footer-bound`) at the end of the chart toolbar row, after More, so #512 can lift the group whole. Undo and Redo fold into More at <= 768px, GitHub at <= 1600px, Help at <= 600px, and the Range row stays in More at <= 1160px, as in Classic.
+- Fold rules in OpenMarket reuse `topbarTier()`: Provider, Live and Replay fold into More at <= 1160px as in Classic; Import CSV never folds (it is in the profile menu); More renders only when it has at least one row. The decision of what shows where is one pure function (for example `topBarOmSlots(viewportW)` in `client/src/lib/`) that the component reads.
+- If the toolbar row's left part is still wider than the viewport, it scrolls sideways inside the row (the reference's `ticker-bar__scroll`, `min-width: 200px`); the pinned right group never scrolls away. No page-level horizontal scroll at 390x844 or 1440x900.
+- Every box above equals its tokens.md value within 1px at 1440x900 and the phone values at 390x844; the capture records each measured box beside its reference value.
+- Markup: `TopBar` branches once on `useActiveTheme()`. The Classic branch renders the same DOM as on `origin/main` (same elements, classes, order and attributes). The OpenMarket header keeps the class `topbar` (plus `topbar-om`) and holds two rows (`topbar-nav`, `topbar-toolbar`), so `.topbar [data-live-status]`, `.topbar select[title="Timeframe"]` and the `:not(.topbar *)` input exclusion keep working.
+- Layout rules live in a new "frame: top bar" section of `client/src/themes/openmarket.css`, every selector starting `:root[data-theme='openmarket']`, including the `.app` first row height (84px desktop, 102px at <= 600px). `styles.css` is unchanged.
+- Tab order follows the new visual order in OpenMarket and is unchanged in Classic; accessible names unchanged.
+- Switching theme at run time swaps the layout without a reload, and no open pop-up or dialog is left orphaned (Settings stays open when the switch is made from inside it).
+
+</details>
+
+## Files to touch
+The top bar component, two new files for the shared controls and the OpenMarket layout, a small fold rule with its test, the OpenMarket stylesheet, the theme capture and the guide.
+
+<details><summary>Details</summary>
+
+- `client/src/components/TopBar.tsx` - move the inline control builders (lines 75-152, the timeframe select at 179-193, the brand at 159-171) into a shared hook/module; branch once on `useActiveTheme()`; the Classic JSX (154-296) renders the same DOM. Keep the Settings and Interval dialog state in `TopBar` so a theme switch made inside Settings does not unmount the open dialog.
+- `client/src/components/topBarControls.tsx` (new) - a `useTopBarControls(props)` hook returning the shared elements and state (provider select, timeframe select, live, replay, undo/redo, import, GitHub, help, brand).
+- `client/src/components/TopBarOpenMarket.tsx` (new) - the nav row, the chart toolbar row, the footer-bound group and the profile menu (via `TopBarPopover` from `TopBarMore.tsx:5`).
+- `client/src/lib/topBarSlots.ts` (new) and `client/src/lib/topBarSlots.test.ts` (new) - the OpenMarket fold function over `topbarTier()` and `UNDO_IN_MORE_MAX` (export the latter from `TopBar.tsx` or move it to `paneSizes.ts`).
+- `client/src/components/Icons.tsx` - a person/avatar glyph for the profile button.
+- `client/src/components/TopBarData.tsx`, `TopBarMore.tsx` - only if a class or alignment prop is needed.
+- `client/src/themes/openmarket.css` - new "frame: top bar" section after line 472; `.app` first-row height under OpenMarket.
+- `e2e/capture/scenarios/theme.ts` - an OpenMarket top-area step at desktop and narrow measuring each box against tokens.md (helpers from `e2e/capture/theme-checks.ts`), opening the profile menu, and checking no page-level horizontal scroll.
+- `docs/guide/getting-started.md` lines 13-23 ("The top bar"), 25 ("The manual") and 33 ("The Settings popup") - add where the controls sit in OpenMarket, with the new capture.
+- `docs/e2e-visual-verification.md` - the theme scenario's line names the new files it writes.
+
+</details>
+
+## Risk
+high - it moves the controls every screen uses; the single theme branch, scoped CSS and the unchanged Classic captures guard today's look.
+
+## Test plan
+The theme capture measures both rows against the reference at both sizes and opens the new menu, a unit test pins the fold rules, and the Classic captures show no change.
+
+<details><summary>Details</summary>
+
+- `npm run -s e2e:capture -- theme`: OpenMarket at desktop (1440x900) and narrow (390x844): a top-area screenshot, the profile menu open, the More menu open at narrow, and a checks note listing each measured box against its tokens.md value (fails beyond 1px), the visual order of the controls, the tab order, and `scrollWidth <= innerWidth`.
+- `npm run -s e2e:capture -- topbar`, `-- layouts`, `-- responsive` in Classic: their screenshots show no visible change from `origin/main` and their checks text files are unchanged (the responsive `topbarHeight` stays 40). `npm run -s e2e:capture -- ui-audit` reports no new finding.
+- `client/src/lib/topBarSlots.test.ts`: what shows in each row and in More at 390, 600, 768, 1160, 1440 and 1700px.
+- `npm test` passes, including `client/src/lib/theme.test.ts:184` (selector scoping) and `scripts/guide.test.ts` (the guide's new image and links); `npm run typecheck` and `npm run build` pass.
+
+</details>
+
+## Observability
+- none - no new decision
+
+## Compatibility
+- none - no schema, event or reader change
+
+## Sequencing
+- none to merge first; #512 (the footer) waits on this change and lifts its footer-bound group. #508 and #509 add separate sections to the same stylesheet and capture; whichever merges later rebases.
+
+## Rollout
+merge - a whole build change, done when its PR merges.
+
+## Open decisions
+- none
+
+<!-- factory-loop:i511/ltpvom1/s2/comment -->
+
+stripped: 0

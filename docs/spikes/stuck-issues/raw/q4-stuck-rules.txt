@@ -1,0 +1,15 @@
+-- ran 2026-12-15T10:34:24Z
+-- dev-query --factory -c "select * from factory.stuck_rules order by state"
+
+    state    | minutes 
+-------------+---------
+ building    |      60
+ designing   |     240
+ fixing      |        
+ merge-queue |      30
+ parked      |      30
+ queued      |        
+ reviewing   |        
+ waiting     |        
+(8 rows)
+

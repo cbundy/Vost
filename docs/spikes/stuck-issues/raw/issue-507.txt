@@ -1,0 +1,103 @@
+issue: #507
+state: open
+labels: 
+author: cbundy
+title: OpenMarket theme: the top bar takes openmarket layout and control placement
+blocked by #506 closed [] OpenMarket theme: frame sizes and a placement map in the reference
+blocks #509 open [ready, factory:waiting] OpenMarket theme: side rail, side panel and bottom dock take openmarket layout
+body:
+In the OpenMarket theme, the top of the app takes openmarket's layout: its rows, heights, spacing, control sizes and shapes, and Vost's top-bar controls move to the places the reference's placement map gives, at desktop and narrow. High risk: every screen sits under the top bar, and controls move; Classic must stay exactly as it is.
+
+<details><summary>Exploration</summary>
+
+- Frame grid: `.app` at `client/src/styles.css:82` (40px top row), `.app-body` at `:89`, `.topbar` at `:106`, `.topbar-sep` `:146`, `.topbar-right` `:153`, top-bar pop-ups from `:2657`, top-bar control sizes from `:2811`.
+- Components: `client/src/components/TopBar.tsx` (297 lines), `TopBarData.tsx` (99), `TopBarMore.tsx` (105); mounted in `client/src/App.tsx:82`.
+- Theme hook for markup that must branch: `useActiveTheme()` in `client/src/lib/theme.ts:237`; theme-scoped rules live in `client/src/themes/openmarket.css` (472 lines), every selector starting `:root[data-theme='openmarket']`, which `client/src/lib/theme.test.ts:63` and `:188` enforce.
+- The reference sizes and the placement map come from the frame-reference sibling (`docs/spikes/openmarket-theme/tokens.md`, "Frame layout" and "Placement map").
+- Capture: `e2e/capture/scenarios/theme.ts` (269 lines, desktop and narrow); Classic guards `topbar.ts`, `layouts.ts`, `responsive.ts`.
+
+</details>
+
+## Acceptance criteria
+With OpenMarket picked, the top area matches the reference numbers and placement map at desktop and narrow, every top-bar control stays reachable, and Classic is unchanged.
+
+<details><summary>Details</summary>
+
+- Each top-area box (bar heights, paddings, gaps, separators, icon and button sizes, radii) equals its "Frame layout" value in `tokens.md` within 1 px at 1440x900, and the phone values at 390x844; the capture step records each measured box beside its reference value.
+- Every Vost top-bar control sits in the region and order the "Placement map" names; a control openmarket lacks sits in the group the map names, styled like its neighbours; none is lost or hidden behind a new menu the map does not name.
+- Layout rules are scoped to `:root[data-theme='openmarket']` in `client/src/themes/openmarket.css`. A component changes markup only when CSS cannot reach the map's order or rows (for example a second row), and then branches on `useActiveTheme()` in one place per component; the Classic markup path is untouched.
+- Tab order follows the new visual order in OpenMarket and stays as today in Classic; accessible names are unchanged; narrow (390x844) has no horizontal scroll.
+- Classic captures `topbar`, `layouts`, `responsive` are pixel-identical to `origin/main`.
+
+</details>
+
+## Files to touch
+The top bar's components where markup must differ, the OpenMarket stylesheet, the theme capture and the guide.
+
+<details><summary>Details</summary>
+
+- `client/src/themes/openmarket.css` - a "frame: top bar" section (and the `.app` row height under OpenMarket).
+- `client/src/components/TopBar.tsx`, `TopBarData.tsx`, `TopBarMore.tsx`, `client/src/App.tsx` - only where markup must differ.
+- `e2e/capture/scenarios/theme.ts` - a top-area step at desktop and narrow that records each box against the reference value.
+- `docs/guide/getting-started.md` ("The top bar", near line 13) - where the top-bar controls sit in OpenMarket, with the new capture.
+
+</details>
+
+## Risk
+high - it moves the controls every screen uses; theme scoping and the Classic captures guard today's look.
+
+## Test plan
+The theme capture measures the top area against the reference in both sizes, and the Classic captures show no change.
+
+<details><summary>Details</summary>
+
+- `npm run -s e2e:capture -- theme`: OpenMarket at desktop and narrow, a top-area screenshot and a note of each measured box against its `tokens.md` value.
+- `npm run -s e2e:capture -- topbar`, `-- layouts`, `-- responsive` in Classic match `origin/main`; `npm run -s e2e:capture -- ui-audit` with OpenMarket picked reports no new layout or a11y finding.
+- `npm test` passes, including `client/src/lib/theme.test.ts` (selector scoping) and `scripts/guide.test.ts`.
+
+</details>
+
+## Observability
+- none - no new decision
+
+## Compatibility
+- none - no schema, event or reader change
+
+## Sequencing
+- after the frame reference part.
+
+## Rollout
+merge - a whole build change, done when its PR merges.
+
+## Open decisions
+- none
+
+Part of #493, split by the factory loop.
+
+<!-- factory-loop:i493/ltpuxqo/s5/child/top -->
+
+comments:
+--- 7618505109 cbundy 2026-12-11T11:09:23Z
+claimed-by: coder-vost-orchestrator-loop at 2026-12-11T11:09:21Z lease: 120
+<!-- callum-flow-claim -->
+--- 7618650384 cbundy 2026-12-11T11:15:31Z
+The owner's choice on the epic (option B) moves Vost's top-bar controls to where openmarket puts them. The reference's placement map sends them to three places, not one: a global nav row, a chart toolbar row under it, and a footer bar at the bottom of the page that Vost does not have today (undo, redo, GitHub, the range control, the connection light and Help go there). This issue therefore splits in two:
+
+1. **Two-row top area** - under OpenMarket, the top area becomes the 40px global nav (logo, layout menu, inbox bell, a profile-style menu holding Settings and Import CSV) over the 44px chart toolbar (symbol with provider, timeframe, layout picker, then the pinned right group: chart data, live, replay, Pine Editor, Alerts, More), at desktop and narrow (54px and 48px on phones). The controls the map sends to the footer stay where Classic has them until part 2.
+2. **Footer bar** - under OpenMarket, a new 36px footer (50px on phones) at the bottom of the page takes undo and redo and GitHub on the left, and the range control, the connection light and Help on the right; the top area drops them. It waits for part 1 (both move controls out of the same top-bar component) and for the side rail, panel and dock part (#509), because the dock sits directly above the footer and both change the page's row grid.
+
+Classic stays pixel-identical throughout; every rule is scoped to the OpenMarket theme.
+
+Why this split:
+- Why split: The placement map (owner option B) sends the top-bar controls to three regions: a global nav, a chart toolbar row and a footer bar Vost does not have. Building two new rows, a profile menu and a new page footer in one high-risk change under every screen is too much for one review.
+- Why this many parts: Two parts: the top area (nav plus chart toolbar, both inside the top bar component) and the footer (a new page row). Splitting the two top rows apart would cut one component in half; one part would mix a new page row with the top-bar move.
+- Why these parts: The boundary is the page region: part 1 owns the header and its rows, part 2 owns the new bottom row and moves six controls into it. Each has its own capture step and Classic guards.
+- Why this order: The footer waits for the top area because both move controls out of TopBar and its shared builders; it also waits for #509 because the dock sits directly on the footer and both change the page row grid in App.tsx and openmarket.css.
+
+Split by the factory loop into:
+- #511: OpenMarket theme: the top area becomes the global nav and chart toolbar rows - The header and its two rows are one component set; it is the riskiest move and needs no other part.
+- #512: OpenMarket theme: a footer bar takes undo, redo, GitHub, range, connection and Help - A new page row Vost lacks; it touches App.tsx and sits under the dock, so it lands after the top area and #509.
+
+<!-- factory-loop:i507/ltpvobd/s2/comment -->
+
+stripped: 0

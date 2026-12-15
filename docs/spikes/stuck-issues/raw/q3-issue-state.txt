@@ -1,0 +1,11 @@
+-- ran 2026-12-15T10:34:23Z
+-- dev-query --factory -c "select issue, state, state_since, holder, claimed_at, lease_until, lease_lapsed, stuck_minutes, stuck from factory.issue_state where repo ilike 'cbundy/vost' and ended is not true order by issue"
+
+ issue |  state   |        state_since         |            holder            |         claimed_at         |        lease_until         | lease_lapsed | stuck_minutes | stuck 
+-------+----------+----------------------------+------------------------------+----------------------------+----------------------------+--------------+---------------+-------
+   495 | queued   | 2026-12-14 17:41:29.6+00   |                              |                            |                            |              |               | f
+   509 | queued   | 2026-12-14 17:41:29.71+00  | coder-vost-orchestrator-loop | 2026-12-11 11:09:47.046+00 | 2026-12-14 14:37:22.903+00 | t            |               | f
+   512 | queued   | 2026-12-14 17:41:29.806+00 |                              |                            |                            |              |               | f
+   516 | building | 2026-12-15 10:31:41.624+00 | coder-vost-loop              | 2026-12-14 17:43:37.61+00  | 2026-12-15 12:27:51.603+00 | f            |            60 | f
+(4 rows)
+

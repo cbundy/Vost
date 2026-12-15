@@ -1,0 +1,56 @@
+-- ran 2026-12-15T10:34:23Z
+-- dev-query --factory -c "select ts, issue, type, device, from_state, to_state, reason, why from factory.event_log where repo='cbundy/Vost' and issue in (495,507,509,511,512,516) and type in ('transition','ready','requeued','claimed','designer_routed','comment_posted') order by ts"
+
+             ts             | issue |      type       |            device            | from_state  |  to_state   |    reason     |  why   
+----------------------------+-------+-----------------+------------------------------+-------------+-------------+---------------+--------
+ 2026-12-10 18:32:23.999+00 |   495 | ready           | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-11 10:39:21.045+00 |   507 | ready           | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-11 10:39:23.345+00 |   509 | ready           | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-11 11:09:28.819+00 |   507 | claimed         | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-11 11:09:47.046+00 |   509 | claimed         | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-11 11:10:19.555+00 |   507 | transition      | coder-vost-orchestrator-loop |             | queued      |               | 
+ 2026-12-11 11:10:23.471+00 |   509 | transition      | coder-vost-orchestrator-loop |             | queued      |               | 
+ 2026-12-11 11:11:19.49+00  |   507 | transition      | coder-vost-orchestrator-loop | queued      | designing   |               | 
+ 2026-12-11 11:11:23.11+00  |   509 | transition      | coder-vost-orchestrator-loop | queued      | designing   |               | 
+ 2026-12-11 11:12:33.488+00 |   507 | designer_routed | coder-vost-orchestrator-loop |             |             | default       | 
+ 2026-12-11 11:12:35.712+00 |   509 | designer_routed | coder-vost-orchestrator-loop |             |             | default       | 
+ 2026-12-11 11:14:12.075+00 |   509 | transition      | coder-vost-orchestrator-loop | designing   | waiting     |               | 
+ 2026-12-11 11:14:25.212+00 |   509 | comment_posted  | coder-vost-orchestrator-loop |             | waiting     |               | 
+ 2026-12-11 11:15:40.513+00 |   511 | ready           | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-11 11:15:41.798+00 |   512 | ready           | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-11 11:15:43.748+00 |   507 | transition      | coder-vost-orchestrator-loop | designing   | closed      |               | split
+ 2026-12-11 11:15:54.066+00 |   511 | claimed         | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-11 11:16:19.976+00 |   511 | transition      | coder-vost-orchestrator-loop |             | queued      |               | 
+ 2026-12-11 11:16:40.186+00 |   511 | transition      | coder-vost-orchestrator-loop | queued      | designing   |               | 
+ 2026-12-11 11:18:15.702+00 |   511 | designer_routed | coder-vost-orchestrator-loop |             |             | default       | 
+ 2026-12-11 11:20:19.749+00 |   511 | transition      | coder-vost-orchestrator-loop | designing   | building    |               | 
+ 2026-12-11 11:42:25.483+00 |   511 | transition      | coder-vost-orchestrator-loop | building    | reviewing   |               | 
+ 2026-12-11 11:44:19.571+00 |   511 | transition      | coder-vost-orchestrator-loop | reviewing   | fixing      |               | 
+ 2026-12-11 11:49:16.013+00 |   511 | transition      | coder-vost-orchestrator-loop | fixing      | reviewing   |               | 
+ 2026-12-11 11:53:26.383+00 |   511 | transition      | coder-vost-orchestrator-loop | reviewing   | merge-queue |               | 
+ 2026-12-11 11:54:40.401+00 |   511 | transition      | coder-vost-orchestrator-loop | merge-queue | closed      |               | merged
+ 2026-12-12 16:04:16.283+00 |   516 | ready           | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-12 16:04:23.799+00 |   516 | claimed         | coder-vost-orchestrator-loop |             |             |               | 
+ 2026-12-12 16:05:20.881+00 |   516 | transition      | coder-vost-orchestrator-loop |             | queued      |               | 
+ 2026-12-12 16:06:23.043+00 |   516 | transition      | coder-vost-orchestrator-loop | queued      | designing   |               | 
+ 2026-12-12 16:08:16.238+00 |   516 | designer_routed | coder-vost-orchestrator-loop |             |             | default       | 
+ 2026-12-12 16:08:41.61+00  |   516 | transition      | coder-vost-orchestrator-loop | designing   | parked      |               | 
+ 2026-12-12 16:08:51.951+00 |   516 | comment_posted  | coder-vost-orchestrator-loop |             | parked      |               | 
+ 2026-12-14 17:40:51.941+00 |   509 | requeued        | coder-vost-loop              |             |             | lease-expired | 
+ 2026-12-14 17:41:03.831+00 |   516 | requeued        | coder-vost-loop              |             |             | lease-expired | 
+ 2026-12-14 17:41:29.6+00   |   495 | ready           | coder-vost-loop              |             |             |               | 
+ 2026-12-14 17:41:29.71+00  |   509 | ready           | coder-vost-loop              |             |             |               | 
+ 2026-12-14 17:41:29.806+00 |   512 | ready           | coder-vost-loop              |             |             |               | 
+ 2026-12-14 17:41:29.9+00   |   516 | ready           | coder-vost-loop              |             |             |               | 
+ 2026-12-14 17:43:37.61+00  |   516 | claimed         | coder-vost-loop              |             |             |               | 
+ 2026-12-14 17:44:40.682+00 |   516 | transition      | coder-vost-loop              |             | queued      |               | 
+ 2026-12-14 17:45:35.259+00 |   516 | transition      | coder-vost-loop              | queued      | designing   |               | 
+ 2026-12-14 17:47:29.294+00 |   516 | designer_routed | coder-vost-loop              |             |             | default       | 
+ 2026-12-14 17:47:53.497+00 |   516 | transition      | coder-vost-loop              | designing   | parked      |               | 
+ 2026-12-14 17:48:05.786+00 |   516 | comment_posted  | coder-vost-loop              |             | parked      |               | 
+ 2026-12-15 10:27:52.004+00 |   516 | transition      | coder-vost-loop              | parked      | queued      |               | 
+ 2026-12-15 10:28:01.858+00 |   516 | transition      | coder-vost-loop              | queued      | designing   |               | 
+ 2026-12-15 10:29:43.841+00 |   516 | designer_routed | coder-vost-loop              |             |             | default       | 
+ 2026-12-15 10:31:48.077+00 |   516 | transition      | coder-vost-loop              | designing   | building    |               | 
+(49 rows)
+

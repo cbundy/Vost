@@ -1,0 +1,179 @@
+issue: #516
+state: open
+labels: factory:building
+author: AuthorShin
+title: Stuck
+body:
+Why other issues are stuck
+comments:
+--- 7655187412 cbundy 2026-12-12T16:04:19Z
+claimed-by: coder-vost-orchestrator-loop at 2026-12-12T16:04:18Z lease: 120
+<!-- callum-flow-claim -->
+renewed: 2026-12-14T12:37:19Z
+--- 7655256047 cbundy 2026-12-12T16:08:44Z
+### Waiting on the owner
+
+**Decision needed:** What should this issue produce: a written investigation of why the other issues are stuck, a fix to the loop itself, or something else?
+
+#### Context
+
+The issue says only "Why other issues are stuck". It names no stuck issues, no symptom and no change to this app, so there is nothing to design yet.
+
+<details><summary>Details</summary>
+
+The issue body is the single line "Why other issues are stuck", with no comments beyond the loop's claim. Nothing in the Vost code (client, server, shared, scripts) controls whether factory issues move, so a code change here is unlikely to be the answer. Why issues stall (parked on a question, waiting on a condition, failing gates, stuck in review) is factory pipeline state. CLAUDE.md says to answer that from factory data with the fabriek query-factory-data skill, not from a change in this repo. A fix to the loop itself belongs in the dev-system repo.
+
+</details>
+
+#### Options
+
+- [ ] **A** - Investigation report in this repo
+  Query factory data, write the findings under docs/spikes/stuck-issues/, and keep this issue open (research).
+- [ ] **B** - Name the stuck issues
+  Comment with the issue numbers and what looks stuck about each, then I design a fix for each cause.
+- [ ] **C** - Raise it against the factory loop
+  Treat it as a loop problem and file it in dev-system, holding this issue until that one closes.
+- [ ] **D** - Close this issue
+  It was an ad-hoc question for the orchestrator, not repo work.
+
+_Tick one box and remove the `factory:parked` label. `/factory resume` does not read the ticks: the note you give it is the answer._
+
+#### Recommendation
+
+**B** - Knowing which issues are stuck and how makes the cause checkable and the fix concrete.
+
+#### How to resume
+
+1. Tick one option, or write your answer as a comment.
+2. Then remove the `factory:parked` label, or run `/factory resume 516 "your answer"`. A comment or a tick alone does not resume.
+
+It parked from designing (question), and a resume goes on with designing.
+
+<!-- factory-loop:i516/ltpxwn2/s3/comment -->
+
+--- 7708242263 cbundy 2026-12-14T17:41:03Z
+Claim lease expired, so the issue goes back to ready. Device: coder-vost-orchestrator-loop. Claimed at: 2026-12-12T16:04:18Z. Last renewal: 2026-12-14T12:37:19Z. Lease: 120 minutes.
+--- 7708312109 cbundy 2026-12-14T17:43:32Z
+claimed-by: coder-vost-loop at 2026-12-14T17:43:31Z lease: 120
+<!-- callum-flow-claim -->
+renewed: 2026-12-15T10:27:50Z
+--- 7708437376 cbundy 2026-12-14T17:47:57Z
+### Waiting on the owner
+
+**Decision needed:** What should this issue produce: an investigation of why other issues are stuck, fixes for named stuck issues, a loop fix, or nothing?
+
+#### Context
+
+The issue still says only "Why other issues are stuck", and the earlier question went unanswered: the claim expired and the issue came back without an answer, so there is still nothing concrete to design.
+
+<details><summary>Details</summary>
+
+The body is one line and the only comments are the loop's claim, the earlier parked question (no tick, no owner reply) and the lease-expiry notice. Nothing in the Vost client, server, shared or scripts code decides whether factory issues move; stalls (parked questions, open waits, failing gates, review) are pipeline state, answered from factory data with the query-factory-data skill, and a loop fix belongs in dev-system.
+
+</details>
+
+#### Options
+
+- [x] **A** - Investigation report in this repo
+  Query factory data, write findings under docs/spikes/stuck-issues/, keep this issue open as research.
+- [ ] **B** - Name the stuck issues
+  Comment with the issue numbers and the symptom of each; I then design a fix per cause.
+- [ ] **C** - Raise it against the factory loop
+  File it in dev-system and hold this issue until that one closes.
+- [ ] **D** - Close this issue
+  It was an ad-hoc question for the orchestrator, not repo work.
+
+_Tick one box and remove the `factory:parked` label. `/factory resume` does not read the ticks: the note you give it is the answer._
+
+#### Recommendation
+
+**B** - Knowing which issues are stuck and how makes the cause checkable and the fix concrete.
+
+#### How to resume
+
+1. Tick one option, or write your answer as a comment.
+2. Then remove the `factory:parked` label, or run `/factory resume 516 "your answer"`. A comment or a tick alone does not resume.
+
+It parked from designing (question), and a resume goes on with designing.
+
+<!-- factory-loop:i516/ltq1qke/s3/comment -->
+
+--- 7731787606 cbundy 2026-12-15T10:31:16Z
+## Design brief (designer, 2026-12-15)
+
+A written investigation of why the other open issues are stuck, kept in the repo under the spikes folder; no app code changes. The designer already found the main cause: three issues wait on each other in a loop, so none can ever start. The report records that with evidence and proposes how to break it, and this issue stays open as research.
+
+<details><summary>Exploration</summary>
+
+- Owner chose option A (investigation report in this repo), per the note and the ticked box on the issue.
+- `fabriek-factory-state --repo cbundy/Vost --format json` (run 2026-12-15T10:30Z): live issues #495, #509, #512 all `queued` for about 16h48m, every one `claimable: false, why: blocked` in the queue snapshot; free slots 1, no owner queue controls set; nothing flagged by the stuck rules (queued has no stuck rule, which is why the tool shows "Stuck: none" although nothing moves).
+- `callum-flow-issue-read` on each issue shows a dependency cycle:
+  - #509 (side rail, panel, dock) is blocked by #507 and has an open loop wait "issue #507 must be closed" (comment 7618621427).
+  - #507 is an epic (split by the loop on 2026-12-11 into #511 and #512); it closes only when both children closing. #511 is closed (merged as #514).
+  - #512 (footer bar) is blocked by #509.
+  - So #509 waits on #507, which waits on #512, which waits on #509: none can ever clear.
+  - #495 is blocked by epic #493, which holds #507/#509/#512, so it is stuck behind the same cycle.
+- The wait on #507 was set when #507 was still one issue; the split of #507 a minute later (11:15 vs 11:14) made #509's wait include its own dependent #512. The wait's stated reason (the top area must exist first) is met by #511, merged in #514 (commit 9bfd3d7 on origin/main).
+- Secondary signals worth recording: the orchestrator device `coder-vost-orchestrator-loop` wrote its last event 2026-12-14T12:42Z and its claims on #509 and #516 lapsed (lease-expiry comments 2026-12-14T17:40Z); #516 itself sat parked on an unanswered question for two days.
+- docs/spikes/ holds seven earlier spikes (e.g. docs/spikes/ui-audit/README.md, docs/spikes/openmarket-theme/) - their README layout (method, findings, proposed issues, raw/) is the model. scripts/guide.test.ts and scripts/docs/ do not scan docs/spikes/, so a new folder needs no index entry; it must still use only valid relative links.
+- Data tools available in the slot: `fabriek-factory-state` (/usr/local/bin) and `dev-query --factory` (read-only SQL on `factory.event_log`), with the saved queries named by the fabriek query-factory-data skill (Queue snapshots, Interventions, Lead time by stage).
+
+</details>
+
+## Acceptance criteria
+A report in the repo explains, with evidence from factory data and the issues themselves, why each stuck issue is stuck and what would unstick it, and names the follow-up work.
+
+<details><summary>Details</summary>
+
+- `docs/spikes/stuck-issues/README.md` exists and covers every issue the factory showed as live and not moving at the time of the run (at least #495, #509, #512), each with: its state and time in state, what it is blocked or waiting on, and the root cause.
+- The report shows the dependency cycle #509 -> #507 (epic) -> #512 -> #509 and how #495 inherits it through epic #493, with the timeline (wait set 2026-12-11T11:14Z, split of #507 at 11:15Z) and links to the issues and comments.
+- It states why the factory's stuck view did not flag them (no stuck rule for `queued`, cycle not detected) and notes the secondary causes found (lapsed orchestrator leases, the long unanswered park on #516), each with its evidence.
+- It proposes concrete follow-ups, each labelled with who acts: (a) breaking the cycle for Vost - e.g. #509's wait and blocked-by link should name #511 (closed) instead of epic #507 - an owner or loop action on GitHub, not done by this change; (b) a loop-side guard in the factory (dev-system) so a wait or blocked-by link on an epic that contains the waiter's own dependents is refused or flagged, and a stuck rule for long-`queued`-and-blocked issues.
+- Raw evidence (the `fabriek-factory-state --format json` output and each `dev-query --factory` query with its result) is committed under `docs/spikes/stuck-issues/raw/`, and the README says the exact commands used and when they ran.
+- No file under `client/`, `server/`, `shared/`, `scripts/` or `e2e/` changes; no em dash in the text.
+
+</details>
+
+## Files to touch
+Only new documentation: a report and its raw evidence in a new spike folder.
+
+<details><summary>Details</summary>
+
+- `docs/spikes/stuck-issues/README.md` (new) - method, per-issue findings, the cycle diagram (plain text or mermaid), causes, proposed follow-ups.
+- `docs/spikes/stuck-issues/raw/factory-state.json` (new) - `timeout 60 fabriek-factory-state --repo cbundy/Vost --format json` output.
+- `docs/spikes/stuck-issues/raw/*.txt` (new) - each `dev-query --factory` query (SQL plus output), e.g. the Queue snapshots and Interventions saved queries filtered to repo cbundy/vost and issues 493, 495, 507, 509, 511, 512, 516.
+
+</details>
+
+## Risk
+low - documentation only, no code, no GitHub writes.
+
+## Test plan
+The report is checked against the live factory data and the issues when it is written, and the normal test run confirms nothing else broke.
+
+<details><summary>Details</summary>
+
+- Builder reruns `timeout 60 fabriek-factory-state --repo cbundy/Vost --format json` and reads #493, #495, #507, #509, #511, #512 with `callum-flow-issue-read <N> --comments`, and confirms every claim in the README against that output (if the state changed since this brief, the report describes the state at its own run time and says so).
+- Every `dev-query --factory` command in the README is one the builder ran, with its output in raw/.
+- `npm test` passes (scripts/guide.test.ts is unaffected; links in the README are relative and resolve). No UI change, so no capture.
+
+</details>
+
+## Observability
+- none - no new decision
+
+## Compatibility
+- none - no schema, event or reader change
+
+## Sequencing
+- none
+
+## Rollout
+keep-open - research-only issue (owner option A): the report merges, the issue stays open for the follow-up actions it proposes.
+
+## Open decisions
+- none for this change. The report's follow-ups (how to break the #509/#507/#512 cycle, and whether to raise a loop guard in dev-system) are owner choices made after the report, not in it.
+
+<!-- factory-loop:i516/ltq1qke/s5/comment -->
+
+stripped: 0
