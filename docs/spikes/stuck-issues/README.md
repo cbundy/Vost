@@ -71,7 +71,7 @@ All three show `claimable: false, why: blocked` in the queue snapshot at 10:27Z 
 ## Secondary causes found
 
 - Orchestrator device lapsed: `coder-vost-orchestrator-loop` wrote its last event at 2026-12-14T12:42Z ([q5](raw/q5-devices.txt)). Its claims on #509 and #516 expired (leases ended 14:37Z; expiry comments at 17:40Z on [#509](https://github.com/cbundy/Vost/issues/509) and #516). `coder-vost-loop` took over, requeued them, and the factory state still shows #509's lease as lapsed. This did not cause the cycle (it was in place from 2026-12-11) but it cost about a day: the cycle was never re-evaluated.
-- #516 itself parked on an unanswered question from 2026-12-12T16:08Z, was requeued on lease expiry, parked again at 2026-12-14T17:47Z, and resumed only on 2026-12-15T10:27Z ([q2](raw/q2-transitions.txt)), about 42 hours in total. The parked rule is 30 minutes ([q4](raw/q4-stuck-rules.txt)) and the owner was not notified in a way that got an answer.
+- #516 itself parked on an unanswered question from 2026-12-12T16:08Z, was requeued on lease expiry, parked again at 2026-12-14T17:47Z, and resumed only on 2026-12-15T10:27Z ([q2](raw/q2-transitions.txt)), about 66 hours from the first park. The parked rule is 30 minutes ([q4](raw/q4-stuck-rules.txt)) and the owner was not notified in a way that got an answer.
 
 ## Proposed follow-ups
 
