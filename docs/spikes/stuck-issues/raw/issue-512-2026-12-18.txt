@@ -1,0 +1,81 @@
+issue: #512
+state: open
+labels: ready
+author: cbundy
+title: OpenMarket theme: a footer bar takes undo, redo, GitHub, range, connection and Help
+blocked by #511 closed [] OpenMarket theme: the top area becomes the global nav and chart toolbar rows
+blocked by #509 open [ready, factory:waiting] OpenMarket theme: side rail, side panel and bottom dock take openmarket layout
+body:
+Under OpenMarket, a footer bar appears at the bottom of the page, as in the reference, and takes the top-bar controls the placement map sends there: Undo and Redo and GitHub on the left, the range control, the connection light and Help on the right. Medium risk: a new page row and moved controls, OpenMarket only; Classic must stay exactly as it is.
+
+<details><summary>Exploration</summary>
+
+- Read at `origin/main` (5e93b94): `docs/spikes/openmarket-theme/tokens.md` `### Footer` (line 237: bar 36px, phone 50px, padding `0 12px`, gap 2px, 1px top border; left group gap 2px; right group gap 6px; separators 1 x 14px; undo, redo 28 x 28px radius 6px; community buttons 26 x 26px radius 6px; connection button 26px high, padding `0 8px`, radius 6px, 11px) and `### Frame` (line 150: footer reserve 36px). Placement map `### TopBar.tsx` (259): Undo, Redo -> footer left group; GitHub -> footer left group, community buttons; Range -> footer right group (go-to-date, session controls); Connection status -> footer right group; Help -> footer right group, last; the More menu's Range, Undo, Redo, GitHub and Help rows follow them.
+- Vost has no app footer today (`grep -il footer client/src/components/*.tsx` finds only dialog footers). `client/src/App.tsx` renders `TopBar`, `.app-body`, `BottomDock` in the `.app` grid (`client/src/styles.css:82`, rows `40px minmax(0, 1fr) auto`).
+- `client/src/components/TopBar.tsx`: `undoButtons`, `githubLink`, `helpLink`, `ConnectionStatus`, `ChartRangeControl` (More menu only). The top-area part moves these builders into a shared module.
+- Classic guards: `e2e/capture/scenarios/topbar.ts`, `layouts.ts`, `responsive.ts`, `conn-status.ts`, `docs.ts`. Scoping test `client/src/lib/theme.test.ts:188`.
+
+</details>
+
+## Acceptance criteria
+With OpenMarket picked, a footer with the reference's sizes holds undo, redo, GitHub, range, connection and Help in the map's order at desktop and narrow, they leave the top area and More menu, and Classic is unchanged.
+
+<details><summary>Details</summary>
+
+- Footer: 36px high (50px at 390x844), full width, padding `0 12px`, 1px top border, under the bottom dock; left group (gap 2px): Undo, Redo (28 x 28px, radius 6px), a 1 x 14px separator, GitHub (26px community button, radius 6px); right group (gap 6px): Range control, connection light (26px high, padding `0 8px`, radius 6px, 11px), Help last. Each box within 1 px of tokens.md; the capture records each measured box beside its value.
+- In OpenMarket these controls no longer appear in the top area or the More menu; none is lost at any width; accessible names, titles, shortcuts (Ctrl+Z, F1) and behaviour unchanged.
+- The footer renders only under OpenMarket (a branch on `useActiveTheme()` in one place in `App.tsx`); its rules live in a "frame: footer" section of `client/src/themes/openmarket.css`, every selector scoped to `:root[data-theme='openmarket']`; the `.app` grid gains the footer row under OpenMarket only. If the dock part (#509) already added a footer row, this part fills it instead of adding a second.
+- Tab order follows the visual order (footer after the chart and dock); no page-level horizontal scroll at 390x844; the bottom dock still resizes and collapses as before.
+- Classic captures `topbar`, `layouts`, `responsive`, `conn-status` are pixel-identical to `origin/main`.
+
+</details>
+
+## Files to touch
+A new footer component, the app frame and top bar where the controls leave, the OpenMarket stylesheet, the theme capture and the guide.
+
+<details><summary>Details</summary>
+
+- `client/src/components/AppFooter.tsx` (new) - the footer groups, reusing the shared control builders from the top-area part.
+- `client/src/App.tsx` - render the footer under OpenMarket after `BottomDock`.
+- `client/src/components/TopBarOpenMarket.tsx` - drop the controls that moved, and their More rows.
+- `client/src/themes/openmarket.css` - "frame: footer" section and the `.app` footer row.
+- `e2e/capture/scenarios/theme.ts` - a footer step at desktop and narrow measuring each box.
+- `docs/guide/getting-started.md` "The top bar" (line 13) and "The manual" (line 28, Help's place) - the OpenMarket footer, with the new capture.
+
+</details>
+
+## Risk
+medium - one new row and six moved controls, theme-scoped and guarded by the Classic captures.
+
+## Test plan
+The theme capture measures the footer against the reference at both sizes, and the Classic captures show no change.
+
+<details><summary>Details</summary>
+
+- `npm run -s e2e:capture -- theme`: OpenMarket at desktop and narrow, a footer screenshot with the dock open and collapsed, a note of each box against tokens.md, and Undo, Range and Help clicked from the footer.
+- `npm run -s e2e:capture -- topbar`, `-- layouts`, `-- responsive`, `-- conn-status` in Classic are pixel-identical to `origin/main`; `npm run -s e2e:capture -- ui-audit` with OpenMarket picked reports no new finding.
+- `npm test` passes, including `client/src/lib/theme.test.ts` and `scripts/guide.test.ts`.
+
+</details>
+
+## Observability
+- none - no new decision
+
+## Compatibility
+- none - no schema, event or reader change
+
+## Sequencing
+- after the two-row top area part (same top-bar files) and after #509 (the dock sits on the footer; both change the page row grid).
+
+## Rollout
+merge - a whole build change, done when its PR merges.
+
+## Open decisions
+- none
+
+Part of #507, split by the factory loop.
+
+<!-- factory-loop:i507/ltpvobd/s2/child/footer -->
+
+comments:
+stripped: 0

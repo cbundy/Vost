@@ -2,6 +2,43 @@
 
 Spike for [#516](https://github.com/cbundy/Vost/issues/516). Research only: no app code changes, and no GitHub write was made. The issue stays open for the follow-up actions below.
 
+## Status on 2026-12-18 (every open issue)
+
+Re-checked at 2026-12-18T10:20Z for the author's follow-up question on [#516](https://github.com/cbundy/Vost/issues/516): what is wrong with every open issue, and why is it not finished. This change makes no GitHub write.
+
+**What must happen next, and who does it.** The owner (or the loop, on the owner's word) takes one GitHub action: re-point [#509](https://github.com/cbundy/Vost/issues/509)'s blocked-by link and its open wait ("issue #507 must be closed") from epic [#507](https://github.com/cbundy/Vost/issues/507) to [#511](https://github.com/cbundy/Vost/issues/511), which is closed, and clear the `factory:waiting` label. After that the chain runs by itself: #509 builds, then [#512](https://github.com/cbundy/Vost/issues/512) (blocked only by #509 once #511 is closed), which lets epic #507 close, which frees epic [#493](https://github.com/cbundy/Vost/issues/493) and [#495](https://github.com/cbundy/Vost/issues/495), and then epic [#490](https://github.com/cbundy/Vost/issues/490) can close.
+
+**Nothing changed since 2026-12-15.** Evidence in [raw/factory-state-2026-12-18.json](raw/factory-state-2026-12-18.json):
+
+- #495, #509 and #512 are still `queued` since 2026-12-14T17:41Z (5318 minutes, about 3.7 days), all `claimable: false, why: blocked`, with 1 free slot.
+- The stuck view is still `"stuck": []`, because the `queued` rule is still null.
+- `coder-vost-orchestrator-loop` last wrote an event at 2026-12-14T12:42Z, yet #509 still shows it as holder with a lapsed lease (until 2026-12-14T14:37Z). Only `coder-vost-loop` is active.
+- On GitHub #509 still has labels `ready, factory:waiting` and is blocked by #507; #512 is blocked by #509 ([raw/issue-509-2026-12-18.txt](raw/issue-509-2026-12-18.txt), [raw/issue-512-2026-12-18.txt](raw/issue-512-2026-12-18.txt)).
+
+| Issue | State, time in state | Children | Waits on | Why it is not finished |
+|---|---|---|---|---|
+| [#490](https://github.com/cbundy/Vost/issues/490) Themes | Epic, not in the queue | Closed: #491, #492, #494. Open: #493, #495 | Its open children | #493 and #495 are open, and both sit behind the cycle |
+| [#493](https://github.com/cbundy/Vost/issues/493) App frame layout | Epic, not in the queue | Closed: #506, #508. Open: #507, #509 (and #512 through #507) | Its open children | Closes only when #507, #509 and #512 close |
+| [#495](https://github.com/cbundy/Vost/issues/495) Theme on remaining screens | `queued`, 5318 min, blocked | none | Epic #493 (open); #494 is closed | Inherits the cycle |
+| [#507](https://github.com/cbundy/Vost/issues/507) Top bar | Epic, not in the queue | Closed: #511. Open: #512 | #512 | Split on 2026-12-11; closes only when #512 closes |
+| [#509](https://github.com/cbundy/Vost/issues/509) Side rail, panel, dock | `queued`, 5318 min, blocked, lease lapsed | none | Epic #507 (link and wait) | The cycle: #507 needs #512, which needs #509. Its reason for waiting (the top area) is met by closed #511 |
+| [#512](https://github.com/cbundy/Vost/issues/512) Footer bar | `queued`, 5318 min, blocked | none | #509 (open); #511 is closed | Cannot start before #509 finishes |
+| [#516](https://github.com/cbundy/Vost/issues/516) Stuck (this report) | `building`, since 2026-12-18T10:17Z | none | Nothing | Research only. Stays open for the follow-ups below |
+
+The 2026-12-15 follow-up table below is still valid. Follow-up (a) is not done yet. For (b) to (e) no dev-system issue exists yet; whether to raise one is still the owner's choice.
+
+### Method for 2026-12-18
+
+| Command (all run 2026-12-18 at 10:20Z, after merging `origin/main` at v0.23.1) | Output |
+|---|---|
+| `timeout 60 fabriek-factory-state --repo cbundy/Vost --format json` | [raw/factory-state-2026-12-18.json](raw/factory-state-2026-12-18.json) |
+| `callum-flow-issue-read --list --state open`, and `--issues 491,492,494,506,508,511` for the closed children | [raw/open-issues-2026-12-18.txt](raw/open-issues-2026-12-18.txt) |
+| `callum-flow-issue-read <N> --comments` for 490, 493, 495, 507, 509, 512 | `raw/issue-<N>-2026-12-18.txt` (for example [#490](raw/issue-490-2026-12-18.txt)) |
+
+If the state moves after that time, this section still describes the state at its own run time.
+
+## Findings of 2026-12-15
+
 ## Summary
 
 Three issues are queued and none can ever start, because they wait on each other in a loop:
