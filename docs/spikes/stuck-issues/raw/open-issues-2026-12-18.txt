@@ -1,0 +1,18 @@
+# callum-flow-issue-read --list --state open
+#516 Stuck
+#512 OpenMarket theme: a footer bar takes undo, redo, GitHub, range, connection and Help
+#509 OpenMarket theme: side rail, side panel and bottom dock take openmarket layout
+#507 OpenMarket theme: the top bar takes openmarket layout and control placement
+#495 OpenMarket theme across the remaining screens, and a final check against the reference
+#493 OpenMarket theme: top bar, toolbars, side panels and dock take openmarket layout
+#490 Themes
+stripped: 0
+
+# callum-flow-issue-read --issues 491,492,494,506,508,511
+#491 closed [] Theme setting with an OpenMarket theme: reference captures, colours and fonts
+#492 closed [] OpenMarket theme: chart canvas, legend and labels match the reference
+#494 closed [] OpenMarket theme: dialogs, menus and form controls take openmarket shapes
+#506 closed [] OpenMarket theme: frame sizes and a placement map in the reference
+#508 closed [] OpenMarket theme: the left drawing toolbar takes openmarket layout
+#511 closed [] OpenMarket theme: the top area becomes the global nav and chart toolbar rows
+stripped: 0

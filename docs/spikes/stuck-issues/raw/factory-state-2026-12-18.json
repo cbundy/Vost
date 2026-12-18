@@ -1,0 +1,203 @@
+{
+  "at": "2026-12-18T10:20:05.843Z",
+  "at_source": "database now()",
+  "rules": {
+    "building": 60,
+    "designing": 240,
+    "fixing": null,
+    "merge-queue": 30,
+    "parked": 30,
+    "queued": null,
+    "reviewing": null,
+    "waiting": null
+  },
+  "github": {
+    "read": "live",
+    "note": "GitHub labels, state and claim comments are read now, not as of --at"
+  },
+  "stuck": [],
+  "skipped_events": [],
+  "repos": [
+    {
+      "repo": "cbundy/vost",
+      "coverage": {
+        "events": 92270,
+        "last_event_at": "2026-12-18T10:20:00.040Z",
+        "devices": [
+          {
+            "device": "coder-devsystem-loop",
+            "events": 2,
+            "last_event_at": "2026-12-14T17:39:59.923Z"
+          },
+          {
+            "device": "coder-vost-loop",
+            "events": 6422,
+            "last_event_at": "2026-12-18T10:20:00.040Z"
+          },
+          {
+            "device": "coder-vost-orchestrator-loop",
+            "events": 85846,
+            "last_event_at": "2026-12-14T12:42:00.030Z"
+          }
+        ],
+        "live_issue_sources": {
+          "event": 4,
+          "github": 0
+        },
+        "notes": []
+      },
+      "issues": [
+        {
+          "issue": 495,
+          "state": "queued",
+          "step": null,
+          "attempt": null,
+          "life": null,
+          "why": null,
+          "state_since": "2026-12-14T17:41:29.600Z",
+          "question": null,
+          "lease": null,
+          "detail": "v2 queued",
+          "minutes_in_state": 5318,
+          "holder": null,
+          "pr": null,
+          "stuck": null,
+          "source": "event",
+          "github": {
+            "state": "open",
+            "labels": [
+              "ready"
+            ],
+            "claim": null
+          },
+          "flags": []
+        },
+        {
+          "issue": 509,
+          "state": "queued",
+          "step": null,
+          "attempt": null,
+          "life": null,
+          "why": null,
+          "state_since": "2026-12-14T17:41:29.710Z",
+          "question": null,
+          "lease": {
+            "until": "2026-12-14T14:37:22.903Z",
+            "lapsed": true
+          },
+          "detail": "v2 queued",
+          "minutes_in_state": 5318,
+          "holder": "coder-vost-orchestrator-loop",
+          "pr": null,
+          "stuck": null,
+          "source": "event",
+          "github": {
+            "state": "open",
+            "labels": [
+              "factory:waiting",
+              "ready"
+            ],
+            "claim": null
+          },
+          "flags": []
+        },
+        {
+          "issue": 512,
+          "state": "queued",
+          "step": null,
+          "attempt": null,
+          "life": null,
+          "why": null,
+          "state_since": "2026-12-14T17:41:29.806Z",
+          "question": null,
+          "lease": null,
+          "detail": "v2 queued",
+          "minutes_in_state": 5318,
+          "holder": null,
+          "pr": null,
+          "stuck": null,
+          "source": "event",
+          "github": {
+            "state": "open",
+            "labels": [
+              "ready"
+            ],
+            "claim": null
+          },
+          "flags": []
+        },
+        {
+          "issue": 516,
+          "state": "building",
+          "step": "build",
+          "attempt": 1,
+          "life": "tq8kbt",
+          "why": null,
+          "state_since": "2026-12-18T10:17:53.478Z",
+          "question": null,
+          "lease": {
+            "until": "2026-12-18T12:12:02.613Z",
+            "lapsed": false
+          },
+          "detail": "v2 building, step build, attempt 1",
+          "minutes_in_state": 2,
+          "holder": "coder-vost-loop",
+          "pr": null,
+          "stuck": null,
+          "source": "event",
+          "github": {
+            "state": "open",
+            "labels": [
+              "factory:building"
+            ],
+            "claim": {
+              "device": "coder-vost-loop",
+              "at": "2026-12-18T10:11:57Z",
+              "lease_minutes": 120,
+              "renewed_at": null
+            }
+          },
+          "flags": []
+        }
+      ],
+      "recent": [],
+      "queue": {
+        "taken_at": "2026-12-18T10:13:53.000Z",
+        "age_minutes": 6,
+        "reason": "changed",
+        "considered": 3,
+        "free_slots": 1,
+        "owner": {
+          "priority": [],
+          "only": [],
+          "serial": false,
+          "new_off": false
+        },
+        "top": [
+          {
+            "issue": 509,
+            "rank": 1,
+            "score": 50,
+            "claimable": false,
+            "why": "blocked"
+          },
+          {
+            "issue": 512,
+            "rank": 2,
+            "score": 50,
+            "claimable": false,
+            "why": "blocked"
+          },
+          {
+            "issue": 495,
+            "rank": 3,
+            "score": 40,
+            "claimable": false,
+            "why": "blocked"
+          }
+        ],
+        "rest": []
+      }
+    }
+  ]
+}

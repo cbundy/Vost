@@ -1,0 +1,100 @@
+issue: #509
+state: open
+labels: ready, factory:waiting
+author: cbundy
+title: OpenMarket theme: side rail, side panel and bottom dock take openmarket layout
+blocked by #506 closed [] OpenMarket theme: frame sizes and a placement map in the reference
+blocked by #507 open [] OpenMarket theme: the top bar takes openmarket layout and control placement
+blocks #512 open [ready] OpenMarket theme: a footer bar takes undo, redo, GitHub, range, connection and Help
+body:
+In the OpenMarket theme, the right side rail, the side panel and the bottom dock take openmarket's layout: the right drawer's width and edge, its header, the footer and dock heights, tabs and spacing, with Vost's rail buttons and dock tabs where the reference's placement map gives, at desktop and narrow. Medium-high risk: the panel and dock sit on every screen; Classic must stay exactly as it is.
+
+<details><summary>Exploration</summary>
+
+- `.sidebar` at `client/src/styles.css:410`, `.side-rail` at `:1235` (40px, 1px left edge), `.dock` at `:1441` (collapsed 42px), `.dock-tabs` from `:1456`.
+- Components: `client/src/components/SideRail.tsx` (63 lines), `Sidebar.tsx` (310), `BottomDock.tsx` (102), `Splitter.tsx` (84); mounted in `client/src/App.tsx:83-133`; widths and the drawer query in `client/src/lib/paneSizes.ts` (`DRAWER_QUERY` at `:29`), rail clicks in `client/src/lib/sideRail.ts` with `sideRail.test.ts`.
+- Site sheets (2026-12-11): `TradeRailShell-*.css` `.dock-drawer` right drawer with a 1px left edge at 7% foreground, width `--drawer-w`, a 2px resizer; `.trade-rail-shell__head` 44px with a 14px left padding; footer 36px desktop, 50px phone. The frame-reference sibling records the full set and the placement map in `tokens.md`.
+- Theme scoping: `client/src/themes/openmarket.css`, enforced by `client/src/lib/theme.test.ts:63`; markup branch via `useActiveTheme()` (`client/src/lib/theme.ts:237`).
+- Classic guards: `e2e/capture/scenarios/responsive.ts`, `pane-resize.ts`, `watchlist.ts`, `layouts.ts`.
+
+</details>
+
+## Acceptance criteria
+With OpenMarket picked, the right rail, side panel and bottom dock match the reference numbers and placement map at desktop and narrow, every panel and dock tab stays reachable, and Classic is unchanged.
+
+<details><summary>Details</summary>
+
+- Rail width, panel edge and header, splitter, dock and footer heights, tab sizes, gaps, separators, icon sizes and radii equal their "Frame layout" values within 1 px at 1440x900, and the phone values at 390x844; the capture records each box beside its reference value.
+- Rail buttons and dock tabs sit in the region and order the "Placement map" names; a Vost control openmarket lacks sits in the group the map names; none is lost. The saved panel width and dock height still apply and still clamp as today.
+- Rules are scoped to `:root[data-theme='openmarket']` in `client/src/themes/openmarket.css`; markup changes only where CSS cannot reach the map, branching on `useActiveTheme()` in one place.
+- The narrow drawer opens, closes and returns focus as today; no horizontal scroll at 390x844. Labels and focus order stay as today in Classic.
+- Classic captures `responsive`, `pane-resize`, `watchlist`, `layouts` are pixel-identical to `origin/main`.
+
+</details>
+
+## Files to touch
+The right rail, side panel and dock components where markup must differ, the OpenMarket stylesheet, the theme capture and the guide.
+
+<details><summary>Details</summary>
+
+- `client/src/themes/openmarket.css` - a "frame: right panel and dock" section.
+- `client/src/components/SideRail.tsx`, `Sidebar.tsx`, `BottomDock.tsx`, `Splitter.tsx`, `client/src/App.tsx` - only where markup must differ.
+- `e2e/capture/scenarios/theme.ts` - a right-panel and dock step at desktop and narrow (panel open, dock open and collapsed, the narrow drawer open).
+- `docs/guide/getting-started.md` - the OpenMarket panel and dock, with the new capture.
+
+</details>
+
+## Risk
+medium - one area, theme-scoped, guarded by the Classic captures and the rail and size tests.
+
+## Test plan
+The theme capture measures the right panel and dock against the reference in both sizes, and the Classic captures show no change.
+
+<details><summary>Details</summary>
+
+- `npm run -s e2e:capture -- theme`: OpenMarket at desktop and narrow, panel open, dock open and collapsed, narrow drawer open, each measured box against `tokens.md`.
+- `npm run -s e2e:capture -- responsive`, `-- pane-resize`, `-- watchlist`, `-- layouts` in Classic match `origin/main`; `-- ui-audit` with OpenMarket reports no new finding.
+- `npm test` passes, including `sideRail.test.ts`, `paneSizes.test.ts`, `theme.test.ts` and `scripts/guide.test.ts`.
+
+</details>
+
+## Observability
+- none - no new decision
+
+## Compatibility
+- none - no schema, event or reader change
+
+## Sequencing
+- after the frame reference part.
+
+## Rollout
+merge - a whole build change, done when its PR merges.
+
+## Open decisions
+- none
+
+Part of #493, split by the factory loop.
+
+<!-- factory-loop:i493/ltpuxqo/s5/child/right -->
+
+comments:
+--- 7618512293 cbundy 2026-12-11T11:09:40Z
+claimed-by: coder-vost-orchestrator-loop at 2026-12-11T11:09:38Z lease: 120
+<!-- callum-flow-claim -->
+renewed: 2026-12-14T12:37:19Z
+--- 7618621427 cbundy 2026-12-11T11:14:15Z
+### Waiting on a condition
+
+The designer paused this issue until one condition holds:
+
+- issue #507 must be closed on GitHub
+
+Why: The map moves the right rail buttons into the chart toolbar Panels menu and puts the dock over a footer; both regions, and the taller top area the dock size limits must count, are built by the top-bar part #507, not yet on main.
+
+The factory loop checks the condition itself and resumes this issue when it holds. There is nothing to answer.
+
+<!-- factory-loop:i509/ltpvobd/s3/comment -->
+
+--- 7708236715 cbundy 2026-12-14T17:40:51Z
+Claim lease expired, so the issue goes back to ready. Device: coder-vost-orchestrator-loop. Claimed at: 2026-12-11T11:09:38Z. Last renewal: 2026-12-14T12:37:19Z. Lease: 120 minutes.
+stripped: 0

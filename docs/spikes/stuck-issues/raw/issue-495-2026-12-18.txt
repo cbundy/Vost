@@ -1,0 +1,77 @@
+issue: #495
+state: open
+labels: ready
+author: cbundy
+title: OpenMarket theme across the remaining screens, and a final check against the reference
+blocked by #493 open [] OpenMarket theme: top bar, toolbars, side panels and dock take openmarket layout
+blocked by #494 closed [] OpenMarket theme: dialogs, menus and form controls take openmarket shapes
+body:
+In the OpenMarket theme, carries the new frame and controls through the screens openmarket has no copy of (watchlist, alerts, inbox, backtest, optimizer and Monte Carlo, Pine pane and editor, compare page, strategy maker, the manual) so the whole app reads as one theme, and checks the full clone against the reference. Medium risk: many screens, styles only.
+
+<details><summary>Exploration</summary>
+
+- Screens: `Sidebar.tsx` (watchlist), `AlertsPanel.tsx`, `Inbox.tsx`, `BacktestTab.tsx`, `ResultsTab.tsx`, `TradesTable.tsx`, `BreakdownTables.tsx`, `Optimizer*.tsx`, `MonteCarloPanel.tsx`, `PinePane.tsx`, `PineEditor.tsx`, `ComparePage.tsx`, `client/src/strategyMaker/` (own stylesheet `strategyMaker.css`), the manual at `/docs`.
+- openmarket has watchlist-like and panel screens in its reference captures; where it has none, the rule is: reuse the tokens, type scale and control shapes of the closest openmarket region named in `tokens.md`.
+
+</details>
+
+## Acceptance criteria
+With OpenMarket picked, every Vost screen uses only the OpenMarket tokens, fonts and control shapes, with no Classic colour left; Classic is unchanged.
+
+<details><summary>Details</summary>
+
+- Each screen listed above, at desktop and narrow, shows no Classic-only colour, font or radius (checked by a capture step that walks each screen and lists any computed colour not in the OpenMarket palette).
+- Tables, metric tiles and equity charts follow the `tokens.md` type scale and spacing of the closest openmarket region.
+- The strategy maker page and the manual follow the active theme too.
+- `docs/spikes/openmarket-theme/README.md` ends with a side-by-side check of every reference region against the final OpenMarket captures, each marked matching or listing the remaining difference and why.
+- `docs/guide/getting-started.md` describes the Theme setting with the final captures.
+
+</details>
+
+## Files to touch
+The remaining screens' styles, the strategy maker stylesheet, the manual's styles, the capture scenario, the reference README and the guide.
+
+<details><summary>Details</summary>
+
+- `client/src/themes/openmarket.css`, `client/src/strategyMaker/strategyMaker.css`, the manual's styles under `scripts/docs/` if they carry their own palette.
+- The screen components above, only where a hard-coded colour must become a token.
+- `e2e/capture/scenarios/theme.ts` - the walk of every screen with the palette check.
+- `docs/spikes/openmarket-theme/README.md`, `docs/guide/getting-started.md`.
+
+</details>
+
+## Risk
+medium - many screens, but only theme-scoped styles change.
+
+## Test plan
+A capture walk of every screen in OpenMarket with a palette check, and Classic captures unchanged.
+
+<details><summary>Details</summary>
+
+- `npm run -s e2e:capture -- theme`: walks every screen above in OpenMarket at desktop and narrow and fails on a computed colour outside the OpenMarket palette.
+- `npm run -s e2e:capture -- bt-results`, `-- optimizer`, `-- pine-pane`, `-- strategy-maker`, `-- docs`, `-- watchlist` in Classic unchanged.
+- `npm test` passes, including `scripts/guide.test.ts`.
+
+</details>
+
+## Observability
+- none - no new decision
+
+## Compatibility
+- none - no schema, event or reader change
+
+## Sequencing
+- after the frame part and the controls part, whose shapes it carries through.
+
+## Rollout
+merge - a whole build change, done when its PR merges.
+
+## Open decisions
+- none
+
+Part of #490, split by the factory loop.
+
+<!-- factory-loop:i490/ltpubac/s5/child/rest -->
+
+comments:
+stripped: 0

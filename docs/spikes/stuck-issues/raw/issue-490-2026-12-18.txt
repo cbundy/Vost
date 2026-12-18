@@ -1,0 +1,83 @@
+issue: #490
+state: open
+labels: 
+author: AuthorShin
+title: Themes
+body:
+Want to add theme option to be able to switch between the current one and the new on that's looks like this: https://openmarket.xyz/chart/
+
+Must be pixel to pixel similar
+comments:
+--- 7594585000 cbundy 2026-12-10T17:30:18Z
+claimed-by: coder-vost-orchestrator-loop at 2026-12-10T17:30:16Z lease: 120
+<!-- callum-flow-claim -->
+renewed: 2026-12-10T18:12:19Z
+--- 7594730250 cbundy 2026-12-10T17:34:21Z
+### Waiting on the owner
+
+**Decision needed:** Which part of the openmarket chart look should the new Vost theme copy pixel for pixel?
+
+#### Context
+
+The openmarket chart site has no single look: it ships 18 named themes (default: Percept) plus light and dark modes, and its layout and fonts differ from Vost's. Copying colours and fonts is contained; copying layout too redesigns every screen.
+
+<details><summary>Details</summary>
+
+Its boot script lists 18 themes with FIRST_VISIT_DEFAULT_THEME = 'Percept' (#121214 ground); fonts.css loads Inter, Roboto, Roboto Mono, JetBrains Mono and others. Vost has one fixed palette (styles.css :root plus lib/theme.ts constants imported by 55 modules and baked into chart canvases), so any switch first needs runtime theming of canvases and editor. An exact copy of another product's look may also raise a design-copyright question.
+
+</details>
+
+#### Options
+
+- [ ] **A** - Colours and fonts of openmarket's default Percept dark theme; Vost layout stays
+  A Settings picker switches the whole app, chart canvases and code editor included, between today's palette and Percept.
+- [ ] **B** - Colours and fonts of a different openmarket theme (name it in your answer)
+- [ ] **C** - Several or all openmarket themes as choices
+  Same mechanism as A, more palettes; split into parts.
+- [x] **D** - Full clone: colours, fonts, layout, spacing and control shapes
+  Redesign of every screen, many issues, high risk.
+
+_Tick one box and remove the `factory:parked` label. `/factory resume` does not read the ticks: the note you give it is the answer._
+
+#### Recommendation
+
+**A** - It gives the requested look where users see it, on a mechanism later themes reuse, without redesigning every screen.
+
+#### How to resume
+
+1. Tick one option, or write your answer as a comment.
+2. Then remove the `factory:parked` label, or run `/factory resume 490 "your answer"`. A comment or a tick alone does not resume.
+
+It parked from designing (question), and a resume goes on with designing.
+
+<!-- factory-loop:i490/ltpubac/s3/comment -->
+
+--- 7596342985 cbundy 2026-12-10T18:32:15Z
+## Design brief (designer, 2026-12-10)
+
+The owner chose a full clone of openmarket.xyz/chart (colours, fonts, layout, spacing and control shapes) as a second theme beside today's look. It is split into five parts, each scoped to the new theme so today's look stays as it is:
+
+1. Theme switch, reference and colours and fonts: captures openmarket as a first desktop visitor sees it (its default Percept theme) into a reference folder with a measured token sheet, adds the Theme setting (Classic default, OpenMarket), and makes the whole app, chart canvases and code editor included, switch colours and fonts live.
+2. Chart look: candles, grid, scales, crosshair, legend and labels match the reference.
+3. App frame: top bar, left toolbar, right panels and bottom dock take openmarket's layout and spacing.
+4. Popups and controls: dialogs, menus, buttons, inputs and tabs take openmarket's shapes.
+5. The rest: screens openmarket has no copy of follow the same theme, and a final side-by-side check against the reference.
+
+Parts 2, 3 and 4 wait on part 1 and can run side by side; part 5 waits on 3 and 4. Only the look is copied: the Vost name and logo stay and no openmarket logo, name or feature is added. "Pixel to pixel" is measured against the committed reference captures at 1440x900 and 390x844.
+
+Why this split:
+- Why split: A full visual clone touches every screen: the stylesheet, 55 modules that read the palette, every chart canvas and the code editor, plus layout of the frame and all controls. One change would be very large, high risk and hard to review against a reference.
+- Why this many parts: Five: one foundation (switch, reference, colours and fonts) and four look areas a reviewer can compare against distinct reference captures. Fewer merges unrelated areas; more would split screens that share the same styles.
+- Why these parts: Boundaries follow the reference regions and shared code: the mechanism and tokens everything reads; the chart canvas; the frame layout; shared popup and control styles; and screens with no openmarket counterpart, which reuse the frame and control shapes.
+- Why this order: Every part needs the theme switch, the reference captures and the token sheet from part one. Chart, frame and controls are independent of each other. The remaining screens reuse the frame and control shapes, so they wait for those two.
+
+Split by the factory loop into:
+- #491: Theme setting with an OpenMarket theme: reference captures, colours and fonts - The mechanism, reference and tokens every other part builds on and is measured against.
+- #492: OpenMarket theme: chart canvas, legend and labels match the reference - The chart paints on canvases through its own options, separate from the page styles.
+- #493: OpenMarket theme: top bar, toolbars, side panels and dock take openmarket layout - Layout of the app frame is the highest-risk change and needs its own review.
+- #494: OpenMarket theme: dialogs, menus and form controls take openmarket shapes - Shared control styles used by every dialog and menu, reviewed once.
+- #495: OpenMarket theme across the remaining screens, and a final check against the reference - Screens openmarket has no copy of reuse the frame and controls, and the whole clone gets its final check.
+
+<!-- factory-loop:i490/ltpubac/s5/comment -->
+
+stripped: 0
