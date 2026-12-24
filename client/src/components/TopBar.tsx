@@ -14,6 +14,7 @@ import { SymbolSearch } from './SymbolSearch';
 import { TopBarData } from './TopBarData';
 import { TopBarMore } from './TopBarMore';
 import { TopBarOpenMarket } from './TopBarOpenMarket';
+import type { PanelOpenersProps } from './PanelOpeners';
 import { BRAND_TITLE, BrandMark, useTopBarControls } from './topBarControls';
 
 export function TopBar({
@@ -21,11 +22,14 @@ export function TopBar({
   onOpenInbox,
   onOpenAlerts,
   pineToggleRef,
+  panels,
 }: {
   onImportCsv: () => void;
   onOpenInbox: () => void;
   onOpenAlerts: () => void;
   pineToggleRef?: Ref<HTMLButtonElement>;
+  /** The side panel openers, which only the OpenMarket layout puts in the top bar. */
+  panels: PanelOpenersProps;
 }) {
   const openMarket = useActiveTheme() === 'openmarket';
   // The dialogs' state lives here, above the layout branch, so a theme switch made inside Settings does not close it.
@@ -167,6 +171,7 @@ export function TopBar({
           onOpenAlerts={onOpenAlerts}
           onOpenSettings={() => setSettingsOpen(true)}
           pineToggleRef={pineToggleRef}
+          panels={panels}
         />
       ) : (
         <Fragment key="classic">{classic}</Fragment>

@@ -27,7 +27,7 @@ From left to right (on narrow screens the less used controls move into a **More*
 
 ### The top bar in OpenMarket
 
-With the OpenMarket theme the top of the app is two rows. The **global nav** row on top holds the Vost logo, the **layout name** menu and, at its right end, the **Inbox** (a bell) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings** and **Import CSV**. The **chart toolbar** row under it holds **Symbol search** and the **Provider** menu, the **timeframe picker**, **Select layout**, then at the right **Chart data**, **Live**, **Replay**, **Pine Editor**, **Alerts** and **More**. The **Undo** and **Redo** buttons, the **connection light**, **GitHub** and **Help** sit at the very end of the toolbar row. The same controls fold into **More** on narrower screens as in Classic (Provider, Live, Replay and the Range row at 1160px and below, Undo and Redo at 768px, GitHub at 1600px, Help at 600px); if the left part of the toolbar row is still too wide it scrolls sideways while the right group stays put. Switching theme re-arranges the controls at once with no reload.
+With the OpenMarket theme the top of the app is two rows. The **global nav** row on top holds the Vost logo, the **layout name** menu and, at its right end, the **Inbox** (a bell) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings** and **Import CSV**. The **chart toolbar** row under it holds **Symbol search** and the **Provider** menu, the **timeframe picker**, **Select layout**, **Indicators** and **Layers** (they open the side panel on its Indicators and Object tree sections), then at the right **Chart data**, a **Watchlist** button, **Live**, **Replay**, **Pine Editor**, **Alerts**, **Panels** (a menu of the four side panel sections) and **More**. At 1160px and below the panel buttons are icons only. There is no icon rail at the right edge (see [The side panel](#the-side-panel)). The **Undo** and **Redo** buttons, the **connection light**, **GitHub** and **Help** sit at the very end of the toolbar row. The same controls fold into **More** on narrower screens as in Classic (Provider, Live, Replay and the Range row at 1160px and below, Undo and Redo at 768px, GitHub at 1600px, Help at 600px); if the left part of the toolbar row is still too wide it scrolls sideways while the right group stays put. Switching theme re-arranges the controls at once with no reload.
 
 ![The OpenMarket top area: the nav row over the chart toolbar row](../evidence/theme/theme-openmarket-top-area-desktop.png)
 
@@ -67,11 +67,23 @@ The gear at the right end of the top bar opens **Settings** (in OpenMarket it is
 
 ## The side panel
 
-The icon rail at the right edge opens three sections: **Watchlist** ([Watchlist](watchlist.md)), **Data and library** ([Data](data.md)) and **Indicators** ([Charts](charts.md)). Click the open section's icon again to collapse the panel. On narrow screens (900px and below) the same buttons open the panel as a drawer. Drag its edge to resize it; double-click the handle to reset.
+The icon rail at the right edge opens four sections: **Watchlist** ([Watchlist](watchlist.md)), **Data and library** ([Data](data.md)), **Indicators** ([Charts](charts.md)) and **Object tree** ([Drawings](drawings.md)). Click the open section's icon again to collapse the panel. On narrow screens (900px and below) the same buttons open the panel as a drawer. Drag its edge to resize it; double-click the handle to reset.
+
+With the OpenMarket theme the panel is opened from the chart toolbar instead: **Indicators**, **Layers** (the Object tree), the **Watchlist** button, or any of the four sections from the **Panels** menu. Clicking the open section's button again closes the panel. The panel has a header with the section's name, the four section buttons and a **Close sidebar** button. On a phone it opens as a sheet from the bottom of the screen; close it with that button, Escape or a tap outside it.
+
+![The Panels menu in OpenMarket](../evidence/theme/theme-openmarket-panels-menu-desktop.png)
+
+![The OpenMarket drawer with its header](../evidence/theme/theme-openmarket-drawer-desktop.png)
+
+![The drawer as a bottom sheet on a phone](../evidence/theme/theme-openmarket-drawer-narrow.png)
 
 ## The bottom dock
 
 Below the chart: **Backtest**, **Optimizer** and **Results** tabs ([Backtesting](backtesting.md)). The dock starts collapsed below the chart: click a tab or the arrow to open it. Drag the handle to resize it.
+
+With the OpenMarket theme the dock is as wide as the chart, so the side panel and the Pine editor keep the full height beside it, and its handle is the small bar at its top edge.
+
+![The OpenMarket dock under the chart](../evidence/theme/theme-openmarket-dock-desktop.png)
 
 ## Small screens
 

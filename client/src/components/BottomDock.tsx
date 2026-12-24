@@ -8,7 +8,8 @@ import { OptimizerTab } from './OptimizerTab';
 import { ResultsTab } from './ResultsTab';
 import { useChart } from '../state/chartContext';
 
-export function BottomDock() {
+/** `frameTop` is the height above the app body (`frameSizes().top`), which the dock's largest height leaves free. */
+export function BottomDock({ frameTop }: { frameTop: number }) {
   const tab = useStore((s) => s.dockTab);
   const collapsed = useStore((s) => s.dockCollapsed);
   const setDockTab = useStore((s) => s.setDockTab);
@@ -20,7 +21,7 @@ export function BottomDock() {
   const dockHeight = useStore((s) => s.dockHeight);
   const setDockHeight = useStore((s) => s.setDockHeight);
   const viewport = useViewportSize();
-  const limits = dockLimits(viewport.height);
+  const limits = dockLimits(viewport.height, frameTop);
   const effective = clamp(dockHeight, limits.min, limits.max);
 
   // The height the current drag started from, so collapsing by drag keeps the last expanded height.

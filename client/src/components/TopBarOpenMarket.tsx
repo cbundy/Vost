@@ -7,6 +7,7 @@ import { AlarmIcon, BellIcon, GearIcon, PersonIcon } from './Icons';
 import { LayoutDialogs } from './LayoutDialogs';
 import { LayoutMenu } from './LayoutMenu';
 import { LayoutPicker } from './LayoutPicker';
+import { PanelOpener, PanelsMenu, type PanelOpenersProps } from './PanelOpeners';
 import { SymbolSearch } from './SymbolSearch';
 import { TopBarData } from './TopBarData';
 import { TopBarMore, TopBarPopover } from './TopBarMore';
@@ -22,15 +23,19 @@ export function TopBarOpenMarket({
   onOpenAlerts,
   onOpenSettings,
   pineToggleRef,
+  panels,
 }: {
   controls: TopBarControls;
   onOpenInbox: () => void;
   onOpenAlerts: () => void;
   onOpenSettings: () => void;
   pineToggleRef?: Ref<HTMLButtonElement>;
+  panels: PanelOpenersProps;
 }) {
   const slots = topBarOmSlots(c.viewportW);
   const { toolbar, footerBound, more } = slots;
+  /** Below the compact tier the openers are icon-only. */
+  const compact = c.tier === 'narrow' || c.tier === 'tiny';
   return (
     <>
       <div className="topbar-nav">
@@ -78,9 +83,12 @@ export function TopBarOpenMarket({
           <div className="topbar-chart-controls">
             <LayoutPicker />
           </div>
+          <PanelOpener section="indicators" label="Indicators" compact={compact} {...panels} />
+          <PanelOpener section="objects" label="Layers" compact={compact} {...panels} />
         </div>
         <div className="topbar-pinned">
           <TopBarData />
+          <PanelOpener section="watchlist" label="Watchlist" compact {...panels} />
           {toolbar.live && c.liveButton}
           {toolbar.replay && c.replayButton(undefined, true)}
           <button
@@ -100,6 +108,7 @@ export function TopBarOpenMarket({
             <AlarmIcon />
             {c.activeAlerts > 0 && <span className="inbox-badge alerts-badge" data-testid="alerts-badge">{c.activeAlerts > 99 ? '99+' : c.activeAlerts}</span>}
           </button>
+          <PanelsMenu compact={compact} {...panels} />
           {slots.showMore && (
             <TopBarMore>
               {(close) => (
