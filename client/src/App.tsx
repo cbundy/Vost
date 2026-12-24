@@ -9,13 +9,14 @@ import { PinePane } from './components/PinePane';
 import { Sidebar } from './components/Sidebar';
 import { Toasts } from './components/Toasts';
 import { TopBar } from './components/TopBar';
-import { SideRail } from './components/SideRail';
+import { SideRail, type RailDrawer } from './components/SideRail';
 import { Splitter } from './components/Splitter';
-import { DRAWER_QUERY, PINE_DEFAULT, SIDEBAR_DEFAULT, clamp, pineLimits, sidebarLimits } from './lib/paneSizes';
+import { DRAWER_QUERY, PINE_DEFAULT, SIDEBAR_DEFAULT, clamp, frameSizes, pineLimits, sidebarLimits } from './lib/paneSizes';
 import { useMediaQuery } from './lib/useMediaQuery';
 import { takeBacktestHandoff } from './lib/backtestHandoff';
 import { useViewportSize } from './lib/useViewportSize';
 import { useHelpKey } from './lib/helpKey';
+import { useActiveTheme } from './lib/theme';
 import { useAlerts } from './state/alerts';
 import { useStore } from './state/store';
 import { ChartStoreProvider } from './state/chartContext';
@@ -41,13 +42,23 @@ export default function App() {
   const viewport = useViewportSize();
   const limits = sidebarLimits(viewport.width);
   const effectiveSidebar = clamp(sidebarWidth, limits.min, limits.max);
+  // OpenMarket has no right rail: the chart toolbar opens the panel, and the dock sits under the chart alone.
+  const theme = useActiveTheme();
+  const openMarket = theme === 'openmarket';
+  const frame = frameSizes(theme, viewport.width);
+  const setPanelCollapsed = useStore((s) => s.setSidePanelCollapsed);
+  const panelsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const collapsePanel = useCallback(() => {
+    setPanelCollapsed(true);
+    panelsTriggerRef.current?.focus();
+  }, [setPanelCollapsed]);
 
   const pineOpen = useStore((s) => s.pineOpen);
   const pineWidth = useStore((s) => s.pineWidth);
   const setPineWidth = useStore((s) => s.setPineWidth);
   const closePineEditor = useStore((s) => s.closePineEditor);
   const pineToggleRef = useRef<HTMLButtonElement>(null);
-  const pineLim = pineLimits(viewport.width, !isDrawer && desktopSidebarOpen ? effectiveSidebar : 0);
+  const pineLim = pineLimits(viewport.width, !isDrawer && desktopSidebarOpen ? effectiveSidebar : 0, frame.rail);
   const effectivePine = clamp(pineWidth, pineLim.min, pineLim.max);
   const closePine = useCallback(() => {
     closePineEditor();
@@ -76,6 +87,10 @@ export default function App() {
     return () => useAlerts.getState().stop();
   }, []);
 
+  const railDrawer: RailDrawer | undefined = isDrawer
+    ? { open: drawerShown, onOpen: (btn) => { openerRef.current = btn; setDrawerOpen(true); } }
+    : undefined;
+
   return (
     <ChartStoreProvider store={chart}>
       <div className="app" style={{ ['--sidebar-width' as string]: `${effectiveSidebar}px`, ['--pine-width' as string]: `${effectivePine}px` }}>
@@ -83,12 +98,14 @@ export default function App() {
           pineToggleRef={pineToggleRef}
           onOpenInbox={() => setInboxOpen(true)}
           onOpenAlerts={() => setAlertsPanel({})}
+          panels={{ drawer: railDrawer, triggerRef: panelsTriggerRef }}
         />
         <div className="app-body">
           {drawerShown && <div className="drawer-backdrop" onMouseDown={(e) => { e.preventDefault(); closeDrawer(); }} />}
           {drawerShown && (
             <Sidebar
               drawer={{ onClose: closeDrawer }}
+              openMarket={openMarket}
               onImportCsv={() => {
                 setDrawerOpen(false);
                 setCsvOpen(true);
@@ -99,6 +116,7 @@ export default function App() {
             <ChartGrid onImportCsv={() => setCsvOpen(true)} onAddAlert={(level) => setAlertsPanel({ level })} />
             {isDrawer && pineOpen && <PinePane dialog onClose={closePine} />}
           </main>
+          {openMarket && <BottomDock frameTop={frame.top} />}
           {!isDrawer && pineOpen && (
             <Splitter
               orientation="vertical"
@@ -124,12 +142,12 @@ export default function App() {
               onReset={() => setSidebarWidth(SIDEBAR_DEFAULT)}
             />
           )}
-          {!isDrawer && desktopSidebarOpen && <Sidebar onImportCsv={() => setCsvOpen(true)} />}
-          <SideRail
-            drawer={isDrawer ? { open: drawerShown, onOpen: (btn) => { openerRef.current = btn; setDrawerOpen(true); } } : undefined}
-          />
+          {!isDrawer && desktopSidebarOpen && (
+            <Sidebar onImportCsv={() => setCsvOpen(true)} openMarket={openMarket} onCollapse={collapsePanel} />
+          )}
+          {!openMarket && <SideRail drawer={railDrawer} />}
         </div>
-        <BottomDock />
+        {!openMarket && <BottomDock frameTop={frame.top} />}
         {csvOpen && <CsvImportModal onClose={() => setCsvOpen(false)} />}
         {inboxOpen && <Inbox onClose={() => setInboxOpen(false)} />}
         {alertsPanel && <AlertsPanel key={alertsPanel.level ?? 'none'} initialLevel={alertsPanel.level} onClose={() => setAlertsPanel(null)} />}

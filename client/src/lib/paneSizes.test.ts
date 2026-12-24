@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DRAWER_MAX_WIDTH, DRAWER_QUERY, isDrawerWidth, topbarTier,
   CHART_BAR_HEIGHT, CHART_MIN_HEIGHT, DOCK_COLLAPSE_BELOW, DOCK_DEFAULT, DOCK_MIN, SIDEBAR_DEFAULT, TOPBAR_HEIGHT,
-  CHART_MIN_WIDTH, PINE_MIN, RAIL_WIDTH, pineLimits,
+  CHART_MIN_WIDTH, PINE_MIN, RAIL_WIDTH, pineLimits, frameSizes,
   clamp, dockLimits, dragDelta, resolveDockResize, sanitizeStoredSize, shouldCollapseDock, sidebarLimits, step,
 } from './paneSizes';
 
@@ -46,6 +46,35 @@ describe('dockLimits', () => {
   });
   it('never goes below the tab strip', () => {
     expect(dockLimits(100)).toEqual({ min: DOCK_MIN, max: DOCK_MIN });
+  });
+});
+
+describe('frameSizes', () => {
+  it('Classic is the 41px top and 40px rail at every width, so its limits are unchanged', () => {
+    for (const w of [360, 600, 601, 1440]) expect(frameSizes('classic', w)).toEqual({ top: TOPBAR_HEIGHT, rail: RAIL_WIDTH });
+    const f = frameSizes('classic', 1280);
+    expect(dockLimits(720, f.top)).toEqual(dockLimits(720));
+    expect(dockLimits(720, f.top).max).toBe(450);
+    expect(pineLimits(1280, 264, f.rail)).toEqual({ min: PINE_MIN, max: 616 });
+  });
+  it('OpenMarket has the two-row top area (taller from 600px down) and no rail', () => {
+    expect(frameSizes('openmarket', 1440)).toEqual({ top: 85, rail: 0 });
+    expect(frameSizes('openmarket', 601)).toEqual({ top: 85, rail: 0 });
+    expect(frameSizes('openmarket', 600)).toEqual({ top: 103, rail: 0 });
+    expect(frameSizes('openmarket', 390)).toEqual({ top: 103, rail: 0 });
+  });
+  it('keeps 200px of chart under OpenMarket at 900px and 844px high', () => {
+    for (const [w, h] of [[1440, 900], [390, 844]]) {
+      const { top } = frameSizes('openmarket', w);
+      expect(h - top - CHART_BAR_HEIGHT - dockLimits(h, top).max).toBe(CHART_MIN_HEIGHT);
+    }
+    expect(dockLimits(900, 85).max).toBe(586);
+    expect(dockLimits(844, 103).max).toBe(512);
+  });
+  it('gives the Pine pane the width the rail no longer takes', () => {
+    const { rail } = frameSizes('openmarket', 1280);
+    expect(pineLimits(1280, 264, rail).max).toBe(656);
+    expect(1280 - 264 - pineLimits(1280, 264, rail).max).toBe(CHART_MIN_WIDTH);
   });
 });
 

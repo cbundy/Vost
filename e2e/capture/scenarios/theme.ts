@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import type { Scenario } from '../scenario.ts';
+import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
 import { OM, expectStyle, readStyles } from '../theme-checks.ts';
@@ -27,9 +27,247 @@ async function groundPixel(page: Page): Promise<string> {
 
 const SCRIPT = '//@version=6\nindicator("Theme check", overlay=true)\nplot(ta.sma(close, 20), "SMA 20", color=color.orange)\n';
 
+/** The computed values tokens.md names, of one element. */
+const boxOf = (page: Page, sel: string) =>
+  page.locator(sel).first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return {
+      x: r.x, y: r.y, w: r.width, h: r.height, bottom: r.bottom, right: r.right,
+      pad: `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`,
+      gap: cs.columnGap, radius: cs.borderTopLeftRadius, font: `${cs.fontSize} / ${cs.fontWeight}`,
+      minH: cs.minHeight, bg: cs.backgroundColor, color: cs.color, overflow: cs.overflow,
+      borderTop: `${cs.borderTopWidth} ${cs.borderTopColor}`, borderLeft: `${cs.borderLeftWidth} ${cs.borderLeftColor}`,
+      borderBottom: `${cs.borderBottomWidth} ${cs.borderBottomColor}`,
+    };
+  });
+
+const afterOf = (page: Page, sel: string) =>
+  page.locator(sel).first().evaluate((el) => {
+    const cs = getComputedStyle(el, '::after');
+    return `${cs.width} x ${cs.height}, radius ${cs.borderTopLeftRadius}`;
+  });
+
+/** OpenMarket has no right rail: the toolbar openers, the right drawer (a bottom sheet on a phone) and the dock under the chart. */
+async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<void> {
+  const { page, viewport } = ctx;
+  const narrow = viewport === 'narrow';
+  const near = (label: string, got: number, want: number) => expectStyle(notes, `${label} (${Math.round(got * 10) / 10}px, tokens.md ${want}px)`, Math.abs(got - want) <= 1, true);
+  const sidebar = page.locator('#sidebar');
+  const close = page.getByRole('button', { name: 'Close sidebar' });
+  const trigger = page.getByRole('button', { name: 'Panels', exact: true });
+  const openers = { Indicators: 'Indicators', 'Object tree': 'Layers: Object tree', Watchlist: 'Watchlist' } as const;
+  const opener = (name: keyof typeof openers) => page.locator('header.topbar-om').getByRole('button', { name: openers[name], exact: true });
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? '');
+  const noSideScroll = async (label: string) => {
+    const s = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+    expectStyle(notes, `${label}: no horizontal scroll (scrollWidth ${s.sw} <= ${s.iw})`, s.sw <= s.iw, true);
+  };
+
+  expectStyle(notes, 'no "Side panel" rail', await page.getByRole('toolbar', { name: 'Side panel' }).count(), 0);
+  if (await sidebar.count()) {
+    await close.click();
+    await sidebar.waitFor({ state: 'detached' });
+    if (!narrow) expectStyle(notes, 'Close moves focus to the Panels button', await focused(), 'Panels');
+  }
+
+  // The Panels menu and the toolbar buttons against "Chart toolbar".
+  const t = await boxOf(page, '.tb-panels > button');
+  near('Panels trigger height', t.h, 32);
+  expectStyle(notes, 'Panels trigger radius', t.radius, '8px');
+  if (narrow) near('Panels trigger width (compact)', t.w, 32);
+  else {
+    expectStyle(notes, 'Panels trigger padding', t.pad, '0px 10px 0px 10px');
+    expectStyle(notes, 'Panels trigger gap', t.gap, '6px');
+    expectStyle(notes, 'Panels trigger font', t.font, '11px / 500');
+  }
+  for (const [label, sel] of [['Indicators', '.tb-opener-indicators'], ['Layers', '.tb-opener-objects'], ['Watchlist', '.tb-opener-watchlist']]) {
+    const b = await boxOf(page, sel);
+    near(`${label} button height`, b.h, 32);
+    expectStyle(notes, `${label} button radius`, b.radius, '8px');
+    if (narrow) near(`${label} button width (compact)`, b.w, 32);
+  }
+  if (!narrow) {
+    const l = await boxOf(page, '.tb-opener-objects');
+    expectStyle(notes, 'Layers padding', l.pad, '0px 10px 0px 10px');
+    expectStyle(notes, 'Layers gap', l.gap, '6px');
+    expectStyle(notes, 'Layers font', l.font, '11px / 600');
+  }
+  await trigger.click();
+  const menu = page.getByRole('dialog', { name: 'Panels' });
+  await menu.waitFor();
+  const rows = (await menu.getByRole('button').allInnerTexts()).join(', ');
+  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Data and library, Indicators, Object tree');
+  const m = await boxOf(page, '.tb-panels-menu');
+  near('Panels menu width (capped to the viewport less 16px)', m.w, Math.min(508, page.viewportSize()!.width - 16));
+  const row = await boxOf(page, '.tb-panels-row');
+  near('Panels row height', row.h, 32);
+  expectStyle(notes, 'Panels row padding', row.pad, '0px 6px 0px 6px');
+  expectStyle(notes, 'Panels row radius', row.radius, '6px');
+  expectStyle(notes, 'Panels row font', row.font, '12.5px / 500');
+  const glyph = await boxOf(page, '.tb-panels-glyph');
+  near('Panels glyph width', glyph.w, 24);
+  near('Panels glyph height', glyph.h, 24);
+  expectStyle(notes, 'Panels glyph radius', glyph.radius, '6px');
+  await ctx.screenshot('openmarket-panels-menu');
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached' });
+  expectStyle(notes, 'Escape on the menu returns focus to Panels', await focused(), 'Panels');
+
+  const title = page.locator('.drawer-title');
+  const openFromMenu = async (name: string) => {
+    await trigger.click();
+    await menu.getByRole('button', { name, exact: true }).click();
+    await sidebar.waitFor();
+  };
+
+  if (narrow) {
+    const vp = page.viewportSize()!;
+    for (const name of Object.keys(openers) as (keyof typeof openers)[]) {
+      await opener(name).click();
+      await sidebar.waitFor();
+      expectStyle(notes, `${name} opener: drawer title`, await title.innerText(), name);
+      expectStyle(notes, `${name} opener: focus on Close`, await focused(), 'Close sidebar');
+      await page.keyboard.press('Escape');
+      await sidebar.waitFor({ state: 'detached' });
+      expectStyle(notes, `${name}: Escape returns focus to the opener`, await focused(), openers[name]);
+    }
+    await openFromMenu('Data and library');
+    expectStyle(notes, 'menu row: drawer title', await title.innerText(), 'Data and library');
+    const sheet = await boxOf(page, '#sidebar');
+    const top = await boxOf(page, 'header.topbar-om');
+    near('sheet left', sheet.x, 0);
+    near('sheet width (the viewport)', sheet.w, vp.width);
+    near('sheet bottom (the viewport)', sheet.bottom, vp.height);
+    expectStyle(notes, `sheet top ${Math.round(sheet.y)} is under the top area ${top.bottom}`, sheet.y >= top.bottom, true);
+    expectStyle(notes, 'sheet top corners (chosen 12px; no reference value)', sheet.radius, '12px');
+    notes.push(`sheet height ${Math.round(sheet.h)}px (chosen: min(70dvh, 100dvh - 110px)); padding: none but the bottom safe area (chosen)`);
+    near('sheet header close width', (await boxOf(page, '#sidebar .drawer-close')).w, 44);
+    await noSideScroll('sheet open');
+    await ctx.screenshot('openmarket-drawer');
+    await close.click();
+    await sidebar.waitFor({ state: 'detached' });
+    expectStyle(notes, 'Close returns focus to the Panels button', await focused(), 'Panels');
+    await openFromMenu('Watchlist');
+    await page.mouse.click(vp.width / 2, top.bottom + 20);
+    await sidebar.waitFor({ state: 'detached' });
+    notes.push('backdrop click closes the sheet');
+  } else {
+    for (const name of Object.keys(openers) as (keyof typeof openers)[]) {
+      await opener(name).click();
+      await sidebar.waitFor();
+      expectStyle(notes, `${name} opener: drawer title`, await title.innerText(), name);
+      expectStyle(notes, `${name} opener: pressed`, await opener(name).getAttribute('aria-pressed') ?? '', 'true');
+      await opener(name).click();
+      await sidebar.waitFor({ state: 'detached' });
+      notes.push(`${name} opener again: collapses the panel`);
+    }
+    await openFromMenu('Data and library');
+    expectStyle(notes, 'menu row: drawer title', await title.innerText(), 'Data and library');
+    await ctx.screenshot('openmarket-drawer-data');
+    await openFromMenu('Watchlist');
+
+    const d = await boxOf(page, '#sidebar');
+    const body = await boxOf(page, '.app-body');
+    expectStyle(notes, 'drawer background', d.bg, 'rgb(23, 23, 23)');
+    expectStyle(notes, 'drawer left edge', d.borderLeft, '1px rgb(46, 46, 46)');
+    expectStyle(notes, 'drawer overflow', d.overflow, 'hidden');
+    near('drawer height (the body less its top border)', d.h, body.h - 1);
+    const head = await boxOf(page, '#sidebar .drawer-head');
+    near('header height', head.h, 44);
+    expectStyle(notes, 'header min-height', head.minH, '44px');
+    expectStyle(notes, 'header padding', head.pad, '0px 8px 0px 14px');
+    expectStyle(notes, 'header gap', head.gap, '8px');
+    expectStyle(notes, 'header bottom border', head.borderBottom, '1px rgb(46, 46, 46)');
+    expectStyle(notes, 'title font (0.875rem of a 16px root / 600)', (await boxOf(page, '#sidebar .drawer-title')).font, '14px / 600');
+    const c = await boxOf(page, '#sidebar .drawer-close');
+    near('close width', c.w, 44);
+    near('close height', c.h, 44);
+    expectStyle(notes, 'close radius', c.radius, '4px');
+    near('close sits 8px from the right edge', d.right - c.right, 8);
+    const grip = page.getByRole('separator', { name: 'Resize sidebar' });
+    const edge = await boxOf(page, '[aria-label="Resize sidebar"]');
+    near('resize hit area width', edge.w, 8);
+    near('resize hit area is centred on the left edge', edge.x + edge.w / 2, d.x);
+    expectStyle(notes, 'resize line', (await afterOf(page, '[aria-label="Resize sidebar"]')).split(' x ')[0], '1px');
+    notes.push('resize handle dots (3px, optional): left out');
+    await grip.focus();
+    await page.keyboard.press('ArrowLeft');
+    near('ArrowLeft on the edge widens the drawer by 16px', (await boxOf(page, '#sidebar')).w, d.w + 16);
+    await page.keyboard.press('ArrowRight');
+    await grip.blur();
+    await noSideScroll('drawer open');
+    await ctx.screenshot('openmarket-drawer');
+  }
+
+  // The dock, under the chart.
+  const collapsed = await boxOf(page, '.dock');
+  near('collapsed dock height', collapsed.h, 42);
+  await page.getByRole('tab', { name: /Backtest/ }).click();
+  await page.locator('#dock-panel').waitFor();
+  // The tab's colour and rule fade in (button transition).
+  await page.waitForTimeout(300);
+  const dock = await boxOf(page, '.dock');
+  const chart = await boxOf(page, '.chart-area');
+  near('dock left is the chart column left', dock.x, chart.x);
+  near('dock width is the chart column width', dock.w, chart.w);
+  near('dock starts where the chart ends', dock.y, chart.bottom);
+  if (!narrow) near('the drawer runs full height beside the dock', (await boxOf(page, '#sidebar')).bottom, dock.bottom);
+  near('grip height', (await boxOf(page, '.dock > [role="separator"]')).h, 8);
+  expectStyle(notes, 'grip pill', await afterOf(page, '.dock > [role="separator"]'), '48px x 3px, radius 2px');
+  expectStyle(notes, 'idle tab text (--muted)', (await boxOf(page, '#dock-tab-optimizer')).color, 'rgb(154, 154, 154)');
+  const active = await boxOf(page, '#dock-tab-backtest');
+  expectStyle(notes, 'active tab text (--text)', active.color, 'rgb(219, 219, 219)');
+  expectStyle(notes, 'active tab rule', active.borderBottom, '2px rgb(242, 242, 242)');
+  const collapse = await boxOf(page, '.dock-tabs > button[title="Collapse"]');
+  expectStyle(notes, `Collapse at the right end of the tab row (${Math.round(dock.right - collapse.right)}px in)`, dock.right - collapse.right <= 10, true);
+  const sep = page.getByRole('separator', { name: 'Resize bottom panel' });
+  await sep.focus();
+  await page.keyboard.press('ArrowUp');
+  near('ArrowUp on the grip raises the dock by 16px', (await boxOf(page, '.dock')).h, dock.h + 16);
+  await page.keyboard.press('End');
+  const max = await boxOf(page, '.chart-area');
+  expectStyle(notes, `at the dock's largest the chart area keeps ${Math.round(max.h)}px (>= 200 + the range bar)`, max.h >= 200, true);
+  await sep.dblclick();
+  await sep.blur();
+  await noSideScroll('dock open');
+  await ctx.screenshot('openmarket-dock');
+  await page.locator('.dock-tabs > button[title="Collapse"]').click();
+  near('collapsed again', (await boxOf(page, '.dock')).h, 42);
+  await ctx.screenshot('openmarket-dock-collapsed');
+
+  const vp = page.viewportSize()!;
+  if (narrow) {
+    for (const width of [360, 600]) {
+      await page.setViewportSize({ width, height: vp.height });
+      await page.waitForTimeout(300);
+      await noSideScroll(`${width}px wide`);
+    }
+  } else {
+    for (const width of [1024, 901, 601]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(300);
+      await noSideScroll(`${width}px wide`);
+    }
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.waitForTimeout(300);
+    await opener('Indicators').click();
+    await sidebar.waitFor();
+    const d = await boxOf(page, '#sidebar');
+    const top = await boxOf(page, 'header.topbar-om');
+    near('800x900: the overlay drawer starts at the top area bottom', d.y, top.bottom);
+    near('800x900: the drawer is at the right edge', d.right, 800);
+    await ctx.screenshot('openmarket-drawer-800');
+    await page.keyboard.press('Escape');
+    await sidebar.waitFor({ state: 'detached' });
+  }
+  await page.setViewportSize(vp);
+  await page.waitForTimeout(300);
+}
+
 export const theme: Scenario = {
   name: 'theme',
-  description: 'Settings > Appearance > Theme: picking OpenMarket repaints the app, the chart text and the Pine editor at once and is kept after a reload; picking Classic repaints it back; the checks record the computed --bg, --accent, --font-ui and the body font, that the Vost Inter face loaded and that no request left the Vost server; with OpenMarket the chart (with a trend line and a hovered crosshair) is read for its ground pixel #121214, the legend title and value colours and the Vost Barlow Semi Condensed face, and Classic reads #09090b again; with OpenMarket the left toolbar, a pop-out list and the favourites bar (desktop) or the drawing-tools button and its menu (phone) are measured against the reference',
+  description: 'Settings > Appearance > Theme: picking OpenMarket repaints the app, the chart text and the Pine editor at once and is kept after a reload; picking Classic repaints it back; the checks record the computed --bg, --accent, --font-ui and the body font, that the Vost Inter face loaded and that no request left the Vost server; with OpenMarket the chart (with a trend line and a hovered crosshair) is read for its ground pixel #121214, the legend title and value colours and the Vost Barlow Semi Condensed face, and Classic reads #09090b again; with OpenMarket the left toolbar, a pop-out list and the favourites bar (desktop) or the drawing-tools button and its menu (phone) are measured against the reference, and so are the toolbar\'s panel openers and Panels menu, the right drawer (a bottom sheet on a phone) and the bottom dock under the chart',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -453,6 +691,7 @@ export const theme: Scenario = {
       await ctx.screenshot('openmarket-left-toolbar');
       await page.keyboard.press('Escape');
     });
+    await ctx.step('OpenMarket right drawer and dock', () => drawerAndDock(ctx, notes));
     await ctx.step('OpenMarket toast (Load demo dataset)', async () => {
       await openMenuItem('Import CSV');
       await page.getByRole('button', { name: 'Load demo dataset' }).click();

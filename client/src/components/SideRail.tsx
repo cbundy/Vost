@@ -23,10 +23,11 @@ export interface RailDrawer {
 }
 
 /**
- * The slim icon rail at the right edge. On desktop it picks the panel's section and collapses the panel on the
- * active one. On narrow screens (`drawer` set) a click opens the drawer on that section.
+ * The side panel openers' state and click, shared by the rail and the OpenMarket toolbar openers. On desktop a click
+ * picks the panel's section and collapses the panel on the active one; on narrow screens (`drawer` set) it opens the
+ * drawer on that section.
  */
-export function SideRail({ drawer }: { drawer?: RailDrawer }) {
+export function useRail(drawer?: RailDrawer) {
   const active = useStore((s) => s.sidePanel);
   const collapsed = useStore((s) => s.sidePanelCollapsed);
   const setSidePanel = useStore((s) => s.setSidePanel);
@@ -34,10 +35,27 @@ export function SideRail({ drawer }: { drawer?: RailDrawer }) {
   const mode = drawer ? 'drawer' : 'panel';
   const state = { active, collapsed, drawerOpen: drawer?.open };
 
+  return {
+    pressed: (id: SidePanelSection) => railPressed(mode, state, id),
+    popupProps: drawer ? { 'aria-haspopup': 'dialog' as const, 'aria-controls': 'sidebar', 'aria-expanded': drawer.open } : {},
+    /** `opener` is the button the drawer gives focus back to when it closes. */
+    click: (id: SidePanelSection, opener: HTMLButtonElement) => {
+      const r = railClick(mode, state, id);
+      setSidePanel(r.section);
+      if (r.openDrawer) drawer?.onOpen(opener);
+      else setCollapsed(r.collapsed);
+    },
+  };
+}
+
+/** The slim icon rail at the right edge (Classic; OpenMarket has the openers in the chart toolbar instead). */
+export function SideRail({ drawer }: { drawer?: RailDrawer }) {
+  const rail = useRail(drawer);
+
   return (
     <div className="side-rail" role="toolbar" aria-label="Side panel" aria-orientation="vertical">
       {SIDE_SECTIONS.map((sec) => {
-        const pressed = railPressed(mode, state, sec.id);
+        const pressed = rail.pressed(sec.id);
         return (
           <button
             key={sec.id}
@@ -46,13 +64,8 @@ export function SideRail({ drawer }: { drawer?: RailDrawer }) {
             title={sec.name}
             aria-label={sec.name}
             aria-pressed={pressed}
-            {...(drawer ? { 'aria-haspopup': 'dialog' as const, 'aria-controls': 'sidebar', 'aria-expanded': drawer.open } : {})}
-            onClick={(e) => {
-              const r = railClick(mode, state, sec.id);
-              setSidePanel(r.section);
-              if (r.openDrawer) drawer?.onOpen(e.currentTarget);
-              else setCollapsed(r.collapsed);
-            }}
+            {...rail.popupProps}
+            onClick={(e) => rail.click(sec.id, e.currentTarget)}
           >
             {sec.icon}
           </button>

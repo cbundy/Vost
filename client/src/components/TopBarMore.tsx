@@ -1,5 +1,5 @@
 import { MoreIcon } from './Icons';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 
 /** A top-bar icon button and its popover: closes on outside click, resize and Escape (focus back to the button). */
 export function TopBarPopover({
@@ -9,6 +9,8 @@ export function TopBarPopover({
   className,
   wrapClass = 'topbar-popwrap',
   align,
+  buttonClassName,
+  buttonRef,
   children,
 }: {
   label: string;
@@ -19,12 +21,16 @@ export function TopBarPopover({
   /** Class of the wrapper around the button and pop-up. */
   wrapClass?: string;
   align: 'left' | 'right';
+  /** Extra class for the button. */
+  buttonClassName?: string;
+  /** Lets the caller give the button the focus. */
+  buttonRef?: MutableRefObject<HTMLButtonElement | null>;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [left, setLeft] = useState(8);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
 
   const close = (refocus: boolean) => {
@@ -70,8 +76,11 @@ export function TopBarPopover({
       ref={wrapRef}
     >
       <button
-        ref={btnRef}
-        className="ghost"
+        ref={(el) => {
+          btnRef.current = el;
+          if (buttonRef) buttonRef.current = el;
+        }}
+        className={buttonClassName ? `ghost ${buttonClassName}` : 'ghost'}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={label}

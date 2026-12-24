@@ -160,6 +160,13 @@ export const LayersIcon = () => (
   </Svg>
 );
 
+export const PanelRightIcon = () => (
+  <Svg size={16}>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M15 3v18" />
+  </Svg>
+);
+
 export const HelpIcon = () => (
   <Svg size={16}>
     <circle cx="12" cy="12" r="10" />

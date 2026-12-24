@@ -45,7 +45,7 @@ Live: the demo provider has no live feed, not measured
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol and press Enter to load > Provider > Timeframe > Select layout > Chart data > Replay > Pine Editor > Alerts > More > Undo > Redo > Connections: 19 problems > Help
+visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol and press Enter to load > Provider > Timeframe > Select layout > Indicators > Layers: Object tree > Chart data > Watchlist > Replay > Pine Editor > Alerts > Panels > More > Undo > Redo > Connections: 19 problems > Help
 page width: scrollWidth 1440, body 1440, innerWidth 1440
 profile menu holds: Settings, Import CSV
 layout picker menu: top 82, left 462, 372x720 (picker button bottom 76)
@@ -91,6 +91,82 @@ favourites button (ref 34 x 34px): 34px x 34px
 favourites button radius (ref 3px): 3px
 favourites icon (ref 18 x 18px): 18px x 18px
 favourites divider is 1px: true
+no "Side panel" rail: 0
+Close moves focus to the Panels button: Panels
+Panels trigger height (32px, tokens.md 32px): true
+Panels trigger radius: 8px
+Panels trigger padding: 0px 10px 0px 10px
+Panels trigger gap: 6px
+Panels trigger font: 11px / 500
+Indicators button height (32px, tokens.md 32px): true
+Indicators button radius: 8px
+Layers button height (32px, tokens.md 32px): true
+Layers button radius: 8px
+Watchlist button height (32px, tokens.md 32px): true
+Watchlist button radius: 8px
+Layers padding: 0px 10px 0px 10px
+Layers gap: 6px
+Layers font: 11px / 600
+Panels menu rows: Watchlist, Data and library, Indicators, Object tree
+Panels menu width (capped to the viewport less 16px) (508px, tokens.md 508px): true
+Panels row height (32px, tokens.md 32px): true
+Panels row padding: 0px 6px 0px 6px
+Panels row radius: 6px
+Panels row font: 12.5px / 500
+Panels glyph width (24px, tokens.md 24px): true
+Panels glyph height (24px, tokens.md 24px): true
+Panels glyph radius: 6px
+Escape on the menu returns focus to Panels: Panels
+Indicators opener: drawer title: Indicators
+Indicators opener: pressed: true
+Indicators opener again: collapses the panel
+Object tree opener: drawer title: Object tree
+Object tree opener: pressed: true
+Object tree opener again: collapses the panel
+Watchlist opener: drawer title: Watchlist
+Watchlist opener: pressed: true
+Watchlist opener again: collapses the panel
+menu row: drawer title: Data and library
+drawer background: rgb(23, 23, 23)
+drawer left edge: 1px rgb(46, 46, 46)
+drawer overflow: hidden
+drawer height (the body less its top border) (815px, tokens.md 815px): true
+header height (45px, tokens.md 44px): true
+header min-height: 44px
+header padding: 0px 8px 0px 14px
+header gap: 8px
+header bottom border: 1px rgb(46, 46, 46)
+title font (0.875rem of a 16px root / 600): 14px / 600
+close width (44px, tokens.md 44px): true
+close height (44px, tokens.md 44px): true
+close radius: 4px
+close sits 8px from the right edge (8px, tokens.md 8px): true
+resize hit area width (8px, tokens.md 8px): true
+resize hit area is centred on the left edge (1176px, tokens.md 1176px): true
+resize line: 1px
+resize handle dots (3px, optional): left out
+ArrowLeft on the edge widens the drawer by 16px (280px, tokens.md 280px): true
+drawer open: no horizontal scroll (scrollWidth 1440 <= 1440): true
+collapsed dock height (42px, tokens.md 42px): true
+dock left is the chart column left (0px, tokens.md 0px): true
+dock width is the chart column width (1176px, tokens.md 1176px): true
+dock starts where the chart ends (580px, tokens.md 580px): true
+the drawer runs full height beside the dock (900px, tokens.md 900px): true
+grip height (8px, tokens.md 8px): true
+grip pill: 48px x 3px, radius 2px
+idle tab text (--muted): rgb(154, 154, 154)
+active tab text (--text): rgb(219, 219, 219)
+active tab rule: 2px rgb(242, 242, 242)
+Collapse at the right end of the tab row (8px in): true
+ArrowUp on the grip raises the dock by 16px (336px, tokens.md 336px): true
+at the dock's largest the chart area keeps 229px (>= 200 + the range bar): true
+dock open: no horizontal scroll (scrollWidth 1440 <= 1440): true
+collapsed again (42px, tokens.md 42px): true
+1024px wide: no horizontal scroll (scrollWidth 1024 <= 1024): true
+901px wide: no horizontal scroll (scrollWidth 901 <= 901): true
+601px wide: no horizontal scroll (scrollWidth 601 <= 601): true
+800x900: the overlay drawer starts at the top area bottom (84px, tokens.md 84px): true
+800x900: the drawer is at the right edge (800px, tokens.md 800px): true
 toast background: rgb(22, 22, 24)
 toast border (top): rgb(51, 51, 51)
 toast radius: 8px

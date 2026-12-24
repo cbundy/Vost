@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { INDICATOR_META, type IndicatorKind } from '../lib/indicatorCompute';
 import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
 import { fmtNum, fmtTime } from '../lib/format';
@@ -13,7 +13,23 @@ import { useDialogKeys } from '../lib/useDialogKeys';
 import { useChart } from '../state/chartContext';
 import { pineIndicatorName } from '../lib/pine/title';
 
-export function Sidebar({ onImportCsv, drawer }: { onImportCsv: () => void; drawer?: { onClose: () => void } }) {
+/** OpenMarket scrolls the body under a fixed header; Classic scrolls the whole panel, with no wrapper. */
+function PanelBody({ wrap, children }: { wrap: boolean; children: ReactNode }) {
+  return wrap ? <div className="drawer-body">{children}</div> : <Fragment>{children}</Fragment>;
+}
+
+export function Sidebar({
+  onImportCsv,
+  drawer,
+  openMarket = false,
+  onCollapse,
+}: {
+  onImportCsv: () => void;
+  drawer?: { onClose: () => void };
+  openMarket?: boolean;
+  /** Closes the desktop panel from its header (OpenMarket only; Classic's desktop panel has no header). */
+  onCollapse?: () => void;
+}) {
   const asideRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const onClose = drawer?.onClose;
@@ -55,8 +71,8 @@ export function Sidebar({ onImportCsv, drawer }: { onImportCsv: () => void; draw
       ref={asideRef}
       {...(drawer ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Sidebar' } : {})}
     >
-      {drawer && (
-        <div className="drawer-head">
+      {(drawer || openMarket) && (() => {
+        const sections = (
           <span className="drawer-sections" role="group" aria-label="Section">
             {SIDE_SECTIONS.map((sec) => (
               <button
@@ -72,11 +88,30 @@ export function Sidebar({ onImportCsv, drawer }: { onImportCsv: () => void; draw
               </button>
             ))}
           </span>
-          <button ref={closeRef} className="ghost icon" onClick={drawer.onClose} aria-label="Close sidebar" title="Close (Esc)">
-            ✕
-          </button>
-        </div>
-      )}
+        );
+        return (
+          <div className="drawer-head">
+            {openMarket ? (
+              <div className="drawer-head-main">
+                <span className="drawer-title">{SIDE_SECTIONS.find((sec) => sec.id === section)?.name}</span>
+                {sections}
+              </div>
+            ) : (
+              sections
+            )}
+            <button
+              ref={closeRef}
+              className={openMarket ? 'ghost icon drawer-close' : 'ghost icon'}
+              onClick={drawer ? drawer.onClose : onCollapse}
+              aria-label="Close sidebar"
+              title={drawer ? 'Close (Esc)' : 'Close'}
+            >
+              ✕
+            </button>
+          </div>
+        );
+      })()}
+      <PanelBody wrap={openMarket}>
       {section === 'data' && (<>
       <section className="sidebar-section">
         <div className="sidebar-title">
@@ -277,6 +312,7 @@ export function Sidebar({ onImportCsv, drawer }: { onImportCsv: () => void; draw
         />
       </section>
       )}
+      </PanelBody>
     </aside>
   );
 }

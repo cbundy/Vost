@@ -810,3 +810,289 @@
     border-radius: 8px;
   }
 }
+
+/* frame: right drawer and dock (tokens.md "Right drawer and rail", "Bottom area", "Chart toolbar") */
+
+/* The dock sits under the chart; the Pine pane and the drawer keep the body's full height beside it. */
+:root[data-theme='openmarket'] .app-body {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+:root[data-theme='openmarket'] .app-body > .chart-area {
+  grid-row: 1;
+}
+
+:root[data-theme='openmarket'] .app-body > .dock {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+}
+
+:root[data-theme='openmarket'] .app-body > .splitter,
+:root[data-theme='openmarket'] .app-body > .pine-pane,
+:root[data-theme='openmarket'] .app-body > .sidebar {
+  grid-row: 1 / -1;
+}
+
+/* The drawer */
+:root[data-theme='openmarket'] .sidebar {
+  background: var(--panel);
+  border-left: 1px solid var(--border-2);
+  overflow: hidden;
+}
+
+:root[data-theme='openmarket'] .sidebar .drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border-2);
+}
+
+/* The section labels drop to a second line when a narrow panel has no room beside the title. */
+:root[data-theme='openmarket'] .sidebar .drawer-head-main {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
+:root[data-theme='openmarket'] .sidebar .drawer-title {
+  flex: 1 1 64px;
+  min-width: 0;
+  /* The reference's 0.875rem of a 16px root; Vost's root is 14px, so the rem would come out too small. */
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+:root[data-theme='openmarket'] .sidebar .drawer-sections {
+  display: inline-flex;
+  flex: none;
+  gap: 0;
+}
+
+:root[data-theme='openmarket'] .sidebar .drawer-sections .rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+}
+
+:root[data-theme='openmarket'] .sidebar .drawer-sections .rail-btn.active {
+  background: var(--active);
+  color: var(--text);
+}
+
+:root[data-theme='openmarket'] .sidebar .drawer-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 4px;
+}
+
+:root[data-theme='openmarket'] .sidebar .drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The drawer's resize edge: a 1px line over its left border in an 8px hit area (the reference's dots are left out). */
+:root[data-theme='openmarket'] .app-body > .splitter.vertical[aria-label='Resize sidebar'] {
+  width: 8px;
+  margin: 0 -4px;
+  background: transparent;
+}
+
+:root[data-theme='openmarket'] .app-body > .splitter.vertical[aria-label='Resize sidebar']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+}
+
+:root[data-theme='openmarket'] .app-body > .splitter.vertical[aria-label='Resize sidebar']:hover::after,
+:root[data-theme='openmarket'] .app-body > .splitter.vertical[aria-label='Resize sidebar']:focus-visible::after,
+:root[data-theme='openmarket'] .app.resizing .app-body > .splitter.vertical[aria-label='Resize sidebar']:active::after {
+  background: var(--muted);
+}
+
+/* The dock: a grip in the flow at the top edge, so the collapsed 42px holds the border, the grip and the tab row. */
+:root[data-theme='openmarket'] .dock {
+  background: var(--panel);
+}
+
+:root[data-theme='openmarket'] .dock.collapsed {
+  min-height: 42px;
+}
+
+:root[data-theme='openmarket'] .dock > .splitter.horizontal {
+  position: relative;
+  flex: none;
+  height: 8px;
+  background: transparent;
+}
+
+:root[data-theme='openmarket'] .dock > .splitter.horizontal::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 3px;
+  margin: -1.5px 0 0 -24px;
+  border-radius: 2px;
+  background: var(--border-3);
+}
+
+:root[data-theme='openmarket'] .dock > .splitter.horizontal:hover::after,
+:root[data-theme='openmarket'] .dock > .splitter.horizontal:focus-visible::after,
+:root[data-theme='openmarket'] .app.resizing .dock > .splitter.horizontal:active::after {
+  background: var(--muted);
+}
+
+:root[data-theme='openmarket'] .dock-tabs {
+  height: 33px;
+}
+
+:root[data-theme='openmarket'] .dock.collapsed .dock-tabs {
+  border-bottom: 0;
+}
+
+:root[data-theme='openmarket'] .dock-tab {
+  align-self: stretch;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+:root[data-theme='openmarket'] .dock-tab.active {
+  border-bottom-color: var(--primary-bg);
+}
+
+/* The chart toolbar openers (tokens.md "Chart toolbar": Indicators, Layers, Panels menu) */
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar button.tb-opener,
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar .tb-panels > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 8px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar button.tb-opener.icon,
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar .tb-panels > button.icon {
+  width: 32px;
+  padding: 0;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar button.tb-opener-objects:not(.icon) {
+  width: auto;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar .tb-panels > button:not(.icon) {
+  width: auto;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar button.tb-opener.active {
+  background: var(--active);
+  color: var(--text);
+}
+
+/* An open Panels menu must show over an open drawer. */
+:root[data-theme='openmarket'] .topbar-om:has(.tb-panels-menu) {
+  z-index: 41;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .tb-panels-menu {
+  width: 508px;
+  gap: 2px;
+  padding: 8px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .tb-panels-menu button.tb-panels-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .tb-panels-menu button.tb-panels-row:hover {
+  background: var(--hover);
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .tb-panels-menu button.tb-panels-row[aria-pressed='true'] {
+  background: var(--active);
+}
+
+:root[data-theme='openmarket'] .tb-panels-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--panel-3);
+}
+
+/* Narrow: the overlay drawer starts under the two-row top area. */
+@media (max-width: 900px) {
+  :root[data-theme='openmarket'] .sidebar.drawer {
+    top: 84px;
+  }
+
+  :root[data-theme='openmarket'] .drawer-backdrop {
+    top: 84px;
+  }
+}
+
+/* A phone shows the drawer as a bottom sheet. The reference has no measured radius, height or padding: these are chosen. */
+@media (max-width: 600px) {
+  :root[data-theme='openmarket'] .sidebar.drawer {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: min(70dvh, calc(100dvh - 110px));
+    border-left: 0;
+    border-top: 1px solid var(--border-2);
+    border-radius: 12px 12px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  :root[data-theme='openmarket'] .drawer-backdrop {
+    top: 102px;
+  }
+
+  :root[data-theme='openmarket'] .sidebar.drawer .drawer-sections .rail-btn {
+    width: 36px;
+    height: 36px;
+  }
+}

@@ -41,10 +41,10 @@ Chart data radius: 8px (tokens.md 8px)
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol and press Enter to load > Chart data > Pine Editor > Alerts > More > Connections: 19 problems
+visual and tab order: Layout: Unnamed > Inbox > Menu > Chart data > Watchlist > Pine Editor > Alerts > Panels > More > Connections: 19 problems
 page width: scrollWidth 390, body 390, innerWidth 390
 profile menu holds: Settings, Import CSV
-More rows: Vost v0.22.0 | PROVIDER Binance Coinbase Kraken Bybit OKX Hyperliquid Perps Hyperliquid Spot Yahoo Finance Demo (offline) | RANGE Range | REPLAY Replay | UNDO | GitHub | Help
+More rows: Vost v0.23.2 | PROVIDER Binance Coinbase Kraken Bybit OKX Hyperliquid Perps Hyperliquid Spot Yahoo Finance Demo (offline) | RANGE Range | REPLAY Replay | UNDO | GitHub | Help
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
@@ -70,6 +70,65 @@ menu lists Trend line: true
 menu lists a star: true
 menu lists the magnet radios: true
 no horizontal scroll (scrollWidth <= innerWidth): true
+no "Side panel" rail: 0
+Panels trigger height (32px, tokens.md 32px): true
+Panels trigger radius: 8px
+Panels trigger width (compact) (32px, tokens.md 32px): true
+Indicators button height (32px, tokens.md 32px): true
+Indicators button radius: 8px
+Indicators button width (compact) (32px, tokens.md 32px): true
+Layers button height (32px, tokens.md 32px): true
+Layers button radius: 8px
+Layers button width (compact) (32px, tokens.md 32px): true
+Watchlist button height (32px, tokens.md 32px): true
+Watchlist button radius: 8px
+Watchlist button width (compact) (32px, tokens.md 32px): true
+Panels menu rows: Watchlist, Data and library, Indicators, Object tree
+Panels menu width (capped to the viewport less 16px) (374px, tokens.md 374px): true
+Panels row height (32px, tokens.md 32px): true
+Panels row padding: 0px 6px 0px 6px
+Panels row radius: 6px
+Panels row font: 12.5px / 500
+Panels glyph width (24px, tokens.md 24px): true
+Panels glyph height (24px, tokens.md 24px): true
+Panels glyph radius: 6px
+Escape on the menu returns focus to Panels: Panels
+Indicators opener: drawer title: Indicators
+Indicators opener: focus on Close: Close sidebar
+Indicators: Escape returns focus to the opener: Indicators
+Object tree opener: drawer title: Object tree
+Object tree opener: focus on Close: Close sidebar
+Object tree: Escape returns focus to the opener: Layers: Object tree
+Watchlist opener: drawer title: Watchlist
+Watchlist opener: focus on Close: Close sidebar
+Watchlist: Escape returns focus to the opener: Watchlist
+menu row: drawer title: Data and library
+sheet left (0px, tokens.md 0px): true
+sheet width (the viewport) (390px, tokens.md 390px): true
+sheet bottom (the viewport) (844px, tokens.md 844px): true
+sheet top 253 is under the top area 102: true
+sheet top corners (chosen 12px; no reference value): 12px
+sheet height 591px (chosen: min(70dvh, 100dvh - 110px)); padding: none but the bottom safe area (chosen)
+sheet header close width (44px, tokens.md 44px): true
+sheet open: no horizontal scroll (scrollWidth 390 <= 390): true
+Close returns focus to the Panels button: Panels
+backdrop click closes the sheet
+collapsed dock height (42px, tokens.md 42px): true
+dock left is the chart column left (0px, tokens.md 0px): true
+dock width is the chart column width (390px, tokens.md 390px): true
+dock starts where the chart ends (524px, tokens.md 524px): true
+grip height (8px, tokens.md 8px): true
+grip pill: 48px x 3px, radius 2px
+idle tab text (--muted): rgb(154, 154, 154)
+active tab text (--text): rgb(219, 219, 219)
+active tab rule: 2px rgb(242, 242, 242)
+Collapse at the right end of the tab row (8px in): true
+ArrowUp on the grip raises the dock by 16px (336px, tokens.md 336px): true
+at the dock's largest the chart area keeps 229px (>= 200 + the range bar): true
+dock open: no horizontal scroll (scrollWidth 390 <= 390): true
+collapsed again (42px, tokens.md 42px): true
+360px wide: no horizontal scroll (scrollWidth 360 <= 360): true
+600px wide: no horizontal scroll (scrollWidth 600 <= 600): true
 toast background: rgb(22, 22, 24)
 toast border (top): rgb(51, 51, 51)
 toast radius: 8px
