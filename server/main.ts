@@ -24,6 +24,11 @@
  *   VOST_MCP_TOKEN  optional, at least 16 characters (a secret, never logged or returned): an MCP client that
  *                   sends it as `Authorization: Bearer <token>` may run server backtests and change alerts
  *                   through /api/mcp. Unset: the MCP tools only read
+ *   VOST_LLM_URL  optional base URL, including /v1, of an OpenAI-compatible model server (Ollama, LM Studio,
+ *                 llama.cpp, ...), e.g. http://localhost:11434/v1. Turns the assistant on (/api/assistant)
+ *   VOST_LLM_MODEL  optional model the assistant uses by default (else the first one the model server lists)
+ *   VOST_LLM_API_KEY  optional key sent to the model server as `Authorization: Bearer` (a secret, never logged
+ *                     or returned)
  *   VOST_COINMARKETCAP_API_KEY  optional free CoinMarketCap key (a secret, never logged or
  *                       returned): the crypto market lists try CoinMarketCap first, then CoinGecko
  *   VOST_RECORD  the markets the server records at all times (history filled
@@ -47,6 +52,8 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createAlerts, isAlertsPath } from './alerts/index.ts';
+import { readLlmConfig } from './assistant/llm.ts';
+import { createAssistant, handleAssistant, isAssistantPath } from './assistant/route.ts';
 import { createTelegram, readTelegramConfig } from './alerts/telegram.ts';
 import { createApiDeps, handleApi, providerHistory } from './api.ts';
 import { createLibraries } from './pine/libraries.ts';
@@ -283,6 +290,9 @@ const strategyMakerDeps = { store: strategyMaker, archiveDir: DATA_DIR, log: (li
 const strategyMakerCount = Object.keys(await strategyMaker.list()).filter((name) => name.startsWith('set-')).length;
 const mcpToken = readMcpToken(process.env, (line) => console.warn(line));
 const mcpDeps = { version, token: mcpToken, tools: { api: apiDeps, alerts: alerts.service, settings, settingsChanges, status, jobs }, log: (line: string) => console.log(line) };
+const llmConfig = readLlmConfig(process.env, (line) => console.warn(line));
+// The plain fetch: the market-data test hook does not apply to the model server.
+const assistantDeps = createAssistant({ config: llmConfig, tools: mcpDeps.tools, fetch: globalThis.fetch, log: (line) => console.log(line) });
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
@@ -304,6 +314,9 @@ const server = http.createServer(async (req, res) => {
 
   // MCP is same-origin only too (and open to any client that sends no Origin).
   if (isMcpPath(url.pathname)) return void handleMcp(req, res, url, mcpDeps);
+
+  // The assistant is same-origin only too.
+  if (isAssistantPath(url.pathname)) return void handleAssistant(req, res, url, assistantDeps);
 
   // Pine libraries: reads get the usual CORS grant, writes are same-origin only.
   if (isPineLibrariesPath(url.pathname)) return void handlePineLibraries(req, res, url, pineLibraries, (line) => console.log(line));
@@ -354,6 +367,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  → market data: /api/providers, /api/history, /api/symbols, /api/search, /api/status`);
   console.log(`  → live candles: /api/live`);
   console.log(`  → MCP (AI apps): /api/mcp (actions ${mcpToken ? 'on' : 'off'})`);
+  console.log(`  → assistant: /api/assistant (model ${llmConfig ? new URL(llmConfig.url).host : 'off'})`);
   console.log(`  → price alerts: /api/alerts (stored in ${DATA_DIR}; Telegram ${telegram.configured ? 'on' : 'off'})`);
   console.log(`  → pine libraries: /api/pine/libraries (${pineLibraries.count} stored in ${DATA_DIR})`);
   console.log(`  → pine indicators: /api/pine/indicators (${pineIndicators.count} stored in ${DATA_DIR})`);
