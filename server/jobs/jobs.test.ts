@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile, mkdir } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDocStore } from '../settings/store.ts';
+import { createDocStore, type DocStore } from '../settings/store.ts';
 import { createJobs, KEEP_FINISHED, type JobSummary, type Jobs } from './jobs.ts';
 import { UNAVAILABLE } from './pool.ts';
 
@@ -45,14 +45,40 @@ let clock = 1000;
 let seq = 0;
 let pool: ReturnType<typeof fakePool>;
 
-const flush = () => new Promise((r) => setTimeout(r, 20));
+/** Store calls of the managers under test that have not settled yet. */
+const inflight = new Set<Promise<unknown>>();
+/** Wraps the store's calls in place (spreading it would run its `writable` check). */
+function tracked(store: DocStore): DocStore {
+  const track = <T>(p: Promise<T>): Promise<T> => {
+    const done: Promise<unknown> = p.catch(() => undefined).finally(() => inflight.delete(done));
+    inflight.add(done);
+    return p;
+  };
+  const { put, get, list, remove } = store;
+  return Object.assign(store, {
+    put: (name: string, value: unknown) => track(put(name, value)),
+    get: (name: string) => track(get(name)),
+    list: () => track(list()),
+    remove: (name: string) => track(remove(name)),
+  });
+}
+/**
+ * Waits for the manager's background work: a turn of the event loop runs its promise chains, and a chain that
+ * reached the disk is in `inflight`. No fixed delay, which a slow disk overruns.
+ */
+async function flush(): Promise<void> {
+  do {
+    await Promise.all(inflight);
+    await new Promise((r) => setImmediate(r));
+  } while (inflight.size > 0);
+}
 const config = { strategyId: 'sma_cross', params: {} };
 const btInput = (extra: Record<string, unknown> = {}) => ({ kind: 'run', scope: 'chart:1', request: { candles: [{ time: 1 }], config, ...extra } });
 const files = async () => (await readdir(path.join(dir, 'jobs')).catch(() => [])).filter((f) => f.endsWith('.json')).sort();
 
 async function make(size = 1, opts: { bundle?: boolean } = {}): Promise<Jobs> {
   pool = fakePool(size);
-  const store = createDocStore({ dir: path.join(dir, 'jobs'), log: (l) => logs.push(l), now: () => 5 });
+  const store = tracked(createDocStore({ dir: path.join(dir, 'jobs'), log: (l) => logs.push(l), now: () => 5 }));
   const jobs = createJobs({ store, pool, bundleExists: () => opts.bundle ?? true, now: () => clock, newId: () => `job-${++seq}`, log: (l) => logs.push(l) });
   await jobs.start();
   return jobs;
@@ -195,6 +221,8 @@ describe('job manager', () => {
     expect(await jobs.remove('nope')).toBeUndefined();
   });
 
+  // Over 300 record writes, one job after another: about 2.5 s on a network volume when idle, so the default 5 s
+  // is too close when the machine is busy.
   it('keeps the newest finished jobs and removes the rest', async () => {
     const jobs = await make(1);
     for (let i = 0; i < KEEP_FINISHED + 3; i += 1) {
@@ -207,7 +235,7 @@ describe('job manager', () => {
     expect(await files()).toHaveLength(KEEP_FINISHED);
     expect(await jobs.get('job-1')).toBeUndefined();
     expect(await jobs.get(`job-${KEEP_FINISHED + 3}`)).toBeDefined();
-  });
+  }, 30_000);
 
   it('marks queued and running records interrupted at start, and survives a bad file', async () => {
     await mkdir(path.join(dir, 'jobs'), { recursive: true });
