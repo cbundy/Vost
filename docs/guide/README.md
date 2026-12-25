@@ -22,6 +22,7 @@ New here? Start with [Getting started](getting-started.md).
 | [Backtesting](backtesting.md) | Strategies, the Backtest pane and its range, results and the optimizer |
 | [Pine Script](pine.md) | The Pine pane, converting old scripts, libraries and the `/compare` page |
 | [Strategy maker](strategy-maker.md) | The optional `/strategy-maker` page: picking a market, a saved dataset or a CSV file and seeing its candles on a chart of its own; sending a result to the Backtest tab (Open in Backtest) or copying it as settings or a Pine strategy |
+| [AI apps (MCP)](mcp.md) | Connecting LM Studio, Claude Desktop or another MCP client, over HTTP or the stdio bridge, and the read-only tools they get |
 | [Bar replay](replay.md) | Replaying the chart bar by bar from a bar you pick |
 
 Deeper docs: [custom strategies](../STRATEGIES.md), [Pine support](../PINE.md), [data sources](../DATA-SOURCES.md) and [deployment](../DEPLOYMENT.md).

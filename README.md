@@ -41,6 +41,7 @@ Each area below has a page in the [user guide](docs/guide/README.md).
 - Layouts ([guide](docs/guide/layouts.md)): 1 to 16 charts in 55 arrangements with one active chart, **Sync in layout** switches (symbol, interval, crosshair, time, date range) and named layouts you can save (Ctrl/Cmd+S), autosave, copy, rename and reopen
 - Custom intervals ([guide](docs/guide/timeframes.md)): any number-and-unit timeframe such as 2h, 10m or 3M from **Add interval...** in the timeframe picker
 - Drawings ([guide](docs/guide/drawings.md)): trend line, horizontal line, ray, rectangle, Fibonacci, text notes, measure and magnet, saved per symbol, each with its own style and a settings dialog
+- AI apps ([guide](docs/guide/mcp.md)): a built-in MCP server lets LM Studio, Claude Desktop or any MCP client read symbols, price history, alerts, watchlists, status and server jobs
 - Price alerts ([guide](docs/guide/alerts.md)): the server watches prices around the clock and can message you on Telegram
 - Watchlist ([guide](docs/guide/watchlist.md)): lists, sections, tags and live quotes
 - Pine Script ([guide](docs/guide/pine.md)): Pine v5 and v6 indicators and strategies, an editor pane, old-script conversion, TradingView libraries and a side-by-side compare page
