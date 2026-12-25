@@ -3,6 +3,7 @@
  * clustering. Great for trying charts and backtests with zero network access.
  */
 import type { Candle, Interval } from '../../types';
+import { DEMO_CATALOG } from '../../../../shared/demoCatalog.ts';
 import { MAX_BARS, intervalSeconds, rangeBarCount } from '../../../../shared/market.ts';
 import { mulberry32 } from '../random.ts';
 import type { DataProvider, HistoryRequest, SymbolSuggestion } from './http';
@@ -60,15 +61,11 @@ function round(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
 
-const DEMO_SYMBOLS: SymbolSuggestion[] = [
-  { symbol: 'DEMO', label: 'Synthetic uptrend', type: 'demo' },
-  { symbol: 'DEMO-BEAR', label: 'Synthetic downtrend', type: 'demo' },
-  { symbol: 'DEMO-CHOP', label: 'Synthetic range', type: 'demo' },
-];
+const DEMO_SYMBOLS: SymbolSuggestion[] = DEMO_CATALOG.popularSymbols;
 
 export const demoProvider: DataProvider = {
-  id: 'demo',
-  name: 'Demo (offline)',
+  id: DEMO_CATALOG.id,
+  name: DEMO_CATALOG.name,
   description: 'Deterministic synthetic candles — no network required. Perfect for testing.',
   offline: true,
   timeframes: ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w', '1M'],

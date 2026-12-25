@@ -20,12 +20,12 @@ async function run(name: string, args: Record<string, unknown> = {}, deps: ToolD
   return { ...out, data: out.isError ? undefined : JSON.parse(out.text) };
 }
 
-it('offers the read tools, each only reading, and the four actions', () => {
+it('offers the read tools, each only reading, and the seven actions', () => {
   const reading = ['list_providers', 'search_symbols', 'get_history', 'get_market_lists', 'list_alerts', 'list_watchlists', 'get_status', 'list_jobs', 'get_job', 'list_strategies'];
-  const acting = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert'];
+  const acting = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert', 'create_watchlist', 'add_to_watchlist', 'remove_from_watchlist'];
   expect(TOOLS.map((t) => t.name)).toEqual([...reading, ...acting]);
   expect(TOOLS.filter((t) => t.readOnly).map((t) => t.name)).toEqual(reading);
-  expect(TOOLS.filter((t) => t.destructive).map((t) => t.name)).toEqual(['delete_alert']);
+  expect(TOOLS.filter((t) => t.destructive).map((t) => t.name)).toEqual(['delete_alert', 'remove_from_watchlist']);
   expect(TOOLS.every((t) => t.description && t.inputSchema.type === 'object')).toBe(true);
 });
 
@@ -344,5 +344,119 @@ describe('list_strategies', () => {
     const { strategies } = (await run('list_strategies')).data;
     expect(strategies.map((s: { id: string }) => s.id)).toEqual(expect.arrayContaining(['sma_cross', 'buy_hold', 'pine']));
     expect(strategies[0].params[0]).toEqual({ key: 'fast', type: 'int', default: 10, min: 1, max: 500 });
+  });
+});
+
+describe('watchlist actions', () => {
+  const stored = (): any => world.world.settings['watchlists.v1'];
+  const itemsOf = (listIndex = 0): string[] => stored().lists[listIndex].sections.flatMap((s: any) => s.items.map((i: any) => i.symbol));
+  const sec = (id: string, name: string) => ({ id, name, items: [] });
+  const two = () => ({
+    version: 1,
+    activeListId: 'b',
+    lists: [
+      { id: 'a', name: 'Crypto', sections: [sec('a1', ''), sec('a2', 'Majors')] },
+      { id: 'b', name: 'Stocks', sections: [sec('b1', 'Tech'), sec('b2', 'tech')] },
+      { id: 'c', name: 'crypto', sections: [sec('c1', '')] },
+    ],
+    tags: [],
+  });
+  const added = [{ name: 'watchlists.v1', writer: null }];
+
+  it('create_watchlist adds a list, leaves the active one and logs one line', async () => {
+    world.world.settings['watchlists.v1'] = two();
+    const out = await run('create_watchlist', { name: '  Ideas ' });
+    expect(out.data.list).toMatchObject({ name: 'Ideas', sections: [{ name: '', items: [] }] });
+    expect(stored().lists.map((l: any) => l.name)).toEqual(['Crypto', 'Stocks', 'crypto', 'Ideas']);
+    expect(stored().activeListId).toBe('b');
+    expect(world.world.changes).toEqual(added);
+    expect(logged).toEqual([`[mcp] create_watchlist ok (id=${out.data.list.id})`]);
+  });
+
+  it('seeds the list the page shows when nothing is stored', async () => {
+    const out = await run('add_to_watchlist', { provider: 'binance', symbol: ' AVAXUSDT ' });
+    expect(out.data).toMatchObject({ added: { provider: 'binance', symbol: 'AVAXUSDT' }, list: { name: 'Default' }, section: { name: 'Binance' } });
+    expect(stored().lists).toHaveLength(1);
+    expect(stored().lists[0].sections.map((s: any) => s.name)).toEqual([...PROVIDER_CATALOG.map((p) => p.name), 'Demo (offline)']);
+    expect(itemsOf()).toEqual(expect.arrayContaining(['BTCUSDT', 'AVAXUSDT', 'DEMO']));
+    expect(world.world.changes).toEqual(added);
+    expect(world.urls).toEqual([]); // nothing asked upstream
+    expect(logged).toEqual([`[mcp] add_to_watchlist ok (provider=binance symbol=AVAXUSDT list=${out.data.list.id})`]);
+  });
+
+  it('adds to the active list and first section by default, else to the ones named by id or name', async () => {
+    world.world.settings['watchlists.v1'] = two();
+    await run('add_to_watchlist', { provider: 'binance', symbol: 'A', label: 'Ay' });
+    await run('add_to_watchlist', { provider: 'binance', symbol: 'B', list: 'a', section: 'MAJORS' });
+    await run('add_to_watchlist', { provider: 'binance', symbol: 'C', list: 'STOCKS', section: 'b2' });
+    expect(stored().lists[1].sections[0].items).toMatchObject([{ providerId: 'binance', symbol: 'A', label: 'Ay' }]);
+    expect(stored().lists[0].sections[1].items).toMatchObject([{ symbol: 'B', label: 'B' }]);
+    expect(stored().lists[1].sections[1].items).toMatchObject([{ symbol: 'C' }]);
+    expect(stored().activeListId).toBe('b');
+    expect(world.world.changes).toHaveLength(3);
+    expect(logged).toHaveLength(3);
+  });
+
+  it('remove_from_watchlist removes the symbol from the named list only', async () => {
+    world.world.settings['watchlists.v1'] = two();
+    await run('add_to_watchlist', { provider: 'binance', symbol: 'A', list: 'a' });
+    await run('add_to_watchlist', { provider: 'binance', symbol: 'A' });
+    const out = await run('remove_from_watchlist', { provider: 'binance', symbol: 'A', list: 'a' });
+    expect(out.data).toEqual({ removed: { provider: 'binance', symbol: 'A' }, list: { id: 'a', name: 'Crypto' } });
+    expect([itemsOf(0), itemsOf(1)]).toEqual([[], ['A']]);
+    expect(world.world.changes).toHaveLength(3);
+    expect(logged.at(-1)).toBe('[mcp] remove_from_watchlist ok (provider=binance symbol=A list=a)');
+  });
+
+  it.each([
+    ['add_to_watchlist', { provider: 'nope', symbol: 'A' }, 'Unknown provider "nope"'],
+    ['add_to_watchlist', { provider: 'binance', symbol: '  ' }, 'Missing symbol'],
+    ['add_to_watchlist', { provider: 'binance', symbol: 'x'.repeat(65) }, 'symbol must be at most 64 characters'],
+    ['add_to_watchlist', { provider: 'binance', symbol: 'A', list: 'Forex' }, 'No list "Forex"; the lists are "Crypto" (id a), "Stocks" (id b), "crypto" (id c)'],
+    ['add_to_watchlist', { provider: 'binance', symbol: 'A', list: 'CRYPTO' }, 'More than one list is named "CRYPTO": give the id of one of "Crypto" (id a), "crypto" (id c)'],
+    ['add_to_watchlist', { provider: 'binance', symbol: 'A', section: 'Energy' }, 'No section "Energy"; the sections are "Tech" (id b1), "tech" (id b2)'],
+    ['add_to_watchlist', { provider: 'binance', symbol: 'A', section: 'TECH' }, 'More than one section is named "TECH"'],
+    ['add_to_watchlist', { provider: 'binance', symbol: 'HELD' }, 'HELD (binance) is already on the list "Stocks"'],
+    ['remove_from_watchlist', { provider: 'binance', symbol: 'A' }, 'A (binance) is not on the list "Stocks"'],
+    ['create_watchlist', { name: ' ' }, 'Missing name'],
+    ['create_watchlist', { name: 'x'.repeat(81) }, 'name must be at most 80 characters'],
+  ])('%s refuses %j and changes nothing', async (name, args, message) => {
+    const before: any = two();
+    before.lists[1].sections[1].items.push({ providerId: 'binance', symbol: 'HELD', label: 'HELD', tags: [], note: '', addedAt: 1 });
+    world.world.settings['watchlists.v1'] = structuredClone(before);
+    const out = await run(name, args);
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain(message);
+    expect(stored()).toEqual(before);
+    expect(world.world.changes).toEqual([]);
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toContain(`[mcp] ${name} input-error (`);
+  });
+
+  it('leaves stored watchlists it cannot read as they are', async () => {
+    world.world.settings['watchlists.v1'] = { version: 2 };
+    const out = await run('create_watchlist', { name: 'Ideas' });
+    expect(out).toMatchObject({ isError: true, text: 'The stored watchlists cannot be read, so they were left as they are' });
+    expect(stored()).toEqual({ version: 2 });
+    expect(world.world.changes).toEqual([]);
+  });
+
+  it.each([
+    ['cannot be written', () => (world.world.settingsWritable = false), 'Settings cannot be saved: the data folder is not writable. Check VOST_DATA_DIR.'],
+    ['fails to save', () => (world.world.settingsSaveError = 'disk full'), 'Settings could not be saved (disk full). Check VOST_DATA_DIR.'],
+  ])('gives the settings message when the data folder %s', async (_what, breakIt, message) => {
+    breakIt();
+    for (const [name, args] of [
+      ['create_watchlist', { name: 'Ideas' }],
+      ['add_to_watchlist', { provider: 'binance', symbol: 'A' }],
+      ['remove_from_watchlist', { provider: 'binance', symbol: 'BTCUSDT' }],
+    ] as const) {
+      logged = [];
+      expect(await run(name, args)).toMatchObject({ isError: true, text: message });
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toContain(`[mcp] ${name} failed (`);
+    }
+    expect(stored()).toBeUndefined();
+    expect(world.world.changes).toEqual([]);
   });
 });

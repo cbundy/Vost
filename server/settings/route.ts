@@ -8,6 +8,7 @@
  *   PUT    /api/settings/<name>   store the JSON body (204)
  *   DELETE /api/settings/<name>   remove it (204, or 404)
  *   POST   /api/settings/import   { values } - adopt the names not stored yet, archive the rest
+ *   GET    /api/settings/events   SSE: `changed` { name, writer } after every saved change
  */
 import { writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -15,12 +16,20 @@ import path from 'node:path';
 import type { ApiError } from '../../shared/market.ts';
 import { crossSiteReason } from '../alerts/route.ts';
 import { readBody } from '../body.ts';
+import { HEARTBEAT_MS } from '../live/route.ts';
+import { streamChanges, writerOf, type SettingsChanges } from './changes.ts';
 import { isValidName, type DocStore } from './store.ts';
 
 export const MAX_DOC_BYTES = 32 * 1024 * 1024;
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 const BASE = '/api/settings';
 const IMPORT = `${BASE}/import`;
+const EVENTS = `${BASE}/events`;
+/** The endpoints' own paths, so a document of one of these names could not be read back. */
+const RESERVED = new Set(['import', 'events']);
+
+export const NOT_WRITABLE = 'Settings cannot be saved: the data folder is not writable. Check VOST_DATA_DIR.';
+export const saveFailed = (reason: string): string => `Settings could not be saved (${reason}). Check VOST_DATA_DIR.`;
 
 export const isSettingsPath = (pathname: string): boolean => pathname === BASE || pathname.startsWith(`${BASE}/`);
 
@@ -30,6 +39,8 @@ export interface SettingsDeps {
   archiveDir: string;
   log: (line: string) => void;
   now?: () => number;
+  changes: SettingsChanges;
+  heartbeatMs?: number;
 }
 
 export interface ImportResult {
@@ -85,7 +96,7 @@ export async function handleSettings(req: IncomingMessage, res: ServerResponse, 
     const why = crossSiteReason(req);
     if (why) return refuse(403, `Settings changes are only accepted from the Vost page itself (${why})`), true;
     if (!isJson(req)) return refuse(415, 'Send content-type: application/json'), true;
-    if (!(await store.writable)) return refuse(503, 'Settings cannot be saved: the data folder is not writable. Check VOST_DATA_DIR.'), true;
+    if (!(await store.writable)) return refuse(503, NOT_WRITABLE), true;
     return false;
   };
 
@@ -95,6 +106,11 @@ export async function handleSettings(req: IncomingMessage, res: ServerResponse, 
     if (url.pathname === BASE || url.pathname === `${BASE}/`) {
       if (method !== 'GET') return methodNotAllowed(['GET']);
       return reply(res, 200, { values: await store.list() });
+    }
+
+    if (url.pathname === EVENTS) {
+      if (method !== 'GET') return methodNotAllowed(['GET']);
+      return streamChanges(res, deps.changes, deps.heartbeatMs ?? HEARTBEAT_MS);
     }
 
     if (url.pathname === IMPORT) {
@@ -112,9 +128,10 @@ export async function handleSettings(req: IncomingMessage, res: ServerResponse, 
       const result: ImportResult = { adopted: [], archived: [], file: null };
       const leftover: Record<string, unknown> = {};
       for (const [name, value] of Object.entries(body.values)) {
-        // "import" is the endpoint's own path, so a document of that name could not be read back.
-        if (isValidName(name) && name !== 'import' && (await store.putIfAbsent(name, value))) result.adopted.push(name);
-        else {
+        if (isValidName(name) && !RESERVED.has(name) && (await store.putIfAbsent(name, value))) {
+          result.adopted.push(name);
+          deps.changes.emit(name, writerOf(req));
+        } else {
           result.archived.push(name);
           leftover[name] = value;
         }
@@ -141,7 +158,9 @@ export async function handleSettings(req: IncomingMessage, res: ServerResponse, 
     if (await writeRefusal()) return void req.resume();
     if (method === 'DELETE') {
       req.resume();
-      return (await store.remove(name)) ? reply(res, 204) : refuse(404, `No setting ${name}`);
+      if (!(await store.remove(name))) return refuse(404, `No setting ${name}`);
+      deps.changes.emit(name, writerOf(req));
+      return reply(res, 204);
     }
     const raw = await readBody(req, MAX_DOC_BYTES);
     if (raw === 'too-large') return refuse(413, `Body must be at most ${MAX_DOC_BYTES} bytes`);
@@ -152,10 +171,11 @@ export async function handleSettings(req: IncomingMessage, res: ServerResponse, 
       return refuse(400, 'Body is not valid JSON');
     }
     await store.put(name, value);
+    deps.changes.emit(name, writerOf(req));
     return reply(res, 204);
   } catch (err) {
     log(`[settings] ${method} ${url.pathname}: ${err instanceof Error ? err.message : String(err)}`);
     const detail = err instanceof Error ? err.message : String(err);
-    return method === 'GET' ? refuse(500, 'Internal error') : refuse(503, `Settings could not be saved (${detail}). Check VOST_DATA_DIR.`);
+    return method === 'GET' ? refuse(500, 'Internal error') : refuse(503, saveFailed(detail));
   }
 }

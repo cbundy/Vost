@@ -11,7 +11,7 @@ import type { Browser } from 'playwright';
 import { startFakeUpstream } from '../fake-upstream/index.ts';
 import type { FakeUpstream } from '../fake-upstream/index.ts';
 import { formatLaunchError } from './launch-error.ts';
-import { StepError, runScenario } from './scenario.ts';
+import { CAPTURE_MCP_TOKEN, StepError, runScenario } from './scenario.ts';
 import { scenarios } from './scenarios/index.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -146,6 +146,8 @@ async function main(): Promise<string[]> {
         // Telegram on, but only ever the fake service's sendMessage.
         VOST_TELEGRAM_BOT_TOKEN: 'test-token',
         VOST_TELEGRAM_CHAT_ID: '1',
+        // The MCP actions on, so a scenario can change things as an AI app would.
+        VOST_MCP_TOKEN: CAPTURE_MCP_TOKEN,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

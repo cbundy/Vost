@@ -1,32 +1,36 @@
 /**
  * The tool registry: every tool Vost offers to an AI, defined once with its name, description, input schema and
  * handler. Transport-free (no HTTP, no JSON-RPC), so the MCP server and anything else in the server can call
- * the same tools. A tool with `readOnly: false` changes something (`actions.ts`): the transport decides who may
+ * the same tools. A tool with `readOnly: false` changes something (`actions.ts`, `watchlists.ts`): the transport decides who may
  * run it.
  */
 import { MAX_BARS, type Candle } from '../../shared/market.ts';
 import type { StatusResponse } from '../../shared/status.ts';
+import { WATCHLISTS_KEY } from '../../shared/watchlist.ts';
 import type { AlertsService } from '../alerts/index.ts';
 import { queryApi, type ApiDeps } from '../api.ts';
 import type { Jobs } from '../jobs/jobs.ts';
 import { InputError, NotFoundError, UpstreamError } from '../providers/errors.ts';
+import type { SettingsChanges } from '../settings/changes.ts';
 import type { DocStore } from '../settings/store.ts';
 import { ACTION_TOOLS, logAction, oneLine, startAction, type ActionNote } from './actions.ts';
 import { ActionError, integer, isRecord, providerArg, string, text } from './args.ts';
 import { boundResult } from './result.ts';
 import { STRATEGY_CATALOG } from './strategies.ts';
+import { WATCHLIST_TOOLS } from './watchlists.ts';
 
 export { boundResult };
 
 /** Bars `get_history` returns when the caller names neither `bars` nor `from`. */
 export const DEFAULT_BARS = 300;
-/** Where the app keeps its watchlists (`WATCHLISTS_KEY` in the client). */
-export const WATCHLISTS_SETTING = 'watchlists.v1';
+/** Where the app keeps its watchlists. */
+export const WATCHLISTS_SETTING = WATCHLISTS_KEY;
 
 export interface ToolDeps {
   api: ApiDeps;
   alerts: Pick<AlertsService, 'list' | 'create' | 'edit' | 'remove' | 'writable'>;
-  settings: Pick<DocStore, 'get'>;
+  settings: Pick<DocStore, 'get' | 'update' | 'writable'>;
+  settingsChanges: Pick<SettingsChanges, 'emit'>;
   status: { response(): StatusResponse };
   jobs: Pick<Jobs, 'list' | 'get' | 'create' | 'subscribe'>;
 }
@@ -164,6 +168,7 @@ export const TOOLS: readonly Tool[] = [
     run: async () => ({ strategies: STRATEGY_CATALOG }),
   },
   ...ACTION_TOOLS,
+  ...WATCHLIST_TOOLS,
 ];
 
 export interface ToolOutcome {
