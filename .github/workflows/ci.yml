@@ -44,6 +44,8 @@ jobs:
         run: node scripts/engine-smoke.mjs
 
       - name: Smoke-test the server (API + static)
+        env:
+          VOST_MCP_TOKEN: ci-smoke-token-0123456789
         run: |
           VOST_RECORD=off npm start &
           SERVER_PID=$!
@@ -58,6 +60,7 @@ jobs:
           curl -fsS http://localhost:8787/api/providers | jq -e 'length >= 7'
           curl -fsS http://localhost:8787/ | grep -qi '<!doctype html>'
           node scripts/jobs-smoke.mjs
+          node scripts/mcp-smoke.mjs
           kill $SERVER_PID
 
   docker:
@@ -90,6 +93,7 @@ jobs:
           ACTUAL=$(curl -fsS http://localhost:8787/api/health | jq -r .version)
           test "$ACTUAL" = "$EXPECTED" || { echo "health version $ACTUAL != package.json $EXPECTED"; exit 1; }
           node scripts/jobs-smoke.mjs
+          node scripts/mcp-smoke.mjs
           docker rm -f vost-ci
 
       - name: Smoke-test the engine bundle in the image

@@ -1,7 +1,9 @@
 /**
  * MCP over JSON-RPC 2.0: one message in, at most one reply out. Stateless (no session), so any request can be
- * answered on its own. The HTTP side is `route.ts`.
+ * answered on its own. The HTTP side is `route.ts`, which says whether a request may run the action tools.
  */
+import { logAction, startAction } from './actions.ts';
+import { isRecord } from './args.ts';
 import { runTool, TOOLS, type ToolDeps } from './tools.ts';
 
 /** Protocol versions this server speaks, newest first. */
@@ -30,9 +32,25 @@ export interface McpContext {
   tools: ToolDeps;
   log: (line: string) => void;
   signal?: AbortSignal;
+  /** Whether this request may run the action tools: `off` when the server has no token, `denied` without the right one. */
+  access: Access;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export type Access = 'off' | 'denied' | 'granted';
+
+const REFUSALS = {
+  off: { outcome: 'refused-off', text: 'MCP actions are off on this server (set VOST_MCP_TOKEN)' },
+  denied: { outcome: 'refused-token', text: 'This tool needs the MCP access token (send Authorization: Bearer <token>)' },
+} as const;
+
+const ABOUT = 'Vost is a charting and backtesting app. These tools read its market data, alerts, watchlists, status and server jobs';
+const INSTRUCTIONS: Record<'reading' | 'acting', string> = {
+  reading: `${ABOUT}; they change nothing.`,
+  acting: `${ABOUT}. They can also run a backtest on the server and create, edit or delete price alerts.`,
+};
+
+const toolResult = (text: string, isError: boolean) => ({ result: { content: [{ type: 'text', text }], isError } });
+
 const isId = (v: unknown): v is Id => typeof v === 'string' || typeof v === 'number';
 
 const failure = (id: Id | null, code: number, message: string): RpcReply => ({ jsonrpc: '2.0', id, error: { code, message } });
@@ -50,7 +68,7 @@ async function call(method: string, params: Record<string, unknown>, ctx: McpCon
           protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
           capabilities: { tools: {} },
           serverInfo: { name: 'vost', version: ctx.version },
-          instructions: 'Vost is a charting and backtesting app. These tools read its market data, alerts, watchlists, status and server jobs; they change nothing.',
+          instructions: INSTRUCTIONS[ctx.access === 'granted' ? 'acting' : 'reading'],
         },
       };
     }
@@ -59,7 +77,12 @@ async function call(method: string, params: Record<string, unknown>, ctx: McpCon
     case 'tools/list':
       return {
         result: {
-          tools: TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: t.readOnly } })),
+          tools: TOOLS.filter((t) => t.readOnly || ctx.access === 'granted').map((t) => ({
+            name: t.name,
+            description: t.description,
+            inputSchema: t.inputSchema,
+            annotations: { readOnlyHint: t.readOnly, destructiveHint: t.destructive === true },
+          })),
         },
       };
     case 'tools/call': {
@@ -68,8 +91,13 @@ async function call(method: string, params: Record<string, unknown>, ctx: McpCon
       if (!isRecord(args)) throw new ParamsError('arguments must be an object');
       const tool = TOOLS.find((t) => t.name === name);
       if (!tool) throw new ParamsError(`Unknown tool: ${name}`);
+      if (!tool.readOnly && ctx.access !== 'granted') {
+        const refusal = REFUSALS[ctx.access];
+        logAction(ctx.log, tool.name, refusal.outcome, startAction(args).facts);
+        return toolResult(refusal.text, true);
+      }
       const out = await runTool(tool, ctx.tools, args, ctx.log, ctx.signal);
-      return { result: { content: [{ type: 'text', text: out.text }], isError: out.isError } };
+      return toolResult(out.text, out.isError);
     }
     default:
       return null;

@@ -1,8 +1,8 @@
 # AI apps (MCP)
 
-Vost has a built-in [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI app that speaks MCP, such as LM Studio or Claude Desktop, can look up symbols and price history and see your alerts, watchlists and server jobs. The tools only read: they cannot change anything in Vost.
+Vost has a built-in [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI app that speaks MCP, such as LM Studio or Claude Desktop, can look up symbols and price history and see your alerts, watchlists and server jobs. If you set an [access token](#actions), it can also run backtests and create, edit and delete price alerts. Without the token it can only read.
 
-**Anyone who can reach your Vost server can use it.** There is no sign-in or token, just as with the rest of Vost's API, and Vost listens on every network address unless you set `HOST`. Requests made by other websites in a browser are refused. Run Vost only on a network you trust (see [deployment](../DEPLOYMENT.md)). The app you connect sends what it reads to whatever model it uses, so with a cloud model your alerts and watchlists leave your machine.
+**Anyone who can reach your Vost server can read through it.** The read tools have no sign-in or token, just as with the rest of Vost's API, and Vost listens on every network address unless you set `HOST`. Requests made by other websites in a browser are refused. The access token guards the MCP actions only: Vost's own web API still accepts the same changes from any client on the network that is not a browser. Run Vost only on a network you trust (see [deployment](../DEPLOYMENT.md)). The app you connect sends what it reads to whatever model it uses, so with a cloud model your alerts and watchlists leave your machine.
 
 ## The tools
 
@@ -17,8 +17,30 @@ Vost has a built-in [Model Context Protocol](https://modelcontextprotocol.io) (M
 | `get_status` | Whether each data provider works right now, and what Vost records |
 | `list_jobs` | The [server jobs](../DEPLOYMENT.md#running-user-code-on-the-server) and their state |
 | `get_job` | One job with its result: the metrics, with long trade lists and tables cut short and per-bar series left out |
+| `list_strategies` | The built-in strategies the server can backtest, with their parameters |
 
 A long history is a lot of text for a model. Ask for as many bars as you need, especially with a small local model.
+
+## Actions
+
+These tools change something, so they are off until you set an access token.
+
+| Tool | What it does |
+|---|---|
+| `run_backtest` | Backtests a built-in strategy (`strategyId`, `params`) or a Pine Script v6 strategy (`source`) on a symbol (`provider`, `symbol`, `timeframe`) on the server: the latest 2000 bars by default, or `bars` (at most 20000), or `from` / `to`. Capital, position size, fee, slippage, shorts, stop loss and take profit can be set; left out, they are those of a new backtest in the app. A run that takes longer than about 50 seconds goes on in the background, and `get_job` reads it |
+| `create_alert` | Creates a price alert (`provider`, `symbol`, `condition`, `level`, `note`). An open Vost page shows it at once |
+| `edit_alert` | Changes the condition, level or note of an alert (`id`) and arms it again |
+| `delete_alert` | Deletes an alert (`id`) for good |
+
+The server log has one `[mcp]` line for every action, run or refused.
+
+### Set the token
+
+1. Make a long random value, for example with `openssl rand -hex 24`. It must be at least 16 characters.
+2. Start Vost with it as `VOST_MCP_TOKEN` (in `.env` with Docker Compose; see [deployment](../DEPLOYMENT.md#environment-variables)). The startup log then says `actions on`.
+3. Give the same value to your AI app, as shown below. Keep it secret: whoever has it can change your alerts and start backtests.
+
+Some apps ask you before each tool call. Keep that on for the actions.
 
 ## Connecting
 
@@ -33,6 +55,19 @@ In the right sidebar open **Program**, then **Install**, then **Edit mcp.json**,
   "mcpServers": {
     "vost": {
       "url": "http://localhost:8787/api/mcp"
+    }
+  }
+}
+```
+
+For the actions, add the token as a header next to `url`:
+
+```json
+{
+  "mcpServers": {
+    "vost": {
+      "url": "http://localhost:8787/api/mcp",
+      "headers": { "Authorization": "Bearer your-token-here" }
     }
   }
 }
@@ -54,6 +89,12 @@ Claude Desktop starts a command for a local server, so it uses Vost's bridge. It
 }
 ```
 
+For the actions, add the token to the bridge's environment:
+
+```json
+"env": { "VOST_URL": "http://localhost:8787", "VOST_MCP_TOKEN": "your-token-here" }
+```
+
 The bridge reads `VOST_URL` (default `http://localhost:8787`), needs no `npm install`, and writes its messages for you to stderr, which Claude Desktop keeps in its logs. The same command works in any app that only starts a command.
 
 ### Any other MCP client
@@ -62,6 +103,7 @@ Point a client that supports Streamable HTTP at the endpoint above, or give a co
 
 ## If it does not connect
 
+- The action tools are missing: check that the startup log says `actions on` and that your app sends the same token.
 - Check that Vost answers: open `http://localhost:8787/api/health` in a browser.
 - "Cannot reach Vost" from the bridge means `VOST_URL` is wrong or the server is not running.
 - A `403` means the request came from a web page other than Vost. The server log has an `[mcp]` line with the reason.

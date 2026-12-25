@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Alert } from '../../shared/alerts.ts';
 import { MAX_BARS } from '../../shared/market.ts';
 import { PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
 import { queryApi } from '../api.ts';
+import { RUN_WAIT_MS } from './actions.ts';
 import { fakeStatus, fakeToolDeps, kline } from './testing.ts';
 import { boundResult, DEFAULT_BARS, runTool, TOOLS, type ToolDeps } from './tools.ts';
 
@@ -19,9 +20,13 @@ async function run(name: string, args: Record<string, unknown> = {}, deps: ToolD
   return { ...out, data: out.isError ? undefined : JSON.parse(out.text) };
 }
 
-it('offers the read tools, each only reading', () => {
-  expect(TOOLS.map((t) => t.name)).toEqual(['list_providers', 'search_symbols', 'get_history', 'get_market_lists', 'list_alerts', 'list_watchlists', 'get_status', 'list_jobs', 'get_job']);
-  expect(TOOLS.every((t) => t.readOnly && t.description && t.inputSchema.type === 'object')).toBe(true);
+it('offers the read tools, each only reading, and the four actions', () => {
+  const reading = ['list_providers', 'search_symbols', 'get_history', 'get_market_lists', 'list_alerts', 'list_watchlists', 'get_status', 'list_jobs', 'get_job', 'list_strategies'];
+  const acting = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert'];
+  expect(TOOLS.map((t) => t.name)).toEqual([...reading, ...acting]);
+  expect(TOOLS.filter((t) => t.readOnly).map((t) => t.name)).toEqual(reading);
+  expect(TOOLS.filter((t) => t.destructive).map((t) => t.name)).toEqual(['delete_alert']);
+  expect(TOOLS.every((t) => t.description && t.inputSchema.type === 'object')).toBe(true);
 });
 
 describe('market data', () => {
@@ -167,5 +172,177 @@ describe('jobs', () => {
     const huge = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`k${i}`, 'some value']));
     expect(boundResult(huge)).toEqual({ shortened: ['result: too large to return; open it in Vost'] });
     expect(boundResult({ source: 'x'.repeat(10_000) }).result).toEqual({ source: `${'x'.repeat(500)}… (10000 characters)` });
+  });
+});
+
+describe('run_backtest', () => {
+  const ARGS = { provider: 'binance', symbol: 'BTCUSDT', timeframe: '1h', strategyId: 'sma_cross', params: { fast: 5 } };
+  const final = { type: 'result', result: { metrics: { totalReturnPct: 3 }, trades: Array.from({ length: 50 }, (_, i) => ({ id: i })), equity: [{ time: 1 }] } };
+  let asked: URL[];
+
+  beforeEach(() => {
+    asked = [];
+    world.world.upstream = (u) => {
+      asked.push(u);
+      return [kline(0), kline(3_600_000), kline(7_200_000)];
+    };
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  const done = (): void => {
+    world.world.onJob = (id) => queueMicrotask(() => world.world.updateJob(id, { state: 'done', progress: 1, result: final }));
+  };
+
+  it('posts a run job with the fetched candles and returns the trimmed result', async () => {
+    done();
+    const out = await run('run_backtest', ARGS);
+    expect(out.isError).toBe(false);
+    expect(asked[0].searchParams.get('limit')).toBe('1000'); // 2000 bars by default, which Binance pages by 1000
+    expect(world.world.created).toEqual([
+      {
+        kind: 'run',
+        scope: 'mcp',
+        request: {
+          type: 'run',
+          candles: [0, 3600, 7200].map((time) => ({ time, open: 1, high: 3, low: 0.5, close: 2, volume: 9 })),
+          config: { strategyId: 'sma_cross', params: { fast: 5, slow: 30, direction: 1 }, initialCapital: 10000, positionSizePct: 100, feeBps: 10, slippageBps: 5, allowShort: false, stopLossPct: null, takeProfitPct: null },
+        },
+      },
+    ]);
+    expect(out.data.job).toMatchObject({ id: 'job-1', state: 'done', scope: 'mcp' });
+    expect(out.data.result.result.metrics).toEqual({ totalReturnPct: 3 });
+    expect(out.data.result.result.trades).toHaveLength(20);
+    expect(out.data.result.result.equity).toBeUndefined();
+    expect(world.world.listeners.size).toBe(0);
+    expect(logged).toEqual([expect.stringMatching(/^\[mcp\] run_backtest ok \(provider=binance symbol=BTCUSDT timeframe=1h strategy=sma_cross bars=3 job=job-1 ms=\d+\)$/)]);
+  });
+
+  it('runs a Pine source with its market, and keeps the source out of the log', async () => {
+    done();
+    const source = '//@version=6\nstrategy("secret sauce")';
+    await run('run_backtest', { provider: 'binance', symbol: ' BTCUSDT ', timeframe: '1h', source, bars: 3 });
+    expect((world.world.created[0].request as any).config).toMatchObject({ strategyId: 'pine', pineCode: source, params: {}, market: { providerId: 'binance', symbol: 'BTCUSDT', interval: '1h' } });
+    expect(logged).toEqual([expect.stringContaining('strategy=pine')]);
+    expect(logged[0]).not.toContain('secret sauce');
+  });
+
+  it('returns a job that failed as an error with its message', async () => {
+    world.world.onJob = (id) => queueMicrotask(() => world.world.updateJob(id, { state: 'failed', error: 'Not enough data' }));
+    expect(await run('run_backtest', ARGS)).toMatchObject({ isError: true, text: 'Not enough data' });
+    expect(logged).toEqual([expect.stringMatching(/^\[mcp\] run_backtest failed \(.* job=job-1 ms=\d+\)$/)]);
+    expect(world.world.listeners.size).toBe(0);
+  });
+
+  it('sees a job that ended before it could subscribe', async () => {
+    world.world.onJob = (id) => world.world.updateJob(id, { state: 'done', result: final });
+    expect((await run('run_backtest', ARGS)).data.job.state).toBe('done');
+  });
+
+  it('gives the job id at the deadline and leaves the job running', async () => {
+    vi.useFakeTimers();
+    let settled = false;
+    const call = run('run_backtest', ARGS).finally(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(RUN_WAIT_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const out = await call;
+    expect(out.data).toEqual({ job: expect.objectContaining({ id: 'job-1', state: 'running' }), note: 'still running: read it with get_job' });
+    expect(world.world.jobs[0].state).toBe('running');
+    expect(world.world.listeners.size).toBe(0);
+    expect(logged).toEqual([expect.stringMatching(/^\[mcp\] run_backtest still-running \(.* job=job-1 ms=50000\)$/)]);
+  });
+
+  it('stops waiting when the client goes away, and leaves the job running', async () => {
+    const controller = new AbortController();
+    world.world.onJob = () => setTimeout(() => controller.abort(), 0);
+    const out = await runTool(TOOLS.find((t) => t.name === 'run_backtest')!, world.deps, ARGS, (l) => logged.push(l), controller.signal);
+    expect(JSON.parse(out.text).job).toMatchObject({ id: 'job-1', state: 'running' });
+    expect(world.world.jobs[0].state).toBe('running');
+    expect(world.world.listeners.size).toBe(0);
+  });
+
+  it('passes on why a job cannot be created', async () => {
+    world.world.refuseJobs = { ok: false, status: 503, error: 'server jobs unavailable: run npm run build' };
+    expect(await run('run_backtest', ARGS)).toMatchObject({ isError: true, text: 'server jobs unavailable: run npm run build' });
+    expect(logged).toEqual([expect.stringContaining('[mcp] run_backtest failed (')]);
+  });
+
+  it('refuses a bad strategy before any upstream call', async () => {
+    const out = await run('run_backtest', { ...ARGS, strategyId: 'moon' });
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain('sma_cross');
+    expect(asked).toEqual([]);
+    expect(logged).toEqual([expect.stringContaining('[mcp] run_backtest input-error (')]);
+  });
+
+  it('gives the REST error for a bad history request, and creates no job', async () => {
+    const rest = await queryApi(world.deps.api, '/api/history', { provider: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: '20001' }).then(() => '', (e: Error) => e.message);
+    expect(await run('run_backtest', { ...ARGS, bars: 20001 })).toMatchObject({ isError: true, text: rest });
+    expect(world.world.created).toEqual([]);
+  });
+
+  it('logs one line for an upstream failure and for an unexpected one', async () => {
+    world.world.upstream = () => new Response('down', { status: 500 });
+    expect((await run('run_backtest', ARGS)).text).toContain('HTTP 500');
+    world.world.upstream = () => [kline(0)];
+    world.deps.jobs.create = async () => Promise.reject(new Error('disk\ngone'));
+    expect(await run('run_backtest', ARGS)).toMatchObject({ isError: true, text: 'Internal server error' });
+    expect(logged).toHaveLength(2);
+    expect(logged[1]).toContain('error=Error: disk gone)');
+  });
+});
+
+describe('alert actions', () => {
+  const NEW = { provider: 'binance', symbol: 'btcusdt', condition: 'crossing-up', level: 100, note: 'private words' };
+
+  it('creates, edits and deletes an alert, logging one line each without the note', async () => {
+    const { alert } = (await run('create_alert', NEW)).data;
+    expect(alert).toMatchObject({ symbol: 'BTCUSDT', level: 100, note: 'private words', status: 'active' });
+    expect((await run('edit_alert', { id: alert.id, level: '120', note: 'other words' })).data.alert).toMatchObject({ condition: 'crossing-up', level: 120, note: 'other words' });
+    expect(world.world.alerts).toHaveLength(1);
+    expect((await run('delete_alert', { id: alert.id })).data).toEqual({ deleted: alert.id });
+    expect(world.world.alerts).toEqual([]);
+    expect(logged).toEqual([
+      `[mcp] create_alert ok (provider=binance symbol=btcusdt id=${alert.id})`,
+      `[mcp] edit_alert ok (id=${alert.id})`,
+      `[mcp] delete_alert ok (id=${alert.id})`,
+    ]);
+  });
+
+  it('gives the validation message of the service', async () => {
+    expect(await run('create_alert', { ...NEW, level: -1 })).toMatchObject({ isError: true, text: 'level must be a number above 0' });
+    expect(await run('edit_alert', { id: 'x', condition: 'sideways' })).toMatchObject({ isError: true, text: expect.stringContaining('condition must be one of') });
+    expect(logged.map((l) => l.split(' ')[2])).toEqual(['input-error', 'input-error']);
+  });
+
+  it('refuses an unknown or missing id', async () => {
+    for (const name of ['edit_alert', 'delete_alert']) {
+      expect(await run(name, { id: 'zz' })).toMatchObject({ isError: true, text: 'No alert zz' });
+      expect(await run(name)).toMatchObject({ isError: true, text: 'Missing id' });
+    }
+  });
+
+  it('gives the REST texts when alerts cannot be saved', async () => {
+    world.world.writable = false;
+    expect(await run('create_alert', NEW)).toMatchObject({ isError: true, text: 'Alerts cannot be saved: the data folder is not writable. Check VOST_DATA_DIR.' });
+    world.world.writable = true;
+    world.world.saveError = 'disk full';
+    expect(await run('create_alert', NEW)).toMatchObject({ isError: true, text: 'Alerts could not be saved (disk full). Check VOST_DATA_DIR.' });
+    expect(world.world.alerts).toEqual([]);
+    expect(logged.map((l) => l.split(' ')[2])).toEqual(['failed', 'failed']);
+  });
+
+  it('keeps a log line one line whatever the caller sends', async () => {
+    await run('delete_alert', { id: 'a\n[mcp] delete_alert ok (id=b)' });
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).not.toContain('\n');
+  });
+});
+
+describe('list_strategies', () => {
+  it('lists the built-in strategies and pine', async () => {
+    const { strategies } = (await run('list_strategies')).data;
+    expect(strategies.map((s: { id: string }) => s.id)).toEqual(expect.arrayContaining(['sma_cross', 'buy_hold', 'pine']));
+    expect(strategies[0].params[0]).toEqual({ key: 'fast', type: 'int', default: 10, min: 1, max: 500 });
   });
 });

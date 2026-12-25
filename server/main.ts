@@ -21,6 +21,9 @@
  *                    without a live feed (default 60; minimum 10)
  *   VOST_TELEGRAM_BOT_TOKEN, VOST_TELEGRAM_CHAT_ID  both set: every alert that
  *                       fires is also sent to that Telegram chat (the token is a secret)
+ *   VOST_MCP_TOKEN  optional, at least 16 characters (a secret, never logged or returned): an MCP client that
+ *                   sends it as `Authorization: Bearer <token>` may run server backtests and change alerts
+ *                   through /api/mcp. Unset: the MCP tools only read
  *   VOST_COINMARKETCAP_API_KEY  optional free CoinMarketCap key (a secret, never logged or
  *                       returned): the crypto market lists try CoinMarketCap first, then CoinGecko
  *   VOST_RECORD  the markets the server records at all times (history filled
@@ -67,7 +70,7 @@ import { openCandleStore } from './candles/store.ts';
 import { sendJson } from './respond.ts';
 import { handleStatus } from './status/route.ts';
 import { createStatusService } from './status/scheduler.ts';
-import { handleMcp, isMcpPath } from './mcp/route.ts';
+import { handleMcp, isMcpPath, readMcpToken } from './mcp/route.ts';
 import { readTestUpstream, setTestUpstream } from './testUpstream.ts';
 import { themeDocsHtml } from './docsTheme.ts';
 
@@ -276,7 +279,8 @@ const strategyMakerDir = path.join(DATA_DIR, 'strategy-maker');
 const strategyMaker = createDocStore({ dir: strategyMakerDir, log: (line) => console.log(line) });
 const strategyMakerDeps = { store: strategyMaker, archiveDir: DATA_DIR, log: (line: string) => console.log(line) };
 const strategyMakerCount = Object.keys(await strategyMaker.list()).filter((name) => name.startsWith('set-')).length;
-const mcpDeps = { version, tools: { api: apiDeps, alerts: alerts.service, settings, status, jobs }, log: (line: string) => console.log(line) };
+const mcpToken = readMcpToken(process.env, (line) => console.warn(line));
+const mcpDeps = { version, token: mcpToken, tools: { api: apiDeps, alerts: alerts.service, settings, status, jobs }, log: (line: string) => console.log(line) };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
@@ -347,7 +351,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  → http://localhost:${PORT}`);
   console.log(`  → market data: /api/providers, /api/history, /api/symbols, /api/search, /api/status`);
   console.log(`  → live candles: /api/live`);
-  console.log(`  → MCP (read-only tools for AI apps): /api/mcp`);
+  console.log(`  → MCP (AI apps): /api/mcp (actions ${mcpToken ? 'on' : 'off'})`);
   console.log(`  → price alerts: /api/alerts (stored in ${DATA_DIR}; Telegram ${telegram.configured ? 'on' : 'off'})`);
   console.log(`  → pine libraries: /api/pine/libraries (${pineLibraries.count} stored in ${DATA_DIR})`);
   console.log(`  → pine indicators: /api/pine/indicators (${pineIndicators.count} stored in ${DATA_DIR})`);
