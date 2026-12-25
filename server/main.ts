@@ -68,6 +68,7 @@ import { sendJson } from './respond.ts';
 import { handleStatus } from './status/route.ts';
 import { createStatusService } from './status/scheduler.ts';
 import { readTestUpstream, setTestUpstream } from './testUpstream.ts';
+import { themeDocsHtml } from './docsTheme.ts';
 
 try {
   setTestUpstream(readTestUpstream(process.env));
@@ -171,6 +172,21 @@ npm start</pre>
   };
 
   const wantsGzip = TEXT_TYPES.has(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+
+  // The manual's pages take the app's theme from the stored settings, so they are read and rewritten here.
+  if (ext === '.html' && filePath.startsWith(path.join(DIST, 'docs') + path.sep)) {
+    try {
+      const html = themeDocsHtml(await readFile(filePath, 'utf8'), await settings.get('prefs.v1'));
+      const body = wantsGzip ? zlib.gzipSync(html) : Buffer.from(html);
+      res.writeHead(200, { ...baseHeaders, ...(wantsGzip ? { 'content-encoding': 'gzip' } : {}), 'content-length': body.length });
+      res.end(body);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('Not found');
+    }
+    return;
+  }
+
   if (wantsGzip) {
     try {
       const buf = await readFile(filePath);

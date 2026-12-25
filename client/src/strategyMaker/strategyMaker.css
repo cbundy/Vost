@@ -102,7 +102,7 @@
 .sm-toolbar button[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .sm-toolbar .sm-long {
   border-left: 3px solid var(--green);
@@ -289,7 +289,7 @@
 .sm-primary:not(:disabled) {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .sm-progress {
   display: flex;
@@ -364,7 +364,7 @@
   padding: 0 6px;
   border-radius: 8px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 11px;
 }
 .sm-badge-miss {
@@ -464,7 +464,7 @@
   font-weight: 600;
 }
 .sm-copied {
-  color: var(--green, #3fb950);
+  color: var(--green);
   min-width: 52px;
 }
 .sm-copy-text {
