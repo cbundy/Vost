@@ -46,7 +46,7 @@ const REFUSALS = {
 const ABOUT = 'Vost is a charting and backtesting app. These tools read its market data, alerts, watchlists, status and server jobs';
 const INSTRUCTIONS: Record<'reading' | 'acting', string> = {
   reading: `${ABOUT}; they change nothing.`,
-  acting: `${ABOUT}. They can also run a backtest on the server and create, edit or delete price alerts.`,
+  acting: `${ABOUT}. They can also run a backtest on the server, create, edit or delete price alerts, and create watchlists and add or remove their symbols.`,
 };
 
 const toolResult = (text: string, isError: boolean) => ({ result: { content: [{ type: 'text', text }], isError } });

@@ -1,5 +1,5 @@
 /**
- * The tools that change something: they start a server backtest or change the price alerts. Who may run them is
+ * The tools that start a server backtest or change the price alerts (`watchlists.ts` has the watchlist ones). Who may run them is
  * the transport's business (`protocol.ts`). Each call is logged in one line, without Pine source or note text.
  */
 import { ALERT_CONDITIONS } from '../../shared/alerts.ts';

@@ -13,7 +13,7 @@ import { uid } from '../types';
 import { appendMessage, markAllRead, type InboxMessage, type MessageSeverity } from '../lib/messages';
 import { sourceBase } from '../../../shared/timeframes.ts';
 import { getProvider, providers, type SymbolSuggestion } from '../lib/providers';
-import { loadJson, saveJson, debounce, removeKey, flushStorage, onStorageOutage, takeMigrationNotice } from '../lib/storage';
+import { loadJson, saveJson, debounce, removeKey, flushStorage, onStorageOutage, onSettingChanged, takeMigrationNotice } from '../lib/storage';
 import { browserTimeZone, isValidTimeZone } from '../lib/time';
 import type { SyncChange } from '../lib/layoutSync';
 import { sanitizeTimeRange } from '../lib/timeRange';
@@ -458,6 +458,7 @@ export const useStore = create<AppState>()((set, get) => {
   };
 
   let stopOutageWatch: (() => void) | undefined;
+  let stopWatchlistWatch: (() => void) | undefined;
 
   const persistWatchlists = debounce(() => {
     wl.saveWatchlists(get().watchlists);
@@ -747,6 +748,11 @@ export const useStore = create<AppState>()((set, get) => {
       const saved = sl.loadSavedLayouts();
       if (saved) set({ savedLayouts: saved, layoutDirty: sl.isDirty(sl.currentEntry(saved), layoutSnapshot(get())) });
       else commitSaved(sl.seedFrom(layoutSnapshot(get())));
+      // Another tab or an AI app changed the watchlists. An edit still waiting to be saved here is kept: its save wins.
+      stopWatchlistWatch?.();
+      stopWatchlistWatch = onSettingChanged(wl.WATCHLISTS_KEY, () => {
+        if (!persistWatchlists.pending()) set({ watchlists: wl.loadWatchlists(providers) });
+      });
       for (const chart of Object.values(fields.charts)) void chart.getState().loadData();
     },
 

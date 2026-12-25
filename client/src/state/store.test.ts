@@ -1010,3 +1010,60 @@ describe('custom timeframes', () => {
     expect(chartOf(useStore).getState().timeframe).toBe('1h');
   });
 });
+
+describe('watchlists changed elsewhere', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    stubStorage();
+  });
+
+  const list = (name: string) => ({ version: 1, activeListId: name, lists: [{ id: name, name, sections: [{ id: 's', name: '', items: [] }] }], tags: [] });
+
+  /** The app store on a server that keeps `watchlists.v1`, with a change stream the test fires. */
+  async function setup() {
+    const storage = await import('../lib/storage');
+    const server: { doc: unknown; puts: unknown[] } = { doc: list('Before'), puts: [] };
+    let changed: () => void = () => undefined;
+    class Stream {
+      addEventListener(type: string, fn: (ev: unknown) => void) {
+        if (type === 'changed') changed = () => fn({ data: JSON.stringify({ name: 'watchlists.v1', writer: null }) });
+      }
+      close() {}
+    }
+    storage.setStorageTransportForTest(async (url, init) => {
+      if (url === '/api/settings') return { status: 200, json: async () => ({ values: { 'watchlists.v1': server.doc } }) };
+      if (init.method === 'PUT' && url.endsWith('/watchlists.v1')) {
+        server.doc = JSON.parse(init.body as string);
+        server.puts.push(server.doc);
+      }
+      return { status: init.method === 'GET' ? 200 : 204, json: async () => server.doc };
+    });
+    storage.setEventSourceForTest(Stream as unknown as typeof EventSource);
+    await storage.hydrate();
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    const names = () => useStore.getState().watchlists.lists.map((l) => l.name);
+    return { useStore, server, change: () => changed(), names };
+  }
+
+  it('shows the new lists', async () => {
+    const { server, change, names } = await setup();
+    expect(names()).toEqual(['Before']);
+    server.doc = list('From outside');
+    change();
+    await vi.waitFor(() => expect(names()).toEqual(['From outside']));
+  });
+
+  it('keeps an edit still waiting to be saved, which is then saved', async () => {
+    const { useStore, server, change, names } = await setup();
+    useStore.getState().renameWatchlist('Before', 'My edit');
+    server.doc = list('From outside');
+    change();
+    // The stored copy has taken the outside change, and the store has not.
+    await vi.waitFor(() => expect(stored('watchlists.v1').lists[0].name).toBe('From outside'));
+    expect(names()).toEqual(['My edit']);
+    await vi.waitFor(() => expect((server.doc as { lists: Array<{ name: string }> }).lists[0]!.name).toBe('My edit'));
+    expect(names()).toEqual(['My edit']);
+  });
+});

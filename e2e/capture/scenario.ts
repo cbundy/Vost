@@ -10,6 +10,9 @@ export const VIEWPORTS: Record<ViewportName, { width: number; height: number }> 
   narrow: { width: 390, height: 844 },
 };
 
+/** The MCP access token the capture server runs with: a test value, worth nothing elsewhere. */
+export const CAPTURE_MCP_TOKEN = 'capture-only-mcp-token-0000';
+
 /** Fast failure: a missing selector must fail in about 10 s, not the 30 s default. */
 const ACTION_TIMEOUT_MS = 10_000;
 

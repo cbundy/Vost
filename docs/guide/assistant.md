@@ -38,7 +38,7 @@ On a narrow screen the panel opens as a drawer.
 
 ## Approve an action
 
-Running a backtest and creating, changing or deleting an alert wait for you. A card shows what the model wants to run and with which values. Press **Approve** or **Decline**. A card that deletes something is marked as destructive. A card waits for 5 minutes. No access token is needed here.
+Running a backtest, creating, changing or deleting an alert and editing a watchlist wait for you. A card shows what the model wants to run and with which values. Press **Approve** or **Decline**. A card that deletes something is marked as destructive. A card waits for 5 minutes. No access token is needed here.
 
 ![A card asking to create an alert](../evidence/assistant/assistant-confirm-desktop.png)
 

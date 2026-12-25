@@ -120,7 +120,7 @@ describe('the access token', () => {
   const names = async (url: string, authorization?: string): Promise<string[]> => (await rpc(url, authorization, 'tools/list')).tools.map((t: { name: string }) => t.name);
   const create = (url: string, authorization?: string) =>
     rpc(url, authorization, 'tools/call', { name: 'create_alert', arguments: { provider: 'binance', symbol: 'BTCUSDT', condition: 'crossing-up', level: 1 } });
-  const ACTIONS = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert'];
+  const ACTIONS = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert', 'create_watchlist', 'add_to_watchlist', 'remove_from_watchlist'];
 
   it('unset: lists no action tool and runs none, whatever is sent', async () => {
     for (const authorization of [undefined, `Bearer ${TOKEN}`]) {
@@ -148,6 +148,8 @@ describe('the access token', () => {
     }
     expect(world.world.alerts).toEqual([]);
     expect(world.world.created).toEqual([]);
+    expect(world.world.settings).toEqual({});
+    expect(world.world.changes).toEqual([]);
   });
 
   it('set, with the token: lists the actions and runs them, and never logs it', async () => {

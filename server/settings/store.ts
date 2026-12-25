@@ -21,6 +21,11 @@ export interface DocStore {
   /** Stores a document only when none exists, atomically with other writes; false when one does. */
   putIfAbsent(name: string, value: unknown): Promise<boolean>;
   /**
+   * Reads, changes and stores a document with no other write in between. `fn` gets the document (undefined
+   * when absent); returning undefined writes nothing and gives false. Rejects when the document cannot be read.
+   */
+  update(name: string, fn: (current: unknown) => unknown | undefined): Promise<boolean>;
+  /**
    * Stores several documents all or none: every temp file is written first and the renames start only
    * when all of them succeeded; a failure removes the temps and puts back any file already replaced.
    */
@@ -57,14 +62,16 @@ export function createDocStore(deps: DocStoreDeps): DocStore {
     return result;
   };
 
-  async function read(name: string): Promise<{ found: boolean; value?: unknown }> {
+  /** `error` marks a file that is there but cannot be read: not the same as absent for a writer. */
+  async function read(name: string): Promise<{ found: boolean; value?: unknown; error?: Error }> {
     const file = fileOf(name);
     let text: string;
     try {
       text = await readFile(file, 'utf8');
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') log(`[docs] cannot read ${file}: ${(err as Error).message}`);
-      return { found: false };
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { found: false };
+      log(`[docs] cannot read ${file}: ${(err as Error).message}`);
+      return { found: false, error: err as Error };
     }
     try {
       return { found: true, value: JSON.parse(text) };
@@ -168,6 +175,17 @@ export function createDocStore(deps: DocStoreDeps): DocStore {
       return serial(async () => {
         if ((await read(name)).found) return false;
         await write(name, value);
+        return true;
+      });
+    },
+    async update(name, fn) {
+      fileOf(name);
+      return serial(async () => {
+        const current = await read(name);
+        if (current.error) throw current.error;
+        const next = fn(current.value);
+        if (next === undefined) return false;
+        await write(name, next);
         return true;
       });
     },

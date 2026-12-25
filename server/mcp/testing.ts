@@ -11,6 +11,12 @@ export interface FakeWorld {
   upstream: (url: URL) => unknown;
   alerts: Alert[];
   settings: Record<string, unknown>;
+  /** False: the settings folder cannot be written. */
+  settingsWritable: boolean;
+  /** Set to make every settings write fail. */
+  settingsSaveError?: string;
+  /** The settings changes the tools reported. */
+  changes: Array<{ name: string; writer: string | null }>;
   jobs: Array<JobSummary & { result?: unknown }>;
   /** What was asked of `jobs.create`. */
   created: JobInput[];
@@ -36,6 +42,8 @@ export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string
     },
     alerts: [],
     settings: {},
+    settingsWritable: true,
+    changes: [],
     jobs: [],
     created: [],
     listeners: new Set(),
@@ -80,7 +88,21 @@ export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string
         return true;
       },
     },
-    settings: { get: async (name) => world.settings[name] },
+    // Like the store: the document is copied in and out, and nothing is written when `fn` gives undefined or throws.
+    settings: {
+      get: async (name) => structuredClone(world.settings[name]),
+      update: async (name, fn) => {
+        const next = fn(structuredClone(world.settings[name]));
+        if (next === undefined) return false;
+        if (world.settingsSaveError) throw new Error(world.settingsSaveError);
+        world.settings[name] = structuredClone(next);
+        return true;
+      },
+      get writable() {
+        return Promise.resolve(world.settingsWritable);
+      },
+    },
+    settingsChanges: { emit: (name, writer) => void world.changes.push({ name, writer }) },
     status: { response: () => fakeStatus },
     jobs: {
       list: () => world.jobs.map(({ result: _result, ...summary }) => summary),

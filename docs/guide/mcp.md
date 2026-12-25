@@ -1,6 +1,6 @@
 # AI apps (MCP)
 
-Vost has a built-in [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI app that speaks MCP, such as LM Studio or Claude Desktop, can look up symbols and price history and see your alerts, watchlists and server jobs. If you set an [access token](#actions), it can also run backtests and create, edit and delete price alerts. Without the token it can only read.
+Vost has a built-in [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI app that speaks MCP, such as LM Studio or Claude Desktop, can look up symbols and price history and see your alerts, watchlists and server jobs. If you set an [access token](#actions), it can also run backtests, create, edit and delete price alerts, and edit your watchlists. Without the token it can only read.
 
 To chat with a local model inside Vost itself, without another app, use the [Assistant](assistant.md). It has the same tools.
 
@@ -15,7 +15,7 @@ To chat with a local model inside Vost itself, without another app, use the [Ass
 | `get_history` | Candles of one symbol (`provider`, `symbol`, `timeframe`): the latest 300 by default, or `bars` (at most 20000), or a `from` / `to` range in unix seconds |
 | `get_market_lists` | The crypto lists of the market search |
 | `list_alerts` | Your price alerts |
-| `list_watchlists` | Your watchlists (empty until you have changed one in the app, which is when they are first saved) |
+| `list_watchlists` | Your watchlists (empty until one has been changed, in the app or by an [action](#actions), which is when they are first saved) |
 | `get_status` | Whether each data provider works right now, and what Vost records |
 | `list_jobs` | The [server jobs](../DEPLOYMENT.md#running-user-code-on-the-server) and their state |
 | `get_job` | One job with its result: the metrics, with long trade lists and tables cut short and per-bar series left out |
@@ -33,6 +33,11 @@ These tools change something, so they are off until you set an access token.
 | `create_alert` | Creates a price alert (`provider`, `symbol`, `condition`, `level`, `note`). An open Vost page shows it at once |
 | `edit_alert` | Changes the condition, level or note of an alert (`id`) and arms it again |
 | `delete_alert` | Deletes an alert (`id`) for good |
+| `create_watchlist` | Creates an empty watchlist (`name`). The list you are looking at stays the active one |
+| `add_to_watchlist` | Adds a symbol (`provider`, `symbol`, `label`) to a watchlist: the active list and its first section, or the `list` and `section` named (by id or name). The symbol is not checked with the provider; `search_symbols` finds the right spelling |
+| `remove_from_watchlist` | Removes a symbol (`provider`, `symbol`) from the active list or the `list` named, with its note and tags |
+
+An open Vost page shows a watchlist change at once. The last save wins: if you edit your watchlists in the page in the same moment, your edit replaces the app's change.
 
 The server log has one `[mcp]` line for every action, run or refused.
 
@@ -40,7 +45,7 @@ The server log has one `[mcp]` line for every action, run or refused.
 
 1. Make a long random value, for example with `openssl rand -hex 24`. It must be at least 16 characters.
 2. Start Vost with it as `VOST_MCP_TOKEN` (in `.env` with Docker Compose; see [deployment](../DEPLOYMENT.md#environment-variables)). The startup log then says `actions on`.
-3. Give the same value to your AI app, as shown below. Keep it secret: whoever has it can change your alerts and start backtests.
+3. Give the same value to your AI app, as shown below. Keep it secret: whoever has it can change your alerts and watchlists and start backtests.
 
 Some apps ask you before each tool call. Keep that on for the actions.
 
