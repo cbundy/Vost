@@ -7,6 +7,7 @@ import { QUICK_RANGES, quickRangeState, type QuickRangeKey } from '../lib/quickR
 import { ReplayControls } from './ReplayControls';
 import { ChartRangeControl } from './ChartRangeControl';
 import { ZoneClock } from './ZoneClock';
+import { useActiveTheme } from '../lib/theme';
 import { useChart, useChartStore } from '../state/chartContext';
 import { canPageOlder } from '../state/chart';
 
@@ -16,6 +17,8 @@ export function ChartRangeBar({ chartApi }: { chartApi: IChartApi | null }) {
   const timeZone = useStore((s) => s.timeZone);
   const replaying = useChart((s) => s.replay != null);
   const tier = topbarTier(useViewportSize().width);
+  // Under OpenMarket the page's one Range button is in the footer.
+  const openMarket = useActiveTheme() === 'openmarket';
   const chartStore = useChartStore();
   const historyLoading = useStore((s) => s.historyLoading);
   const canPage = useChart((s) => canPageOlder(s, historyLoading));
@@ -50,7 +53,7 @@ export function ChartRangeBar({ chartApi }: { chartApi: IChartApi | null }) {
               </button>
             ))}
           </div>
-          {(tier === 'full' || tier === 'compact') && <ChartRangeControl />}
+          {!openMarket && (tier === 'full' || tier === 'compact') && <ChartRangeControl />}
         </>
       )}
       <ZoneClock />

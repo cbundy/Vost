@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomDock } from './components/BottomDock';
 import { ChartGrid } from './components/ChartGrid';
 import { AlertPopup } from './components/AlertPopup';
+import { AppFooter } from './components/AppFooter';
 import { AlertsPanel } from './components/AlertsPanel';
 import { Inbox } from './components/Inbox';
 import { CsvImportModal } from './components/CsvImportModal';
@@ -23,6 +24,7 @@ import { ChartStoreProvider } from './state/chartContext';
 
 export default function App() {
   useHelpKey();
+  const activeChartId = useStore((s) => s.activeChartId);
   const chart = useStore((s) => s.charts[s.activeChartId]);
   const init = useStore((s) => s.init);
   const [csvOpen, setCsvOpen] = useState(false);
@@ -116,7 +118,7 @@ export default function App() {
             <ChartGrid onImportCsv={() => setCsvOpen(true)} onAddAlert={(level) => setAlertsPanel({ level })} />
             {isDrawer && pineOpen && <PinePane dialog onClose={closePine} />}
           </main>
-          {openMarket && <BottomDock frameTop={frame.top} />}
+          {openMarket && <BottomDock frameHeight={frame.top + frame.bottom} />}
           {!isDrawer && pineOpen && (
             <Splitter
               orientation="vertical"
@@ -147,7 +149,8 @@ export default function App() {
           )}
           {!openMarket && <SideRail drawer={railDrawer} />}
         </div>
-        {!openMarket && <BottomDock frameTop={frame.top} />}
+        {openMarket && <AppFooter chartId={activeChartId} />}
+        {!openMarket && <BottomDock frameHeight={frame.top + frame.bottom} />}
         {csvOpen && <CsvImportModal onClose={() => setCsvOpen(false)} />}
         {inboxOpen && <Inbox onClose={() => setInboxOpen(false)} />}
         {alertsPanel && <AlertsPanel key={alertsPanel.level ?? 'none'} initialLevel={alertsPanel.level} onClose={() => setAlertsPanel(null)} />}

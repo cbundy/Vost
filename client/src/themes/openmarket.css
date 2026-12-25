@@ -650,14 +650,6 @@
   top: 88px;
 }
 
-/* The footer-bound group (Undo, Redo, the connection light, GitHub, Help) waits here until the footer takes it. */
-:root[data-theme='openmarket'] .topbar-om .topbar-footer-bound {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-}
-
 @media (max-width: 600px) {
   :root[data-theme='openmarket'] .app {
     grid-template-rows: 102px minmax(0, 1fr) auto;
@@ -1094,6 +1086,147 @@
   :root[data-theme='openmarket'] .sidebar.drawer .drawer-sections .rail-btn {
     width: 36px;
     height: 36px;
+  }
+}
+
+/* frame: footer (tokens.md "Footer"): 36px (phone 50px) under the app body, in the `.app` grid's third row */
+:root[data-theme='openmarket'] .app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 36px;
+  min-width: 0;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+:root[data-theme='openmarket'] .app-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+:root[data-theme='openmarket'] .app-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+:root[data-theme='openmarket'] .app-footer-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 6px 0 8px;
+  background: var(--border-2);
+}
+
+:root[data-theme='openmarket'] .app-footer-left button.icon,
+:root[data-theme='openmarket'] .app-footer .footer-community,
+:root[data-theme='openmarket'] .app-footer a.help-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+:root[data-theme='openmarket'] .app-footer-left button.icon {
+  width: 28px;
+  height: 28px;
+}
+
+:root[data-theme='openmarket'] .app-footer .footer-community,
+:root[data-theme='openmarket'] .app-footer a.help-link {
+  width: 26px;
+  height: 26px;
+}
+
+:root[data-theme='openmarket'] .app-footer .footer-community:hover,
+:root[data-theme='openmarket'] .app-footer a.help-link:hover {
+  background: var(--hover);
+  color: #ffffff;
+}
+
+:root[data-theme='openmarket'] .app-footer a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:root[data-theme='openmarket'] .app-footer .chart-range-btn,
+:root[data-theme='openmarket'] .app-footer .chart-range > button.ghost,
+:root[data-theme='openmarket'] .app-footer .conn-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+:root[data-theme='openmarket'] .app-footer .chart-range-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+
+:root[data-theme='openmarket'] .app-footer .chart-range-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: #ffffff;
+}
+
+:root[data-theme='openmarket'] .app-footer .chart-range-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* The footer is at the page's bottom: its two pop-ups open upward. */
+:root[data-theme='openmarket'] .app-footer .chart-range-panel {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: auto;
+  right: 0;
+}
+
+:root[data-theme='openmarket'] .app-footer .conn-pop.up {
+  top: auto;
+  /* 4px over its button, and never over the bar, which is taller than the button. */
+  bottom: max(var(--conn-bottom, 0px), 40px);
+  max-height: calc(100vh - max(var(--conn-bottom, 0px), 40px) - 8px);
+}
+
+:root[data-theme='openmarket'] .toasts {
+  bottom: 54px;
+}
+
+@media (max-width: 600px) {
+  :root[data-theme='openmarket'] .app-footer {
+    height: 50px;
+  }
+
+  /* Right-aligned to the page: aligned to its button, the panel would run off a phone's left edge. */
+  :root[data-theme='openmarket'] .app-footer .chart-range-panel {
+    position: fixed;
+    bottom: 54px;
+    right: 12px;
+  }
+
+  :root[data-theme='openmarket'] .app-footer .conn-pop.up {
+    bottom: max(var(--conn-bottom, 0px), 54px);
+    max-height: calc(100vh - max(var(--conn-bottom, 0px), 54px) - 8px);
+  }
+
+  :root[data-theme='openmarket'] .toasts {
+    bottom: 68px;
   }
 }
 
