@@ -858,7 +858,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 4px;
 }
 
 :root[data-theme='openmarket'] .sidebar .drawer-title {
@@ -880,7 +880,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
+  width: 21px;
   height: 28px;
   padding: 0;
 }

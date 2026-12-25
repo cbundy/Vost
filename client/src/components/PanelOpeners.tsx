@@ -35,7 +35,7 @@ export function PanelOpener({ section, label, compact, drawer }: PanelOpenersPro
   );
 }
 
-/** The Panels button and its menu of the four sections. */
+/** The Panels button and its menu of the five sections. */
 export function PanelsMenu({ compact, drawer, triggerRef }: PanelOpenersProps & { compact: boolean }) {
   const rail = useRail(drawer);
   return (

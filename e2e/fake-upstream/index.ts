@@ -2,7 +2,8 @@
  * A fake market-data service for the end-to-end captures and the tests behind
  * `VOST_TEST_UPSTREAM`. It serves, per original host (the first two path
  * segments are the scheme and the host, see server/testUpstream.ts), every
- * provider's REST payloads and the five live feeds' websocket frames.
+ * provider's REST payloads and the five live feeds' websocket frames, and, as
+ * `model.local`, a fake model server for the assistant (./model.ts).
  *
  * `stop()` closes the listener and terminates every open socket, so new
  * connects are refused; `start()` listens again on the same port.
@@ -14,6 +15,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { advanceTick } from './data.ts';
 import { binanceSubscription, coinbaseSubscription, bybitSubscription, krakenSubscription, okxSubscription, subscribeAck, type Subscription } from './live.ts';
 import { HYPERLIQUID_HOST, hyperliquidAck, hyperliquidInfo, hyperliquidSubscription } from './hyperliquid.ts';
+import { MODEL_HOST, modelReply } from './model.ts';
 import { REST_HOSTS } from './rest.ts';
 
 /** How often every live socket gets a new frame. The brief wants one at least every second. */
@@ -98,6 +100,17 @@ export async function startFakeUpstream(): Promise<FakeUpstream> {
     }
     const recorded: RecordedRequest = { kind: 'http', scheme: parts.scheme, host: parts.host, path: parts.path };
     requests.push(recorded);
+    if (hostName(parts.host) === MODEL_HOST) {
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        if (req.method === 'POST') Object.assign(recorded, { method: 'POST', body });
+        const reply = modelReply(req.method ?? 'GET', parts.path, body);
+        res.writeHead(reply.status, { 'content-type': reply.type }).end(reply.body);
+      });
+      return;
+    }
     if (req.method === 'POST') {
       const chunks: Buffer[] = [];
       req.on('data', (c: Buffer) => chunks.push(c));

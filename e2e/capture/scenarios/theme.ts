@@ -98,7 +98,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
   const menu = page.getByRole('dialog', { name: 'Panels' });
   await menu.waitFor();
   const rows = (await menu.getByRole('button').allInnerTexts()).join(', ');
-  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Data and library, Indicators, Object tree');
+  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Data and library, Indicators, Object tree, Assistant');
   const m = await boxOf(page, '.tb-panels-menu');
   near('Panels menu width (capped to the viewport less 16px)', m.w, Math.min(508, page.viewportSize()!.width - 16));
   const row = await boxOf(page, '.tb-panels-row');

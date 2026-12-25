@@ -108,14 +108,19 @@ interface Prefs {
   pineHigherBars?: 'forming' | 'finished';
   jobPlace?: JobSetting;
   customTimeframes?: Interval[];
+  /** The model the assistant was last set to. */
+  assistantModel?: string;
 }
 
 /** The sections of the right-hand side panel; one shows at a time. */
-export type SidePanelSection = 'watchlist' | 'data' | 'indicators' | 'objects';
-const SIDE_PANEL_SECTIONS: readonly SidePanelSection[] = ['watchlist', 'data', 'indicators', 'objects'];
+export type SidePanelSection = 'watchlist' | 'data' | 'indicators' | 'objects' | 'assistant';
+const SIDE_PANEL_SECTIONS: readonly SidePanelSection[] = ['watchlist', 'data', 'indicators', 'objects', 'assistant'];
 
 
 const PREFS_KEY = 'prefs.v1';
+
+/** A stored model name the server would take (at most 200 characters), else none. */
+const sanitizeModel = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : null);
 
 /** A stored theme id as a known one; anything else is the default theme. */
 const sanitizeTheme = (v: unknown): string => (isThemeId(v) ? v : DEFAULT_THEME_ID);
@@ -244,6 +249,8 @@ export interface AppState {
   pineHigherBars: 'forming' | 'finished';
   /** Where backtests, optimizer runs and Monte Carlo runs run: in this tab or on the server. */
   jobPlace: JobSetting;
+  /** The model the assistant was last set to; null takes the server's default. */
+  assistantModel: string | null;
   /** Intervals the person added from the timeframe picker (canonical, at most 20; one list for the whole app). */
   customTimeframes: Interval[];
 
@@ -337,6 +344,7 @@ export interface AppState {
   setPineWidth(px: number): void;
   setSidePanel(section: SidePanelSection): void;
   setSidePanelCollapsed(collapsed: boolean): void;
+  setAssistantModel(model: string): void;
   /** Sets the expanded dock height; the collapsed state is untouched. */
   setDockHeight(px: number): void;
   /** Opens the Pine editor pane with this indicator selected on the active chart. */
@@ -411,6 +419,7 @@ export const useStore = create<AppState>()((set, get) => {
       historyLoading: s.historyLoading,
       barCountdown: s.barCountdown,
       theme: s.theme,
+      assistantModel: s.assistantModel ?? undefined,
       highLowLabels: s.highLowLabels,
       pineHigherBars: s.pineHigherBars,
       jobPlace: s.jobPlace,
@@ -617,6 +626,7 @@ export const useStore = create<AppState>()((set, get) => {
     highLowLabels: true,
     pineHigherBars: 'forming',
     jobPlace: 'browser',
+    assistantModel: null,
     customTimeframes: [],
     charts: firstCharts,
     activeChartId: FIRST_CHART_ID,
@@ -729,6 +739,7 @@ export const useStore = create<AppState>()((set, get) => {
         pineHigherBars: prefs.pineHigherBars === 'finished' ? 'finished' : 'forming',
         jobPlace: sanitizeJobSetting(prefs.jobPlace),
         customTimeframes: sanitizeCustomTimeframes(prefs.customTimeframes),
+        assistantModel: sanitizeModel(prefs.assistantModel),
         datasets: Array.isArray(datasets) ? datasets : [],
         ...fields,
       });
@@ -1019,6 +1030,11 @@ export const useStore = create<AppState>()((set, get) => {
     setSidePanel(section) {
       if (!SIDE_PANEL_SECTIONS.includes(section)) return;
       set({ sidePanel: section });
+      persistPrefs();
+    },
+
+    setAssistantModel(model) {
+      set({ assistantModel: sanitizeModel(model) });
       persistPrefs();
     },
 
