@@ -2,11 +2,19 @@
  * The stdio bridge, for apps that only start a command: `node server/mcp/stdio.ts`. Each JSON-RPC line on
  * stdin is posted to a running Vost (`VOST_URL`, default http://localhost:8787) and the reply written to
  * stdout, one per line. Everything else goes to stderr. Node built-ins only.
+ *
+ * With `VOST_MCP_TOKEN` (a secret) in its environment it is sent as the bearer token, which the action tools need.
  */
 const endpoint = `${(process.env.VOST_URL?.trim() || 'http://localhost:8787').replace(/\/+$/, '')}/api/mcp`;
 
 const log = (line: string): void => void process.stderr.write(`[vost-mcp] ${line}\n`);
 const write = (message: unknown): void => void process.stdout.write(`${JSON.stringify(message)}\n`);
+
+const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+const token = process.env.VOST_MCP_TOKEN?.trim();
+// `fetch` quotes a header it refuses in its error, so a token it would refuse is never put in one.
+if (token && /^[\x20-\x7e]+$/.test(token)) headers.authorization = `Bearer ${token}`;
+else if (token) log('VOST_MCP_TOKEN has characters that cannot be sent; going on without it');
 
 /** The id to answer with when the server cannot: undefined for a notification, a response or an unreadable line. */
 function requestId(line: string): string | number | undefined {
@@ -27,7 +35,7 @@ async function forward(line: string): Promise<void> {
   let status: number;
   let body: string;
   try {
-    const res = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: line });
+    const res = await fetch(endpoint, { method: 'POST', headers, body: line });
     status = res.status;
     body = await res.text();
   } catch (err) {

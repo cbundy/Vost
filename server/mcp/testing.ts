@@ -1,8 +1,9 @@
 /** Test helpers: tool dependencies over a fake fetch and in-memory stores. Not imported by server code. */
 import type { Alert } from '../../shared/alerts.ts';
+import { editAlert, newAlert, parseAlertEdit, parseAlertInput } from '../alerts/model.ts';
 import type { StatusResponse } from '../../shared/status.ts';
 import { createApiDeps } from '../api.ts';
-import type { JobSummary } from '../jobs/jobs.ts';
+import type { CreateResult, JobInput, JobSummary } from '../jobs/jobs.ts';
 import { fakeFetch } from '../providers/testing.ts';
 import type { ToolDeps } from './tools.ts';
 
@@ -11,6 +12,19 @@ export interface FakeWorld {
   alerts: Alert[];
   settings: Record<string, unknown>;
   jobs: Array<JobSummary & { result?: unknown }>;
+  /** What was asked of `jobs.create`. */
+  created: JobInput[];
+  /** Set to make `jobs.create` refuse. */
+  refuseJobs?: CreateResult & { ok: false };
+  /** Called for each created job, to end it at once or later. */
+  onJob?: (id: string) => void;
+  listeners: Set<(summary: JobSummary) => void>;
+  /** Changes a job and tells the subscribers, as the job manager does. */
+  updateJob(id: string, patch: Partial<JobSummary> & { result?: unknown }): void;
+  /** False: the alert store cannot be written. */
+  writable: boolean;
+  /** Set to make every alert change fail to save. */
+  saveError?: string;
 }
 
 export const fakeStatus: StatusResponse = { server: { state: 'ok', version: '9.9.9', uptimeSeconds: 5 }, intervalSeconds: 0, checks: [] };
@@ -23,16 +37,69 @@ export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string
     alerts: [],
     settings: {},
     jobs: [],
+    created: [],
+    listeners: new Set(),
+    updateJob(id, patch) {
+      const job = world.jobs.find((j) => j.id === id)!;
+      Object.assign(job, patch);
+      const { result: _result, ...summary } = job;
+      for (const listener of [...world.listeners]) listener(summary);
+    },
+    writable: true,
   };
   const fake = fakeFetch((u) => world.upstream(u));
+  const save = (alerts: Alert[]): void => {
+    if (world.saveError) throw Object.assign(new Error(world.saveError), { name: 'StoreError' });
+    world.alerts = alerts;
+  };
+  let alertIds = 0;
   const deps: ToolDeps = {
     api: createApiDeps({ fetch: fake.fetch }),
-    alerts: { list: () => world.alerts },
+    // The service's own validation (`model.ts`) over `world.alerts`.
+    alerts: {
+      list: () => world.alerts,
+      get writable() {
+        return world.writable;
+      },
+      async create(body) {
+        const alert = newAlert(parseAlertInput(body, world.alerts.length), `alert-${++alertIds}`, 1);
+        save([...world.alerts, alert]);
+        return alert;
+      },
+      async edit(id, body) {
+        const edit = parseAlertEdit(body);
+        const before = world.alerts.find((a) => a.id === id);
+        if (!before) return null;
+        const after = editAlert(before, edit);
+        save(world.alerts.map((a) => (a.id === id ? after : a)));
+        return after;
+      },
+      async remove(id) {
+        if (!world.alerts.some((a) => a.id === id)) return false;
+        save(world.alerts.filter((a) => a.id !== id));
+        return true;
+      },
+    },
     settings: { get: async (name) => world.settings[name] },
     status: { response: () => fakeStatus },
     jobs: {
       list: () => world.jobs.map(({ result: _result, ...summary }) => summary),
-      get: async (id) => world.jobs.find((j) => j.id === id),
+      get: async (id) => {
+        const job = world.jobs.find((j) => j.id === id);
+        return job && { ...job };
+      },
+      create: async (input) => {
+        if (world.refuseJobs) return world.refuseJobs;
+        world.created.push(input);
+        const summary: JobSummary = { id: `job-${world.created.length}`, kind: 'run', scope: String(input.scope), state: 'running', progress: 0, created: 1 };
+        world.jobs.push({ ...summary });
+        world.onJob?.(summary.id);
+        return { ok: true, summary };
+      },
+      subscribe: (listener) => {
+        world.listeners.add(listener);
+        return () => void world.listeners.delete(listener);
+      },
     },
   };
   return { deps, world, urls: fake.urls };

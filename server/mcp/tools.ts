@@ -1,7 +1,8 @@
 /**
  * The tool registry: every tool Vost offers to an AI, defined once with its name, description, input schema and
  * handler. Transport-free (no HTTP, no JSON-RPC), so the MCP server and anything else in the server can call
- * the same tools. Every tool here only reads.
+ * the same tools. A tool with `readOnly: false` changes something (`actions.ts`): the transport decides who may
+ * run it.
  */
 import { MAX_BARS, type Candle } from '../../shared/market.ts';
 import type { StatusResponse } from '../../shared/status.ts';
@@ -10,6 +11,12 @@ import { queryApi, type ApiDeps } from '../api.ts';
 import type { Jobs } from '../jobs/jobs.ts';
 import { InputError, NotFoundError, UpstreamError } from '../providers/errors.ts';
 import type { DocStore } from '../settings/store.ts';
+import { ACTION_TOOLS, logAction, oneLine, startAction, type ActionNote } from './actions.ts';
+import { ActionError, integer, isRecord, providerArg, string, text } from './args.ts';
+import { boundResult } from './result.ts';
+import { STRATEGY_CATALOG } from './strategies.ts';
+
+export { boundResult };
 
 /** Bars `get_history` returns when the caller names neither `bars` nor `from`. */
 export const DEFAULT_BARS = 300;
@@ -18,13 +25,13 @@ export const WATCHLISTS_SETTING = 'watchlists.v1';
 
 export interface ToolDeps {
   api: ApiDeps;
-  alerts: Pick<AlertsService, 'list'>;
+  alerts: Pick<AlertsService, 'list' | 'create' | 'edit' | 'remove' | 'writable'>;
   settings: Pick<DocStore, 'get'>;
   status: { response(): StatusResponse };
-  jobs: Pick<Jobs, 'list' | 'get'>;
+  jobs: Pick<Jobs, 'list' | 'get' | 'create' | 'subscribe'>;
 }
 
-type Args = Record<string, unknown>;
+export type Args = Record<string, unknown>;
 
 export interface Tool {
   name: string;
@@ -33,24 +40,12 @@ export interface Tool {
   inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] };
   /** Whether the tool changes nothing. */
   readOnly: boolean;
-  /** The result as plain JSON data. Throws InputError, NotFoundError or UpstreamError. */
-  run(deps: ToolDeps, args: Args, signal?: AbortSignal): Promise<unknown>;
+  /** Whether the tool can destroy something. */
+  destructive?: boolean;
+  /** The result as plain JSON data. Throws InputError, NotFoundError, UpstreamError or ActionError. `note` is given to actions only, for their log line. */
+  run(deps: ToolDeps, args: Args, signal?: AbortSignal, note?: ActionNote): Promise<unknown>;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** A string argument, '' when absent (the REST API then says what is missing). Numbers are accepted: models often mix them up. */
-function text(args: Args, name: string): string {
-  const v = args[name];
-  if (v === undefined || v === null) return '';
-  if (typeof v === 'string') return v;
-  if (typeof v === 'number') return String(v);
-  throw new InputError(`${name} must be a string`);
-}
-
-const string = (description: string) => ({ type: 'string', description });
-const integer = (description: string, extra: Record<string, unknown> = {}) => ({ type: 'integer', description, ...extra });
-const providerArg = string('Data provider id, as list_providers returns it, such as binance or yahoo');
 const noArgs = { type: 'object' as const, properties: {} };
 
 async function getHistory(deps: ToolDeps, args: Args, signal?: AbortSignal): Promise<unknown> {
@@ -72,44 +67,6 @@ async function getHistory(deps: ToolDeps, args: Args, signal?: AbortSignal): Pro
     columns: ['time', 'open', 'high', 'low', 'close', 'volume'],
     rows: candles.map((c) => [c.time, c.open, c.high, c.low, c.close, c.volume]),
   };
-}
-
-/* ------------------------------- job results ------------------------------ */
-
-/** Per-bar series of a job result: never returned, they are candles or as long as the candles. */
-const SERIES_KEYS = new Set(['candles', 'bars', 'equity', 'buyHold', 'signals']);
-/** Items kept of any list (a trade list, optimizer rows: these come best first), tried in turn until the result fits. */
-const LIST_CAPS = [20, 5, 1];
-const MAX_RESULT_CHARS = 40_000;
-const MAX_TEXT_CHARS = 500;
-const MAX_NOTES = 20;
-
-function prune(value: unknown, cap: number, path: string, notes: string[]): unknown {
-  if (typeof value === 'string') return value.length > MAX_TEXT_CHARS ? `${value.slice(0, MAX_TEXT_CHARS)}… (${value.length} characters)` : value;
-  if (Array.isArray(value)) {
-    if (value.length > cap) notes.push(`${path}: first ${cap} of ${value.length}`);
-    return value.slice(0, cap).map((v, i) => prune(v, cap, `${path}[${i}]`, notes));
-  }
-  if (!isRecord(value)) return value;
-  const out: Record<string, unknown> = {};
-  for (const [key, v] of Object.entries(value)) {
-    if (SERIES_KEYS.has(key) && Array.isArray(v)) notes.push(`${path}.${key}: ${v.length} entries left out`);
-    else out[key] = prune(v, cap, `${path}.${key}`, notes);
-  }
-  return out;
-}
-
-/** A job result small enough for a model to read: metrics stay, per-bar series go, long lists are cut. */
-export function boundResult(result: unknown): { result?: unknown; shortened?: string[] } {
-  for (const cap of LIST_CAPS) {
-    const notes: string[] = [];
-    const bounded = prune(result, cap, 'result', notes);
-    if (JSON.stringify(bounded).length > MAX_RESULT_CHARS) continue;
-    if (notes.length === 0) return { result: bounded };
-    const more = notes.length - MAX_NOTES;
-    return { result: bounded, shortened: more > 0 ? [...notes.slice(0, MAX_NOTES), `and ${more} more`] : notes };
-  }
-  return { shortened: ['result: too large to return; open it in Vost'] };
 }
 
 /* -------------------------------- registry -------------------------------- */
@@ -199,6 +156,14 @@ export const TOOLS: readonly Tool[] = [
       return result === undefined ? summary : { ...summary, ...boundResult(result) };
     },
   },
+  {
+    name: 'list_strategies',
+    description: 'The built-in strategies a server backtest can run, with their parameters. The pine entry takes a Pine Script source instead.',
+    inputSchema: noArgs,
+    readOnly: true,
+    run: async () => ({ strategies: STRATEGY_CATALOG }),
+  },
+  ...ACTION_TOOLS,
 ];
 
 export interface ToolOutcome {
@@ -207,17 +172,22 @@ export interface ToolOutcome {
   isError: boolean;
 }
 
-/** Runs a tool; a failure is an outcome the model can read, with the message the REST API would give. */
+/** Runs a tool; a failure is an outcome the model can read, with the message the REST API would give. An action logs one line. */
 export async function runTool(tool: Tool, deps: ToolDeps, args: Args, log: (line: string) => void, signal?: AbortSignal): Promise<ToolOutcome> {
+  const note = tool.readOnly ? undefined : startAction(args);
   try {
-    return { text: JSON.stringify(await tool.run(deps, args, signal)), isError: false };
+    const data = await tool.run(deps, args, signal, note);
+    if (note) logAction(log, tool.name, note.outcome ?? 'ok', note.facts);
+    return { text: JSON.stringify(data), isError: false };
   } catch (err) {
-    if (err instanceof InputError || err instanceof NotFoundError) return { text: err.message, isError: true };
-    if (err instanceof UpstreamError) {
-      log(`[mcp] ${tool.name}: ${err.message}`);
-      return { text: err.message, isError: true };
-    }
-    if (!signal?.aborted) log(`[mcp] ${tool.name}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
-    return { text: 'Internal server error', isError: true };
+    const badInput = err instanceof InputError || err instanceof NotFoundError;
+    const known = badInput || err instanceof UpstreamError || err instanceof ActionError;
+    if (note) {
+      // The one line carries the cause of a fault nobody expected.
+      if (!known && !signal?.aborted) note.facts.error = oneLine(err instanceof Error ? `${err.name}: ${err.message}` : String(err), 200);
+      logAction(log, tool.name, badInput ? 'input-error' : 'failed', note.facts);
+    } else if (err instanceof UpstreamError) log(`[mcp] ${tool.name}: ${err.message}`);
+    else if (!known && !signal?.aborted) log(`[mcp] ${tool.name}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+    return { text: known ? (err as Error).message : 'Internal server error', isError: true };
   }
 }

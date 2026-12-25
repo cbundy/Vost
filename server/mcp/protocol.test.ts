@@ -5,7 +5,7 @@ import { TOOLS } from './tools.ts';
 
 let ctx: McpContext;
 beforeEach(() => {
-  ctx = { version: '9.9.9', tools: fakeToolDeps().deps, log: () => undefined };
+  ctx = { version: '9.9.9', tools: fakeToolDeps().deps, log: () => undefined, access: 'granted' };
 });
 
 const send = (message: unknown, header?: string): Promise<Handled> => handleMessage(typeof message === 'string' ? message : JSON.stringify(message), ctx, header);
@@ -36,7 +36,20 @@ it('answers ping', async () => {
 it('tools/list gives each tool with its schema', async () => {
   const { tools } = await result('tools/list');
   expect(tools.map((t: { name: string }) => t.name)).toEqual(TOOLS.map((t) => t.name));
-  for (const t of tools) expect(t).toMatchObject({ description: expect.any(String), inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } });
+  for (const t of tools) expect(t).toMatchObject({ description: expect.any(String), inputSchema: { type: 'object' } });
+  const actions = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert'];
+  for (const t of tools) expect(t.annotations).toEqual({ readOnlyHint: !actions.includes(t.name), destructiveHint: t.name === 'delete_alert' });
+});
+
+it.each(['off', 'denied'] as const)('with access %s, tools/list gives the read tools only and the instructions say they change nothing', async (access) => {
+  const init = { protocolVersion: '2025-06-18' };
+  const acting = (await result('initialize', init)).instructions;
+  expect(acting).toContain('price alerts');
+  expect(acting).not.toContain('change nothing');
+  ctx.access = access;
+  const { tools } = await result('tools/list');
+  expect(tools.map((t: { name: string }) => t.name)).toEqual(TOOLS.filter((t) => t.readOnly).map((t) => t.name));
+  expect((await result('initialize', init)).instructions).toContain('they change nothing');
 });
 
 it('tools/call returns the tool result as text, and a tool failure as isError', async () => {

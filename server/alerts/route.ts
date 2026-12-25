@@ -27,6 +27,9 @@ function reply(res: ServerResponse, status: number, body?: unknown): void {
   res.end(JSON.stringify(body, null, 2));
 }
 
+export const NOT_WRITABLE = 'Alerts cannot be saved: the data folder is not writable. Check VOST_DATA_DIR.';
+export const saveFailed = (reason: string): string => `Alerts could not be saved (${reason}). Check VOST_DATA_DIR.`;
+
 /** A reason to refuse a cross-site write, or null. */
 export function crossSiteReason(req: IncomingMessage): string | null {
   if (req.headers['sec-fetch-site'] === 'cross-site') return 'cross-site request';
@@ -104,7 +107,7 @@ export async function handleAlerts(req: IncomingMessage, res: ServerResponse, ur
   const reason = crossSiteReason(req);
   if (reason) return refuse(403, `Alert changes are only accepted from the Vost page itself (${reason})`);
   if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) return refuse(415, 'Send content-type: application/json');
-  if (!alerts.writable) return refuse(503, 'Alerts cannot be saved: the data folder is not writable. Check VOST_DATA_DIR.');
+  if (!alerts.writable) return refuse(503, NOT_WRITABLE);
 
   try {
     if (method === 'DELETE') {
@@ -124,7 +127,7 @@ export async function handleAlerts(req: IncomingMessage, res: ServerResponse, ur
     return edited ? reply(res, 200, edited) : refuse(404, `No alert ${id}`);
   } catch (err) {
     if (err instanceof InputError) return refuse(400, err.message);
-    if ((err as { name?: string }).name === 'StoreError') return refuse(503, `Alerts could not be saved (${(err as Error).message}). Check VOST_DATA_DIR.`);
+    if ((err as { name?: string }).name === 'StoreError') return refuse(503, saveFailed((err as Error).message));
     log(`[alerts] ${method} ${url.pathname}: ${err instanceof Error ? err.message : String(err)}`);
     return refuse(500, 'Internal error');
   }
