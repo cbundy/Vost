@@ -58,6 +58,7 @@ import { barSeconds } from '../lib/backtest/higherTimeframe';
 import { carriedView, isAssetSwitch, logicalAtTime, windowBars, type SeriesIdentity } from '../lib/carryView';
 import { MIN_RANGE_BARS } from '../lib/timeRange';
 import { useChart, useChartStore } from '../state/chartContext';
+import { registerVisibleRange } from '../lib/visibleRange';
 import { barTimeAt, drivesTime, publishCrosshair, publishTimeRange, sameTimeRange, setHovered, subscribe, type TimeRangeSync } from '../lib/layoutSync';
 
 type IndEntry = {
@@ -806,6 +807,12 @@ export function ChartPanel({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartApi]);
+
+  /* The assistant reads the visible time range of the active chart (not gated on sync). */
+  useEffect(() => {
+    if (!chartApi) return;
+    return registerVisibleRange(chartStore.getState().id, () => chartApi.timeScale().getVisibleRange());
+  }, [chartApi, chartStore]);
 
   /* Zone change: swap the formatters in place (no rebuild, visible range untouched) and redraw the legend. */
   useEffect(() => {

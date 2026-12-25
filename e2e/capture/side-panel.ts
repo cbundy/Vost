@@ -7,7 +7,7 @@ import type { Page } from 'playwright';
  * because clicking the active desktop rail button collapses the panel. OpenMarket has no rail: there the chart
  * toolbar's Panels menu does the same.
  */
-export async function showSideSection(page: Page, name: 'Watchlist' | 'Data and library' | 'Indicators' | 'Object tree', drawer: boolean): Promise<void> {
+export async function showSideSection(page: Page, name: 'Watchlist' | 'Data and library' | 'Indicators' | 'Object tree' | 'Assistant', drawer: boolean): Promise<void> {
   const drawerOpen = drawer && (await page.getByRole('dialog', { name: 'Sidebar' }).count()) > 0;
   const openMarket = !drawerOpen && (await page.getByRole('toolbar', { name: 'Side panel' }).count()) === 0;
   if (openMarket) await page.getByRole('button', { name: 'Panels', exact: true }).click();

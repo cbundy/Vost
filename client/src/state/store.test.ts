@@ -259,6 +259,30 @@ describe('pane size prefs', () => {
     expect(useStore.getState().sidePanel).toBe('objects');
   });
 
+  it('accepts the assistant section and restores it with the chosen model', async () => {
+    const a = await fresh();
+    a.getState().setSidePanel('assistant');
+    a.getState().setAssistantModel('llama3');
+    expect(a.getState().sidePanel).toBe('assistant');
+    a.getState().flushPersist();
+    expect(stored('prefs.v1')).toMatchObject({ sidePanel: 'assistant', assistantModel: 'llama3' });
+    vi.resetModules();
+    const b = await fresh();
+    b.getState().init();
+    expect(b.getState().sidePanel).toBe('assistant');
+    expect(b.getState().assistantModel).toBe('llama3');
+  });
+
+  it('a junk assistant model pref loads none', async () => {
+    for (const assistantModel of [7, '', 'x'.repeat(201)]) {
+      seedRaw('prefs.v1', JSON.stringify({ ...base, assistantModel }));
+      vi.resetModules();
+      const useStore = await fresh();
+      useStore.getState().init();
+      expect(useStore.getState().assistantModel).toBeNull();
+    }
+  });
+
   it('persists the side panel and a fresh store reads it back', async () => {
     const a = await fresh();
     a.getState().setSidePanel('indicators');

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { INDICATOR_META, type IndicatorKind } from '../lib/indicatorCompute';
 import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
 import { fmtNum, fmtTime } from '../lib/format';
+import { AssistantPanel } from './AssistantPanel';
 import { IndicatorSettingsDialog } from './IndicatorSettingsDialog';
 import { ObjectTree } from './ObjectTree';
 import { SymbolCard } from './SymbolCard';
@@ -312,6 +313,8 @@ export function Sidebar({
         />
       </section>
       )}
+
+      {section === 'assistant' && <AssistantPanel onOpenEditor={drawer?.onClose} />}
       </PanelBody>
     </aside>
   );

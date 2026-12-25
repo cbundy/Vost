@@ -2,6 +2,8 @@
 
 Vost has a built-in [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI app that speaks MCP, such as LM Studio or Claude Desktop, can look up symbols and price history and see your alerts, watchlists and server jobs. If you set an [access token](#actions), it can also run backtests, create, edit and delete price alerts, and edit your watchlists. Without the token it can only read.
 
+To chat with a local model inside Vost itself, without another app, use the [Assistant](assistant.md). It has the same tools.
+
 **Anyone who can reach your Vost server can read through it.** The read tools have no sign-in or token, just as with the rest of Vost's API, and Vost listens on every network address unless you set `HOST`. Requests made by other websites in a browser are refused. The access token guards the MCP actions only: Vost's own web API still accepts the same changes from any client on the network that is not a browser. Run Vost only on a network you trust (see [deployment](../DEPLOYMENT.md)). The app you connect sends what it reads to whatever model it uses, so with a cloud model your alerts and watchlists leave your machine.
 
 ## The tools

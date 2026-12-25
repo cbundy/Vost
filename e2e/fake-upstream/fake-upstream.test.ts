@@ -12,7 +12,10 @@ import { createSymbolCache } from '../../server/providers/symbolCache.ts';
 import { setTestUpstream } from '../../server/testUpstream.ts';
 import { createIndicators } from '../../server/pine/indicators.ts';
 import { createLibraries } from '../../server/pine/libraries.ts';
+import { createLlmClient } from '../../server/assistant/llm.ts';
+import { TOOLS } from '../../server/mcp/tools.ts';
 import { startFakeUpstream, type FakeUpstream } from './index.ts';
+import { FAKE_PINE, MODELS } from './model.ts';
 import { CLOSED_INDICATOR_ID, OPEN_INDICATOR_ID, OPEN_INDICATOR_SHORT_ID, OPEN_INDICATOR_SOURCE, STRATEGY_ID, STRATEGY_SHORT_ID } from './pine-indicators.ts';
 import { CLOSED_LIB_PATH, NESTED_LIB_PATH, NESTED_LIB_SOURCE, OPEN_LIB_PATH, OPEN_LIB_SOURCE } from './pine-libraries.ts';
 
@@ -287,5 +290,51 @@ describe('fake upstream TradingView indicator endpoints, through the real Indica
   it('the library search with type=3 does not list indicators', async () => {
     const res = await fetch(`${fake.url}/https/www.tradingview.com/pubscripts-suggest-json/?search=Supertrend&type=3`);
     expect(((await res.json()) as { results: unknown[] }).results).toEqual([]);
+  });
+});
+
+describe('fake model server, through the real assistant client', () => {
+  const client = () => createLlmClient({ url: `${fake.url}/http/model.local/v1` }, fetch);
+  const run = async (messages: Parameters<ReturnType<typeof client>['streamChat']>[0]['messages']) => {
+    let text = '';
+    const reply = await client().streamChat({ model: MODELS[0], messages, tools: [] }, (d) => (text += d));
+    expect(text).toBe(reply.content);
+    return reply;
+  };
+
+  it('lists two models', async () => {
+    expect(await client().listModels()).toEqual(MODELS);
+  });
+
+  it('answers a question with one read call, then text with a Pine block', async () => {
+    const first = await run([{ role: 'user', content: 'What is the trend?' }]);
+    expect(first.toolCalls.map((c) => c.name)).toEqual(['get_history']);
+    const second = await run([{ role: 'user', content: 'What is the trend?' }, { role: 'tool', tool_call_id: first.toolCalls[0].id, content: '{}' }]);
+    expect(second.toolCalls).toEqual([]);
+    expect(second.content).toContain(`\`\`\`pine\n${FAKE_PINE}\n\`\`\``);
+  });
+
+  it('answers an alert request with one create_alert call, then says what came of it', async () => {
+    const asked = { role: 'user', content: 'Set an alert at 150' } as const;
+    const first = await run([asked]);
+    expect(first.toolCalls.map((c) => c.name)).toEqual(['create_alert']);
+    const result = (content: string) => run([asked, { role: 'tool', tool_call_id: first.toolCalls[0].id, content }]);
+    expect((await result('{"alert":{}}')).content).toMatch(/^Done/);
+    expect((await result('The user declined this action')).content).toMatch(/will not/);
+    expect((await result('condition must be one of: crossing-up')).content).toMatch(/^The alert was not set/);
+  });
+
+  it('asks for calls the real tools accept', async () => {
+    for (const asked of ['What is the trend?', 'Set an alert at 65000']) {
+      const call = (await run([{ role: 'user', content: asked }])).toolCalls[0];
+      const tool = TOOLS.find((t) => t.name === call.name)!;
+      const args = JSON.parse(call.arguments) as Record<string, unknown>;
+      for (const name of tool.inputSchema.required ?? []) expect(args).toHaveProperty(name);
+      // A value outside an argument's list is refused when the call runs.
+      for (const [name, value] of Object.entries(args)) {
+        const allowed = (tool.inputSchema.properties[name] as { enum?: unknown[] }).enum;
+        if (allowed) expect(allowed).toContain(value);
+      }
+    }
   });
 });
