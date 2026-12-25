@@ -628,6 +628,13 @@ export const theme: Scenario = {
       expectStyle(notes, 'rail width (ref 53px)', r.w, OM.railW);
       expectStyle(notes, 'rail padding (ref 4px 0 4px 3px)', r.pad, '4px 0px 4px 3px');
       expectStyle(notes, 'rail right border (ref 1px)', r.border, '1px');
+      // The selected tool (the cursor after a drawing) keeps its highlight: --accent ink on the --active wash.
+      const picked = rail.locator('.rail-btn.active').first();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(300);
+      const on = await readStyles(picked);
+      expectStyle(notes, 'selected tool ink (ref accent)', on.color, 'rgb(224, 224, 224)');
+      expectStyle(notes, 'selected tool background (ref rgba(219,219,219,.1))', on.background, 'rgba(219, 219, 219, 0.1)');
       const row = page.locator('.drawing-rail .rail-group').first();
       const m = await row.evaluate((n) => {
         const rect = (e: Element) => e.getBoundingClientRect();
@@ -690,6 +697,15 @@ export const theme: Scenario = {
       expectStyle(notes, 'favourites icon (ref 18 x 18px)', size(fb.svg), '18px x 18px');
       expectStyle(notes, 'favourites divider is 1px', /\binset\b/.test(fb.divider) && /\b1px 0px 0px 0px\b/.test(fb.divider.replace(/rgba?\([^)]*\)/, '').trim()), true);
       await ctx.screenshot('openmarket-left-toolbar');
+      await page.keyboard.press('Escape');
+      // A tool picked from the favourites bar shows there as selected, the same way.
+      const favourite = bar.getByRole('button', { name: 'Trend line', exact: true });
+      await favourite.click();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(300);
+      const chosen = await readStyles(favourite);
+      expectStyle(notes, 'selected favourite ink (ref accent)', chosen.color, 'rgb(224, 224, 224)');
+      expectStyle(notes, 'selected favourite background (ref rgba(219,219,219,.1))', chosen.background, 'rgba(219, 219, 219, 0.1)');
       await page.keyboard.press('Escape');
     });
     await ctx.step('OpenMarket right drawer and dock', () => drawerAndDock(ctx, notes));

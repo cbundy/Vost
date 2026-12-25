@@ -1,0 +1,83 @@
+Left out of the colour check (content colours):
+  canvas - chart canvases: plot, series and drawing colours
+  input[type=color] - colour pickers show the picked colour
+  .pine-swatch - an indicator's plot colour swatch
+  .equity-swatch - an equity curve's series colour swatch
+  .sm-key - the key of the strategy maker chart's marks (drawing colours)
+  .wl-tag - the watchlist tag colour the user picked
+  .hm-cell:not(.hm-head) [background-color] - the heatmap's data scale between downColor() and upColor()
+  .pine-editor .cm-line span[class*="ͼ"] [color] - Pine syntax-highlight tokens
+  border colours are read only where a border is drawn (width above 0)
+
+theme colours: 15,15,15 | 22,22,22 | 23,23,23 | 31,31,31 | 46,46,46 | 40,40,40 | 74,74,74 | 219,219,219 | 154,154,154 | 138,138,138 | 224,224,224 | 242,242,242 | 35,209,139 | 217,48,62 | 224,175,104 | 212,212,212 | 255,255,255 | 230,230,230 | 24,24,24 | 22,22,24 | 51,51,51 | 61,61,61 | 112,112,112 | 140,140,140 | 196,196,196
+translucent also: 0,0,0 | 10,10,10
+fonts: "Vost Inter", Inter, sans-serif | "Vost Roboto Mono", "Roboto Mono", ui-monospace, monospace | "Vost Barlow Semi Condensed", "Barlow Semi Condensed", sans-serif
+watchlist: 425 elements checked under #sidebar, 0 outside the theme
+watchlist: prices and changes wider than their column: 
+watchlist: row .wl-row:not(.wl-head) height (32px, want 32px): true
+watchlist: row .wl-row:not(.wl-head) radius: 6px
+watchlist: tile .symbol-card radius: 8px
+watchlist: tile .symbol-card border: 1px rgb(46, 46, 46)
+watchlist: drawer section tab radius: 6px
+backtest-settings: 80 elements checked under .dock, 0 outside the theme
+backtest-settings: control .dock .form-field select height (34px, want 34px): true
+backtest-settings: control .dock .form-field select radius: 6px
+backtest-results: 5108 elements checked under .dock, 0 outside the theme
+backtest-results: tab #dock-tab-results height (32px, want 33px): true
+backtest-results: tab #dock-tab-results font: 12px / 500
+backtest-results: tile .dock .metric-card radius: 8px
+backtest-results: tile .dock .metric-card border: 1px rgb(46, 46, 46)
+backtest-results: row .dock table.data-table tbody tr height (32px, want 32px): true
+backtest-breakdown: 5108 elements checked under .dock, 0 outside the theme
+backtest-trades: 5108 elements checked under .dock, 0 outside the theme
+monte-carlo: 5155 elements checked under .dock, 0 outside the theme
+monte-carlo: tab #dock-tab-results height (32px, want 33px): true
+monte-carlo: tab #dock-tab-results font: 12px / 500
+monte-carlo: row .monte-carlo table.data-table tbody tr height (32px, want 32px): true
+monte-carlo: control .monte-carlo .form-field select height (34px, want 34px): true
+monte-carlo: control .monte-carlo .form-field select radius: 6px
+optimizer-heatmap: 2327 elements checked under .dock, 0 outside the theme
+optimizer: tab #dock-tab-optimizer height (32px, want 33px): true
+optimizer: tab #dock-tab-optimizer font: 12px / 500
+optimizer-table: 2327 elements checked under .dock, 0 outside the theme
+optimizer: row .dock table.data-table tbody tr height (32px, want 32px): true
+optimizer-walk-forward: 2456 elements checked under .dock, 0 outside the theme
+pine: 2631 elements checked under .pine-pane, 0 outside the theme
+pine: row .pine-msg-group li height (32px, want 32px): true
+pine: control .pine-pane-head select height (34px, want 34px): true
+pine: control .pine-pane-head select radius: 6px
+pine-inputs: 232 elements checked under .pine-pane, 0 outside the theme
+alerts: 32 elements checked under .modal-overlay, 0 outside the theme
+alerts: tile .alerts-item radius: 8px
+alerts: tile .alerts-item border: 1px rgb(46, 46, 46)
+alerts: control .alerts-form select height (34px, want 34px): true
+alerts: control .alerts-form select radius: 6px
+alert-popup: 7 elements checked under .alert-popups, 0 outside the theme
+inbox: 16 elements checked under .modal-overlay, 0 outside the theme
+inbox: tile .inbox-item radius: 8px
+inbox: tile .inbox-item border: 1px rgb(46, 46, 46)
+compare: 118 elements checked under .compare-page, 0 outside the theme
+compare: control .compare-head select height (34px, want 34px): true
+compare: control .compare-head select radius: 6px
+compare: pane radius: 8px
+strategy-maker: 9325 elements checked under .sm-page, 0 outside the theme
+strategy-maker: control .sm-picker select height (34px, want 34px): true
+strategy-maker: control .sm-picker select radius: 6px
+strategy-maker-results: 12554 elements checked under .sm-page, 0 outside the theme
+strategy-maker: row .sm-table thead tr:first-child height (32px, want 32px): true
+strategy-maker-sets: 12554 elements checked under .sm-page, 0 outside the theme
+manual: data-theme: openmarket
+manual: 146 elements checked under body, 0 outside the theme
+manual: row nav.doc-nav a height (32px, want 32px): true
+manual: row nav.doc-nav a radius: 6px
+manual: table cell type: 12px / 400
+manual: table cell padding: 4px 10px 4px 10px
+manual: table row at least 32px: true
+manual-code: 700 elements checked under body, 0 outside the theme
+manual: loaded faces Vost Inter, Vost Roboto Mono
+Classic manual: --bg --accent and body ground: #09090b #3b82f6 rgb(9, 9, 11)
+Classic manual: <html> has no data-theme: null
+Classic watchlist: --bg --accent and body ground: #09090b #3b82f6 rgb(9, 9, 11)
+Classic compare: --bg --accent and body ground: #09090b #3b82f6 rgb(9, 9, 11)
+
+outside the theme: 0
