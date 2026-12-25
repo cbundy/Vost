@@ -150,7 +150,7 @@ With the cursor tool, select one drawing and a small toolbar floats above it (be
 
 ### Object tree
 
-The **Object tree** button in the side rail (the stacked-layers icon, after Indicators; on a narrow screen it is one of the drawer's section buttons) lists every drawing of the active chart, top-most first. Switching the active chart, its symbol or its data changes the list; with no drawings it says "No drawings on this chart".
+The **Object tree** button in the side rail (the stacked-layers icon, after Indicators; on a narrow screen it is one of the drawer's section buttons; in the OpenMarket theme it is the **Layers** button in the chart toolbar) lists every drawing of the active chart, top-most first. Switching the active chart, its symbol or its data changes the list; with no drawings it says "No drawings on this chart".
 
 ![The Object tree beside the chart](../evidence/drawing-manage/drawing-manage-tree-desktop.png)
 

@@ -1,6 +1,6 @@
 # Watchlist
 
-Open **Watchlist** from the icon rail at the right edge.
+Open **Watchlist** from the icon rail at the right edge (in the OpenMarket theme, from the **Watchlist** button or the **Panels** menu in the chart toolbar; see [The side panel](getting-started.md#the-side-panel)).
 
 ![The watchlist with quotes](../evidence/watchlist/watchlist-quotes-desktop.png)
 
