@@ -67,6 +67,7 @@ import { openCandleStore } from './candles/store.ts';
 import { sendJson } from './respond.ts';
 import { handleStatus } from './status/route.ts';
 import { createStatusService } from './status/scheduler.ts';
+import { handleMcp, isMcpPath } from './mcp/route.ts';
 import { readTestUpstream, setTestUpstream } from './testUpstream.ts';
 import { themeDocsHtml } from './docsTheme.ts';
 
@@ -275,6 +276,7 @@ const strategyMakerDir = path.join(DATA_DIR, 'strategy-maker');
 const strategyMaker = createDocStore({ dir: strategyMakerDir, log: (line) => console.log(line) });
 const strategyMakerDeps = { store: strategyMaker, archiveDir: DATA_DIR, log: (line: string) => console.log(line) };
 const strategyMakerCount = Object.keys(await strategyMaker.list()).filter((name) => name.startsWith('set-')).length;
+const mcpDeps = { version, tools: { api: apiDeps, alerts: alerts.service, settings, status, jobs }, log: (line: string) => console.log(line) };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
@@ -293,6 +295,9 @@ const server = http.createServer(async (req, res) => {
 
   // The strategy maker's data is same-origin only too.
   if (isStrategyMakerPath(url.pathname)) return void handleStrategyMaker(req, res, url, strategyMakerDeps);
+
+  // MCP is same-origin only too (and open to any client that sends no Origin).
+  if (isMcpPath(url.pathname)) return void handleMcp(req, res, url, mcpDeps);
 
   // Pine libraries: reads get the usual CORS grant, writes are same-origin only.
   if (isPineLibrariesPath(url.pathname)) return void handlePineLibraries(req, res, url, pineLibraries, (line) => console.log(line));
@@ -342,6 +347,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  → http://localhost:${PORT}`);
   console.log(`  → market data: /api/providers, /api/history, /api/symbols, /api/search, /api/status`);
   console.log(`  → live candles: /api/live`);
+  console.log(`  → MCP (read-only tools for AI apps): /api/mcp`);
   console.log(`  → price alerts: /api/alerts (stored in ${DATA_DIR}; Telegram ${telegram.configured ? 'on' : 'off'})`);
   console.log(`  → pine libraries: /api/pine/libraries (${pineLibraries.count} stored in ${DATA_DIR})`);
   console.log(`  → pine indicators: /api/pine/indicators (${pineIndicators.count} stored in ${DATA_DIR})`);

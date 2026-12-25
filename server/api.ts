@@ -39,7 +39,7 @@ export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
   return { symbols: createSymbolCache(), marketLists: createMarketListCache(), ...overrides };
 }
 
-const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/live', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists'];
+const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/live', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
 
 function provider(url: URL) {
   return providerById(url.searchParams.get('provider') ?? '');
@@ -115,6 +115,21 @@ function timeframeHistory(deps: ApiDeps, info: ProviderInfo, ctx: AdapterContext
 export async function providerHistory(deps: ApiDeps, providerId: string, req: HistoryRequest): Promise<Candle[]> {
   const { info, adapter } = providerById(providerId);
   return timeframeHistory(deps, info, { fetch: deps.fetch, symbols: deps.symbols }, adapter, req);
+}
+
+/**
+ * One market-data read without HTTP, for the MCP tools: `GET <pathname>?<params>` with the same validation,
+ * error messages, candle store and outcome tracking. Throws InputError, NotFoundError or UpstreamError.
+ */
+export function queryApi(
+  deps: ApiDeps,
+  pathname: '/api/providers' | '/api/history' | '/api/symbols' | '/api/search' | '/api/market-lists',
+  params: Record<string, string> = {},
+  signal: AbortSignal = new AbortController().signal,
+): Promise<unknown> {
+  const url = new URL(pathname, 'http://vost');
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+  return route(url, deps, signal);
 }
 
 async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unknown> {
