@@ -121,3 +121,33 @@ describe('createDocStore', () => {
     });
   });
 });
+
+describe('update', () => {
+  it('reads and writes with no other write in between', async () => {
+    const store = createDocStore({ dir, log: () => undefined });
+    await store.put('n', 0);
+    const bump = () => store.update('n', (v) => (v as number) + 1);
+    const results = await Promise.all([bump(), bump(), store.put('n', 10), bump(), bump()]);
+    expect(results).toEqual([true, true, undefined, true, true]);
+    expect(await store.get('n')).toBe(12);
+  });
+
+  it('gives undefined for an absent document, and writes nothing when fn returns undefined or throws', async () => {
+    const store = createDocStore({ dir, log: () => undefined });
+    const seen: unknown[] = [];
+    expect(await store.update('a', (v) => void seen.push(v))).toBe(false);
+    await expect(store.update('a', () => { throw new Error('no'); })).rejects.toThrow('no');
+    expect(seen).toEqual([undefined]);
+    expect(await store.list()).toEqual({});
+    expect(await store.update('a', () => 1)).toBe(true);
+    expect(await store.get('a')).toBe(1);
+  });
+
+  it('rejects, without writing over it, when the file is there but cannot be read', async () => {
+    const store = createDocStore({ dir, log: () => undefined });
+    await mkdir(path.join(dir, 'a.json')); // reading a folder fails with something other than ENOENT
+    let called = false;
+    await expect(store.update('a', () => ((called = true), 1))).rejects.toThrow(/EISDIR/);
+    expect(called).toBe(false);
+  });
+});

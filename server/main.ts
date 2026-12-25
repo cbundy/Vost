@@ -66,6 +66,7 @@ import { createPool, ENGINE_BUNDLE } from './jobs/pool.ts';
 import { createJobs } from './jobs/jobs.ts';
 import { handleJobs, isJobsPath } from './jobs/route.ts';
 import { handleSettings, isSettingsPath } from './settings/route.ts';
+import { createSettingsChanges } from './settings/changes.ts';
 import { createDocStore } from './settings/store.ts';
 import { handleStrategyMaker, isStrategyMakerPath } from './strategyMaker/route.ts';
 import { createRelay } from './live/relay.ts';
@@ -277,7 +278,8 @@ await jobs.start();
 const jobsDeps = { jobs, store: jobsStore, log: (line: string) => console.log(line) };
 
 const settings = createDocStore({ dir: path.join(DATA_DIR, 'settings'), log: (line) => console.log(line) });
-const settingsDeps = { store: settings, archiveDir: DATA_DIR, log: (line: string) => console.log(line) };
+const settingsChanges = createSettingsChanges();
+const settingsDeps = { store: settings, archiveDir: DATA_DIR, log: (line: string) => console.log(line), changes: settingsChanges };
 const settingsCount = Object.keys(await settings.list()).length;
 
 const images = await createImageStore({ dir: path.join(DATA_DIR, 'images'), log: (line) => console.log(line) });
@@ -287,7 +289,7 @@ const strategyMaker = createDocStore({ dir: strategyMakerDir, log: (line) => con
 const strategyMakerDeps = { store: strategyMaker, archiveDir: DATA_DIR, log: (line: string) => console.log(line) };
 const strategyMakerCount = Object.keys(await strategyMaker.list()).filter((name) => name.startsWith('set-')).length;
 const mcpToken = readMcpToken(process.env, (line) => console.warn(line));
-const mcpDeps = { version, token: mcpToken, tools: { api: apiDeps, alerts: alerts.service, settings, status, jobs }, log: (line: string) => console.log(line) };
+const mcpDeps = { version, token: mcpToken, tools: { api: apiDeps, alerts: alerts.service, settings, settingsChanges, status, jobs }, log: (line: string) => console.log(line) };
 const llmConfig = readLlmConfig(process.env, (line) => console.warn(line));
 // The plain fetch: the market-data test hook does not apply to the model server.
 const assistantDeps = createAssistant({ config: llmConfig, tools: mcpDeps.tools, fetch: globalThis.fetch, log: (line) => console.log(line) });
@@ -387,6 +389,7 @@ const shutdown = (): void => {
   pool.close();
   recorder.stop(); // unsubscribes its feeds and aborts its fill, before the relay and the store go
   relay.closeAll(); // ends the streams, so server.close does not wait on them
+  settingsChanges.close();
   candles.close();
   server.close(() => void saved.finally(() => process.exit(0)));
   setTimeout(() => process.exit(0), 2000).unref();

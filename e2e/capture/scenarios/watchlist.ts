@@ -1,8 +1,8 @@
-import type { Scenario } from '../scenario.ts';
+import { CAPTURE_MCP_TOKEN, type Scenario } from '../scenario.ts';
 
 export const watchlist: Scenario = {
   name: 'watchlist',
-  description: 'Video and screenshots of the watchlist: add the symbol, add a section, drag the symbol into it',
+  description: 'Video and screenshots of the watchlist: add the symbol, add a section, drag the symbol into it, and a symbol added by an AI app through MCP',
   video: true,
   viewports: ['desktop'],
   async run(ctx) {
@@ -39,6 +39,20 @@ export const watchlist: Scenario = {
       await page.waitForTimeout(800);
     });
     await ctx.screenshot('after-drag');
+    await ctx.step('a symbol an AI app adds through MCP appears in the open page', async () => {
+      const res = await page.request.post('/api/mcp', {
+        headers: { authorization: `Bearer ${CAPTURE_MCP_TOKEN}` },
+        data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'add_to_watchlist', arguments: { provider: 'binance', symbol: 'AVAXUSDT', label: 'AVAX / USDT' } } },
+      });
+      const reply = (await res.json()) as { result?: { isError: boolean; content: Array<{ text: string }> } };
+      if (!reply.result || reply.result.isError) throw new Error(`add_to_watchlist failed: ${JSON.stringify(reply)}`);
+      const row = panel.locator('.wl-row', { hasText: /AVAX/ });
+      await row.waitFor({ state: 'visible', timeout: 2000 });
+      await panel.locator('.wl-section', { hasText: 'Favourites' }).locator('.wl-row', { hasText: 'DEMO' }).first().waitFor({ state: 'attached' });
+      await row.scrollIntoViewIfNeeded();
+      await row.locator('.wl-quote', { hasText: /\d/ }).first().waitFor({ state: 'visible' });
+    });
+    await ctx.screenshot('added-by-mcp');
     await ctx.step('card stays pinned while the list scrolls', async () => {
       await page.setViewportSize({ width: 1440, height: 560 });
       for (let i = 0; i < 12; i++) {

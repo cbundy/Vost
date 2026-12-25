@@ -6,12 +6,23 @@
  * (latest value wins), sent one at a time and retried until they succeed, so nothing is lost while
  * the server is away; `onStorageOutage` tells the app when that happens.
  *
+ * Another tab or an AI app (MCP) can change a document too: the server's `/api/settings/events` stream
+ * says which, and a name someone listens to (`onSettingChanged`) is read again. A name with a write
+ * still pending here is read only once that write is done, so the last save wins.
+ *
  * The only code that ever touches `localStorage` is `migrateBrowserData` below: it moves the
  * `vost.*` keys of an older version to the server once and removes them from the browser.
  */
 
+import { uid } from '../../../shared/uid.ts';
+
 const API = '/api/settings';
+/** This tab's id: sent with every write, so the tab knows the echo of its own change. */
+const WRITER = uid('tab-');
 const JSON_HEADERS = { 'content-type': 'application/json' };
+const WRITE_HEADERS = { ...JSON_HEADERS, 'x-vost-writer': WRITER };
+/** `EventSource.CLOSED`: the browser gave up on the stream. */
+const STREAM_CLOSED = 2;
 /** Pending bodies that may go out as `keepalive` requests on page hide (the browser caps them at 64 KB together). */
 export const KEEPALIVE_LIMIT = 64 * 1024;
 /** A write still pending after this long counts as an outage. */
@@ -92,6 +103,20 @@ export function peekJson(key: string): { ok: true; value: unknown } | { ok: fals
   }
 }
 
+/**
+ * Subscribe to changes of one document made elsewhere (another tab, an AI app). `fn` runs after the stored
+ * copy has the new value (or lost the name).
+ */
+export function onSettingChanged(name: string, fn: () => void): () => void {
+  let set = changeListeners.get(name);
+  if (!set) changeListeners.set(name, (set = new Set()));
+  set.add(fn);
+  return () => {
+    set.delete(fn);
+    if (set.size === 0 && changeListeners.get(name) === set) changeListeners.delete(name);
+  };
+}
+
 export function saveJson(key: string, value: unknown): { ok: boolean; error?: string } {
   let body: string;
   try {
@@ -123,6 +148,8 @@ export function debounce<A extends unknown[]>(fn: (...args: A) => void, wait = 4
       fn(...a);
     }, wait);
   };
+  /** Whether a call is waiting to run. */
+  debounced.pending = (): boolean => t !== undefined;
   debounced.cancel = () => {
     if (t) clearTimeout(t);
     t = undefined;
@@ -140,6 +167,7 @@ export function debounce<A extends unknown[]>(fn: (...args: A) => void, wait = 4
 // ---- the write queue ----
 
 function enqueue(key: string, body: string | null): void {
+  writes.set(key, (writes.get(key) ?? 0) + 1);
   const entry = queue.get(key);
   if (entry) {
     entry.body = body;
@@ -192,13 +220,14 @@ function send(key: string, keepalive: boolean): void {
   const sent = entry.version;
   const url = `${API}/${encodeURIComponent(key)}`;
   const isDelete = entry.body === null;
-  const init: RequestInit = isDelete ? { method: 'DELETE', headers: JSON_HEADERS } : { method: 'PUT', headers: JSON_HEADERS, body: entry.body! };
+  const init: RequestInit = isDelete ? { method: 'DELETE', headers: WRITE_HEADERS } : { method: 'PUT', headers: WRITE_HEADERS, body: entry.body! };
   if (keepalive) init.keepalive = true;
   const done = (): void => {
     entry.sending = false;
     if (entry.version !== sent) return send(key, false);
     queue.delete(key);
     settleIfDrained();
+    if (stale.delete(key)) reread(key);
   };
   const fail = (message: string): void => {
     entry.sending = false;
@@ -263,6 +292,112 @@ function installPageGuards(): void {
   });
 }
 
+// ---- changes made elsewhere ----
+
+const changeListeners = new Map<string, Set<() => void>>();
+/** Local writes per name, to tell that one happened while the name was being read. */
+const writes = new Map<string, number>();
+/** Names changed elsewhere while a write of theirs was pending: read once it is done. */
+const stale = new Set<string>();
+/** Names being read now; `again` when they changed meanwhile. */
+const reading = new Map<string, { again: boolean }>();
+let eventSourceOverride: typeof EventSource | undefined;
+let stream: EventSource | null = null;
+let streamRetry: ReturnType<typeof setTimeout> | undefined;
+let streamFailures = 0;
+let watchingVisibility = false;
+
+/** Brings the stored copy of a listened name up to the server's, or waits for the pending write first. */
+function reread(name: string): void {
+  if (!changeListeners.has(name)) return;
+  if (queue.has(name)) return void stale.add(name);
+  const active = reading.get(name);
+  if (active) return void (active.again = true);
+  const state = { again: false };
+  reading.set(name, state);
+  void (async () => {
+    try {
+      do {
+        state.again = false;
+        const seen = writes.get(name);
+        const res = await transport(`${API}/${encodeURIComponent(name)}`, { method: 'GET' });
+        const next = res.status === 200 ? JSON.stringify(await res.json()) : undefined;
+        if (queue.has(name)) {
+          stale.add(name);
+          break;
+        }
+        // Written and saved while the answer was on its way: the answer may be the older one.
+        if (writes.get(name) !== seen) {
+          state.again = true;
+          continue;
+        }
+        if ((res.status !== 200 && res.status !== 404) || cache.get(name) === next) continue;
+        if (next === undefined) cache.delete(name);
+        else cache.set(name, next);
+        for (const fn of [...(changeListeners.get(name) ?? [])]) fn();
+      } while (state.again);
+    } catch {
+      /* the server is away: read again when the stream reopens */
+    } finally {
+      if (reading.get(name) === state) reading.delete(name);
+    }
+  })();
+}
+
+function onChanged(data: string): void {
+  let change: { name?: unknown; writer?: unknown };
+  try {
+    change = JSON.parse(data) as typeof change;
+  } catch {
+    return;
+  }
+  if (typeof change?.name === 'string' && change.writer !== WRITER) reread(change.name);
+}
+
+function closeStream(): void {
+  if (streamRetry) clearTimeout(streamRetry);
+  streamRetry = undefined;
+  stream?.close();
+  stream = null;
+}
+
+/**
+ * One stream per tab, and none while the tab is hidden: a browser allows only a few connections to a server
+ * over HTTP/1.1, shared by all tabs. Every (re)open reads the listened names again, for what was missed.
+ */
+function openStream(): void {
+  if (stream || streamRetry) return;
+  const ES = eventSourceOverride ?? (typeof EventSource === 'undefined' ? undefined : EventSource);
+  if (!ES) return;
+  if (typeof document !== 'undefined' && !watchingVisibility) {
+    watchingVisibility = true;
+    document.addEventListener('visibilitychange', onVisibility);
+  }
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  const es = new ES(`${API}/events`);
+  stream = es;
+  es.addEventListener('open', () => {
+    streamFailures = 0;
+    for (const name of [...changeListeners.keys()]) reread(name);
+  });
+  es.addEventListener('changed', (ev) => onChanged((ev as MessageEvent<string>).data));
+  es.addEventListener('error', () => {
+    // The browser reconnects by itself, except after an answer such as a proxy's 502.
+    if (es !== stream || es.readyState !== STREAM_CLOSED) return;
+    closeStream();
+    streamFailures += 1;
+    streamRetry = setTimeout(() => {
+      streamRetry = undefined;
+      openStream();
+    }, Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** (streamFailures - 1)));
+  });
+}
+
+function onVisibility(): void {
+  if (document.visibilityState === 'hidden') closeStream();
+  else openStream();
+}
+
 // ---- start-up ----
 
 /** The one-time import notice from this start-up, if any (read once). */
@@ -294,7 +429,7 @@ async function migrateBrowserData(): Promise<void> {
       }
     }
     if (keys.length === 0) return;
-    const res = await transport(`${API}/import`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ values }) });
+    const res = await transport(`${API}/import`, { method: 'POST', headers: WRITE_HEADERS, body: JSON.stringify({ values }) });
     if (res.status !== 200) return;
     const result = (await res.json()) as { adopted?: unknown; archived?: unknown; file?: unknown };
     const adopted = Array.isArray(result.adopted) ? result.adopted.map(String) : [];
@@ -330,6 +465,7 @@ async function load(): Promise<void> {
     cache = t;
   }
   installPageGuards();
+  openStream();
 }
 
 // ---- test seams ----
@@ -352,11 +488,25 @@ export function setStorageTransportForTest(t: StorageTransport): void {
   transport = t;
 }
 
+/** Tests: open the change stream with this EventSource. */
+export function setEventSourceForTest(es: typeof EventSource): void {
+  eventSourceOverride = es;
+}
+
 /** Tests: drop the queue, timers, listeners and outage state (the cache is left as it is). */
 export function resetStorageForTest(): void {
   for (const e of queue.values()) if (e.retry) clearTimeout(e.retry);
   queue.clear();
   listeners.clear();
+  closeStream();
+  eventSourceOverride = undefined;
+  streamFailures = 0;
+  if (watchingVisibility) document.removeEventListener('visibilitychange', onVisibility);
+  watchingVisibility = false;
+  changeListeners.clear();
+  writes.clear();
+  stale.clear();
+  reading.clear();
   if (graceTimer) clearTimeout(graceTimer);
   graceTimer = undefined;
   outage = false;

@@ -7,12 +7,14 @@ import {
   flushStorage,
   hydrate,
   loadJson,
+  onSettingChanged,
   onStorageOutage,
   peekJson,
   removeKey,
   resetStorageForTest,
   saveJson,
   seedStorageForTest,
+  setEventSourceForTest,
   setStorageTransportForTest,
   storageHasPending,
   takeMigrationNotice,
@@ -338,5 +340,280 @@ describe('debounce', () => {
     d.flush();
     vi.advanceTimersByTime(500);
     expect(fn).not.toHaveBeenCalled();
+  });
+});
+
+/** An EventSource double: the test fires the events. A closed one delivers nothing, as in a browser. */
+class FakeEventSource {
+  static all: FakeEventSource[] = [];
+  url: string;
+  readyState = 0;
+  private handlers = new Map<string, Array<(ev: unknown) => void>>();
+  constructor(url: string) {
+    this.url = url;
+    FakeEventSource.all.push(this);
+  }
+  addEventListener(type: string, fn: (ev: unknown) => void): void {
+    this.handlers.set(type, [...(this.handlers.get(type) ?? []), fn]);
+  }
+  close(): void {
+    this.readyState = 2;
+  }
+  fire(type: string, data?: unknown): void {
+    if (this.readyState === 2 && type !== 'error') return;
+    for (const fn of this.handlers.get(type) ?? []) fn({ data: JSON.stringify(data) });
+  }
+}
+
+describe('changes made elsewhere', () => {
+  interface Server {
+    calls: Array<{ method: string; url: string; writer?: string }>;
+    docs: Record<string, unknown>;
+    /** While set, writes wait for `release()`. */
+    hold: boolean;
+    /** While set, reads answer what they found only on `release()`. */
+    holdReads: boolean;
+    release(): void;
+    stream(): FakeEventSource;
+    reads(): string[];
+  }
+
+  /** A server that keeps documents: writes change them, reads answer them. */
+  async function connect(docs: Record<string, unknown> = { 'watchlists.v1': { v: 1 } }): Promise<Server> {
+    const waiting: Array<() => void> = [];
+    const server: Server = {
+      calls: [],
+      docs,
+      hold: false,
+      holdReads: false,
+      release: () => {
+        server.hold = false;
+        server.holdReads = false;
+        waiting.splice(0).forEach((go) => go());
+      },
+      stream: () => FakeEventSource.all.at(-1)!,
+      reads: () => server.calls.filter((c) => c.method === 'GET' && c.url !== '/api/settings').map((c) => c.url),
+    };
+    setStorageTransportForTest(async (url, init) => {
+      const method = init.method ?? 'GET';
+      server.calls.push({ method, url, writer: (init.headers as Record<string, string> | undefined)?.['x-vost-writer'] });
+      const name = url.slice('/api/settings/'.length);
+      if (method === 'GET') {
+        if (url === '/api/settings') return { status: 200, json: async () => ({ values: server.docs }) };
+        const found = name in server.docs;
+        const value = structuredClone(server.docs[name]);
+        if (server.holdReads) await new Promise<void>((r) => waiting.push(r));
+        return { status: found ? 200 : 404, json: async () => value };
+      }
+      // The write lands on arrival; `hold` delays only the answer.
+      if (method === 'PUT') server.docs[name] = JSON.parse(init.body as string);
+      else delete server.docs[name];
+      if (server.hold) await new Promise<void>((r) => waiting.push(r));
+      return { status: 204, json: async () => null };
+    });
+    FakeEventSource.all = [];
+    setEventSourceForTest(FakeEventSource as unknown as typeof EventSource);
+    await hydrate();
+    return server;
+  }
+  const changed = (server: Server, name = 'watchlists.v1', writer: string | null = null) => server.stream().fire('changed', { name, writer });
+  const listen = (name = 'watchlists.v1') => {
+    const seen: unknown[] = [];
+    onSettingChanged(name, () => seen.push(loadJson(name, 'gone')));
+    return seen;
+  };
+
+  it('opens one stream per tab after the load, and none when the load fails', async () => {
+    FakeEventSource.all = [];
+    setEventSourceForTest(FakeEventSource as unknown as typeof EventSource);
+    fakeServer(() => ({ status: 500 }));
+    await expect(hydrate()).rejects.toThrow();
+    expect(FakeEventSource.all).toHaveLength(0);
+    const server = await connect();
+    await hydrate();
+    expect(FakeEventSource.all.map((s) => s.url)).toEqual(['/api/settings/events']);
+    expect(server.stream().readyState).toBe(0);
+  });
+
+  it('reads a changed name again, updates the stored copy and tells the listeners', async () => {
+    const server = await connect();
+    const seen = listen();
+    server.docs['watchlists.v1'] = { v: 2 };
+    changed(server);
+    await flushMicrotasks();
+    expect(server.reads()).toEqual(['/api/settings/watchlists.v1']);
+    expect(seen).toEqual([{ v: 2 }]);
+  });
+
+  it('says nothing when the value is the same, and takes a 404 as removed', async () => {
+    const server = await connect();
+    const seen = listen();
+    changed(server);
+    await flushMicrotasks();
+    expect(seen).toEqual([]);
+    delete server.docs['watchlists.v1'];
+    changed(server);
+    await flushMicrotasks();
+    expect(seen).toEqual(['gone']);
+    expect(peekJson('watchlists.v1')).toEqual({ ok: true, value: null });
+  });
+
+  it('ignores a name nobody listens to', async () => {
+    const server = await connect({ other: 1 });
+    listen();
+    server.docs.other = 2;
+    changed(server, 'other');
+    await flushMicrotasks();
+    expect(server.reads()).toEqual([]);
+    expect(loadJson('other', 0)).toBe(1);
+  });
+
+  it('ignores the echo of its own write, which it knows by the id it sends', async () => {
+    const server = await connect();
+    const seen = listen();
+    saveJson('watchlists.v1', { v: 2 });
+    await flushMicrotasks();
+    const writer = server.calls.find((c) => c.method === 'PUT')!.writer!;
+    expect(writer).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+    changed(server, 'watchlists.v1', writer);
+    await flushMicrotasks();
+    expect(server.reads()).toEqual([]);
+    expect(seen).toEqual([]);
+  });
+
+  it('sends the id on a delete and on the import of old browser data too', async () => {
+    vi.stubGlobal('localStorage', { length: 1, key: () => 'vost.old', getItem: () => '1', removeItem: () => undefined });
+    const calls: Array<[string, string | undefined]> = [];
+    setStorageTransportForTest(async (url, init) => {
+      calls.push([init.method ?? 'GET', (init.headers as Record<string, string> | undefined)?.['x-vost-writer']]);
+      return { status: url.endsWith('/import') || url === '/api/settings' ? 200 : 204, json: async () => ({ values: { a: 1 }, adopted: [], archived: [] }) };
+    });
+    await hydrate();
+    removeKey('a');
+    await flushMicrotasks();
+    const ids = calls.filter(([method]) => method !== 'GET').map(([, writer]) => writer);
+    expect(ids).toEqual([expect.stringMatching(/^tab-/), ids[0]]);
+  });
+
+  it('fetches nothing while a write is queued or in flight, then reads once when it is done', async () => {
+    const server = await connect();
+    const seen = listen();
+    server.hold = true;
+    saveJson('watchlists.v1', { v: 'mine' });
+    changed(server); // queued
+    await flushMicrotasks();
+    changed(server); // in flight
+    changed(server);
+    await flushMicrotasks();
+    expect(server.reads()).toEqual([]);
+    expect(loadJson('watchlists.v1', null)).toEqual({ v: 'mine' });
+    server.release();
+    await flushMicrotasks();
+    expect(server.reads()).toEqual(['/api/settings/watchlists.v1']);
+    // The page's save landed last: the server has it, so there is nothing to tell.
+    expect(seen).toEqual([]);
+  });
+
+  it('shows the server value after the drain when the other write landed last', async () => {
+    const server = await connect();
+    const seen = listen();
+    server.hold = true;
+    saveJson('watchlists.v1', { v: 'mine' });
+    await flushMicrotasks();
+    changed(server);
+    server.docs['watchlists.v1'] = { v: 'theirs' };
+    server.release();
+    await flushMicrotasks();
+    expect(seen).toEqual([{ v: 'theirs' }]);
+  });
+
+  it('does not put back an older answer over a write saved while it was on its way', async () => {
+    const server = await connect();
+    const seen = listen();
+    server.docs['watchlists.v1'] = { v: 'theirs' };
+    server.holdReads = true;
+    changed(server); // the GET has read "theirs" and its answer is late
+    saveJson('watchlists.v1', { v: 'mine' });
+    await flushMicrotasks();
+    expect(storageHasPending()).toBe(false);
+    server.release();
+    await flushMicrotasks();
+    expect(server.reads()).toHaveLength(2);
+    expect(loadJson('watchlists.v1', null)).toEqual({ v: 'mine' });
+    expect(seen).toEqual([]);
+  });
+
+  it('reads again when a change arrives while it is reading', async () => {
+    const server = await connect();
+    const seen = listen();
+    server.docs['watchlists.v1'] = { v: 2 };
+    changed(server);
+    server.docs['watchlists.v1'] = { v: 3 };
+    changed(server);
+    await flushMicrotasks();
+    expect(server.reads()).toHaveLength(2);
+    expect(seen.at(-1)).toEqual({ v: 3 });
+  });
+
+  it('reads the listened names again when the stream reopens', async () => {
+    const server = await connect({ 'watchlists.v1': 1, other: 1 });
+    const seen = listen();
+    server.stream().fire('error');
+    server.docs['watchlists.v1'] = 2;
+    server.docs.other = 2;
+    server.stream().fire('open');
+    await flushMicrotasks();
+    expect(server.reads()).toEqual(['/api/settings/watchlists.v1']);
+    expect(seen).toEqual([2]);
+  });
+
+  it('opens a new stream when the browser gave up on one', async () => {
+    vi.useFakeTimers();
+    const server = await connect();
+    server.stream().fire('error'); // still reconnecting by itself
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeEventSource.all).toHaveLength(1);
+    server.stream().readyState = 2;
+    server.stream().fire('error');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(FakeEventSource.all).toHaveLength(2);
+  });
+
+  it('holds no stream while the tab is hidden, and reads what it missed when shown again', async () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    vi.stubGlobal('document', doc);
+    const show = (state: string) => {
+      doc.visibilityState = state;
+      doc.dispatchEvent(new Event('visibilitychange'));
+    };
+    const server = await connect();
+    const seen = listen();
+    show('hidden');
+    expect(server.stream().readyState).toBe(2);
+    server.docs['watchlists.v1'] = { v: 2 };
+    show('visible');
+    expect(FakeEventSource.all).toHaveLength(2);
+    server.stream().fire('open');
+    await flushMicrotasks();
+    expect(seen).toEqual([{ v: 2 }]);
+    resetStorageForTest(); // before the fake document goes
+  });
+});
+
+describe('debounce.pending', () => {
+  it('is true only while a call waits', () => {
+    vi.useFakeTimers();
+    const d = debounce(() => undefined, 100);
+    expect(d.pending()).toBe(false);
+    d();
+    expect(d.pending()).toBe(true);
+    vi.advanceTimersByTime(100);
+    expect(d.pending()).toBe(false);
+    d();
+    d.cancel();
+    expect(d.pending()).toBe(false);
+    d();
+    d.flush();
+    expect(d.pending()).toBe(false);
   });
 });

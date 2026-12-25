@@ -37,8 +37,8 @@ it('tools/list gives each tool with its schema', async () => {
   const { tools } = await result('tools/list');
   expect(tools.map((t: { name: string }) => t.name)).toEqual(TOOLS.map((t) => t.name));
   for (const t of tools) expect(t).toMatchObject({ description: expect.any(String), inputSchema: { type: 'object' } });
-  const actions = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert'];
-  for (const t of tools) expect(t.annotations).toEqual({ readOnlyHint: !actions.includes(t.name), destructiveHint: t.name === 'delete_alert' });
+  const actions = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert', 'create_watchlist', 'add_to_watchlist', 'remove_from_watchlist'];
+  for (const t of tools) expect(t.annotations).toEqual({ readOnlyHint: !actions.includes(t.name), destructiveHint: t.name === 'delete_alert' || t.name === 'remove_from_watchlist' });
 });
 
 it.each(['off', 'denied'] as const)('with access %s, tools/list gives the read tools only and the instructions say they change nothing', async (access) => {
