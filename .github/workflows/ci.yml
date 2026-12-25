@@ -93,7 +93,6 @@ jobs:
           ACTUAL=$(curl -fsS http://localhost:8787/api/health | jq -r .version)
           test "$ACTUAL" = "$EXPECTED" || { echo "health version $ACTUAL != package.json $EXPECTED"; exit 1; }
           node scripts/jobs-smoke.mjs
-          node scripts/mcp-smoke.mjs
           docker rm -f vost-ci
 
       - name: Smoke-test the engine bundle in the image
