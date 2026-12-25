@@ -41,6 +41,46 @@ export function BrandMark({ size }: { size: number }) {
   );
 }
 
+/** Undo and Redo for the active chart's drawings, the same as Ctrl+Z and Ctrl+Shift+Z. */
+export function UndoRedoButtons() {
+  const drawingsEntry = useActiveDrawings();
+  return (
+    <>
+      <button className="ghost icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!drawingsEntry?.canUndo} onClick={() => drawingsEntry?.actions.undo()}>
+        <UndoIcon />
+      </button>
+      <button className="ghost icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!drawingsEntry?.canRedo} onClick={() => drawingsEntry?.actions.redo()}>
+        <RedoIcon />
+      </button>
+    </>
+  );
+}
+
+/** `iconOnly` hides the word (the footer's community button) and keeps it as the accessible name. */
+export function GitHubLink({ iconOnly = false }: { iconOnly?: boolean }) {
+  return (
+    <a
+      className={iconOnly ? 'footer-community' : 'badge'}
+      href={PROVIDER_GITHUB_URL}
+      target="_blank"
+      rel="noreferrer"
+      title="Star Vost on GitHub"
+      aria-label={iconOnly ? 'GitHub' : undefined}
+    >
+      <StarIcon />
+      {!iconOnly && 'GitHub'}
+    </a>
+  );
+}
+
+export function HelpLink() {
+  return (
+    <a className="help-link" href={MANUAL_URL} target="_blank" rel="noopener" title={HELP_TITLE} aria-label="Help">
+      <HelpIcon />
+    </a>
+  );
+}
+
 /**
  * The top bar's shared controls and the state they read, built once for both layouts (Classic and OpenMarket), so a
  * control is the same element wherever a layout puts it.
@@ -49,7 +89,6 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
   const viewportW = useViewportSize().width;
   const tier = topbarTier(viewportW);
   const chartStore = useChartStore();
-  const drawingsEntry = useActiveDrawings();
 
   const providerId = useChart((s) => s.providerId);
   const timeframe = useChart((s) => s.timeframe);
@@ -135,17 +174,6 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
       {!iconOnly && 'Replay'}
     </button>
   );
-  /** Undo and Redo for the active chart's drawings, the same as Ctrl+Z and Ctrl+Shift+Z. */
-  const undoButtons = (
-    <>
-      <button className="ghost icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!drawingsEntry?.canUndo} onClick={() => drawingsEntry?.actions.undo()}>
-        <UndoIcon />
-      </button>
-      <button className="ghost icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!drawingsEntry?.canRedo} onClick={() => drawingsEntry?.actions.redo()}>
-        <RedoIcon />
-      </button>
-    </>
-  );
   const importButton = (after?: () => void) => (
     <button
       onClick={() => {
@@ -157,17 +185,6 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
       <UploadIcon />
       Import CSV
     </button>
-  );
-  const githubLink = (
-    <a className="badge" href={PROVIDER_GITHUB_URL} target="_blank" rel="noreferrer" title="Star Vost on GitHub">
-      <StarIcon />
-      GitHub
-    </a>
-  );
-  const helpLink = (
-    <a className="help-link" href={MANUAL_URL} target="_blank" rel="noopener" title={HELP_TITLE} aria-label="Help">
-      <HelpIcon />
-    </a>
   );
   /** The Help row of the More menu. */
   const helpMoreLink = (
@@ -187,10 +204,10 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
     timeframeSelect,
     liveButton,
     replayButton,
-    undoButtons,
+    undoButtons: <UndoRedoButtons />,
     importButton,
-    githubLink,
-    helpLink,
+    githubLink: <GitHubLink />,
+    helpLink: <HelpLink />,
     helpMoreLink,
     unread,
     activeAlerts,

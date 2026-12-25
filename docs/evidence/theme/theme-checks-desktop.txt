@@ -45,11 +45,10 @@ Live: the demo provider has no live feed, not measured
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol and press Enter to load > Provider > Timeframe > Select layout > Indicators > Layers: Object tree > Chart data > Watchlist > Replay > Pine Editor > Alerts > Panels > More > Undo > Redo > Connections: 19 problems > Help
+visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol and press Enter to load > Provider > Timeframe > Select layout > Indicators > Layers: Object tree > Chart data > Watchlist > Replay > Pine Editor > Alerts > Panels
 page width: scrollWidth 1440, body 1440, innerWidth 1440
 profile menu holds: Settings, Import CSV
 layout picker menu: top 82, left 462, 372x720 (picker button bottom 76)
-More rows: GitHub
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
@@ -130,7 +129,7 @@ menu row: drawer title: Data and library
 drawer background: rgb(23, 23, 23)
 drawer left edge: 1px rgb(46, 46, 46)
 drawer overflow: hidden
-drawer height (the body less its top border) (815px, tokens.md 815px): true
+drawer height (the body less its top border) (779px, tokens.md 779px): true
 header height (45px, tokens.md 44px): true
 header min-height: 44px
 header padding: 0px 8px 0px 14px
@@ -150,8 +149,8 @@ drawer open: no horizontal scroll (scrollWidth 1440 <= 1440): true
 collapsed dock height (42px, tokens.md 42px): true
 dock left is the chart column left (0px, tokens.md 0px): true
 dock width is the chart column width (1176px, tokens.md 1176px): true
-dock starts where the chart ends (580px, tokens.md 580px): true
-the drawer runs full height beside the dock (900px, tokens.md 900px): true
+dock starts where the chart ends (544px, tokens.md 544px): true
+the drawer runs full height beside the dock (864px, tokens.md 864px): true
 grip height (8px, tokens.md 8px): true
 grip pill: 48px x 3px, radius 2px
 idle tab text (--muted): rgb(154, 154, 154)
@@ -167,6 +166,85 @@ collapsed again (42px, tokens.md 42px): true
 601px wide: no horizontal scroll (scrollWidth 601 <= 601): true
 800x900: the overlay drawer starts at the top area bottom (84px, tokens.md 84px): true
 800x900: the drawer is at the right edge (800px, tokens.md 800px): true
+footer height (36px, tokens.md 36px): true
+footer width (the viewport) (1440px, tokens.md 1440px): true
+footer bottom (the viewport bottom) (900px, tokens.md 900px): true
+footer padding (tokens.md 0 12px): 0px 12px
+footer gap (tokens.md 2px): 2px
+footer top border (tokens.md 1px): 1px
+left group gap (tokens.md 2px): 2px
+right group gap (tokens.md 6px): 6px
+separator width (1px, tokens.md 1px): true
+separator height (14px, tokens.md 14px): true
+separator margin (tokens.md 0 6px 0 8px): 0px 6px 0px 8px
+Undo width (28px, tokens.md 28px): true
+Undo height (28px, tokens.md 28px): true
+Undo radius (tokens.md 6px): 6px
+Redo width (28px, tokens.md 28px): true
+Redo height (28px, tokens.md 28px): true
+Redo radius (tokens.md 6px): 6px
+GitHub width (26px, tokens.md 26px): true
+GitHub height (26px, tokens.md 26px): true
+GitHub radius (tokens.md 6px): 6px
+Help (nearest: community button box) width (26px, tokens.md 26px): true
+Help (nearest: community button box) height (26px, tokens.md 26px): true
+Help (nearest: community button box) radius (tokens.md 6px): 6px
+Range (nearest: connection button box) height (26px, tokens.md 26px): true
+Range (nearest: connection button box) padding (tokens.md 0 8px): 0px 8px
+Range (nearest: connection button box) radius (tokens.md 6px): 6px
+Range (nearest: connection button box) font (tokens.md 11px): 11px
+connection button height (26px, tokens.md 26px): true
+connection button padding (tokens.md 0 8px): 0px 8px
+connection button radius (tokens.md 6px): 6px
+connection button font (tokens.md 11px): 11px
+GitHub title: Star Vost on GitHub
+Undo title: Undo (Ctrl+Z)
+Redo title: Redo (Ctrl+Shift+Z)
+no Undo in the top area: 0
+no Redo in the top area: 0
+no Help in the top area: 0
+no GitHub or connection light in the top area: 0
+no Range button under the chart: 0
+one Range button on the page: 1
+drawings saved after drawing a line: 2
+footer Undo takes the line away: 1
+footer Redo brings it back: 2
+Ctrl+Z still undoes: 1
+Ctrl+Shift+Z still redoes: 2
+drawings saved after a second line: 3
+drawings after undoing it: 2
+left to right: Undo, Redo, GitHub, Range, connection light, Help: true
+Tab stop 1 is Undo: true
+Tab stop 2 is Redo: true
+Tab stop 3 is GitHub: true
+Tab stop 4 is Range: true
+Tab stop 5 is connection light: true
+Tab stop 6 is Help: true
+footer comes after the chart, dock and side panel: true
+Help opens /docs: /docs/
+Help opens in a new tab: _blank
+F1 opens /docs/ in a new tab
+dock collapsed: footer starts where the dock ends (864px, tokens.md 864px): true
+dock collapsed: footer bottom (900px, tokens.md 900px): true
+dock collapsed: no horizontal scroll (scrollWidth 1440 <= 1440): true
+dock at its largest: the chart area keeps 229px (>= 200): true
+dock at its largest: footer starts where the dock ends (864px, tokens.md 864px): true
+dock at its largest: footer bottom (900px, tokens.md 900px): true
+dock at its largest: no horizontal scroll (scrollWidth 1440 <= 1440): true
+dock open: footer starts where the dock ends (864px, tokens.md 864px): true
+dock open: footer bottom (900px, tokens.md 900px): true
+dock open: no horizontal scroll (scrollWidth 1440 <= 1440): true
+connection pop-up: x 1016..1396, y 9..860 (footer top 864, viewport 1440x900)
+connection pop-up is inside the viewport: true
+connection pop-up is above the footer: true
+connection pop-up sits above its button: true
+Range panel: x 812..1344, y 732..862 (footer top 864, viewport 1440x900)
+Range panel is inside the viewport: true
+Range panel is above the footer: true
+Range panel right edge is the Range control's (1344px, tokens.md 1344px): true
+Clear range height (26px, tokens.md 26px): true
+Help stays 12px from the right edge with a range on (12px, tokens.md 12px): true
+range on: no horizontal scroll (scrollWidth 1440 <= 1440): true
 toast background: rgb(22, 22, 24)
 toast border (top): rgb(51, 51, 51)
 toast radius: 8px
