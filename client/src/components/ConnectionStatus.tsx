@@ -20,7 +20,8 @@ function Row({ check, now }: { check: StatusCheck; now: number }) {
   );
 }
 
-export function ConnectionStatus() {
+/** `opens` is the side of the button the list appears on: `up` where the button sits at the bottom of the page. */
+export function ConnectionStatus({ opens = 'down' }: { opens?: 'down' | 'up' }) {
   const status = useStatus((s) => s.status);
   const loading = useStatus((s) => s.loading);
   const error = useStatus((s) => s.error);
@@ -28,7 +29,7 @@ export function ConnectionStatus() {
   const stopPolling = useStatus((s) => s.stopPolling);
   const testNow = useStatus((s) => s.testNow);
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState({ top: 0, right: 0 });
+  const [place, setPlace] = useState({ top: 0, bottom: 0, right: 0 });
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
@@ -59,7 +60,7 @@ export function ConnectionStatus() {
   const toggle = () => {
     if (open) return close(false);
     const rect = btnRef.current?.getBoundingClientRect();
-    if (rect) setPlace({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
+    if (rect) setPlace({ top: rect.bottom + 4, bottom: window.innerHeight - rect.top + 4, right: Math.max(8, window.innerWidth - rect.right) });
     setOpen(true);
   };
 
@@ -93,10 +94,13 @@ export function ConnectionStatus() {
       </button>
       {open && (
         <div
-          className="conn-pop"
+          className={opens === 'up' ? 'conn-pop up' : 'conn-pop'}
           role="dialog"
           aria-label="Connection status"
-          style={{ ['--conn-top' as string]: `${place.top}px`, ['--conn-right' as string]: `${place.right}px` }}
+          style={{
+            ...(opens === 'up' ? { ['--conn-bottom' as string]: `${place.bottom}px` } : { ['--conn-top' as string]: `${place.top}px` }),
+            ['--conn-right' as string]: `${place.right}px`,
+          }}
         >
           <div className="conn-head">
             <span className="conn-title">{text}</span>

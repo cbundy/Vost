@@ -1,8 +1,6 @@
 import type { Ref } from 'react';
 import { APP_VERSION } from '../lib/constants';
 import { topBarOmSlots } from '../lib/topBarSlots';
-import { ChartRangeControl } from './ChartRangeControl';
-import { ConnectionStatus } from './ConnectionStatus';
 import { AlarmIcon, BellIcon, GearIcon, PersonIcon } from './Icons';
 import { LayoutDialogs } from './LayoutDialogs';
 import { LayoutMenu } from './LayoutMenu';
@@ -15,7 +13,8 @@ import { BRAND_TITLE, BrandMark, type TopBarControls } from './topBarControls';
 
 /**
  * The OpenMarket top of the app: a global nav row over a chart toolbar row (docs/spikes/openmarket-theme/tokens.md, "Frame
- * layout" and the placement map). The controls come from the shared hook; what folds into More is `topBarOmSlots`.
+ * layout" and the placement map). The controls come from the shared hook; what folds into More is `topBarOmSlots`. Undo, Redo, GitHub,
+ * Range, the connection light and Help are in `AppFooter`.
  */
 export function TopBarOpenMarket({
   controls: c,
@@ -33,7 +32,7 @@ export function TopBarOpenMarket({
   panels: PanelOpenersProps;
 }) {
   const slots = topBarOmSlots(c.viewportW);
-  const { toolbar, footerBound, more } = slots;
+  const { toolbar, more } = slots;
   /** Below the compact tier the openers are icon-only. */
   const compact = c.tier === 'narrow' || c.tier === 'tiny';
   return (
@@ -124,12 +123,6 @@ export function TopBarOpenMarket({
                       {c.providerSelect}
                     </div>
                   )}
-                  {more.range && (
-                    <div className="more-row">
-                      <span className="more-label">Range</span>
-                      <ChartRangeControl />
-                    </div>
-                  )}
                   {more.live && c.liveButton && (
                     <div className="more-row">
                       <span className="more-label">Live</span>
@@ -142,25 +135,10 @@ export function TopBarOpenMarket({
                       {c.replayButton(close)}
                     </div>
                   )}
-                  {more.undo && (
-                    <div className="more-row">
-                      <span className="more-label">Undo</span>
-                      {c.undoButtons}
-                    </div>
-                  )}
-                  {more.github && <div className="more-row">{c.githubLink}</div>}
-                  {more.help && <div className="more-row">{c.helpMoreLink}</div>}
                 </>
               )}
             </TopBarMore>
           )}
-        </div>
-        {/* The controls the footer takes over (a later change lifts this group whole): Undo, Redo, the connection light, GitHub and Help. */}
-        <div className="topbar-footer-bound">
-          {footerBound.undo && c.undoButtons}
-          <ConnectionStatus />
-          {footerBound.github && c.githubLink}
-          {footerBound.help && c.helpLink}
         </div>
       </div>
     </>

@@ -27,7 +27,7 @@ From left to right (on narrow screens the less used controls move into a **More*
 
 ### The top bar in OpenMarket
 
-With the OpenMarket theme the top of the app is two rows. The **global nav** row on top holds the Vost logo, the **layout name** menu and, at its right end, the **Inbox** (a bell) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings** and **Import CSV**. The **chart toolbar** row under it holds **Symbol search** and the **Provider** menu, the **timeframe picker**, **Select layout**, **Indicators** and **Layers** (they open the side panel on its Indicators and Object tree sections), then at the right **Chart data**, a **Watchlist** button, **Live**, **Replay**, **Pine Editor**, **Alerts**, **Panels** (a menu of the four side panel sections) and **More**. At 1160px and below the panel buttons are icons only. There is no icon rail at the right edge (see [The side panel](#the-side-panel)). The **Undo** and **Redo** buttons, the **connection light**, **GitHub** and **Help** sit at the very end of the toolbar row. The same controls fold into **More** on narrower screens as in Classic (Provider, Live, Replay and the Range row at 1160px and below, Undo and Redo at 768px, GitHub at 1600px, Help at 600px); if the left part of the toolbar row is still too wide it scrolls sideways while the right group stays put. Switching theme re-arranges the controls at once with no reload.
+With the OpenMarket theme the top of the app is two rows. The **global nav** row on top holds the Vost logo, the **layout name** menu and, at its right end, the **Inbox** (a bell) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings** and **Import CSV**. The **chart toolbar** row under it holds **Symbol search** and the **Provider** menu, the **timeframe picker**, **Select layout**, **Indicators** and **Layers** (they open the side panel on its Indicators and Object tree sections), then at the right **Chart data**, a **Watchlist** button, **Live**, **Replay**, **Pine Editor**, **Alerts**, **Panels** (a menu of the four side panel sections) and **More**. At 1160px and below the panel buttons are icons only. There is no icon rail at the right edge (see [The side panel](#the-side-panel)), and Undo, Redo, GitHub, Range, the connection light and Help are in [the footer](#the-footer-in-openmarket). At 1160px and below Provider, Live and Replay fold into **More**, which also names the version at 600px and below; if the left part of the toolbar row is still too wide it scrolls sideways while the right group stays put. Switching theme re-arranges the controls at once with no reload.
 
 ![The OpenMarket top area: the nav row over the chart toolbar row](../evidence/theme/theme-openmarket-top-area-desktop.png)
 
@@ -37,9 +37,21 @@ On a phone the rows are 54px and 48px high:
 
 ![The OpenMarket top area on a phone](../evidence/theme/theme-openmarket-top-area-narrow.png)
 
+### The footer in OpenMarket
+
+With the OpenMarket theme a footer bar runs along the bottom of the page, under the bottom dock, at every screen width. On the left are **Undo** and **Redo** (for drawings on the active chart, the same as Ctrl+Z and Ctrl+Shift+Z) and **GitHub** (a star). On the right are **Range** (shows a time window of the active chart; while a range is on, **Clear range** sits beside it), the **connection light** and **Help**. The connection list and the Range panel open upward. The bar under each chart keeps the quick ranges and the clock, without a Range button of its own.
+
+![The OpenMarket footer under the dock](../evidence/theme/theme-openmarket-footer-desktop.png)
+
+![The connection list opened from the footer](../evidence/theme/theme-openmarket-footer-conn-desktop.png)
+
+![The footer on a phone](../evidence/theme/theme-openmarket-footer-narrow.png)
+
+![The Range panel opened from the footer on a phone](../evidence/theme/theme-openmarket-footer-range-narrow.png)
+
 ## The manual
 
-The **Help** button (the question mark left of the Settings gear; in OpenMarket at the end of the chart toolbar row) opens the manual in a new tab at `/docs` on your own Vost server. It is this guide and the reference docs it links, with all the screenshots, built into the app, so it works with no internet connection, in Docker and with `npm start`, and it always matches the running version (the version shows in its header). A side list names every page and marks the current one, and **Back to Vost** returns to the chart. Press **F1** on any Vost page (the chart, the compare page or the strategy maker) to open the same manual in a new tab, even while typing in a field or with a dialog open. Links to files that are not part of the manual (the README, the licence) open on GitHub at the tag of your version.
+The **Help** button (the question mark left of the Settings gear; in OpenMarket at the right end of [the footer](#the-footer-in-openmarket)) opens the manual in a new tab at `/docs` on your own Vost server. It is this guide and the reference docs it links, with all the screenshots, built into the app, so it works with no internet connection, in Docker and with `npm start`, and it always matches the running version (the version shows in its header). A side list names every page and marks the current one, and **Back to Vost** returns to the chart. Press **F1** on any Vost page (the chart, the compare page or the strategy maker) to open the same manual in a new tab, even while typing in a field or with a dialog open. Links to files that are not part of the manual (the README, the licence) open on GitHub at the tag of your version.
 
 ![The Help button in the top bar](../evidence/docs/docs-bar-desktop.png)
 

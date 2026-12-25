@@ -24,6 +24,9 @@ export const TOPBAR_HEIGHT = 41;
 /** The OpenMarket top area (its two rows plus the 1px border above the app body); taller from TOPBAR_TINY_MAX down. */
 export const OPENMARKET_TOP_HEIGHT = 85;
 export const OPENMARKET_PHONE_TOP_HEIGHT = 103;
+/** The OpenMarket footer, its 1px top border included; taller from TOPBAR_TINY_MAX down. */
+export const OPENMARKET_FOOTER_HEIGHT = 36;
+export const OPENMARKET_PHONE_FOOTER_HEIGHT = 50;
 /** The quick range bar under the chart: 28px plus its 1px top border. */
 export const CHART_BAR_HEIGHT = 29;
 
@@ -56,14 +59,21 @@ export function topbarTier(viewportW: number): TopbarTier {
 export interface FrameSizes {
   /** The height above the app body: the top area and the body's 1px top border. */
   top: number;
+  /** The height below the app body: the OpenMarket footer. */
+  bottom: number;
   /** The width of the right icon rail. */
   rail: number;
 }
 
 /** What the page frame takes from the panes, by theme and viewport width. */
 export function frameSizes(theme: string, viewportW: number): FrameSizes {
-  if (theme !== 'openmarket') return { top: TOPBAR_HEIGHT, rail: RAIL_WIDTH };
-  return { top: viewportW <= TOPBAR_TINY_MAX ? OPENMARKET_PHONE_TOP_HEIGHT : OPENMARKET_TOP_HEIGHT, rail: 0 };
+  if (theme !== 'openmarket') return { top: TOPBAR_HEIGHT, bottom: 0, rail: RAIL_WIDTH };
+  const phone = viewportW <= TOPBAR_TINY_MAX;
+  return {
+    top: phone ? OPENMARKET_PHONE_TOP_HEIGHT : OPENMARKET_TOP_HEIGHT,
+    bottom: phone ? OPENMARKET_PHONE_FOOTER_HEIGHT : OPENMARKET_FOOTER_HEIGHT,
+    rail: 0,
+  };
 }
 
 export const STEP = 16;
@@ -87,9 +97,9 @@ export function pineLimits(viewportW: number, sidebarShownWidth: number, rail: n
   return { min: PINE_MIN, max: Math.max(PINE_MIN, Math.floor(viewportW - sidebarShownWidth - rail - CHART_MIN_WIDTH)) };
 }
 
-/** `frameTop` is the height above the app body (`frameSizes().top`). */
-export function dockLimits(viewportH: number, frameTop: number = TOPBAR_HEIGHT): Limits {
-  return { min: DOCK_MIN, max: Math.max(DOCK_MIN, Math.floor(viewportH - frameTop - CHART_BAR_HEIGHT - CHART_MIN_HEIGHT)) };
+/** `frameHeight` is the height outside the app body (`frameSizes()` top plus bottom). */
+export function dockLimits(viewportH: number, frameHeight: number = TOPBAR_HEIGHT): Limits {
+  return { min: DOCK_MIN, max: Math.max(DOCK_MIN, Math.floor(viewportH - frameHeight - CHART_BAR_HEIGHT - CHART_MIN_HEIGHT)) };
 }
 
 /** Which edge of the pane the splitter sits on: 'end' = after it (left/top pane), 'start' = before it (right pane). */

@@ -41,10 +41,10 @@ Chart data radius: 8px (tokens.md 8px)
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Inbox > Menu > Chart data > Watchlist > Pine Editor > Alerts > Panels > More > Connections: 19 problems
+visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol and press Enter to load > Chart data > Watchlist > Pine Editor > Alerts > Panels > More
 page width: scrollWidth 390, body 390, innerWidth 390
 profile menu holds: Settings, Import CSV
-More rows: Vost v0.23.2 | PROVIDER Binance Coinbase Kraken Bybit OKX Hyperliquid Perps Hyperliquid Spot Yahoo Finance Demo (offline) | RANGE Range | REPLAY Replay | UNDO | GitHub | Help
+More rows: Vost v0.24.0 | PROVIDER Binance Coinbase Kraken Bybit OKX Hyperliquid Perps Hyperliquid Spot Yahoo Finance Demo (offline) | REPLAY Replay
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
@@ -116,7 +116,7 @@ backdrop click closes the sheet
 collapsed dock height (42px, tokens.md 42px): true
 dock left is the chart column left (0px, tokens.md 0px): true
 dock width is the chart column width (390px, tokens.md 390px): true
-dock starts where the chart ends (524px, tokens.md 524px): true
+dock starts where the chart ends (474px, tokens.md 474px): true
 grip height (8px, tokens.md 8px): true
 grip pill: 48px x 3px, radius 2px
 idle tab text (--muted): rgb(154, 154, 154)
@@ -129,6 +129,86 @@ dock open: no horizontal scroll (scrollWidth 390 <= 390): true
 collapsed again (42px, tokens.md 42px): true
 360px wide: no horizontal scroll (scrollWidth 360 <= 360): true
 600px wide: no horizontal scroll (scrollWidth 600 <= 600): true
+footer height (50px, tokens.md 50px): true
+footer width (the viewport) (390px, tokens.md 390px): true
+footer bottom (the viewport bottom) (844px, tokens.md 844px): true
+footer padding (tokens.md 0 12px): 0px 12px
+footer gap (tokens.md 2px): 2px
+footer top border (tokens.md 1px): 1px
+left group gap (tokens.md 2px): 2px
+right group gap (tokens.md 6px): 6px
+separator width (1px, tokens.md 1px): true
+separator height (14px, tokens.md 14px): true
+separator margin (tokens.md 0 6px 0 8px): 0px 6px 0px 8px
+Undo width (28px, tokens.md 28px): true
+Undo height (28px, tokens.md 28px): true
+Undo radius (tokens.md 6px): 6px
+Redo width (28px, tokens.md 28px): true
+Redo height (28px, tokens.md 28px): true
+Redo radius (tokens.md 6px): 6px
+GitHub width (26px, tokens.md 26px): true
+GitHub height (26px, tokens.md 26px): true
+GitHub radius (tokens.md 6px): 6px
+Help (nearest: community button box) width (26px, tokens.md 26px): true
+Help (nearest: community button box) height (26px, tokens.md 26px): true
+Help (nearest: community button box) radius (tokens.md 6px): 6px
+Range (nearest: connection button box) height (26px, tokens.md 26px): true
+Range (nearest: connection button box) padding (tokens.md 0 8px): 0px 8px
+Range (nearest: connection button box) radius (tokens.md 6px): 6px
+Range (nearest: connection button box) font (tokens.md 11px): 11px
+connection button height (26px, tokens.md 26px): true
+connection button padding (tokens.md 0 8px): 0px 8px
+connection button radius (tokens.md 6px): 6px
+connection button font (tokens.md 11px): 11px
+GitHub title: Star Vost on GitHub
+Undo title: Undo (Ctrl+Z)
+Redo title: Redo (Ctrl+Shift+Z)
+no Undo in the top area: 0
+no Redo in the top area: 0
+no Help in the top area: 0
+no GitHub or connection light in the top area: 0
+no Range button under the chart: 0
+one Range button on the page: 1
+More rows hold no Range, Undo, GitHub or Help (Vost v0.24.0 | PROVIDER Binance Coinbase Kraken Bybit OKX Hyperliquid Perps Hyperliquid Spot Yahoo Finance Demo (offline) | REPLAY Replay): false
+drawings saved after drawing a line: 1
+footer Undo takes the line away: 0
+footer Redo brings it back: 1
+Ctrl+Z still undoes: 0
+Ctrl+Shift+Z still redoes: 1
+drawings saved after a second line: 2
+drawings after undoing it: 1
+left to right: Undo, Redo, GitHub, Range, connection light, Help: true
+Tab stop 1 is Undo: true
+Tab stop 2 is Redo: true
+Tab stop 3 is GitHub: true
+Tab stop 4 is Range: true
+Tab stop 5 is connection light: true
+Tab stop 6 is Help: true
+footer comes after the chart, dock and side panel: true
+Help opens /docs: /docs/
+Help opens in a new tab: _blank
+F1 opens /docs/ in a new tab
+dock collapsed: footer starts where the dock ends (794px, tokens.md 794px): true
+dock collapsed: footer bottom (844px, tokens.md 844px): true
+dock collapsed: no horizontal scroll (scrollWidth 390 <= 390): true
+dock at its largest: the chart area keeps 229px (>= 200): true
+dock at its largest: footer starts where the dock ends (794px, tokens.md 794px): true
+dock at its largest: footer bottom (844px, tokens.md 844px): true
+dock at its largest: no horizontal scroll (scrollWidth 390 <= 390): true
+dock open: footer starts where the dock ends (794px, tokens.md 794px): true
+dock open: footer bottom (844px, tokens.md 844px): true
+dock open: no horizontal scroll (scrollWidth 390 <= 390): true
+connection pop-up: x 8..382, y 8..790 (footer top 794, viewport 390x844)
+connection pop-up is inside the viewport: true
+connection pop-up is above the footer: true
+connection pop-up sits above its button: true
+Range panel: x 12..378, y 610..790 (footer top 794, viewport 390x844)
+Range panel is inside the viewport: true
+Range panel is above the footer: true
+Range panel right edge is 12px in (378px, tokens.md 378px): true
+Clear range height (26px, tokens.md 26px): true
+Help stays 12px from the right edge with a range on (12px, tokens.md 12px): true
+range on: no horizontal scroll (scrollWidth 390 <= 390): true
 toast background: rgb(22, 22, 24)
 toast border (top): rgb(51, 51, 51)
 toast radius: 8px

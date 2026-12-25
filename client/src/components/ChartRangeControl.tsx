@@ -6,7 +6,7 @@ import { FULL_RANGE, type TimeRange } from '../lib/timeRange';
 import { TimeRangePicker } from './TimeRangePicker';
 import { useChart } from '../state/chartContext';
 
-/** Range button and its draft panel, in the chart bar (and the More menu on narrow top bars); the store changes only on Apply. */
+/** Range button and its draft panel, in the chart bar (and Classic's More menu on narrow top bars), or in the OpenMarket footer; the store changes only on Apply. */
 export function ChartRangeControl() {
   const chartRange = useChart((s) => s.chartRange);
   const full = useChart(selectDataCandles);

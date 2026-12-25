@@ -3,6 +3,7 @@ import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
 import { OM, expectStyle, readStyles } from '../theme-checks.ts';
+import { openMarketFooter } from '../theme-footer.ts';
 
 /** The most common colour of the biggest chart canvas (its ground: the sample points are mostly clear of grid lines, candles and drawings), as `#rrggbb`. */
 async function groundPixel(page: Page): Promise<string> {
@@ -267,7 +268,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
 
 export const theme: Scenario = {
   name: 'theme',
-  description: 'Settings > Appearance > Theme: picking OpenMarket repaints the app, the chart text and the Pine editor at once and is kept after a reload; picking Classic repaints it back; the checks record the computed --bg, --accent, --font-ui and the body font, that the Vost Inter face loaded and that no request left the Vost server; with OpenMarket the chart (with a trend line and a hovered crosshair) is read for its ground pixel #121214, the legend title and value colours and the Vost Barlow Semi Condensed face, and Classic reads #09090b again; with OpenMarket the left toolbar, a pop-out list and the favourites bar (desktop) or the drawing-tools button and its menu (phone) are measured against the reference, and so are the toolbar\'s panel openers and Panels menu, the right drawer (a bottom sheet on a phone) and the bottom dock under the chart',
+  description: 'Settings > Appearance > Theme: picking OpenMarket repaints the app, the chart text and the Pine editor at once and is kept after a reload; picking Classic repaints it back; the checks record the computed --bg, --accent, --font-ui and the body font, that the Vost Inter face loaded and that no request left the Vost server; with OpenMarket the chart (with a trend line and a hovered crosshair) is read for its ground pixel #121214, the legend title and value colours and the Vost Barlow Semi Condensed face, and Classic reads #09090b again; with OpenMarket the left toolbar, a pop-out list and the favourites bar (desktop) or the drawing-tools button and its menu (phone) are measured against the reference, and so are the toolbar\'s panel openers and Panels menu, the right drawer (a bottom sheet on a phone) and the bottom dock under the chart, and the footer (each box, its order, its pop-ups and controls)',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -692,6 +693,7 @@ export const theme: Scenario = {
       await page.keyboard.press('Escape');
     });
     await ctx.step('OpenMarket right drawer and dock', () => drawerAndDock(ctx, notes));
+    await ctx.step('OpenMarket footer', () => openMarketFooter(ctx, notes));
     await ctx.step('OpenMarket toast (Load demo dataset)', async () => {
       await openMenuItem('Import CSV');
       await page.getByRole('button', { name: 'Load demo dataset' }).click();
