@@ -69,6 +69,8 @@ layout menu shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
 rail width (ref 53px): 53
 rail padding (ref 4px 0 4px 3px): 4px 0px 4px 3px
 rail right border (ref 1px): 1px
+selected tool ink (ref accent): rgb(224, 224, 224)
+selected tool background (ref rgba(219,219,219,.1)): rgba(219, 219, 219, 0.1)
 family row height (ref 38px): 38
 rail button (ref 36 x 36px): 36px x 36px
 rail button radius (ref 8px): 8px
@@ -90,6 +92,8 @@ favourites button (ref 34 x 34px): 34px x 34px
 favourites button radius (ref 3px): 3px
 favourites icon (ref 18 x 18px): 18px x 18px
 favourites divider is 1px: true
+selected favourite ink (ref accent): rgb(224, 224, 224)
+selected favourite background (ref rgba(219,219,219,.1)): rgba(219, 219, 219, 0.1)
 no "Side panel" rail: 0
 Close moves focus to the Panels button: Panels
 Panels trigger height (32px, tokens.md 32px): true
@@ -238,7 +242,7 @@ connection pop-up: x 1016..1396, y 9..860 (footer top 864, viewport 1440x900)
 connection pop-up is inside the viewport: true
 connection pop-up is above the footer: true
 connection pop-up sits above its button: true
-Range panel: x 812..1344, y 732..862 (footer top 864, viewport 1440x900)
+Range panel: x 812..1344, y 734..862 (footer top 864, viewport 1440x900)
 Range panel is inside the viewport: true
 Range panel is above the footer: true
 Range panel right edge is the Range control's (1344px, tokens.md 1344px): true

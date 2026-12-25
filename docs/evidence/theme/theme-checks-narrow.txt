@@ -202,7 +202,7 @@ connection pop-up: x 8..382, y 8..790 (footer top 794, viewport 390x844)
 connection pop-up is inside the viewport: true
 connection pop-up is above the footer: true
 connection pop-up sits above its button: true
-Range panel: x 12..378, y 610..790 (footer top 794, viewport 390x844)
+Range panel: x 12..378, y 614..790 (footer top 794, viewport 390x844)
 Range panel is inside the viewport: true
 Range panel is above the footer: true
 Range panel right edge is 12px in (378px, tokens.md 378px): true

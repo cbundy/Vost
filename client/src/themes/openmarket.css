@@ -748,6 +748,13 @@
   height: 24px;
 }
 
+/* The selected tool (tokens.md "Left toolbar"): without this the ghost button rule above hides the highlight. */
+:root[data-theme='openmarket'] .drawing-rail .rail-btn.active,
+:root[data-theme='openmarket'] .favorites-bar .rail-btn.active {
+  background: var(--active);
+  color: var(--accent);
+}
+
 :root[data-theme='openmarket'] .drawing-rail .rail-chevron {
   position: static;
   flex: 0 0 16px;
