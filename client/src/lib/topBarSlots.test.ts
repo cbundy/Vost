@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { topBarOmSlots } from './topBarSlots';
+import { topBarOmSlots, UNDO_IN_MORE_MAX } from './topBarSlots';
 
 const rows = (w: number) => Object.entries(topBarOmSlots(w).more).filter(([, v]) => v).map(([k]) => k);
 
@@ -31,6 +31,10 @@ describe('topBarOmSlots', () => {
     for (const w of [360, 390, 600, 768, 1160, 1440, 1600, 1700]) {
       for (const gone of ['range', 'undo', 'github', 'help']) expect(Object.keys(topBarOmSlots(w).more)).not.toContain(gone);
     }
+  });
+
+  it('keeps Classic\'s Undo fold at 768px', () => {
+    expect(UNDO_IN_MORE_MAX).toBe(768);
   });
 
   it('never has an Import CSV row: it is in the profile menu', () => {
