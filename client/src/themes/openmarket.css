@@ -1229,3 +1229,213 @@
     bottom: 68px;
   }
 }
+
+/* screens: watchlist, alerts, inbox, backtest, optimizer, Monte Carlo, Pine, compare, strategy maker */
+
+/*
+ * Sizes follow docs/spikes/openmarket-theme/tokens.md: rows 32px (the list row height is a gap in "Right panel", so
+ * the Panels row of "Chart toolbar"), controls 34px ("Inputs and buttons"), --radius-sm on rows and controls and
+ * --radius on tiles and cards, hover and selected washes of "Right panel".
+ */
+:root[data-theme='openmarket'] {
+  --heat-empty: var(--hover);
+}
+
+/* tables */
+:root[data-theme='openmarket'] .table-wrap {
+  border-color: var(--border-2);
+  border-radius: var(--radius);
+}
+
+:root[data-theme='openmarket'] table.data-table,
+:root[data-theme='openmarket'] .sm-table {
+  font-size: 12px;
+}
+
+:root[data-theme='openmarket'] table.data-table th,
+:root[data-theme='openmarket'] table.data-table td,
+:root[data-theme='openmarket'] .sm-table th,
+:root[data-theme='openmarket'] .sm-table td {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+}
+
+:root[data-theme='openmarket'] .sm-table th,
+:root[data-theme='openmarket'] .sm-table td {
+  border-bottom-color: var(--border-2);
+}
+
+:root[data-theme='openmarket'] table.data-table tr:hover td {
+  background: var(--hover);
+}
+
+/* metric tiles and cards */
+:root[data-theme='openmarket'] .metric-card,
+:root[data-theme='openmarket'] .symbol-card,
+:root[data-theme='openmarket'] .alerts-item,
+:root[data-theme='openmarket'] .inbox-item,
+:root[data-theme='openmarket'] .compare-pane {
+  border-top: 1px solid var(--border-2);
+  border-right: 1px solid var(--border-2);
+  border-bottom: 1px solid var(--border-2);
+  border-radius: var(--radius);
+}
+
+/* The coloured left edge of an alert or an inbox line stays. */
+:root[data-theme='openmarket'] .metric-card,
+:root[data-theme='openmarket'] .symbol-card,
+:root[data-theme='openmarket'] .compare-pane {
+  border-left: 1px solid var(--border-2);
+}
+
+:root[data-theme='openmarket'] .metric-card {
+  padding: 8px 12px;
+}
+
+/* lists */
+:root[data-theme='openmarket'] .wl-row:not(.wl-head),
+:root[data-theme='openmarket'] .sm-row-main,
+:root[data-theme='openmarket'] .pine-msg-group li {
+  box-sizing: border-box;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+:root[data-theme='openmarket'] .pine-msg-group li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+
+:root[data-theme='openmarket'] .wl-row:not(.wl-head):hover {
+  background: var(--hover);
+}
+
+:root[data-theme='openmarket'] .wl-row.active {
+  background: var(--active);
+  color: var(--text);
+}
+
+/* The theme's mono is wider than the system one: a five-digit price needs more than the Classic columns. */
+:root[data-theme='openmarket'] .wl-row {
+  grid-template-columns: minmax(0, 1fr) 64px 50px 50px;
+}
+
+/* tabs */
+:root[data-theme='openmarket'] .dock-tab {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+:root[data-theme='openmarket'] .sidebar .drawer-sections .rail-btn {
+  border-radius: var(--radius-sm);
+}
+
+/* controls */
+:root[data-theme='openmarket'] .form-field select,
+:root[data-theme='openmarket'] .form-field input:not([type]),
+:root[data-theme='openmarket'] .form-field input[type='text'],
+:root[data-theme='openmarket'] .form-field input[type='number'],
+:root[data-theme='openmarket'] .alerts-form select,
+:root[data-theme='openmarket'] .alerts-form input:not([type]),
+:root[data-theme='openmarket'] .alerts-form input[type='text'],
+:root[data-theme='openmarket'] .alerts-form input[type='number'],
+:root[data-theme='openmarket'] .pine-pane-head select,
+:root[data-theme='openmarket'] .pine-pane-head input:not([type]),
+:root[data-theme='openmarket'] .pine-pane-head input[type='text'],
+:root[data-theme='openmarket'] .pine-pane-head input[type='number'],
+:root[data-theme='openmarket'] .compare-head select,
+:root[data-theme='openmarket'] .compare-head input:not([type]),
+:root[data-theme='openmarket'] .compare-head input[type='text'],
+:root[data-theme='openmarket'] .compare-head input[type='number'],
+:root[data-theme='openmarket'] .compare-pane-head select,
+:root[data-theme='openmarket'] .compare-pane-head input:not([type]),
+:root[data-theme='openmarket'] .compare-pane-head input[type='text'],
+:root[data-theme='openmarket'] .compare-pane-head input[type='number'],
+:root[data-theme='openmarket'] .sm-group select,
+:root[data-theme='openmarket'] .sm-group input:not([type]),
+:root[data-theme='openmarket'] .sm-group input[type='text'],
+:root[data-theme='openmarket'] .sm-group input[type='number'],
+:root[data-theme='openmarket'] .sm-field select,
+:root[data-theme='openmarket'] .sm-field input:not([type]),
+:root[data-theme='openmarket'] .sm-field input[type='text'],
+:root[data-theme='openmarket'] .sm-field input[type='number'] {
+  box-sizing: border-box;
+  min-height: var(--control-h);
+}
+
+/* The inputs the rules above miss (no type, dates) are the browser's own grey without these. */
+:root[data-theme='openmarket'] input:not([type]):not(.topbar *),
+:root[data-theme='openmarket'] input[type='date']:not(.topbar *),
+:root[data-theme='openmarket'] input[type='time']:not(.topbar *),
+:root[data-theme='openmarket'] input[type='datetime-local']:not(.topbar *),
+:root[data-theme='openmarket'] input[type='search']:not(.topbar *) {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+}
+
+:root[data-theme='openmarket'] input:not([type]):focus:not(.topbar *),
+:root[data-theme='openmarket'] input[type='date']:focus:not(.topbar *),
+:root[data-theme='openmarket'] input[type='time']:focus:not(.topbar *),
+:root[data-theme='openmarket'] input[type='datetime-local']:focus:not(.topbar *),
+:root[data-theme='openmarket'] input[type='search']:focus:not(.topbar *) {
+  border-color: var(--focus);
+}
+
+:root[data-theme='openmarket'] input[type='range'] {
+  background: transparent;
+  accent-color: var(--primary-bg);
+}
+
+/* the "i" beside a script input was set in a serif */
+:root[data-theme='openmarket'] .pine-info {
+  font-family: var(--font-ui);
+}
+
+:root[data-theme='openmarket'] .sm-rules {
+  font-family: var(--mono);
+}
+
+/* the button of a file input is a control of its own */
+:root[data-theme='openmarket'] input[type='file']::file-selector-button {
+  background: var(--panel-3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+/* Pine editor: the washes CodeMirror's theme sets in Classic's blue, green and red (PineEditor.tsx). */
+:root[data-theme='openmarket'] .pine-editor .cm-selectionBackground,
+:root[data-theme='openmarket'] .pine-editor .cm-tooltip-autocomplete ul li[aria-selected] {
+  background: var(--active);
+}
+
+:root[data-theme='openmarket'] .pine-editor .cm-editor.cm-focused .cm-matchingBracket {
+  background: var(--active);
+}
+
+:root[data-theme='openmarket'] .pine-editor .cm-changedLine,
+:root[data-theme='openmarket'] .pine-editor .cm-insertedLine,
+:root[data-theme='openmarket'] .pine-editor .cm-editor.cm-merge-b .cm-inlineChangedLine {
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+
+:root[data-theme='openmarket'] .pine-editor .cm-changedText {
+  background: color-mix(in srgb, var(--green) 28%, transparent);
+}
+
+:root[data-theme='openmarket'] .pine-editor .cm-deletedChunk {
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+
+:root[data-theme='openmarket'] .pine-editor .cm-deletedChunk .cm-deletedLine,
+:root[data-theme='openmarket'] .pine-editor .cm-deletedChunk del,
+:root[data-theme='openmarket'] .pine-editor .cm-editor.cm-merge-b .cm-deletedText {
+  background: color-mix(in srgb, var(--red) 30%, transparent);
+}

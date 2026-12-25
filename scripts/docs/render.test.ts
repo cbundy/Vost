@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { anchorsOf } from '../guide-anchors.ts';
-import { renderManual } from './render.ts';
+import { FONT_FILES, renderManual } from './render.ts';
 import type { Source } from './render.ts';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -120,6 +120,45 @@ describe('renderManual on fixtures', () => {
 
   it('throws for a guide page the index does not list', () => {
     expect(() => renderManual(fixture('# Page\n', { 'docs/guide/stray.md': '# Stray\n' }), VERSION)).toThrow(/stray\.md: is not listed/);
+  });
+});
+
+describe('the OpenMarket look of the manual', () => {
+  const omCss = readFileSync(path.join(ROOT, 'client/src/themes/openmarket.css'), 'utf8');
+  const tokensOf = (css: string): Map<string, string> => {
+    const block = /:root\[data-theme='openmarket'\]\s*\{([^}]*)\}/.exec(css)![1];
+    return new Map([...block.matchAll(/(--[\w-]+):\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
+  };
+  const html = pageOf(fixture('# Page\n'));
+  const manual = tokensOf(html);
+
+  it('declares every token with the value it has in openmarket.css', () => {
+    const app = tokensOf(omCss);
+    for (const name of ['--bg', '--panel', '--panel-2', '--border', '--border-2', '--text', '--muted', '--accent', '--accent-2']) expect(manual.has(name), name).toBe(true);
+    for (const [name, value] of manual) {
+      // --radius and --radius-sm are the :root ones of styles.css, which the app's theme leaves as they are.
+      if (name === '--radius' || name === '--radius-sm') continue;
+      expect(value.toLowerCase(), name).toBe(app.get(name)?.toLowerCase());
+    }
+  });
+
+  it('overrides every colour the plain stylesheet defines, so no Classic colour is left', () => {
+    const plain = /:root\{([^}]*)\}/.exec(html)![1];
+    for (const m of plain.matchAll(/(--[\w-]+):#/g)) expect(manual.has(m[1]), m[1]).toBe(true);
+  });
+
+  it('is off by default: <html> carries no data-theme', () => {
+    expect(html).toContain('<html lang="en">\n');
+    expect(html).not.toMatch(/<html[^>]*data-theme/);
+  });
+
+  it('loads its faces from the server, each a file of an installed package', () => {
+    for (const f of FONT_FILES) {
+      expect(html).toContain(`url('/docs/fonts/${f.file}')`);
+      expect(existsSync(path.join(ROOT, 'node_modules/@fontsource', f.pkg, 'files', f.file)), f.file).toBe(true);
+      expect(omCss).toContain(`@fontsource/${f.pkg}/files/${f.file}`);
+    }
+    expect([...omCss.matchAll(/@font-face/g)].length).toBe(FONT_FILES.length);
   });
 });
 

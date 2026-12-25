@@ -130,6 +130,30 @@ function markdownOf(md: string, st: PageState, ids: string[]): string {
   return marked.parse(md, { async: false });
 }
 
+/** The fonts of the OpenMarket theme the manual uses; build.ts copies each file into docs/fonts/. */
+export const FONT_FILES = [
+  ...[400, 500, 600, 700].map((weight) => ({ family: 'Vost Inter', pkg: 'inter', weight })),
+  ...[400, 500, 600, 700].map((weight) => ({ family: 'Vost Roboto Mono', pkg: 'roboto-mono', weight })),
+  ...[500, 600].map((weight) => ({ family: 'Vost Barlow Semi Condensed', pkg: 'barlow-semi-condensed', weight })),
+].map((f) => ({ ...f, file: `${f.pkg}-latin-${f.weight}-normal.woff2` }));
+
+const FONT_FACES = FONT_FILES.map((f) => `@font-face{font-family:'${f.family}';font-weight:${f.weight};font-display:block;src:url('/docs/fonts/${f.file}') format('woff2')}`).join('\n');
+
+/**
+ * The OpenMarket look (the server sets `data-theme`, see server/docsTheme.ts). The colours are the tokens of
+ * client/src/themes/openmarket.css; render.test.ts fails if the two drift apart. The faces load only when used.
+ */
+const OPENMARKET_CSS = `${FONT_FACES}
+:root[data-theme='openmarket']{--bg:#0f0f0f;--panel:#171717;--panel-2:#1f1f1f;--border:#282828;--border-2:#2e2e2e;--text:#dbdbdb;--muted:#9a9a9a;--accent:#e0e0e0;--accent-2:#f2f2f2;--hover:rgba(219, 219, 219, 0.07);--active:rgba(219, 219, 219, 0.1);--radius:8px;--radius-sm:6px;--font-ui:'Vost Inter', Inter, sans-serif;--mono:'Vost Roboto Mono', 'Roboto Mono', ui-monospace, monospace;--font-legend:'Vost Barlow Semi Condensed', 'Barlow Semi Condensed', sans-serif}
+:root[data-theme='openmarket'] body{font-family:var(--font-ui)}
+:root[data-theme='openmarket'] pre,:root[data-theme='openmarket'] code,:root[data-theme='openmarket'] kbd,:root[data-theme='openmarket'] samp{font-family:var(--mono)}
+:root[data-theme='openmarket'] header.doc-head .back{border-radius:var(--radius-sm)}
+:root[data-theme='openmarket'] header.doc-head .back:hover,:root[data-theme='openmarket'] nav.doc-nav a:hover{background:var(--hover)}
+:root[data-theme='openmarket'] nav.doc-nav a{display:flex;align-items:center;min-height:32px;border-radius:var(--radius-sm);font-size:12.5px;font-weight:500}
+:root[data-theme='openmarket'] nav.doc-nav a[aria-current=page]{background:var(--active)}
+:root[data-theme='openmarket'] th,:root[data-theme='openmarket'] td{height:32px;padding:4px 10px;font-size:12px}
+:root[data-theme='openmarket'] hr{color:var(--border);border-color:var(--border)}`;
+
 const CSS = `:root{color-scheme:dark;--bg:#09090b;--panel:#111114;--panel-2:#17171b;--border:#212126;--border-2:#2f2f36;--text:#e8e8ed;--muted:#9b9ba6;--accent:#3b82f6;--accent-2:#60a5fa;--mono:ui-monospace,'SF Mono','Cascadia Code',Menlo,Consolas,monospace}
 *{box-sizing:border-box}
 html{scroll-padding-top:64px}
@@ -159,7 +183,8 @@ table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
 th,td{border:1px solid var(--border-2);padding:6px 10px;text-align:left;vertical-align:top}
 th{background:var(--panel-2)}
 blockquote{margin:12px 0;padding:2px 14px;border-left:3px solid var(--border-2);color:var(--muted)}
-@media(max-width:760px){.doc-layout{display:block}nav.doc-nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--border)}main.doc-main{padding:16px}}`;
+@media(max-width:760px){.doc-layout{display:block}nav.doc-nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--border)}main.doc-main{padding:16px}}
+${OPENMARKET_CSS}`;
 
 function pageHtml(file: string, title: string, body: string, nav: NavEntry[], version: string): string {
   const item = (url: string, text: string): string =>

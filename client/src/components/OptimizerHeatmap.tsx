@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { METRIC_LABELS, type MetricKey, type OptimizeRow } from '../lib/backtest/optimizer';
 import { formatMetric } from '../lib/backtest/optimizerTable';
 import { fmtNum, fmtPct } from '../lib/format';
+import { heatColor } from '../lib/heatColor';
+import { downColor, upColor, useActiveTheme } from '../lib/theme';
 
 export function Heatmap({
   rows,
@@ -19,6 +21,7 @@ export function Heatmap({
 }) {
   const [rowKey, setRowKey] = useState(keys[0]);
   const [colKey, setColKey] = useState(keys[1] ?? '');
+  useActiveTheme(); // the cells are painted from JS: repaint when the theme changes
   if (!rowKey) return null;
 
   const best = rows[0];
@@ -78,14 +81,9 @@ export function Heatmap({
     );
   }
 
-  const color = (v: number | null): string => {
-    if (v == null || !Number.isFinite(v)) return 'rgba(139,148,167,0.1)';
-    const t = max === min ? 0.5 : (v - min) / (max - min);
-    const r = Math.round(239 - t * (239 - 34));
-    const g = Math.round(68 + t * (197 - 68));
-    const b = Math.round(68 + t * (94 - 68));
-    return `rgba(${r},${g},${b},${0.18 + 0.45 * t})`;
-  };
+  const up = upColor();
+  const down = downColor();
+  const color = (v: number | null): string => heatColor(v, min, max, down, up);
 
   const lookup = new Map<string, OptimizeRow>();
   for (const r of shown) lookup.set(`${r.params[rowKey]}|${colKey ? r.params[colKey] : ''}`, r);

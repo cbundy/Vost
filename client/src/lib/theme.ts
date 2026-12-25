@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { DEFAULT_THEME_ID, type ThemeId } from '../../../shared/themes.ts';
 
 /**
  * The Vost palette as JS values for the places CSS variables cannot reach (the chart canvases and the code
@@ -77,10 +78,11 @@ export interface ThemeFont {
 const CLASSIC_FONT: ThemeFont = { ui: "Inter, 'Segoe UI', system-ui, sans-serif", faces: [] };
 const OPENMARKET_FONT: ThemeFont = { ui: "'Vost Inter', Inter, sans-serif", faces: ['Vost Inter'] };
 
-export const DEFAULT_THEME_ID = 'classic';
+export { DEFAULT_THEME_ID };
 
-/** Every theme by id. */
-const THEMES: Record<string, ThemeColors> = { [DEFAULT_THEME_ID]: CLASSIC, openmarket: OPENMARKET };
+/** Every theme by id: each built-in id of `shared/themes.ts`, plus what `registerTheme` adds. */
+const BUILT_IN: Record<ThemeId, ThemeColors> = { classic: CLASSIC, openmarket: OPENMARKET };
+const THEMES: Record<string, ThemeColors> = { ...BUILT_IN };
 const FONTS: Record<string, ThemeFont> = { [DEFAULT_THEME_ID]: CLASSIC_FONT, openmarket: OPENMARKET_FONT };
 
 /**
@@ -104,7 +106,7 @@ const OPENMARKET_CHART: Partial<ChartColors> = {
 /** Chart-colour overrides by theme id, laid over `chartColors(palette)`. */
 const CHART_OVERRIDES: Record<string, Partial<ChartColors> | undefined> = { openmarket: OPENMARKET_CHART };
 
-let activeId = DEFAULT_THEME_ID;
+let activeId: string = DEFAULT_THEME_ID;
 let active: ThemeColors = CLASSIC;
 const listeners = new Set<() => void>();
 

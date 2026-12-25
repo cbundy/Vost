@@ -35,6 +35,8 @@ export function EquityChart({ result }: { result: BacktestResult }) {
         background: { type: ColorType.Solid, color: 'transparent' },
         textColor: chartTheme.text,
         fontSize: 10,
+        // The line between the equity and drawdown panes is DOM, not canvas.
+        panes: { separatorColor: chartTheme.paneSeparator, separatorHoverColor: chartTheme.paneSeparatorHover },
       },
       grid: {
         vertLines: { color: chartTheme.gridFaint },

@@ -6,7 +6,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderManual } from './render.ts';
+import { FONT_FILES, renderManual } from './render.ts';
 import type { Source } from './render.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -31,4 +31,6 @@ for (const [from, out] of images) {
   mkdirSync(path.dirname(abs(`client/dist/${out}`)), { recursive: true });
   copyFileSync(abs(from), abs(`client/dist/${out}`));
 }
+mkdirSync(path.join(outDir, 'fonts'), { recursive: true });
+for (const f of FONT_FILES) copyFileSync(abs(`node_modules/@fontsource/${f.pkg}/files/${f.file}`), path.join(outDir, 'fonts', f.file));
 console.log(`manual: ${pages.size} pages and ${images.size} images written to client/dist/docs/`);
