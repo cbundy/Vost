@@ -6,7 +6,7 @@ A rail beside the chart holds the drawing tools, one button per family of tools.
 
 ## In the OpenMarket theme
 
-With the OpenMarket theme picked in [Settings](getting-started.md#the-settings-popup) the rail takes the theme's sizes: a wider bar with bigger tool buttons and icons, the small arrow beside each tool instead of on its corner, a tighter pop-out list and a slimmer favourites bar. The tools keep their order and names. On a phone the rail stays hidden and the Drawing tools button in the chart's toolbar takes the theme's size. Classic looks exactly as before.
+With the OpenMarket theme picked in [Settings](getting-started.md#the-settings-popup) the rail takes the theme's sizes: a wider bar with bigger tool buttons and icons, the small arrow beside each tool instead of on its corner, a tighter pop-out list and a slimmer favourites bar. The tools keep their order and names, and the selected tool is lit, in the rail and in the favourites bar, as are the magnet and lock buttons while they are on. On a phone the rail stays hidden and the Drawing tools button in the chart's toolbar takes the theme's size. Classic looks exactly as before.
 
 ![The rail, the Lines list and the favourites bar in the OpenMarket theme](../evidence/theme/theme-openmarket-left-toolbar-desktop.png)
 
