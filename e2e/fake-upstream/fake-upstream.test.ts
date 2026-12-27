@@ -39,6 +39,9 @@ const HOSTS: Record<string, string[]> = {
   okx: ['www.okx.com'],
   mexc: ['api.mexc.com'],
   gate: ['api.gateio.ws'],
+  'binance-perps': ['fapi.binance.com'],
+  'bybit-perps': ['api.bybit.com'],
+  'okx-perps': ['www.okx.com'],
   'hyperliquid-perps': ['api.hyperliquid.xyz'],
   'hyperliquid-spot': ['api.hyperliquid.xyz'],
   yahoo: ['query1.finance.yahoo.com'],
@@ -128,7 +131,7 @@ describe('fake upstream REST, through the real adapters and the real fetch', () 
 
 /** Collects what an upstream socket reports and lets a test wait for the next matching event. */
 function watch(provider: string, host?: 'fallback') {
-  const symbols: Record<string, string> = { gate: 'BTC_USDT', coinbase: 'BTC-USD', okx: 'BTC-USDT', kraken: 'XBTUSD', 'hyperliquid-perps': 'BTC', 'hyperliquid-spot': 'HYPE/USDC' };
+  const symbols: Record<string, string> = { gate: 'BTC_USDT', coinbase: 'BTC-USD', okx: 'BTC-USDT', 'okx-perps': 'BTC-USDT-SWAP', kraken: 'XBTUSD', 'hyperliquid-perps': 'BTC', 'hyperliquid-spot': 'HYPE/USDC' };
   const found = liveFeed(provider, symbols[provider] ?? 'BTCUSDT', '1m');
   if ('error' in found) throw new Error(found.error);
   const feed = host === 'fallback' ? { ...found.feed, url: found.feed.fallbackUrl! } : found.feed;
@@ -174,7 +177,7 @@ function watch(provider: string, host?: 'fallback') {
 }
 
 describe('fake upstream live feeds, through the real socket and WebSocket', () => {
-  for (const provider of ['binance', 'coinbase', 'kraken', 'bybit', 'okx', 'mexc', 'gate', 'hyperliquid-perps', 'hyperliquid-spot']) {
+  for (const provider of ['binance', 'coinbase', 'kraken', 'bybit', 'okx', 'mexc', 'gate', 'binance-perps', 'bybit-perps', 'okx-perps', 'hyperliquid-perps', 'hyperliquid-spot']) {
     it(`${provider}: a kline arrives, then a new one with a different close`, async () => {
       const w = watch(provider);
       try {
@@ -210,7 +213,8 @@ describe('fake upstream live feeds, through the real socket and WebSocket', () =
     expect(hosts).toContain('stream.binance.com:9443');
     expect(hosts).toContain('ws.kraken.com');
     expect(hosts).toContain('stream.bybit.com');
-    expect(hosts).toContain('ws.okx.com:8443');
+    expect(hosts).toContain('ws.okx.com');
+    expect(hosts).toContain('fstream.binance.com');
     expect(hosts).toContain('wbs-api.mexc.com');
     expect(hosts).toContain('api.gateio.ws');
     expect(hosts).toContain('ws-feed.exchange.coinbase.com');

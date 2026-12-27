@@ -11,7 +11,7 @@ export const outage: Scenario = {
   viewports: ['desktop'],
   async run(ctx) {
     const { page } = ctx;
-    const binanceLive = () => page.locator('.conn-provider', { hasText: 'Binance' }).locator('.conn-row', { hasText: 'Live stream' });
+    const binanceLive = () => page.locator('.conn-provider', { has: page.locator('.conn-provider-name', { hasText: /^Binance$/ }) }).locator('.conn-row', { hasText: 'Live stream' });
     const testNow = async (): Promise<void> => {
       await page.locator('.conn-test', { hasText: 'Test now' }).click();
     };

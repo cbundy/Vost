@@ -1,5 +1,6 @@
 /**
- * Bybit v5 public spot market data - free, no API key.
+ * Bybit v5 public market data - free, no API key. Spot and the USDT linear
+ * perpetuals are the same endpoints under another `category`.
  * Klines: 1000 per request, paginated backwards with `end`.
  */
 import type { Candle, SymbolSuggestion } from '../../shared/market.ts';
@@ -7,13 +8,20 @@ import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
 import { filterSymbols, paginateBackwards, sortSuggestions } from './exchange.ts';
 import { noDataInSpan } from './range.ts';
-import type { ProviderAdapter } from './types.ts';
+import type { AdapterContext, ProviderAdapter } from './types.ts';
 import { upstreamJson } from './upstream.ts';
 
-const PROVIDER = 'Bybit';
 const HOST = 'https://api.bybit.com';
 const MAX_PER_REQUEST = 1000;
-const POPULAR = catalogEntry('bybit')!.popularSymbols;
+/** Most pages of the linear instrument list followed (each holds up to 1000). */
+const MAX_LIST_PAGES = 10;
+
+export type BybitMarket = 'spot' | 'linear';
+
+const MARKETS: Record<BybitMarket, { id: string; provider: string }> = {
+  spot: { id: 'bybit', provider: 'Bybit' },
+  linear: { id: 'bybit-perps', provider: 'Bybit Perps' },
+};
 
 /** Timeframe -> Bybit interval (minutes, or D/W/M). */
 export const BYBIT_INTERVALS: Record<string, string> = {
@@ -30,13 +38,13 @@ export const BYBIT_INTERVALS: Record<string, string> = {
 
 type BybitResponse<T> = { retCode: number; retMsg?: string; result?: T };
 
-function failOnError(res: BybitResponse<unknown>): void {
-  if (res.retCode !== 0) throw new UpstreamError(PROVIDER, new URL(HOST).hostname, 200, '', `${PROVIDER}: ${res.retMsg || `error ${res.retCode}`}`);
+function failOnError(res: BybitResponse<unknown>, provider: string): void {
+  if (res.retCode !== 0) throw new UpstreamError(provider, new URL(HOST).hostname, 200, '', `${provider}: ${res.retMsg || `error ${res.retCode}`}`);
 }
 
 /** Rows are [startMs, open, high, low, close, volume, turnover], newest first. */
-export function parseBybitKlines(res: BybitResponse<{ list?: string[][] }>): Candle[] {
-  failOnError(res);
+export function parseBybitKlines(res: BybitResponse<{ list?: string[][] }>, market: BybitMarket = 'spot'): Candle[] {
+  failOnError(res, MARKETS[market].provider);
   return (res.result?.list ?? []).map((r) => ({
     time: Math.floor(Number(r[0]) / 1000),
     open: Number(r[1]),
@@ -47,49 +55,70 @@ export function parseBybitKlines(res: BybitResponse<{ list?: string[][] }>): Can
   }));
 }
 
-type Instrument = { symbol: string; baseCoin: string; quoteCoin: string; status: string };
+type Instrument = { symbol: string; baseCoin: string; quoteCoin: string; status: string; contractType?: string };
+type InstrumentPage = BybitResponse<{ list?: Instrument[]; nextPageCursor?: string }>;
 
-export function parseBybitInstruments(res: BybitResponse<{ list?: Instrument[] }>): SymbolSuggestion[] {
-  failOnError(res);
+export function parseBybitInstruments(res: InstrumentPage, market: BybitMarket = 'spot'): SymbolSuggestion[] {
+  failOnError(res, MARKETS[market].provider);
+  const linear = market === 'linear';
   return sortSuggestions(
     (res.result?.list ?? [])
-      .filter((i) => i.status === 'Trading')
-      .map((i) => ({ symbol: i.symbol, label: `${i.baseCoin} / ${i.quoteCoin}`, exchange: 'Bybit', type: 'crypto' })),
+      .filter((i) => i.status === 'Trading' && (!linear || (i.contractType === 'LinearPerpetual' && i.quoteCoin === 'USDT')))
+      .map((i) => ({ symbol: i.symbol, label: `${i.baseCoin} / ${i.quoteCoin}${linear ? ' perp' : ''}`, exchange: 'Bybit', type: linear ? 'perp' : 'crypto' })),
   );
 }
 
-export const bybitAdapter: ProviderAdapter = {
-  id: 'bybit',
+/** Spot answers the whole list at once; linear is paged by `nextPageCursor`. */
+async function loadInstruments(market: BybitMarket, fetch: AdapterContext['fetch']): Promise<SymbolSuggestion[]> {
+  const url = `${HOST}/v5/market/instruments-info?category=${market}${market === 'linear' ? '&limit=1000' : ''}`;
+  const out: SymbolSuggestion[] = [];
+  let cursor = '';
+  for (let page = 0; page < MAX_LIST_PAGES; page++) {
+    const res = await upstreamJson<InstrumentPage>(MARKETS[market].provider, cursor ? `${url}&cursor=${encodeURIComponent(cursor)}` : url, { fetch });
+    out.push(...parseBybitInstruments(res, market));
+    cursor = res.result?.nextPageCursor ?? '';
+    if (!cursor) break;
+  }
+  return sortSuggestions(out);
+}
 
-  async search(ctx, query) {
-    if (!query.trim()) return POPULAR;
-    const all = await ctx.symbols.get('bybit', async () =>
-      parseBybitInstruments(await upstreamJson(PROVIDER, `${HOST}/v5/market/instruments-info?category=spot`, { fetch: ctx.fetch })),
-    );
-    return filterSymbols(all, query);
-  },
+function makeAdapter(market: BybitMarket): ProviderAdapter {
+  const { id, provider } = MARKETS[market];
+  const popular = catalogEntry(id)!.popularSymbols;
+  return {
+    id,
 
-  async history(ctx, req) {
-    const interval = BYBIT_INTERVALS[req.timeframe];
-    if (!interval) throw new InputError(`Bybit does not support timeframe ${req.timeframe}`);
-    const symbol = req.symbol.trim().toUpperCase();
-    const bars = Math.max(1, req.bars);
-    const range = req.from !== undefined;
-    const candles = await paginateBackwards(
-      { bars, from: req.from, to: req.to },
-      async (before) => {
-        const limit = range ? MAX_PER_REQUEST : Math.min(MAX_PER_REQUEST, bars);
-        // `end` is inclusive in ms: +999 keeps the candle opening at `to`.
-        const first = req.to === undefined ? '' : `&end=${req.to * 1000 + 999}`;
-        const end = before === undefined ? first : `&end=${before * 1000 - 1}`;
-        return parseBybitKlines(
-          await upstreamJson(PROVIDER, `${HOST}/v5/market/kline?category=spot&symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}${end}`, ctx),
-        );
-      },
-      ctx.signal,
-    );
-    if (candles.length === 0 && range) throw noDataInSpan(PROVIDER, symbol, req.timeframe, req.from!, req.to!);
-    if (candles.length === 0) throw new NotFoundError(`No data returned for ${symbol}. Check the symbol (e.g. BTCUSDT).`);
-    return candles;
-  },
-};
+    async search(ctx, query) {
+      if (!query.trim()) return popular;
+      return filterSymbols(await ctx.symbols.get(id, () => loadInstruments(market, ctx.fetch)), query);
+    },
+
+    async history(ctx, req) {
+      const interval = BYBIT_INTERVALS[req.timeframe];
+      if (!interval) throw new InputError(`${provider} does not support timeframe ${req.timeframe}`);
+      const symbol = req.symbol.trim().toUpperCase();
+      const bars = Math.max(1, req.bars);
+      const range = req.from !== undefined;
+      const candles = await paginateBackwards(
+        { bars, from: req.from, to: req.to },
+        async (before) => {
+          const limit = range ? MAX_PER_REQUEST : Math.min(MAX_PER_REQUEST, bars);
+          // `end` is inclusive in ms: +999 keeps the candle opening at `to`.
+          const first = req.to === undefined ? '' : `&end=${req.to * 1000 + 999}`;
+          const end = before === undefined ? first : `&end=${before * 1000 - 1}`;
+          return parseBybitKlines(
+            await upstreamJson(provider, `${HOST}/v5/market/kline?category=${market}&symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}${end}`, ctx),
+            market,
+          );
+        },
+        ctx.signal,
+      );
+      if (candles.length === 0 && range) throw noDataInSpan(provider, symbol, req.timeframe, req.from!, req.to!);
+      if (candles.length === 0) throw new NotFoundError(`No data returned for ${symbol}. Check the symbol (e.g. BTCUSDT).`);
+      return candles;
+    },
+  };
+}
+
+export const bybitAdapter = makeAdapter('spot');
+export const bybitPerpsAdapter = makeAdapter('linear');

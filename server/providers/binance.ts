@@ -2,7 +2,8 @@
  * Binance public market data - free, no API key, no account.
  * Klines: 1000 per request, paginated backwards. Falls back to the
  * data-api.binance.vision mirror when api.binance.com fails (it is blocked in
- * some regions).
+ * some regions). The USDT-margined perpetuals (fapi.binance.com, no mirror) use
+ * the same kline rows and symbol listing with their own market config.
  */
 import { MAX_BARS, type Candle, type SymbolSuggestion } from '../../shared/market.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
@@ -13,10 +14,44 @@ import { matchSymbols } from './symbolMatch.ts';
 import type { AdapterContext, HistoryRequest, ProviderAdapter } from './types.ts';
 import { upstreamJson } from './upstream.ts';
 
-const PROVIDER = 'Binance';
-const HOSTS = ['https://api.binance.com', 'https://data-api.binance.vision'];
 const MAX_PER_REQUEST = 1000;
-const POPULAR = catalogEntry('binance')!.popularSymbols;
+
+type ExchangeSymbol = { symbol: string; baseAsset: string; quoteAsset: string; status: string; contractType?: string };
+type ExchangeInfo = { symbols: ExchangeSymbol[] };
+
+/** What differs between the spot and the perpetual futures API. */
+interface Market {
+  /** The provider id, also the symbol cache key. */
+  id: string;
+  /** The provider name errors are worded with. */
+  provider: string;
+  hosts: string[];
+  klinesPath: string;
+  exchangeInfoPath: string;
+  lists(s: ExchangeSymbol): boolean;
+  describe(s: ExchangeSymbol): Pick<SymbolSuggestion, 'label' | 'type'>;
+}
+
+const SPOT: Market = {
+  id: 'binance',
+  provider: 'Binance',
+  hosts: ['https://api.binance.com', 'https://data-api.binance.vision'],
+  klinesPath: '/api/v3/klines',
+  exchangeInfoPath: '/api/v3/exchangeInfo',
+  lists: (s) => s.status === 'TRADING',
+  describe: (s) => ({ label: `${s.baseAsset} / ${s.quoteAsset}`, type: 'crypto' }),
+};
+
+const PERPS: Market = {
+  id: 'binance-perps',
+  provider: 'Binance Perps',
+  hosts: ['https://fapi.binance.com'],
+  klinesPath: '/fapi/v1/klines',
+  exchangeInfoPath: '/fapi/v1/exchangeInfo',
+  // TRADIFI_PERPETUAL (gold, stocks) is a USDT-margined perpetual too; quarterlies are not.
+  lists: (s) => s.status === 'TRADING' && s.quoteAsset === 'USDT' && (s.contractType === 'PERPETUAL' || s.contractType === 'TRADIFI_PERPETUAL'),
+  describe: (s) => ({ label: `${s.baseAsset} / ${s.quoteAsset} perp`, type: 'perp' }),
+};
 
 export const BINANCE_INTERVALS: Record<string, string> = {
   '1m': '1m',
@@ -30,20 +65,19 @@ export const BINANCE_INTERVALS: Record<string, string> = {
   '1M': '1M',
 };
 
-type ExchangeInfo = { symbols: Array<{ symbol: string; baseAsset: string; quoteAsset: string; status: string }> };
-
-async function jsonWithFallback<T>(ctx: AdapterContext, path: string): Promise<T> {
+async function jsonWithFallback<T>(market: Market, ctx: AdapterContext, path: string): Promise<T> {
+  const { provider, hosts } = market;
   let lastErr: unknown;
-  for (const host of HOSTS) {
+  for (const host of hosts) {
     try {
-      return await upstreamJson<T>(PROVIDER, `${host}${path}`, ctx);
+      return await upstreamJson<T>(provider, `${host}${path}`, ctx);
     } catch (err) {
       if (ctx.signal?.aborted) throw err;
       lastErr = err;
-      console.warn(`[upstream] ${PROVIDER} ${new URL(host).hostname} failed (${err instanceof Error ? err.message : String(err)})${host === HOSTS[HOSTS.length - 1] ? '' : ', trying the fallback host'}`);
+      console.warn(`[upstream] ${provider} ${new URL(host).hostname} failed (${err instanceof Error ? err.message : String(err)})${host === hosts[hosts.length - 1] ? '' : ', trying the fallback host'}`);
     }
   }
-  throw lastErr instanceof Error ? lastErr : new UpstreamError(PROVIDER, HOSTS[0], null, 'Binance is unreachable');
+  throw lastErr instanceof Error ? lastErr : new UpstreamError(provider, hosts[0], null, `${provider} is unreachable`);
 }
 
 /**
@@ -51,6 +85,7 @@ async function jsonWithFallback<T>(ctx: AdapterContext, path: string): Promise<T
  * of them, or in range mode (`from` set) every one in `from`..`to`.
  */
 async function fetchKlines(
+  market: Market,
   ctx: AdapterContext,
   symbol: string,
   interval: string,
@@ -64,7 +99,7 @@ async function fetchKlines(
   while (range ? out.length <= MAX_BARS : out.length < limit) {
     const batch = range ? MAX_PER_REQUEST : Math.min(MAX_PER_REQUEST, limit - out.length);
     const qs = `symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${batch}` + (endTime !== undefined ? `&endTime=${endTime}` : '');
-    const raw = await jsonWithFallback<unknown[]>(ctx, `/api/v3/klines?${qs}`);
+    const raw = await jsonWithFallback<unknown[]>(market, ctx, `${market.klinesPath}?${qs}`);
     if (!Array.isArray(raw) || raw.length === 0) break;
     for (const row of raw) {
       const r = row as unknown[];
@@ -90,38 +125,43 @@ async function fetchKlines(
 
 const PRIORITY = ['USDT', 'USDC', 'FDUSD', 'BTC', 'ETH', 'BUSD', 'EUR', 'TRY'];
 
-export function parseBinanceSymbols(info: ExchangeInfo): SymbolSuggestion[] {
+function parseSymbols(market: Market, info: ExchangeInfo): SymbolSuggestion[] {
+  const quote = (s: SymbolSuggestion): number => {
+    const i = PRIORITY.indexOf(s.label!.split(' / ')[1].split(' ')[0]);
+    return i === -1 ? 99 : i;
+  };
   return info.symbols
-    .filter((s) => s.status === 'TRADING')
-    .map((s) => ({ symbol: s.symbol, label: `${s.baseAsset} / ${s.quoteAsset}`, exchange: 'Binance', type: 'crypto' }))
-    .sort((a, b) => {
-      const pa = PRIORITY.indexOf(a.label.split(' / ')[1]);
-      const pb = PRIORITY.indexOf(b.label.split(' / ')[1]);
-      if (pa !== pb) return (pa === -1 ? 99 : pa) - (pb === -1 ? 99 : pb);
-      return a.symbol.localeCompare(b.symbol);
-    });
+    .filter(market.lists)
+    .map((s) => ({ symbol: s.symbol, exchange: 'Binance', ...market.describe(s) }))
+    .sort((a, b) => quote(a) - quote(b) || a.symbol.localeCompare(b.symbol));
 }
 
-function listSymbols(ctx: AdapterContext): Promise<SymbolSuggestion[]> {
-  return ctx.symbols.get('binance', async () => parseBinanceSymbols(await jsonWithFallback<ExchangeInfo>({ ...ctx, signal: undefined }, '/api/v3/exchangeInfo')));
+function makeAdapter(market: Market): ProviderAdapter {
+  const { id, provider } = market;
+  const popular = catalogEntry(id)!.popularSymbols;
+  const listSymbols = (ctx: AdapterContext): Promise<SymbolSuggestion[]> =>
+    ctx.symbols.get(id, async () => parseSymbols(market, await jsonWithFallback<ExchangeInfo>(market, { ...ctx, signal: undefined }, market.exchangeInfoPath)));
+
+  return {
+    id,
+    listSymbols,
+
+    async search(ctx, query) {
+      if (!query.trim()) return popular;
+      return matchSymbols(await listSymbols(ctx), query);
+    },
+
+    async history(ctx, req: HistoryRequest) {
+      const interval = BINANCE_INTERVALS[req.timeframe];
+      if (!interval) throw new InputError(`${provider} does not support timeframe ${req.timeframe}`);
+      const symbol = req.symbol.trim().toUpperCase();
+      const candles = await fetchKlines(market, ctx, symbol, interval, { limit: Math.max(1, req.bars), from: req.from, to: req.to });
+      if (candles.length === 0 && req.from !== undefined) throw noDataInSpan(provider, symbol, req.timeframe, req.from, req.to!);
+      if (candles.length === 0) throw new NotFoundError(`No data returned for ${symbol}. Check the symbol (e.g. BTCUSDT).`);
+      return candles;
+    },
+  };
 }
 
-export const binanceAdapter: ProviderAdapter = {
-  id: 'binance',
-  listSymbols,
-
-  async search(ctx, query) {
-    if (!query.trim()) return POPULAR;
-    return matchSymbols(await listSymbols(ctx), query);
-  },
-
-  async history(ctx, req: HistoryRequest) {
-    const interval = BINANCE_INTERVALS[req.timeframe];
-    if (!interval) throw new InputError(`Binance does not support timeframe ${req.timeframe}`);
-    const symbol = req.symbol.trim().toUpperCase();
-    const candles = await fetchKlines(ctx, symbol, interval, { limit: Math.max(1, req.bars), from: req.from, to: req.to });
-    if (candles.length === 0 && req.from !== undefined) throw noDataInSpan(PROVIDER, symbol, req.timeframe, req.from, req.to!);
-    if (candles.length === 0) throw new NotFoundError(`No data returned for ${symbol}. Check the symbol (e.g. BTCUSDT).`);
-    return candles;
-  },
-};
+export const binanceAdapter = makeAdapter(SPOT);
+export const binancePerpsAdapter = makeAdapter(PERPS);
