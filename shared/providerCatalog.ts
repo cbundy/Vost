@@ -12,6 +12,9 @@ const crypto = (exchange: string, symbolOf: (base: string) => string, quote: str
 
 const FIVE = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];
 
+const usdtPerps = (exchange: string, symbolOf: (base: string) => string): SymbolSuggestion[] =>
+  FIVE.map((b) => ({ symbol: symbolOf(b), label: `${b} / USDT perp`, exchange, type: 'perp' }));
+
 const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
   {
     id: 'binance',
@@ -75,6 +78,42 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     defaultTimeframe: '1h',
     defaultSymbol: 'BTC-USDT',
     popularSymbols: crypto('OKX', (b) => `${b}-USDT`, 'USDT', FIVE),
+    supportsLive: true,
+    hasSymbolList: false,
+    hasSearch: true,
+  },
+  {
+    id: 'binance-perps',
+    name: 'Binance Perps',
+    description: 'Free public USDT-margined perpetual futures data from Binance - REST klines (1000 per request) + live websocket. No key needed.',
+    timeframes: ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w', '1M'],
+    defaultTimeframe: '1h',
+    defaultSymbol: 'BTCUSDT',
+    popularSymbols: usdtPerps('Binance', (b) => `${b}USDT`),
+    supportsLive: true,
+    hasSymbolList: true,
+    hasSearch: true,
+  },
+  {
+    id: 'bybit-perps',
+    name: 'Bybit Perps',
+    description: 'Free public USDT-margined perpetual futures data from Bybit - REST klines (1000 per request) + live websocket. No key needed.',
+    timeframes: ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w', '1M'],
+    defaultTimeframe: '1h',
+    defaultSymbol: 'BTCUSDT',
+    popularSymbols: usdtPerps('Bybit', (b) => `${b}USDT`),
+    supportsLive: true,
+    hasSymbolList: false,
+    hasSearch: true,
+  },
+  {
+    id: 'okx-perps',
+    name: 'OKX Perps',
+    description: 'Free public USDT-margined perpetual futures data from OKX - REST history candles (100 per request) + live websocket. No key needed.',
+    timeframes: ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w', '1M'],
+    defaultTimeframe: '1h',
+    defaultSymbol: 'BTC-USDT-SWAP',
+    popularSymbols: usdtPerps('OKX', (b) => `${b}-USDT-SWAP`),
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
