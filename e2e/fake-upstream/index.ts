@@ -62,6 +62,9 @@ function newSubscription(host: string, path: string, msg: unknown): Subscription
     case 'stream.binance.com':
     case 'data-stream.binance.vision':
       return binanceSubscription(path);
+    case 'fstream.binance.com':
+      // Like the real futures host: only the /market path streams klines.
+      return path.startsWith('/market/') ? binanceSubscription(path) : null;
     case 'ws.kraken.com':
       return krakenSubscription(msg);
     case 'stream.bybit.com':

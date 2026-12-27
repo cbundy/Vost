@@ -6,6 +6,8 @@
 import { catalogEntry } from '../../shared/providerCatalog.ts';
 import type { Candle, LiveLogEvent } from '../../shared/market.ts';
 import { COINBASE_GRANULARITY } from '../providers/coinbase.ts';
+import { OKX_VOLUME_FIELD, type OkxMarket } from '../providers/okx.ts';
+import type { BybitMarket } from '../providers/bybit.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { coinbaseCandleFeed } from './coinbaseCandles.ts';
 import { hyperliquidFeed } from './hyperliquidFeed.ts';
@@ -175,26 +177,56 @@ export const OKX_BARS: Record<string, string> = {
   '1M': '1M',
 };
 
-const okxRowToCandle = (r: string[]): Candle => ({
+const okxRowToCandle = (r: string[], market: OkxMarket): Candle => ({
   time: Math.floor(Number(r[0]) / 1000),
   open: Number(r[1]),
   high: Number(r[2]),
   low: Number(r[3]),
   close: Number(r[4]),
-  volume: Number(r[5]),
+  volume: Number(r[OKX_VOLUME_FIELD[market]]),
 });
 
 /** Frame from the `candle<bar>` channel; the last field of a row is `confirm` ('1' = closed). */
-export function parseOkxWs(raw: string): ParsedKline[] {
+export function parseOkxWs(raw: string, market: OkxMarket = 'SPOT'): ParsedKline[] {
   if (raw === 'pong') return [];
   const msg = JSON.parse(raw) as { arg?: { channel?: string }; data?: string[][] };
   if (!msg.arg?.channel?.startsWith('candle') || !Array.isArray(msg.data)) return [];
-  return msg.data.map((r) => ({ candle: okxRowToCandle(r), closed: r[8] === '1' }));
+  return msg.data.map((r) => ({ candle: okxRowToCandle(r, market), closed: r[8] === '1' }));
 }
 
 /* --------------------------------- lookup --------------------------------- */
 
 const unsupported = (timeframe: string): FeedResult => ({ error: `Live data does not support ${timeframe}` });
+
+function bybitFeed(market: BybitMarket, symbol: string, timeframe: string): FeedResult {
+  const interval = BYBIT_INTERVALS[timeframe];
+  if (!interval) return unsupported(timeframe);
+  return {
+    feed: {
+      url: `wss://stream.bybit.com/v5/public/${market}`,
+      subscribe: JSON.stringify({ op: 'subscribe', args: [`kline.${interval}.${symbol}`] }),
+      pingMs: 20000,
+      ping: JSON.stringify({ op: 'ping' }),
+      parse: parseBybitWs,
+    },
+  };
+}
+
+function okxFeed(market: OkxMarket, symbol: string, timeframe: string): FeedResult {
+  const bar = OKX_BARS[timeframe];
+  if (!bar) return unsupported(timeframe);
+  // The business socket serves every instrument type, so a spot id would otherwise stream as a perpetual.
+  if (market === 'SWAP' && !symbol.endsWith('-SWAP')) return { error: `${symbol} is not an OKX Perps symbol` };
+  return {
+    feed: {
+      url: 'wss://ws.okx.com/ws/v5/business',
+      subscribe: JSON.stringify({ op: 'subscribe', args: [{ channel: `candle${bar}`, instId: symbol }] }),
+      pingMs: 20000,
+      ping: 'ping',
+      parse: (raw) => parseOkxWs(raw, market),
+    },
+  };
+}
 
 /** `symbol` is the trimmed, upper-cased symbol as the provider's REST API spells it. */
 export function liveFeed(provider: string, symbol: string, timeframe: string, deps: LiveFeedDeps = {}): FeedResult {
@@ -223,32 +255,18 @@ export function liveFeed(provider: string, symbol: string, timeframe: string, de
         },
       };
     }
-    case 'bybit': {
-      const interval = BYBIT_INTERVALS[timeframe];
+    case 'binance-perps': {
+      const interval = BINANCE_INTERVALS[timeframe];
       if (!interval) return unsupported(timeframe);
-      return {
-        feed: {
-          url: 'wss://stream.bybit.com/v5/public/spot',
-          subscribe: JSON.stringify({ op: 'subscribe', args: [`kline.${interval}.${symbol}`] }),
-          pingMs: 20000,
-          ping: JSON.stringify({ op: 'ping' }),
-          parse: parseBybitWs,
-        },
-      };
+      // The futures streams live under /market (the bare /ws path sends nothing), and have no mirror host.
+      return { feed: { url: `wss://fstream.binance.com/market/ws/${symbol.toLowerCase()}@kline_${interval}`, parse: parseBinanceWs } };
     }
-    case 'okx': {
-      const bar = OKX_BARS[timeframe];
-      if (!bar) return unsupported(timeframe);
-      return {
-        feed: {
-          url: 'wss://ws.okx.com:8443/ws/v5/business',
-          subscribe: JSON.stringify({ op: 'subscribe', args: [{ channel: `candle${bar}`, instId: symbol }] }),
-          pingMs: 20000,
-          ping: 'ping',
-          parse: parseOkxWs,
-        },
-      };
-    }
+    case 'bybit':
+    case 'bybit-perps':
+      return bybitFeed(provider === 'bybit' ? 'spot' : 'linear', symbol, timeframe);
+    case 'okx':
+    case 'okx-perps':
+      return okxFeed(provider === 'okx' ? 'SPOT' : 'SWAP', symbol, timeframe);
     case 'coinbase': {
       const granularity = COINBASE_GRANULARITY[timeframe];
       if (!granularity) return unsupported(timeframe);

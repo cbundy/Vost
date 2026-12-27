@@ -80,6 +80,39 @@ describe('OKX live', () => {
   });
 });
 
+describe('perpetuals live', () => {
+  const build = (provider: string, symbol: string, tf: string) => {
+    const r = liveFeed(provider, symbol, tf);
+    if (!('feed' in r)) throw new Error(r.error);
+    return r.feed;
+  };
+
+  it('binance perps streams from the /market path, with no mirror', () => {
+    const feed = build('binance-perps', 'BTCUSDT', '1m');
+    expect(feed.url).toBe('wss://fstream.binance.com/market/ws/btcusdt@kline_1m');
+    expect(feed.fallbackUrl).toBeUndefined();
+    expect(feed.parse).toBe(parseBinanceWs);
+  });
+  it('bybit perps uses the linear socket with the spot subscribe and ping', () => {
+    const feed = build('bybit-perps', 'BTCUSDT', '1h');
+    expect(feed.url).toBe('wss://stream.bybit.com/v5/public/linear');
+    expect(JSON.parse(feed.subscribe as string)).toEqual({ op: 'subscribe', args: ['kline.60.BTCUSDT'] });
+    expect([feed.ping, feed.pingMs]).toEqual(['{"op":"ping"}', 20000]);
+    expect(build('bybit', 'BTCUSDT', '1h').url).toBe('wss://stream.bybit.com/v5/public/spot');
+  });
+  it('okx perps takes the volume in coins, spot keeps vol, both on port 443', () => {
+    const perp = build('okx-perps', 'BTC-USDT-SWAP', '1h');
+    const spot = build('okx', 'BTC-USDT', '1h');
+    expect([perp.url, spot.url]).toEqual(['wss://ws.okx.com/ws/v5/business', 'wss://ws.okx.com/ws/v5/business']);
+    expect(JSON.parse(perp.subscribe as string)).toEqual({ op: 'subscribe', args: [{ channel: 'candle1H', instId: 'BTC-USDT-SWAP' }] });
+    expect([perp.ping, perp.pingMs]).toEqual(['ping', 20000]);
+    const frame = JSON.stringify({ arg: { channel: 'candle1H' }, data: [['3600000', '1', '3', '0.5', '2', '900', '9', '18', '0']] });
+    expect(perp.parse(frame)[0].candle.volume).toBe(9);
+    expect(spot.parse(frame)[0].candle.volume).toBe(900);
+    expect(liveFeed('okx-perps', 'BTC-USDT', '1h')).toEqual({ error: 'BTC-USDT is not an OKX Perps symbol' });
+  });
+});
+
 describe('coinbase feed', () => {
   it('pins the url and the matches subscription, with no ping', () => {
     const r = liveFeed('coinbase', 'BTC-USD', '1h');

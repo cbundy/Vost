@@ -7,11 +7,14 @@ Pick a provider in the top bar. All remote data is fetched by the Vost server, s
 | Provider | Coverage | Live |
 |---|---|---|
 | Binance, Coinbase, Kraken, Bybit, OKX | Crypto spot | Yes |
+| Binance Perps, Bybit Perps, OKX Perps | USDT perpetual futures | Yes |
 | Hyperliquid Perps and Hyperliquid Spot | Crypto perpetuals and spot (latest 5000 bars per timeframe) | Yes |
 | Yahoo Finance | Stocks, ETFs, indices, FX (delayed) | No |
 | Demo (offline) | Synthetic, deterministic | No |
 
-Limits per provider (such as Kraken's latest 720 candles, or Yahoo's intraday history) are in the [data sources](../DATA-SOURCES.md) survey and the README's table. The Demo provider needs no network.
+Limits per provider (such as Kraken's latest 720 candles, or Yahoo's intraday history) are in the [data sources](../DATA-SOURCES.md) survey and the README's table. The Demo provider needs no network. On OKX Perps a symbol is written `BTC-USDT-SWAP` and volume is in coins, as on the other sources.
+
+![A perpetual futures chart on Binance Perps](../evidence/network-audit/network-audit-provider-binance-perps-desktop.png)
 
 ### How history loads
 

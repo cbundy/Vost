@@ -28,7 +28,11 @@ const binance: Handler = (url, nowSec) => {
     const symbols = [...COINS.map((c) => [c, 'USDT']), ['ETH', 'BTC']].map(([base, quote]) => ({ symbol: `${base}${quote}`, baseAsset: base, quoteAsset: quote, status: 'TRADING' }));
     return json({ symbols });
   }
-  if (url.pathname === '/api/v3/klines') {
+  // The futures API: the same kline rows, perpetual contracts in the listing.
+  if (url.pathname === '/fapi/v1/exchangeInfo') {
+    return json({ symbols: COINS.map((c) => ({ symbol: `${c}USDT`, baseAsset: c, quoteAsset: 'USDT', status: 'TRADING', contractType: 'PERPETUAL' })) });
+  }
+  if (url.pathname === '/api/v3/klines' || url.pathname === '/fapi/v1/klines') {
     const step = BINANCE_STEPS[url.searchParams.get('interval') ?? ''];
     if (!step) return { status: 400, body: { code: -1120, msg: 'Invalid interval.' } };
     const endMs = num(url.searchParams.get('endTime'));
@@ -121,6 +125,13 @@ const BYBIT_STEPS: Record<string, number> = { '1': 60, '5': 300, '15': 900, '30'
 export const bybitStep = (interval: string): number | undefined => BYBIT_STEPS[interval];
 
 const bybit: Handler = (url, nowSec) => {
+  // Linear instruments come in two pages, so the adapter has to follow `nextPageCursor`.
+  if (url.pathname === '/v5/market/instruments-info' && url.searchParams.get('category') === 'linear') {
+    const second = url.searchParams.get('cursor') === 'page2';
+    const coins = second ? COINS.slice(3) : COINS.slice(0, 3);
+    const list = coins.map((c) => ({ symbol: `${c}USDT`, baseCoin: c, quoteCoin: 'USDT', status: 'Trading', contractType: 'LinearPerpetual' }));
+    return json({ retCode: 0, retMsg: 'OK', result: { category: 'linear', list, nextPageCursor: second ? '' : 'page2' } });
+  }
   if (url.pathname === '/v5/market/instruments-info') {
     return json({ retCode: 0, retMsg: 'OK', result: { category: 'spot', list: COINS.map((c) => ({ symbol: `${c}USDT`, baseCoin: c, quoteCoin: 'USDT', status: 'Trading' })) } });
   }
@@ -130,7 +141,7 @@ const bybit: Handler = (url, nowSec) => {
     const endMs = num(url.searchParams.get('end'));
     const rows = bars(url.searchParams.get('symbol') ?? '', { step, to: endMs === undefined ? undefined : Math.floor(endMs / 1000), limit: num(url.searchParams.get('limit')) ?? 200, nowSec });
     // [startMs, open, high, low, close, volume, turnover], newest first
-    return json({ retCode: 0, retMsg: 'OK', result: { category: 'spot', symbol: url.searchParams.get('symbol'), list: rows.reverse().map((b) => [String(b.time * 1000), String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), String(b.volume * b.close)]) } });
+    return json({ retCode: 0, retMsg: 'OK', result: { category: url.searchParams.get('category'), symbol: url.searchParams.get('symbol'), list: rows.reverse().map((b) => [String(b.time * 1000), String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), String(b.volume * b.close)]) } });
   }
   return notFound(url);
 };
@@ -140,9 +151,14 @@ const bybit: Handler = (url, nowSec) => {
 const OKX_STEPS: Record<string, number> = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1H': 3600, '4H': 14400, '1D': 86400, '1W': 604800, '1M': 2592000 };
 export const okxStep = (bar: string): number | undefined => OKX_STEPS[bar];
 
-export const okxRow = (b: Bar, confirm: '0' | '1'): string[] => [String(b.time * 1000), String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), String(b.volume), String(b.volume * b.close), confirm];
+/** A swap's `vol` counts contracts (0.01 coin each here); its `volCcy` counts coins, as spot's `vol` does. */
+export const okxRow = (b: Bar, confirm: '0' | '1', swap = false): string[] => [String(b.time * 1000), String(b.open), String(b.high), String(b.low), String(b.close), String(swap ? b.volume * 100 : b.volume), String(b.volume), String(b.volume * b.close), confirm];
 
 const okx: Handler = (url, nowSec) => {
+  // Swaps have no baseCcy/quoteCcy, as on the real exchange.
+  if (url.pathname === '/api/v5/public/instruments' && url.searchParams.get('instType') === 'SWAP') {
+    return json({ code: '0', msg: '', data: COINS.map((c) => ({ instId: `${c}-USDT-SWAP`, baseCcy: '', quoteCcy: '', ctValCcy: c, settleCcy: 'USDT', ctType: 'linear', state: 'live' })) });
+  }
   if (url.pathname === '/api/v5/public/instruments') {
     return json({ code: '0', msg: '', data: COINS.map((c) => ({ instId: `${c}-USDT`, baseCcy: c, quoteCcy: 'USDT', state: 'live' })) });
   }
@@ -156,7 +172,8 @@ const okx: Handler = (url, nowSec) => {
       limit: num(url.searchParams.get('limit')) ?? 100,
       nowSec,
     });
-    return json({ code: '0', msg: '', data: rows.reverse().map((b) => okxRow(b, '1')) });
+    const swap = url.searchParams.get('instId')?.endsWith('-SWAP') ?? false;
+    return json({ code: '0', msg: '', data: rows.reverse().map((b) => okxRow(b, '1', swap)) });
   }
   return notFound(url);
 };
@@ -208,6 +225,7 @@ const yahoo: Handler = (url, nowSec) => {
 /** Handlers by the original host name (no port). */
 export const REST_HOSTS: Record<string, Handler> = {
   'api.binance.com': binance,
+  'fapi.binance.com': binance,
   'data-api.binance.vision': binance,
   'api.exchange.coinbase.com': coinbase,
   'api.kraken.com': kraken,

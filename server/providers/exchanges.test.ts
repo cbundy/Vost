@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { binanceAdapter } from './binance.ts';
-import { bybitAdapter } from './bybit.ts';
+import { binanceAdapter, binancePerpsAdapter } from './binance.ts';
+import { bybitAdapter, bybitPerpsAdapter } from './bybit.ts';
 import { coinbaseAdapter, parseCoinbaseProducts } from './coinbase.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
 import { paginateBackwards } from './exchange.ts';
 import { krakenAdapter } from './kraken.ts';
-import { okxAdapter } from './okx.ts';
+import { okxAdapter, okxPerpsAdapter } from './okx.ts';
 import { createSymbolCache } from './symbolCache.ts';
 import { ctxFor, fakeFetch } from './testing.ts';
 import { pickRange, yahooAdapter } from './yahoo.ts';
@@ -69,6 +69,68 @@ describe('Binance', () => {
     expect((await binanceAdapter.search(ctx, 'eth')).map((s) => s.symbol)).toEqual(['ETHBTC']);
     expect(f.urls).toHaveLength(1);
     expect((await binanceAdapter.search(ctx, '')).map((s) => s.symbol)).toEqual(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT']);
+  });
+});
+
+describe('Binance Perps', () => {
+  // fapi.binance.com BTCUSDT 1h, recorded 2026-12-27.
+  const rows = [
+    [1798398000000, '50174.30', '50297.70', '50102.40', '50174.00', '3037.336', 1798401599999, '152414684.97460', 80312, '1560.189', '78300151.40250', '0'],
+    [1798401600000, '50173.90', '50289.00', '49666.50', '49746.00', '8375.814', 1798405199999, '418568395.15480', 178516, '3425.613', '171201003.45450', '0'],
+  ];
+  const req = { symbol: 'btcusdt', timeframe: '1h' as const, bars: 2 };
+
+  it('asks fapi for the klines and parses them ascending', async () => {
+    const f = fakeFetch(() => rows);
+    const out = await binancePerpsAdapter.history(ctxFor(f), req);
+    expect(f.urls).toEqual(['https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=2']);
+    expect(out).toEqual([
+      { time: 1798398000, open: 50174.3, high: 50297.7, low: 50102.4, close: 50174, volume: 3037.336 },
+      { time: 1798401600, open: 50173.9, high: 50289, low: 49666.5, close: 49746, volume: 8375.814 },
+    ]);
+  });
+  it('serves a span: the first page ends at `to`, paging stops at `from`', async () => {
+    const f = fakeFetch((u) => {
+      const end = Number(u.searchParams.get('endTime'));
+      const newest = Math.floor(end / 3_600_000);
+      return Array.from({ length: 1000 }, (_, i) => [(newest - 999 + i) * 3_600_000, '1', '3', '0.5', '2', '9']);
+    });
+    const out = await binancePerpsAdapter.history(ctxFor(f), { ...req, from: 500 * 3600, to: 1999 * 3600 });
+    expect(f.urls[0]).toBe('https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1h&limit=1000&endTime=7196400999');
+    expect(f.urls).toHaveLength(2);
+    expect([out[0].time, out.at(-1)!.time, out.length]).toEqual([500 * 3600, 1999 * 3600, 1500]);
+  });
+  it('has no fallback host and words its errors with its name', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const bad = fakeFetch(() => new Response('{"code":-1121,"msg":"Invalid symbol."}', { status: 400 }));
+    const err = await binancePerpsAdapter.history(ctxFor(bad), req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UpstreamError);
+    expect((err as Error).message).toMatch(/^Binance Perps: HTTP 400/);
+    expect(bad.urls.map((u) => new URL(u).hostname)).toEqual(['fapi.binance.com']);
+    const empty = ctxFor(fakeFetch(() => []));
+    await expect(binancePerpsAdapter.history(empty, req)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(binancePerpsAdapter.history(empty, { ...req, from: 0, to: 3600 })).rejects.toThrow(/Binance Perps.*BTCUSDT/);
+    await expect(binancePerpsAdapter.history(empty, { ...req, timeframe: '2h' as never })).rejects.toThrow('Binance Perps does not support timeframe 2h');
+  });
+  it('lists only trading USDT perpetuals, TradFi included, apart from the spot list', async () => {
+    const s = (symbol: string, contractType: string, baseAsset: string, quoteAsset: string, status = 'TRADING') => ({ symbol, contractType, baseAsset, quoteAsset, status });
+    const perps = [
+      s('XAUUSDT', 'TRADIFI_PERPETUAL', 'XAU', 'USDT'),
+      s('BTCUSDT', 'PERPETUAL', 'BTC', 'USDT'),
+      s('BTCUSDT_270326', 'CURRENT_QUARTER', 'BTC', 'USDT'),
+      s('ETHUSDC', 'PERPETUAL', 'ETH', 'USDC'),
+      s('OMGUSDT', 'PERPETUAL', 'OMG', 'USDT', 'SETTLING'),
+    ];
+    const f = fakeFetch((u) => ({ symbols: u.hostname === 'fapi.binance.com' ? perps : [{ symbol: 'ETHBTC', baseAsset: 'ETH', quoteAsset: 'BTC', status: 'TRADING' }] }));
+    const ctx = ctxFor(f);
+    expect((await binanceAdapter.listSymbols!(ctx)).map((x) => x.symbol)).toEqual(['ETHBTC']);
+    expect(await binancePerpsAdapter.listSymbols!(ctx)).toEqual([
+      { symbol: 'BTCUSDT', label: 'BTC / USDT perp', exchange: 'Binance', type: 'perp' },
+      { symbol: 'XAUUSDT', label: 'XAU / USDT perp', exchange: 'Binance', type: 'perp' },
+    ]);
+    expect((await binancePerpsAdapter.search(ctx, 'xau')).map((x) => x.symbol)).toEqual(['XAUUSDT']);
+    expect(f.urls).toEqual(['https://api.binance.com/api/v3/exchangeInfo', 'https://fapi.binance.com/fapi/v1/exchangeInfo']);
+    expect((await binancePerpsAdapter.search(ctx, '')).map((x) => x.symbol)).toEqual(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT']);
   });
 });
 
@@ -165,6 +227,67 @@ describe('Bybit', () => {
   });
 });
 
+describe('Bybit Perps', () => {
+  // api.bybit.com category=linear BTCUSDT 1h, recorded 2026-12-27.
+  const rows = [
+    ['1798401600000', '50173.8', '50290', '49668.7', '49704.6', '4146.296', '207244948.6638'],
+    ['1798398000000', '50178.8', '50291.8', '50105', '50173.8', '1737.716', '87207084.3869'],
+  ];
+  const req = { symbol: 'btcusdt', timeframe: '1h' as const, bars: 2 };
+
+  it('asks for category=linear and parses the rows ascending', async () => {
+    const f = fakeFetch(() => ({ retCode: 0, result: { category: 'linear', list: rows } }));
+    const out = await bybitPerpsAdapter.history(ctxFor(f), req);
+    expect(f.urls[0]).toBe('https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=60&limit=2');
+    expect(out).toEqual([
+      { time: 1798398000, open: 50178.8, high: 50291.8, low: 50105, close: 50173.8, volume: 1737.716 },
+      { time: 1798401600, open: 50173.8, high: 50290, low: 49668.7, close: 49704.6, volume: 4146.296 },
+    ]);
+  });
+  it('serves a span: the first page ends at `to`, paging stops at `from`', async () => {
+    const f = fakeFetch((u) => {
+      const newest = Math.floor(Number(u.searchParams.get('end')) / 3_600_000);
+      return { retCode: 0, result: { list: [newest, newest - 1].map((h) => [String(h * 3_600_000), '1', '3', '0.5', '2', '9', '18']) } };
+    });
+    const out = await bybitPerpsAdapter.history(ctxFor(f), { ...req, from: 7 * 3600, to: 10 * 3600 });
+    expect(f.urls[0]).toContain('category=linear&symbol=BTCUSDT&interval=60&limit=1000&end=36000999');
+    expect(f.urls).toHaveLength(2);
+    expect(out.map((c) => c.time / 3600)).toEqual([7, 8, 9, 10]);
+  });
+  it('words its errors with its name', async () => {
+    const bad = ctxFor(fakeFetch(() => ({ retCode: 10001, retMsg: 'Not supported symbols' })));
+    const err = await bybitPerpsAdapter.history(bad, req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UpstreamError);
+    expect((err as Error).message).toBe('Bybit Perps: Not supported symbols');
+    const empty = ctxFor(fakeFetch(() => ({ retCode: 0, result: { list: [] } })));
+    await expect(bybitPerpsAdapter.history(empty, req)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(bybitPerpsAdapter.history(empty, { ...req, from: 0, to: 3600 })).rejects.toThrow(/Bybit Perps.*BTCUSDT/);
+    await expect(bybitPerpsAdapter.history(empty, { ...req, timeframe: '2h' as never })).rejects.toThrow('Bybit Perps does not support timeframe 2h');
+  });
+  const inst = (symbol: string, baseCoin: string, quoteCoin = 'USDT', contractType = 'LinearPerpetual') => ({ symbol, baseCoin, quoteCoin, contractType, status: 'Trading' });
+  it('follows nextPageCursor and keeps only the USDT perpetuals', async () => {
+    const f = fakeFetch((u) =>
+      u.searchParams.get('cursor') === null
+        ? { retCode: 0, result: { list: [inst('BTCUSDT', 'BTC'), inst('BTCUSDT-01JAN27', 'BTC', 'USDT', 'LinearFutures')], nextPageCursor: 'first%3D0GUSDT%26last%3DMARSCOINUSDT' } }
+        : { retCode: 0, result: { list: [inst('BTCPERP', 'BTC', 'USDC'), inst('WBTCUSDT', 'WBTC')], nextPageCursor: '' } },
+    );
+    const ctx = ctxFor(f);
+    expect(await bybitPerpsAdapter.search(ctx, 'btc')).toEqual([
+      { symbol: 'BTCUSDT', label: 'BTC / USDT perp', exchange: 'Bybit', type: 'perp' },
+      { symbol: 'WBTCUSDT', label: 'WBTC / USDT perp', exchange: 'Bybit', type: 'perp' },
+    ]);
+    expect(f.urls[0]).toBe('https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000');
+    expect(new URL(f.urls[1]).searchParams.get('cursor')).toBe('first%3D0GUSDT%26last%3DMARSCOINUSDT');
+    expect(f.urls).toHaveLength(2);
+    expect(ctx.symbols.get('bybit', async () => [])).resolves.toEqual([]); // the spot key is untouched
+  });
+  it('stops after 10 pages when the cursor never empties', async () => {
+    const f = fakeFetch(() => ({ retCode: 0, result: { list: [inst('BTCUSDT', 'BTC')], nextPageCursor: 'again' } }));
+    await bybitPerpsAdapter.search(ctxFor(f), 'btc');
+    expect(f.urls).toHaveLength(10);
+  });
+});
+
 describe('OKX', () => {
   const row = (ms: number, confirm = '1') => [String(ms), '1', '3', '0.5', '2', '9', '0', '0', confirm];
   it('paginates with after (exclusive) and returns ascending', async () => {
@@ -183,6 +306,59 @@ describe('OKX', () => {
   it('lists live instruments', async () => {
     const f = fakeFetch(() => ({ code: '0', data: [{ instId: 'BTC-USDT', baseCcy: 'BTC', quoteCcy: 'USDT', state: 'live' }, { instId: 'A-USDT', baseCcy: 'A', quoteCcy: 'USDT', state: 'suspend' }] }));
     expect((await okxAdapter.search(ctxFor(f), 'btc')).map((s) => s.symbol)).toEqual(['BTC-USDT']);
+  });
+});
+
+describe('OKX Perps', () => {
+  // www.okx.com history-candles BTC-USDT-SWAP 1H, recorded 2026-12-27: vol counts contracts, volCcy coins.
+  const rows = [
+    ['1798401600000', '50175.6', '50299.4', '49670.5', '49701.8', '463850.6', '4638.506', '231810684.35513', '0'],
+    ['1798398000000', '50177.3', '50296.9', '50110', '50175.6', '132260.47', '1322.6047', '66374744.44216', '1'],
+  ];
+  const req = { symbol: 'btc-usdt-swap', timeframe: '1h' as const, bars: 2 };
+
+  it('asks for the swap and takes the volume in coins', async () => {
+    const f = fakeFetch(() => ({ code: '0', msg: '', data: rows }));
+    const out = await okxPerpsAdapter.history(ctxFor(f), req);
+    expect(f.urls[0]).toBe('https://www.okx.com/api/v5/market/history-candles?instId=BTC-USDT-SWAP&bar=1H&limit=100');
+    expect(out).toEqual([
+      { time: 1798398000, open: 50177.3, high: 50296.9, low: 50110, close: 50175.6, volume: 1322.6047 },
+      { time: 1798401600, open: 50175.6, high: 50299.4, low: 49670.5, close: 49701.8, volume: 4638.506 },
+    ]);
+  });
+  it('serves a span: the first cursor is after `to`, paging stops at `from`', async () => {
+    const f = fakeFetch((u) => {
+      const newest = Math.ceil(Number(u.searchParams.get('after')) / 3_600_000) - 1;
+      return { code: '0', data: [newest, newest - 1].map((h) => [String(h * 3_600_000), '1', '3', '0.5', '2', '900', '9', '18', '1']) };
+    });
+    const out = await okxPerpsAdapter.history(ctxFor(f), { ...req, from: 7 * 3600, to: 10 * 3600 });
+    expect(f.urls[0]).toContain('&after=36001000');
+    expect(f.urls).toHaveLength(2);
+    expect(out.map((c) => c.time / 3600)).toEqual([7, 8, 9, 10]);
+  });
+  it('words its errors with its name', async () => {
+    const bad = ctxFor(fakeFetch(() => ({ code: '51001', msg: 'Instrument ID does not exist' })));
+    const err = await okxPerpsAdapter.history(bad, req).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UpstreamError);
+    expect((err as Error).message).toBe('OKX Perps: Instrument ID does not exist');
+    const empty = ctxFor(fakeFetch(() => ({ code: '0', data: [] })));
+    await expect(okxPerpsAdapter.history(empty, req)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(okxPerpsAdapter.history(empty, { ...req, from: 0, to: 3600 })).rejects.toThrow(/OKX Perps.*BTC-USDT-SWAP/);
+    await expect(okxPerpsAdapter.history(empty, { ...req, timeframe: '2h' as never })).rejects.toThrow('OKX Perps does not support timeframe 2h');
+  });
+  it('refuses a spot instrument without asking the exchange', async () => {
+    const f = fakeFetch(() => ({ code: '0', data: rows }));
+    await expect(okxPerpsAdapter.history(ctxFor(f), { ...req, symbol: 'BTC-USDT' })).rejects.toBeInstanceOf(NotFoundError);
+    expect(f.urls).toHaveLength(0);
+  });
+  it('lists live USDT linear swaps, labelled from ctValCcy', async () => {
+    const swap = (instId: string, ctValCcy: string, settleCcy: string, ctType: string, state = 'live') => ({ instId, baseCcy: '', quoteCcy: '', ctValCcy, settleCcy, ctType, state });
+    const f = fakeFetch(() => ({
+      code: '0',
+      data: [swap('BTC-USD-SWAP', 'USD', 'BTC', 'inverse'), swap('BTC-USDT-SWAP', 'BTC', 'USDT', 'linear'), swap('BTC-USDC-SWAP', 'BTC', 'USDC', 'linear'), swap('OLD-USDT-SWAP', 'OLD', 'USDT', 'linear', 'suspend')],
+    }));
+    expect(await okxPerpsAdapter.search(ctxFor(f), 'swap')).toEqual([{ symbol: 'BTC-USDT-SWAP', label: 'BTC / USDT perp', exchange: 'OKX', type: 'perp' }]);
+    expect(f.urls[0]).toBe('https://www.okx.com/api/v5/public/instruments?instType=SWAP');
   });
 });
 

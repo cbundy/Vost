@@ -55,8 +55,9 @@ Checked 2026-11-05 against each provider's public docs. This is how often the ex
 | Provider | Push rate of the stream Vost uses | Source |
 |---|---|---|
 | Binance | `<symbol>@kline_<interval>`: every 2000 ms (1000 ms for `1s`), per the docs | [Kline streams](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams) |
-| Bybit | `kline.<interval>.<symbol>`: push frequency 1-60 s, per the docs (the page does not give a spot-specific rate) | [Kline](https://bybit-exchange.github.io/docs/v5/websocket/public/kline) |
-| OKX | `candle<bar>`: not confirmed; the page could not be read in full on the check date | [Candlesticks channel](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel) |
+| Binance Perps | `<symbol>@kline_<interval>`: a frame about every 250-500 ms on BTCUSDT 1m, as observed on 2026-12-27 (the docs page could not be read) | [Kline streams](https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams) |
+| Bybit, Bybit Perps | `kline.<interval>.<symbol>`: push frequency 1-60 s, per the docs (the page does not give a rate per category) | [Kline](https://bybit-exchange.github.io/docs/v5/websocket/public/kline) |
+| OKX, OKX Perps | `candle<bar>`: not confirmed; the page could not be read in full on the check date | [Candlesticks channel](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel) |
 | Kraken | v2 `ohlc`: an update on each trade event, no fixed interval, per the docs | [ohlc](https://docs.kraken.com/api/docs/websocket-v2/ohlc) |
 | Coinbase | `matches`: a message per trade (the docs describe it as "a trade occurred between two orders" and say messages can be dropped); Vost builds the candle itself | [Channels](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels) |
 | Hyperliquid | `candle`: not documented | [Subscriptions](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions) |
@@ -68,12 +69,13 @@ Yahoo Finance and the Demo provider have no live stream.
 | Source | Assets | Key | Live / websocket | Max candles per request | Browser CORS (checked) | Supported today |
 |---|---|---|---|---|---|---|
 | Binance | Crypto spot | No | Yes (ws) | 1000 | Yes (`*`) | Yes |
+| Binance Perps | USDT perpetual futures | No | Yes (ws) | 1000 used (1500 allowed) | Not checked (Vost server calls it) | Yes |
 | Yahoo Finance | Stocks, ETFs, indices, FX, crypto | No | No (delayed) | Range based | No | Yes |
 | Stooq | Stocks, indices, FX, crypto | No | No | Whole history (CSV) | Bot check blocks | No (dropped 2026-10-29) |
 | Coinbase Exchange | Crypto spot | No | Yes (ws trades, candles built by Vost) | 300 | Yes (`*`) | Yes |
 | Kraken | Crypto spot | No | Yes (ws) | 720 | No | Yes |
-| Bybit | Crypto spot, derivatives | No | Yes (ws) | 1000 | Echoes origin | Yes (spot) |
-| OKX | Crypto spot, derivatives | No | Yes (ws) | 100 (history) | Echoes origin | Yes (spot) |
+| Bybit | Crypto spot, derivatives | No | Yes (ws) | 1000 | Echoes origin | Yes (spot and USDT perps) |
+| OKX | Crypto spot, derivatives | No | Yes (ws) | 100 (history) | Echoes origin | Yes (spot and USDT perps) |
 | Hyperliquid | Crypto perps and spot | No | Yes (ws) | 5000 (latest 5000 kept) | Not checked (Vost server calls it) | Yes (perps and spot) |
 | Alpha Vantage | Stocks, FX, crypto | Free key | No | Full / compact series | Not checked (needs key) | No |
 | Twelve Data | Stocks, FX, crypto, ETFs | Free key | Websocket (paid tiers, verify) | 5000 | Not checked (needs key) | No |
@@ -97,6 +99,22 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - Key: none for market data.
 - ToS: market data is for personal use; redistribution needs Binance's permission. [Terms](https://www.binance.com/en/terms).
 - Checked 2026-10-23: `api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=1000` returned 200 with 1000 candles; `data-api.binance.vision` same path returned 200 with 1000 candles; `data-api.binance.vision/api/v3/exchangeInfo?symbol=BTCUSDT` returned 200.
+
+## Binance Perps (supported)
+
+"Binance Perps" (`binance-perps`) shares its adapter file with Binance spot.
+
+- Assets: USDT-margined perpetual futures (`BTCUSDT`), including the TradFi perpetuals on gold, stocks and the like (`XAUUSDT`, `TSLAUSDT`).
+- Symbol listing: `GET /fapi/v1/exchangeInfo`, keeping `status` TRADING, `quoteAsset` USDT and `contractType` `PERPETUAL` or `TRADIFI_PERPETUAL`. Dated quarterly futures and USDC or coin quoted contracts are left out.
+- Candles: `GET /fapi/v1/klines?symbol=&interval=&limit=&endTime=`, the same row format as spot.
+- Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M.
+- History: Vost asks for 1000 per request (weight 5; 1500 is allowed but weighs 10) and paginates backwards with `endTime`, back to the contract's listing (BTCUSDT daily bars start on 2019-09-08). Spans work as on spot.
+- Rate limits: 2400 request weight per minute per IP (reported by `exchangeInfo`). [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Kline-Candlestick-Data).
+- Server hosts: `fapi.binance.com` only; there is no market-data mirror for futures. Binance region blocks it in some countries.
+- Live: websocket `wss://fstream.binance.com/market/ws/<symbol>@kline_<interval>`. The `/market` part is required: the bare `/ws/` path connects and sends nothing. [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams).
+- Key: none for market data.
+- ToS: as Binance spot. [Terms](https://www.binance.com/en/terms).
+- Checked 2026-12-27: `klines?symbol=BTCUSDT&interval=1h&limit=1000` returned 200 with 1000 candles; `exchangeInfo` returned 983 symbols (517 `PERPETUAL` and 259 `TRADIFI_PERPETUAL` are USDT and TRADING); the websocket above streamed kline frames.
 
 ## Yahoo Finance (supported)
 
@@ -158,9 +176,9 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Docs: [REST API](https://docs.kraken.com/api/).
 - Checked 2026-10-23: `api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=60` returned 200 with 721 candles (720 plus the open one); `/0/public/AssetPairs` returned 200 with 1463 pairs.
 
-## Bybit (supported, spot)
+## Bybit (supported, spot and USDT perps)
 
-- Assets: crypto spot, linear and inverse derivatives (`category` selects).
+- Assets: crypto spot, linear and inverse derivatives (`category` selects). This section is the spot provider; see Bybit Perps below for `category=linear`.
 - Symbol listing: `GET https://api.bybit.com/v5/market/instruments-info?category=spot`.
 - Candles: `GET /v5/market/kline?category=&symbol=&interval=&limit=&start=&end=`.
 - Timeframes: 1, 3, 5, 15, 30, 60, 120, 240, 360, 720 minutes, D, W, M.
@@ -173,20 +191,54 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Docs: [V5 API](https://bybit-exchange.github.io/docs/v5/intro).
 - Checked 2026-10-23: `api.bybit.com/v5/market/kline?category=spot&symbol=BTCUSDT&interval=60&limit=1000` returned 200, retCode 0, 1000 candles (newest first, strings); `instruments-info?category=spot` returned 200 with 527 instruments.
 
-## OKX (supported, spot)
+## Bybit Perps (supported)
 
-- Assets: crypto spot, swaps, futures, options (`BTC-USDT`).
+"Bybit Perps" (`bybit-perps`) shares its adapter file with Bybit spot.
+
+- Assets: USDT perpetual futures (`BTCUSDT`).
+- Symbol listing: `GET https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000`, following `nextPageCursor` until it is empty (at most 10 pages), keeping `status` Trading, `contractType` `LinearPerpetual` and `quoteCoin` USDT. Dated `LinearFutures` and USDC perpetuals are left out.
+- Candles: `GET /v5/market/kline?category=linear&symbol=&interval=&limit=&end=`, the same row format as spot.
+- Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M.
+- History: 1000 per request, paginate with `end`, back to the contract's listing (BTCUSDT daily bars start on 2020-03-25). Spans work as on spot.
+- Rate limits: shared with spot, 600 requests per 5 seconds per IP. [Docs](https://bybit-exchange.github.io/docs/v5/rate-limit).
+- Server hosts: `api.bybit.com`, region blocked as for spot.
+- Live: websocket `wss://stream.bybit.com/v5/public/linear`, subscribe `{"op":"subscribe","args":["kline.60.BTCUSDT"]}`, ping `{"op":"ping"}` every 20 s. [Docs](https://bybit-exchange.github.io/docs/v5/websocket/public/kline).
+- Key: none for market data.
+- ToS: as Bybit spot. [Terms](https://www.bybit.com/en/help-center/article/Terms-of-Service).
+- Docs: [V5 instruments](https://bybit-exchange.github.io/docs/v5/market/instrument).
+- Checked 2026-12-27: `kline?category=linear&symbol=BTCUSDT&interval=60` returned retCode 0; `instruments-info?category=linear&limit=1000` returned 943 instruments in one page (840 USDT `LinearPerpetual`); the websocket streamed frames.
+
+## OKX (supported, spot and USDT perps)
+
+- Assets: crypto spot, swaps, futures, options (`BTC-USDT`). This section is the spot provider; see OKX Perps below for swaps.
 - Symbol listing: `GET https://www.okx.com/api/v5/public/instruments?instType=SPOT`.
 - Candles: `GET /api/v5/market/candles` (recent, up to 300) and `/api/v5/market/history-candles` (older, up to 100 per request), with `instId`, `bar`, `after`/`before` cursors.
 - Timeframes: 1m, 3m, 5m, 15m, 30m, 1H, 2H, 4H, 6H, 12H, 1D, 1W, 1M and others.
 - History: 100 per request on `history-candles`, paginate by cursor; deep history is available. A span starts at `after = (to+1)*1000` and pages back until `from`.
 - Rate limits: 20 requests per 2 seconds per IP for candle endpoints. [Docs](https://www.okx.com/docs-v5/en/#overview-rate-limits).
 - Server hosts: `www.okx.com` (origin is echoed, but the Vost server makes the call).
-- Live: websocket `wss://ws.okx.com:8443/ws/v5/business` for candles. [Docs](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel).
+- Live: websocket `wss://ws.okx.com/ws/v5/business` (port 443) for candles; OKX announces on connect that port 8443 is being retired. [Docs](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel).
 - Key: none for public data.
 - ToS: [OKX terms](https://www.okx.com/help/terms-of-service); personal use.
 - Docs: [API v5](https://www.okx.com/docs-v5/en/).
 - Checked 2026-10-23: `www.okx.com/api/v5/market/history-candles?instId=BTC-USDT&bar=1H&limit=100` returned 200, code 0, 100 candles; `/api/v5/public/instruments?instType=SPOT` returned 200 with 1212 instruments.
+
+## OKX Perps (supported)
+
+"OKX Perps" (`okx-perps`) shares its adapter file with OKX spot.
+
+- Assets: USDT-margined linear perpetual swaps (`BTC-USDT-SWAP`). Vost refuses an instrument id without `-SWAP`, since the same endpoints also serve spot.
+- Symbol listing: `GET https://www.okx.com/api/v5/public/instruments?instType=SWAP`, keeping `state` live, `ctType` linear and `settleCcy` USDT. `baseCcy` and `quoteCcy` are empty for swaps, so the label comes from `ctValCcy`.
+- Candles: `GET /api/v5/market/history-candles?instId=&bar=&limit=&after=`. The row format is spot's, but `vol` counts contracts (one BTC-USDT-SWAP contract is 0.01 BTC), so Vost takes the volume in coins from `volCcy`, for history and live.
+- Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M. Native daily bars use UTC+8 days, as on spot.
+- History: 100 per request, paginate with `after`, back to the swap's listing (BTC-USDT-SWAP daily bars start on 2019-11-27). Spans work as on spot.
+- Rate limits: 20 requests per 2 seconds per IP for candle endpoints. [Docs](https://www.okx.com/docs-v5/en/#overview-rate-limits).
+- Server hosts: `www.okx.com`.
+- Live: websocket `wss://ws.okx.com/ws/v5/business`, subscribe `{"op":"subscribe","args":[{"channel":"candle1H","instId":"BTC-USDT-SWAP"}]}`, send `ping` every 20 s. [Docs](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel).
+- Key: none for public data.
+- ToS: as OKX spot. [Terms](https://www.okx.com/help/terms-of-service).
+- Docs: [API v5](https://www.okx.com/docs-v5/en/).
+- Checked 2026-12-27: `history-candles?instId=BTC-USDT-SWAP&bar=1H` returned code 0; `instruments?instType=SWAP` returned 573 instruments (558 live linear USDT); the websocket streamed `BTC-USDT-SWAP` frames.
 
 ## Hyperliquid (supported, perps and spot)
 

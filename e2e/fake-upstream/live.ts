@@ -15,9 +15,9 @@ export interface Subscription {
 
 const forming = (symbol: string, step: number, nowSec: number) => barAt(symbol, Math.floor(nowSec / step) * step, step, nowSec);
 
-/** Binance: the stream is chosen by the URL path `/ws/<symbol>@kline_<interval>`. */
+/** Binance: the stream is chosen by the URL path `/ws/<symbol>@kline_<interval>` (futures: `/market/ws/...`). */
 export function binanceSubscription(path: string): Subscription | null {
-  const m = /^\/ws\/([^@/]+)@kline_([^/?]+)/.exec(path);
+  const m = /^(?:\/market)?\/ws\/([^@/]+)@kline_([^/?]+)/.exec(path);
   const step = m ? TIMEFRAME_SECONDS[m[2]] : undefined;
   if (!m || !step) return null;
   const symbol = m[1].toUpperCase();
@@ -81,7 +81,7 @@ export function okxSubscription(msg: unknown): Subscription | null {
     symbol,
     step,
     frame(nowSec) {
-      return JSON.stringify({ arg, data: [okxRow(forming(symbol, step, nowSec), '0')] });
+      return JSON.stringify({ arg, data: [okxRow(forming(symbol, step, nowSec), '0', symbol.endsWith('-SWAP'))] });
     },
   };
 }
