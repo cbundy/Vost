@@ -10,11 +10,41 @@ Pick a provider in the top bar. All remote data is fetched by the Vost server, s
 | Binance Perps, Bybit Perps, OKX Perps | USDT perpetual futures | Yes |
 | Hyperliquid Perps and Hyperliquid Spot | Crypto perpetuals and spot (latest 5000 bars per timeframe) | Yes |
 | Yahoo Finance | Stocks, ETFs, indices, FX (delay depends on the exchange; see [the badge](#currency-and-market-badge)) | No |
+| China and Hong Kong | Shanghai, Shenzhen and Hong Kong stocks and indices (see [below](#china-and-hong-kong)) | No |
 | Demo (offline) | Synthetic, deterministic | No |
 
 Limits per provider (such as Kraken's latest 720 candles, or Yahoo's intraday history) are in the [data sources](../DATA-SOURCES.md) survey and the README's table. The Demo provider needs no network. On OKX Perps a symbol is written `BTC-USDT-SWAP` and volume is in coins, as on the other sources.
 
 ![A perpetual futures chart on Binance Perps](../evidence/network-audit/network-audit-provider-binance-perps-desktop.png)
+
+### China and Hong Kong
+
+Stocks and indices from 1 minute to monthly, free and delayed. Search by code (`600519`, `00700`) or by Chinese name (`腾讯`). A symbol is written with its exchange:
+
+| Symbol | Means |
+|---|---|
+| `SSE:600519` | Shanghai, six digits |
+| `SZSE:399006` | Shenzhen, six digits |
+| `HKEX:00700` | Hong Kong, five digits |
+| `HKEX:HSI`, `HKEX:HSCEI`, `HKEX:HSTECH` | The Hang Seng indices |
+
+A bare code works too: `6xxxxx` is Shanghai, `0xxxxx` and `3xxxxx` are Shenzhen and five digits are Hong Kong. So `000001` is Ping An Bank; write the Shanghai Composite as `SSE:000001`.
+
+**Price adjustment** (how dividends and splits are folded into past prices) is part of the symbol, so alerts, Pine scripts and server backtests see the same prices as the chart. Add it to the end of the symbol and press Enter:
+
+| Symbol | Legend says | Prices |
+|---|---|---|
+| `SSE:600519` | fwd adj | Forward adjusted: the latest price is the market price, the past is shifted. Far back it can fall below zero. |
+| `SSE:600519:back` | back adj | Backward adjusted: the first price is kept and later ones are shifted up. |
+| `SSE:600519:none` | unadj | As traded. |
+
+Data comes from Eastmoney, and from Tencent by itself while Eastmoney is not answering. Tencent has no intraday bars for Hong Kong and none back adjusted, so those charts (1 minute to 1 hour) show an error until Eastmoney is back. While Tencent stands in, forward adjusted intraday bars are as traded, which differs only before the last dividend or split. Shanghai and Shenzhen volume is in lots of 100 shares. Built timeframes such as 2h and 4h count from the 9:30 open and do not know about the lunch break.
+
+![A Shanghai daily chart](../evidence/cn-hk/cn-hk-shanghai-desktop.png)
+
+![Searching by code shows the Chinese name](../evidence/cn-hk/cn-hk-search-desktop.png)
+
+![A back adjusted chart on a phone](../evidence/cn-hk/cn-hk-back-adjusted-narrow.png)
 
 ### Currency and market badge
 
@@ -55,9 +85,9 @@ Each kind of data has its own rhythm. "Fetched" means the Vost server asks the p
 |---|---|---|
 | Live candles (Binance, Coinbase, Kraken, Bybit, OKX, Hyperliquid) | One websocket per feed, shared by every tab. How often it updates is set by the exchange (see [update rates](../DATA-SOURCES.md#update-rates)). | Every update is forwarded as soon as it arrives, with no extra delay or batching. One event stream per tab carries all its charts, with a keepalive every 15 s, and it reconnects by itself. |
 | History | Only when a chart opens, changes or scrolls back (pages of 1000 bars). A recorded market loads from the server's store and fetches only what is missing. | On request, as the chart loads. |
-| Yahoo Finance and Demo | No live stream. Some Yahoo markets are delayed; the chart's [badge](#currency-and-market-badge) says by how much. | The chart shows what was loaded and refreshes only when you reload or change it. |
+| Yahoo Finance, China and Hong Kong, and Demo | No live stream. Some Yahoo markets are delayed; the chart's [badge](#currency-and-market-badge) says by how much. | The chart shows what was loaded and refreshes only when you reload or change it. |
 | Watchlist quotes | About once a minute: a row is checked every 15 s and its quote refetched once it is 60 s old, and only while the tab is visible. | On each refetch. |
-| Alerts | Exchanges are watched on the live stream. Yahoo is polled every `VOST_ALERT_POLL` seconds (60 by default); see [Alerts](alerts.md). | Fired alerts arrive as they trigger. |
+| Alerts | Exchanges are watched on the live stream. Yahoo and China and Hong Kong are polled every `VOST_ALERT_POLL` seconds (60 by default); see [Alerts](alerts.md). | Fired alerts arrive as they trigger. |
 | Connection health checks | About once a minute (`VOST_STATUS_INTERVAL`); see [Connection light](charts.md#connection-light). | On each check. |
 | Recorder hole filling | Every 15 minutes and after a feed drop, paced per provider. | Not applicable (stays on the server). |
 | Symbol lists | Cached for 24 hours. | On request. |

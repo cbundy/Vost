@@ -54,7 +54,7 @@ describe('GET /api/providers', () => {
     expect(r.status).toBe(200);
     expect(r.body).toEqual(PROVIDER_CATALOG);
     expect(r.headers.get('cache-control')).toBe('no-store');
-    expect(r.body.map((p: { id: string }) => p.id)).toEqual(['binance', 'coinbase', 'kraken', 'bybit', 'okx', 'binance-perps', 'bybit-perps', 'okx-perps', 'hyperliquid-perps', 'hyperliquid-spot', 'yahoo']);
+    expect(r.body.map((p: { id: string }) => p.id)).toEqual(['binance', 'coinbase', 'kraken', 'bybit', 'okx', 'binance-perps', 'bybit-perps', 'okx-perps', 'hyperliquid-perps', 'hyperliquid-spot', 'yahoo', 'cn-hk']);
     expect(JSON.stringify(r.body)).not.toMatch(/https?:\/\//);
   });
 });
@@ -111,7 +111,7 @@ describe('GET /api/history', () => {
   it('every provider refuses exactly the timeframes it neither has nor can build (400), before any upstream call', async () => {
     for (const info of PROVIDER_CATALOG) {
       for (const tf of TIMEFRAMES.filter((t) => !info.timeframes.includes(t) && !info.builtTimeframes.includes(t))) {
-        const r = await get(`/api/history?provider=${info.id}&symbol=A&timeframe=${tf}&bars=5`);
+        const r = await get(`/api/history?provider=${info.id}&symbol=${encodeURIComponent(info.defaultSymbol)}&timeframe=${tf}&bars=5`);
         expect(r.status, `${info.id} ${tf}`).toBe(400);
       }
     }
@@ -122,7 +122,7 @@ describe('GET /api/history', () => {
     upstream = () => new Response('x', { status: 404 }); // any non-400 answer proves the adapter took the timeframe
     for (const info of PROVIDER_CATALOG) {
       for (const tf of [...info.timeframes, ...info.builtTimeframes]) {
-        const r = await get(`/api/history?provider=${info.id}&symbol=A&timeframe=${tf}&bars=5`);
+        const r = await get(`/api/history?provider=${info.id}&symbol=${encodeURIComponent(info.defaultSymbol)}&timeframe=${tf}&bars=5`);
         expect(r.status, `${info.id} ${tf}`).not.toBe(400);
       }
     }
@@ -552,6 +552,36 @@ describe('history source', () => {
     expect(r.status).toBe(400);
     expect(r.body.error).toMatch(/native or built/);
     expect(current.urls).toEqual([]);
+  });
+});
+
+describe('China and Hong Kong', () => {
+  it('builds 2h from hourly bars, counted from the 9:30 open', async () => {
+    // Shanghai, 2024-12-23: the four hourly bars, stamped with their ends.
+    const ends = ['10:30', '11:30', '14:00', '15:00'];
+    // Both sources answer: an earlier test may have left the adapter resting Eastmoney.
+    upstream = (u) =>
+      u.hostname.endsWith('eastmoney.com')
+        ? { rc: 0, data: { klines: ends.map((t) => `2024-12-23 ${t},1,2,3,0.5,10,0`) } }
+        : { code: 0, data: { sh600519: { m60: ends.map((t) => [`20241223${t.replace(':', '')}`, '1', '2', '3', '0.5', '10']) } } };
+    const r = await get('/api/history?provider=cn-hk&symbol=SSE:600519&timeframe=2h&bars=10');
+    expect(r.status).toBe(200);
+    const local = (t: number) => new Date((t + 8 * 3600) * 1000).toISOString().slice(11, 16);
+    // The documented limit: buckets ignore the lunch break, so 13:00 falls into 11:30-13:30.
+    expect(r.body.map((c: { time: number; volume: number }) => [local(c.time), c.volume])).toEqual([['09:30', 20], ['11:30', 10], ['13:30', 10]]);
+  });
+
+  it('answers market facts without an upstream call or a health report', async () => {
+    const r = await get('/api/market-info?provider=cn-hk&symbol=HKEX:00700');
+    expect(r.body).toMatchObject({ exchange: 'Hong Kong Exchange', marketId: 'HKEX', currency: 'HKD', live: false, delayMinutes: 15 });
+    expect(current.urls).toEqual([]);
+    expect(outcomes).toEqual([]);
+  });
+
+  it('answers 400 for a symbol outside the grammar', async () => {
+    const r = await get('/api/history?provider=cn-hk&symbol=AAPL&timeframe=1d&bars=10');
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(/SSE:600519/);
   });
 });
 

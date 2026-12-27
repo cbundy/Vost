@@ -882,6 +882,11 @@ button.icon {
     direction: rtl;
   }
 
+  /* A title that also names the price adjustment keeps the symbol: the currency and badge move to the next row. */
+  .chart-legend .legend-line:has(.legend-ccy, .legend-badge) .legend-title.adjusted {
+    flex: 0 1 auto;
+  }
+
   .chart-legend .legend-line:has(.legend-ccy, .legend-badge) .legend-ohlc {
     flex-basis: 100%;
   }

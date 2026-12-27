@@ -32,6 +32,7 @@ describe('marketIdentity', () => {
   it('names crypto, stock and dataset markets', () => {
     expect(marketIdentity({ providerId: 'binance', symbol: 'BTCUSDT' })).toMatchObject({ prefix: 'BINANCE', tickerid: 'BINANCE:BTCUSDT', type: 'crypto' });
     expect(marketIdentity({ providerId: 'yahoo', symbol: 'AAPL' }).type).toBe('stock');
+    expect(marketIdentity({ providerId: 'cn-hk', symbol: 'SSE:600519' })).toMatchObject({ tickerid: 'CN-HK:SSE:600519', type: 'stock' });
     expect(marketIdentity({ providerId: 'csv', symbol: 'x', dataset: true }).type).toBe('');
     expect(marketIdentity(undefined).ticker).toBe('VOST');
   });

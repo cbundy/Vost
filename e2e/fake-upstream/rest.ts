@@ -2,6 +2,7 @@
  * REST payloads in each provider's real format. A handler gets the request
  * URL (the original path and query, host already stripped) and returns the body.
  */
+import { eastmoneyHistory, eastmoneySearch, tencentHistory, tencentSearch } from './cnhk.ts';
 import { bars, TIMEFRAME_SECONDS, type Bar } from './data.ts';
 import { indicatorFacade, indicatorSearch, scriptPage } from './pine-indicators.ts';
 import { tradingViewFacade, tradingViewSearch } from './pine-libraries.ts';
@@ -251,6 +252,11 @@ export const REST_HOSTS: Record<string, Handler> = {
   'api.bybit.com': bybit,
   'www.okx.com': okx,
   'query1.finance.yahoo.com': yahoo,
+  'push2his.eastmoney.com': eastmoneyHistory,
+  'searchapi.eastmoney.com': eastmoneySearch,
+  'web.ifzq.gtimg.cn': tencentHistory,
+  'ifzq.gtimg.cn': tencentHistory,
+  'smartbox.gtimg.cn': tencentSearch,
   'api.coingecko.com': coingecko,
   'pro-api.coinmarketcap.com': coinmarketcap,
   // Search answers libraries for type=3 and indicators otherwise; /script/<id>/ is the script page.

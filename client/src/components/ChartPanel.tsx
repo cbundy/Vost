@@ -23,7 +23,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { candlesToCsv, downloadDataUrl, downloadFile, sanitizeFileName } from '../lib/export';
 import { fmtTime } from '../lib/format';
-import { legendHtml, writeLegend, type LegendBar } from '../lib/legend';
+import { legendAdjustment, legendHtml, writeLegend, type LegendBar } from '../lib/legend';
 import { marketBadge } from '../lib/marketBadge';
 import { useMarketInfo } from './useMarketInfo';
 import { ChartContextMenu } from './ChartContextMenu';
@@ -110,6 +110,8 @@ export function ChartPanel({
   const candles = useChart((s) => s.candles);
   const dataKey = useChart((s) => s.dataKey);
   const dataLabel = useChart((s) => s.dataLabel);
+  const activeDatasetId = useChart((s) => s.activeDatasetId);
+  const chartSymbol = useChart((s) => s.symbol);
   const indicators = useChart((s) => s.indicators);
   const btResult = useChart((s) => s.btResult);
   const showTrades = useChart((s) => s.showTrades);
@@ -705,7 +707,8 @@ export function ChartPanel({
     legendBarRef.current = c;
     cancelAnimationFrame(legendRaf.current);
     legendRaf.current = requestAnimationFrame(() => {
-      writeLegend(el, legendHtml(c, dataLabel, useStore.getState().timeZone, marketRef.current));
+      const adjustment = legendAdjustment({ providerId, symbol: chartSymbol, dataLabel, activeDatasetId });
+      writeLegend(el, legendHtml(c, dataLabel, useStore.getState().timeZone, marketRef.current, adjustment));
     });
   }
 

@@ -82,7 +82,7 @@ export function marketIdentity(market: PineMarket | undefined): { ticker: string
 
 function identityOf(providerId: string, symbol: string, dataset: boolean) {
   const prefix = providerId.toUpperCase();
-  const type = dataset || providerId === 'demo' ? '' : providerId === 'yahoo' ? 'stock' : 'crypto';
+  const type = dataset || providerId === 'demo' ? '' : providerId === 'yahoo' || providerId === 'cn-hk' ? 'stock' : 'crypto';
   return { ticker: symbol, prefix, tickerid: `${prefix}:${symbol}`, type };
 }
 

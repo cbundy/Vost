@@ -146,3 +146,18 @@ describe('upstreamFetch', () => {
     expect(err.message).toMatch(/timed out after 25s/);
   });
 });
+
+describe('upstreamJson time limit', () => {
+  it('fails after `timeoutMs` in place of the usual 25 s', async () => {
+    vi.useFakeTimers();
+    const fetch = ((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => (init.signal as AbortSignal).addEventListener('abort', () => reject((init.signal as AbortSignal).reason)))) as unknown as FetchFn;
+    let err: unknown;
+    void upstreamJson('Eastmoney', 'https://push2his.eastmoney.com/x', { fetch }, { timeoutMs: 6000 }).catch((e: unknown) => (err = e));
+    await vi.advanceTimersByTimeAsync(5999);
+    expect(err).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(err).toBeInstanceOf(UpstreamError);
+    expect((err as Error).message).toMatch(/timed out after 6s/);
+  });
+});

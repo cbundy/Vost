@@ -124,6 +124,7 @@ export async function providerHistory(deps: ApiDeps, providerId: string, req: Hi
 /** The market of a symbol: from the catalog for a streaming provider, else cached or asked of the provider. */
 async function marketInfo(deps: ApiDeps, info: ProviderInfo, adapter: ProviderAdapter, ctx: AdapterContext, symbol: string): Promise<MarketInfo> {
   if (info.supportsLive) return streamingMarketInfo(info, symbol);
+  if (adapter.localMarketInfo) return adapter.localMarketInfo(symbol);
   const cached = deps.markets.get(info.id, symbol);
   if (cached) return cached;
   const ask = adapter.marketInfo;

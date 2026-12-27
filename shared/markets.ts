@@ -1,6 +1,6 @@
 /**
  * The hand-kept table of markets: regular hours, currency and data delay, and
- * how a Yahoo symbol or exchange code maps to each. The delay is the one of the
+ * how a Yahoo symbol or exchange code (or a `cn-hk` symbol) maps to each. The delay is the one of the
  * feed Vost reads (Yahoo for stocks, futures, indices and FX), which Yahoo does
  * not report in its answers. Check the sources again when changing a figure.
  *
@@ -8,6 +8,7 @@
  * - "Yahoo delay page": https://help.yahoo.com/kb/SLN2310.html
  * - CME Group's delayed market data is 10 minutes: https://www.cmegroup.com/market-data.html
  */
+import { parseCnHkSymbol } from './cnhk.ts';
 import { catalogEntry } from './providerCatalog.ts';
 import type { MarketInfo, ProviderInfo } from './market.ts';
 import { localDay, zonedTime } from './timeframes.ts';
@@ -35,6 +36,7 @@ export interface Market {
 
 const MON_FRI = [1, 2, 3, 4, 5];
 const yahooPage = (row: string): string => `Yahoo Finance's exchange delay page (${row}), checked 2026-12-27`;
+const MAINLAND_SOURCE = 'Eastmoney and Tencent publish no delay; assumed, checked 2026-12-27';
 
 export const MARKETS: readonly Market[] = [
   // Delay 0: Yahoo delay page, "Nasdaq Stock Exchange: real-time".
@@ -67,6 +69,11 @@ export const MARKETS: readonly Market[] = [
   { id: 'TSE', name: 'Tokyo Stock Exchange', timeZone: 'Asia/Tokyo', open: '09:00', close: '15:30', weekdays: MON_FRI, currency: 'JPY', delayMinutes: 20, source: yahooPage('Tokyo Stock Exchange'), yahooPatterns: ['.T'], yahooCodes: ['JPX'] },
   // Delay 15: Yahoo delay page, "Hong Kong Stock Exchange (HKEX)".
   { id: 'HKEX', name: 'Hong Kong Exchange', timeZone: 'Asia/Hong_Kong', open: '09:30', close: '16:00', weekdays: MON_FRI, currency: 'HKD', delayMinutes: 15, source: yahooPage('Hong Kong Stock Exchange'), yahooPatterns: ['.HK'], yahooCodes: ['HKG'] },
+  // Mainland China, read through Eastmoney and Tencent (the `cn-hk` source). Both sessions have a lunch break
+  // (SSE and SZSE 11:30-13:00, HKEX 12:00-13:00) that this table leaves out, so a market reads as open over it.
+  // Delay 15: neither feed publishes a delay, so Vost claims no better than the usual delay of free exchange data.
+  { id: 'SSE', name: 'Shanghai Stock Exchange', timeZone: 'Asia/Shanghai', open: '09:30', close: '15:00', weekdays: MON_FRI, currency: 'CNY', delayMinutes: 15, source: MAINLAND_SOURCE, yahooPatterns: [], yahooCodes: [] },
+  { id: 'SZSE', name: 'Shenzhen Stock Exchange', timeZone: 'Asia/Shanghai', open: '09:30', close: '15:00', weekdays: MON_FRI, currency: 'CNY', delayMinutes: 15, source: MAINLAND_SOURCE, yahooPatterns: [], yahooCodes: [] },
   // Delay 15: Yahoo delay page, "Cboe Indices". `^` symbols of other index providers carry other codes and stay unknown, except the S&P 500's SNP.
   { id: 'CBOE', name: 'Cboe Indices', timeZone: 'America/Chicago', open: '08:30', close: '15:15', weekdays: MON_FRI, currency: 'USD', delayMinutes: 15, source: yahooPage('Cboe Indices'), yahooPatterns: ['^'], yahooCodes: ['CXI', 'CBO', 'WCB', 'SNP'] },
   // Delay 0: Yahoo delay page, "Cryptocurrencies: real-time"; exchange streams are not delayed.
@@ -82,11 +89,12 @@ const YAHOO_CRYPTO = /^[A-Z0-9]+-(USD|USDT|USDC|EUR|GBP|JPY|CAD|AUD|CHF|INR|KRW|
  * The market of a symbol, or null when the table does not know it. A Yahoo
  * suffix decides first; `=F` and `^` symbols must also carry one of the
  * market's codes when a code is given; a plain symbol needs a known code.
- * Only Yahoo symbols are looked up: a provider that streams is crypto and is
+ * Otherwise only Yahoo and `cn-hk` symbols are looked up: a provider that streams is crypto and is
  * described by `streamingMarketInfo`.
  */
 export function marketFor(providerId: string, symbol: string, exchangeName?: string): Market | null {
   if (catalogEntry(providerId)?.supportsLive) return byId('CRYPTO');
+  if (providerId === 'cn-hk') return cnHkMarket(symbol);
   if (providerId !== 'yahoo') return null;
   const s = symbol.trim().toUpperCase();
   const code = exchangeName?.toUpperCase();
@@ -98,6 +106,15 @@ export function marketFor(providerId: string, symbol: string, exchangeName?: str
   if (suffix) return MARKETS.find((m) => m.yahooPatterns.includes(suffix)) ?? null;
   if (YAHOO_CRYPTO.test(s)) return byId('CRYPTO');
   return code === undefined ? null : (MARKETS.find((m) => m.yahooCodes.includes(code)) ?? null);
+}
+
+/** The market of a `cn-hk` symbol: its exchange's row, or null for text that is not a symbol. */
+function cnHkMarket(symbol: string): Market | null {
+  try {
+    return byId(parseCnHkSymbol(symbol).exchange);
+  } catch {
+    return null;
+  }
 }
 
 const QUOTES = ['FDUSD', 'PYUSD', 'USDT', 'USDC', 'TUSD', 'BUSD', 'USDE', 'DAI', 'BTC', 'ETH', 'BNB', 'SOL', 'EUR', 'GBP', 'TRY', 'BRL', 'JPY', 'AUD', 'CAD', 'CHF', 'PLN', 'USD'];

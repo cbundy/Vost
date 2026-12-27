@@ -45,6 +45,20 @@ describe('marketFor', () => {
     expect(marketFor('nope', 'BTCUSDT')).toBeNull();
   });
 
+  it.each([
+    ['SSE:600519', 'SSE', 'CNY'],
+    ['000001', 'SZSE', 'CNY'],
+    ['HKEX:00700:back', 'HKEX', 'HKD'],
+    ['HKEX:HSI', 'HKEX', 'HKD'],
+  ])('knows the cn-hk symbol %s', (symbol, id, currency) => {
+    const m = marketFor('cn-hk', symbol)!;
+    expect([m.id, m.currency]).toEqual([id, currency]);
+  });
+
+  it('knows nothing of text that is not a cn-hk symbol', () => {
+    expect(marketFor('cn-hk', 'AAPL')).toBeNull();
+  });
+
   it('is crypto for every streaming provider', () => {
     for (const p of PROVIDER_CATALOG.filter((x) => x.supportsLive)) expect(marketFor(p.id, p.defaultSymbol)?.id, p.id).toBe('CRYPTO');
   });

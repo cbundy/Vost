@@ -49,10 +49,12 @@ export interface RequestInitLite {
   body?: unknown;
   /** Extra request headers, merged after the defaults (a caller's header wins). */
   headers?: Record<string, string>;
+  /** Time limit for the whole call in place of `TIMEOUT_MS`, for a source with a fallback waiting. */
+  timeoutMs?: number;
 }
 
 /**
- * GET (or POST, see `init`) `url` (retrying, with a 25 s timeout that also covers reading the body
+ * GET (or POST, see `init`) `url` (retrying, with a 25 s timeout unless `init.timeoutMs` says otherwise that also covers reading the body
  * through `read`) and return what `read` makes of the 2xx response. A non-2xx
  * status raises an `UpstreamError` carrying the provider, host, status and the
  * start of the body. A browser abort is rethrown as is (never wrapped).
@@ -60,8 +62,9 @@ export interface RequestInitLite {
 async function request<T>(provider: string, url: string, ctx: UpstreamContext, read: (res: Response) => Promise<T>, init: RequestInitLite = {}): Promise<T> {
   const doFetch = ctx.fetch ?? globalThis.fetch;
   const host = new URL(url).hostname;
+  const timeoutMs = init.timeoutMs ?? TIMEOUT_MS;
   const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(new DOMException('timed out', 'TimeoutError')), TIMEOUT_MS);
+  const timer = setTimeout(() => timeout.abort(new DOMException('timed out', 'TimeoutError')), timeoutMs);
   const signal = ctx.signal ? AbortSignal.any([ctx.signal, timeout.signal]) : timeout.signal;
 
   try {
@@ -95,7 +98,7 @@ async function request<T>(provider: string, url: string, ctx: UpstreamContext, r
   } catch (err) {
     if (err instanceof UpstreamError) throw err;
     if (ctx.signal?.aborted) throw err; // the browser went away
-    if (isAbort(err)) throw new UpstreamError(provider, host, null, `upstream timed out after ${TIMEOUT_MS / 1000}s`);
+    if (isAbort(err)) throw new UpstreamError(provider, host, null, `upstream timed out after ${timeoutMs / 1000}s`);
     throw new UpstreamError(provider, host, null, `upstream fetch failed: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
     clearTimeout(timer);
