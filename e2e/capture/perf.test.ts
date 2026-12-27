@@ -39,6 +39,10 @@ describe('profile bucketing', () => {
     expect(bucketOfSource('client/src/components/ChartPanel.tsx')).toBe('chart code');
     expect(bucketOfSource('client/src/components/pineDrawingsPrimitive.ts')).toBe('chart code');
     expect(bucketOfSource('client/src/components/pineLabelPaint.ts')).toBe('chart code');
+    expect(bucketOfSource('client/src/lib/drawingGeometry.ts')).toBe('chart code');
+    expect(bucketOfSource('client/src/lib/geometry/fib.ts')).toBe('chart code');
+    expect(bucketOfSource('client/src/lib/pine/drawingGeometry.ts')).toBe('chart code');
+    expect(bucketOfSource('client/src/lib/pine/interpreter.ts')).toBe('other');
     expect(bucketOfSource('node_modules/react-dom/cjs/react-dom-client.production.js')).toBe('react');
     expect(bucketOfSource('node_modules/scheduler/cjs/scheduler.production.js')).toBe('react');
     expect(bucketOfSource('client/src/components/PineEditor.tsx')).toBe('other');

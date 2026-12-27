@@ -38,6 +38,8 @@ export function bucketOfSource(source: string | null): Bucket {
   if (/(^|\/)node_modules\/(lightweight-charts|fancy-canvas)\//.test(source)) return 'lightweight-charts';
   if (/(^|\/)node_modules\/(react|react-dom|scheduler)\//.test(source)) return 'react';
   if (/(^|\/)client\/src\/components\/(chart\/|ChartPanel\.tsx$|usePineSeries\.ts$|pine\w*(Primitive|Paint)\.ts$)/.test(source)) return 'chart code';
+  // The geometry the drawings and Pine primitives are painted with lives in lib, not beside them.
+  if (/(^|\/)client\/src\/lib\/(drawing\w*\.ts$|geometry\/|pine\/(drawing|label|table)\w*\.ts$)/.test(source)) return 'chart code';
   return 'other';
 }
 

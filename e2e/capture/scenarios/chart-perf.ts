@@ -13,6 +13,7 @@
 // repaint is measured on its own (`idle`) and the timer is held for every other row: otherwise each number would
 // hold a share of it, and a chart whose repaint takes more than a second would never settle.
 import { execFile, execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -562,6 +563,16 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 
+/** A container may be allowed less CPU time than its cores: say so, as it bounds what the numbers mean. */
+function cpuQuota(): string {
+  try {
+    const [quota, period] = readFileSync('/sys/fs/cgroup/cpu.max', 'utf8').split(' ').map(Number);
+    return quota ? ` (container quota ${quota / period} CPUs)` : '';
+  } catch {
+    return ''; // no cgroup v2 here
+  }
+}
+
 export const chartPerf: Scenario = {
   name: 'chart-perf',
   description: 'Measures, does not capture: frame times, long tasks and settle times of pan, zoom, crosshair, drawing, symbol, timeframe and Bars changes on a light and a heavy chart at 1x and 4x CPU throttling, with CPU time split by source; takes about 40 minutes while the heavy chart needs over a second per repaint',
@@ -577,7 +588,7 @@ export const chartPerf: Scenario = {
       const { stdout } = await promisify(execFile)(process.execPath, [PROBE, dir], { cwd: ROOT, timeout: 300_000 });
       const header = [
         `commit ${git('rev-parse', 'HEAD')}${git('status', '--porcelain', '--', 'client', 'server', 'shared', 'e2e') ? ' with uncommitted changes' : ''}`,
-        `cores ${availableParallelism()}`,
+        `cores ${availableParallelism()}${cpuQuota()}`,
         `user agent ${await ctx.page.evaluate(() => navigator.userAgent)}`,
         `run took ${Math.round((Date.now() - started) / 1000)} s`,
         'CPU profiles of the slowest run of each interaction on the heavy chart at 1x (main thread only)',
