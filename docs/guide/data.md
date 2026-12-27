@@ -9,7 +9,7 @@ Pick a provider in the top bar. All remote data is fetched by the Vost server, s
 | Binance, Coinbase, Kraken, Bybit, OKX, MEXC, Gate | Crypto spot | Yes |
 | Binance Perps, Bybit Perps, OKX Perps | USDT perpetual futures | Yes |
 | Hyperliquid Perps and Hyperliquid Spot | Crypto perpetuals and spot (latest 5000 bars per timeframe) | Yes |
-| Yahoo Finance | Stocks, ETFs, indices, FX (delayed) | No |
+| Yahoo Finance | Stocks, ETFs, indices, FX (delay depends on the exchange; see [the badge](#currency-and-market-badge)) | No |
 | Demo (offline) | Synthetic, deterministic | No |
 
 Limits per provider (such as Kraken's latest 720 candles, Gate's latest 10000, MEXC's shorter history on short timeframes, or Yahoo's intraday history) are in the [data sources](../DATA-SOURCES.md) survey and the README's table. The Demo provider needs no network. On OKX Perps a symbol is written `BTC-USDT-SWAP` and volume is in coins, as on the other sources.
@@ -17,6 +17,27 @@ Limits per provider (such as Kraken's latest 720 candles, Gate's latest 10000, M
 ![A Gate chart, with the provider picked in the top bar](../evidence/network-audit/network-audit-provider-gate-desktop.png)
 
 ![A perpetual futures chart on Binance Perps](../evidence/network-audit/network-audit-provider-binance-perps-desktop.png)
+
+### Currency and market badge
+
+A chart from a market provider shows the price's currency after its title, and one badge for the kind of data it has:
+
+| Badge | Meaning |
+|---|---|
+| **Live** (green dot) | Candles stream as they trade (the crypto exchanges). |
+| **Delayed 15m** (amber) | The provider's data for this exchange is that many minutes behind. |
+| **Real-time** | No delay, but not streamed: the chart shows what it last loaded (Yahoo's US stocks and FX). |
+| **Market closed** | The exchange is outside its regular hours. |
+
+Hover the badge for the exchange, the day's trading hours in the exchange's own time zone, and the delay with where the figure comes from. The delays are a table kept in Vost ([list and sources](../DATA-SOURCES.md#market-delays)). A market that is not in the table shows its currency with no badge. Demo data and local datasets show neither.
+
+On a phone the line sits under the chart buttons, and a long title is shortened from its start so the symbol and the badge stay on one line.
+
+![A delayed German stock: currency and Delayed 15m badge](../evidence/market-info/market-info-delayed-desktop.png)
+
+![A crypto chart with the Live badge](../evidence/market-info/market-info-live-desktop.png)
+
+![A closed market on a phone](../evidence/market-info/market-info-closed-narrow.png)
 
 ### How history loads
 
@@ -36,7 +57,7 @@ Each kind of data has its own rhythm. "Fetched" means the Vost server asks the p
 |---|---|---|
 | Live candles (Binance, Coinbase, Kraken, Bybit, OKX, MEXC, Gate, Hyperliquid) | One websocket per feed, shared by every tab. How often it updates is set by the exchange (see [update rates](../DATA-SOURCES.md#update-rates)). | Every update is forwarded as soon as it arrives, with no extra delay or batching. One event stream per tab carries all its charts, with a keepalive every 15 s, and it reconnects by itself. |
 | History | Only when a chart opens, changes or scrolls back (pages of 1000 bars). A recorded market loads from the server's store and fetches only what is missing. | On request, as the chart loads. |
-| Yahoo Finance and Demo | No live stream. Yahoo data is itself delayed by the provider. | The chart shows what was loaded and refreshes only when you reload or change it. |
+| Yahoo Finance and Demo | No live stream. Some Yahoo markets are delayed; the chart's [badge](#currency-and-market-badge) says by how much. | The chart shows what was loaded and refreshes only when you reload or change it. |
 | Watchlist quotes | About once a minute: a row is checked every 15 s and its quote refetched once it is 60 s old, and only while the tab is visible. | On each refetch. |
 | Alerts | Exchanges are watched on the live stream. Yahoo is polled every `VOST_ALERT_POLL` seconds (60 by default); see [Alerts](alerts.md). | Fired alerts arrive as they trigger. |
 | Connection health checks | About once a minute (`VOST_STATUS_INTERVAL`); see [Connection light](charts.md#connection-light). | On each check. |

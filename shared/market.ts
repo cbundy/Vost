@@ -108,6 +108,26 @@ export interface ProviderInfo {
   hasSearch: boolean;
 }
 
+/** What a symbol's market is, as `GET /api/market-info` sends it: the legend's currency and feed badge. */
+export interface MarketInfo {
+  /** Display name of the exchange. */
+  exchange: string;
+  /** Id in the `MARKETS` table (`shared/markets.ts`), or null when the market is not in it. */
+  marketId: string | null;
+  currency: string | null;
+  /** IANA zone of the exchange. */
+  timeZone: string;
+  /** Today's or the next regular session, unix seconds; both null when the market trades around the clock. */
+  sessionStart: number | null;
+  sessionEnd: number | null;
+  /** Whether Vost streams this market's candles. */
+  live: boolean;
+  /** Delay of the data in minutes, or null when unknown. */
+  delayMinutes: number | null;
+  /** One line: where the delay figure comes from. */
+  source: string;
+}
+
 /** Body of every non-2xx API response. */
 export interface ApiError {
   error: string;

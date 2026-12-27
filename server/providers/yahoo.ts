@@ -2,25 +2,33 @@
  * Yahoo Finance public chart API — free, no key. Covers stocks, ETFs, indices,
  * forex and crypto.
  */
-import type { Candle, SymbolSuggestion, Timeframe } from '../../shared/market.ts';
+import type { Candle, MarketInfo, SymbolSuggestion, Timeframe } from '../../shared/market.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
+import { marketFor, regularSession, yahooCurrency } from '../../shared/markets.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
 import { cropToSpan, isoTime, noDataInSpan } from './range.ts';
-import type { ProviderAdapter } from './types.ts';
+import type { AdapterContext, ProviderAdapter } from './types.ts';
 import type { Calendar } from '../../shared/timeframes.ts';
 import { upstreamJson } from './upstream.ts';
 
 const PROVIDER = 'Yahoo Finance';
 const POPULAR = catalogEntry('yahoo')!.popularSymbols;
 
+/** The fields of a chart answer's `meta` that Vost reads. */
+export interface YahooMeta {
+  dataGranularity?: string;
+  currency?: string;
+  exchangeName?: string;
+  fullExchangeName?: string;
+  instrumentType?: string;
+  exchangeTimezoneName?: string;
+  currentTradingPeriod?: { regular?: { start?: number; end?: number } };
+}
+
 interface YahooChartResponse {
   chart?: {
     result?: Array<{
-      meta?: {
-        dataGranularity?: string;
-        exchangeTimezoneName?: string;
-        currentTradingPeriod?: { regular?: { start?: number } };
-      };
+      meta?: YahooMeta;
       timestamp?: number[];
       indicators?: {
         quote?: Array<{
@@ -86,6 +94,41 @@ export function sessionCalendar(meta: { exchangeTimezoneName?: string; currentTr
   } catch {
     return null;
   }
+}
+
+function knownZone(timeZone: string | undefined): string | null {
+  if (!timeZone) return null;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+    return timeZone;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The market of `symbol` from the chart `meta`, each field Yahoo left out taken
+ * from the `MARKETS` table. The delay always comes from the table: Yahoo does
+ * not report it, so a market outside the table has an unknown delay.
+ */
+export function marketMeta(symbol: string, meta: YahooMeta, now: number): MarketInfo {
+  const crypto = meta.instrumentType === 'CRYPTOCURRENCY';
+  const market = marketFor('yahoo', symbol, crypto ? 'CCC' : meta.exchangeName);
+  const { start, end } = meta.currentTradingPeriod?.regular ?? {};
+  const reported = typeof start === 'number' && typeof end === 'number' && end > start ? { start, end } : null;
+  // Crypto never closes, whatever day-long period Yahoo names.
+  const session = market?.id === 'CRYPTO' ? null : (reported ?? (market ? regularSession(market, now) : null));
+  return {
+    exchange: meta.fullExchangeName || market?.name || meta.exchangeName || 'Unknown exchange',
+    marketId: market?.id ?? null,
+    currency: meta.currency || yahooCurrency(market, symbol),
+    timeZone: knownZone(meta.exchangeTimezoneName) ?? market?.timeZone ?? 'UTC',
+    sessionStart: session?.start ?? null,
+    sessionEnd: session?.end ?? null,
+    live: false,
+    delayMinutes: market?.delayMinutes ?? null,
+    source: market?.source ?? "this market is not in Vost's table",
+  };
 }
 
 const BAR_SECONDS: Record<string, number> = {
@@ -166,6 +209,22 @@ function typeLabel(quoteType: string | undefined): string | undefined {
 
 export { pickRange };
 
+/** A chart request, with the rate limit explained. */
+function chartRequest(ctx: AdapterContext, url: string): Promise<YahooChartResponse> {
+  return upstreamJson<YahooChartResponse>(PROVIDER, url, ctx).catch((err: unknown) => {
+    if (err instanceof UpstreamError && err.status === 429) {
+      throw new UpstreamError(
+        PROVIDER,
+        err.host,
+        429,
+        err.body,
+        'Yahoo Finance is rate-limiting this server (HTTP 429). Wait a minute and retry, or use Binance / CSV import.',
+      );
+    }
+    throw err;
+  });
+}
+
 export const yahooAdapter: ProviderAdapter = {
   id: 'yahoo',
 
@@ -191,6 +250,24 @@ export const yahooAdapter: ProviderAdapter = {
       if (ctx.signal?.aborted) throw err;
       return POPULAR;
     }
+  },
+
+  async marketInfo(ctx, symbol) {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`;
+    const noData = () => new NotFoundError(`No data for "${symbol}". Try symbols like AAPL, ^GSPC, BTC-USD, EURUSD=X.`);
+    const data = await chartRequest(ctx, url).catch((err: unknown) => {
+      // Yahoo answers 404 for a symbol it has no chart for.
+      if (err instanceof UpstreamError && err.status === 404) throw noData();
+      throw err;
+    });
+    const err = data.chart?.error;
+    if (err) {
+      if (err.code === 'Not Found') throw noData();
+      throw new UpstreamError(PROVIDER, 'query1.finance.yahoo.com', 200, '', err.description ?? err.code ?? 'Yahoo Finance error');
+    }
+    const meta = data.chart?.result?.[0]?.meta;
+    if (!meta) throw noData();
+    return marketMeta(symbol, meta, Math.floor(Date.now() / 1000));
   },
 
   async history(ctx, req) {
@@ -224,18 +301,7 @@ export const yahooAdapter: ProviderAdapter = {
     }
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${interval}&${window}&includePrePost=false&events=div%2Csplit`;
 
-    const data = await upstreamJson<YahooChartResponse>(PROVIDER, url, ctx).catch((err: unknown) => {
-      if (err instanceof UpstreamError && err.status === 429) {
-        throw new UpstreamError(
-          PROVIDER,
-          err.host,
-          429,
-          err.body,
-          'Yahoo Finance is rate-limiting this server (HTTP 429). Wait a minute and retry, or use Binance / CSV import.',
-        );
-      }
-      throw err;
-    });
+    const data = await chartRequest(ctx, url);
     const err = data.chart?.error;
     if (err) throw new UpstreamError(PROVIDER, 'query1.finance.yahoo.com', 200, '', err.description ?? err.code ?? 'Yahoo Finance error');
     const result = data.chart?.result?.[0];
@@ -248,6 +314,7 @@ export const yahooAdapter: ProviderAdapter = {
     }
     const calendar = sessionCalendar(result.meta);
     if (calendar) ctx.onCalendar?.(calendar);
+    if (result.meta) ctx.onMarket?.(marketMeta(symbol, result.meta, now));
     const quote = result.indicators.quote[0];
     const candles: Candle[] = [];
     for (let i = 0; i < result.timestamp.length; i++) {

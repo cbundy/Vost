@@ -240,6 +240,24 @@ const YAHOO_QUOTES = [
   { symbol: 'SPY', shortname: 'SPDR S&P 500 ETF', exchDisp: 'NYSE', quoteType: 'ETF' },
 ];
 
+/** The chart `meta` of each market the fake knows, by symbol ending; a plain symbol is a Nasdaq stock. */
+const YAHOO_MARKETS: Array<[RegExp, { currency: string; fullExchangeName: string; exchangeName: string; exchangeTimezoneName: string; instrumentType: string }]> = [
+  [/\.DE$/, { currency: 'EUR', fullExchangeName: 'XETRA', exchangeName: 'GER', exchangeTimezoneName: 'Europe/Berlin', instrumentType: 'EQUITY' }],
+  [/=F$/, { currency: 'USD', fullExchangeName: 'CME', exchangeName: 'CME', exchangeTimezoneName: 'America/New_York', instrumentType: 'FUTURE' }],
+  [/=X$/, { currency: 'USD', fullExchangeName: 'CCY', exchangeName: 'CCY', exchangeTimezoneName: 'Europe/London', instrumentType: 'CURRENCY' }],
+  [/-USD$/, { currency: 'USD', fullExchangeName: 'CCC', exchangeName: 'CCC', exchangeTimezoneName: 'UTC', instrumentType: 'CRYPTOCURRENCY' }],
+  [/^\^/, { currency: 'USD', fullExchangeName: 'SNP', exchangeName: 'SNP', exchangeTimezoneName: 'America/New_York', instrumentType: 'INDEX' }],
+  [/./, { currency: 'USD', fullExchangeName: 'NasdaqGS', exchangeName: 'NMS', exchangeTimezoneName: 'America/New_York', instrumentType: 'EQUITY' }],
+];
+
+/** The session is open around now, whenever a capture runs; NVDA's ended an hour ago, so one market shows closed. */
+function yahooMeta(symbol: string, nowSec: number): Record<string, unknown> {
+  const hour = Math.floor(nowSec / 3600) * 3600;
+  const start = symbol === 'NVDA' ? hour - 8 * 3600 : hour - 3600;
+  const end = symbol === 'NVDA' ? hour - 3600 : hour + 3 * 3600;
+  return { ...YAHOO_MARKETS.find(([ending]) => ending.test(symbol))![1], currentTradingPeriod: { regular: { start, end } } };
+}
+
 /** Symbols Yahoo has no chart for (it answers 404 "No data found"), so a market search shows a skipped market. */
 const NO_DATA_SYMBOLS = new Set(['^STOXX50E']);
 
@@ -262,6 +280,7 @@ const yahoo: Handler = (url, nowSec) => {
       chart: {
         result: [
           {
+            meta: yahooMeta(decodeURIComponent(m[1]), nowSec),
             timestamp: rows.map((b) => b.time),
             indicators: { quote: [{ open: rows.map((b) => b.open), high: rows.map((b) => b.high), low: rows.map((b) => b.low), close: rows.map((b) => b.close), volume: rows.map((b) => b.volume) }] },
           },

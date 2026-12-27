@@ -364,7 +364,7 @@ server.listen(PORT, HOST, () => {
   console.log('');
   console.log(`  ▲ Vost v${version} — self-hosted charts & backtesting`);
   console.log(`  → http://localhost:${PORT}`);
-  console.log(`  → market data: /api/providers, /api/history, /api/symbols, /api/search, /api/status`);
+  console.log(`  → market data: /api/providers, /api/history, /api/symbols, /api/search, /api/market-info, /api/status`);
   console.log(`  → live candles: /api/live`);
   console.log(`  → MCP (AI apps): /api/mcp (actions ${mcpToken ? 'on' : 'off'})`);
   console.log(`  → assistant: /api/assistant (model ${llmConfig ? new URL(llmConfig.url).host : 'off'})`);

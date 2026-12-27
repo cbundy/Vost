@@ -140,12 +140,12 @@ function zoneOffset(t: number, timeZone: string): number {
 }
 
 /** The exchange-local calendar date of unix time `t`, as days since 1970-01-01 of that civil date. */
-function localDay(t: number, timeZone: string): number {
+export function localDay(t: number, timeZone: string): number {
   return Math.floor((t + zoneOffset(t, timeZone)) / DAY);
 }
 
 /** Unix time of `secondsOfDay` on the local civil date `day` (days since 1970-01-01) in the zone. */
-function zonedTime(day: number, secondsOfDay: number, timeZone: string): number {
+export function zonedTime(day: number, secondsOfDay: number, timeZone: string): number {
   const wall = day * DAY + secondsOfDay;
   let t = wall - zoneOffset(wall, timeZone);
   t = wall - zoneOffset(t, timeZone);

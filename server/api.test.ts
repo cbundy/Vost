@@ -554,3 +554,71 @@ describe('history source', () => {
     expect(current.urls).toEqual([]);
   });
 });
+
+describe('GET /api/market-info', () => {
+  const START = Date.parse('2026-06-10T07:00:00Z') / 1000;
+  const meta = { currency: 'EUR', exchangeName: 'GER', fullExchangeName: 'XETRA', exchangeTimezoneName: 'Europe/Berlin', currentTradingPeriod: { regular: { start: START, end: START + 30600 } } };
+  const chart = { chart: { result: [{ meta, timestamp: [START], indicators: { quote: [{ open: [1], high: [2], low: [1], close: [2], volume: [3] }] } }], error: null } };
+
+  it('asks Yahoo for a symbol it has not seen', async () => {
+    upstream = () => chart;
+    const r = await get('/api/market-info?provider=yahoo&symbol=SAP.DE');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ exchange: 'XETRA', marketId: 'XETR', currency: 'EUR', timeZone: 'Europe/Berlin', sessionStart: START, delayMinutes: 15, live: false });
+    expect(current.urls).toHaveLength(1);
+    expect(outcomes).toEqual([{ provider: 'yahoo', feed: 'history', ok: true }]);
+  });
+
+  it('answers a streaming provider from the catalog, with no upstream call', async () => {
+    const r = await get('/api/market-info?provider=binance&symbol=BTCUSDT');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ exchange: 'Binance', currency: 'USDT', live: true, delayMinutes: 0, sessionStart: null });
+    expect(current.urls).toEqual([]);
+  });
+
+  it('is filled by a history fetch and then asks nothing more', async () => {
+    const deps = createApiDeps({ fetch: current.fetch });
+    const srv = http.createServer((req, res) => void handleApi(req, res, new URL(req.url!, 'http://x'), deps));
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    try {
+      upstream = () => chart;
+      expect((await fetch(`${url}/api/history?provider=yahoo&symbol=SAP.DE&timeframe=1d&bars=5`)).status).toBe(200);
+      const r = await fetch(`${url}/api/market-info?provider=yahoo&symbol=sap.de`);
+      expect(await r.json()).toMatchObject({ marketId: 'XETR', currency: 'EUR' });
+      expect(current.urls).toHaveLength(1);
+      // Past 15 minutes the facts are asked again.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now() + 16 * 60_000);
+      await fetch(`${url}/api/market-info?provider=yahoo&symbol=SAP.DE`);
+      expect(current.urls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+      await new Promise<void>((r) => srv.close(() => r()));
+    }
+  });
+
+  it.each([
+    ['an unknown provider', 'provider=nope&symbol=A', /Unknown provider/],
+    ['a missing symbol', 'provider=yahoo', /Missing symbol/],
+  ])('answers 400 for %s', async (_name, qs, message) => {
+    const r = await get(`/api/market-info?${qs}`);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(message);
+    expect(current.urls).toEqual([]);
+  });
+
+  it.each([
+    ['with HTTP 404', () => new Response('{"chart":{"result":null}}', { status: 404 })],
+    ['in the answer', () => ({ chart: { result: null, error: { code: 'Not Found', description: 'No data found' } } })],
+  ])('answers 404 for a symbol Yahoo has no chart for, %s', async (_name, reply) => {
+    upstream = reply;
+    const r = await get('/api/market-info?provider=yahoo&symbol=%5ESTOXX50E');
+    expect(r.status).toBe(404);
+    expect(r.body.error).toMatch(/No data for "\^STOXX50E"/);
+  });
+
+  it('is named by the unknown-route message', async () => {
+    expect((await get('/api/whatever')).body.error).toMatch(/\/api\/market-info/);
+  });
+});

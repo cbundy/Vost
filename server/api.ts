@@ -1,10 +1,10 @@
 /**
- * The market-data API: `GET /api/providers`, `/api/history`, `/api/symbols`
- * and `/api/search`. Handlers take their dependencies as a parameter so tests
+ * The market-data API: `GET /api/providers`, `/api/history`, `/api/symbols`,
+ * `/api/search` and `/api/market-info`. Handlers take their dependencies as a parameter so tests
  * can inject a fake fetch and never touch the network.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { MAX_BARS, canonicalInterval, parseInterval, rangeBarCount, type ApiError, type Candle, type ProviderInfo, type Timeframe } from '../shared/market.ts';
+import { MAX_BARS, canonicalInterval, parseInterval, rangeBarCount, type ApiError, type Candle, type MarketInfo, type ProviderInfo, type Timeframe } from '../shared/market.ts';
 import { PROVIDER_CATALOG, catalogEntry } from '../shared/providerCatalog.ts';
 import { InputError, NotFoundError, UpstreamError } from './providers/errors.ts';
 import { adapters } from './providers/index.ts';
@@ -15,6 +15,8 @@ import type { CheckResult } from './status/registry.ts';
 import { createMarketListCache, type MarketListCache } from './marketLists/lists.ts';
 import { sendJson } from './respond.ts';
 import type { CandleStore } from './candles/store.ts';
+import { createMarketInfoCache, type MarketInfoCache } from './providers/marketInfoCache.ts';
+import { streamingMarketInfo } from '../shared/markets.ts';
 import { readThroughHistory } from './candles/history.ts';
 import { builtHistory } from './providers/built.ts';
 import { parseSource, sourceBase, type Calendar, type Source } from '../shared/timeframes.ts';
@@ -31,15 +33,17 @@ export interface ApiDeps {
   isRecorded?: (provider: string, symbol: string, timeframe: Timeframe) => boolean;
   /** The day cache of the crypto market lists (`/api/market-lists`). */
   marketLists: MarketListCache;
+  /** Market facts per `provider:symbol` for `/api/market-info`, filled by history fetches too. */
+  markets: MarketInfoCache;
   /** Optional CoinMarketCap key (a secret): with it CoinMarketCap is tried before CoinGecko for the crypto lists. */
   coinMarketCapKey?: string;
 }
 
 export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
-  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), ...overrides };
+  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), ...overrides };
 }
 
-const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/live', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
+const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/live', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
 
 function provider(url: URL) {
   return providerById(url.searchParams.get('provider') ?? '');
@@ -117,13 +121,25 @@ export async function providerHistory(deps: ApiDeps, providerId: string, req: Hi
   return timeframeHistory(deps, info, { fetch: deps.fetch, symbols: deps.symbols }, adapter, req);
 }
 
+/** The market of a symbol: from the catalog for a streaming provider, else cached or asked of the provider. */
+async function marketInfo(deps: ApiDeps, info: ProviderInfo, adapter: ProviderAdapter, ctx: AdapterContext, symbol: string): Promise<MarketInfo> {
+  if (info.supportsLive) return streamingMarketInfo(info, symbol);
+  const cached = deps.markets.get(info.id, symbol);
+  if (cached) return cached;
+  const ask = adapter.marketInfo;
+  if (!ask) throw new NotFoundError(`${info.name} has no market information`);
+  const facts = await tracked(deps, info.id, 'history', () => ask.call(adapter, ctx, symbol));
+  deps.markets.set(info.id, symbol, facts);
+  return facts;
+}
+
 /**
  * One market-data read without HTTP, for the MCP tools: `GET <pathname>?<params>` with the same validation,
  * error messages, candle store and outcome tracking. Throws InputError, NotFoundError or UpstreamError.
  */
 export function queryApi(
   deps: ApiDeps,
-  pathname: '/api/providers' | '/api/history' | '/api/symbols' | '/api/search' | '/api/market-lists',
+  pathname: '/api/providers' | '/api/history' | '/api/symbols' | '/api/search' | '/api/market-info' | '/api/market-lists',
   params: Record<string, string> = {},
   signal: AbortSignal = new AbortController().signal,
 ): Promise<unknown> {
@@ -153,12 +169,13 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
       if (!(info.timeframes as readonly string[]).includes(timeframe) && sourceBase(info.timeframes, timeframe, 'native') === null) {
         throw new InputError(`${info.name} does not support timeframe ${timeframe}`);
       }
+      const ctx: AdapterContext = { ...base, onMarket: (facts) => deps.markets.set(info.id, symbol, facts) };
       const from = parseTime('from', url.searchParams.get('from'));
       let to = parseTime('to', url.searchParams.get('to'));
       if (from === undefined) {
         const bars = parseBars(url.searchParams.get('bars'));
         if (to !== undefined) to = Math.min(to, Math.floor(Date.now() / 1000));
-        return timeframeHistory(deps, info, base, adapter, { symbol, timeframe, bars, ...(to === undefined ? {} : { to }) }, source);
+        return timeframeHistory(deps, info, ctx, adapter, { symbol, timeframe, bars, ...(to === undefined ? {} : { to }) }, source);
       }
       to = Math.min(to ?? Infinity, Math.floor(Date.now() / 1000));
       if (from > to) throw new InputError('from must not be after to (or in the future)');
@@ -166,7 +183,7 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
       if (count > MAX_BARS) {
         throw new InputError(`That span is about ${count} ${timeframe} bars, above the limit of ${MAX_BARS}; pick a shorter span or a larger timeframe`);
       }
-      return timeframeHistory(deps, info, base, adapter, { symbol, timeframe, bars: count, from, to }, source);
+      return timeframeHistory(deps, info, ctx, adapter, { symbol, timeframe, bars: count, from, to }, source);
     }
     case '/api/symbols': {
       const { info, adapter } = provider(url);
@@ -177,6 +194,12 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
     case '/api/search': {
       const { info, adapter } = provider(url);
       return tracked(deps, info.id, 'symbols', () => adapter.search(base, url.searchParams.get('q') ?? ''));
+    }
+    case '/api/market-info': {
+      const { info, adapter } = provider(url);
+      const symbol = (url.searchParams.get('symbol') ?? '').trim();
+      if (!symbol) throw new InputError('Missing symbol');
+      return marketInfo(deps, info, adapter, base, symbol);
     }
     case '/api/market-lists':
       return { lists: await deps.marketLists.get({ fetch: deps.fetch, symbols: deps.symbols, coinMarketCapKey: deps.coinMarketCapKey }) };

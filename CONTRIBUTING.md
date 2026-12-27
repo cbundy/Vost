@@ -42,6 +42,11 @@ Useful scripts:
 
 ## Adding a data provider
 
+The chart's currency and feed badge come from `shared/markets.ts`. A provider with `supportsLive` is
+treated as round-the-clock crypto with no delay, and needs nothing there beyond a quote asset that
+`quoteAsset` can read from its symbols. Any other provider needs a `marketInfo` method on its adapter,
+and its exchanges, hours and delays (with their source) in the `MARKETS` table.
+
 The server fetches every remote provider's data; the browser only calls `/api/*`. A provider has
 three parts:
 
