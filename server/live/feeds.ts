@@ -8,7 +8,9 @@ import type { Candle, LiveLogEvent } from '../../shared/market.ts';
 import { COINBASE_GRANULARITY } from '../providers/coinbase.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { coinbaseCandleFeed } from './coinbaseCandles.ts';
+import { gateFeed } from './gateFeed.ts';
 import { hyperliquidFeed } from './hyperliquidFeed.ts';
+import { mexcFeed } from './mexcFeed.ts';
 import type { Timers } from './socket.ts';
 
 export interface ParsedKline {
@@ -42,6 +44,8 @@ export interface LiveFeed {
   ping?: string;
   /** Maps one raw frame to zero or more candles; may throw on a malformed frame. */
   parse: (raw: string) => ParsedKline[];
+  /** The same for one binary frame. Set only by feeds whose exchange pushes binary data; `parse` then gets just the text frames. */
+  parseBinary?: (data: Uint8Array) => ParsedKline[];
   /** Runs on every open (first connect and each reconnect), after `subscribe` was sent. */
   onOpen?: (ctx: FeedOpenContext) => void;
 }
@@ -248,6 +252,14 @@ export function liveFeed(provider: string, symbol: string, timeframe: string, de
           parse: parseOkxWs,
         },
       };
+    }
+    case 'mexc': {
+      const feed = mexcFeed(symbol, timeframe);
+      return feed ? { feed } : unsupported(timeframe);
+    }
+    case 'gate': {
+      const feed = gateFeed(symbol, timeframe);
+      return feed ? { feed } : unsupported(timeframe);
     }
     case 'coinbase': {
       const granularity = COINBASE_GRANULARITY[timeframe];

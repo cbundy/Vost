@@ -6,12 +6,12 @@ Pick a provider in the top bar. All remote data is fetched by the Vost server, s
 
 | Provider | Coverage | Live |
 |---|---|---|
-| Binance, Coinbase, Kraken, Bybit, OKX | Crypto spot | Yes |
+| Binance, Coinbase, Kraken, Bybit, OKX, MEXC, Gate | Crypto spot | Yes |
 | Hyperliquid Perps and Hyperliquid Spot | Crypto perpetuals and spot (latest 5000 bars per timeframe) | Yes |
 | Yahoo Finance | Stocks, ETFs, indices, FX (delayed) | No |
 | Demo (offline) | Synthetic, deterministic | No |
 
-Limits per provider (such as Kraken's latest 720 candles, or Yahoo's intraday history) are in the [data sources](../DATA-SOURCES.md) survey and the README's table. The Demo provider needs no network.
+Limits per provider (such as Kraken's latest 720 candles, Gate's latest 10000, MEXC's shorter history on short timeframes, or Yahoo's intraday history) are in the [data sources](../DATA-SOURCES.md) survey and the README's table. The Demo provider needs no network.
 
 ### How history loads
 
@@ -29,7 +29,7 @@ Each kind of data has its own rhythm. "Fetched" means the Vost server asks the p
 
 | Data | Fetched from the provider | Sent to the browser |
 |---|---|---|
-| Live candles (Binance, Coinbase, Kraken, Bybit, OKX, Hyperliquid) | One websocket per feed, shared by every tab. How often it updates is set by the exchange (see [update rates](../DATA-SOURCES.md#update-rates)). | Every update is forwarded as soon as it arrives, with no extra delay or batching. One event stream per tab carries all its charts, with a keepalive every 15 s, and it reconnects by itself. |
+| Live candles (Binance, Coinbase, Kraken, Bybit, OKX, MEXC, Gate, Hyperliquid) | One websocket per feed, shared by every tab. How often it updates is set by the exchange (see [update rates](../DATA-SOURCES.md#update-rates)). | Every update is forwarded as soon as it arrives, with no extra delay or batching. One event stream per tab carries all its charts, with a keepalive every 15 s, and it reconnects by itself. |
 | History | Only when a chart opens, changes or scrolls back (pages of 1000 bars). A recorded market loads from the server's store and fetches only what is missing. | On request, as the chart loads. |
 | Yahoo Finance and Demo | No live stream. Yahoo data is itself delayed by the provider. | The chart shows what was loaded and refreshes only when you reload or change it. |
 | Watchlist quotes | About once a minute: a row is checked every 15 s and its quote refetched once it is 60 s old, and only while the tab is visible. | On each refetch. |

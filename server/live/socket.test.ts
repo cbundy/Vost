@@ -308,3 +308,38 @@ describe('openUpstream with an async subscribe', () => {
     expect(ws.closed).toBe(false);
   });
 });
+
+describe('binary frames', () => {
+  const kline = (time: number) => ({ candle: { time, open: 1, high: 1, low: 1, close: 1, volume: 1 }, closed: false });
+  const start = (feed: LiveFeed) => {
+    const times: number[] = [];
+    openUpstream({ feed, WebSocket: FakeWebSocket, timers: fakeTimers(), label: 'X 1m', onStatus: () => undefined, onKline: (c) => times.push(c.time), onLog: () => undefined });
+    FakeWS.last.open();
+    return times;
+  };
+  /** A frame of one byte: the time of its candle. */
+  const binaryFeed: LiveFeed = {
+    url: 'wss://example.test/ws',
+    parse: (raw) => [kline(Number(raw))],
+    parseBinary: (data) => [kline(data[0])],
+  };
+
+  it('sets binaryType and routes ArrayBuffer and Buffer frames to parseBinary, text to parse', () => {
+    const times = start(binaryFeed);
+    expect(FakeWS.last.binaryType).toBe('arraybuffer');
+    FakeWS.last.message(new Uint8Array([7]).buffer);
+    // A view into a larger buffer: only its own bytes count.
+    FakeWS.last.message(Buffer.from([0, 8, 0]).subarray(1, 2));
+    FakeWS.last.message('9');
+    expect(times).toEqual([7, 8, 9]);
+  });
+
+  it('a feed without parseBinary is left as it was: no binaryType, String(data) into parse', () => {
+    const seen: string[] = [];
+    start({ url: 'wss://example.test/ws', parse: (raw) => (seen.push(raw), []) });
+    expect(FakeWS.last.binaryType).toBe('blob');
+    FakeWS.last.message('text');
+    FakeWS.last.message(new Uint8Array([7]).buffer);
+    expect(seen).toEqual(['text', '[object Blob]']);
+  });
+});
