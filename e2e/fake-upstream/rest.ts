@@ -179,6 +179,57 @@ const okx: Handler = (url, nowSec) => {
   return notFound(url);
 };
 
+/* ---------------------------------- MEXC ---------------------------------- */
+
+const MEXC_STEPS: Record<string, number> = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '60m': 3600, '4h': 14400, '1d': 86400, '1W': 604800, '1M': 2592000 };
+
+/** Like the real API: 500 rows at most; a window needs both bounds (`endTime` exclusive) and keeps its oldest rows. */
+const mexc: Handler = (url, nowSec) => {
+  if (url.pathname === '/api/v3/exchangeInfo') {
+    return json({ symbols: COINS.map((c) => ({ symbol: `${c}USDT`, status: '1', baseAsset: c, quoteAsset: 'USDT', isSpotTradingAllowed: true })) });
+  }
+  if (url.pathname === '/api/v3/klines') {
+    const step = MEXC_STEPS[url.searchParams.get('interval') ?? ''];
+    if (!step) return { status: 400, body: { msg: 'Invalid interval.', code: -1121 } };
+    const startMs = num(url.searchParams.get('startTime'));
+    const endMs = num(url.searchParams.get('endTime'));
+    const limit = Math.min(500, num(url.searchParams.get('limit')) ?? 500);
+    const windowed = startMs !== undefined && endMs !== undefined;
+    const rows = windowed
+      ? bars(url.searchParams.get('symbol') ?? '', { step, from: Math.ceil(startMs / 1000), to: Math.ceil(endMs / 1000) - 1, limit: 1_000_000, nowSec }).slice(0, limit)
+      : bars(url.searchParams.get('symbol') ?? '', { step, limit, nowSec });
+    return json(rows.map((b) => [b.time * 1000, String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), (b.time + step) * 1000, String(b.volume * b.close)]));
+  }
+  return notFound(url);
+};
+
+/* ---------------------------------- Gate ---------------------------------- */
+
+const GATE_STEPS: Record<string, number> = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400, '7d': 604800 };
+export const gateStep = (interval: string): number | undefined => GATE_STEPS[interval];
+
+/** Like the real API: a `from`/`to` window of at most 1000 points, none further back than 10000 intervals, no `limit` with it. */
+const gate: Handler = (url, nowSec) => {
+  const invalid = (message: string): RestReply => ({ status: 400, body: { label: 'INVALID_PARAM_VALUE', message } });
+  if (url.pathname === '/api/v4/spot/currency_pairs') {
+    return json(COINS.map((c) => ({ id: `${c}_USDT`, base: c, quote: 'USDT', trade_status: 'tradable' })));
+  }
+  if (url.pathname === '/api/v4/spot/candlesticks') {
+    const step = GATE_STEPS[url.searchParams.get('interval') ?? ''];
+    if (!step) return invalid('Invalid request parameter `interval` value');
+    const from = num(url.searchParams.get('from'));
+    const to = num(url.searchParams.get('to'));
+    const limit = num(url.searchParams.get('limit'));
+    if ((from !== undefined || to !== undefined) && limit !== undefined) return invalid('limit cannot be combined with from and to');
+    if (from !== undefined && from <= nowSec - 9999 * step) return invalid('Candlestick too long ago. Maximum 10000 points ago are allowed');
+    const rows = bars(url.searchParams.get('currency_pair') ?? '', { step, from, to, limit: from === undefined ? (limit ?? 100) : 1_000_000, nowSec });
+    if (rows.length > 1000) return invalid('Candlestick range too broad. Maximum 1000 data points are allowed per request');
+    // [time, quoteVolume, close, high, low, open, baseVolume, closed]
+    return json(rows.map((b) => [String(b.time), String(b.volume * b.close), String(b.close), String(b.high), String(b.low), String(b.open), String(b.volume), String(b.time + step <= nowSec)]));
+  }
+  return notFound(url);
+};
+
 /* ---------------------------------- Yahoo --------------------------------- */
 
 const YAHOO_STEPS: Record<string, number> = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '60m': 3600, '1d': 86400, '1wk': 604800, '1mo': 2592000 };
@@ -251,6 +302,8 @@ export const REST_HOSTS: Record<string, Handler> = {
   'api.kraken.com': kraken,
   'api.bybit.com': bybit,
   'www.okx.com': okx,
+  'api.mexc.com': mexc,
+  'api.gateio.ws': gate,
   'query1.finance.yahoo.com': yahoo,
   'push2his.eastmoney.com': eastmoneyHistory,
   'searchapi.eastmoney.com': eastmoneySearch,

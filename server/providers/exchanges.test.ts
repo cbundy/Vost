@@ -4,7 +4,9 @@ import { bybitAdapter, bybitPerpsAdapter } from './bybit.ts';
 import { coinbaseAdapter, parseCoinbaseProducts } from './coinbase.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
 import { paginateBackwards } from './exchange.ts';
+import { gateAdapter, GATE_MAX_POINTS_AGO, parseGateCandles } from './gate.ts';
 import { krakenAdapter } from './kraken.ts';
+import { mexcAdapter, parseMexcKlines } from './mexc.ts';
 import { okxAdapter, okxPerpsAdapter } from './okx.ts';
 import { createSymbolCache } from './symbolCache.ts';
 import { ctxFor, fakeFetch } from './testing.ts';
@@ -437,5 +439,198 @@ describe('Yahoo', () => {
     expect((await yahooAdapter.search(ctxFor(fail), 'apple')).length).toBe(12);
     const none = fakeFetch(() => ({ quotes: [] }));
     expect((await yahooAdapter.search(ctxFor(none), 'zzz')).length).toBe(12);
+  });
+});
+
+describe('MEXC', () => {
+  // Recorded from GET /api/v3/klines?symbol=BTCUSDT&interval=1W&limit=3 on 2026-12-27.
+  const recorded = [
+    [1796601600000, '46430.44', '51075.57', '45662.79', '47604.81', '32109.9703376', 1797206400000, '1538389580.24'],
+    [1797206400000, '47604.81', '48099.34', '42500', '46438.56', '35567.7283027', 1797811200000, '1612528730.03'],
+    [1797811200000, '46438.56', '50694.62', '44511', '49781.61', '32185.29916856', 1798416000000, '1536798653.45'],
+  ];
+  const row = (sec: number) => [sec * 1000, '1', '3', '0.5', '2', '9', (sec + 3600) * 1000, '18'];
+  const ask = { symbol: 'btcusdt', timeframe: '1h' as const };
+
+  it('parses a recorded reply', async () => {
+    const out = await mexcAdapter.history(ctxFor(fakeFetch(() => recorded)), { symbol: 'BTCUSDT', timeframe: '1w', bars: 3 });
+    expect(out[0]).toEqual({ time: 1796601600, open: 46430.44, high: 51075.57, low: 45662.79, close: 47604.81, volume: 32109.9703376 });
+    expect(out.map((c) => c.time)).toEqual([1796601600, 1797206400, 1797811200]);
+    expect(parseMexcKlines([])).toEqual([]);
+  });
+
+  it('stops at `bars`, asking for the latest page and then a one-page window before it', async () => {
+    const newest = 1_700_000_000 - (1_700_000_000 % 3600);
+    const f = fakeFetch((u) => {
+      const end = u.searchParams.get('endTime');
+      const last = end === null ? newest : Math.floor((Number(end) - 1) / 3_600_000) * 3600;
+      return Array.from({ length: 500 }, (_, i) => row(last - (499 - i) * 3600));
+    });
+    const out = await mexcAdapter.history(ctxFor(f), { ...ask, bars: 700 });
+    expect(out).toHaveLength(700);
+    expect(out[699].time).toBe(newest);
+    expect(f.urls).toHaveLength(2);
+    expect(f.urls[0]).toBe('https://api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=60m&limit=500');
+    const oldest = newest - 499 * 3600;
+    const second = new URL(f.urls[1]).searchParams;
+    expect(second.get('limit')).toBe('500');
+    expect(second.get('endTime')).toBe(String((oldest - 1) * 1000 + 999));
+    expect(second.get('startTime')).toBe(String((oldest - 1 - 499 * 3600) * 1000));
+  });
+
+  it('asks only for `bars` candles when they fit in the latest page', async () => {
+    const f = fakeFetch(() => [row(3600), row(7200)]);
+    await mexcAdapter.history(ctxFor(f), { ...ask, bars: 2 });
+    expect(f.urls[0]).toContain('interval=60m&limit=2');
+  });
+
+  it('pages a range back to `from` in windows of at most 500 intervals and crops', async () => {
+    const t0 = 1_600_000_000 - (1_600_000_000 % 3600);
+    const to = t0 + 800 * 3600;
+    // Like MEXC: endTime is exclusive and a window keeps its oldest 500 rows.
+    const f = fakeFetch((u) => {
+      const start = Math.ceil(Number(u.searchParams.get('startTime')) / 3_600_000) * 3600;
+      const end = Number(u.searchParams.get('endTime'));
+      const out = [];
+      for (let t = start; t * 1000 < end && out.length < 500; t += 3600) out.push(row(t));
+      return out;
+    });
+    const out = await mexcAdapter.history(ctxFor(f), { ...ask, bars: 1, from: t0, to });
+    expect(out[0].time).toBe(t0);
+    expect(out.at(-1)!.time).toBe(to);
+    expect(out).toHaveLength(801);
+    expect(f.urls).toHaveLength(2);
+    expect(f.urls[0]).toContain(`limit=500&startTime=${(to - 499 * 3600) * 1000}&endTime=${to * 1000 + 999}`);
+  });
+
+  it('keeps a monthly window after 2014', async () => {
+    const f = fakeFetch(() => []);
+    await expect(mexcAdapter.history(ctxFor(f), { symbol: 'BTCUSDT', timeframe: '1M', bars: 5, to: 1_700_000_000 })).rejects.toThrow(NotFoundError);
+    expect(new URL(f.urls[0]).searchParams.get('startTime')).toBe('1400000000000');
+  });
+
+  it('words an empty range, an unknown pair, an error body and an unmapped timeframe', async () => {
+    await expect(mexcAdapter.history(ctxFor(fakeFetch(() => [])), { ...ask, bars: 1, from: 1_600_000_000, to: 1_600_100_000 })).rejects.toThrow('MEXC has no BTCUSDT 1h data from');
+    const unknown = fakeFetch(() => new Response('{"msg":"Invalid symbol.","code":-1121,"_extend":null}', { status: 400 }));
+    const notFound = await mexcAdapter.history(ctxFor(unknown), { symbol: 'NOPEUSDT', timeframe: '1h', bars: 5 }).catch((e: unknown) => e);
+    expect(notFound).toBeInstanceOf(NotFoundError);
+    expect((notFound as Error).message).toContain('e.g. BTCUSDT');
+    // The same code with another message is not an unknown symbol.
+    const badInterval = fakeFetch(() => new Response('{"msg":"Invalid interval.","code":-1121}', { status: 400 }));
+    await expect(mexcAdapter.history(ctxFor(badInterval), { ...ask, bars: 5 })).rejects.toBeInstanceOf(UpstreamError);
+    await expect(mexcAdapter.history(ctxFor(fakeFetch(() => ({ code: 10007, msg: 'bad symbol' }))), { ...ask, bars: 5 })).rejects.toThrow('MEXC: bad symbol');
+    await expect(mexcAdapter.history(ctxFor(fakeFetch(() => [])), { symbol: 'BTCUSDT', timeframe: '2h' as never, bars: 5 })).rejects.toBeInstanceOf(InputError);
+  });
+
+  it('searches only online, spot-allowed pairs and caches them', async () => {
+    const pair = (base: string, status: string, isSpotTradingAllowed: boolean) => ({ symbol: `${base}USDT`, status, baseAsset: base, quoteAsset: 'USDT', isSpotTradingAllowed });
+    const f = fakeFetch(() => ({ symbols: [pair('METAL', '1', true), pair('METOFF', '3', true), pair('METNOSPOT', '1', false)] }));
+    const ctx = ctxFor(f);
+    expect(await mexcAdapter.search(ctx, 'met')).toEqual([{ symbol: 'METALUSDT', label: 'METAL / USDT', exchange: 'MEXC', type: 'crypto' }]);
+    await mexcAdapter.search(ctx, 'usdt');
+    expect(f.urls).toEqual(['https://api.mexc.com/api/v3/exchangeInfo']);
+    expect((await mexcAdapter.search(ctx, ' ')).map((s) => s.symbol)).toEqual(['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT']);
+  });
+});
+
+describe('Gate', () => {
+  // Recorded from GET /api/v4/spot/candlesticks?currency_pair=BTC_USDT&interval=7d&limit=3 on 2026-12-27.
+  const recorded = [
+    ['1796601600', '5493175219.14433400', '47601.8', '51078.3', '45651.9', '46430', '114879.93757100', 'true'],
+    ['1797206400', '5921160163.46809800', '46445.5', '48025.5', '42506.8', '47601.9', '130308.12354007', 'true'],
+    ['1797811200', '5348502959.10362100', '49782.3', '50698.9', '44473.7', '46443.7', '112101.91546526', 'false'],
+  ];
+  const row = (t: number) => [String(t), '18', '2', '3', '0.5', '1', '9', 'true'];
+  const ask = { symbol: 'btc_usdt', timeframe: '1h' as const };
+  const NOW = 1_800_000_000; // a multiple of 3600
+  const clock = () => vi.useFakeTimers({ now: NOW * 1000, toFake: ['Date'] });
+  /** Like Gate: every bucket with from <= t <= to, both inclusive. */
+  const served = (oldest = 0) =>
+    fakeFetch((u) => {
+      const to = Number(u.searchParams.get('to'));
+      const out = [];
+      for (let t = Math.ceil(Math.max(oldest, Number(u.searchParams.get('from'))) / 3600) * 3600; t <= to; t += 3600) out.push(row(t));
+      return out;
+    });
+
+  it("maps Gate's column order field by field, with the base volume", () => {
+    const c = parseGateCandles(recorded)[0];
+    expect(c.time).toBe(1796601600);
+    expect(c.open).toBe(46430);
+    expect(c.high).toBe(51078.3);
+    expect(c.low).toBe(45651.9);
+    expect(c.close).toBe(47601.8);
+    expect(c.volume).toBe(114879.937571);
+  });
+
+  it('stops at `bars`, with from/to windows, the 7d code and no limit', async () => {
+    clock();
+    const f = fakeFetch(() => recorded);
+    const out = await gateAdapter.history(ctxFor(f), { symbol: 'BTC_USDT', timeframe: '1w', bars: 3 });
+    expect(out.map((c) => c.time)).toEqual([1796601600, 1797206400, 1797811200]);
+    expect(f.urls).toEqual([`https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=BTC_USDT&interval=7d&from=${NOW - 3 * 604800}&to=${NOW}`]);
+  });
+
+  it('pages backwards in windows of at most 1000 points until it has `bars`', async () => {
+    clock();
+    const f = served();
+    const out = await gateAdapter.history(ctxFor(f), { ...ask, bars: 1500 });
+    expect(out).toHaveLength(1500);
+    expect(out.at(-1)!.time).toBe(NOW);
+    expect(f.urls).toHaveLength(2);
+    expect(f.urls[0]).toContain(`interval=1h&from=${NOW - 999 * 3600}&to=${NOW}`);
+    const second = new URL(f.urls[1]).searchParams;
+    expect(second.get('to')).toBe(String(NOW - 999 * 3600 - 1));
+    expect(Number(second.get('to')) - Number(second.get('from'))).toBe(999 * 3600);
+  });
+
+  it('pages a range back to `from` and crops', async () => {
+    clock();
+    const f = served();
+    const from = NOW - 1500 * 3600;
+    const to = NOW - 100 * 3600;
+    const out = await gateAdapter.history(ctxFor(f), { ...ask, bars: 1, from, to });
+    expect(out[0].time).toBe(from);
+    expect(out.at(-1)!.time).toBe(to);
+    expect(out).toHaveLength(1401);
+    expect(f.urls[0]).toContain(`&to=${to}`);
+  });
+
+  it('treats the 10000-point depth as the start of history, never asking further back', async () => {
+    clock();
+    const earliest = NOW - GATE_MAX_POINTS_AGO * 3600;
+    const f = served();
+    const out = await gateAdapter.history(ctxFor(f), { ...ask, bars: 1, from: NOW - 20_000 * 3600 });
+    expect(out[0].time).toBe(earliest);
+    expect(out).toHaveLength(GATE_MAX_POINTS_AGO + 1);
+    for (const u of f.urls) expect(Number(new URL(u).searchParams.get('from'))).toBeGreaterThanOrEqual(earliest);
+    // Older than the depth altogether: no request, and the 404 the chart reads as the start of history.
+    const none = served();
+    await expect(gateAdapter.history(ctxFor(none), { ...ask, bars: 100, to: earliest - 1 })).rejects.toBeInstanceOf(NotFoundError);
+    expect(none.urls).toEqual([]);
+  });
+
+  it('words an empty range, an unknown pair, an error body and an unmapped timeframe', async () => {
+    await expect(gateAdapter.history(ctxFor(fakeFetch(() => [])), { ...ask, bars: 1, from: 1_600_000_000, to: 1_600_100_000 })).rejects.toThrow('Gate has no BTC_USDT 1h data from');
+    const unknown = fakeFetch(() => new Response('{"label":"INVALID_CURRENCY_PAIR","message":"Invalid currency pair NOPE_USDT"}', { status: 400 }));
+    const notFound = await gateAdapter.history(ctxFor(unknown), { symbol: 'NOPE_USDT', timeframe: '1h', bars: 5 }).catch((e: unknown) => e);
+    expect(notFound).toBeInstanceOf(NotFoundError);
+    expect((notFound as Error).message).toContain('e.g. BTC_USDT');
+    const notAPair = fakeFetch(() => new Response('{"label":"INVALID_PARAM_VALUE","message":"Invalid request parameter `currency_pair` value: NOPEXYZ"}', { status: 400 }));
+    await expect(gateAdapter.history(ctxFor(notAPair), { symbol: 'NOPEXYZ', timeframe: '1h', bars: 5 })).rejects.toBeInstanceOf(NotFoundError);
+    const refused = fakeFetch(() => new Response('{"label":"INVALID_PARAM_VALUE","message":"nope"}', { status: 400 }));
+    await expect(gateAdapter.history(ctxFor(refused), { ...ask, bars: 5 })).rejects.toBeInstanceOf(UpstreamError);
+    await expect(gateAdapter.history(ctxFor(fakeFetch(() => ({ label: 'SERVER_ERROR', message: 'try later' }))), { ...ask, bars: 5 })).rejects.toThrow('Gate: try later');
+    await expect(gateAdapter.history(ctxFor(fakeFetch(() => [])), { symbol: 'BTC_USDT', timeframe: '1M', bars: 5 })).rejects.toBeInstanceOf(InputError);
+  });
+
+  it('searches only tradable pairs and caches them', async () => {
+    const pair = (base: string, trade_status: string) => ({ id: `${base}_USDT`, base, quote: 'USDT', trade_status });
+    const f = fakeFetch(() => [pair('ALEPH', 'tradable'), pair('ALEOFF', 'untradable')]);
+    const ctx = ctxFor(f);
+    expect(await gateAdapter.search(ctx, 'ale')).toEqual([{ symbol: 'ALEPH_USDT', label: 'ALEPH / USDT', exchange: 'Gate', type: 'crypto' }]);
+    await gateAdapter.search(ctx, 'usdt');
+    expect(f.urls).toEqual(['https://api.gateio.ws/api/v4/spot/currency_pairs']);
+    expect((await gateAdapter.search(ctx, '')).map((s) => s.symbol)).toEqual(['BTC_USDT', 'ETH_USDT', 'SOL_USDT', 'XRP_USDT', 'DOGE_USDT']);
   });
 });
