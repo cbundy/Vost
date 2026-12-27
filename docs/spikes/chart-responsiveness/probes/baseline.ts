@@ -1,5 +1,5 @@
-// The baseline tables of the README: for each row and column, the median of the runs and their spread (lowest to
-// highest). Run: timeout 60 node docs/spikes/chart-responsiveness/probes/baseline.ts
+// The baseline and ranking tables of the README: for each row and column, the median of the runs and their spread
+// (lowest to highest). Run: timeout 60 node docs/spikes/chart-responsiveness/probes/baseline.ts
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,3 +42,46 @@ table('Continuous interactions', [
   ['input_delay_max_ms', 'input delay'],
 ], (i) => !switches(i));
 table('Switches', [['settle_median_ms', 'settle median'], ['settle_max_ms', 'settle max'], ['longtask_max_ms', 'longest task']], switches);
+
+// The ranking: each heavy chart interaction at 1x against its proposed budget, with where its CPU time went.
+const FRAME_TARGET_MS = 16.7;
+const SETTLE_TARGET_MS = 100;
+/** medianInterval, its sort and timeToLogical: the time to chart position conversion of drawings. */
+const CONVERSION = /client\/src\/lib\/drawingGeometry\.ts:(13|21|45)$/;
+
+/** Per interaction: the share of busy CPU time (percent) of each bucket and of the conversion, in every run. */
+const shares = new Map<string, Array<Record<string, number>>>();
+for (const f of files) {
+  let current: Record<string, number> = {};
+  let busy = 0;
+  for (const line of readFileSync(path.join(raw, f.replace('timings', 'attribution')), 'utf8').split('\n')) {
+    const head = /^chart-perf-(.+)-desktop\.cpuprofile: busy (\d+) ms/.exec(line);
+    const bucket = /^ {2}(lightweight-charts|chart code|react|other)\t([\d.]+) ms/.exec(line);
+    const fn = /^ {4}([\d.]+) ms\t\[[^\]]+\] (.+)$/.exec(line);
+    if (head) {
+      busy = Number(head[2]);
+      current = { conversion: 0 };
+      shares.set(head[1], [...(shares.get(head[1]) ?? []), current]);
+    } else if (bucket) current[bucket[1]] = (100 * Number(bucket[2])) / busy;
+    else if (fn && CONVERSION.test(fn[2])) current.conversion += (100 * Number(fn[1])) / busy;
+  }
+}
+
+const value = (key: string, column: string) => median(runs.map((r) => Number(r.get(key)![column])))!;
+const ranked = [...runs[0].keys()]
+  .filter((key) => key.startsWith('heavy 1x '))
+  .map((key) => {
+    const interaction = key.split(' ')[2];
+    const column = switches(interaction) ? 'settle_median_ms' : 'frame_p95_ms';
+    const target = switches(interaction) ? SETTLE_TARGET_MS : FRAME_TARGET_MS;
+    return { key, interaction, column, target, over: value(key, column) / target };
+  })
+  .sort((a, b) => b.over - a.over);
+console.log('\n### Ranked\n');
+console.log('| # | Interaction (heavy, 1x) | Measured | Budget | Times over | Chart library | Our chart code | of which time-to-position | React | Other |');
+console.log('|---|---|---|---|---|---|---|---|---|---|');
+ranked.forEach((r, n) => {
+  const share = (name: string) => `${Math.round(median(shares.get(r.interaction)!.map((s) => s[name]))!)}%`;
+  const measured = `${r.column === 'frame_p95_ms' ? 'frame p95' : 'settle'} ${cell(r.key, r.column)} ms`;
+  console.log(`| ${n + 1} | ${r.interaction} | ${measured} | ${r.target} ms | ${Math.round(r.over)}x | ${share('lightweight-charts')} | ${share('chart code')} | ${share('conversion')} | ${share('react')} | ${share('other')} |`);
+});

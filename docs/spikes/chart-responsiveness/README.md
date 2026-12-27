@@ -1,0 +1,194 @@
+# Chart responsiveness: baseline and slow spots
+
+Spike for issue #542. It measures how fast the main chart interactions are today and ranks what is slow. No app code
+changed; the fixes are the follow-ups under [Proposed issues](#proposed-issues).
+
+## Verdict
+
+**Replacing the chart engine is not warranted.** The library takes 1-5% of the CPU time of panning, zooming, drawing and switching timeframe on the heavy
+chart (12-13% of a symbol or Bars change). Our own code takes 75-93%, and one function that turns a drawing's time into
+a chart position takes 62-80%. A light chart already holds 60 frames a second without throttling on the same engine.
+Fix our code first, then measure again.
+
+## Method
+
+`npm run -s e2e:capture -- chart-perf` (scenario `e2e/capture/scenarios/chart-perf.ts`) builds the app, serves it
+against the fake upstream, drives it in headless Chromium at 1440x900 and writes the numbers. It fails only when a
+step cannot run.
+
+- **Light chart:** demo provider, DEMO, 1d, 1000 bars, volume and SMA 20, no drawings.
+- **Heavy chart:** 20000 bars; volume, SMA 20, EMA 200, Bollinger bands, VWAP, RSI, MACD and one Pine indicator with
+  plots, labels, lines and boxes; 200 drawings (trend lines, fib retracements, rectangles, text, long positions), half
+  in the visible year and half over the older history.
+- Each chart runs at CPU throttling 1x and 4x, and each interaction five times. The throttle applies to the measured
+  part only, not to preparing or checking it.
+- **Continuous interactions** (pan, zoom, crosshair, drawing a trend line, dragging one): frame times from a
+  `requestAnimationFrame` loop, long tasks, long animation frames and Event Timing. Mouse input is sent at a real
+  mouse's pace without waiting for the page.
+- **Switches** (symbol, timeframe, 1000 to 20000 bars): time from the input to a **settled** chart - the legend shows
+  the new symbol and timeframe (for bars, the chart data button shows the new count), no loading overlay is up, and two
+  animation frames have passed with no long task between them.
+- `idle` is three seconds with no input. The bar countdown's one-second timer repaints the whole chart, also with the
+  countdown turned off, so it runs for `idle` only and is held for every other row.
+- **Attribution:** the CPU profile of the slowest run of each heavy-chart interaction at 1x, mapped to source by
+  `probes/map-profile.ts` (a hidden-source-map build that must be byte identical to `client/dist`). Self time is split
+  into the chart library, our chart code (`components/chart/`, `ChartPanel.tsx`, the Pine primitives and the drawing
+  geometry in `lib/`), React and other (the browser's own work, garbage collection and the rest of the app).
+
+### Run it
+
+```sh
+timeout 5400 npm run -s e2e:capture -- chart-perf     # about 70 minutes today, nearly all of it the heavy chart
+timeout 60 node docs/spikes/chart-responsiveness/probes/baseline.ts   # the tables below, from raw/run*-timings.txt
+timeout 300 node docs/spikes/chart-responsiveness/probes/map-profile.ts docs/evidence/chart-perf   # after a run
+```
+
+### Where and how the baseline ran
+
+- Commit `e4a04c7` (app code as on `main` at 8d6f268, release v0.26.0), 2026-12-27.
+- A container with a quota of 4 CPUs (12 visible cores), Linux, `HeadlessChrome/156.0.8078.4`.
+- Three full runs of the command, each about 68 minutes.
+
+Limits of these numbers:
+
+- The three runs ran **at the same time**, each from its own copy of the repository, because one run is too long to
+  repeat three times in a row. The container hit its CPU quota in about 16% of scheduler periods while they ran. A later single run on a quiet machine should be a little faster, so compare
+  a fix against a new baseline taken the same way when the difference is small.
+- Headless Chromium draws in software on a shared container. Read the numbers as ratios between runs on the same
+  machine, not as what a given user sees.
+- On a heavy chart one repaint outlasts a whole gesture, so an interaction gets very few frames. Frame median is then
+  noisy (it is 16.7 ms when most callbacks fall between repaints); p95, max and the longest task say what a person feels.
+- Event Timing reports nothing for mouse moves and wheel turns, so input delay is `-` for those.
+
+## Baseline
+
+Median of 3 runs (lowest-highest), all times in ms.
+
+### Continuous interactions
+
+| Chart | CPU | Interaction | frame median | frame p95 | frame max | frames > 16.7 | frames > 50 | frames | longest task | longest animation frame | input delay |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| light | 1x | idle | 16.7 (16.7-16.7) | 16.8 (16.7-16.8) | 50 (33.3-50) | 327 (324-329) | 0 (0-0) | 953 (948-953) | 0 (0-0) | 0 (0-52.1) | - |
+| light | 1x | pan | 16.7 (16.7-16.7) | 16.7 (16.7-16.8) | 16.8 (16.8-50.1) | 133 (133-136) | 0 (0-1) | 265 (264-268) | 0 (0-64) | 0 (0-54.6) | 12.7 (8.7-13.4) |
+| light | 1x | zoom | 16.7 (16.7-16.7) | 16.8 (16.8-16.8) | 33.4 (16.8-33.4) | 111 (108-114) | 0 (0-0) | 228 (225-229) | 0 (0-0) | 0 (0-0) | 2.3 (1.9-9) |
+| light | 1x | crosshair | 16.7 (16.7-16.7) | 16.8 (16.8-16.8) | 33.3 (16.8-33.4) | 138 (130-142) | 0 (0-0) | 287 (287-288) | 0 (0-0) | 0 (0-0) | 16.9 (14.9-17.1) |
+| light | 1x | draw-trend-line | 16.7 (16.7-16.7) | 16.7 (16.7-16.8) | 16.8 (16.8-16.8) | 52 (49-55) | 0 (0-0) | 190 (187-193) | 0 (0-0) | 0 (0-0) | 15.8 (8.8-17.3) |
+| light | 1x | drag-drawing | 16.7 (16.7-16.7) | 16.7 (16.7-16.8) | 16.8 (16.8-16.8) | 62 (61-63) | 0 (0-0) | 220 (218-224) | 0 (0-0) | 0 (0-0) | 9.1 (4.2-9.1) |
+| light | 4x | idle | 16.7 (16.7-16.7) | 16.8 (16.7-16.8) | 133 (49.9-183) | 312 (309-343) | 2 (0-5) | 937 (913-954) | 54 (50-65) | 152 (0-202) | - |
+| light | 4x | pan | 16.7 (16.7-16.7) | 33.4 (33.3-33.4) | 83.4 (66.6-133) | 150 (130-155) | 2 (2-2) | 249 (249-255) | 66 (56-69) | 53.6 (51.7-134) | 22.8 (17-29.9) |
+| light | 4x | zoom | 16.7 (16.7-16.7) | 33.3 (33.3-33.4) | 50 (50-50.1) | 113 (106-119) | 0 (0-1) | 204 (201-209) | 50 (0-58) | 0 (0-0) | - |
+| light | 4x | crosshair | 16.7 (16.7-16.7) | 33.3 (33.3-50) | 50 (33.4-66.8) | 124 (122-130) | 0 (0-8) | 259 (236-277) | 0 (0-63) | 0 (0-71.4) | 18.6 (16.7-19.4) |
+| light | 4x | draw-trend-line | 16.7 (16.7-16.7) | 33.4 (33.4-33.4) | 66.7 (50-66.7) | 79 (74-83) | 2 (0-3) | 186 (177-187) | 55 (50-58) | 0 (0-57.4) | 46.2 (40.9-50.7) |
+| light | 4x | drag-drawing | 16.7 (16.7-16.7) | 50 (33.3-50) | 66.7 (66.7-100) | 99 (98-100) | 5 (3-6) | 210 (197-224) | 68 (56-77) | 55.4 (0-77.3) | 36.5 (35.6-54.9) |
+| heavy | 1x | idle | 933 (933-933) | 1160 (1017-1287) | 1183 (1050-1633) | 14 (14-15) | 14 (14-14) | 14 (14-15) | 1421 (1303-1626) | 1143 (1038-1618) | - |
+| heavy | 1x | pan | 1183 (1183-1217) | 1608 (1591-1658) | 1733 (1667-2117) | 25 (23-31) | 24 (21-26) | 35 (34-39) | 1745 (1571-1746) | 1759 (1561-1759) | 16 (10.6-17.3) |
+| heavy | 1x | zoom | 1333 (1300-1350) | 1608 (1503-1625) | 1783 (1717-1800) | 32 (27-33) | 25 (25-25) | 35 (35-35) | 1716 (1549-1884) | 1479 (1337-1494) | - |
+| heavy | 1x | crosshair | 16.7 (16.7-16.8) | 1521 (1383-1530) | 1533 (1383-1717) | 11 (10-11) | 5 (5-5) | 17 (16-17) | 1543 (1396-1720) | 0 (0-0) | 15.4 (14.2-16.7) |
+| heavy | 1x | draw-trend-line | 1033 (1033-1042) | 1388 (1333-1587) | 1417 (1417-1833) | 18 (16-22) | 16 (15-20) | 21 (18-24) | 1428 (1417-1844) | 1441 (1430-1857) | 934 (13.7-956) |
+| heavy | 1x | drag-drawing | 967 (933-983) | 1305 (1300-1354) | 1850 (1600-2467) | 48 (48-56) | 41 (40-42) | 56 (55-66) | 1859 (1578-2478) | 1855 (1580-2483) | - |
+| heavy | 4x | idle | 33.3 (33.3-33.3) | 33.3 (33.3-33.3) | 33.3 (33.3-33.3) | 0 (0-1) | 0 (0-0) | 0 (0-1) | 4580 (4337-4735) | 0 (0-0) | - |
+| heavy | 4x | pan | 5250 (5200-5267) | 6483 (6466-6517) | 6750 (6716-6766) | 59 (51-61) | 51 (45-51) | 65 (61-66) | 6504 (6317-6702) | 6721 (6680-6739) | 15.7 (13.9-19.7) |
+| heavy | 4x | zoom | 5416 (5375-5483) | 7463 (7451-7630) | 8033 (7750-8433) | 29 (28-32) | 25 (25-25) | 38 (35-38) | 6767 (6471-7150) | 8025 (7739-8419) | - |
+| heavy | 4x | crosshair | 16.7 (16.7-16.7) | 5930 (5893-5936) | 6183 (6050-6450) | 12 (11-14) | 5 (5-5) | 27 (25-35) | 6188 (6062-6449) | 0 (0-0) | 19.1 (18.4-21.7) |
+| heavy | 4x | draw-trend-line | 4100 (4100-4166) | 5751 (5733-6010) | 6367 (6266-6650) | 38 (34-38) | 33 (32-35) | 42 (41-44) | 6375 (6283-6660) | 6375 (6284-6658) | 15.8 (10.4-17.5) |
+| heavy | 4x | drag-drawing | 3817 (33.4-3950) | 4573 (4443-4608) | 5250 (5150-5266) | 65 (48-82) | 49 (42-54) | 91 (67-125) | 5205 (5186-5222) | 5104 (4814-5211) | - |
+
+### Switches
+
+| Chart | CPU | Interaction | settle median | settle max | longest task |
+|---|---|---|---|---|---|
+| light | 1x | symbol-switch-away | 73.3 (68.1-74.5) | 75.3 (71.6-92) | 0 (0-0) |
+| light | 1x | symbol-switch-back | 75.7 (69.4-77.6) | 81.9 (79.2-89.3) | 0 (0-0) |
+| light | 1x | tf-1d-to-1h | 88.7 (82.8-91.2) | 108 (92.9-121) | 0 (0-0) |
+| light | 1x | tf-1h-to-1d | 87.2 (83.6-88.2) | 99.1 (96.7-101) | 0 (0-0) |
+| light | 1x | bars-1000-to-20000 | 94.7 (79.6-96.1) | 113 (112-118) | 71 (64-83) |
+| light | 4x | symbol-switch-away | 152 (143-196) | 170 (161-230) | 73 (69-111) |
+| light | 4x | symbol-switch-back | 142 (136-150) | 192 (175-216) | 55 (53-81) |
+| light | 4x | tf-1d-to-1h | 250 (235-345) | 285 (279-396) | 123 (117-176) |
+| light | 4x | tf-1h-to-1d | 237 (232-317) | 344 (287-689) | 122 (117-287) |
+| light | 4x | bars-1000-to-20000 | 372 (289-376) | 393 (389-442) | 274 (273-275) |
+| heavy | 1x | symbol-switch-away | 5085 (4476-5688) | 6304 (5696-6969) | 2243 (1879-2697) |
+| heavy | 1x | symbol-switch-back | 15520 (14490-16543) | 18950 (17624-19255) | 8742 (8396-9267) |
+| heavy | 1x | tf-1d-to-1h | 30126 (29961-31023) | 37205 (32712-39188) | 25445 (21852-27333) |
+| heavy | 1x | tf-1h-to-1d | 31146 (29929-32268) | 34112 (33328-35329) | 22784 (22019-24509) |
+| heavy | 1x | bars-1000-to-20000 | 1521 (1246-4311) | 3943 (2142-4562) | 1709 (1032-1758) |
+| heavy | 4x | symbol-switch-away | 13304 (12337-15874) | 16071 (15393-16970) | 3632 (3503-4209) |
+| heavy | 4x | symbol-switch-back | 51891 (48579-52035) | 53213 (52460-56317) | 24093 (24068-25210) |
+| heavy | 4x | tf-1d-to-1h | 111655 (110703-112153) | 114219 (113242-124040) | 76527 (75738-77229) |
+| heavy | 4x | tf-1h-to-1d | 110746 (110525-111224) | 112260 (111616-172057) | 75154 (74321-122875) |
+| heavy | 4x | bars-1000-to-20000 | 12877 (12789-12955) | 13910 (13398-14634) | 5315 (5057-6837) |
+
+`heavy 4x idle` shows almost no frames because one repaint (the longest task, 4.6 s) outlasts the three seconds.
+`heavy 4x tf-1h-to-1d` has one outlier run in its maximum (172 s against about 112 s).
+
+## Slow spots
+
+Proposed budgets (the owner may change them): **16.7 ms** a frame for a continuous interaction, **100 ms** for a switch
+to settle. Ranked by how far the heavy chart at 1x misses them; "over budget" is p95 frame time (or settle time)
+divided by the budget.
+
+| # | Interaction (heavy, 1x) | Measured | Budget | Times over | Chart library | Our chart code | of which time-to-position | React | Other |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | tf-1h-to-1d | settle 31146 (29929-32268) ms | 100 ms | 311x | 5% | 86% | 75% | 0% | 9% |
+| 2 | tf-1d-to-1h | settle 30126 (29961-31023) ms | 100 ms | 301x | 5% | 87% | 75% | 0% | 8% |
+| 3 | symbol-switch-back | settle 15520 (14490-16543) ms | 100 ms | 155x | 4% | 86% | 74% | 0% | 10% |
+| 4 | zoom | frame p95 1608 (1503-1625) ms | 16.7 ms | 96x | 1% | 93% | 80% | 0% | 6% |
+| 5 | pan | frame p95 1608 (1591-1658) ms | 16.7 ms | 96x | 1% | 92% | 78% | 0% | 7% |
+| 6 | crosshair | frame p95 1521 (1383-1530) ms | 16.7 ms | 91x | 1% | 88% | 77% | 0% | 12% |
+| 7 | draw-trend-line | frame p95 1388 (1333-1587) ms | 16.7 ms | 83x | 1% | 92% | 80% | 0% | 7% |
+| 8 | drag-drawing | frame p95 1305 (1300-1354) ms | 16.7 ms | 78x | 1% | 92% | 80% | 0% | 7% |
+| 9 | idle | frame p95 1160 (1017-1287) ms | 16.7 ms | 69x | 1% | 92% | 79% | 0% | 7% |
+| 10 | symbol-switch-away | settle 5085 (4476-5688) ms | 100 ms | 51x | 13% | 75% | 66% | 0% | 11% |
+| 11 | bars-1000-to-20000 | settle 1521 (1246-4311) ms | 100 ms | 15x | 12% | 75% | 62% | 0% | 13% |
+
+"Chart library", "Our chart code", "React" and "Other" add up to the busy CPU time; "time-to-position" is the part of
+"Our chart code" spent in `medianInterval` and `timeToLogical` (`client/src/lib/drawingGeometry.ts`).
+
+The light chart is within budget at 1x (frame p95 16.7-16.8 ms, switches 73-95 ms). At 4x it misses it: frame p95
+33-50 ms (2-3x) and switches 142-372 ms (1.4-3.7x), worst for the Bars change.
+
+## Why it is slow
+
+`timeToLogical` places every drawing anchor and every Pine object on the time axis, on every repaint. Each call first
+computes the median gap between bars, by walking all loaded bars and sorting the gaps (`medianInterval`). With 20000
+bars, 200 drawings and a few hundred Pine lines, labels and boxes, one repaint does that many hundreds of times and
+takes about a second. That one cost explains why every interaction on the heavy chart is slow together.
+
+Two more things make it worse:
+
+- **The chart repaints every second while nobody touches it.** The bar countdown's timer asks for a repaint each second,
+  also with the countdown turned off, so the heavy chart is busy all the time.
+- **A switch blocks the page for one long task** (25 s of a 30 s timeframe switch). The profile shows the same
+  conversion inside it, but this spike did not establish what repeats it so often.
+
+## Proposed issues
+
+In this order. The first changes the numbers so much that the others should start with a new run of `chart-perf`.
+All numbers are the heavy chart at 1x unless said. "After 1" figures are estimates from the CPU shares, not measured.
+
+1. **Compute the bar interval once per data set, not once per anchor.** Slows everything ranked above (62-80% of CPU
+   time). Now: pan and zoom p95 1608 ms, timeframe switch 31 s. Target: under 1% of CPU time in the conversion; pan p95
+   under 400 ms and a timeframe switch under 8 s. Files: `client/src/lib/drawingGeometry.ts`,
+   `client/src/components/chart/drawingPrimitive.ts`, `client/src/components/pineDrawingsPrimitive.ts`.
+2. **Paint only the drawings and Pine objects in view.** Interactions: pan, zoom, crosshair, drawing, dragging. Now:
+   p95 1305-1608 ms, about 12% of it in chart code other than the conversion (after 1: roughly 150-200 ms of painting).
+   Target: p95 16.7 ms. Files: `drawingPrimitive.ts`, `pineDrawingsPrimitive.ts`, `client/src/components/chart/tools/`.
+3. **Break up or remove the long task in a symbol or timeframe switch.** Now: settle 5-31 s, longest task up to 25 s.
+   Target: 100 ms, and no task over 50 ms. Start by finding what repeats the anchor conversion within one task. Files:
+   `client/src/components/ChartPanel.tsx`, `drawingPrimitive.ts`, `chart/useDrawings.ts`, `components/usePineSeries.ts`.
+4. **Stop the once-a-second repaint of the whole chart.** Now: an untouched chart runs tasks of 1.4 s (4.6 s at 4x).
+   Target: no repaint with the countdown off; with it on, no task over 50 ms. Files:
+   `client/src/components/chart/useBarCountdown.ts`, `countdownPrimitive.ts`.
+5. **Speed up loading a long history.** Now: 1000 to 20000 bars settles in 1.5 s (12.9 s at 4x); the light chart's
+   Bars change takes 372 ms at 4x with a 274 ms task. The library is 12% of the heavy one. Target: 100 ms, or visible
+   progress within 100 ms. Files: `ChartPanel.tsx`, `client/src/state/chart.ts`, the indicator computations.
+6. **Light chart on a slow CPU.** Now (4x): dragging a drawing p95 50 ms, other gestures 33 ms, symbol switch 150 ms,
+   timeframe switch 250 ms. Target: 16.7 ms frames, 100 ms switches. Measure again after 1 to 4 first. Files:
+   `ChartPanel.tsx`, `drawingPrimitive.ts`.
+
+## Raw files
+
+`raw/run{1,2,3}-timings.txt` and `raw/run{1,2,3}-attribution.txt` (the commit, machine, byte-identity check and top
+functions of every profile). The last run's files are also in [`docs/evidence/chart-perf/`](../../evidence/chart-perf/),
+with a [screenshot of the heavy chart](../../evidence/chart-perf/chart-perf-heavy-desktop.png). The `.cpuprofile`
+files are large and not kept.

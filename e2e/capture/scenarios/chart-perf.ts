@@ -575,7 +575,7 @@ function cpuQuota(): string {
 
 export const chartPerf: Scenario = {
   name: 'chart-perf',
-  description: 'Measures, does not capture: frame times, long tasks and settle times of pan, zoom, crosshair, drawing, symbol, timeframe and Bars changes on a light and a heavy chart at 1x and 4x CPU throttling, with CPU time split by source; takes about 40 minutes while the heavy chart needs over a second per repaint',
+  description: 'Measures, does not capture: frame times, long tasks and settle times of pan, zoom, crosshair, drawing, symbol, timeframe and Bars changes on a light and a heavy chart at 1x and 4x CPU throttling, with CPU time split by source; takes about an hour while the heavy chart needs over a second per repaint',
   viewports: ['desktop'],
   async run(ctx) {
     const cdp = await ctx.page.context().newCDPSession(ctx.page);

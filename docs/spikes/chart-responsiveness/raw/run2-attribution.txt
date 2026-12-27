@@ -1,0 +1,161 @@
+commit e4a04c7959c607da04b8e828ec1a8bc1e0ee1c75
+cores 4 (container quota 4 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 4036 s
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x (main thread only)
+
+byte-identity check passed: 11 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-desktop.cpuprofile: busy 2191 ms, idle 144 ms
+  lightweight-charts	384.2 ms	18%
+  chart code	1362.1 ms	62%
+  react	7.8 ms	0%
+  other	436.4 ms	20%
+    891.2 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    227.4 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    225.0 ms	[other] (garbage collector)
+    205.2 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    137.2 ms	[other] (program)
+    98.3 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    47.2 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    30.8 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-crosshair-desktop.cpuprofile: busy 3003 ms, idle 36 ms
+  lightweight-charts	21.5 ms	1%
+  chart code	2633.0 ms	88%
+  react	1.7 ms	0%
+  other	346.4 ms	12%
+    1679.2 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    462.8 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    193.7 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    184.0 ms	[other] (garbage collector)
+    159.5 ms	[other] (program)
+    101.7 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    84.2 ms	[chart code] toPoint client/src/components/chart/drawingPrimitive.ts:184
+    19.2 ms	[chart code] W2 client/src/lib/drawingStyle.ts:199
+
+chart-perf-drag-drawing-desktop.cpuprofile: busy 12049 ms, idle 36 ms
+  lightweight-charts	91.7 ms	1%
+  chart code	10368.2 ms	86%
+  react	26.9 ms	0%
+  other	1562.0 ms	13%
+    7018.3 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    1844.8 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    817.7 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    665.7 ms	[other] (program)
+    648.7 ms	[other] (garbage collector)
+    146.7 ms	[other] H4e client/src/components/Watchlist.tsx:74
+    139.3 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    129.3 ms	[chart code] toPoint client/src/components/chart/drawingPrimitive.ts:184
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 6382 ms, idle 33 ms
+  lightweight-charts	74.0 ms	1%
+  chart code	5859.4 ms	92%
+  react	3.5 ms	0%
+  other	444.8 ms	7%
+    3861.8 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    1092.8 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    410.8 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    244.4 ms	[other] (program)
+    191.0 ms	[other] (garbage collector)
+    130.6 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    130.0 ms	[chart code] toPoint client/src/components/chart/drawingPrimitive.ts:184
+    28.4 ms	[chart code] poe client/src/lib/geometry/position.ts:92
+
+chart-perf-idle-desktop.cpuprofile: busy 7682 ms, idle 0 ms
+  lightweight-charts	64.6 ms	1%
+  chart code	7127.1 ms	93%
+  react	0.0 ms	0%
+  other	490.2 ms	6%
+    4891.0 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    1326.0 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    599.0 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    244.0 ms	[other] (program)
+    243.3 ms	[other] (garbage collector)
+    87.6 ms	[chart code] toPoint client/src/components/chart/drawingPrimitive.ts:184
+    32.4 ms	[chart code] Coe client/src/components/chart/tools/positionTool.ts:72
+    22.0 ms	[chart code] poe client/src/lib/geometry/position.ts:92
+
+chart-perf-pan-desktop.cpuprofile: busy 9253 ms, idle 35 ms
+  lightweight-charts	88.6 ms	1%
+  chart code	8581.2 ms	93%
+  react	3.0 ms	0%
+  other	579.7 ms	6%
+    5577.9 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    1534.2 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    527.3 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    319.2 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    312.1 ms	[other] (garbage collector)
+    301.9 ms	[chart code] toPoint client/src/components/chart/drawingPrimitive.ts:184
+    254.9 ms	[other] (program)
+    29.9 ms	[lightweight-charts] pc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-symbol-switch-away-desktop.cpuprofile: busy 8408 ms, idle 111 ms
+  lightweight-charts	781.8 ms	9%
+  chart code	6706.7 ms	80%
+  react	8.1 ms	0%
+  other	911.9 ms	11%
+    4804.3 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    1119.3 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    602.8 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    458.3 ms	[other] (program)
+    394.0 ms	[other] (garbage collector)
+    296.0 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    185.2 ms	[lightweight-charts] Wx node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    55.7 ms	[lightweight-charts] Line node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-symbol-switch-back-desktop.cpuprofile: busy 20169 ms, idle 61 ms
+  lightweight-charts	903.1 ms	4%
+  chart code	16955.9 ms	84%
+  react	23.1 ms	0%
+  other	2287.2 ms	11%
+    11558.6 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    3074.3 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    1206.3 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    1157.2 ms	[other] (garbage collector)
+    1004.7 ms	[other] (program)
+    385.3 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    292.3 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    166.0 ms	[chart code] W2 client/src/lib/drawingStyle.ts:199
+
+chart-perf-tf-1d-to-1h-desktop.cpuprofile: busy 37442 ms, idle 103 ms
+  lightweight-charts	1921.7 ms	5%
+  chart code	32599.5 ms	87%
+  react	9.9 ms	0%
+  other	2910.8 ms	8%
+    22461.0 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    5918.1 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    2689.1 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    2345.3 ms	[other] (garbage collector)
+    500.1 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    434.9 ms	[other] (program)
+    352.9 ms	[chart code] W2 client/src/lib/drawingStyle.ts:199
+    316.7 ms	[lightweight-charts] pc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-tf-1h-to-1d-desktop.cpuprofile: busy 33930 ms, idle 42 ms
+  lightweight-charts	1756.7 ms	5%
+  chart code	29180.2 ms	86%
+  react	15.8 ms	0%
+  other	2976.8 ms	9%
+    19858.0 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    5422.1 ms	[chart code] (anonymous) client/src/lib/drawingGeometry.ts:21
+    2521.4 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    2165.3 ms	[other] (garbage collector)
+    691.2 ms	[other] (program)
+    401.1 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    328.2 ms	[chart code] W2 client/src/lib/drawingStyle.ts:199
+    296.5 ms	[lightweight-charts] pc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-zoom-desktop.cpuprofile: busy 11709 ms, idle 30 ms
+  lightweight-charts	110.9 ms	1%
+  chart code	10914.6 ms	93%
+  react	1.2 ms	0%
+  other	682.0 ms	6%
+    9090.4 ms	[chart code] s8 client/src/lib/drawingGeometry.ts:13
+    656.5 ms	[chart code] u client/src/components/pineDrawingsPrimitive.ts:123
+    395.7 ms	[chart code] points client/src/components/chart/drawingPrimitive.ts:226
+    389.3 ms	[chart code] toPoint client/src/components/chart/drawingPrimitive.ts:184
+    377.8 ms	[other] (garbage collector)
+    293.6 ms	[other] (program)
+    43.0 ms	[chart code] W2 client/src/lib/drawingStyle.ts:199
+    37.6 ms	[chart code] poe client/src/lib/geometry/position.ts:92
