@@ -61,7 +61,13 @@ A chart from a market provider shows the price's currency after its title, and o
 
 Hover the badge for the exchange, the day's trading hours in the exchange's own time zone, and the delay with where the figure comes from. The delays are a table kept in Vost ([list and sources](../DATA-SOURCES.md#market-delays)). A market that is not in the table shows its currency with no badge. Demo data and local datasets show neither.
 
-On a phone the line sits under the chart buttons, and a long title is shortened from its start so the symbol and the badge stay on one line.
+A perpetual futures chart (Binance Perps, Bybit Perps, OKX Perps and Hyperliquid Perps) has one more line under the legend, such as `Mark 50,092.90 · Funding 0.0047% · 2h 14m`: the exchange's mark price, the funding rate of the current period (green when positive, red when negative) and the time until the next funding. It refreshes by itself while the tab is visible. If the figures cannot be loaded the line is hidden and the message log says why. Other charts have no such line.
+
+![Mark price, positive funding and countdown on a Binance Perps chart](../evidence/market-info/market-info-perp-binance-desktop.png)
+
+![Negative funding on a Hyperliquid Perps chart on a phone](../evidence/market-info/market-info-perp-hyperliquid-narrow.png)
+
+On a phone the legend sits under the chart buttons, and a long title is shortened from its start so the symbol and the badge stay on one line.
 
 ![A delayed German stock: currency and Delayed 15m badge](../evidence/market-info/market-info-delayed-desktop.png)
 
@@ -88,6 +94,7 @@ Each kind of data has its own rhythm. "Fetched" means the Vost server asks the p
 | Live candles (Binance, Coinbase, Kraken, Bybit, OKX, MEXC, Gate, Hyperliquid) | One websocket per feed, shared by every tab. How often it updates is set by the exchange (see [update rates](../DATA-SOURCES.md#update-rates)). | Every update is forwarded as soon as it arrives, with no extra delay or batching. One event stream per tab carries all its charts, with a keepalive every 15 s, and it reconnects by itself. |
 | History | Only when a chart opens, changes or scrolls back (pages of 1000 bars). A recorded market loads from the server's store and fetches only what is missing. | On request, as the chart loads. |
 | Yahoo Finance, China and Hong Kong, and Demo | No live stream. Some Yahoo markets are delayed; the chart's [badge](#currency-and-market-badge) says by how much. | The chart shows what was loaded and refreshes only when you reload or change it. |
+| Mark price and funding (perpetual charts) | On request, cached for 10 s on the server, so many charts on one symbol cost one call. | The chart asks every 30 s, only while the tab is visible. |
 | Watchlist quotes | About once a minute: a row is checked every 15 s and its quote refetched once it is 60 s old, and only while the tab is visible. | On each refetch. |
 | Alerts | Exchanges are watched on the live stream. Yahoo and China and Hong Kong are polled every `VOST_ALERT_POLL` seconds (60 by default); see [Alerts](alerts.md). | Fired alerts arrive as they trigger. |
 | Connection health checks | About once a minute (`VOST_STATUS_INTERVAL`); see [Connection light](charts.md#connection-light). | On each check. |

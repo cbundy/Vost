@@ -106,6 +106,19 @@ export interface ProviderInfo {
   hasSymbolList: boolean;
   /** `/api/search` finds symbols by name. */
   hasSearch: boolean;
+  /** A perpetual futures provider: `/api/perp-stats` answers its mark price and funding. */
+  hasPerpStats: boolean;
+}
+
+/** A perpetual contract's mark price and funding, as `GET /api/perp-stats` sends it. */
+export interface PerpStats {
+  markPrice: number;
+  /** A fraction: 0.000047 means 0.0047%. */
+  fundingRate: number;
+  /** When the next funding settles, unix milliseconds. */
+  nextFundingTime: number;
+  /** Null when the exchange does not say. */
+  fundingIntervalHours: number | null;
 }
 
 /** What a symbol's market is, as `GET /api/market-info` sends it: the legend's currency and feed badge. */

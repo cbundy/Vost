@@ -8,6 +8,8 @@ interface Case {
   symbol: string;
   ccy: string | null;
   badge: string | null;
+  /** A perpetual: the colour class of its funding in the fake upstream. */
+  funding?: 'pos' | 'neg';
 }
 
 /** The fake upstream's Yahoo sessions are open around now, except NVDA's, which ended an hour ago. */
@@ -17,6 +19,8 @@ const CASES: Case[] = [
   { slug: 'realtime', providerId: 'yahoo', name: 'Yahoo Finance', symbol: 'AAPL', ccy: 'USD', badge: 'Real-time' },
   { slug: 'closed', providerId: 'yahoo', name: 'Yahoo Finance', symbol: 'NVDA', ccy: 'USD', badge: 'Market closed' },
   { slug: 'live', providerId: 'binance', name: 'Binance', symbol: 'BTCUSDT', ccy: 'USDT', badge: 'Live' },
+  { slug: 'perp-binance', providerId: 'binance-perps', name: 'Binance Perps', symbol: 'BTCUSDT', ccy: 'USDT', badge: 'Live', funding: 'pos' },
+  { slug: 'perp-hyperliquid', providerId: 'hyperliquid-perps', name: 'Hyperliquid Perps', symbol: 'BTC', ccy: 'USDC', badge: 'Live', funding: 'neg' },
   { slug: 'demo', providerId: 'demo', name: 'Demo (offline)', symbol: 'DEMO', ccy: null, badge: null },
 ];
 
@@ -46,9 +50,35 @@ async function measure(page: Page) {
   });
 }
 
+/** The funding line's box against the legend's title line and the chart buttons, and whether it is one line. */
+async function measureStrip(page: Page) {
+  return page.evaluate(() => {
+    const strip = document.querySelector('.chart-legend .legend-perp')!;
+    const box = strip.getBoundingClientRect();
+    const overlaps = (selector: string) =>
+      [...document.querySelectorAll(selector)]
+        .map((el) => el.getBoundingClientRect())
+        .some((r) => r.width > 0 && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom);
+    // The countdown follows the wall clock, so the room is checked with its longest form, put back before React ticks.
+    const countdown = strip.querySelector('b:last-of-type')!.firstChild!;
+    const shown = countdown.nodeValue;
+    const text = (strip as HTMLElement).innerText;
+    countdown.nodeValue = '59m 59s';
+    const truncated = strip.scrollWidth > strip.clientWidth;
+    countdown.nodeValue = shown;
+    return {
+      text,
+      // Under two text heights: one line.
+      lines: box.height < 2 * parseFloat(getComputedStyle(strip).fontSize) ? 1 : 2,
+      overlaps: ['.chart-legend .legend-line', '.chart-toolbar button', '.price-scale-buttons button'].filter(overlaps),
+      truncated,
+    };
+  });
+}
+
 export const marketInfo: Scenario = {
   name: 'market-info',
-  description: "The legend's currency and badge (delayed, future, real-time, closed, live; none on demo), the badge's tooltip text, and one title row at phone widths",
+  description: "The legend's currency and badge (delayed, future, real-time, closed, live; none on demo), the badge's tooltip text, one title row at phone widths, and the funding line of perpetual charts",
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -90,6 +120,23 @@ export const marketInfo: Scenario = {
           });
         }
         if (ctx.viewport === 'narrow') await page.setViewportSize({ width: 390, height: 844 });
+      }
+      if (c.funding) {
+        for (const width of ctx.viewport === 'narrow' ? [390, 360] : [1440]) {
+          await ctx.step(`${c.symbol} at ${width}px: one funding line, clear of the title and the buttons`, async () => {
+            await page.setViewportSize({ width, height: ctx.viewport === 'narrow' ? 844 : 900 });
+            await page.locator(`.chart-legend .legend-perp b.${c.funding}`).waitFor();
+            await page.waitForTimeout(300);
+            const m = await measureStrip(page);
+            notes.push(`  ${width}px: "${m.text}" (${c.funding}); ${m.lines} line, overlaps: ${m.overlaps.join(', ') || 'nothing'}, truncated with the longest countdown: ${m.truncated}`);
+            if (m.lines !== 1 || m.truncated || m.overlaps.length > 0 || !/^Mark [\d,.]+ · Funding -?\d+\.\d{4}% · (\d+h \d+m|\d+m \d+s|now)$/.test(m.text)) throw new Error(`the funding line is wrong: ${JSON.stringify(m)}`);
+          });
+        }
+        if (ctx.viewport === 'narrow') await page.setViewportSize({ width: 390, height: 844 });
+      } else if ((await page.locator('.chart-legend .legend-perp').count()) !== 0) {
+        throw new Error(`${c.symbol} is not a perpetual and shows a funding line`);
+      } else {
+        notes.push('  no funding line');
       }
       if (c.slug === 'live') {
         await ctx.step('the hovered badge stays the same element while live ticks rewrite the legend', async () => {

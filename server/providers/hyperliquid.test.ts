@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { NotFoundError } from './errors.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NotFoundError, UpstreamError } from './errors.ts';
 import { hyperliquidPerpsAdapter, hyperliquidSpotAdapter } from './hyperliquid.ts';
 import { createSymbolCache } from './symbolCache.ts';
 import type { AdapterContext } from './types.ts';
 import type { FetchFn } from './upstream.ts';
 
 const HOUR = 3600;
+
+afterEach(() => vi.useRealTimers());
 
 const META = {
   universe: [
@@ -153,4 +155,53 @@ describe('Hyperliquid search', () => {
     const hl = fakeHl();
     expect(await hyperliquidSpotAdapter.search(hl.ctx, 'hype')).toEqual([{ symbol: 'HYPE/USDC', label: 'HYPE / USDC', exchange: 'Hyperliquid', type: 'crypto' }]);
   });
+});
+
+describe('Hyperliquid perp stats', () => {
+  const reply = [
+    { universe: [{ name: 'BTC' }, { name: 'ETH' }, { name: 'kPEPE' }] },
+    [
+      { markPx: '50092.9', funding: '-0.0000125' },
+      { markPx: '3000.5', funding: '0.0000125' },
+      { markPx: '0.0123' },
+    ],
+  ];
+  const ctxReplying = (out: () => Response) => {
+    const bodies: unknown[] = [];
+    const fetch = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return out();
+    }) as unknown as FetchFn;
+    return { ctx: { fetch, symbols: createSymbolCache() } satisfies AdapterContext, bodies };
+  };
+  const ok = () => new Response(JSON.stringify(reply), { status: 200 });
+
+  it('reads the context at the coin index in universe; funding is due on the next whole hour', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2026-06-10T07:00:00Z'));
+    const h = ctxReplying(ok);
+    expect(await hyperliquidPerpsAdapter.perpStats!(h.ctx, 'eth')).toEqual({
+      markPrice: 3000.5,
+      fundingRate: 0.0000125,
+      nextFundingTime: Date.parse('2026-06-10T08:00:00Z'),
+      fundingIntervalHours: 1,
+    });
+    expect(h.bodies).toEqual([{ type: 'metaAndAssetCtxs' }]);
+    vi.setSystemTime(Date.parse('2026-06-10T07:59:59.999Z'));
+    expect((await hyperliquidPerpsAdapter.perpStats!(ctxReplying(ok).ctx, 'BTC')).nextFundingTime).toBe(Date.parse('2026-06-10T08:00:00Z'));
+  });
+
+  it.each([
+    ['an unknown symbol', 'NOPE'],
+    ['a missing funding rate', 'kPEPE'],
+  ])('reports %s as not found', async (_name, symbol) => {
+    await expect(hyperliquidPerpsAdapter.perpStats!(ctxReplying(ok).ctx, symbol)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('reports an upstream failure as UpstreamError', async () => {
+    const h = ctxReplying(() => new Response('nope', { status: 403 }));
+    await expect(hyperliquidPerpsAdapter.perpStats!(h.ctx, 'BTC')).rejects.toBeInstanceOf(UpstreamError);
+  });
+
+  it('is not offered on spot', () => expect(hyperliquidSpotAdapter.perpStats).toBeUndefined());
 });

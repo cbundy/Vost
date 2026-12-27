@@ -112,6 +112,7 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - Assets: USDT-margined perpetual futures (`BTCUSDT`), including the TradFi perpetuals on gold, stocks and the like (`XAUUSDT`, `TSLAUSDT`).
 - Symbol listing: `GET /fapi/v1/exchangeInfo`, keeping `status` TRADING, `quoteAsset` USDT and `contractType` `PERPETUAL` or `TRADIFI_PERPETUAL`. Dated quarterly futures and USDC or coin quoted contracts are left out.
 - Candles: `GET /fapi/v1/klines?symbol=&interval=&limit=&endTime=`, the same row format as spot.
+- Mark price and funding: `GET /fapi/v1/premiumIndex?symbol=` (`markPrice`, `lastFundingRate`, `nextFundingTime`); it does not carry the funding interval. An unknown symbol answers HTTP 400 with code -1121. Checked 2026-12-27. [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Mark-Price).
 - Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M.
 - History: Vost asks for 1000 per request (weight 5; 1500 is allowed but weighs 10) and paginates backwards with `endTime`, back to the contract's listing (BTCUSDT daily bars start on 2019-09-08). Spans work as on spot.
 - Rate limits: 2400 request weight per minute per IP (reported by `exchangeInfo`). [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Kline-Candlestick-Data).
@@ -276,6 +277,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Assets: USDT perpetual futures (`BTCUSDT`).
 - Symbol listing: `GET https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000`, following `nextPageCursor` until it is empty (at most 10 pages), keeping `status` Trading, `contractType` `LinearPerpetual` and `quoteCoin` USDT. Dated `LinearFutures` and USDC perpetuals are left out.
 - Candles: `GET /v5/market/kline?category=linear&symbol=&interval=&limit=&end=`, the same row format as spot.
+- Mark price and funding: `GET /v5/market/tickers?category=linear&symbol=` (`markPrice`, `fundingRate`, `nextFundingTime`, `fundingIntervalHour`). An unknown symbol answers retCode 10001. Checked 2026-12-27. [Docs](https://bybit-exchange.github.io/docs/v5/market/tickers).
 - Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M.
 - History: 1000 per request, paginate with `end`, back to the contract's listing (BTCUSDT daily bars start on 2020-03-25). Spans work as on spot.
 - Rate limits: shared with spot, 600 requests per 5 seconds per IP. [Docs](https://bybit-exchange.github.io/docs/v5/rate-limit).
@@ -308,6 +310,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Assets: USDT-margined linear perpetual swaps (`BTC-USDT-SWAP`). Vost refuses an instrument id without `-SWAP`, since the same endpoints also serve spot.
 - Symbol listing: `GET https://www.okx.com/api/v5/public/instruments?instType=SWAP`, keeping `state` live, `ctType` linear and `settleCcy` USDT. `baseCcy` and `quoteCcy` are empty for swaps, so the label comes from `ctValCcy`.
 - Candles: `GET /api/v5/market/history-candles?instId=&bar=&limit=&after=`. The row format is spot's, but `vol` counts contracts (one BTC-USDT-SWAP contract is 0.01 BTC), so Vost takes the volume in coins from `volCcy`, for history and live.
+- Mark price and funding: `GET /api/v5/public/funding-rate?instId=` (`fundingRate`, `fundingTime` is the next settlement and `nextFundingTime` the one after) and `GET /api/v5/public/mark-price?instType=SWAP&instId=` (`markPx`). An unknown instrument answers code 51001. Checked 2026-12-27. [Docs](https://www.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate).
 - Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M. Native daily bars use UTC+8 days, as on spot.
 - History: 100 per request, paginate with `after`, back to the swap's listing (BTC-USDT-SWAP daily bars start on 2019-11-27). Spans work as on spot.
 - Rate limits: 20 requests per 2 seconds per IP for candle endpoints. [Docs](https://www.okx.com/docs-v5/en/#overview-rate-limits).
@@ -357,6 +360,7 @@ Two providers share one adapter file: "Hyperliquid Perps" (`hyperliquid-perps`) 
 - Spot list: `{"type":"spotMeta"}` returns `tokens[]` (511) and `universe[]` of `{tokens:[base,quote], name, index}` (347 pairs). A token's `index` is not its position in `tokens[]` (the highest is 1308): look tokens up by `.index`.
 - Coin naming: perps use the name (`BTC`, `kPEPE`); spot pairs use `@<index>` (HYPE/USDC is `@107`, UBTC/USDC `@142`, UETH/USDC `@151`, USOL/USDC `@156`) except `PURR/USDC`, which is its own name. Names are case-sensitive: `btc` answers HTTP 500 with body `null`. Vost symbols are `BTC`, `kPEPE` and `HYPE/USDC` (readable `<BASE>/<QUOTE>`, `@107` also accepted); the server maps any letter case to the exact coin and answers 404 for an unknown symbol.
 - Candles: `{"type":"candleSnapshot","req":{"coin":"BTC","interval":"1h","startTime":<ms>,"endTime":<ms>}}` returns an ascending array of `{t,T,s,i,o,c,h,l,v,n}` (strings for prices and volume, `t` open time in ms, `T` close time). `endTime` is inclusive. A span with no data answers 200 `[]`.
+- Mark price and funding (perps): `{"type":"metaAndAssetCtxs"}` returns `[meta, assetCtxs]`, the contexts in the order of `meta.universe` (`markPx`, `funding`). Funding settles every hour on the hour (UTC). Checked 2026-12-27. [Docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals).
 - Timeframes: per the docs 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 8h, 12h, 1d, 3d, 1w, 1M (Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M).
 - Retention: only the latest 5000 candles per timeframe are kept (a 1h request from time 0 returned 5003 candles, the oldest in 2026-04), so 1m history covers about 3.5 days. A span starts at `endTime = to*1000 + 999` and pages back in windows of at most 5000 candles until `from` or an empty window.
 - Rate limits: about 1200 weight per minute per IP across REST (per the docs; `candleSnapshot` costs extra weight per 60 candles returned). [Docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits).

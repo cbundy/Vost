@@ -27,6 +27,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: true,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'coinbase',
@@ -39,6 +40,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'kraken',
@@ -57,6 +59,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'bybit',
@@ -69,6 +72,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'okx',
@@ -81,6 +85,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'mexc',
@@ -93,6 +98,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'gate',
@@ -105,6 +111,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'binance-perps',
@@ -117,6 +124,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: true,
     hasSearch: true,
+    hasPerpStats: true,
   },
   {
     id: 'bybit-perps',
@@ -129,6 +137,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: true,
   },
   {
     id: 'okx-perps',
@@ -141,6 +150,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: true,
   },
   {
     id: 'hyperliquid-perps',
@@ -154,6 +164,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: true,
   },
   {
     id: 'hyperliquid-spot',
@@ -172,6 +183,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'yahoo',
@@ -197,6 +209,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: false,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'cn-hk',
@@ -216,6 +229,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: false,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
 ];
 
