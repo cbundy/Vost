@@ -22,9 +22,10 @@ async function probe(page: Page): Promise<Probe> {
       cells: cells.length,
       shown: cells.filter((c) => !c.classList.contains('away')).length,
       activeCells: cells.filter((c) => c.dataset.active === 'true' && c.classList.contains('active')).length,
-      topBarSymbol: document.querySelector<HTMLInputElement>('.topbar .symbol-search input')?.value ?? '',
-      // the legend reads "Demo (offline) · DEMO · 1d": keep the symbol
-      titles: cells.map((c) => (c.querySelector('.legend-title')?.textContent ?? '').split(' · ')[1] ?? ''),
+      // the box and the legend name a symbol with its prefix ("DEMO:DEMO"): keep the symbol
+      topBarSymbol: (document.querySelector<HTMLInputElement>('.topbar .symbol-search input')?.value ?? '').replace(/^[A-Z]+:/, ''),
+      // the legend reads "Demo (offline) · DEMO:DEMO · 1d"
+      titles: cells.map((c) => ((c.querySelector('.legend-title')?.textContent ?? '').split(' · ')[1] ?? '').replace(/^[A-Z]+:/, '')),
       boxes: cells.map(rect),
       overflowX: document.documentElement.scrollWidth > innerWidth,
     };

@@ -21,6 +21,8 @@ To chat with a local model inside Vost itself, without another app, use the [Ass
 | `get_job` | One job with its result: the metrics, with long trade lists and tables cut short and per-bar series left out |
 | `list_strategies` | The built-in strategies the server can backtest, with their parameters |
 
+A tool that takes `provider` and `symbol` also takes a [prefixed symbol](data.md#symbol-prefixes), such as `XETR:SAP` or `BINANCE:BTCUSDT`, with `provider` left out. This goes for `get_history` and for the actions below. A `provider` that disagrees with the prefix is an error. Results name the provider and its own symbol. Only `search_symbols` needs a `provider`.
+
 A long history is a lot of text for a model. Ask for as many bars as you need, especially with a small local model.
 
 ## Actions

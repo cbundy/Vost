@@ -11,7 +11,7 @@ export const customTimeframe: Scenario = {
     const narrow = ctx.viewport === 'narrow';
     const more = page.getByRole('button', { name: 'More', exact: true });
     const providerSelect = narrow ? page.getByRole('dialog', { name: 'More' }).locator('select').first() : page.locator('.topbar select').first();
-    const title = (tf: string) => page.locator('.chart-legend .legend-title', { hasText: `Coinbase · BTC-USD · ${tf}` });
+    const title = (tf: string) => page.locator('.chart-legend .legend-title', { hasText: `Coinbase · COINBASE:BTC-USD · ${tf}` });
     const timeframeSelect = page.locator('.topbar select[title="Timeframe"]');
     const dialog = page.locator('.modal', { has: page.getByRole('heading', { name: 'Custom intervals' }) });
     const openDialog = async () => {

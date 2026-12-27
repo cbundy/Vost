@@ -27,7 +27,7 @@ export const outage: Scenario = {
         await page.goto('/');
         await ctx.waitForChart();
         await page.locator('.topbar select').first().selectOption('binance');
-        await page.locator('.chart-legend .legend-title', { hasText: 'Binance · BTCUSDT · 1h' }).waitFor();
+        await page.locator('.chart-legend .legend-title', { hasText: 'Binance · BINANCE:BTCUSDT · 1h' }).waitFor();
         // A page reload would clear this marker.
         await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
         navigations = 0;

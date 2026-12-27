@@ -1,3 +1,4 @@
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { PROVIDER_CATALOG } from '../../../shared/providerCatalog.ts';
 import type { Page } from 'playwright';
 import { liveButton, waitLive } from '../topbar.ts';
@@ -27,7 +28,7 @@ export const networkAudit: Scenario = {
     for (const info of PROVIDER_CATALOG) {
       await ctx.step(`switch to ${info.id}`, async () => {
         await providerSelect.selectOption(info.id);
-        await title(info.name, info.defaultSymbol, info.defaultTimeframe).waitFor();
+        await title(info.name, toPrefixed(info.id, info.defaultSymbol), info.defaultTimeframe).waitFor();
         await page.locator('.chart-legend .legend-ohlc').waitFor();
       });
       await ctx.screenshot(`provider-${info.id}`);
@@ -35,12 +36,12 @@ export const networkAudit: Scenario = {
 
     await ctx.step('switch to binance for the timeframe, search and live steps', async () => {
       await providerSelect.selectOption('binance');
-      await title('Binance', 'BTCUSDT', '1h').waitFor();
+      await title('Binance', 'BINANCE:BTCUSDT', '1h').waitFor();
     });
     for (const tf of ['15m', '5m']) {
       await ctx.step(`timeframe ${tf}`, async () => {
         await page.locator('select[title="Timeframe"]').selectOption(tf);
-        await title('Binance', 'BTCUSDT', tf).waitFor();
+        await title('Binance', 'BINANCE:BTCUSDT', tf).waitFor();
       });
     }
     await ctx.screenshot('timeframe');
@@ -50,7 +51,7 @@ export const networkAudit: Scenario = {
       await input.click();
       await input.fill('ETH');
       await page.locator('.symbol-suggestion', { hasText: 'ETHUSDT' }).first().click();
-      await title('Binance', 'ETHUSDT', '5m').waitFor();
+      await title('Binance', 'BINANCE:ETHUSDT', '5m').waitFor();
     });
     await ctx.screenshot('search');
 
@@ -61,7 +62,7 @@ export const networkAudit: Scenario = {
       const row = panel.locator('.wl-row', { hasText: 'ETHUSDT' }).first();
       await row.waitFor();
       await providerSelect.selectOption('coinbase');
-      await title('Coinbase', 'BTC-USD', '1h').waitFor();
+      await title('Coinbase', 'COINBASE:BTC-USD', '1h').waitFor();
       // Coinbase builds its live candles from the trade feed; the audit covers that socket too.
       await waitLive(page, 'live'); // charts open live on their own
       await ctx.screenshot('live-coinbase');
@@ -69,7 +70,7 @@ export const networkAudit: Scenario = {
       await waitLive(page, 'off');
       await row.click();
       // The seeded list already holds ETHUSDT, so opening it loads the provider's default timeframe.
-      await title('Binance', 'ETHUSDT', '1h').waitFor();
+      await title('Binance', 'BINANCE:ETHUSDT', '1h').waitFor();
     });
     await ctx.screenshot('watchlist');
 

@@ -1,3 +1,4 @@
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 
@@ -59,7 +60,7 @@ export const marketInfo: Scenario = {
         await page.goto('about:blank');
         await ctx.settings.put('prefs.v1', { providerId: c.providerId, symbol: c.symbol, timeframe: '1h' });
         await page.goto('/');
-        await page.locator('.chart-legend .legend-title', { hasText: `${c.name} · ${c.symbol} · 1h` }).waitFor();
+        await page.locator('.chart-legend .legend-title', { hasText: `${c.name} · ${toPrefixed(c.providerId, c.symbol)} · 1h` }).waitFor();
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
       });
       await ctx.step(`${c.symbol}: currency and badge`, async () => {

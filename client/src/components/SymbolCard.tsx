@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { fmtNum } from '../lib/format';
 import { getProvider } from '../lib/providers';
 import { CARD_BARS, cardStats } from '../lib/quotes';
@@ -29,7 +30,7 @@ export function SymbolCard() {
   return (
     <div className="symbol-card" aria-label="Symbol summary">
       <div className="sc-title">
-        <strong>{symbol}</strong>
+        <strong>{toPrefixed(providerId, symbol)}</strong>
         <span className="sc-sub">{provider.name}</span>
       </div>
       {label !== symbol && <div className="sc-sub">{label}</div>}

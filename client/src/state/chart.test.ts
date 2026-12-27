@@ -248,6 +248,34 @@ describe('openWatchItem', () => {
     expect(chartOf(useStore).getState().symbol).toBe('XBTUSD');
     expect(loadData).toHaveBeenCalledTimes(1);
   });
+
+  it('a searched pick from another provider ends with one load', async () => {
+    const { useStore } = await import('./store');
+    const { openPick } = await import('../lib/providers/searchAll');
+    track(useStore);
+    const loadData = vi.fn().mockResolvedValue(undefined);
+    chartOf(useStore).setState({ providerId: 'binance', symbol: 'BTCUSDT', loadData });
+    openPick(chartOf(useStore).getState(), { providerId: 'yahoo', symbol: 'SAP.DE' });
+    expect(snap(useStore)).toMatchObject({ providerId: 'yahoo', symbol: 'SAP.DE' });
+    expect(loadData).toHaveBeenCalledTimes(1);
+  });
+
+  it('the legend label names the symbol with its prefix', async () => {
+    const { useStore } = await import('./store');
+    const { getProvider } = await import('../lib/providers');
+    track(useStore);
+    const candle = (time: number) => ({ time, open: 1, high: 1, low: 1, close: 1, volume: 1 });
+    const yahoo = getProvider('yahoo');
+    const real = yahoo.fetchHistory;
+    yahoo.fetchHistory = async () => [candle(0), candle(3600)];
+    try {
+      chartOf(useStore).setState({ providerId: 'yahoo', symbol: 'SAP.DE', timeframe: '1h' });
+      await chartOf(useStore).getState().loadData();
+      expect(chartOf(useStore).getState().dataLabel).toBe('Yahoo Finance · XETR:SAP · 1h');
+    } finally {
+      yahoo.fetchHistory = real;
+    }
+  });
 });
 
 

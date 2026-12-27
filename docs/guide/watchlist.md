@@ -22,7 +22,19 @@ Rows show the last price and change (**Last** and **Chg**) from their own data s
 
 ## Symbol search
 
-The search box in the top bar lists a provider's symbols (browse the full list or type to filter) and has an add-to-watchlist action on each result.
+The search box in the top bar finds symbols across markets. It shows the chart's symbol by its [prefixed name](data.md#symbol-prefixes), as do the watchlist rows.
+
+- Left as it is, the box lists the current provider's symbols.
+- Type a prefixed symbol, such as `XETR:SAP` or `BINANCE:BTCUSDT.P`, and press Enter to open it at once.
+- Type a name or ticker to search the current provider, Yahoo Finance and Binance. Results are grouped by market, the current provider's first. Picking one switches the chart to its provider.
+- An unknown prefix shows **Unknown market** above the current provider's own results, and Enter loads the text as that provider's symbol.
+- The **+** on a result adds it to the watchlist under its own provider.
+
+![Results for a name, grouped by market](../evidence/markets-search/markets-search-grouped-desktop.png)
+
+![An unknown prefix](../evidence/markets-search/markets-search-unknown-desktop.png)
+
+![The watchlist with prefixed names](../evidence/markets-search/markets-search-watchlist-desktop.png)
 
 ## Import and export
 

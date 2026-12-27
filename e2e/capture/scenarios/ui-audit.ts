@@ -1,3 +1,4 @@
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -308,7 +309,7 @@ export const uiAudit: Scenario = {
       await ctx.step(`switch to ${p.id}`, () =>
         act(`provider ${p.id}`, async () => {
           await selectProvider(p.id);
-          await title(p.name, p.defaultSymbol, p.defaultTimeframe).waitFor();
+          await title(p.name, toPrefixed(p.id, p.defaultSymbol), p.defaultTimeframe).waitFor();
           await page.locator('.chart-legend .legend-ohlc').waitFor();
         }),
       );
@@ -320,7 +321,7 @@ export const uiAudit: Scenario = {
     await ctx.step('binance for the symbol steps', () =>
       act('provider binance', async () => {
         await selectProvider('binance');
-        await title('Binance', 'BTCUSDT', '1h').waitFor();
+        await title('Binance', 'BINANCE:BTCUSDT', '1h').waitFor();
       }),
     );
     const search = page.locator('.symbol-search input');
@@ -356,7 +357,7 @@ export const uiAudit: Scenario = {
         await search.click();
         await search.fill('BTCUSDT');
         await search.press('Enter');
-        await title('Binance', 'BTCUSDT', '1h').waitFor();
+        await title('Binance', 'BINANCE:BTCUSDT', '1h').waitFor();
       }),
     );
 
@@ -756,7 +757,7 @@ export const uiAudit: Scenario = {
       await page.goto('/');
       await ctx.waitForChart();
       await selectProvider('binance');
-      await title('Binance', 'BTCUSDT', '1h').waitFor();
+      await title('Binance', 'BINANCE:BTCUSDT', '1h').waitFor();
       // a provider failure: the fake upstream is stopped, then Load is pressed
       await ctx.upstream.stop();
       await act('load with the upstream down', async () => {

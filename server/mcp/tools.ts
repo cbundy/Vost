@@ -14,9 +14,10 @@ import { InputError, NotFoundError, UpstreamError } from '../providers/errors.ts
 import type { SettingsChanges } from '../settings/changes.ts';
 import type { DocStore } from '../settings/store.ts';
 import { ACTION_TOOLS, logAction, oneLine, startAction, type ActionNote } from './actions.ts';
-import { ActionError, integer, isRecord, providerArg, string, text } from './args.ts';
+import { ActionError, integer, isRecord, PREFIXED_SYMBOL, providerArg, string, symbolProviderArg, text } from './args.ts';
 import { boundResult } from './result.ts';
 import { STRATEGY_CATALOG } from './strategies.ts';
+import { resolvePrefixed } from './symbols.ts';
 import { WATCHLIST_TOOLS } from './watchlists.ts';
 
 export { boundResult };
@@ -96,14 +97,14 @@ export const TOOLS: readonly Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        provider: providerArg,
-        symbol: string('Symbol as the provider writes it, such as BTCUSDT; search_symbols finds it'),
+        provider: symbolProviderArg,
+        symbol: string(`Symbol as the provider writes it, such as BTCUSDT (search_symbols finds it), ${PREFIXED_SYMBOL}`),
         timeframe: string('Bar length: a number and a unit m, h, d, w or M, such as 15m, 1h or 1d'),
         bars: integer(`How many bars (default ${DEFAULT_BARS}); ignored when from is set`, { minimum: 1, maximum: MAX_BARS }),
         from: integer('Start of a time range, unix seconds'),
         to: integer('End of the range or of the latest bars, unix seconds (default now)'),
       },
-      required: ['provider', 'symbol', 'timeframe'],
+      required: ['symbol', 'timeframe'],
     },
     readOnly: true,
     run: getHistory,
@@ -181,7 +182,10 @@ export interface ToolOutcome {
 export async function runTool(tool: Tool, deps: ToolDeps, args: Args, log: (line: string) => void, signal?: AbortSignal): Promise<ToolOutcome> {
   const note = tool.readOnly ? undefined : startAction(args);
   try {
-    const data = await tool.run(deps, args, signal, note);
+    const resolved = 'symbol' in tool.inputSchema.properties ? await resolvePrefixed(deps.api, args, signal) : args;
+    // The log line names the native provider and symbol.
+    if (note && resolved !== args) note.facts = startAction(resolved).facts;
+    const data = await tool.run(deps, resolved, signal, note);
     if (note) logAction(log, tool.name, note.outcome ?? 'ok', note.facts);
     return { text: JSON.stringify(data), isError: false };
   } catch (err) {

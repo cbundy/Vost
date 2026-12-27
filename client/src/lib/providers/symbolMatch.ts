@@ -1,4 +1,4 @@
-/** Pure helper to group symbol suggestions for the symbol search. */
+/** Pure helpers to group symbol suggestions for the symbol search. */
 import type { SymbolSuggestion } from './http';
 
 export interface SymbolGroup {
@@ -17,4 +17,17 @@ export function groupSymbols(items: SymbolSuggestion[], by: 'quote' | 'type'): S
     else groups.set(key, [s]);
   }
   return Array.from(groups, ([title, list]) => ({ title, items: list }));
+}
+
+/** Search rows grouped by market, the chart provider's groups first; each group keeps the order its rows came in. */
+export function groupByMarket<T extends { providerId: string; market: string }>(rows: readonly T[], firstProviderId: string): Array<{ title: string; items: T[] }> {
+  const own = new Map<string, T[]>();
+  const others = new Map<string, T[]>();
+  for (const row of rows) {
+    const groups = row.providerId === firstProviderId ? own : others;
+    const g = groups.get(row.market);
+    if (g) g.push(row);
+    else groups.set(row.market, [row]);
+  }
+  return [...own, ...others].map(([title, items]) => ({ title, items }));
 }

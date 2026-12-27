@@ -238,6 +238,8 @@ const YAHOO_QUOTES = [
   { symbol: 'NVDA', shortname: 'NVIDIA Corp.', exchDisp: 'NASDAQ', quoteType: 'EQUITY' },
   { symbol: 'TSLA', shortname: 'Tesla Inc.', exchDisp: 'NASDAQ', quoteType: 'EQUITY' },
   { symbol: 'SPY', shortname: 'SPDR S&P 500 ETF', exchDisp: 'NYSE', quoteType: 'ETF' },
+  { symbol: 'SAP.DE', shortname: 'SAP SE', exchDisp: 'XETRA', quoteType: 'EQUITY' },
+  { symbol: 'SAP', shortname: 'SAP SE ADR', exchDisp: 'NYSE', quoteType: 'EQUITY' },
 ];
 
 /** The chart `meta` of each market the fake knows, by symbol ending; a plain symbol is a Nasdaq stock. */

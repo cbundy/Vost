@@ -1,6 +1,7 @@
 /** What the chart legend says about a market: its currency and one badge for the kind of feed (live, delayed, real-time or closed). */
 import { isOpenAt } from '../../../shared/markets.ts';
 import type { MarketInfo } from '../../../shared/market.ts';
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 
 export type BadgeState = 'live' | 'delayed' | 'realtime' | 'closed';
 
@@ -17,7 +18,7 @@ export interface MarketBadge {
  */
 export function marketKey(chart: { providerId: string; providerName: string; symbol: string; dataLabel: string; activeDatasetId: string | null }): string | null {
   if (chart.providerId === 'demo' || chart.activeDatasetId !== null) return null;
-  if (!chart.dataLabel.startsWith(`${chart.providerName} · ${chart.symbol} · `)) return null;
+  if (!chart.dataLabel.startsWith(`${chart.providerName} · ${toPrefixed(chart.providerId, chart.symbol)} · `)) return null;
   return `${chart.providerId}:${chart.symbol}`;
 }
 

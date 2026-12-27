@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { downloadFile, sanitizeFileName } from '../lib/export';
 import { fmtNum } from '../lib/format';
 import { exportList, filterByTag, type WatchItem } from '../lib/watchlist';
@@ -69,6 +70,18 @@ function useVisibleRows() {
     return fn;
   }, []);
   return { visible, rowRef };
+}
+
+/** The prefixed name, its prefix dimmed so the ticker still reads first. */
+function SymbolName({ providerId, symbol }: { providerId: string; symbol: string }) {
+  const name = toPrefixed(providerId, symbol);
+  const at = name.indexOf(':') + 1;
+  return (
+    <span className="wl-sym">
+      <span className="wl-prefix">{name.slice(0, at)}</span>
+      {name.slice(at)}
+    </span>
+  );
 }
 
 export function Watchlist() {
@@ -234,7 +247,7 @@ export function Watchlist() {
                 onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, item: it, sectionId: sec.id }); }}
               >
                 <span className="wl-id">
-                  <span className="wl-sym">{it.symbol}</span>
+                  <SymbolName providerId={it.providerId} symbol={it.symbol} />
                   {it.tags.map((id) => {
                     const t = tagOf(id);
                     return t ? <span key={id} className="wl-tag" style={{ background: t.color }} title={t.name} /> : null;
@@ -265,7 +278,7 @@ export function Watchlist() {
       )}
       {editing && editedItem && (
         <div className="wl-pop">
-          <div className="sidebar-title"><span>{editedItem.symbol}</span><button className="ghost icon" onClick={() => setEditing(null)}>✕</button></div>
+          <div className="sidebar-title"><span>{toPrefixed(editedItem.providerId, editedItem.symbol)}</span><button className="ghost icon" onClick={() => setEditing(null)}>✕</button></div>
           <textarea
             placeholder="Note"
             defaultValue={editedItem.note}

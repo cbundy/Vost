@@ -19,7 +19,7 @@ import {
 import { queryApi } from '../api.ts';
 import { InputError, NotFoundError } from '../providers/errors.ts';
 import { NOT_WRITABLE, saveFailed } from '../settings/route.ts';
-import { ActionError, providerArg, string, text } from './args.ts';
+import { ActionError, PREFIXED_SYMBOL, string, symbolProviderArg, text } from './args.ts';
 import type { Args, Tool, ToolDeps } from './tools.ts';
 
 export const MAX_NAME = 80;
@@ -76,7 +76,7 @@ async function change<T>(deps: ToolDeps, signal: AbortSignal | undefined, apply:
 }
 
 const listArg = string('List id or name, as list_watchlists returns it (default: the active list)');
-const symbolArg = string('Symbol as the provider writes it, such as BTCUSDT; search_symbols finds it');
+const symbolArg = string(`Symbol as the provider writes it, such as BTCUSDT (search_symbols finds it), ${PREFIXED_SYMBOL}`);
 const summary = (l: WatchList) => ({ id: l.id, name: l.name });
 
 export const WATCHLIST_TOOLS: readonly Tool[] = [
@@ -101,13 +101,13 @@ export const WATCHLIST_TOOLS: readonly Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        provider: providerArg,
+        provider: symbolProviderArg,
         symbol: symbolArg,
         label: string('Name shown for the symbol (default: the symbol)'),
         list: listArg,
         section: string('Section id or name in that list (default: its first section)'),
       },
-      required: ['provider', 'symbol'],
+      required: ['symbol'],
     },
     readOnly: false,
     run: async (deps, args, signal, note) => {
@@ -133,7 +133,7 @@ export const WATCHLIST_TOOLS: readonly Tool[] = [
   {
     name: 'remove_from_watchlist',
     description: 'Remove a symbol from a watchlist in Vost, with its note and tags.',
-    inputSchema: { type: 'object', properties: { provider: providerArg, symbol: symbolArg, list: listArg }, required: ['provider', 'symbol'] },
+    inputSchema: { type: 'object', properties: { provider: symbolProviderArg, symbol: symbolArg, list: listArg }, required: ['symbol'] },
     readOnly: false,
     destructive: true,
     run: async (deps, args, signal, note) => {

@@ -498,13 +498,13 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
       await search.press('Enter');
     };
     await switches([
-      { name: 'symbol-switch-away', event: { type: 'keydown', key: 'Enter' }, legend: '· DEMO-BEAR · 1d', data: null, act: () => symbol('DEMO-BEAR') },
-      { name: 'symbol-switch-back', event: { type: 'keydown', key: 'Enter' }, legend: '· DEMO · 1d', data: null, act: () => symbol('DEMO') },
+      { name: 'symbol-switch-away', event: { type: 'keydown', key: 'Enter' }, legend: '· DEMO:DEMO-BEAR · 1d', data: null, act: () => symbol('DEMO-BEAR') },
+      { name: 'symbol-switch-back', event: { type: 'keydown', key: 'Enter' }, legend: '· DEMO:DEMO · 1d', data: null, act: () => symbol('DEMO') },
     ]);
     const timeframe = page.locator('select[title="Timeframe"]');
     await switches([
-      { name: 'tf-1d-to-1h', event: { type: 'change' }, legend: '· DEMO · 1h', data: null, act: async () => void (await timeframe.selectOption('1h')) },
-      { name: 'tf-1h-to-1d', event: { type: 'change' }, legend: '· DEMO · 1d', data: null, act: async () => void (await timeframe.selectOption('1d')) },
+      { name: 'tf-1d-to-1h', event: { type: 'change' }, legend: '· DEMO:DEMO · 1h', data: null, act: async () => void (await timeframe.selectOption('1h')) },
+      { name: 'tf-1h-to-1d', event: { type: 'change' }, legend: '· DEMO:DEMO · 1d', data: null, act: async () => void (await timeframe.selectOption('1d')) },
     ]);
 
     const data = page.getByRole('button', { name: 'Chart data', exact: true });
@@ -517,7 +517,7 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
         {
           name: 'bars-1000-to-20000',
           event: { type: 'click' },
-          legend: '· DEMO · 1d',
+          legend: '· DEMO:DEMO · 1d',
           data: bars(HEAVY_BARS),
           prepare: async () => {
             await data.click();

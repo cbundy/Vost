@@ -1,3 +1,4 @@
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import type { Scenario } from '../scenario.ts';
 
 const RUN_LIMIT_MS = 60_000;
@@ -364,7 +365,7 @@ export const strategySearch: Scenario = {
       const market = /^Backtest set from the strategy maker on (\^[A-Z0-9]+) 1d:/.exec(text);
       if (!market) throw new Error(`toast: ${text}`);
       await page.locator('.chart-container canvas').first().waitFor({ state: 'visible' });
-      await page.locator('.chart-legend', { hasText: `${market[1]} · 1d` }).first().waitFor({ state: 'visible' });
+      await page.locator('.chart-legend', { hasText: `${toPrefixed('yahoo', market[1])} · 1d` }).first().waitFor({ state: 'visible' });
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await page.getByRole('combobox', { name: 'Strategy' }).waitFor();
       await page.getByText('Risk per trade (%)').waitFor();

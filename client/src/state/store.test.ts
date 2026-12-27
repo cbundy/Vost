@@ -944,6 +944,9 @@ describe('chart registry and flat prefs', () => {
     useStore.getState().addSymbolToWatchlist({ symbol: 'ZZZ', label: 'ZZZ' });
     const items = useStore.getState().watchlists.lists.flatMap((l) => l.sections.flatMap((s) => s.items));
     expect(items.find((i) => i.symbol === 'ZZZ')?.providerId).toBe('kraken');
+    useStore.getState().addSymbolToWatchlist({ symbol: 'SAP.DE', label: 'SAP SE' }, 'yahoo');
+    const after = useStore.getState().watchlists.lists.flatMap((l) => l.sections.flatMap((s) => s.items));
+    expect(after.find((i) => i.symbol === 'SAP.DE')?.providerId).toBe('yahoo');
     const bybit = getProvider('bybit');
     bybit.listSymbols = async () => [{ symbol: 'QQQ', label: 'QQQ' }];
     await useStore.getState().loadSymbolCatalog('bybit');

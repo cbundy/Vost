@@ -41,7 +41,7 @@ describe('marketBadge', () => {
 });
 
 describe('marketKey', () => {
-  const chart = { providerId: 'yahoo', providerName: 'Yahoo Finance', symbol: 'SAP.DE', dataLabel: 'Yahoo Finance · SAP.DE · 1d', activeDatasetId: null };
+  const chart = { providerId: 'yahoo', providerName: 'Yahoo Finance', symbol: 'SAP.DE', dataLabel: 'Yahoo Finance · XETR:SAP · 1d', activeDatasetId: null };
   it('names the market of the loaded bars', () => {
     expect(marketKey(chart)).toBe('yahoo:SAP.DE');
   });

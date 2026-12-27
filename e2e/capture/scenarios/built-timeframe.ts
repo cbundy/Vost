@@ -23,7 +23,7 @@ export const builtTimeframe: Scenario = {
     await ctx.step('switch to Coinbase', async () => {
       if (narrow) await more.click();
       await providerSelect.selectOption('coinbase');
-      await title('Coinbase', 'BTC-USD', '1h').waitFor();
+      await title('Coinbase', 'COINBASE:BTC-USD', '1h').waitFor();
       if (narrow) await page.keyboard.press('Escape');
     });
     await ctx.step('the picker lists native and built timeframes, built ones marked', async () => {
@@ -35,7 +35,7 @@ export const builtTimeframe: Scenario = {
     });
     await ctx.step('pick 4h and keep it', async () => {
       await timeframeSelect.selectOption('4h');
-      await title('Coinbase', 'BTC-USD', '4h').waitFor();
+      await title('Coinbase', 'COINBASE:BTC-USD', '4h').waitFor();
       await page.locator('.chart-legend .legend-ohlc').waitFor();
       const value = await timeframeSelect.inputValue();
       if (value !== '4h') throw new Error(`timeframe snapped back to ${value}`);
@@ -51,7 +51,7 @@ export const builtTimeframe: Scenario = {
       await ctx.step('turn Build on: every option above 1m is marked and 4h reloads', async () => {
         await (await buildButton()).click();
         await closeChartData(page);
-        await title('Coinbase', 'BTC-USD', '4h').waitFor();
+        await title('Coinbase', 'COINBASE:BTC-USD', '4h').waitFor();
         await expectPicker(['1m', '5m *', '15m *', '30m *', '1h *', '4h *', '1d *', '1w *', '1M *']);
       });
       await openChartData(page);
@@ -98,13 +98,13 @@ export const builtTimeframe: Scenario = {
       await expectPicker(['1m', '5m *', '15m *', '30m *', '1h *', '4h *', '1d *', '1w *', '1M *']);
       const built = await timeframeSelect.locator('option', { hasText: '1h' }).getAttribute('title');
       if (built !== 'Built from 15m') throw new Error(`1h option title is ${built}`);
-      await title('Coinbase', 'BTC-USD', '4h').waitFor();
+      await title('Coinbase', 'COINBASE:BTC-USD', '4h').waitFor();
       await waitLive(page, 'live');
     });
     await ctx.step('pick 1h: the chart loads built from 15m', async () => {
       const before = ctx.requests.length;
       await timeframeSelect.selectOption('1h');
-      await title('Coinbase', 'BTC-USD', '1h').waitFor();
+      await title('Coinbase', 'COINBASE:BTC-USD', '1h').waitFor();
       const asked = ctx.requests.slice(before).filter((u) => u.includes('/api/history') && u.includes('timeframe=1h'));
       if (!asked.some((u) => u.includes('source=built'))) throw new Error(`no source=built history request: ${asked.join(', ')}`);
     });

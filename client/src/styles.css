@@ -2161,8 +2161,21 @@ a:hover {
   border-bottom: 1px solid var(--border);
 }
 
+.symbol-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
 .symbol-suggestion .sym {
-  min-width: 84px;
+  min-width: 112px;
   flex-shrink: 0;
 }
 
@@ -2201,6 +2214,11 @@ a:hover {
 .wl-row.active { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent-2); }
 .wl-id { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .wl-sym { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-prefix { color: var(--muted-2); }
+/* A prefixed name needs the row's whole width: the prices go on a second line, under their headings. */
+.wl-row:not(.wl-head) { line-height: 14px; }
+.wl-row:not(.wl-head) .wl-id { grid-column: 1 / -1; }
+.wl-row:not(.wl-head) .wl-quote { grid-column: 2; }
 .wl-quote, .wl-change { color: var(--muted); font-size: 10.5px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wl-change.pos { color: var(--green); }
 .wl-change.neg { color: var(--red); }
@@ -2856,6 +2874,16 @@ a:hover {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
+  }
+
+  /* The list spans the screen: hung from the box it ran off the right edge, hiding the market and the add button. */
+  .symbol-suggestions {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    margin-top: 6px;
   }
 }
 

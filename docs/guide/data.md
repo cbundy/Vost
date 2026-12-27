@@ -18,6 +18,30 @@ Limits per provider (such as Kraken's latest 720 candles, Gate's latest 10000, M
 
 ![A perpetual futures chart on Binance Perps](../evidence/network-audit/network-audit-provider-binance-perps-desktop.png)
 
+### Symbol prefixes
+
+Vost names a symbol `PREFIX:TICKER` in the search box, the chart legend and the watchlist. Type such a name in the [search box](watchlist.md#symbol-search) (any letter case) to open it on the right provider, whatever provider the chart is on. Saved layouts, watchlists and alerts keep the provider's own symbol.
+
+| Prefix | What follows | Opens on | Example (provider's symbol) |
+|---|---|---|---|
+| `US:`, `NASDAQ:`, `NYSE:` | US ticker | Yahoo Finance | `US:AAPL` (`AAPL`) |
+| `CME:`, `CBOT:`, `COMEX:`, `NYMEX:` | Futures root | Yahoo Finance | `CME:ES` (`ES=F`), `COMEX:GC` (`GC=F`) |
+| `FX:` | Currency pair | Yahoo Finance | `FX:EURUSD` (`EURUSD=X`) |
+| `CBOE:`, `INDEX:` | VIX family, other indices | Yahoo Finance | `CBOE:VIX` (`^VIX`), `INDEX:GSPC` (`^GSPC`) |
+| `XETR:` | Deutsche Boerse XETRA ticker | Yahoo Finance | `XETR:SAP` (`SAP.DE`) |
+| `LSE:` | London ticker | Yahoo Finance | `LSE:VOD` (`VOD.L`) |
+| `EURONEXT:` | Paris or Amsterdam ticker, looked up with one search | Yahoo Finance | `EURONEXT:ASML` (`ASML.AS`) |
+| `SIX:`, `XOSL:`, `XDUB:`, `ATHEX:`, `BVB:` | Swiss, Oslo, Dublin, Athens, Bucharest ticker | Yahoo Finance | `SIX:NESN` (`NESN.SW`), `XOSL:EQNR` (`EQNR.OL`), `XDUB:RYA` (`RYA.IR`), `ATHEX:OPAP` (`OPAP.AT`), `BVB:TLV` (`TLV.RO`) |
+| `TSE:`, `KRX:` | Tokyo, Korea code | Yahoo Finance | `TSE:7203` (`7203.T`), `KRX:000660` (`000660.KS`) |
+| `HKEX:` | Hong Kong code (`700`, `0700` or `00700`) | Yahoo Finance | `HKEX:700` (`0700.HK`) |
+| `YAHOO:` | Any Yahoo symbol as it is | Yahoo Finance | `YAHOO:BTC-USD` |
+| `BINANCE:`, `COINBASE:`, `KRAKEN:`, `BYBIT:`, `OKX:`, `MEXC:`, `GATE:` | The exchange's symbol (`OKX:BTCUSDT` works too) | That exchange's spot | `BYBIT:ETHUSDT` |
+| `BINANCE:`, `BYBIT:`, `OKX:` ending in `.P` | Perpetual future | Its Perps provider | `BINANCE:BTCUSDT.P`, `OKX:BTC-USDT.P` (`BTC-USDT-SWAP`) |
+| `HYPERLIQUID:` | Coin ending in `.P` for perpetuals, else the spot coin or pair | Hyperliquid | `HYPERLIQUID:BTC.P`, `HYPERLIQUID:HYPE/USDC` |
+| `DEMO:` | Demo symbol | Demo (offline) | `DEMO:DEMO` |
+
+A bare US ticker shows as `US:` on the chart and in the watchlist; search results say `NASDAQ:` or `NYSE:` when Yahoo names the exchange.
+
 ### Currency and market badge
 
 A chart from a market provider shows the price's currency after its title, and one badge for the kind of data it has:

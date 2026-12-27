@@ -10,7 +10,7 @@ export const alerts: Scenario = {
     const checks: string[] = [];
     const panel = page.locator('.modal', { has: page.getByRole('heading', { name: 'Alerts' }) });
     const bell = page.getByRole('button', { name: 'Alerts', exact: true });
-    const legend = page.locator('.chart-legend .legend-title', { hasText: 'Binance · BTCUSDT' });
+    const legend = page.locator('.chart-legend .legend-title', { hasText: 'Binance · BINANCE:BTCUSDT' });
 
     const telegramCalls = () => ctx.upstream.requests.filter((r) => r.host === 'api.telegram.org' && r.path.endsWith('/sendMessage'));
     let telegramBefore = 0;

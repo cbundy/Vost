@@ -10,6 +10,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { DEFAULT_PRICE_SCALE_MODE, type PriceScaleModeId } from '../lib/priceScaleMode';
 import { applyKline, mergeCandles } from '../lib/applyKline';
 import { MAX_BARS, intervalSeconds, parseInterval } from '../../../shared/market.ts';
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import type { Candle, Dataset, Interval } from '../types';
 import { uid } from '../types';
 import type { BacktestResult, BacktestConfig, BacktestStage } from '../lib/backtest/types';
@@ -33,7 +34,7 @@ import type { MessageSeverity } from '../lib/messages';
 import type { PineCalculation, PineError, PineInputValue, PineResult, PineRunOutcome } from '../lib/pine/types';
 import { type Source } from '../../../shared/timeframes.ts';
 import type { HistoryRequest, LiveHandle, LiveStatus } from '../lib/providers/http';
-import { getProvider, type SymbolSuggestion } from '../lib/providers';
+import { getProvider } from '../lib/providers';
 import { HISTORY_MAX_BARS, HISTORY_PAGE_BARS, belowHistoryCap, isHistoryStart, nextPageRequest, runPageBars, type HistoryLoading } from '../lib/historyPaging';
 import { ApiHttpError } from '../lib/providers/api';
 import { servable } from '../lib/customTimeframes';
@@ -253,8 +254,6 @@ export interface ChartState {
   /** A one-shot request to show a time span on the chart (set after a run extended history); the chart applies it and clears it. */
   viewRequest: { from: number; to: number; id: string } | null;
 
-  symbolQuery: string;
-  symbolSuggestions: SymbolSuggestion[];
 
   /* actions */
   setProvider(id: string, opts?: BroadcastOpt): void;
@@ -325,7 +324,6 @@ export interface ChartState {
   cancelOptimizer(): void;
   applyOptimizeRow(row: OptimizeRow): Promise<void>;
   setLive(v: boolean): void;
-  searchSymbols(query: string): Promise<void>;
 }
 
 export type ChartStore = StoreApi<ChartState>;
@@ -812,8 +810,6 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     optStage: null,
     optResult: null,
     viewRequest: null,
-    symbolQuery: '',
-    symbolSuggestions: [],
 
     setProvider(id, opts) {
       const provider = getProvider(id);
@@ -871,7 +867,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
         const candles = await provider.fetchHistory({ symbol, timeframe: tf, bars, ...sourceOpt(provider) });
         if (token !== requestToken) return; // a newer load or range fetch owns the data now
         if (candles.length < 2) throw new Error(`Not enough data returned for ${symbol}.`);
-        setCandles(candles, `${provider.name} · ${symbol} · ${tf}`, null);
+        setCandles(candles, `${provider.name} · ${toPrefixed(providerId, symbol)} · ${tf}`, null);
         const s = get();
         if (s.liveWanted && provider.startLive) startStream(); // (re)connect for the new symbol/tf
         else if (s.live || liveHandle) stopLive();
@@ -1627,21 +1623,6 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
         return;
       }
       startStream();
-    },
-
-    async searchSymbols(query) {
-      const provider = getProvider(get().providerId);
-      set({ symbolQuery: query });
-      if (!provider.searchSymbols) {
-        set({ symbolSuggestions: provider.popularSymbols });
-        return;
-      }
-      try {
-        const suggestions = await provider.searchSymbols(query);
-        if (get().symbolQuery === query) set({ symbolSuggestions: suggestions });
-      } catch {
-        set({ symbolSuggestions: provider.popularSymbols });
-      }
     },
   };
   // A server job this chart left running (or finished) when the tab closed shows up again.

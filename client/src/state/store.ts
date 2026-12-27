@@ -5,6 +5,7 @@
  *
  * `prefs.v1` stays one flat object: the app writes the active chart's fields together with its own.
  */
+import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { DEFAULT_BAR_POS, sanitizeBarPos, sanitizeCursorKind, sanitizeFavorites, sanitizeLastTool, type BarPos, type CursorKind } from '../lib/drawingRail';
 import { create } from 'zustand';
 import { DEFAULT_THEME_ID, isThemeId, setTheme as setActiveTheme } from '../lib/theme';
@@ -370,7 +371,8 @@ export interface AppState {
   /** Loads a provider's full symbol list once (silent fallback to popular symbols on error). */
   loadSymbolCatalog(providerId: string): Promise<void>;
   /** Adds a suggestion to the active watchlist for the active chart's provider. */
-  addSymbolToWatchlist(s: SymbolSuggestion): void;
+  /** Adds to the active list; `providerId` defaults to the active chart's provider. */
+  addSymbolToWatchlist(s: SymbolSuggestion, providerId?: string): void;
   pushToast(kind: Toast['kind'], text: string): void;
   dismissToast(id: string): void;
   pushMessage(source: string, severity: MessageSeverity, text: string): void;
@@ -1164,22 +1166,22 @@ export const useStore = create<AppState>()((set, get) => {
       set({ symbolCatalog: { ...get().symbolCatalog, [providerId]: list } });
     },
 
-    addSymbolToWatchlist(sug) {
+    addSymbolToWatchlist(sug, providerId = activeChart().getState().providerId) {
       const { watchlists } = get();
-      const { providerId } = activeChart().getState();
       const list = watchlists.lists.find((l) => l.id === watchlists.activeListId);
       if (!list) return;
       const exists = list.sections.some((sec) =>
         sec.items.some((it) => it.providerId === providerId && it.symbol === sug.symbol),
       );
+      const name = toPrefixed(providerId, sug.symbol);
       if (exists) {
-        get().pushToast('info', `${sug.symbol} is already in ${list.name}.`);
+        get().pushToast('info', `${name} is already in ${list.name}.`);
         return;
       }
       get().updateWatchlists((s) =>
         wl.addItem(s, s.activeListId, { providerId, symbol: sug.symbol, label: sug.label }),
       );
-      get().pushToast('success', `Added ${sug.symbol} to ${list.name}.`);
+      get().pushToast('success', `Added ${name} to ${list.name}.`);
     },
 
     pushToast(kind, text) {

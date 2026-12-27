@@ -8,7 +8,7 @@ import { NOT_WRITABLE, saveFailed } from '../alerts/route.ts';
 import { queryApi } from '../api.ts';
 import type { Jobs, JobState } from '../jobs/jobs.ts';
 import { InputError, NotFoundError } from '../providers/errors.ts';
-import { ActionError, integer, providerArg, string, text } from './args.ts';
+import { ActionError, integer, PREFIXED_SYMBOL, string, symbolProviderArg, text } from './args.ts';
 import { boundResult } from './result.ts';
 import { buildRunConfig, CONFIG_DEFAULTS, toNumber } from './strategies.ts';
 import type { Args, Tool, ToolDeps } from './tools.ts';
@@ -151,8 +151,8 @@ export const ACTION_TOOLS: readonly Tool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        provider: providerArg,
-        symbol: string('Symbol as the provider writes it, such as BTCUSDT; search_symbols finds it'),
+        provider: symbolProviderArg,
+        symbol: string(`Symbol as the provider writes it, such as BTCUSDT (search_symbols finds it), ${PREFIXED_SYMBOL}`),
         timeframe: string('Bar length: a number and a unit m, h, d, w or M, such as 15m, 1h or 1d'),
         bars: integer(`How many of the latest bars (default ${BACKTEST_BARS}); ignored when from is set`, { minimum: 1, maximum: MAX_BARS }),
         from: integer('Start of a time range, unix seconds'),
@@ -168,7 +168,7 @@ export const ACTION_TOOLS: readonly Tool[] = [
         stopLossPct: number('Stop loss distance in percent (default none)'),
         takeProfitPct: number('Take profit distance in percent (default none)'),
       },
-      required: ['provider', 'symbol', 'timeframe'],
+      required: ['symbol', 'timeframe'],
     },
     readOnly: false,
     run: runBacktest,
@@ -178,8 +178,8 @@ export const ACTION_TOOLS: readonly Tool[] = [
     description: 'Create a price alert in Vost. It fires once, when the price crosses the level.',
     inputSchema: {
       type: 'object',
-      properties: { provider: providerArg, symbol: string('Symbol as the provider writes it, such as BTCUSDT'), condition, level, note: noteArg },
-      required: ['provider', 'symbol', 'condition', 'level'],
+      properties: { provider: symbolProviderArg, symbol: string(`Symbol as the provider writes it, such as BTCUSDT, ${PREFIXED_SYMBOL}`), condition, level, note: noteArg },
+      required: ['symbol', 'condition', 'level'],
     },
     readOnly: false,
     run: async (deps, args, _signal, note) => {

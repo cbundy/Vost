@@ -382,7 +382,7 @@ export const themeScreens: Scenario = {
       if (inMore) await page.keyboard.press('Escape');
       await page.locator('.chart-legend .legend-title', { hasText: 'BTCUSDT' }).waitFor();
       await page.getByTitle('Timeframe').first().selectOption('1m');
-      await page.locator('.chart-legend .legend-title', { hasText: 'Binance · BTCUSDT · 1m' }).waitFor();
+      await page.locator('.chart-legend .legend-title', { hasText: 'Binance · BINANCE:BTCUSDT · 1m' }).waitFor();
       await page.waitForTimeout(500);
       await page.getByRole('button', { name: 'Alerts', exact: true }).click();
       const panel = page.locator('.modal', { has: page.getByRole('heading', { name: 'Alerts' }) });
