@@ -902,6 +902,24 @@ button.icon {
   color: var(--muted);
 }
 
+.chart-legend .legend-perp {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.chart-legend .legend-perp b {
+  font-weight: 600;
+}
+
+.chart-legend .legend-perp b:not(.pos, .neg) {
+  color: var(--text);
+}
+
 .chart-legend .legend-sub b {
   color: var(--text);
   font-weight: 600;

@@ -6,10 +6,10 @@
  * internal ids (`@107`), so each market has a resolver from the readable Vost
  * symbol (any letter case) to the exact Hyperliquid coin.
  */
-import type { Candle, SymbolSuggestion } from '../../shared/market.ts';
+import type { Candle, PerpStats, SymbolSuggestion } from '../../shared/market.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { InputError, NotFoundError } from './errors.ts';
-import { paginateBackwards } from './exchange.ts';
+import { paginateBackwards, toPerpStats } from './exchange.ts';
 import { noDataInSpan } from './range.ts';
 import { createSymbolCache, type SymbolCache } from './symbolCache.ts';
 import type { AdapterContext, ProviderAdapter } from './types.ts';
@@ -134,11 +134,28 @@ export function searchMarkets(all: HyperliquidMarket[], query: string): SymbolSu
   return [...direct, ...rest].slice(0, MAX_SEARCH).map(({ symbol, label, exchange, type }) => ({ symbol, label, exchange, type }));
 }
 
+type AssetCtxs = [PerpMeta, Array<{ markPx?: string; funding?: string }>];
+
+/** The contexts are listed in the order of `universe`. Funding settles hourly, on the whole UTC hour. */
+export function parseAssetCtxs(res: AssetCtxs, symbol: string, nowMs: number): PerpStats {
+  const { provider } = KINDS.perps;
+  const q = symbol.trim().toUpperCase();
+  const i = res?.[0]?.universe?.findIndex((u) => u.name.toUpperCase() === q) ?? -1;
+  const ctx = i < 0 ? undefined : res[1]?.[i];
+  const hour = 3_600_000;
+  return toPerpStats(provider, symbol.trim(), { markPrice: ctx?.markPx, fundingRate: ctx?.funding, nextFundingTime: (Math.floor(nowMs / hour) + 1) * hour, intervalHours: 1 });
+}
+
+async function fetchHyperliquidStats(ctx: AdapterContext, symbol: string): Promise<PerpStats> {
+  return parseAssetCtxs(await post<AssetCtxs>(ctx, 'perps', { type: 'metaAndAssetCtxs' }), symbol, Date.now());
+}
+
 function makeAdapter(kind: HyperliquidKind): ProviderAdapter {
   const { id, provider } = KINDS[kind];
   const popular = catalogEntry(id)!.popularSymbols;
   return {
     id,
+    ...(kind === 'perps' ? { perpStats: fetchHyperliquidStats } : {}),
 
     async search(ctx, query) {
       if (!query.trim()) return popular;

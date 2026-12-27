@@ -6,7 +6,9 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_BARS, TIMEFRAMES } from '../shared/market.ts';
 import { PROVIDER_CATALOG } from '../shared/providerCatalog.ts';
-import { createApiDeps, handleApi, providerHistory } from './api.ts';
+import { createApiDeps, handleApi, providerHistory, type ApiDeps } from './api.ts';
+import { PERP_STATS_CACHE_MS } from './providers/perpStatsCache.ts';
+import type { FetchFn } from './providers/upstream.ts';
 import { openCandleStore } from './candles/store.ts';
 import { fakeFetch, type FakeFetch } from './providers/testing.ts';
 
@@ -620,5 +622,107 @@ describe('GET /api/market-info', () => {
 
   it('is named by the unknown-route message', async () => {
     expect((await get('/api/whatever')).body.error).toMatch(/\/api\/market-info/);
+  });
+});
+
+/** One `/api/perp-stats` request through the handler, without a socket. */
+async function queryPerp(deps: ApiDeps): Promise<unknown> {
+  let body = '';
+  const res = { on: () => res, writeHead: () => res, setHeader: () => res, end: (chunk: string) => void (body = chunk) };
+  await handleApi({ method: 'GET' } as http.IncomingMessage, res as unknown as http.ServerResponse, new URL('http://x/api/perp-stats?provider=binance-perps&symbol=BTCUSDT'), deps);
+  return JSON.parse(body);
+}
+
+describe('GET /api/perp-stats', () => {
+  const NEXT = 1_800_000_000_000;
+  /** One upstream that answers every exchange's funding call in its real shape. */
+  const exchanges = (u: URL): unknown => {
+    if (u.pathname === '/fapi/v1/premiumIndex') return { markPrice: '100.5', lastFundingRate: '0.0001', nextFundingTime: NEXT };
+    if (u.pathname === '/v5/market/tickers') return { retCode: 0, result: { list: [{ markPrice: '100.5', fundingRate: '0.0001', nextFundingTime: String(NEXT) }] } };
+    if (u.pathname === '/api/v5/public/funding-rate') return { code: '0', data: [{ fundingRate: '0.0001', fundingTime: String(NEXT) }] };
+    if (u.pathname === '/api/v5/public/mark-price') return { code: '0', data: [{ markPx: '100.5' }] };
+    if (u.pathname === '/info') return [{ universe: [{ name: 'BTC' }] }, [{ markPx: '100.5', funding: '0.0001' }]];
+    throw new Error(`unexpected ${u}`);
+  };
+
+  /** A server whose cache lives across requests, unlike the per-request one above. */
+  async function withServer(run: (ask: (qs: string) => Promise<{ status: number; body: any }>) => Promise<void>): Promise<void> {
+    const deps = createApiDeps({ fetch: current.fetch, onOutcome: (provider, feed, r) => outcomes.push({ provider, feed, ok: r.ok }) });
+    const srv = http.createServer((req, res) => void handleApi(req, res, new URL(req.url!, 'http://x'), deps));
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    try {
+      await run(async (qs) => {
+        const res = await fetch(`${url}/api/perp-stats?${qs}`);
+        return { status: res.status, body: await res.json() };
+      });
+    } finally {
+      vi.useRealTimers();
+      await new Promise<void>((r) => srv.close(() => r()));
+    }
+  }
+
+  it.each([
+    ['binance-perps', 'BTCUSDT', 1],
+    ['bybit-perps', 'BTCUSDT', 1],
+    ['okx-perps', 'BTC-USDT-SWAP', 2],
+    ['hyperliquid-perps', 'BTC', 1],
+  ])('answers %s from the cache inside the window, then asks again', async (id, symbol, calls) => {
+    upstream = exchanges;
+    await withServer(async (ask) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const first = await ask(`provider=${id}&symbol=${symbol}`);
+      expect(first).toMatchObject({ status: 200, body: { markPrice: 100.5, fundingRate: 0.0001 } });
+      vi.setSystemTime(Date.now() + PERP_STATS_CACHE_MS - 1);
+      expect((await ask(`provider=${id}&symbol=${symbol.toLowerCase()}`)).body).toEqual(first.body);
+      expect(current.urls).toHaveLength(calls);
+      vi.setSystemTime(Date.now() + 1);
+      await ask(`provider=${id}&symbol=${symbol}`);
+      expect(current.urls).toHaveLength(2 * calls);
+    });
+    expect(outcomes).toEqual([]);
+  });
+
+  it('makes one upstream call for concurrent requests', async () => {
+    let answer!: () => void;
+    const held = new Promise<void>((r) => (answer = r));
+    let asked = 0;
+    const deps = createApiDeps({
+      fetch: (async () => {
+        asked++;
+        await held;
+        return new Response(JSON.stringify({ markPrice: '1', lastFundingRate: '0', nextFundingTime: NEXT }));
+      }) as FetchFn,
+    });
+    const both = [1, 2].map(() => queryPerp(deps));
+    answer();
+    const [a, b] = await Promise.all(both);
+    expect(a).toEqual(b);
+    expect(asked).toBe(1);
+  });
+
+  it('does not cache a failure', async () => {
+    let fail = true;
+    upstream = (u) => (fail ? new Response('blocked', { status: 451 }) : exchanges(u));
+    await withServer(async (ask) => {
+      expect(await ask('provider=binance-perps&symbol=BTCUSDT')).toMatchObject({ status: 502 });
+      fail = false;
+      expect(await ask('provider=binance-perps&symbol=BTCUSDT')).toMatchObject({ status: 200 });
+    });
+  });
+
+  it.each([
+    ['a spot provider', 'provider=binance&symbol=BTCUSDT', /Binance has no funding data/],
+    ['a delayed provider', 'provider=yahoo&symbol=AAPL', /Yahoo Finance has no funding data/],
+    ['a missing symbol', 'provider=binance-perps', /Missing symbol/],
+  ])('answers 400 for %s, without calling upstream', async (_name, qs, message) => {
+    const r = await get(`/api/perp-stats?${qs}`);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(message);
+    expect(current.urls).toEqual([]);
+  });
+
+  it('is named by the unknown-route message', async () => {
+    expect((await get('/api/whatever')).body.error).toMatch(/\/api\/perp-stats/);
   });
 });

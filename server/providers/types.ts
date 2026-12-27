@@ -1,4 +1,4 @@
-import type { Candle, Interval, MarketInfo, SymbolSuggestion, Timeframe } from '../../shared/market.ts';
+import type { Candle, Interval, MarketInfo, PerpStats, SymbolSuggestion, Timeframe } from '../../shared/market.ts';
 import type { Calendar } from '../../shared/timeframes.ts';
 import type { SymbolCache } from './symbolCache.ts';
 import type { UpstreamContext } from './upstream.ts';
@@ -36,6 +36,8 @@ export interface ProviderAdapter {
   history(ctx: AdapterContext, req: HistoryRequest): Promise<Candle[]>;
   /** The symbol's market, for providers that do not stream (a streaming provider's is known without asking). */
   marketInfo?(ctx: AdapterContext, symbol: string): Promise<MarketInfo>;
+  /** Mark price and funding, for providers with `hasPerpStats`. Throws NotFoundError or UpstreamError. */
+  perpStats?(ctx: AdapterContext, symbol: string): Promise<PerpStats>;
   /** The full tradable list, for providers with `hasSymbolList`. */
   listSymbols?(ctx: AdapterContext): Promise<SymbolSuggestion[]>;
   /** Suggestions for `query`; an empty query returns the provider's default list. */

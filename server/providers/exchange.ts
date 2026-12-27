@@ -2,7 +2,8 @@
  * Helpers shared by the keyless exchange adapters (Coinbase, Kraken, Bybit,
  * OKX): backwards pagination, symbol search and sorting.
  */
-import { MAX_BARS, type Candle, type SymbolSuggestion } from '../../shared/market.ts';
+import { MAX_BARS, type Candle, type PerpStats, type SymbolSuggestion } from '../../shared/market.ts';
+import { NotFoundError } from './errors.ts';
 import { cropToSpan } from './range.ts';
 
 /** One candle per time (the last one wins), ascending. Drops rows without a finite time and close. */
@@ -78,4 +79,25 @@ export function sortSuggestions(list: SymbolSuggestion[]): SymbolSuggestion[] {
     return i === -1 ? 99 : i;
   };
   return list.slice().sort((a, b) => rank(a) - rank(b) || a.symbol.localeCompare(b.symbol));
+}
+
+/** A number an exchange sent as a number or a decimal string; NaN for anything else, including an empty string. */
+export function toNumber(v: unknown): number {
+  return typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN;
+}
+
+/** The stats of a perpetual from an exchange's raw fields. A missing or unusable one means the exchange has no such perpetual: NotFoundError. */
+export function toPerpStats(
+  provider: string,
+  symbol: string,
+  raw: { markPrice: unknown; fundingRate: unknown; nextFundingTime: unknown; intervalHours?: unknown },
+): PerpStats {
+  const markPrice = toNumber(raw.markPrice);
+  const fundingRate = toNumber(raw.fundingRate);
+  const nextFundingTime = toNumber(raw.nextFundingTime);
+  const hours = toNumber(raw.intervalHours);
+  if (!(Number.isFinite(markPrice) && markPrice > 0 && Number.isFinite(fundingRate) && Number.isFinite(nextFundingTime) && nextFundingTime > 0)) {
+    throw new NotFoundError(`${provider} has no funding data for ${symbol}`);
+  }
+  return { markPrice, fundingRate, nextFundingTime, fundingIntervalHours: Number.isFinite(hours) && hours > 0 ? hours : null };
 }

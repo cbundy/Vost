@@ -1,6 +1,6 @@
 /**
  * The market-data API: `GET /api/providers`, `/api/history`, `/api/symbols`,
- * `/api/search` and `/api/market-info`. Handlers take their dependencies as a parameter so tests
+ * `/api/search`, `/api/market-info` and `/api/perp-stats`. Handlers take their dependencies as a parameter so tests
  * can inject a fake fetch and never touch the network.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -16,6 +16,7 @@ import { createMarketListCache, type MarketListCache } from './marketLists/lists
 import { sendJson } from './respond.ts';
 import type { CandleStore } from './candles/store.ts';
 import { createMarketInfoCache, type MarketInfoCache } from './providers/marketInfoCache.ts';
+import { createPerpStatsCache, type PerpStatsCache } from './providers/perpStatsCache.ts';
 import { streamingMarketInfo } from '../shared/markets.ts';
 import { readThroughHistory } from './candles/history.ts';
 import { builtHistory } from './providers/built.ts';
@@ -35,15 +36,17 @@ export interface ApiDeps {
   marketLists: MarketListCache;
   /** Market facts per `provider:symbol` for `/api/market-info`, filled by history fetches too. */
   markets: MarketInfoCache;
+  /** Mark price and funding per `provider:symbol` for `/api/perp-stats`, shared by every chart on it. */
+  perpStats: PerpStatsCache;
   /** Optional CoinMarketCap key (a secret): with it CoinMarketCap is tried before CoinGecko for the crypto lists. */
   coinMarketCapKey?: string;
 }
 
 export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
-  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), ...overrides };
+  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), ...overrides };
 }
 
-const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/live', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
+const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/live', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
 
 function provider(url: URL) {
   return providerById(url.searchParams.get('provider') ?? '');
@@ -200,6 +203,15 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
       const symbol = (url.searchParams.get('symbol') ?? '').trim();
       if (!symbol) throw new InputError('Missing symbol');
       return marketInfo(deps, info, adapter, base, symbol);
+    }
+    case '/api/perp-stats': {
+      const { info, adapter } = provider(url);
+      const ask = adapter.perpStats;
+      if (!ask) throw new InputError(`${info.name} has no funding data`);
+      const symbol = (url.searchParams.get('symbol') ?? '').trim();
+      if (!symbol) throw new InputError('Missing symbol');
+      // No abort signal: the call is shared, so one browser going away must not fail it for the others.
+      return deps.perpStats.get(info.id, symbol, () => ask.call(adapter, { fetch: deps.fetch, symbols: deps.symbols }, symbol));
     }
     case '/api/market-lists':
       return { lists: await deps.marketLists.get({ fetch: deps.fetch, symbols: deps.symbols, coinMarketCapKey: deps.coinMarketCapKey }) };

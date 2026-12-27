@@ -28,6 +28,7 @@ import { marketBadge } from '../lib/marketBadge';
 import { useMarketInfo } from './useMarketInfo';
 import { ChartContextMenu } from './ChartContextMenu';
 import { ChartRangeBar } from './ChartRangeBar';
+import { PerpStatsStrip } from './PerpStatsStrip';
 import { fmtTick } from '../lib/time';
 import { newPaneState, releasePanes, sizePanes, usePaneLegends, type OverlayReg, type PaneReg, type PaneState } from './usePaneLegends';
 import { INDICATOR_META, computeIndicator, hexToRgba, type ComputedSeries, type IndicatorSpec } from '../lib/indicatorCompute';
@@ -932,6 +933,7 @@ export function ChartPanel({
       <div className="chart-main">
       <div className="chart-legend">
         <div className="legend-head" ref={legendRef} />
+        <PerpStatsStrip />
         <PriceLegendRows rows={legendRows} overlays={paneStateRef.current.overlays} onSettings={setSettingsId} rowsRef={legendRowsRef} />
       </div>
       <div className="pane-legends" ref={paneLegendsRef} />

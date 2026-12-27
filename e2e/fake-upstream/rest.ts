@@ -19,6 +19,14 @@ const json = (body: unknown): RestReply => ({ body });
 const notFound = (url: URL): RestReply => ({ status: 404, body: { error: `the fake upstream has nothing at ${url.pathname}` } });
 const num = (v: string | null): number | undefined => (v === null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
 
+/* ------------------------------ Perpetual funding ------------------------- */
+
+const EIGHT_HOURS = 8 * 3600;
+
+/** The mark is the current bar's close; funding settles every 8 hours from midnight UTC. */
+const markPrice = (symbol: string, nowSec: number): string => String(bars(symbol, { step: 60, limit: 1, nowSec })[0].close);
+const nextFundingMs = (nowSec: number): number => (Math.floor(nowSec / EIGHT_HOURS) + 1) * EIGHT_HOURS * 1000;
+
 /* --------------------------------- Binance -------------------------------- */
 
 const BINANCE_STEPS: Record<string, number> = TIMEFRAME_SECONDS;
@@ -31,6 +39,10 @@ const binance: Handler = (url, nowSec) => {
   // The futures API: the same kline rows, perpetual contracts in the listing.
   if (url.pathname === '/fapi/v1/exchangeInfo') {
     return json({ symbols: COINS.map((c) => ({ symbol: `${c}USDT`, baseAsset: c, quoteAsset: 'USDT', status: 'TRADING', contractType: 'PERPETUAL' })) });
+  }
+  if (url.pathname === '/fapi/v1/premiumIndex') {
+    const symbol = url.searchParams.get('symbol') ?? '';
+    return json({ symbol, markPrice: markPrice(symbol, nowSec), lastFundingRate: '0.00004700', nextFundingTime: nextFundingMs(nowSec) });
   }
   if (url.pathname === '/api/v3/klines' || url.pathname === '/fapi/v1/klines') {
     const step = BINANCE_STEPS[url.searchParams.get('interval') ?? ''];
@@ -135,6 +147,11 @@ const bybit: Handler = (url, nowSec) => {
   if (url.pathname === '/v5/market/instruments-info') {
     return json({ retCode: 0, retMsg: 'OK', result: { category: 'spot', list: COINS.map((c) => ({ symbol: `${c}USDT`, baseCoin: c, quoteCoin: 'USDT', status: 'Trading' })) } });
   }
+  if (url.pathname === '/v5/market/tickers') {
+    const symbol = url.searchParams.get('symbol') ?? '';
+    const ticker = { symbol, markPrice: markPrice(symbol, nowSec), fundingRate: '0.0001', nextFundingTime: String(nextFundingMs(nowSec)), fundingIntervalHour: '8' };
+    return json({ retCode: 0, retMsg: 'OK', result: { category: 'linear', list: [ticker] } });
+  }
   if (url.pathname === '/v5/market/kline') {
     const step = BYBIT_STEPS[url.searchParams.get('interval') ?? ''];
     if (!step) return json({ retCode: 10001, retMsg: 'Invalid interval', result: {} });
@@ -161,6 +178,14 @@ const okx: Handler = (url, nowSec) => {
   }
   if (url.pathname === '/api/v5/public/instruments') {
     return json({ code: '0', msg: '', data: COINS.map((c) => ({ instId: `${c}-USDT`, baseCcy: c, quoteCcy: 'USDT', state: 'live' })) });
+  }
+  if (url.pathname === '/api/v5/public/funding-rate') {
+    const next = nextFundingMs(nowSec);
+    return json({ code: '0', msg: '', data: [{ instId: url.searchParams.get('instId'), instType: 'SWAP', fundingRate: '0.0000515', fundingTime: String(next), nextFundingTime: String(next + EIGHT_HOURS * 1000) }] });
+  }
+  if (url.pathname === '/api/v5/public/mark-price') {
+    const instId = url.searchParams.get('instId') ?? '';
+    return json({ code: '0', msg: '', data: [{ instId, instType: 'SWAP', markPx: markPrice(instId, nowSec), ts: String(nowSec * 1000) }] });
   }
   if (url.pathname === '/api/v5/market/history-candles') {
     const step = OKX_STEPS[url.searchParams.get('bar') ?? ''];

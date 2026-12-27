@@ -5,10 +5,10 @@
  * some regions). The USDT-margined perpetuals (fapi.binance.com, no mirror) use
  * the same kline rows and symbol listing with their own market config.
  */
-import { MAX_BARS, type Candle, type SymbolSuggestion } from '../../shared/market.ts';
+import { MAX_BARS, type Candle, type PerpStats, type SymbolSuggestion } from '../../shared/market.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
-import { sortCandles } from './exchange.ts';
+import { sortCandles, toPerpStats } from './exchange.ts';
 import { cropToSpan, noDataInSpan } from './range.ts';
 import { matchSymbols } from './symbolMatch.ts';
 import type { AdapterContext, HistoryRequest, ProviderAdapter } from './types.ts';
@@ -28,6 +28,8 @@ interface Market {
   hosts: string[];
   klinesPath: string;
   exchangeInfoPath: string;
+  /** Mark price and funding, on the futures API only. */
+  premiumIndexPath?: string;
   lists(s: ExchangeSymbol): boolean;
   describe(s: ExchangeSymbol): Pick<SymbolSuggestion, 'label' | 'type'>;
 }
@@ -48,6 +50,7 @@ const PERPS: Market = {
   hosts: ['https://fapi.binance.com'],
   klinesPath: '/fapi/v1/klines',
   exchangeInfoPath: '/fapi/v1/exchangeInfo',
+  premiumIndexPath: '/fapi/v1/premiumIndex',
   // TRADIFI_PERPETUAL (gold, stocks) is a USDT-margined perpetual too; quarterlies are not.
   lists: (s) => s.status === 'TRADING' && s.quoteAsset === 'USDT' && (s.contractType === 'PERPETUAL' || s.contractType === 'TRADIFI_PERPETUAL'),
   describe: (s) => ({ label: `${s.baseAsset} / ${s.quoteAsset} perp`, type: 'perp' }),
@@ -136,15 +139,34 @@ function parseSymbols(market: Market, info: ExchangeInfo): SymbolSuggestion[] {
     .sort((a, b) => quote(a) - quote(b) || a.symbol.localeCompare(b.symbol));
 }
 
+/** The interval is null: premiumIndex does not carry it. */
+export function parsePremiumIndex(res: { markPrice?: unknown; lastFundingRate?: unknown; nextFundingTime?: unknown } | null, symbol: string): PerpStats {
+  return toPerpStats(PERPS.provider, symbol, { markPrice: res?.markPrice, fundingRate: res?.lastFundingRate, nextFundingTime: res?.nextFundingTime });
+}
+
+async function fetchPremiumIndex(market: Market, path: string, ctx: AdapterContext, symbol: string): Promise<PerpStats> {
+  try {
+    return parsePremiumIndex(await jsonWithFallback(market, ctx, `${path}?symbol=${encodeURIComponent(symbol)}`), symbol);
+  } catch (err) {
+    // -1121 "Invalid symbol." comes as a 400.
+    if (err instanceof UpstreamError && err.status === 400 && err.body.includes('-1121')) {
+      throw new NotFoundError(`${market.provider} has no funding data for ${symbol}`);
+    }
+    throw err;
+  }
+}
+
 function makeAdapter(market: Market): ProviderAdapter {
   const { id, provider } = market;
   const popular = catalogEntry(id)!.popularSymbols;
   const listSymbols = (ctx: AdapterContext): Promise<SymbolSuggestion[]> =>
     ctx.symbols.get(id, async () => parseSymbols(market, await jsonWithFallback<ExchangeInfo>(market, { ...ctx, signal: undefined }, market.exchangeInfoPath)));
 
+  const { premiumIndexPath } = market;
   return {
     id,
     listSymbols,
+    ...(premiumIndexPath ? { perpStats: (ctx: AdapterContext, symbol: string) => fetchPremiumIndex(market, premiumIndexPath, ctx, symbol.trim().toUpperCase()) } : {}),
 
     async search(ctx, query) {
       if (!query.trim()) return popular;
