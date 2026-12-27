@@ -13,6 +13,8 @@ Pick a provider in the top bar. All remote data is fetched by the Vost server, s
 
 Limits per provider (such as Kraken's latest 720 candles, Gate's latest 10000, MEXC's shorter history on short timeframes, or Yahoo's intraday history) are in the [data sources](../DATA-SOURCES.md) survey and the README's table. The Demo provider needs no network.
 
+![A Gate chart, with the provider picked in the top bar](../evidence/network-audit/network-audit-provider-gate-desktop.png)
+
 ### How history loads
 
 By default a chart from a market provider (or Demo) opens on its latest 1000 bars and loads older bars in pages of 1000 as you scroll or zoom back, so a chart opens fast and the view stays where it is while older bars arrive. Paging stops at the start of the provider's history (or at 200000 loaded bars), and a failed page shows one warning in the inbox and is retried the next time you scroll back. There is no **Number of bars** menu in this mode. A local dataset, a chart range and bar replay never page.
