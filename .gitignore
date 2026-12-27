@@ -102,6 +102,8 @@ Thumbs.db
 
 # Test artifacts
 coverage/
+# CPU profiles of the chart-perf capture: large, and only the mapped sums are kept
+*.cpuprofile
 
 # Local data
 data/
