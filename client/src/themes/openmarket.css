@@ -421,6 +421,8 @@
   font-weight: 600;
 }
 
+:root[data-theme='openmarket'] .chart-legend .legend-ccy,
+:root[data-theme='openmarket'] .chart-legend .legend-badge,
 :root[data-theme='openmarket'] .chart-legend .legend-ohlc,
 :root[data-theme='openmarket'] .chart-legend .legend-sub,
 :root[data-theme='openmarket'] .legend-row-entry,

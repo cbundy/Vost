@@ -82,6 +82,19 @@ describe('fake upstream REST, through the real adapters and the real fetch', () 
     expect(((await res.json()) as unknown[]).length).toBe(5);
   });
 
+  it('yahoo describes the market in the chart meta, open around now except for NVDA', async () => {
+    const meta = async (symbol: string) => {
+      const res = await fetch(`${fake.url}/https/query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`);
+      return ((await res.json()) as { chart: { result: Array<{ meta: { currency: string; exchangeName: string; currentTradingPeriod: { regular: { start: number; end: number } } } }> } }).chart.result[0].meta;
+    };
+    const now = Date.now() / 1000;
+    const sap = await meta('SAP.DE');
+    expect([sap.currency, sap.exchangeName]).toEqual(['EUR', 'GER']);
+    expect(sap.currentTradingPeriod.regular.start).toBeLessThan(now);
+    expect(sap.currentTradingPeriod.regular.end).toBeGreaterThan(now);
+    expect((await meta('NVDA')).currentTradingPeriod.regular.end).toBeLessThan(now);
+  });
+
   it('yahoo has no chart for ^STOXX50E (a skipped market in the market search), and one for its neighbours', async () => {
     const chart = (symbol: string) => fetch(`${fake.url}/https/query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&period1=0&period2=9999999999`);
     const gone = await chart('^STOXX50E');

@@ -50,7 +50,7 @@ Each area below has a page in the [user guide](docs/guide/README.md).
 
 **Data** ([guide](docs/guide/data.md))
 - **Binance** — free public crypto klines + realtime websocket, no key
-- **Yahoo Finance** — stocks, ETFs, indices, forex, crypto (delayed), no key
+- **Yahoo Finance** — stocks, ETFs, indices, forex, crypto (some markets delayed; each chart's [badge](docs/guide/data.md#currency-and-market-badge) says which), no key
 - **Demo** — deterministic synthetic candles, fully offline
 - **CSV import** — auto-detects delimiter, header, column roles, and ~8 timestamp formats (see [CSV support](#csv-import--the-offline-workflow))
 - Local library: imported datasets are kept on the server (in its data folder); chart & backtest with no market-data network
@@ -106,7 +106,7 @@ npm run -s e2e:capture -- chart  # screenshots/video into docs/evidence (see doc
 | **OKX** | Crypto spot | No | ✅ | Public v5 history candles (100 per request) + websocket. |
 | **Hyperliquid Perps** | Crypto perpetuals | No | ✅ | Public info API (POST) + websocket. Only the latest 5000 candles per timeframe are kept. |
 | **Hyperliquid Spot** | Crypto spot | No | ✅ | Same API; pairs are written `HYPE/USDC`. Only the latest 5000 candles per timeframe are kept. |
-| **Yahoo Finance** | Stocks, ETFs, indices, FX, crypto | No | — | Public chart API (delayed). Intraday history limits apply (1m ≈ 7 days, 1h ≈ 2 years). 4h is built from 1h on the exchange's session calendar (marked `*`). |
+| **Yahoo Finance** | Stocks, ETFs, indices, FX, crypto | No | — | Public chart API. Some markets are delayed, shown by the chart's [badge](docs/guide/data.md#currency-and-market-badge). Intraday history limits apply (1m ≈ 7 days, 1h ≈ 2 years). 4h is built from 1h on the exchange's session calendar (marked `*`). |
 | **Demo (offline)** | Synthetic | No | — | Deterministic random walk — try the whole app with zero network. |
 | **CSV import** | Anything you have | No | — | Fully offline workflow. See below. |
 

@@ -20,6 +20,24 @@ describe('legendHtml', () => {
   it('gives 0% for a zero open', () => {
     expect(legendHtml({ ...bar, open: 0, close: 5 }, 'a', 'UTC')).toContain('(0.00%)');
   });
+  it('puts the currency and badge after the title, which stays as it is', () => {
+    const h = legendHtml(bar, 'a', 'UTC', { currency: 'EUR', badge: { state: 'delayed', label: 'Delayed 15m', title: 'XETRA\n"15"' } });
+    expect(h).toContain('<span class="legend-title">a</span><span class="legend-ccy">EUR</span><span class="legend-badge" data-state="delayed" title="XETRA\n&quot;15&quot;">Delayed 15m</span><span class="legend-ohlc');
+  });
+  it.each([
+    ['live', 'Live'],
+    ['realtime', 'Real-time'],
+    ['closed', 'Market closed'],
+  ] as const)('renders the %s badge', (state, label) => {
+    expect(legendHtml(bar, 'a', 'UTC', { currency: null, badge: { state, label, title: 't' } })).toContain(`data-state="${state}" title="t">${label}</span>`);
+  });
+  it('shows the currency alone when there is no badge, and neither without a market', () => {
+    const alone = legendHtml(bar, 'a', 'UTC', { currency: 'USD', badge: null });
+    expect(alone).toContain('<span class="legend-ccy">USD</span>');
+    expect(alone).not.toContain('legend-badge');
+    expect(legendHtml(bar, 'a', 'UTC', null)).not.toMatch(/legend-(ccy|badge)/);
+    expect(legendHtml(bar, 'a', 'UTC')).not.toMatch(/legend-(ccy|badge)/);
+  });
   it('formats volume compactly and time in the zone', () => {
     const utc = legendHtml(bar, 'a', 'UTC');
     expect(utc).toContain('<b>1.50M</b>');

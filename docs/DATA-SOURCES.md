@@ -107,10 +107,34 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - History: intraday is capped (1m about 7 days, sub-hour about 60 days, 1h about 2 years); daily and up goes back to listing. Undocumented limits as observed by the community; Yahoo publishes no official API docs. A span uses `period1=from&period2=to+1` instead of `range=`; `range=max` makes Yahoo coarsen bars to 1mo/3mo, so full history is asked with `period1=0` and a reply of another granularity than asked is an error; an intraday `from` older than the depth above is a 400 naming the earliest time served.
 - Rate limits: unpublished; HTTP 429 when exceeded, and datacenter IPs are throttled harder.
 - Server hosts: `query1.finance.yahoo.com` (no CORS headers, so only a server can call it).
-- Live: none (quotes are delayed by up to 15 minutes on some exchanges).
+- Live: none. Quotes are delayed on some exchanges, see [Market delays](#market-delays).
+- Market facts: `GET /v8/finance/chart/<symbol>?interval=1d&range=1d` for the chart `meta` (currency, exchange, time zone, today's session), cached 15 minutes; a history fetch fills the same cache.
 - Key: none.
 - ToS: the API is unofficial and for personal use only; no redistribution. [Yahoo terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html).
 - Checked 2026-10-23: `query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=1mo` returned 200 with chart JSON; `/v1/finance/search?q=apple` returned 200 with quotes.
+
+## Market delays
+
+The delay shown on a chart's badge. Yahoo does not report it in its answers, so Vost keeps it in `shared/markets.ts`. Checked 2026-12-27 against [Yahoo's exchange delay page](https://help.yahoo.com/kb/SLN2310.html) (called the delay page below).
+
+| Market | Yahoo symbols | Delay (minutes) | Source |
+|---|---|---|---|
+| Nasdaq, NYSE | plain symbols (`AAPL`) | 0 | delay page, US stocks |
+| CME Group futures | `=F` | 10 | [CME Group](https://www.cmegroup.com/market-data.html) delayed data; the delay page agrees for CME and CBOT and lists 30 for COMEX `.CMX` and NYMEX `.NYM` |
+| Foreign exchange | `=X` | 0 | delay page, Currency Rates |
+| Deutsche Boerse XETRA | `.DE` | 15 | delay page |
+| London Stock Exchange | `.L` | 20 | delay page |
+| Euronext Paris and Amsterdam | `.PA`, `.AS` | 15 | delay page |
+| SIX Swiss Exchange | `.SW` | 30 | delay page |
+| Oslo | `.OL` | 15 | delay page |
+| Euronext Dublin | `.IR` | 15 | delay page |
+| Athens | `.AT` | 15 | delay page |
+| Bucharest | `.RO` | 15 | delay page |
+| Korea Exchange | `.KS` | 20 | delay page |
+| Tokyo | `.T` | 20 | delay page |
+| Hong Kong | `.HK` | 15 | delay page |
+| Cboe indices, and the S&P 500 | `^` | 15 | delay page, Cboe Indices (it lists S&P indices as real-time, so `^GSPC` errs on the cautious side) |
+| Crypto | `BTC-USD` and every streaming exchange | 0 | delay page, Cryptocurrencies; exchange streams |
 
 ## Stooq (dropped)
 

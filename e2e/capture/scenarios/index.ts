@@ -55,6 +55,7 @@ import { priceScale } from './price-scale.ts';
 import { highLow } from './high-low.ts';
 import { zoneClock } from './zone-clock.ts';
 import { layouts } from './layouts.ts';
+import { marketInfo } from './market-info.ts';
 import { networkAudit } from './network-audit.ts';
 import { paneResize } from './pane-resize.ts';
 import { pineConvert } from './pine-convert.ts';
@@ -79,7 +80,7 @@ import { uiAudit } from './ui-audit.ts';
 import { watchlist } from './watchlist.ts';
 
 // Add a scenario: create a file in this folder and list it here.
-const all: Scenario[] = [alerts, assistant, barCountdown, benchmark, highLow, drawingBars, btPineRole, btProgress, btRange, btResults, builtTimeframe, chart, chartHistory, chartPan, chartPanes, chartPerf, chartRange, chartReset, compare, connStatus, customTimeframe, docs, drawingChannels, drawingCycles, drawingElliott, drawingFib, drawingFibTrend, drawingForecast, drawingGann, drawingIcons, drawingImage, drawingPitchforks, drawingLines, drawingManage, drawingNotes, drawingPatterns, drawingPositions, drawingPriceMarkers, drawingRail, drawingRanges, drawingShapes, drawingTable, drawingText, drawingToolbar, drawingVolume, drawings, drawingSettings, indicatorLegend, indicatorSettings, layouts, monteCarlo, networkAudit, optimizer, outage, paneResize, pineConvert, pineDrawings, pineIndicators, pineLibraries, pinePane, pineRender, pineSecurity, priceScale, replay, responsive, serverJobs, serverSettings, settings, strategyMaker, strategyMakerServer, strategySearch, symbolView, theme, themeScreens, topbar, uiAudit, watchlist, zoneClock];
+const all: Scenario[] = [alerts, assistant, barCountdown, benchmark, highLow, drawingBars, btPineRole, btProgress, btRange, btResults, builtTimeframe, chart, chartHistory, chartPan, chartPanes, chartPerf, chartRange, chartReset, compare, connStatus, customTimeframe, docs, drawingChannels, drawingCycles, drawingElliott, drawingFib, drawingFibTrend, drawingForecast, drawingGann, drawingIcons, drawingImage, drawingPitchforks, drawingLines, drawingManage, drawingNotes, drawingPatterns, drawingPositions, drawingPriceMarkers, drawingRail, drawingRanges, drawingShapes, drawingTable, drawingText, drawingToolbar, drawingVolume, drawings, drawingSettings, indicatorLegend, indicatorSettings, layouts, marketInfo, monteCarlo, networkAudit, optimizer, outage, paneResize, pineConvert, pineDrawings, pineIndicators, pineLibraries, pinePane, pineRender, pineSecurity, priceScale, replay, responsive, serverJobs, serverSettings, settings, strategyMaker, strategyMakerServer, strategySearch, symbolView, theme, themeScreens, topbar, uiAudit, watchlist, zoneClock];
 
 
 export const scenarios = new Map<string, Scenario>();

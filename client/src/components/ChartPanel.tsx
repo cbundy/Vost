@@ -23,7 +23,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { candlesToCsv, downloadDataUrl, downloadFile, sanitizeFileName } from '../lib/export';
 import { fmtTime } from '../lib/format';
-import { legendHtml } from '../lib/legend';
+import { legendHtml, writeLegend, type LegendBar } from '../lib/legend';
+import { marketBadge } from '../lib/marketBadge';
+import { useMarketInfo } from './useMarketInfo';
 import { ChartContextMenu } from './ChartContextMenu';
 import { ChartRangeBar } from './ChartRangeBar';
 import { fmtTick } from '../lib/time';
@@ -691,14 +693,27 @@ export function ChartPanel({
 
   /* ---------------- legend (imperative, rAF-throttled) ---------------- */
   const legendRaf = useRef(0);
-  function updateLegend(c: { time: number; open: number; high: number; low: number; close: number; volume: number } | null) {
+  /* The market's currency and badge; a ref too, for the handlers that subscribed before it arrived. */
+  const { info: marketInfo, now: marketNow } = useMarketInfo();
+  const market = marketInfo ? marketBadge(marketInfo, marketNow) : null;
+  const marketRef = useRef(market);
+  marketRef.current = market;
+  const legendBarRef = useRef<LegendBar | null>(null);
+  function updateLegend(c: LegendBar | null) {
     const el = legendRef.current;
     if (!el || !c) return;
+    legendBarRef.current = c;
     cancelAnimationFrame(legendRaf.current);
     legendRaf.current = requestAnimationFrame(() => {
-      el.innerHTML = legendHtml(c, dataLabel, useStore.getState().timeZone);
+      writeLegend(el, legendHtml(c, dataLabel, useStore.getState().timeZone, marketRef.current));
     });
   }
+
+  /* The facts arrived, or the market opened or closed: redraw the bar the legend shows. */
+  useEffect(() => {
+    updateLegend(legendBarRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marketInfo, market?.badge?.state, market?.badge?.title]);
 
   useEffect(() => {
     const chart = chartApi;
