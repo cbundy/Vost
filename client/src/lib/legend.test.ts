@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legendHtml } from './legend';
+import { legendAdjustment, legendHtml } from './legend';
 
 const bar = { time: 1700000000, open: 100, high: 120, low: 90, close: 112.34, volume: 1500000 };
 
@@ -43,5 +43,21 @@ describe('legendHtml', () => {
     expect(utc).toContain('<b>1.50M</b>');
     expect(utc).toContain('22:13');
     expect(legendHtml(bar, 'a', 'Asia/Tehran')).toContain('01:43');
+  });
+});
+
+describe('the price adjustment in the title', () => {
+  const chart = { providerId: 'cn-hk', symbol: 'SSE:600519', dataLabel: 'China and Hong Kong · SSE:600519 · 1d', activeDatasetId: null };
+
+  it('is named for a China or Hong Kong chart', () => {
+    expect(legendHtml(bar, chart.dataLabel, 'UTC', null, legendAdjustment(chart))).toContain('<span class="legend-title adjusted">China and Hong Kong · SSE:600519 · 1d · fwd adj</span>');
+    expect(legendAdjustment({ ...chart, symbol: 'SSE:600519:back' })).toBe('back adj');
+    expect(legendAdjustment({ ...chart, symbol: '00700:none' })).toBe('unadj');
+  });
+
+  it('is left out for other providers, datasets and a chart with no bars', () => {
+    expect(legendAdjustment({ ...chart, providerId: 'yahoo' })).toBeNull();
+    expect(legendAdjustment({ ...chart, activeDatasetId: 'd1' })).toBeNull();
+    expect(legendAdjustment({ ...chart, dataLabel: '' })).toBeNull();
   });
 });

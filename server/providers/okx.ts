@@ -4,12 +4,12 @@
  * `-SWAP` instrument ids.
  * Uses `history-candles` (100 per request, `after` cursor) for deep history.
  */
-import type { Candle, SymbolSuggestion } from '../../shared/market.ts';
+import type { Candle, PerpStats, SymbolSuggestion } from '../../shared/market.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
-import { filterSymbols, paginateBackwards, sortSuggestions } from './exchange.ts';
+import { filterSymbols, paginateBackwards, sortSuggestions, toNumber, toPerpStats } from './exchange.ts';
 import { noDataInSpan } from './range.ts';
-import type { ProviderAdapter } from './types.ts';
+import type { AdapterContext, ProviderAdapter } from './types.ts';
 import { upstreamJson } from './upstream.ts';
 
 const HOST = 'https://www.okx.com';
@@ -70,11 +70,42 @@ export function parseOkxInstruments(res: OkxResponse<Instrument[]>, market: OkxM
   );
 }
 
+type FundingRate = { fundingRate?: string; fundingTime?: string; nextFundingTime?: string };
+type MarkPrice = { markPx?: string };
+
+/** `fundingTime` is the next settlement and `nextFundingTime` the one after, so their difference is the interval. */
+export function parseOkxPerpStats(funding: OkxResponse<FundingRate[]>, mark: OkxResponse<MarkPrice[]>, symbol: string): PerpStats {
+  const { provider } = MARKETS.SWAP;
+  for (const res of [funding, mark]) {
+    // 51001: the instrument does not exist.
+    if (res.code === '51001') throw new NotFoundError(`${provider} has no funding data for ${symbol}`);
+    failOnError(res, provider);
+  }
+  const f = funding.data?.[0];
+  return toPerpStats(provider, symbol, {
+    markPrice: mark.data?.[0]?.markPx,
+    fundingRate: f?.fundingRate,
+    nextFundingTime: f?.fundingTime,
+    intervalHours: (toNumber(f?.nextFundingTime) - toNumber(f?.fundingTime)) / 3_600_000,
+  });
+}
+
+async function fetchOkxStats(ctx: AdapterContext, raw: string): Promise<PerpStats> {
+  const { provider } = MARKETS.SWAP;
+  const symbol = raw.trim().toUpperCase();
+  if (!symbol.endsWith('-SWAP')) throw new NotFoundError(`${symbol} is not an ${provider} symbol`);
+  const get = <T>(path: string) => upstreamJson<OkxResponse<T>>(provider, `${HOST}/api/v5/public/${path}`, ctx);
+  const id = encodeURIComponent(symbol);
+  const [funding, mark] = await Promise.all([get<FundingRate[]>(`funding-rate?instId=${id}`), get<MarkPrice[]>(`mark-price?instType=SWAP&instId=${id}`)]);
+  return parseOkxPerpStats(funding, mark, symbol);
+}
+
 function makeAdapter(market: OkxMarket): ProviderAdapter {
   const { id, provider } = MARKETS[market];
   const { popularSymbols: popular, defaultSymbol } = catalogEntry(id)!;
   return {
     id,
+    ...(market === 'SWAP' ? { perpStats: fetchOkxStats } : {}),
 
     async search(ctx, query) {
       if (!query.trim()) return popular;

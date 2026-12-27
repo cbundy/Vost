@@ -1,12 +1,7 @@
 /** Errors the API maps to a status: 400, 404 and 502. Plain classes (erasable syntax only). */
+import { InputError } from '../../shared/errors.ts';
 
-/** The request itself is wrong (400). */
-export class InputError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InputError';
-  }
-}
+export { InputError };
 
 /** The provider answered but has nothing for the symbol (404). */
 export class NotFoundError extends Error {

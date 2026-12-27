@@ -4,6 +4,7 @@
  * on screen and what a user types use them: saved data keeps the native pair.
  * The guide lists the prefixes (docs/guide/data.md).
  */
+import { canonicalCnHk, parseCnHkSymbol } from './cnhk.ts';
 import { MARKETS, marketFor, quoteAsset } from './markets.ts';
 import { catalogEntry } from './providerCatalog.ts';
 
@@ -26,11 +27,12 @@ const SUFFIXES: Record<string, string> = {
   BVB: '.RO',
   TSE: '.T',
   KRX: '.KS',
-  HKEX: '.HK',
 };
 /** Euronext lists under two suffixes, so its ticker alone does not name a symbol. */
 const EURONEXT_SUFFIXES = ['.PA', '.AS'];
 
+/** The prefixes of the China and Hong Kong source, which writes its own symbols this way (`cnhk.ts`). */
+const CN_HK_PREFIXES = ['SSE', 'SZSE', 'HKEX'];
 const US_PREFIXES = ['US', 'NASDAQ', 'NYSE'];
 const FUTURES_PREFIXES = ['CME', 'CBOT', 'COMEX', 'NYMEX'];
 /** Futures roots shown as COMEX (metals) and NYMEX (energy); every other root shows as CME. */
@@ -86,9 +88,20 @@ function yahooPrefixed(symbol: string, exchange?: string): string {
   return US_TICKER.test(s) ? `${usExchange(exchange) ?? 'US'}:${s}` : `YAHOO:${s}`;
 }
 
+/** A `cn-hk` symbol in its canonical spelling; Hong Kong codes also come short (`HKEX:700`). Text the grammar refuses stays, for the server to explain. */
+function cnHkSymbol(text: string): string {
+  const s = text.trim().toUpperCase().replace(/^HKEX:(\d{1,4})(?=$|:)/, (_, code: string) => `HKEX:${code.padStart(5, '0')}`);
+  try {
+    return canonicalCnHk(parseCnHkSymbol(s));
+  } catch {
+    return s;
+  }
+}
+
 /** The `PREFIX:TICKER` name of a provider's symbol. A bare Yahoo ticker is `US:`, or `NASDAQ:`/`NYSE:` when the exchange is given. */
 export function toPrefixed(providerId: string, symbol: string, exchange?: string): string {
   if (providerId === 'yahoo') return yahooPrefixed(symbol, exchange);
+  if (providerId === 'cn-hk') return cnHkSymbol(symbol);
   const entry = Object.entries(CRYPTO).find(([, p]) => p.spot === providerId || p.perps === providerId);
   if (!entry) return `${providerId.toUpperCase()}:${symbol}`;
   const [prefix, { perps }] = entry;
@@ -108,9 +121,7 @@ function yahooSymbol(prefix: string, ticker: string): string | null {
   if (prefix === 'CBOE' || prefix === 'INDEX') return `^${ticker.replace(/^\^/, '')}`;
   const suffix = SUFFIXES[prefix];
   if (!suffix) return null;
-  const base = without(ticker, suffix);
-  // Yahoo writes Hong Kong codes with four digits: 700 and 00700 are 0700.HK.
-  return `${prefix === 'HKEX' && /^\d+$/.test(base) ? base.replace(/^0+(?=\d)/, '').padStart(4, '0') : base}${suffix}`;
+  return `${without(ticker, suffix)}${suffix}`;
 }
 
 function cryptoSymbol(prefix: string, ticker: string): ProviderSymbol {
@@ -139,6 +150,7 @@ export function fromPrefixed(text: string): PrefixedResult | null {
   const ticker = s.slice(colon + 1).trim();
   if (!ticker || !PREFIX_SHAPE.test(prefix)) return null;
   if (Object.hasOwn(CRYPTO, prefix)) return cryptoSymbol(prefix, ticker);
+  if (CN_HK_PREFIXES.includes(prefix)) return { providerId: 'cn-hk', symbol: cnHkSymbol(s) };
   if (prefix === 'EURONEXT') {
     return EURONEXT_SUFFIXES.some((x) => ticker.endsWith(x)) ? { providerId: 'yahoo', symbol: ticker } : { needsSearch: ticker };
   }
@@ -158,6 +170,7 @@ const MARKET_IDS: Record<string, string> = { XOSL: 'OSL', XDUB: 'ISE', CBOT: 'CM
 
 /** The market a symbol is listed under: the exchange's name for Yahoo symbols, else the provider's. */
 export function marketName(providerId: string, symbol: string, exchange?: string): string {
+  if (providerId === 'cn-hk') return marketFor(providerId, symbol)?.name ?? catalogEntry(providerId)!.name;
   if (providerId !== 'yahoo') return catalogEntry(providerId)?.name ?? (providerId === 'demo' ? 'Demo' : providerId);
   const prefixed = toPrefixed(providerId, symbol, exchange);
   const prefix = prefixed.slice(0, prefixed.indexOf(':'));

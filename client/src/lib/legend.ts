@@ -1,3 +1,4 @@
+import { adjustmentLabel } from '../../../shared/cnhk.ts';
 import { fmtCompact, fmtPrice, fmtTime } from './format';
 import type { MarketBadge } from './marketBadge';
 
@@ -26,15 +27,22 @@ function marketHtml(market: MarketBadge): string {
   );
 }
 
+/** The price adjustment a China or Hong Kong chart's title names; null for any other chart. */
+export function legendAdjustment(chart: { providerId: string; symbol: string; dataLabel: string; activeDatasetId: string | null }): string | null {
+  return chart.providerId === 'cn-hk' && chart.activeDatasetId === null && chart.dataLabel ? adjustmentLabel(chart.symbol) : null;
+}
+
 /** Legend markup: title, the market's currency and badge, coloured OHLC with change on line 1, volume and bar time on line 2. */
-export function legendHtml(bar: LegendBar, label: string, timeZone: string, market?: MarketBadge | null): string {
+export function legendHtml(bar: LegendBar, label: string, timeZone: string, market?: MarketBadge | null, adjustment?: string | null): string {
   const diff = bar.close - bar.open;
   const pct = bar.open !== 0 ? (diff / bar.open) * 100 : 0;
   const cls = bar.close >= bar.open ? 'pos' : 'neg';
   const pctText = `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
   return (
     `<div class="legend-line">` +
-    `<span class="legend-title">${escapeHtml(label)}</span>` +
+    (adjustment
+      ? `<span class="legend-title adjusted">${escapeHtml(`${label} · ${adjustment}`)}</span>`
+      : `<span class="legend-title">${escapeHtml(label)}</span>`) +
     (market ? marketHtml(market) : '') +
     `<span class="legend-ohlc ${cls}">` +
     `O <b>${fmtPrice(bar.open)}</b> H <b>${fmtPrice(bar.high)}</b> L <b>${fmtPrice(bar.low)}</b> C <b>${fmtPrice(bar.close)}</b> ` +

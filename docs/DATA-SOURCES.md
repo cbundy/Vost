@@ -15,7 +15,7 @@ How to read it:
 
 ## Built timeframes
 
-A timeframe a provider lacks is built by the server from its nearest lower native timeframe whose bars nest exactly in it, and the picker offers it marked (`4h *`). `timeframes` in the catalog stays the native list; `builtTimeframes` is derived from it (`shared/timeframes.ts`): Coinbase 30m (from 15m), 4h (from 1h), 1w and 1M (from 1d), Kraken 1M (from 1d), Gate 1M (from 1d), Yahoo 4h (from 1h). A built bar is the open of the first base bar, the close of the last, the highest high, the lowest low and the summed volume, stamped at its bucket start. The `/api/history` contract above is unchanged: a request for a built timeframe reads the base timeframe (through the candle store when it is recorded) in chunks of at most 20000 base bars, newest first, and answers ascending, without duplicates, with the provider's 404 wording naming the built timeframe.
+A timeframe a provider lacks is built by the server from its nearest lower native timeframe whose bars nest exactly in it, and the picker offers it marked (`4h *`). `timeframes` in the catalog stays the native list; `builtTimeframes` is derived from it (`shared/timeframes.ts`): Coinbase 30m (from 15m), 4h (from 1h), 1w and 1M (from 1d), Kraken 1M (from 1d), Gate 1M (from 1d), Yahoo 4h (from 1h), China and Hong Kong 4h (from 1h). A built bar is the open of the first base bar, the close of the last, the highest high, the lowest low and the summed volume, stamped at its bucket start. The `/api/history` contract above is unchanged: a request for a built timeframe reads the base timeframe (through the candle store when it is recorded) in chunks of at most 20000 base bars, newest first, and answers ascending, without duplicates, with the provider's 404 wording naming the built timeframe.
 
 Calendar rules:
 - Crypto providers use UTC: intraday and daily buckets are multiples of their length, weeks start on Monday 00:00 UTC, months on the 1st 00:00 UTC. (Kraken's own weekly bars start on Thursday; Kraken 1w is native and is not rebuilt.)
@@ -64,7 +64,7 @@ Checked 2026-11-05 against each provider's public docs. This is how often the ex
 | Gate | `spot.candlesticks`: rate not found in the docs; observed on 2026-12-27: about one push every 2 s on BTC_USDT 1m (39 candle updates in 80 s) | [Spot websocket](https://www.gate.com/docs/developers/apiv4/ws/en/) |
 | Hyperliquid | `candle`: not documented | [Subscriptions](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions) |
 
-Yahoo Finance and the Demo provider have no live stream.
+Yahoo Finance, China and Hong Kong and the Demo provider have no live stream.
 
 ## Summary
 
@@ -73,6 +73,7 @@ Yahoo Finance and the Demo provider have no live stream.
 | Binance | Crypto spot | No | Yes (ws) | 1000 | Yes (`*`) | Yes |
 | Binance Perps | USDT perpetual futures | No | Yes (ws) | 1000 used (1500 allowed) | Not checked (Vost server calls it) | Yes |
 | Yahoo Finance | Stocks, ETFs, indices, FX, crypto | No | No (delayed) | Range based | No | Yes |
+| China and Hong Kong (Eastmoney, Tencent) | Shanghai, Shenzhen and Hong Kong stocks and indices | No | No (delayed) | Range based (Tencent: 640 daily, 800 minute) | Not checked (Vost server calls it) | Yes |
 | Stooq | Stocks, indices, FX, crypto | No | No | Whole history (CSV) | Bot check blocks | No (dropped 2026-10-29) |
 | Coinbase Exchange | Crypto spot | No | Yes (ws trades, candles built by Vost) | 300 | Yes (`*`) | Yes |
 | Kraken | Crypto spot | No | Yes (ws) | 720 | No | Yes |
@@ -111,6 +112,7 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - Assets: USDT-margined perpetual futures (`BTCUSDT`), including the TradFi perpetuals on gold, stocks and the like (`XAUUSDT`, `TSLAUSDT`).
 - Symbol listing: `GET /fapi/v1/exchangeInfo`, keeping `status` TRADING, `quoteAsset` USDT and `contractType` `PERPETUAL` or `TRADIFI_PERPETUAL`. Dated quarterly futures and USDC or coin quoted contracts are left out.
 - Candles: `GET /fapi/v1/klines?symbol=&interval=&limit=&endTime=`, the same row format as spot.
+- Mark price and funding: `GET /fapi/v1/premiumIndex?symbol=` (`markPrice`, `lastFundingRate`, `nextFundingTime`); it does not carry the funding interval. An unknown symbol answers HTTP 400 with code -1121. Checked 2026-12-27. [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Mark-Price).
 - Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M.
 - History: Vost asks for 1000 per request (weight 5; 1500 is allowed but weighs 10) and paginates backwards with `endTime`, back to the contract's listing (BTCUSDT daily bars start on 2019-09-08). Spans work as on spot.
 - Rate limits: 2400 request weight per minute per IP (reported by `exchangeInfo`). [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Kline-Candlestick-Data).
@@ -135,6 +137,54 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - ToS: the API is unofficial and for personal use only; no redistribution. [Yahoo terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html).
 - Checked 2026-10-23: `query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=1mo` returned 200 with chart JSON; `/v1/finance/search?q=apple` returned 200 with quotes.
 
+## China and Hong Kong: Eastmoney and Tencent (supported)
+
+Provider `cn-hk`: Shanghai (SSE), Shenzhen (SZSE) and Hong Kong (HKEX) stocks and indices. Adapter in `server/providers/cnhk/`.
+
+### Symbols
+
+`<EXCH>:<CODE>[:<ADJ>]`, parsed by `shared/cnhk.ts` for server and client, in any letter case. EXCH is `SSE`, `SZSE` or `HKEX`. CODE is 6 digits on SSE and SZSE; 5 digits or `HSI`, `HSCEI`, `HSTECH` on HKEX. ADJ is `back` or `none`; without it prices are forward adjusted. A bare code infers the exchange (`6` is SSE, `0` and `3` are SZSE, 5 digits are HKEX). Anything else is a 400.
+
+| Adjustment | Eastmoney `fqt` | Tencent `fqkline` | Legend |
+|---|---|---|---|
+| forward | 1 | `qfq` | fwd adj |
+| back | 2 | `hfq` | back adj |
+| none | 0 | (empty) | unadj |
+
+The adjustment is in the symbol because every reader (chart, alerts, Pine, server jobs, MCP) passes the symbol along. Forward adjustment is additive for cash dividends, so old prices can be negative.
+
+### Endpoints
+
+| Use | Request |
+|---|---|
+| Eastmoney candles | `GET https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=&klt=&fqt=&end=&lmt=&fields1=&fields2=f51..f57`. `secid` is `1.` for SSE, `0.` for SZSE, `116.` for HK stocks, `100.HSI`, `100.HSCEI`, `124.HSTECH`. `klt`: 1, 5, 15, 30, 60, 101, 102, 103 |
+| Tencent daily, weekly, monthly | `GET https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=<sh\|sz\|hk><code>,<day\|week\|month>,,<end date>,<count>,<qfq\|hfq\|>` (at most 640 rows; older ones by moving the end date) |
+| Tencent minutes | `GET https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=<code>,<m1\|m5\|m15\|m30\|m60>,<end stamp>,<count>` (at most 800 rows below the end stamp) |
+| Eastmoney search | `GET https://searchapi.eastmoney.com/api/suggest/get?input=&type=14&token=&count=` |
+| Tencent search | `GET https://smartbox.gtimg.cn/s3/?v=2&q=&t=all` |
+
+- Timeframes: 1m, 5m, 15m, 30m, 1h, 1d, 1w, 1M.
+- Minute rows are stamped with the bar's **end**; Vost moves each to its start (the end minus the interval, never before the previous row's end, which gives Hong Kong's 11:30-12:00 half hour, and never before the 9:30 open). Weekly and monthly rows are dated by their last trading day; Vost stamps them at the bucket start, where a bar built from days is stamped.
+- Volume is passed through: lots of 100 shares on SSE and SZSE, shares on HKEX.
+- Built 2h and 4h count from the 9:30 open and ignore the lunch break (11:30-13:00 mainland, 12:00-13:00 Hong Kong).
+
+### Failover
+
+Eastmoney is asked first. If it fails, Tencent is asked and Eastmoney rests for `EASTMONEY_COOLDOWN_MS` (5 minutes), during which only Tencent is asked. If Eastmoney answers with no rows, Tencent is asked and nothing rests, so a mistyped symbol benches no one. Eastmoney gets `EASTMONEY_TIMEOUT_MS` (6 seconds) instead of the usual 25. History and search rest separately. Each switch logs one line naming the host and the reason. Both failing is one 502 naming both hosts; neither having rows is a 404 (search: an empty list).
+
+Tencent cannot stand in for everything:
+
+- It has no Hong Kong minute bars (`param error`).
+- Its minute bars are unadjusted. They stand in for forward adjusted ones, which are the same after the last dividend or split, and never for back adjusted ones.
+
+For Hong Kong intraday and back adjusted intraday, Eastmoney is therefore asked even while resting, and its failure is a 502 saying what Tencent lacks.
+
+### Terms and checks
+
+- Key: none.
+- ToS: unofficial public endpoints, no documentation, no SLA, personal use only; they may change or block without notice.
+- Checked 2026-12-27 from the dev container: the Tencent candle and search endpoints and the Eastmoney search endpoint answered; `push2his.eastmoney.com` closed every connection, so its candle format (including end-stamped minute rows) follows its published community usage and was **not** verified against a recorded reply.
+
 ## Market delays
 
 The delay shown on a chart's badge. Yahoo does not report it in its answers, so Vost keeps it in `shared/markets.ts`. Checked 2026-12-27 against [Yahoo's exchange delay page](https://help.yahoo.com/kb/SLN2310.html) (called the delay page below).
@@ -154,8 +204,9 @@ The delay shown on a chart's badge. Yahoo does not report it in its answers, so 
 | Bucharest | `.RO` | 15 | delay page |
 | Korea Exchange | `.KS` | 20 | delay page |
 | Tokyo | `.T` | 20 | delay page |
-| Hong Kong | `.HK` | 15 | delay page |
+| Hong Kong | `.HK`, and the `cn-hk` source | 15 | delay page; for `cn-hk`, assumed from Hong Kong's delayed free quotes |
 | Cboe indices, and the S&P 500 | `^` | 15 | delay page, Cboe Indices (it lists S&P indices as real-time, so `^GSPC` errs on the cautious side) |
+| Shanghai and Shenzhen | none (`cn-hk` source) | 15 | assumed: Eastmoney and Tencent publish no delay |
 | Crypto | `BTC-USD` and every streaming exchange | 0 | delay page, Cryptocurrencies; exchange streams |
 
 ## Stooq (dropped)
@@ -226,6 +277,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Assets: USDT perpetual futures (`BTCUSDT`).
 - Symbol listing: `GET https://api.bybit.com/v5/market/instruments-info?category=linear&limit=1000`, following `nextPageCursor` until it is empty (at most 10 pages), keeping `status` Trading, `contractType` `LinearPerpetual` and `quoteCoin` USDT. Dated `LinearFutures` and USDC perpetuals are left out.
 - Candles: `GET /v5/market/kline?category=linear&symbol=&interval=&limit=&end=`, the same row format as spot.
+- Mark price and funding: `GET /v5/market/tickers?category=linear&symbol=` (`markPrice`, `fundingRate`, `nextFundingTime`, `fundingIntervalHour`). An unknown symbol answers retCode 10001. Checked 2026-12-27. [Docs](https://bybit-exchange.github.io/docs/v5/market/tickers).
 - Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M.
 - History: 1000 per request, paginate with `end`, back to the contract's listing (BTCUSDT daily bars start on 2020-03-25). Spans work as on spot.
 - Rate limits: shared with spot, 600 requests per 5 seconds per IP. [Docs](https://bybit-exchange.github.io/docs/v5/rate-limit).
@@ -258,6 +310,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Assets: USDT-margined linear perpetual swaps (`BTC-USDT-SWAP`). Vost refuses an instrument id without `-SWAP`, since the same endpoints also serve spot.
 - Symbol listing: `GET https://www.okx.com/api/v5/public/instruments?instType=SWAP`, keeping `state` live, `ctType` linear and `settleCcy` USDT. `baseCcy` and `quoteCcy` are empty for swaps, so the label comes from `ctValCcy`.
 - Candles: `GET /api/v5/market/history-candles?instId=&bar=&limit=&after=`. The row format is spot's, but `vol` counts contracts (one BTC-USDT-SWAP contract is 0.01 BTC), so Vost takes the volume in coins from `volCcy`, for history and live.
+- Mark price and funding: `GET /api/v5/public/funding-rate?instId=` (`fundingRate`, `fundingTime` is the next settlement and `nextFundingTime` the one after) and `GET /api/v5/public/mark-price?instType=SWAP&instId=` (`markPx`). An unknown instrument answers code 51001. Checked 2026-12-27. [Docs](https://www.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate).
 - Timeframes: Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M. Native daily bars use UTC+8 days, as on spot.
 - History: 100 per request, paginate with `after`, back to the swap's listing (BTC-USDT-SWAP daily bars start on 2019-11-27). Spans work as on spot.
 - Rate limits: 20 requests per 2 seconds per IP for candle endpoints. [Docs](https://www.okx.com/docs-v5/en/#overview-rate-limits).
@@ -307,6 +360,7 @@ Two providers share one adapter file: "Hyperliquid Perps" (`hyperliquid-perps`) 
 - Spot list: `{"type":"spotMeta"}` returns `tokens[]` (511) and `universe[]` of `{tokens:[base,quote], name, index}` (347 pairs). A token's `index` is not its position in `tokens[]` (the highest is 1308): look tokens up by `.index`.
 - Coin naming: perps use the name (`BTC`, `kPEPE`); spot pairs use `@<index>` (HYPE/USDC is `@107`, UBTC/USDC `@142`, UETH/USDC `@151`, USOL/USDC `@156`) except `PURR/USDC`, which is its own name. Names are case-sensitive: `btc` answers HTTP 500 with body `null`. Vost symbols are `BTC`, `kPEPE` and `HYPE/USDC` (readable `<BASE>/<QUOTE>`, `@107` also accepted); the server maps any letter case to the exact coin and answers 404 for an unknown symbol.
 - Candles: `{"type":"candleSnapshot","req":{"coin":"BTC","interval":"1h","startTime":<ms>,"endTime":<ms>}}` returns an ascending array of `{t,T,s,i,o,c,h,l,v,n}` (strings for prices and volume, `t` open time in ms, `T` close time). `endTime` is inclusive. A span with no data answers 200 `[]`.
+- Mark price and funding (perps): `{"type":"metaAndAssetCtxs"}` returns `[meta, assetCtxs]`, the contexts in the order of `meta.universe` (`markPx`, `funding`). Funding settles every hour on the hour (UTC). Checked 2026-12-27. [Docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals).
 - Timeframes: per the docs 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 8h, 12h, 1d, 3d, 1w, 1M (Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w, 1M).
 - Retention: only the latest 5000 candles per timeframe are kept (a 1h request from time 0 returned 5003 candles, the oldest in 2026-04), so 1m history covers about 3.5 days. A span starts at `endTime = to*1000 + 999` and pages back in windows of at most 5000 candles until `from` or an empty window.
 - Rate limits: about 1200 weight per minute per IP across REST (per the docs; `candleSnapshot` costs extra weight per 60 candles returned). [Docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits).

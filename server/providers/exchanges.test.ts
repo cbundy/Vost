@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
 import { binanceAdapter, binancePerpsAdapter } from './binance.ts';
 import { bybitAdapter, bybitPerpsAdapter } from './bybit.ts';
 import { coinbaseAdapter, parseCoinbaseProducts } from './coinbase.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
+import { adapters } from './index.ts';
 import { paginateBackwards } from './exchange.ts';
 import { gateAdapter, GATE_MAX_POINTS_AGO, parseGateCandles } from './gate.ts';
 import { krakenAdapter } from './kraken.ts';
@@ -439,6 +441,76 @@ describe('Yahoo', () => {
     expect((await yahooAdapter.search(ctxFor(fail), 'apple')).length).toBe(12);
     const none = fakeFetch(() => ({ quotes: [] }));
     expect((await yahooAdapter.search(ctxFor(none), 'zzz')).length).toBe(12);
+  });
+});
+
+describe('perp stats', () => {
+  const NEXT = 1_800_000_000_000;
+  const HOUR = 3_600_000;
+  const binance = { symbol: 'BTCUSDT', markPrice: '50092.90000000', lastFundingRate: '0.00004700', nextFundingTime: NEXT };
+  const bybit = (over: object = {}) => ({ retCode: 0, retMsg: 'OK', result: { list: [{ symbol: 'BTCUSDT', markPrice: '50092.90', fundingRate: '-0.0001', nextFundingTime: String(NEXT), fundingIntervalHour: '8', ...over }] } });
+  const okxFunding = (over: object = {}) => ({ code: '0', msg: '', data: [{ instId: 'BTC-USDT-SWAP', fundingRate: '0.0000515', fundingTime: String(NEXT), nextFundingTime: String(NEXT + 4 * HOUR), ...over }] });
+  const okxMark = (over: object = {}) => ({ code: '0', msg: '', data: [{ instId: 'BTC-USDT-SWAP', instType: 'SWAP', markPx: '50092.9', ...over }] });
+  const okxFetch = (funding: unknown, mark: unknown) => fakeFetch((u) => (u.pathname === '/api/v5/public/funding-rate' ? funding : mark));
+  const stats = (adapter: typeof binancePerpsAdapter, f: ReturnType<typeof fakeFetch>, symbol: string) => adapter.perpStats!(ctxFor(f), symbol);
+
+  it('is implemented by exactly the providers the catalog flags', () => {
+    expect([...adapters.values()].filter((a) => a.perpStats).map((a) => a.id).sort()).toEqual(PROVIDER_CATALOG.filter((p) => p.hasPerpStats).map((p) => p.id).sort());
+    expect(PROVIDER_CATALOG.filter((p) => p.hasPerpStats).map((p) => p.id)).toEqual(['binance-perps', 'bybit-perps', 'okx-perps', 'hyperliquid-perps']);
+  });
+
+  it('reads Binance premiumIndex, whose interval is unknown', async () => {
+    const f = fakeFetch(() => binance);
+    expect(await stats(binancePerpsAdapter, f, 'btcusdt')).toEqual({ markPrice: 50092.9, fundingRate: 0.000047, nextFundingTime: NEXT, fundingIntervalHours: null });
+    expect(f.urls).toEqual(['https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT']);
+  });
+
+  it('reads the Bybit linear ticker, with and without its interval', async () => {
+    const f = fakeFetch(() => bybit());
+    expect(await stats(bybitPerpsAdapter, f, 'btcusdt')).toEqual({ markPrice: 50092.9, fundingRate: -0.0001, nextFundingTime: NEXT, fundingIntervalHours: 8 });
+    expect(f.urls).toEqual(['https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT']);
+    expect((await stats(bybitPerpsAdapter, fakeFetch(() => bybit({ fundingIntervalHour: undefined })), 'BTCUSDT')).fundingIntervalHours).toBeNull();
+  });
+
+  it('reads OKX funding and mark price, deriving the interval from the settlement after the next', async () => {
+    const f = okxFetch(okxFunding(), okxMark());
+    expect(await stats(okxPerpsAdapter, f, 'btc-usdt-swap')).toEqual({ markPrice: 50092.9, fundingRate: 0.0000515, nextFundingTime: NEXT, fundingIntervalHours: 4 });
+    expect(f.urls.sort()).toEqual([
+      'https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP',
+      'https://www.okx.com/api/v5/public/mark-price?instType=SWAP&instId=BTC-USDT-SWAP',
+    ]);
+    expect((await stats(okxPerpsAdapter, okxFetch(okxFunding({ nextFundingTime: '' }), okxMark()), 'BTC-USDT-SWAP')).fundingIntervalHours).toBeNull();
+  });
+
+  it.each([
+    ['Binance with a missing mark price', binancePerpsAdapter, () => fakeFetch(() => ({ ...binance, markPrice: undefined })), 'BTCUSDT'],
+    ['Binance with an empty rate', binancePerpsAdapter, () => fakeFetch(() => ({ ...binance, lastFundingRate: '' })), 'BTCUSDT'],
+    ['Binance with no next funding', binancePerpsAdapter, () => fakeFetch(() => ({ ...binance, nextFundingTime: 0 })), 'BTCUSDT'],
+    ['Binance for an unknown symbol', binancePerpsAdapter, () => fakeFetch(() => new Response('{"code":-1121,"msg":"Invalid symbol."}', { status: 400 })), 'NOPE'],
+    ['Bybit with a non-numeric rate', bybitPerpsAdapter, () => fakeFetch(() => bybit({ fundingRate: 'n/a' })), 'BTCUSDT'],
+    ['Bybit with an empty list', bybitPerpsAdapter, () => fakeFetch(() => ({ retCode: 0, result: { list: [] } })), 'NOPE'],
+    ['Bybit for an unknown symbol', bybitPerpsAdapter, () => fakeFetch(() => ({ retCode: 10001, retMsg: 'params error: symbol invalid', result: {} })), 'NOPE'],
+    ['OKX with a missing mark price', okxPerpsAdapter, () => okxFetch(okxFunding(), okxMark({ markPx: undefined })), 'BTC-USDT-SWAP'],
+    ['OKX with an empty rate', okxPerpsAdapter, () => okxFetch(okxFunding({ fundingRate: '' }), okxMark()), 'BTC-USDT-SWAP'],
+    ['OKX for an unknown symbol', okxPerpsAdapter, () => okxFetch({ code: '51001', msg: "Instrument ID doesn't exist", data: [] }, { code: '51001', msg: '', data: [] }), 'NOPE-USDT-SWAP'],
+  ])('reports %s as not found', async (_name, adapter, fake, symbol) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(stats(adapter, fake(), symbol)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('refuses a spot id on OKX Perps without an upstream call', async () => {
+    const f = fakeFetch(() => ({}));
+    await expect(stats(okxPerpsAdapter, f, 'BTC-USDT')).rejects.toBeInstanceOf(NotFoundError);
+    expect(f.urls).toEqual([]);
+  });
+
+  it.each([
+    ['Binance', binancePerpsAdapter, () => new Response('blocked', { status: 451 })],
+    ['Bybit', bybitPerpsAdapter, () => ({ retCode: 10016, retMsg: 'Server error', result: {} })],
+    ['OKX', okxPerpsAdapter, () => ({ code: '50001', msg: 'Service temporarily unavailable', data: [] })],
+  ])('reports an upstream failure of %s as UpstreamError', async (_name, adapter, reply) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(stats(adapter, fakeFetch(reply), 'BTC-USDT-SWAP')).rejects.toBeInstanceOf(UpstreamError);
   });
 });
 

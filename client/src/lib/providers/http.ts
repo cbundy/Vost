@@ -46,6 +46,8 @@ export interface DataProvider {
   offline?: boolean;
   /** Supports realtime updates through the server's `/api/live` stream (true exactly when `startLive` is present). */
   supportsLive?: boolean;
+  /** A perpetual futures provider: its charts show the mark price and funding. */
+  hasPerpStats?: boolean;
   /** Opens a realtime candle stream; present only when `supportsLive` is true. */
   startLive?(opts: LiveOptions): LiveHandle;
   /** Timeframes the provider serves itself plus those the server builds from a lower one. */

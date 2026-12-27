@@ -23,6 +23,7 @@ function remoteProvider(info: ProviderInfo): DataProvider {
     name: info.name,
     description: info.description,
     supportsLive: info.supportsLive,
+    hasPerpStats: info.hasPerpStats,
     timeframes: TIMEFRAMES.filter((tf) => info.timeframes.includes(tf) || info.builtTimeframes.includes(tf)),
     builtTimeframes: info.builtTimeframes,
     defaultTimeframe: info.defaultTimeframe,

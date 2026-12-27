@@ -39,7 +39,7 @@ function make(opts: { intervalSeconds?: number; relay?: FeedStats[]; hold?: bool
   return { service, timers, calls, gates, advance, setClock: (ms: number) => (clock += ms) };
 }
 
-const roundMs = 38 * STAGGER_MS;
+const roundMs = 40 * STAGGER_MS;
 
 describe('background rounds', () => {
   it('runs a first round after the start delay, staggered, then one per interval', async () => {
@@ -50,11 +50,11 @@ describe('background rounds', () => {
     await t.advance(1);
     expect(t.calls).toHaveLength(1); // not all at once
     await t.advance(roundMs);
-    expect(t.calls).toHaveLength(38); // first round includes the symbol probes
+    expect(t.calls).toHaveLength(40); // first round includes the symbol probes
     const starts = t.calls.map((c) => c.at);
     expect(starts.slice(1).every((at, i) => at - starts[i] === STAGGER_MS)).toBe(true);
     await t.advance(60_000 - roundMs);
-    expect(t.calls.length).toBeGreaterThan(38);
+    expect(t.calls.length).toBeGreaterThan(40);
     t.service.scheduler.stop();
   });
 
@@ -62,12 +62,12 @@ describe('background rounds', () => {
     const t = make({ intervalSeconds: 60 });
     t.service.scheduler.start();
     await t.advance(FIRST_ROUND_DELAY_MS + roundMs);
-    expect(t.calls.filter((c) => c.feed === 'symbols')).toHaveLength(13);
+    expect(t.calls.filter((c) => c.feed === 'symbols')).toHaveLength(14);
     for (let i = 1; i < SYMBOLS_EVERY; i++) await t.advance(60_000);
     // rounds 2..10 had none; the 10th round after the first is still ahead
-    expect(t.calls.filter((c) => c.feed === 'symbols')).toHaveLength(13);
+    expect(t.calls.filter((c) => c.feed === 'symbols')).toHaveLength(14);
     await t.advance(60_000);
-    expect(t.calls.filter((c) => c.feed === 'symbols')).toHaveLength(26);
+    expect(t.calls.filter((c) => c.feed === 'symbols')).toHaveLength(28);
     t.service.scheduler.stop();
   });
 
@@ -117,12 +117,12 @@ describe('refresh', () => {
     const t = make({ intervalSeconds: 0 });
     let done = false;
     const p = t.service.scheduler.refresh().then((r) => ((done = true), r));
-    await t.advance(STAGGER_MS * 37 - 1);
+    await t.advance(STAGGER_MS * 39 - 1);
     expect(done).toBe(false);
     await t.advance(STAGGER_MS * 2);
     expect(await p).toEqual({ refreshed: true });
-    expect(t.calls).toHaveLength(38);
-    expect(t.calls.filter((c) => c.feed === 'symbols')).toHaveLength(13);
+    expect(t.calls).toHaveLength(40);
+    expect(t.calls.filter((c) => c.feed === 'symbols')).toHaveLength(14);
   });
 
   it('joins a round that is running instead of starting another', async () => {
@@ -136,7 +136,7 @@ describe('refresh', () => {
     expect(await first).toEqual({ refreshed: true });
     expect(await second).toEqual({ refreshed: false });
     expect(await third).toEqual({ refreshed: false });
-    expect(t.calls).toHaveLength(38);
+    expect(t.calls).toHaveLength(40);
   });
 
   it('reuses a round started within 15 s, and runs a new one after', async () => {
@@ -144,14 +144,14 @@ describe('refresh', () => {
     const first = t.service.scheduler.refresh();
     await t.advance(roundMs + 100);
     await first;
-    expect(t.calls).toHaveLength(38);
+    expect(t.calls).toHaveLength(40);
     expect(await t.service.scheduler.refresh()).toEqual({ refreshed: false });
-    expect(t.calls).toHaveLength(38);
+    expect(t.calls).toHaveLength(40);
     await t.advance(REFRESH_REUSE_MS);
     const again = t.service.scheduler.refresh();
     await t.advance(roundMs + 100);
     expect(await again).toEqual({ refreshed: true });
-    expect(t.calls).toHaveLength(76);
+    expect(t.calls).toHaveLength(80);
   });
 
   it('a refresh also reuses a background round that just started', async () => {
@@ -159,7 +159,7 @@ describe('refresh', () => {
     t.service.scheduler.start();
     await t.advance(FIRST_ROUND_DELAY_MS + roundMs + 100);
     expect(await t.service.scheduler.refresh()).toEqual({ refreshed: false });
-    expect(t.calls).toHaveLength(38);
+    expect(t.calls).toHaveLength(40);
   });
 });
 
@@ -169,6 +169,6 @@ describe('response', () => {
     const r = t.service.response();
     expect(r.server).toEqual({ state: 'ok', version: '1.2.3', uptimeSeconds: 42 });
     expect(r.intervalSeconds).toBe(60);
-    expect(r.checks).toHaveLength(38);
+    expect(r.checks).toHaveLength(40);
   });
 });

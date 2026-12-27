@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Candle } from '../../shared/market.ts';
-import { PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
+import { catalogEntry, PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
 import { liveFeed } from '../../server/live/feeds.ts';
 import { openUpstream, type UpstreamSocket } from '../../server/live/socket.ts';
 import { createApiDeps } from '../../server/api.ts';
+import { createCnHkAdapter } from '../../server/providers/cnhk/index.ts';
 import { adapters } from '../../server/providers/index.ts';
 import { createSymbolCache } from '../../server/providers/symbolCache.ts';
 import { setTestUpstream } from '../../server/testUpstream.ts';
@@ -45,6 +46,7 @@ const HOSTS: Record<string, string[]> = {
   'hyperliquid-perps': ['api.hyperliquid.xyz'],
   'hyperliquid-spot': ['api.hyperliquid.xyz'],
   yahoo: ['query1.finance.yahoo.com'],
+  'cn-hk': ['push2his.eastmoney.com', 'searchapi.eastmoney.com'],
 };
 
 describe('fake upstream REST, through the real adapters and the real fetch', () => {
@@ -80,6 +82,40 @@ describe('fake upstream REST, through the real adapters and the real fetch', () 
       expect(mine.every((r) => HOSTS[info.id].includes(r.host))).toBe(true);
     });
   }
+
+  it('cn-hk: every timeframe of a Shanghai and a Hong Kong share, in session hours', async () => {
+    const adapter = createCnHkAdapter({ now: Date.now, log: () => undefined });
+    for (const symbol of ['SSE:600519', 'HKEX:00700']) {
+      for (const timeframe of catalogEntry('cn-hk')!.timeframes) {
+        const candles = await adapter.history({ symbols: createSymbolCache() }, { symbol, timeframe, bars: 40 });
+        expect(candles, `${symbol} ${timeframe}`).toHaveLength(40);
+        // Exchange-local (UTC+8) weekdays, from the 9:30 open to the close.
+        for (const c of candles) {
+          const local = new Date((c.time + 8 * 3600) * 1000);
+          const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
+          expect(minutes >= 570 && minutes < 960, `${symbol} ${timeframe} ${local.toISOString()}`).toBe(true);
+          if (timeframe !== '1w' && timeframe !== '1M') expect([0, 6]).not.toContain(local.getUTCDay());
+        }
+      }
+    }
+  });
+
+  it('cn-hk: the symbol Eastmoney answers with 500 is served from the Tencent hosts, and so is search', async () => {
+    const lines: string[] = [];
+    const adapter = createCnHkAdapter({ now: Date.now, log: (line) => lines.push(line) });
+    const before = fake.requests.length;
+    const candles = await adapter.history({ symbols: createSymbolCache() }, { symbol: 'SSE:600000', timeframe: '1d', bars: 300 });
+    expect(candles).toHaveLength(300);
+    const asked = fake.requests.slice(before);
+    expect(new Set(asked.map((r) => r.host))).toEqual(new Set(['push2his.eastmoney.com', 'web.ifzq.gtimg.cn']));
+    expect(asked.at(-1)?.host).toBe('web.ifzq.gtimg.cn');
+    expect(lines).toHaveLength(1);
+    const minutes = await adapter.history({ symbols: createSymbolCache() }, { symbol: 'SSE:600000', timeframe: '15m', bars: 100 });
+    expect(minutes).toHaveLength(100);
+    expect(fake.requests.at(-1)?.host).toBe('ifzq.gtimg.cn');
+    const found = await fetch(`${fake.url}/https/smartbox.gtimg.cn/s3/?v=2&q=600519&t=all`);
+    expect(await found.text()).toContain('sh~600519~\\u8d35\\u5dde');
+  }, 15_000);
 
   it('binance answers on its mirror host too', async () => {
     const res = await fetch(`${fake.url}/https/data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=5`);

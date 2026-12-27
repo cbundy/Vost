@@ -21,7 +21,12 @@ const PAIRS: Array<[string, string, string]> = [
   ['yahoo', 'TLV.RO', 'BVB:TLV'],
   ['yahoo', '7203.T', 'TSE:7203'],
   ['yahoo', '000660.KS', 'KRX:000660'],
-  ['yahoo', '0700.HK', 'HKEX:0700'],
+  ['yahoo', '0700.HK', 'YAHOO:0700.HK'],
+  ['cn-hk', 'HKEX:00700', 'HKEX:00700'],
+  ['cn-hk', 'HKEX:HSI', 'HKEX:HSI'],
+  ['cn-hk', 'SSE:600519', 'SSE:600519'],
+  ['cn-hk', 'SSE:600519:back', 'SSE:600519:back'],
+  ['cn-hk', 'SZSE:399006', 'SZSE:399006'],
   ['yahoo', 'BTC-USD', 'YAHOO:BTC-USD'],
   ['yahoo', 'VOLV-B.ST', 'YAHOO:VOLV-B.ST'],
   ['binance', 'BTCUSDT', 'BINANCE:BTCUSDT'],
@@ -51,8 +56,9 @@ describe('symbol prefixes', () => {
     ['NYSE:SAP', 'yahoo', 'SAP'],
     ['CBOT:ZB', 'yahoo', 'ZB=F'],
     ['FX:USDJPY', 'yahoo', 'USDJPY=X'],
-    ['HKEX:700', 'yahoo', '0700.HK'],
-    ['HKEX:00700', 'yahoo', '0700.HK'],
+    ['HKEX:700', 'cn-hk', 'HKEX:00700'],
+    ['HKEX:0700', 'cn-hk', 'HKEX:00700'],
+    ['szse:000001:NONE', 'cn-hk', 'SZSE:000001:none'],
     ['XETR:SAP.DE', 'yahoo', 'SAP.DE'],
     ['EURONEXT:ASML.AS', 'yahoo', 'ASML.AS'],
     ['OKX:BTCUSDT', 'okx', 'BTC-USDT'],
@@ -76,6 +82,12 @@ describe('symbol prefixes', () => {
     const found = [{ symbol: 'ASML' }, { symbol: 'ASMLX.PA' }, { symbol: 'ASML.AS' }, { symbol: 'ASML.PA' }];
     expect(euronextListing('ASML', found)).toEqual({ providerId: 'yahoo', symbol: 'ASML.AS' });
     expect(euronextListing('SAP', found)).toBeNull();
+  });
+
+  it('names a bare China or Hong Kong code by its exchange, and leaves bad text for the server to explain', () => {
+    expect(toPrefixed('cn-hk', '600519')).toBe('SSE:600519');
+    expect(fromPrefixed('SSE:12')).toEqual({ providerId: 'cn-hk', symbol: 'SSE:12' });
+    expect(marketName('cn-hk', 'SZSE:399006')).toBe('Shenzhen Stock Exchange');
   });
 
   it('names an unknown prefix, and reads anything else as no prefix', () => {

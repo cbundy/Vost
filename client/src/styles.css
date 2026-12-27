@@ -882,6 +882,11 @@ button.icon {
     direction: rtl;
   }
 
+  /* A title that also names the price adjustment keeps the symbol: the currency and badge move to the next row. */
+  .chart-legend .legend-line:has(.legend-ccy, .legend-badge) .legend-title.adjusted {
+    flex: 0 1 auto;
+  }
+
   .chart-legend .legend-line:has(.legend-ccy, .legend-badge) .legend-ohlc {
     flex-basis: 100%;
   }
@@ -900,6 +905,33 @@ button.icon {
   font-family: var(--mono);
   font-size: 11px;
   color: var(--muted);
+}
+
+.chart-legend .legend-perp {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.chart-legend .legend-perp b {
+  font-weight: 600;
+}
+
+.chart-legend .legend-perp b:not(.pos, .neg) {
+  color: var(--text);
+}
+
+/* On a phone: small and tightly spaced, so the countdown at the end still fits. */
+@media (max-width: 600px) {
+  .chart-legend .legend-perp {
+    font-size: 10px;
+    letter-spacing: -0.1px;
+    word-spacing: -2.5px;
+  }
 }
 
 .chart-legend .legend-sub b {

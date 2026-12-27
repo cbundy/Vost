@@ -3,10 +3,10 @@
  * perpetuals are the same endpoints under another `category`.
  * Klines: 1000 per request, paginated backwards with `end`.
  */
-import type { Candle, SymbolSuggestion } from '../../shared/market.ts';
+import type { Candle, PerpStats, SymbolSuggestion } from '../../shared/market.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
-import { filterSymbols, paginateBackwards, sortSuggestions } from './exchange.ts';
+import { filterSymbols, paginateBackwards, sortSuggestions, toPerpStats } from './exchange.ts';
 import { noDataInSpan } from './range.ts';
 import type { AdapterContext, ProviderAdapter } from './types.ts';
 import { upstreamJson } from './upstream.ts';
@@ -82,11 +82,28 @@ async function loadInstruments(market: BybitMarket, fetch: AdapterContext['fetch
   return sortSuggestions(out);
 }
 
+type Ticker = { markPrice?: string; fundingRate?: string; nextFundingTime?: string; fundingIntervalHour?: string };
+
+export function parseBybitTicker(res: BybitResponse<{ list?: Ticker[] }>, symbol: string): PerpStats {
+  const { provider } = MARKETS.linear;
+  // 10001 is a parameter error, and the symbol is the only parameter that varies.
+  if (res.retCode === 10001 && /symbol/i.test(res.retMsg ?? '')) throw new NotFoundError(`${provider} has no funding data for ${symbol}`);
+  failOnError(res, provider);
+  const t = res.result?.list?.[0];
+  return toPerpStats(provider, symbol, { markPrice: t?.markPrice, fundingRate: t?.fundingRate, nextFundingTime: t?.nextFundingTime, intervalHours: t?.fundingIntervalHour });
+}
+
+async function fetchBybitStats(ctx: AdapterContext, raw: string): Promise<PerpStats> {
+  const symbol = raw.trim().toUpperCase();
+  return parseBybitTicker(await upstreamJson(MARKETS.linear.provider, `${HOST}/v5/market/tickers?category=linear&symbol=${encodeURIComponent(symbol)}`, ctx), symbol);
+}
+
 function makeAdapter(market: BybitMarket): ProviderAdapter {
   const { id, provider } = MARKETS[market];
   const popular = catalogEntry(id)!.popularSymbols;
   return {
     id,
+    ...(market === 'linear' ? { perpStats: fetchBybitStats } : {}),
 
     async search(ctx, query) {
       if (!query.trim()) return popular;

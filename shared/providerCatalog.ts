@@ -27,6 +27,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: true,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'coinbase',
@@ -39,6 +40,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'kraken',
@@ -57,6 +59,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'bybit',
@@ -69,6 +72,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'okx',
@@ -81,6 +85,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'mexc',
@@ -93,6 +98,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'gate',
@@ -105,6 +111,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'binance-perps',
@@ -117,6 +124,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: true,
     hasSearch: true,
+    hasPerpStats: true,
   },
   {
     id: 'bybit-perps',
@@ -129,6 +137,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: true,
   },
   {
     id: 'okx-perps',
@@ -141,6 +150,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: true,
   },
   {
     id: 'hyperliquid-perps',
@@ -154,6 +164,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: true,
   },
   {
     id: 'hyperliquid-spot',
@@ -172,6 +183,7 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: true,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
   },
   {
     id: 'yahoo',
@@ -197,6 +209,27 @@ const NATIVE_CATALOG: Array<Omit<ProviderInfo, 'builtTimeframes'>> = [
     supportsLive: false,
     hasSymbolList: false,
     hasSearch: true,
+    hasPerpStats: false,
+  },
+  {
+    id: 'cn-hk',
+    name: 'China and Hong Kong',
+    description: 'Shanghai, Shenzhen and Hong Kong stocks and indices from Eastmoney, with Tencent as the fallback. Free, delayed, no key needed.',
+    timeframes: ['1m', '5m', '15m', '30m', '1h', '1d', '1w', '1M'],
+    defaultTimeframe: '1d',
+    defaultSymbol: 'SSE:600519',
+    popularSymbols: [
+      { symbol: 'SSE:600519', label: 'Kweichow Moutai', exchange: 'SSE', type: 'stock' },
+      { symbol: 'SZSE:000001', label: 'Ping An Bank', exchange: 'SZSE', type: 'stock' },
+      { symbol: 'SSE:000300', label: 'CSI 300', exchange: 'SSE', type: 'index' },
+      { symbol: 'SZSE:399006', label: 'ChiNext', exchange: 'SZSE', type: 'index' },
+      { symbol: 'HKEX:00700', label: 'Tencent', exchange: 'HKEX', type: 'stock' },
+      { symbol: 'HKEX:HSI', label: 'Hang Seng Index', exchange: 'HKEX', type: 'index' },
+    ],
+    supportsLive: false,
+    hasSymbolList: false,
+    hasSearch: true,
+    hasPerpStats: false,
   },
 ];
 

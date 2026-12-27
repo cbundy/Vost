@@ -97,6 +97,7 @@ function openDb(file: string): DatabaseSync {
   const db = new DatabaseSync(file);
   try {
     db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA synchronous = NORMAL');
     const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
     const tables = (db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'").get() as { n: number }).n;
     if (version === 0 && tables === 0) {
