@@ -56,7 +56,7 @@ describe('GET /api/providers', () => {
     expect(r.status).toBe(200);
     expect(r.body).toEqual(PROVIDER_CATALOG);
     expect(r.headers.get('cache-control')).toBe('no-store');
-    expect(r.body.map((p: { id: string }) => p.id)).toEqual(['binance', 'coinbase', 'kraken', 'bybit', 'okx', 'binance-perps', 'bybit-perps', 'okx-perps', 'hyperliquid-perps', 'hyperliquid-spot', 'yahoo']);
+    expect(r.body.map((p: { id: string }) => p.id)).toEqual(['binance', 'coinbase', 'kraken', 'bybit', 'okx', 'mexc', 'gate', 'binance-perps', 'bybit-perps', 'okx-perps', 'hyperliquid-perps', 'hyperliquid-spot', 'yahoo']);
     expect(JSON.stringify(r.body)).not.toMatch(/https?:\/\//);
   });
 });

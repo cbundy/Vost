@@ -15,6 +15,7 @@ export class FakeWS implements WsLike {
   onclose: ((ev: { code?: number; reason?: string; wasClean?: boolean }) => void) | null = null;
   sent: string[] = [];
   closed = false;
+  binaryType = 'blob';
   url: string;
   constructor(url: string) {
     this.url = url;
@@ -31,7 +32,8 @@ export class FakeWS implements WsLike {
     this.onopen?.();
   }
   message(data: unknown): void {
-    this.onmessage?.({ data });
+    // Like the real socket: a binary frame arrives as a Blob unless `binaryType` says otherwise.
+    this.onmessage?.({ data: data instanceof ArrayBuffer && this.binaryType === 'blob' ? new Blob([data]) : data });
   }
   drop(code = 1006, reason = ''): void {
     this.onclose?.({ code, reason, wasClean: false });

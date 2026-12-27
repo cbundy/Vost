@@ -10,7 +10,9 @@ import { OKX_VOLUME_FIELD, type OkxMarket } from '../providers/okx.ts';
 import type { BybitMarket } from '../providers/bybit.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { coinbaseCandleFeed } from './coinbaseCandles.ts';
+import { gateFeed } from './gateFeed.ts';
 import { hyperliquidFeed } from './hyperliquidFeed.ts';
+import { mexcFeed } from './mexcFeed.ts';
 import type { Timers } from './socket.ts';
 
 export interface ParsedKline {
@@ -44,6 +46,8 @@ export interface LiveFeed {
   ping?: string;
   /** Maps one raw frame to zero or more candles; may throw on a malformed frame. */
   parse: (raw: string) => ParsedKline[];
+  /** The same for one binary frame. Set only by feeds whose exchange pushes binary data; `parse` then gets just the text frames. */
+  parseBinary?: (data: Uint8Array) => ParsedKline[];
   /** Runs on every open (first connect and each reconnect), after `subscribe` was sent. */
   onOpen?: (ctx: FeedOpenContext) => void;
 }
@@ -260,6 +264,14 @@ export function liveFeed(provider: string, symbol: string, timeframe: string, de
       if (!interval) return unsupported(timeframe);
       // The futures streams live under /market (the bare /ws path sends nothing), and have no mirror host.
       return { feed: { url: `wss://fstream.binance.com/market/ws/${symbol.toLowerCase()}@kline_${interval}`, parse: parseBinanceWs } };
+    }
+    case 'mexc': {
+      const feed = mexcFeed(symbol, timeframe);
+      return feed ? { feed } : unsupported(timeframe);
+    }
+    case 'gate': {
+      const feed = gateFeed(symbol, timeframe);
+      return feed ? { feed } : unsupported(timeframe);
     }
     case 'bybit':
     case 'bybit-perps':

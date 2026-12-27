@@ -15,7 +15,7 @@ How to read it:
 
 ## Built timeframes
 
-A timeframe a provider lacks is built by the server from its nearest lower native timeframe whose bars nest exactly in it, and the picker offers it marked (`4h *`). `timeframes` in the catalog stays the native list; `builtTimeframes` is derived from it (`shared/timeframes.ts`): Coinbase 30m (from 15m), 4h (from 1h), 1w and 1M (from 1d), Kraken 1M (from 1d), Yahoo 4h (from 1h). A built bar is the open of the first base bar, the close of the last, the highest high, the lowest low and the summed volume, stamped at its bucket start. The `/api/history` contract above is unchanged: a request for a built timeframe reads the base timeframe (through the candle store when it is recorded) in chunks of at most 20000 base bars, newest first, and answers ascending, without duplicates, with the provider's 404 wording naming the built timeframe.
+A timeframe a provider lacks is built by the server from its nearest lower native timeframe whose bars nest exactly in it, and the picker offers it marked (`4h *`). `timeframes` in the catalog stays the native list; `builtTimeframes` is derived from it (`shared/timeframes.ts`): Coinbase 30m (from 15m), 4h (from 1h), 1w and 1M (from 1d), Kraken 1M (from 1d), Gate 1M (from 1d), Yahoo 4h (from 1h). A built bar is the open of the first base bar, the close of the last, the highest high, the lowest low and the summed volume, stamped at its bucket start. The `/api/history` contract above is unchanged: a request for a built timeframe reads the base timeframe (through the candle store when it is recorded) in chunks of at most 20000 base bars, newest first, and answers ascending, without duplicates, with the provider's 404 wording naming the built timeframe.
 
 Calendar rules:
 - Crypto providers use UTC: intraday and daily buckets are multiples of their length, weeks start on Monday 00:00 UTC, months on the 1st 00:00 UTC. (Kraken's own weekly bars start on Thursday; Kraken 1w is native and is not rebuilt.)
@@ -60,6 +60,8 @@ Checked 2026-11-05 against each provider's public docs. This is how often the ex
 | OKX, OKX Perps | `candle<bar>`: not confirmed; the page could not be read in full on the check date | [Candlesticks channel](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel) |
 | Kraken | v2 `ohlc`: an update on each trade event, no fixed interval, per the docs | [ohlc](https://docs.kraken.com/api/docs/websocket-v2/ohlc) |
 | Coinbase | `matches`: a message per trade (the docs describe it as "a trade occurred between two orders" and say messages can be dropped); Vost builds the candle itself | [Channels](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels) |
+| MEXC | `spot@public.kline.v3.api.pb`: rate not found in the docs; observed on 2026-12-27: about one push a second on BTCUSDT 1m (80 candle updates in 80 s), protobuf frames | [Spot v3 docs](https://mexcdevelop.github.io/apidocs/spot_v3_en/) |
+| Gate | `spot.candlesticks`: rate not found in the docs; observed on 2026-12-27: about one push every 2 s on BTC_USDT 1m (39 candle updates in 80 s) | [Spot websocket](https://www.gate.com/docs/developers/apiv4/ws/en/) |
 | Hyperliquid | `candle`: not documented | [Subscriptions](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions) |
 
 Yahoo Finance and the Demo provider have no live stream.
@@ -76,6 +78,8 @@ Yahoo Finance and the Demo provider have no live stream.
 | Kraken | Crypto spot | No | Yes (ws) | 720 | No | Yes |
 | Bybit | Crypto spot, derivatives | No | Yes (ws) | 1000 | Echoes origin | Yes (spot and USDT perps) |
 | OKX | Crypto spot, derivatives | No | Yes (ws) | 100 (history) | Echoes origin | Yes (spot and USDT perps) |
+| MEXC | Crypto spot | No | Yes (ws, protobuf) | 500 | Not checked (Vost server calls it) | Yes (spot) |
+| Gate | Crypto spot | No | Yes (ws) | 1000 (latest 10000 served) | Not checked (Vost server calls it) | Yes (spot) |
 | Hyperliquid | Crypto perps and spot | No | Yes (ws) | 5000 (latest 5000 kept) | Not checked (Vost server calls it) | Yes (perps and spot) |
 | Alpha Vantage | Stocks, FX, crypto | Free key | No | Full / compact series | Not checked (needs key) | No |
 | Twelve Data | Stocks, FX, crypto, ETFs | Free key | Websocket (paid tiers, verify) | 5000 | Not checked (needs key) | No |
@@ -266,6 +270,36 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - ToS: as OKX spot. [Terms](https://www.okx.com/help/terms-of-service).
 - Docs: [API v5](https://www.okx.com/docs-v5/en/).
 - Checked 2026-12-27: `history-candles?instId=BTC-USDT-SWAP&bar=1H` returned code 0; `instruments?instType=SWAP` returned 573 instruments (558 live linear USDT); the websocket streamed `BTC-USDT-SWAP` frames.
+
+## MEXC (supported, spot)
+
+- Assets: crypto spot pairs (`BTCUSDT`).
+- Symbol listing: `GET https://api.mexc.com/api/v3/exchangeInfo`; Vost keeps the pairs with `status` `"1"` (online) and `isSpotTradingAllowed`.
+- Candles: `GET /api/v3/klines?symbol=&interval=&limit=&startTime=&endTime=`; rows `[openMs, open, high, low, close, volume, closeMs, quoteVolume]`, ascending.
+- Timeframes: 1m, 5m, 15m, 30m, 60m, 4h, 1d, 1W, 1M (Vost offers all nine natively).
+- History: 500 per request (the docs say 1000; the API returned 500 on the check date). A time window needs both `startTime` and `endTime` (either alone is ignored), `endTime` is exclusive, and a longer window keeps its oldest rows, so Vost pages back in windows of at most 500 intervals. Depth observed on 2026-12-27 for BTCUSDT: 1m about 30 days, 5m about 360 days, 15m and 30m under a year, 1h and up back to 2017. The oldest daily and longer bars open at 16:00 UTC rather than 00:00, as MEXC serves them.
+- Rate limits: 500 weight per 10 seconds per IP for each endpoint; a klines call weighs 1. [Docs](https://mexcdevelop.github.io/apidocs/spot_v3_en/#limits).
+- Server hosts: `api.mexc.com`.
+- Live: websocket `wss://wbs-api.mexc.com/ws`. Subscribe with `{"method":"SUBSCRIPTION","params":["spot@public.kline.v3.api.pb@BTCUSDT@Min1"]}` (intervals `Min1`, `Min5`, `Min15`, `Min30`, `Min60`, `Hour4`, `Day1`, `Week1`, `Month1`), keepalive `{"method":"PING"}` every 20 s. Acks and pongs are JSON; candles are pushed as binary protobuf (`PushDataV3ApiWrapper` with a `PublicSpotKlineV3Api`, [schemas](https://github.com/mexcdevelop/websocket-proto)). That is the only format MEXC pushes, so Vost decodes it with a small wire-format reader (no dependency) rather than poll REST, which would be slower and spend the rate limit. There is no close flag: Vost marks a candle closed when a frame with a newer `windowStart` arrives. Per the docs: at most 30 subscriptions per connection, a connection lives at most 24 h, and an idle one is dropped after a minute.
+- Key: none for market data.
+- ToS: [MEXC terms](https://www.mexc.com/terms); personal use.
+- Docs: [Spot v3 API](https://mexcdevelop.github.io/apidocs/spot_v3_en/).
+- Checked 2026-12-27: `api.mexc.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=2000` returned 200 with 500 candles; `/api/v3/exchangeInfo` returned 200 with 1503 pairs (1449 online and spot-allowed); a websocket subscribe to BTCUSDT `Min1` answered a JSON ack, then protobuf kline frames, and `PING` answered `PONG`.
+
+## Gate (supported, spot)
+
+- Assets: crypto spot pairs (`BTC_USDT`).
+- Symbol listing: `GET https://api.gateio.ws/api/v4/spot/currency_pairs`; Vost keeps `trade_status: "tradable"`.
+- Candles: `GET /api/v4/spot/candlesticks?currency_pair=&interval=&from=&to=` (seconds); rows of strings `[time, quoteVolume, close, high, low, open, baseVolume, closed]`, ascending.
+- Timeframes: 1m, 5m, 15m, 30m, 1h, 4h, 8h, 1d, 7d, 30d. Vost offers 1m, 5m, 15m, 30m, 1h, 4h, 1d and 1w (`7d`, which opens on Monday 00:00 UTC). `30d` is a fixed 30-day bar, not a calendar month, so 1M is built from 1d.
+- History: at most 1000 points per request (`limit` cannot be combined with `from`/`to`), and only the latest 10000 points of an interval are served (1m about 7 days, 1h about 13 months, 1d all of it). Vost never asks further back than 9990 points and treats that as the start of history.
+- Rate limits: about 200 requests per 10 seconds per IP for each public spot endpoint (verify). [Docs](https://www.gate.com/docs/developers/apiv4/en/).
+- Server hosts: `api.gateio.ws`.
+- Live: websocket `wss://api.gateio.ws/ws/v4/`. Subscribe with `{"channel":"spot.candlesticks","event":"subscribe","payload":["1m","BTC_USDT"]}`; each `update` carries `result` `{t,o,h,l,c,v,a,n,w}`, where `a` is the base volume, `v` the quote volume and `w` marks a closed window. Keepalive `{"channel":"spot.ping"}` every 20 s. [Docs](https://www.gate.com/docs/developers/apiv4/ws/en/).
+- Key: none for market data.
+- ToS: [Gate user agreement](https://www.gate.com/legal/user-agreement); personal use.
+- Docs: [API v4](https://www.gate.com/docs/developers/apiv4/en/).
+- Checked 2026-12-27: `api.gateio.ws/api/v4/spot/candlesticks?currency_pair=BTC_USDT&interval=7d&limit=3` returned 200 with 3 candles; a `from` 9999 intervals back returned 400 "Candlestick too long ago"; `/api/v4/spot/currency_pairs` returned 200 with 2094 pairs (2092 tradable); a websocket subscribe to BTC_USDT `1m` answered an ack, then `update` frames, and `spot.ping` answered `spot.pong`.
 
 ## Hyperliquid (supported, perps and spot)
 

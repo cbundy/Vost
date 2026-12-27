@@ -104,6 +104,8 @@ npm run -s e2e:capture -- chart  # screenshots/video into docs/evidence (see doc
 | **Kraken** | Crypto spot | No | ✅ | Public REST + websocket v2. History is limited to the latest 720 candles per timeframe. 1M is built from daily candles (marked `*`) and streams live too. |
 | **Bybit** | Crypto spot | No | ✅ | Public v5 REST (1000 per request) + websocket. |
 | **OKX** | Crypto spot | No | ✅ | Public v5 history candles (100 per request) + websocket. |
+| **MEXC** | Crypto spot | No | ✅ | Public v3 REST (500 per request) + websocket. Short timeframes reach back a limited time (1m about 30 days). |
+| **Gate** | Crypto spot | No | ✅ | Public v4 REST (1000 per request) + websocket. Only the latest 10000 candles per timeframe are served. 1M is built from daily candles (marked `*`). |
 | **Binance Perps, Bybit Perps, OKX Perps** | USDT perpetual futures | No | ✅ | Public futures REST + websocket, with full history and symbol search. |
 | **Hyperliquid Perps** | Crypto perpetuals | No | ✅ | Public info API (POST) + websocket. Only the latest 5000 candles per timeframe are kept. |
 | **Hyperliquid Spot** | Crypto spot | No | ✅ | Same API; pairs are written `HYPE/USDC`. Only the latest 5000 candles per timeframe are kept. |

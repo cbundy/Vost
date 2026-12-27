@@ -2,7 +2,7 @@
  * A fake market-data service for the end-to-end captures and the tests behind
  * `VOST_TEST_UPSTREAM`. It serves, per original host (the first two path
  * segments are the scheme and the host, see server/testUpstream.ts), every
- * provider's REST payloads and the five live feeds' websocket frames, and, as
+ * provider's REST payloads and the live feeds' websocket frames, and, as
  * `model.local`, a fake model server for the assistant (./model.ts).
  *
  * `stop()` closes the listener and terminates every open socket, so new
@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { advanceTick } from './data.ts';
-import { binanceSubscription, coinbaseSubscription, bybitSubscription, krakenSubscription, okxSubscription, subscribeAck, type Subscription } from './live.ts';
+import { binanceSubscription, coinbaseSubscription, bybitSubscription, gateSubscription, krakenSubscription, mexcSubscription, okxSubscription, subscribeAck, type Subscription } from './live.ts';
 import { HYPERLIQUID_HOST, hyperliquidAck, hyperliquidInfo, hyperliquidSubscription } from './hyperliquid.ts';
 import { MODEL_HOST, modelReply } from './model.ts';
 import { REST_HOSTS } from './rest.ts';
@@ -71,6 +71,10 @@ function newSubscription(host: string, path: string, msg: unknown): Subscription
       return bybitSubscription(msg);
     case 'ws.okx.com':
       return okxSubscription(msg);
+    case 'wbs-api.mexc.com':
+      return mexcSubscription(msg);
+    case 'api.gateio.ws':
+      return gateSubscription(msg);
     case 'ws-feed.exchange.coinbase.com':
       return coinbaseSubscription(msg);
     case HYPERLIQUID_HOST:
@@ -160,6 +164,8 @@ export async function startFakeUpstream(): Promise<FakeUpstream> {
         }
         if ((msg as { method?: string }).method === 'ping') return ws.send(JSON.stringify({ channel: 'pong' })); // Hyperliquid
         if ((msg as { op?: string }).op === 'ping') return ws.send(JSON.stringify({ success: true, ret_msg: 'pong', op: 'ping' })); // Bybit
+        if ((msg as { method?: string }).method === 'PING') return ws.send(JSON.stringify({ id: 0, code: 0, msg: 'PONG' })); // MEXC
+        if ((msg as { channel?: string }).channel === 'spot.ping') return ws.send(JSON.stringify({ channel: 'spot.pong', event: '', result: null })); // Gate
         const sub = newSubscription(parts.host, parts.path, msg);
         if (!sub) return;
         subs.set(ws, sub);

@@ -25,6 +25,8 @@ export interface WsLike {
   onmessage: ((ev: { data: unknown }) => void) | null;
   onerror: ((ev: unknown) => void) | null;
   onclose: ((ev: { code?: number; reason?: string; wasClean?: boolean }) => void) | null;
+  /** How binary frames are delivered; the global WebSocket defaults to `blob`. */
+  binaryType?: string;
   send(data: string): void;
   close(): void;
 }
@@ -60,6 +62,14 @@ export interface SocketOptions {
 
 export interface UpstreamSocket {
   close(): void;
+}
+
+/** Text frames go to `parse`; for a feed with `parseBinary`, binary ones go there. */
+function parseFrame(feed: LiveFeed, data: unknown): ReturnType<LiveFeed['parse']> {
+  if (!feed.parseBinary || typeof data === 'string') return feed.parse(String(data));
+  if (data instanceof ArrayBuffer) return feed.parseBinary(new Uint8Array(data));
+  if (ArrayBuffer.isView(data)) return feed.parseBinary(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+  return [];
 }
 
 export function openUpstream(opts: SocketOptions): UpstreamSocket {
@@ -164,6 +174,8 @@ export function openUpstream(opts: SocketOptions): UpstreamSocket {
       return;
     }
     ws = sock;
+    // A Blob could only be read asynchronously, which would reorder frames.
+    if (feed.parseBinary) sock.binaryType = 'arraybuffer';
     endConn();
     sock.onopen = () => {
       if (ws !== sock) return;
@@ -208,7 +220,7 @@ export function openUpstream(opts: SocketOptions): UpstreamSocket {
       if (ws !== sock) return;
       let items: ReturnType<LiveFeed['parse']> = [];
       try {
-        items = feed.parse(String(ev.data));
+        items = parseFrame(feed, ev.data);
       } catch {
         /* ignore malformed frames */
       }

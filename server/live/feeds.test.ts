@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
+import { parseGateWs } from './gateFeed.ts';
 import { BINANCE_INTERVALS, liveFeed, krakenWsSymbol, parseBinanceWs, parseBybitWs, parseKrakenWs, parseOkxWs } from './feeds.ts';
 
 describe('liveFeed', () => {
@@ -191,5 +192,87 @@ describe('Hyperliquid live', () => {
   });
   it('refuses a timeframe it has no interval for', () => {
     expect(liveFeed('hyperliquid-spot', 'HYPE/USDC', '7y')).toEqual({ error: 'Live data does not support 7y' });
+  });
+});
+
+const liveOf = (provider: string, symbol: string, tf: string) => {
+  const r = liveFeed(provider, symbol, tf);
+  if ('error' in r) throw new Error(r.error);
+  return r.feed;
+};
+
+describe('MEXC live', () => {
+  // Recorded from wss://wbs-api.mexc.com/ws (spot@public.kline.v3.api.pb@BTCUSDT@Min1) on 2026-12-27.
+  const head = '0a2873706f74407075626c69632e6b6c696e652e76332e6170692e70624042544355534454404d696e311a07425443555344542220326662393432313534656634346134616232656639386338616662366134613728';
+  const first = `${head}f0fed5caab34a213500a044d696e3110b0fcc5d9061a0834393731342e3437220734393734392e352a0834393736302e3535320834393731342e34363a0a322e333537353536333142093131373235302e303848ecfcc5d906`;
+  const nextMinute = `${head}daa7d8caab34a2134f0a044d696e3110ecfcc5d9061a0834393735302e3437220734393735392e342a0834393735392e3431320834393734362e36353a0a302e3336383132343639420831383331352e363348a8fdc5d906`;
+  const bytes = (hex: string) => new Uint8Array(Buffer.from(hex, 'hex'));
+  const candle = { time: 1798405680, open: 49714.47, high: 49760.55, low: 49714.46, close: 49749.5, volume: 2.35755631 };
+
+  it('subscribes to the protobuf kline channel and pings well under the idle cut', () => {
+    const feed = liveOf('mexc', 'BTCUSDT', '1h');
+    expect(feed.url).toBe('wss://wbs-api.mexc.com/ws');
+    expect(JSON.parse(feed.subscribe as string)).toEqual({ method: 'SUBSCRIPTION', params: ['spot@public.kline.v3.api.pb@BTCUSDT@Min60'] });
+    expect(JSON.parse(feed.ping!)).toEqual({ method: 'PING' });
+    expect(feed.pingMs).toBe(20000);
+    expect(liveFeed('mexc', 'BTCUSDT', '2h')).toEqual({ error: 'Live data does not support 2h' });
+  });
+
+  it('decodes a recorded push and closes the candle when the window moves on', () => {
+    const feed = liveOf('mexc', 'BTCUSDT', '1m');
+    expect(feed.parseBinary!(bytes(first))).toEqual([{ candle, closed: false }]);
+    expect(feed.parseBinary!(bytes(nextMinute))).toEqual([
+      { candle, closed: true },
+      { candle: { time: 1798405740, open: 49750.47, high: 49759.41, low: 49746.65, close: 49759.4, volume: 0.36812469 }, closed: false },
+    ]);
+    expect(feed.parseBinary!(bytes(first))).toEqual([]); // stale
+  });
+
+  it('forgets the previous candle on a new connection', () => {
+    const feed = liveOf('mexc', 'BTCUSDT', '1m');
+    feed.parseBinary!(bytes(nextMinute));
+    feed.onOpen!(undefined as never);
+    expect(feed.parseBinary!(bytes(first))).toEqual([{ candle, closed: false }]);
+  });
+
+  it('ignores another symbol, another interval, acks, pongs and broken bytes', () => {
+    expect(liveOf('mexc', 'ETHUSDT', '1m').parseBinary!(bytes(first))).toEqual([]);
+    expect(liveOf('mexc', 'BTCUSDT', '5m').parseBinary!(bytes(first))).toEqual([]);
+    const feed = liveOf('mexc', 'BTCUSDT', '1m');
+    for (let n = 0; n < first.length / 2; n++) expect(feed.parseBinary!(bytes(first).subarray(0, n)), `${n} bytes`).toEqual([]);
+    expect(feed.parseBinary!(new Uint8Array([0xff, 0xff, 0xff]))).toEqual([]);
+    expect(feed.parse('{"id":0,"code":0,"msg":"spot@public.kline.v3.api.pb@BTCUSDT@Min1"}')).toEqual([]);
+    expect(feed.parse('{"id":0,"code":0,"msg":"PONG"}')).toEqual([]);
+  });
+});
+
+describe('Gate live', () => {
+  // Recorded from wss://api.gateio.ws/ws/v4/ (spot.candlesticks, ["1m","BTC_USDT"]) on 2026-12-27.
+  const forming =
+    '{"time":1798405716,"time_ms":1798405716646,"channel":"spot.candlesticks","event":"update","result":{"t":"1798405680","v":"660646.2479254","c":"49751.3","h":"49759.2","l":"49713.4","o":"49713.4","n":"1m_BTC_USDT","a":"13.280696","w":false}}';
+  const closed =
+    '{"time":1798405740,"time_ms":1798405740439,"channel":"spot.candlesticks","event":"update","result":{"t":"1798405680","v":"939236.0576384","c":"49754.6","h":"49762","l":"49713.4","o":"49713.4","n":"1m_BTC_USDT","a":"18.879572","w":true}}';
+
+  it('subscribes with [interval, pair] and pings spot.ping', () => {
+    const feed = liveOf('gate', 'BTC_USDT', '1w');
+    expect(feed.url).toBe('wss://api.gateio.ws/ws/v4/');
+    expect(JSON.parse(feed.subscribe as string)).toEqual({ channel: 'spot.candlesticks', event: 'subscribe', payload: ['7d', 'BTC_USDT'] });
+    expect(JSON.parse(feed.ping!)).toEqual({ channel: 'spot.ping' });
+    expect(feed.pingMs).toBe(20000);
+    expect(feed.parseBinary).toBeUndefined();
+    expect(liveFeed('gate', 'BTC_USDT', '1M')).toEqual({ error: 'Live data does not support 1M' });
+  });
+
+  it('parses recorded pushes, forming and closed, with the base volume', () => {
+    const feed = liveOf('gate', 'BTC_USDT', '1m');
+    expect(feed.parse(forming)).toEqual([{ candle: { time: 1798405680, open: 49713.4, high: 49759.2, low: 49713.4, close: 49751.3, volume: 13.280696 }, closed: false }]);
+    expect(feed.parse(closed)[0]).toMatchObject({ closed: true, candle: { close: 49754.6, volume: 18.879572 } });
+  });
+
+  it('ignores acks, pongs, other channels and other subscriptions', () => {
+    expect(parseGateWs('{"channel":"spot.candlesticks","event":"subscribe","payload":["1m","BTC_USDT"],"result":{"status":"success"}}', '1m_BTC_USDT')).toEqual([]);
+    expect(parseGateWs('{"channel":"spot.pong","event":"","result":null}', '1m_BTC_USDT')).toEqual([]);
+    expect(parseGateWs(forming.replace('spot.candlesticks', 'spot.tickers'), '1m_BTC_USDT')).toEqual([]);
+    expect(parseGateWs(forming, '5m_BTC_USDT')).toEqual([]);
   });
 });
