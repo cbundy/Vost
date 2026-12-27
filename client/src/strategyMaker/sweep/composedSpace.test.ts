@@ -130,13 +130,10 @@ describe('composed settings with TradingView indicators', () => {
     { ...all, pine: [entry('a'), entry('b'), filter('c'), filter('d'), filter('e')] },
   ];
 
-  it('the count equals the settings built, on 1d and 1w', () => {
-    for (const c of mixes) {
-      for (const tf of ['1d', '1w'] as const) {
-        expect(composedCount(c, tf)).toBe(composedSettings(c, tf, 1).length);
-        expect(composedCount(c, tf)).toBeGreaterThan(0);
-      }
-    }
+  // One test per mix and timeframe: the last mix builds enough settings to need a time limit of its own.
+  it.each(mixes.flatMap((c, i) => (['1d', '1w'] as const).map((tf) => [i, tf, c] as const)))('the count equals the settings built, mix %i on %s', (_i, tf, c) => {
+    expect(composedCount(c, tf)).toBe(composedSettings(c, tf, 1).length);
+    expect(composedCount(c, tf)).toBeGreaterThan(0);
   });
 
   it('adds M x the filter cross settings for each Pine entry, and (1 + M) per Pine filter', () => {

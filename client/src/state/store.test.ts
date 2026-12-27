@@ -1,5 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterEachCleanup, chartOf, markUsed, stubStorage, seedRaw, stored, storedRaw, track, snap } from './stateTestKit';
+
+// Compile the store's module graph once, outside any test's time limit: from cold that takes most of 5 s on a loaded machine.
+beforeAll(async () => {
+  await import('./store');
+}, 30_000);
 
 afterEach(afterEachCleanup);
 
@@ -368,10 +373,9 @@ describe('theme setting', () => {
     return useStore;
   }
 
-  it('defaults to classic; a known id loads; an unknown value loads classic', async () => {
-    expect((await fresh()).getState().theme).toBe('classic');
-    expect((await fresh('classic')).getState().theme).toBe('classic');
-    for (const bad of ['nope', 1, null, '__proto__']) expect((await fresh(bad)).getState().theme).toBe('classic');
+  // One test per saved value: each re-imports the whole store, which a loaded machine cannot do six times in one time limit.
+  it.each([undefined, 'classic', 'nope', 1, null, '__proto__'])('loads classic for a saved value of %j', async (saved) => {
+    expect((await fresh(saved)).getState().theme).toBe('classic');
   });
 
   it('setTheme saves to prefs.v1, applies it, and an unknown id saves classic', async () => {
