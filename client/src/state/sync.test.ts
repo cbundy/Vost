@@ -11,6 +11,9 @@ const mk = (from: number, n: number): Candle[] =>
   Array.from({ length: n }, (_, i) => ({ time: from + i * DAY, open: 1, high: 2, low: 0.5, close: 1.5, volume: 1 }));
 
 async function grid(sync: Partial<LayoutSync>) {
+  // A clean store for each grid: a test's earlier grid saves its layout on a timer, which a later one must not restore.
+  // Before the imports below, so the new modules take it and the earlier ones keep their own.
+  stubStorage();
   vi.resetModules();
   vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   const { useStore } = await import('./store');
