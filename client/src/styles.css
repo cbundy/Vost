@@ -920,6 +920,15 @@ button.icon {
   color: var(--text);
 }
 
+/* On a phone: small and tightly spaced, so the countdown at the end still fits. */
+@media (max-width: 600px) {
+  .chart-legend .legend-perp {
+    font-size: 10px;
+    letter-spacing: -0.1px;
+    word-spacing: -2.5px;
+  }
+}
+
 .chart-legend .legend-sub b {
   color: var(--text);
   font-weight: 600;

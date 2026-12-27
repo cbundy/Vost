@@ -59,11 +59,19 @@ async function measureStrip(page: Page) {
       [...document.querySelectorAll(selector)]
         .map((el) => el.getBoundingClientRect())
         .some((r) => r.width > 0 && box.left < r.right && r.left < box.right && box.top < r.bottom && r.top < box.bottom);
+    // The countdown follows the wall clock, so the room is checked with its longest form, put back before React ticks.
+    const countdown = strip.querySelector('b:last-of-type')!.firstChild!;
+    const shown = countdown.nodeValue;
+    const text = (strip as HTMLElement).innerText;
+    countdown.nodeValue = '59m 59s';
+    const truncated = strip.scrollWidth > strip.clientWidth;
+    countdown.nodeValue = shown;
     return {
-      text: (strip as HTMLElement).innerText,
-      lines: Math.round(box.height / parseFloat(getComputedStyle(strip).lineHeight === 'normal' ? String(parseFloat(getComputedStyle(strip).fontSize) * 1.3) : getComputedStyle(strip).lineHeight)),
+      text,
+      // Under two text heights: one line.
+      lines: box.height < 2 * parseFloat(getComputedStyle(strip).fontSize) ? 1 : 2,
       overlaps: ['.chart-legend .legend-line', '.chart-toolbar button', '.price-scale-buttons button'].filter(overlaps),
-      truncated: strip.scrollWidth > strip.clientWidth,
+      truncated,
     };
   });
 }
@@ -120,8 +128,8 @@ export const marketInfo: Scenario = {
             await page.locator(`.chart-legend .legend-perp b.${c.funding}`).waitFor();
             await page.waitForTimeout(300);
             const m = await measureStrip(page);
-            notes.push(`  ${width}px: "${m.text}" (${c.funding}); ${m.lines} line, overlaps: ${m.overlaps.join(', ') || 'nothing'}, truncated: ${m.truncated}`);
-            if (m.lines !== 1 || m.overlaps.length > 0 || !/^Mark [\d,.]+ · Funding -?\d+\.\d{4}% · (\d+h \d+m|\d+m \d+s|now)$/.test(m.text)) throw new Error(`the funding line is wrong: ${JSON.stringify(m)}`);
+            notes.push(`  ${width}px: "${m.text}" (${c.funding}); ${m.lines} line, overlaps: ${m.overlaps.join(', ') || 'nothing'}, truncated with the longest countdown: ${m.truncated}`);
+            if (m.lines !== 1 || m.truncated || m.overlaps.length > 0 || !/^Mark [\d,.]+ · Funding -?\d+\.\d{4}% · (\d+h \d+m|\d+m \d+s|now)$/.test(m.text)) throw new Error(`the funding line is wrong: ${JSON.stringify(m)}`);
           });
         }
         if (ctx.viewport === 'narrow') await page.setViewportSize({ width: 390, height: 844 });
