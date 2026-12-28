@@ -202,7 +202,8 @@
 :root[data-theme='openmarket'] .chart-switcher-menu,
 :root[data-theme='openmarket'] .lm-menu,
 :root[data-theme='openmarket'] .dt-popover,
-:root[data-theme='openmarket'] .ind-defaults-menu,
+:root[data-theme='openmarket'] .ind-template-menu,
+:root[data-theme='openmarket'] .help-popover,
 :root[data-theme='openmarket'] .alert-popup {
   background: var(--menu-bg);
   border-top-color: var(--floating-border);
@@ -226,7 +227,8 @@
 :root[data-theme='openmarket'] .chart-switcher-menu,
 :root[data-theme='openmarket'] .lm-menu,
 :root[data-theme='openmarket'] .dt-popover,
-:root[data-theme='openmarket'] .ind-defaults-menu {
+:root[data-theme='openmarket'] .ind-template-menu,
+:root[data-theme='openmarket'] .help-popover {
   border-left-color: var(--floating-border);
 }
 
@@ -266,14 +268,14 @@
 }
 
 /* buttons */
-:root[data-theme='openmarket'] button:not([class]):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-defaults-menu, .topbar) *) {
+:root[data-theme='openmarket'] button:not([class]):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
   background: var(--panel-3);
   border-color: var(--border-2);
   color: var(--text);
   border-radius: var(--radius-sm);
 }
 
-:root[data-theme='openmarket'] button:not([class]):hover:not(:disabled):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-defaults-menu, .topbar) *) {
+:root[data-theme='openmarket'] button:not([class]):hover:not(:disabled):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
   background: var(--panel-3);
   border-color: var(--control-hover-border);
   color: var(--ink-strong);
@@ -357,7 +359,7 @@
 :root[data-theme='openmarket'] .chart-switcher-menu select,
 :root[data-theme='openmarket'] .lm-menu select,
 :root[data-theme='openmarket'] .dt-popover select,
-:root[data-theme='openmarket'] .ind-defaults-menu select,
+:root[data-theme='openmarket'] .ind-template-menu select,
 :root[data-theme='openmarket'] .symbol-suggestions input[type="text"],
 :root[data-theme='openmarket'] .legend-menu input[type="text"],
 :root[data-theme='openmarket'] .drawing-flyout input[type="text"],
@@ -371,7 +373,7 @@
 :root[data-theme='openmarket'] .chart-switcher-menu input[type="text"],
 :root[data-theme='openmarket'] .lm-menu input[type="text"],
 :root[data-theme='openmarket'] .dt-popover input[type="text"],
-:root[data-theme='openmarket'] .ind-defaults-menu input[type="text"],
+:root[data-theme='openmarket'] .ind-template-menu input[type="text"],
 :root[data-theme='openmarket'] .symbol-suggestions input[type="number"],
 :root[data-theme='openmarket'] .legend-menu input[type="number"],
 :root[data-theme='openmarket'] .drawing-flyout input[type="number"],
@@ -385,9 +387,20 @@
 :root[data-theme='openmarket'] .chart-switcher-menu input[type="number"],
 :root[data-theme='openmarket'] .lm-menu input[type="number"],
 :root[data-theme='openmarket'] .dt-popover input[type="number"],
-:root[data-theme='openmarket'] .ind-defaults-menu input[type="number"] {
+:root[data-theme='openmarket'] .ind-template-menu input[type="number"] {
   min-height: var(--control-h);
   box-sizing: border-box;
+}
+
+:root[data-theme='openmarket'] .ind-template-select {
+  background: var(--input-bg);
+  border-color: var(--input-border);
+  min-height: var(--control-h);
+}
+
+:root[data-theme='openmarket'] .ind-template-select:hover,
+:root[data-theme='openmarket'] .ind-template-select[aria-expanded='true'] {
+  border-color: var(--input-border-hover);
 }
 
 /* checkboxes and radios */
@@ -1422,11 +1435,6 @@
 :root[data-theme='openmarket'] input[type='range'] {
   background: transparent;
   accent-color: var(--primary-bg);
-}
-
-/* the "i" beside a script input was set in a serif */
-:root[data-theme='openmarket'] .pine-info {
-  font-family: var(--font-ui);
 }
 
 :root[data-theme='openmarket'] .sm-rules {

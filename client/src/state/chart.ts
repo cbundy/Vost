@@ -288,6 +288,9 @@ export interface ChartState {
   updateIndicator(id: string, patch: Partial<Pick<IndicatorSpec, 'params' | 'color' | 'visible' | 'source' | 'hideOn' | 'style'>> & { inputs?: Record<string, PineInputValue>; calculation?: PineCalculation }): void;
   /** Replaces a whole indicator spec (the settings dialog's Cancel and Reset); Pine reruns when what it computes from differs. */
   restoreIndicator(id: string, spec: IndicatorSpec): void;
+  /** The indicator whose settings dialog this chart shows (not saved). */
+  settingsId: string | null;
+  openIndicatorSettings(id: string | null): void;
   /** Pine: keeps edited editor text as a draft (no run); cleared when it equals the applied source. */
   setPineDraft(id: string, text: string): void;
   /** Pine: puts the draft on the chart as the source and runs it once. No-op without a draft. */
@@ -783,6 +786,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     id,
     ...initial,
     pineRuns: {},
+    settingsId: null,
     selectedPineId: null,
     candles: [],
     dataKey: '',
@@ -1086,6 +1090,10 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
       env.onPrefsChange();
       const same = (a: object | undefined, b: object | undefined) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
       if (next.kind === 'pine' && (next.source !== before.source || !same(next.inputs, before.inputs) || !same(next.calculation, before.calculation) || next.visible !== before.visible)) schedulePine(id);
+    },
+
+    openIndicatorSettings(id) {
+      set({ settingsId: id });
     },
 
     setPineDraft(id, text) {

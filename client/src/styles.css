@@ -662,20 +662,6 @@ button.icon {
   gap: 4px;
 }
 
-.pine-info {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  border: 1px solid currentColor;
-  font-size: 9px;
-  font-style: italic;
-  font-family: serif;
-  cursor: help;
-}
-
 .pine-input input[type='number'],
 .pine-input input[type='text'],
 .pine-input select,
@@ -5590,33 +5576,243 @@ fieldset.settings-row + fieldset.settings-row {
   white-space: nowrap;
 }
 
-.ind-defaults {
-  position: relative;
+/* the indicator settings dialog: header, search, Template row and its menu */
+.ind-settings .modal-head {
+  gap: 2px;
 }
-
-.ind-defaults-menu {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 0;
-  z-index: 5;
+.ind-settings .modal-head h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ind-settings .modal-head button[aria-pressed='true'] {
+  background: var(--panel-3);
+}
+.ind-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 10px;
+}
+.ind-template-row {
   display: flex;
-  flex-direction: column;
-  min-width: 160px;
-  padding: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  background: var(--panel-3);
+  border-radius: var(--radius);
+}
+.ind-template-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 190px;
+  max-width: 60%;
+}
+.ind-template-select span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ind-template-menu,
+.help-popover {
+  position: fixed;
+  z-index: 240;
+  box-sizing: border-box;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
   box-shadow: var(--shadow-floating, 0 4px 16px rgba(0, 0, 0, 0.35));
 }
-
-.ind-defaults-menu button {
+.ind-template-menu {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 4px;
+}
+.ind-template-none {
+  padding: 6px 10px;
+  color: var(--muted-2);
+  font-size: 12px;
+}
+.ind-template-item {
+  display: flex;
+  gap: 2px;
+}
+.ind-template-menu .ind-template-entry,
+.ind-template-menu .ind-template-action,
+.ind-template-menu .ind-template-delete {
   text-align: left;
   border-color: transparent;
   background: transparent;
 }
-
-.ind-defaults-menu button:hover {
+.ind-template-menu .ind-template-entry {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ind-template-menu .ind-template-entry[aria-current] {
+  font-weight: 600;
+}
+.ind-template-menu .ind-template-delete {
+  color: var(--muted);
+}
+.ind-template-menu .ind-template-entry:hover,
+.ind-template-menu .ind-template-action:hover,
+.ind-template-menu .ind-template-delete:hover {
   background: var(--panel-3);
+}
+.ind-template-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+.ind-template-form,
+.ind-template-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  font-size: 12px;
+}
+.ind-template-form input {
+  flex: 1;
+  min-width: 0;
+}
+.ind-template-confirm span {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* rows: label left, control right, under section headings */
+.ind-settings .ds-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ind-settings .ds-panel .ds-row {
+  min-height: 32px;
+  border-bottom: 1px solid var(--border);
+}
+.ind-settings .ds-panel .ds-section {
+  margin-top: 14px;
+}
+.ind-settings .ds-panel > .ds-section:first-child {
+  margin-top: 0;
+}
+.ind-settings .pine-inputs {
+  margin-top: 0;
+  gap: 0;
+}
+.ind-settings .pine-input-group {
+  gap: 0;
+}
+.ind-settings .pine-input-heading {
+  margin-top: 8px;
+  border-bottom: 0;
+}
+.ind-settings .pine-input-row {
+  gap: 0 16px;
+}
+.ind-settings .pine-input {
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.ind-settings .pine-calculation {
+  margin-top: 6px;
+}
+
+/* the "?" beside a setting's label and its popover */
+.help-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--border-3);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1;
+  cursor: help;
+}
+.help-button:hover,
+.help-button[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.help-popover {
+  width: 260px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.help-popover:focus-visible,
+:root[data-theme] .help-popover:focus-visible {
+  outline: none;
+}
+.help-popover-title {
+  font-weight: 600;
+}
+.help-popover p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.help-popover-more {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--accent);
+}
+.pine-input-name,
+.ind-help-label,
+.ind-plot-label,
+.ind-priceline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* popped out: no overlay, the chart under it stays usable */
+.floating-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px;
+  pointer-events: none;
+  /* over the drawer and the chart, under menus (60) and modal dialogs (100) */
+  z-index: 55;
+}
+.modal.floating {
+  max-width: calc(100vw - 16px);
+  pointer-events: auto;
+}
+.modal.floating .modal-head {
+  cursor: move;
+  touch-action: none;
 }
 
 /* the Style tab of the indicator settings */

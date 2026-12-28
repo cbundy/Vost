@@ -1,9 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { INDICATOR_META, type IndicatorKind } from '../lib/indicatorCompute';
 import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
 import { fmtNum, fmtTime } from '../lib/format';
 import { AssistantPanel } from './AssistantPanel';
-import { IndicatorSettingsDialog } from './IndicatorSettingsDialog';
 import { ObjectTree } from './ObjectTree';
 import { SymbolCard } from './SymbolCard';
 import { Watchlist } from './Watchlist';
@@ -56,8 +55,8 @@ export function Sidebar({
   const addIndicator = useChart((s) => s.addIndicator);
   const openPineEditor = useStore((s) => s.openPineEditor);
   const removeIndicator = useChart((s) => s.removeIndicator);
-  /** The indicator whose settings dialog is open (one at a time). */
-  const [settingsId, setSettingsId] = useState<string | null>(null);
+  // The chart shows the dialog, so it stays open (popped out) when this panel or drawer closes.
+  const setSettingsId = useChart((s) => s.openIndicatorSettings);
   const updateIndicator = useChart((s) => s.updateIndicator);
   const section = useStore((s) => s.sidePanel);
   const setSidePanel = useStore((s) => s.setSidePanel);
@@ -299,8 +298,6 @@ export function Sidebar({
             </div>
           );
         })}
-
-        {settingsId && indicators.some((i) => i.id === settingsId) && <IndicatorSettingsDialog id={settingsId} onClose={() => setSettingsId(null)} />}
 
         <AddIndicator
           onAdd={(kind) => {

@@ -331,6 +331,50 @@ describe('init with saved prefs', () => {
   });
 });
 
+describe('indicator templates', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    stubStorage();
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+  });
+
+  async function open() {
+    vi.resetModules();
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    return useStore;
+  }
+
+  it('loads prefs saved before templates with none, and the defaults as they were', async () => {
+    const indicatorDefaults = { ema: { params: { length: 55 }, hideOn: ['minutes'] } };
+    seedRaw('prefs.v1', JSON.stringify({ providerId: 'demo', symbol: 'DEMO', timeframe: '1d', indicatorDefaults }));
+    const useStore = await open();
+    expect(useStore.getState().indicatorTemplates).toEqual({});
+    expect(useStore.getState().indicatorDefaults).toEqual(indicatorDefaults);
+  });
+
+  it('saves, overwrites by name and deletes, and a reload keeps them', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ providerId: 'demo', symbol: 'DEMO', timeframe: '1d' }));
+    const first = await open();
+    const t = (name: string, length: number) => ({ name, params: { length }, hideOn: [] });
+    first.getState().saveIndicatorTemplate('ema', t('Fast', 9));
+    first.getState().saveIndicatorTemplate('ema', t('Slow', 200));
+    first.getState().saveIndicatorTemplate('ema', t('Fast', 12));
+    first.getState().saveIndicatorTemplate('ghost', t('No', 1));
+    first.getState().saveIndicatorTemplate('sma', t('Gone', 1));
+    first.getState().deleteIndicatorTemplate('sma', 'Gone');
+    const expected = { ema: [t('Fast', 12), t('Slow', 200)] };
+    expect(first.getState().indicatorTemplates).toEqual(expected);
+    first.getState().flushPersist();
+    const second = await open();
+    expect(second.getState().indicatorTemplates).toEqual(expected);
+    second.getState().deleteIndicatorTemplate('ema', 'Slow');
+    second.getState().flushPersist();
+    expect((await open()).getState().indicatorTemplates).toEqual({ ema: [t('Fast', 12)] });
+  });
+});
+
 describe('barCountdown setting', () => {
   async function fresh(saved?: unknown) {
     vi.resetModules();
@@ -763,6 +807,7 @@ describe('chart registry and flat prefs', () => {
     drawingsHidden: true,
     drawingDefaults: { trendLine: { width: 3 } },
     indicatorDefaults: { ema: { params: { length: 55 }, hideOn: ['minutes'] } },
+    indicatorTemplates: { ema: [{ name: 'Swing', params: { length: 21 }, hideOn: [] }] },
     drawingFavorites: ['ray', 'eraser'],
     drawingLastTool: { lines: 'ray', cursors: 'cursor.dot' },
     glyphArmed: { emoji: '1f600' },

@@ -167,7 +167,8 @@ export function ChartPanel({
   const paneLegendsRef = useRef<HTMLDivElement | null>(null);
   const legendRowsRef = useRef<HTMLDivElement | null>(null);
   /** The indicator whose settings dialog is open from a legend row. */
-  const [settingsId, setSettingsId] = useState<string | null>(null);
+  const settingsId = useChart((s) => s.settingsId);
+  const setSettingsId = useChart((s) => s.openIndicatorSettings);
   const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns), [indicators, timeframe, pineRuns]);
 
   const precision = useMemo(() => {
@@ -1051,7 +1052,7 @@ export function ChartPanel({
       </div>
       <div className="pane-legends" ref={paneLegendsRef} />
       <PaneLegendActions hosts={paneLegends.actionHosts} pineIds={pineIds} labels={paneLabels} onSettings={setSettingsId} />
-      {settingsId && indicators.some((i) => i.id === settingsId) && <IndicatorSettingsDialog id={settingsId} onClose={() => setSettingsId(null)} />}
+      {settingsId && indicators.some((i) => i.id === settingsId) && <IndicatorSettingsDialog key={settingsId} id={settingsId} onClose={() => setSettingsId(null)} />}
       <div className={`chart-container${replayPhase === 'picking' ? ' picking' : ''}`} ref={containerRef} />
       {drawings.editor && (
         <DrawingTextEditor

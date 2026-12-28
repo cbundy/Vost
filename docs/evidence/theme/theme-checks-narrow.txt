@@ -45,19 +45,18 @@ Chart data radius: 8px (tokens.md 8px)
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol, a name or a prefixed symb > Chart data > Watchlist > Pine Editor > Alerts > Panels > More
+visual and tab order: Layout: Unnamed > Order ticket > Trade menu > Inbox > Menu > Type a symbol, a name or a prefixed symb > Chart data > Watchlist > Pine Editor > Alerts > Panels > More
 page width: scrollWidth 390, body 390, innerWidth 390
-profile menu holds: Settings, Import CSV
-More rows: Vost v0.27.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | REPLAY Replay
+profile menu holds: Settings, Import CSV, Mode, Color Theme
+More rows: Vost v0.28.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | REPLAY Replay
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
 number input radius: 6px
 number input height: 34
 checkbox accent: rgb(242, 242, 242)
-button hover border: rgb(61, 61, 61)
-button hover ink: rgb(255, 255, 255)
-button radius: 6px
+header button hover wash: rgba(219, 219, 219, 0.07)
+header button hover ink: rgb(255, 255, 255)
 menu background: rgb(24, 24, 24)
 menu border: rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)
 menu radius: 8px
@@ -66,6 +65,9 @@ menu item hover: rgba(219, 219, 219, 0.07)
 layout menu background: rgb(24, 24, 24)
 layout menu radius: 8px
 layout menu shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
+button hover border: rgb(61, 61, 61)
+button hover ink: rgb(255, 255, 255)
+button radius: 6px
 drawing-tools trigger height (ref 32px): 32
 drawing-tools trigger padding (ref 0 10px): 0px 10px 0px 10px
 drawing-tools trigger radius (ref 8px): 8px
@@ -173,7 +175,7 @@ no Help in the top area: 0
 no GitHub or connection light in the top area: 0
 no Range button under the chart: 0
 one Range button on the page: 1
-More rows hold no Range, Undo, GitHub or Help (Vost v0.27.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | REPLAY Replay): false
+More rows hold no Range, Undo, GitHub or Help (Vost v0.28.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | REPLAY Replay): false
 drawings saved after drawing a line: 1
 footer Undo takes the line away: 0
 footer Redo brings it back: 1

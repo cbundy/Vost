@@ -42,7 +42,7 @@ import * as sl from '../lib/savedLayouts';
 import { DEFAULT_SHOWN_TABS, sanitizeShownTabs, type DockTab, type OptionalDockTab } from '../lib/dockTabs';
 import { createChartStore, defaultChartInitial, type ChartEnv, type ChartInitial, type ChartStore } from './chart';
 import type { IndicatorDefault, IndicatorKind, IndicatorSpec } from '../lib/indicatorCompute';
-import { cleanIndicatorDefault, sanitizeIndicatorDefaults, sanitizeIndicatorSpecs } from '../lib/indicatorSettings';
+import { cleanIndicatorDefault, sanitizeIndicatorDefaults, sanitizeIndicatorSpecs, cleanIndicatorTemplate, sanitizeIndicatorTemplates, type IndicatorTemplate, type IndicatorTemplates } from '../lib/indicatorSettings';
 import type { BacktestConfig } from '../lib/backtest/types';
 import { sanitizePineRoles, withoutSources } from '../lib/backtest/pineRole';
 import { handoffSettingsText, type Handoff } from '../lib/backtestHandoff';
@@ -99,6 +99,8 @@ interface Prefs {
   drawingDefaults?: Record<string, Record<string, unknown>>;
   /** The params and hidden timeframe kinds a new indicator of a kind starts with, per kind (see lib/indicatorSettings). */
   indicatorDefaults?: Record<string, IndicatorDefault>;
+  /** Named indicator settings, per built-in kind or Pine script title (see lib/indicatorSettings). */
+  indicatorTemplates?: IndicatorTemplates;
   drawingFavorites?: string[];
   drawingLastTool?: Record<string, string>;
   glyphArmed?: Record<string, string>;
@@ -240,6 +242,7 @@ export interface AppState {
   drawingDefaults: Record<string, Record<string, unknown>>;
   /** The saved starting params and hidden timeframe kinds of a new indicator, per built-in kind. */
   indicatorDefaults: Record<string, IndicatorDefault>;
+  indicatorTemplates: IndicatorTemplates;
   /** Rail entry keys (see lib/drawingRail.ts) the person starred, in the order the favourites bar shows them. */
   drawingFavorites: string[];
   /** The last entry used from each rail family, shown on the family's button. */
@@ -381,6 +384,9 @@ export interface AppState {
   setDrawingDefault(tool: string, style: Record<string, unknown> | null): void;
   /** Saves (or with null clears) what a new indicator of a built-in kind starts with. */
   setIndicatorDefault(kind: IndicatorKind, value: IndicatorDefault | null): void;
+  /** Saves a template under its key; one with the same name is replaced. */
+  saveIndicatorTemplate(key: string, template: IndicatorTemplate): void;
+  deleteIndicatorTemplate(key: string, name: string): void;
   toggleDrawingFavorite(key: string): void;
   setDrawingLastTool(group: string, key: string): void;
   /** Arms a glyph tool with an entry and adds it to the tool's recent picks. */
@@ -432,6 +438,7 @@ export const useStore = create<AppState>()((set, get) => {
       drawingsHidden: s.drawingsHidden,
       drawingDefaults: s.drawingDefaults,
       indicatorDefaults: s.indicatorDefaults,
+      indicatorTemplates: s.indicatorTemplates,
       drawingFavorites: s.drawingFavorites,
       drawingLastTool: s.drawingLastTool,
       glyphArmed: s.glyphArmed,
@@ -639,6 +646,7 @@ export const useStore = create<AppState>()((set, get) => {
     drawingsHidden: false,
     drawingDefaults: {},
     indicatorDefaults: {},
+    indicatorTemplates: {},
     drawingFavorites: [],
     drawingLastTool: {},
     glyphArmed: {},
@@ -753,6 +761,7 @@ export const useStore = create<AppState>()((set, get) => {
         drawingsHidden: prefs.drawingsHidden === true,
         drawingDefaults: sanitizeDefaults(prefs.drawingDefaults, toolSettings),
         indicatorDefaults: sanitizeIndicatorDefaults(prefs.indicatorDefaults),
+        indicatorTemplates: sanitizeIndicatorTemplates(prefs.indicatorTemplates),
         drawingFavorites: sanitizeFavorites(prefs.drawingFavorites),
         drawingLastTool: sanitizeLastTool(prefs.drawingLastTool),
         glyphArmed: sanitizeArmed(prefs.glyphArmed),
@@ -1156,6 +1165,22 @@ export const useStore = create<AppState>()((set, get) => {
       const valid = value ? cleanIndicatorDefault(kind, value) : null;
       if (valid) next[kind] = valid;
       set({ indicatorDefaults: next });
+      persistPrefs();
+    },
+
+    saveIndicatorTemplate(key, template) {
+      const valid = cleanIndicatorTemplate(key, template);
+      if (!valid) return;
+      const list = get().indicatorTemplates[key] ?? [];
+      const next = list.some((t) => t.name === valid.name) ? list.map((t) => (t.name === valid.name ? valid : t)) : [...list, valid];
+      set({ indicatorTemplates: { ...get().indicatorTemplates, [key]: next } });
+      persistPrefs();
+    },
+
+    deleteIndicatorTemplate(key, name) {
+      const { [key]: list = [], ...rest } = get().indicatorTemplates;
+      const next = list.filter((t) => t.name !== name);
+      set({ indicatorTemplates: next.length > 0 ? { ...rest, [key]: next } : rest });
       persistPrefs();
     },
 

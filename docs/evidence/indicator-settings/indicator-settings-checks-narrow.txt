@@ -1,3 +1,6 @@
 ok   the dialog fits 360 px - x=8 width=344
 ok   nothing overflows sideways
+ok   the help popover fits 360 px - x=72 width=260
 ok   the colour popover fits 360 px
+ok   the Template menu fits 360 px - x=112 width=240
+ok   Escape closed the menu alone

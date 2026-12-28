@@ -44,18 +44,58 @@ Only the rows and the pane legends themselves take clicks (a pane's legend box i
 
 ### Indicator settings
 
-The gear opens a dialog titled with the indicator's short name (for example **EMA**, or a Pine script's title). It has three tabs, and every change shows on the chart at once; the row's own fields and show and hide button stay in step with it.
+The gear opens the settings dialog, titled with the indicator's short name (for example **EMA**, or a Pine script's title). Every change shows on the chart at once, and closing the dialog (the close button, Escape or a click outside it) keeps it. The row's own fields and show and hide button stay in step with it.
 
-- **Inputs** has one field per parameter of a built-in indicator; a value outside the allowed range, or text that is not a number, is refused in place with a message. A Pine script shows its inputs (and its Calculation settings when it declares a timeframe) once it has run.
-- **Style** has one row per plot of the indicator (a Pine script's `plot()` lines and `hline`s, once it has run; candle and bar plots, `bgcolor` bands, fills, markers and drawings have no row). Each row has a checkbox that turns the plot off (a hidden Pine plot still lets a `fill` between plots draw), a colour button, a plot type (Line, Line with breaks, Step line, Histogram, Area or Circles) and a **Price line** switch. The colour button opens swatches, a custom colour, **Opacity**, and for line-drawn types the **Thickness** and **Line style**. A colour you pick replaces per-bar colours (the MACD histogram, Volume, a Pine script's conditional colours); an opacity alone fades them. **Output values** sets the **Precision** (Default, or 0 to 8 decimals, on the price scale and in the legend), whether the plots' **Labels on price scale** show and whether the **Values in status line** show; **Input values** sets whether the **Inputs in status line** show (off, an EMA's row reads "EMA" instead of "EMA 20"). A style never reruns a Pine script.
-- **Visibility** has one checkbox per timeframe kind (Seconds, Minutes, Hours, Days, Weeks, Months), all on by default. An indicator turned off for the chart's current kind is not drawn at all: no lines, no pane and legend, no bar colours. It comes back when you move to a kind that is on.
-- **Defaults** (bottom left) has **Reset settings**, which brings the inputs, style and visibility back to your saved default or the built-in values (for a Pine script it clears the input, calculation and style overrides and shows it on every timeframe), and **Save as default** for built-in indicators, which makes new indicators of that kind start from these settings, style included.
+- **Search** (the magnifier) opens a field that keeps only the rows of the open tab whose label holds what you type, whatever the case. Escape in the field closes the search.
+- **Pop out** (the panel button) turns the dialog into a panel that floats over the chart: drag it by its title bar, and keep using the chart behind it. It stays inside the window. Press the button again to go back.
+- The small **?** beside a setting explains it, with a **Learn more** link to this page. Escape or a click outside closes the explanation.
 
-**OK** keeps the changes; **Cancel**, Escape and the close button put the indicator back as it was when you opened the dialog.
+![The EMA settings dialog on the Source tab](../evidence/indicator-settings/indicator-settings-inputs-desktop.png)
 
-![The EMA settings dialog with its length changed and the chart updated](../evidence/indicator-settings/indicator-settings-inputs-desktop.png)
+![A help popover open beside the Length setting](../evidence/indicator-settings/indicator-settings-help-desktop.png)
 
-![The Style tab of an EMA with its colour popover open](../evidence/indicator-settings/indicator-settings-style-color-desktop.png)
+![The popped-out panel beside the chart](../evidence/indicator-settings/indicator-settings-popped-out-desktop.png)
+
+The dialog has three tabs: **Source**, **Style** and **Visibility**. **Source** holds the inputs: one field per parameter of a built-in indicator (a value outside the allowed range, or text that is not a number, is refused in place with a message), or a Pine script's inputs once it has run. A Pine input with a tooltip in its script shows it behind its **?**.
+
+#### Templates
+
+The **Template** row shows **No template**, or the name of the saved template whose settings the indicator has now. A template holds the inputs (and a Pine script's Calculation settings), the style and the visibility. Its menu lists the templates of this kind of indicator (for a Pine script, of the script with that title), and:
+
+- choosing a template applies it, and the **✕** beside it deletes it;
+- **Save as template...** asks for a name, and asks before it overwrites one that exists;
+- **Use these settings for new ones** (built-in indicators only) makes new indicators of this kind start from these settings, style included;
+- **Reset to original settings** brings the inputs, style and visibility back to those saved for new ones, or else the built-in values (for a Pine script it clears the input, calculation and style overrides and shows it on every timeframe).
+
+![The Template menu with a saved template](../evidence/indicator-settings/indicator-settings-template-menu-desktop.png)
+
+#### Moving average length
+
+**Length** of an SMA is the number of bars averaged. Length of an EMA is its span: recent bars weigh more. A longer average is smoother and follows price more slowly.
+
+#### Bollinger Bands inputs
+
+**Length** is the number of bars behind the middle average and the standard deviation; **Std dev** is how many standard deviations the upper and lower bands sit from the middle.
+
+#### VWAP rolling bars
+
+Intraday charts anchor VWAP to the UTC day. Daily and longer charts average over the last **Rolling bars** bars.
+
+#### RSI length
+
+The number of bars the average gain and loss are smoothed over. A shorter length swings more.
+
+#### MACD periods
+
+The MACD line is the **Fast** average minus the **Slow** one; **Signal** is the span of the average of that line, and the histogram is the line minus the signal.
+
+#### Calculation settings
+
+A Pine script that declares a timeframe also has **Timeframe** (the bars it runs on) and **Wait for timeframe closes** (on: a value shows only where its higher bar closes; off: the last value holds on every chart bar).
+
+#### Plot rows
+
+The **Style** tab has one row per plot of the indicator (a Pine script's `plot()` lines and `hline`s, once it has run; candle and bar plots, `bgcolor` bands, fills, markers and drawings have no row). Each row has a checkbox that turns the plot off (a hidden Pine plot still lets a `fill` between plots draw), a colour button, a plot type (Line, Line with breaks, Step line, Histogram, Area or Circles) and a **Price line** switch, which draws a line across the pane at the plot's last value. A style never reruns a Pine script.
 
 ![The plot type list of the EMA](../evidence/indicator-settings/indicator-settings-style-types-desktop.png)
 
@@ -63,13 +103,25 @@ The gear opens a dialog titled with the indicator's short name (for example **EM
 
 ![A Bollinger Bands row with its Upper band turned off](../evidence/indicator-settings/indicator-settings-style-bb-desktop.png)
 
+#### Colour and line
+
+The colour button opens swatches, a custom colour, **Opacity**, and for line-drawn types the **Thickness** and **Line style**. A colour you pick replaces per-bar colours (the MACD histogram, Volume, a Pine script's conditional colours); an opacity alone fades them.
+
+![The Style tab of an EMA with its colour popover open](../evidence/indicator-settings/indicator-settings-style-color-desktop.png)
+
 ![A Pine plot restyled to a red, thick, dashed line](../evidence/indicator-settings/indicator-settings-style-pine-desktop.png)
+
+#### Output and input values
+
+**Output values** sets the **Precision** (Default, or 0 to 8 decimals, on the price scale and in the legend), whether the plots' **Labels on price scale** show and whether the **Values in status line** show. **Input values** sets whether the **Inputs in status line** show (off, an EMA's row reads "EMA" instead of "EMA 20").
+
+#### Visibility by timeframe
+
+The **Visibility** tab has one checkbox per timeframe kind (Seconds, Minutes, Hours, Days, Weeks, Months), all on by default. An indicator turned off for the chart's current kind is not drawn at all: no lines, no pane and legend, no bar colours. It comes back when you move to a kind that is on.
 
 ![The Visibility tab with Minutes off](../evidence/indicator-settings/indicator-settings-visibility-desktop.png)
 
 ![An RSI hidden on minutes: its pane is gone and the Pine pane stays](../evidence/indicator-settings/indicator-settings-rsi-hidden-desktop.png)
-
-![The Defaults menu with Reset settings and Save as default](../evidence/indicator-settings/indicator-settings-defaults-desktop.png)
 
 ## Quick ranges and the Range picker
 
