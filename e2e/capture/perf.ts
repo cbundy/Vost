@@ -120,7 +120,7 @@ export function bucketProfile(profile: CpuProfile, sourceOf: (frame: CallFrame) 
 export const PERF_PROFILES = ['light', 'heavy'] as const;
 export const PERF_THROTTLES = [1, 4] as const;
 export const PERF_INTERACTIONS = [
-  'idle', 'pan', 'zoom', 'crosshair', 'draw-trend-line', 'drag-drawing', 'symbol-switch-away', 'symbol-switch-back',
+  'idle', 'idle-countdown-off', 'pan', 'zoom', 'crosshair', 'draw-trend-line', 'drag-drawing', 'symbol-switch-away', 'symbol-switch-back',
   'tf-1d-to-1h', 'tf-1h-to-1d', 'bars-1000-to-20000',
 ] as const;
 export type PerfProfile = (typeof PERF_PROFILES)[number];

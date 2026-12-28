@@ -19,6 +19,8 @@ function textOn(color: string): string {
 export class CountdownPrimitive implements ISeriesPrimitive<Time> {
   private series: ISeriesApi<'Candlestick'> | null = null;
   private requestUpdate: (() => void) | null = null;
+  /** The label as of the last repaint `tick` asked for. */
+  private asked: string | null = null;
   private readonly axisView: ISeriesPrimitiveAxisView;
 
   constructor(
@@ -46,15 +48,23 @@ export class CountdownPrimitive implements ISeriesPrimitive<Time> {
   detached(): void {
     this.series = null;
     this.requestUpdate = null;
+    this.asked = null;
   }
 
   priceAxisViews(): readonly ISeriesPrimitiveAxisView[] {
     return [this.axisView];
   }
 
-  /** Repaint the label (its text changed with the clock). */
-  tick(): void {
-    this.requestUpdate?.();
+  /**
+   * Asks for a repaint when the label's text, colour or visibility differs from the last one asked for, or `force` is
+   * set. A request repaints the whole chart, so an unchanged label asks for none.
+   */
+  tick(force = false): void {
+    if (!this.requestUpdate) return;
+    const label = `${this.visible()}|${this.text()}|${this.backColor()}`;
+    if (!force && label === this.asked) return;
+    this.asked = label;
+    this.requestUpdate();
   }
 
   private seconds(): number | null {

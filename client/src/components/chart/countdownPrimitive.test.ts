@@ -6,11 +6,12 @@ const OPEN = Date.UTC(2024, 0, 10, 12, 0, 0) / 1000;
 const NOW = OPEN * 1000 + 23000;
 
 function make(over: { bar?: CountdownBar | null; enabled?: boolean; y?: number | null; tf?: string } = {}) {
+  const clock = { now: NOW };
   const state = { bar: over.bar === undefined ? ({ time: OPEN, close: 50, up: true } as CountdownBar | null) : over.bar, enabled: over.enabled ?? true, y: over.y === undefined ? 100 : over.y };
-  const prim = new CountdownPrimitive(() => state.bar, () => over.tf ?? '1m', () => state.enabled, '#00ff00', '#ff0000', () => NOW);
+  const prim = new CountdownPrimitive(() => state.bar, () => over.tf ?? '1m', () => state.enabled, '#00ff00', '#ff0000', () => clock.now);
   const requestUpdate = vi.fn();
   prim.attached({ series: { priceToCoordinate: () => state.y }, requestUpdate } as never);
-  return { prim, state, requestUpdate, view: () => prim.priceAxisViews()[0] };
+  return { prim, state, clock, requestUpdate, view: () => prim.priceAxisViews()[0] };
 }
 
 describe('CountdownPrimitive', () => {
@@ -35,10 +36,63 @@ describe('CountdownPrimitive', () => {
     expect(pine.backColor()).toBe('#ffff00');
     expect(pine.textColor()).toBe('#000000');
   });
-  it('tick asks the chart to repaint', () => {
-    const { prim, requestUpdate } = make();
+  it('tick asks for one repaint per change of the text', () => {
+    const { prim, clock, requestUpdate } = make();
+    prim.tick();
+    clock.now += 400;
     prim.tick();
     expect(requestUpdate).toHaveBeenCalledTimes(1);
+    clock.now += 1000;
+    prim.tick();
+    expect(requestUpdate).toHaveBeenCalledTimes(2);
+  });
+  it('asks for none while a long bar shows the same days and hours', () => {
+    const { prim, clock, view, requestUpdate } = make({ tf: '1w' });
+    expect(view().text()).toMatch(/^\dd \d\dh$/);
+    prim.tick();
+    requestUpdate.mockClear();
+    for (let minute = 0; minute < 5; minute++) {
+      clock.now += 60_000;
+      prim.tick();
+    }
+    expect(requestUpdate).not.toHaveBeenCalled();
+  });
+  it('asks for a repaint when the colour flips or the label appears or goes', () => {
+    const { prim, state, clock, view, requestUpdate } = make();
+    const ticked = () => {
+      requestUpdate.mockClear();
+      prim.tick();
+      prim.tick();
+      return requestUpdate.mock.calls.length;
+    };
+    expect(ticked()).toBe(1);
+    state.bar = { time: OPEN, close: 50, up: false };
+    expect(ticked()).toBe(1);
+    state.enabled = false;
+    expect(ticked()).toBe(1);
+    state.enabled = true;
+    expect(ticked()).toBe(1);
+    clock.now = (OPEN + 60) * 1000; // the bar ended
+    expect(view().visible?.()).toBe(false);
+    expect(ticked()).toBe(1);
+    clock.now += 1000;
+    expect(ticked()).toBe(0);
+  });
+  it('a forced tick always asks, and records what it asked for', () => {
+    const { prim, requestUpdate } = make();
+    prim.tick(true);
+    prim.tick(true);
+    expect(requestUpdate).toHaveBeenCalledTimes(2);
+    prim.tick();
+    expect(requestUpdate).toHaveBeenCalledTimes(2);
+  });
+  it('asks again after it is attached anew', () => {
+    const { prim, requestUpdate } = make();
+    prim.tick();
+    prim.detached();
+    prim.attached({ series: { priceToCoordinate: () => 100 }, requestUpdate } as never);
+    prim.tick();
+    expect(requestUpdate).toHaveBeenCalledTimes(2);
   });
 });
 
