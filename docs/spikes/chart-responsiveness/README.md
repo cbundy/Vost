@@ -166,7 +166,7 @@ Two more things make it worse:
 ## Proposed issues
 
 In this order. The first changes the numbers so much that the others should start with a new run of `chart-perf`.
-Issues 1 and 2 are done: see [After fix 1](#after-fix-1) and [After fix 2](#after-fix-2).
+Issues 1, 2 and 5 are done: see [After fix 1](#after-fix-1), [After fix 2](#after-fix-2) and [After fix 5](#after-fix-5).
 All numbers are the heavy chart at 1x unless said. "After 1" figures are estimates from the CPU shares, not measured.
 
 1. **Compute the bar interval once per data set, not once per anchor.** Slows everything ranked above (62-80% of CPU
@@ -330,6 +330,78 @@ Still open: the live tick recomputes every indicator over all bars (`ChartPanel.
 
 Raw files: `raw/fix3-{before,after}-timings.txt` and `-attribution.txt` (filtered),
 `raw/fix3-{before,after}-heavy-full-timings.txt`.
+
+## After fix 5
+
+Issue #574: loading a long history (1000 to 20000 bars with the Load button) shows progress at once and holds the page
+far less. It still takes about 0.3 s on the heavy chart at 1x, not the 0.1 s aimed for.
+
+`chart-perf` now profiles the slowest Bars change of **every** chart and CPU speed it measures, not only the heavy chart
+at 1x (the profiles of the others are named `bars-1000-to-20000-<chart>-<cpu>`). The light chart at 4x is attributed
+from these.
+
+**Where the time went** (`client/src` as on `8a75240`, before the change; `raw/fix5-before-*-attribution.txt`, main
+thread of the slowest run, times are a function's own unless a share is given):
+
+| Part | Cost |
+|---|---|
+| Chart library (`setData`, repaint) | the largest named part: 19-39% of busy CPU time. Most of the "other" share is the browser drawing and collecting garbage (77 ms at 1x and 146 ms at 4x on the heavy chart) |
+| Repaint of the heavy chart: a position drawing walked every bar before its entry to find its outcome | 49 ms (heavy, 4x) |
+| Indicator compute | at least 15 ms (heavy, 1x) and 38 ms (heavy, 4x) |
+| Our styling and mapping | the series steps took 25 ms (heavy, 4x); each one styled every series of its indicator and, for a styled one, listed all bar times again |
+| Copy of the bars to the Pine worker | 14 ms (heavy, 1x), 29 ms (heavy, 4x), per Pine indicator |
+| React re-renders | 6 ms (heavy, 1x), 22 ms (light, 4x), 36 ms (heavy, 4x) |
+| Quick range buttons, inside that re-render: a new date formatter per range, and a copy of the bars to count them | about 16 ms in the formatter (light, 4x) |
+| All of it | the whole load up to the first switch step ran in the click's task, so nothing painted until it ended (the progress column below) |
+
+**Fix.** Each indicator series is styled once per set of bars, and the bar times are listed once. Making a series' data
+and handing it to the library are separate scheduler steps. From 5000 bars on, the loading state paints before the demo
+provider makes the bars, showing them and starting the switch each take a task of their own, and so does the copy to the
+Pine worker. The profile also named two walks over the whole history: a position's outcome now starts at its entry, and
+the quick ranges count bars by halving and keep one date formatter per time zone.
+
+**Measured** on 2026-12-28, five runs each, back to back on one machine (4 CPU quota, load average 2.7-3.6):
+`CHART_PERF_ONLY=<chart>:1,4:bars-1000-to-20000`. "Before" is the same tree with `client/src` as on `8a75240` (`main`
+then), "after" is this change. "Progress" is the longest event duration of the click: from pressing Load to the next
+paint, which shows the Load button's and the chart data button's spinner. The measurement relies on that paint.
+
+| Chart, CPU | settle ms | longest task ms | progress ms |
+|---|---|---|---|
+| light, 1x | 109 -> 111 | 64 -> none over 50 | 96 -> 40 |
+| light, 4x | 361 -> 339 | 130 -> 108 | 240 -> 56 |
+| heavy, 1x | 345 -> 330 | 108 -> 70 | 120 -> 32 |
+| heavy, 4x | 1943 -> 1687 | 153 -> 160 | 240 -> 48 |
+
+The gain is in how the page answers, not in the total: settle times moved little, and by about 100 ms (light, 4x) and
+several hundred (heavy, 4x) from run to run with the machine's load. The longest task at 4x did not improve on the heavy
+chart: it is one of the tasks listed below.
+
+**The floor.** Progress shows within 100 ms everywhere. **The settle target of about 100 ms is met on neither chart at
+4x nor on the heavy chart at 1x** (light at 1x: 98-166 ms over six measurements): a load is now mostly the library's
+own `setData` calls, each followed by a repaint the browser does between steps so the page keeps answering, and the
+garbage those calls leave. Going lower needs fewer series, fewer bars, or a batched `setData` in the library.
+
+**Tasks still over 50 ms** (from Chromium traces of five runs of the change on `32d5329`; tracing makes them longer than
+in the table above):
+
+| Task | Measured ms |
+|---|---|
+| one `setData` of 20000 points or bars (one library call), with at most 16 ms of earlier steps in front | up to 102 (light, 4x), up to 150 (heavy, 4x) |
+| one repaint: the library's frame callback, which also paints our drawings and Pine objects | 56-75 (heavy, 1x), up to 93 (4x) |
+| a major garbage collection (24-77 ms) inside a repaint or a `setData` | up to 195 (heavy, 1x and 4x), 103 (light, 4x) |
+| computing indicators over 20000 bars, a few steps together | 63 (heavy, 4x) |
+| input handled in a frame, and the Pine result arriving | up to 145 (heavy, 4x) |
+
+None is over 50 ms on the light chart at 1x.
+
+**The other interactions did not get worse.** Heavy chart at 1x with every row but `idle-countdown-off`, the change on
+`32d5329` (load average 1.3-2.2): frame p95 16.7-33.3 ms for idle, pan, zoom, crosshair, drawing and dragging, and switches settling
+in 476-528 ms with a longest task of at most 100 ms (after fix 3: 522-935 ms and up to 265 ms).
+
+`idle-countdown-off` does not finish on `32d5329` either (the run stops there until it is ended), so it was left out.
+
+Raw files: `raw/fix5-{before,after}-{light,heavy}-timings.txt` and `-attribution.txt` (taken with `MAP_PROFILE_TOP=30`,
+which lists more functions per profile), and `raw/fix5-after-heavy1x-{switches,gestures}-timings.txt`.
 
 ## Raw files
 

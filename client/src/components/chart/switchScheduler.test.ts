@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSwitchScheduler } from './switchScheduler';
+import { createSwitchScheduler, fillSteps } from './switchScheduler';
 
 /** A scheduler on a hand-driven clock and task queue: each step says how long it takes. */
 function rig() {
@@ -99,5 +99,46 @@ describe('createSwitchScheduler', () => {
     expect(r.tasks).toHaveLength(0);
     expect(r.scheduler.pending()).toBe(false);
     expect(r.ran).toEqual(['1']);
+  });
+
+  it('starts in a later task, busy from the moment it is asked', () => {
+    const r = rig();
+    r.scheduler.add('a', r.step('1'), r.step('2'), r.step('3'));
+    r.scheduler.start();
+    r.scheduler.start();
+    r.scheduler.run(); // already going: left alone
+    expect(r.ran).toEqual([]);
+    expect(r.busy).toEqual([true]);
+    expect(r.tasks).toHaveLength(1);
+    r.nextTask();
+    expect(r.ran).toEqual(['1', '2']);
+    r.nextTask();
+    expect(r.ran).toEqual(['1', '2', '3']);
+    expect(r.busy).toEqual([true, false]);
+  });
+
+  it('starts nothing with an empty queue, and a flush takes a start over', () => {
+    const r = rig();
+    r.scheduler.start();
+    expect(r.tasks).toHaveLength(0);
+    r.scheduler.add('a', r.step('1'));
+    r.scheduler.start();
+    r.scheduler.flush();
+    expect(r.ran).toEqual(['1']);
+    expect(r.tasks).toHaveLength(0);
+    expect(r.busy).toEqual([true, false]);
+  });
+});
+
+describe('fillSteps', () => {
+  it('makes the data in one step and sends that data in the next', () => {
+    let made = 0;
+    const sent: number[][] = [];
+    const [make, send] = fillSteps(() => [++made], (data) => sent.push(data));
+    expect(made).toBe(0);
+    make();
+    expect([made, sent]).toEqual([1, []]);
+    send();
+    expect([made, sent]).toEqual([1, [[1]]]);
   });
 });

@@ -2378,3 +2378,43 @@ describe('Pine market context', () => {
     expect(posts.find((p) => p.type === 'run')!.config!.market).toEqual({ providerId: 'csv', symbol: 'ETHUSD', interval: '4h', dataset: true });
   });
 });
+
+describe('loading a long history from bars made in the page', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    stubStorage();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function load(bars: number) {
+    const { useStore } = await import('./store');
+    track(useStore);
+    const chart = chartOf(useStore);
+    useStore.setState({ historyLoading: 'all' }); // scroll loading asks for one page, whatever the Bars setting
+    chart.setState({ providerId: 'demo', symbol: 'DEMO', timeframe: '1d' });
+    chart.getState().setBars(bars);
+    const frames: Array<() => void> = [];
+    vi.stubGlobal('document', { hidden: false });
+    vi.stubGlobal('requestAnimationFrame', (fn: () => void) => frames.push(fn));
+    const done = chart.getState().loadData();
+    await new Promise((r) => setTimeout(r, 20));
+    return { chart, frames, done };
+  }
+
+  it('lets the loading state paint before making the bars', async () => {
+    const { chart, frames, done } = await load(20_000);
+    expect(frames).toHaveLength(1);
+    expect(chart.getState().loadState).toBe('loading');
+    expect(chart.getState().candles).toHaveLength(0);
+    frames[0]();
+    await done;
+    expect(chart.getState().candles).toHaveLength(20_000);
+  });
+
+  it('does not wait for a short one', async () => {
+    const { chart, frames, done } = await load(1000);
+    await done;
+    expect(frames).toHaveLength(0);
+    expect(chart.getState().candles).toHaveLength(1000);
+  });
+});

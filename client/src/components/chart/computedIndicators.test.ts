@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { IndicatorSpec } from '../../lib/indicatorCompute';
+import { styledBuiltin } from '../../lib/plotStyle';
 import { setPalette, volumeDownColor, volumeUpColor } from '../../lib/theme';
-import { computedIndicator } from './computedIndicators';
+import { candleTimes, computedIndicator, styledIndicator } from './computedIndicators';
+
+vi.mock(import('../../lib/plotStyle'), { spy: true });
 
 const candles = [1, 2, 3, 4].map((t) => ({ time: t * 60, open: 1, high: 2, low: 0, close: t, volume: 1 }));
 const spec: IndicatorSpec = { id: 'a', kind: 'sma', params: { length: 2 }, color: '#fff', visible: true };
@@ -31,5 +34,65 @@ describe('computedIndicator', () => {
     } finally {
       setPalette('terracotta');
     }
+  });
+});
+
+describe('candleTimes', () => {
+  it('lists the times once per set of bars', () => {
+    expect(candleTimes(candles)).toEqual([60, 120, 180, 240]);
+    expect(candleTimes(candles)).toBe(candleTimes(candles));
+    expect(candleTimes(candles.slice())).not.toBe(candleTimes(candles));
+  });
+});
+
+describe('styledIndicator', () => {
+  const bars = Array.from({ length: 30 }, (_, i) => ({ time: (i + 1) * 60, open: 1, high: 2, low: 0, close: i % 5, volume: i }));
+  const bb: IndicatorSpec = { id: 'b', kind: 'bb', params: { length: 5, mult: 2 }, color: '#0ff', visible: true };
+
+  it('styles each series once per indicator and set of bars', () => {
+    vi.mocked(styledBuiltin).mockClear();
+    const first = styledIndicator(bb, bars);
+    expect(first).toHaveLength(3);
+    for (let i = 0; i < first.length; i++) expect(styledIndicator(bb, bars)).toBe(first);
+    expect(styledBuiltin).toHaveBeenCalledTimes(3);
+  });
+  it('styles again for new bars or a changed indicator', () => {
+    const first = styledIndicator(bb, bars);
+    expect(styledIndicator(bb, bars.slice())).not.toBe(first);
+    expect(styledIndicator({ ...bb, style: { plots: {} } }, bars)).not.toBe(first);
+  });
+  it('styles the volume bars again after a palette change', () => {
+    const volume: IndicatorSpec = { id: 'v', kind: 'volume', params: {} as IndicatorSpec['params'], color: '#fff', visible: true };
+    const painted = () => styledIndicator(volume, bars)[0].st.data.map((p) => ('color' in p ? p.color : undefined));
+    const before = painted();
+    setPalette('volt');
+    try {
+      expect(painted()).toContain(volumeUpColor());
+      expect(painted()).toContain(volumeDownColor());
+      expect(painted()).not.toEqual(before);
+    } finally {
+      setPalette('terracotta');
+    }
+  });
+  it('lists the bar times once for every styled indicator on the same bars', () => {
+    const fresh = bars.slice();
+    const styled = (id: string): IndicatorSpec => ({ ...bb, id, style: { plots: { upper: { plotType: 'linebr' } } } });
+    const specs = [styled('x'), styled('y')];
+    for (const spec of specs) computedIndicator(spec, fresh); // computing walks the bars too: not what is counted
+    const listed = vi.spyOn(fresh, 'map');
+    for (const spec of specs) styledIndicator(spec, fresh);
+    candleTimes(fresh);
+    expect(listed.mock.calls.length).toBe(1);
+  });
+  it('gives the data styledBuiltin gives for a line with breaks and a faded histogram', () => {
+    const sma: IndicatorSpec = { id: 's', kind: 'sma', params: { length: 3 }, color: '#f00', visible: true, style: { plots: { sma_SMA: { plotType: 'linebr' } } } };
+    const vol: IndicatorSpec = { id: 'v', kind: 'volume', params: {}, color: '#888', visible: true, style: { plots: { volume: { opacity: 40 } } } };
+    for (const spec of [sma, vol]) {
+      const computed = computedIndicator(spec, bars);
+      expect(spec.style!.plots![computed[0].key]).toBeDefined();
+      expect(styledIndicator(spec, bars)).toEqual(computed.map((cs) => ({ cs, st: styledBuiltin(cs, spec.style, bars.map((c) => c.time)) })));
+    }
+    expect(styledIndicator(sma, bars)[0].st.data).toHaveLength(bars.length);
+    expect(styledIndicator(vol, bars)[0].st.data[0]).not.toEqual(computedIndicator(vol, bars)[0].data[0]);
   });
 });

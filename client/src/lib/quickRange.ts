@@ -1,5 +1,6 @@
 import type { Candle } from '../types';
-import { MIN_RANGE_BARS, sliceByTimeRange, toZonedInputValue } from './timeRange';
+import { firstBarWhere } from './barSearch.ts';
+import { MIN_RANGE_BARS, toZonedInputValue } from './timeRange';
 import { zonedTimeToUtc } from './time';
 import { canonicalInterval, parseInterval } from '../../../shared/market.ts';
 
@@ -68,7 +69,8 @@ export function quickRangeState(key: QuickRangeKey, candles: Candle[], timeZone:
   if (from == null) return { enabled: candles.length >= MIN_RANGE_BARS, showAll: true, from, to, needsOlder: false };
   const showAll = from <= candles[0].time;
   if (canPage && from < candles[0].time) return { enabled: true, showAll, from, to, needsOlder: true };
-  const count = showAll ? candles.length : sliceByTimeRange(candles, { from, to }).length;
+  // The window ends at the last bar, so it holds every bar from its start on.
+  const count = showAll ? candles.length : candles.length - firstBarWhere(candles, (t) => t >= from);
   return { enabled: count >= MIN_RANGE_BARS, showAll, from, to, needsOlder: false };
 }
 
@@ -96,8 +98,8 @@ export function resetLogicalRange(
   const q = quickRangeState(key, candles, timeZone);
   if (!q.enabled || q.showAll || q.from == null) return null;
   const from = q.from;
-  const first = candles.findIndex((c) => c.time >= from);
-  if (first < 0) return null;
+  const first = firstBarWhere(candles, (t) => t >= from);
+  if (first === candles.length) return null;
   return { from: first, to: candles.length - 1 + rightOffset };
 }
 

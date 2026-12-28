@@ -30,7 +30,8 @@ import { useAppearance } from '../lib/theme';
 import { useChartStore } from '../state/chartContext';
 import { runFitsVisible } from '../lib/replay';
 import { runOfOtherData } from '../lib/pine/barColors';
-import type { SwitchScheduler } from './chart/switchScheduler';
+import { fillSteps, type SwitchScheduler } from './chart/switchScheduler';
+import { candleTimes } from './chart/computedIndicators';
 import type { PineDrawings } from '../lib/pine/types';
 import type { PineRunState } from '../state/chart';
 
@@ -187,16 +188,7 @@ export function usePineSeries(
       drawings: Record<'price' | 'separate', PineDrawings | null>;
     }> = [];
     // The chart's own bar times, so objects stay on their bars when older history loads.
-    let cachedFor: unknown = null;
-    let cachedTimes: number[] = [];
-    const chartTimes = () => {
-      const candles = chartStore.getState().candles;
-      if (candles !== cachedFor) {
-        cachedFor = candles;
-        cachedTimes = candles.map((c) => c.time);
-      }
-      return cachedTimes;
-    };
+    const chartTimes = () => candleTimes(chartStore.getState().candles);
     for (const spec of indicators) {
       const run = pineRuns[spec.id];
       if (spec.kind !== 'pine' || !spec.visible || !run?.result || !run.candles) continue;
@@ -230,12 +222,12 @@ export function usePineSeries(
     );
 
     /** One step per series, so a switch can fill them over several tasks. */
-    const fillSteps = (it: (typeof items)[number], built: Built[]) => {
+    const seriesSteps = (it: (typeof items)[number], built: Built[]) => {
       const steps: Array<() => void> = [];
       let i = 0;
       for (const d of it.series) {
         const series = built[i++].series as ISeriesApi<'Line'>;
-        steps.push(() => series.setData(toData(d) as never));
+        steps.push(...fillSteps(() => toData(d), (data) => series.setData(data as never)));
       }
       for (const pane of markerPanes(it)) {
         const anchor = built[i++];
@@ -278,14 +270,17 @@ export function usePineSeries(
 
     const carrierSteps = (it: (typeof items)[number], built: Built[], from: number) => {
       let i = from;
-      return drawingCarriers(it).map((pane) => {
+      return drawingCarriers(it).flatMap((pane) => {
         const carrier = built[i++].series;
-        return () => {
-          // A series with no value cannot place a price, so the pane's own carrier holds the middle of the objects' range.
-          const range = pane === 'separate' && it.drawings.separate ? drawingPriceRange(it.drawings.separate) : null;
-          const mid = range ? (range.min + range.max) / 2 : 0;
-          carrier.setData(it.times.map((t, k) => ({ time: t as UTCTimestamp, value: pane === 'price' ? it.closes[k] : mid })) as never);
-        };
+        return fillSteps(
+          () => {
+            // A series with no value cannot place a price, so the pane's own carrier holds the middle of the objects' range.
+            const range = pane === 'separate' && it.drawings.separate ? drawingPriceRange(it.drawings.separate) : null;
+            const mid = range ? (range.min + range.max) / 2 : 0;
+            return it.times.map((t, k) => ({ time: t as UTCTimestamp, value: pane === 'price' ? it.closes[k] : mid }));
+          },
+          (data) => carrier.setData(data as never),
+        );
       });
     };
 
@@ -310,7 +305,7 @@ export function usePineSeries(
         const mine = st.built.slice(offset, offset + n);
         offset += n;
         if (it.stale) continue;
-        steps.push(...fillSteps(it, mine), ...carrierSteps(it, mine, it.series.length + markerPanes(it).length));
+        steps.push(...seriesSteps(it, mine), ...carrierSteps(it, mine, it.series.length + markerPanes(it).length));
         for (const bf of st.fills) if (bf.itemId === it.id) steps.push(() => bf.prim.setData(fillData(it, bf.index)));
         for (const bd of st.objects) if (bd.itemId === it.id) steps.push(() => bd.prim.setData(it.drawings[bd.pane] ?? null));
       }
@@ -467,7 +462,7 @@ export function usePineSeries(
         series.attachPrimitive(chars);
         mine.push({ series, plugin: createSeriesMarkers(series, []), chars });
       }
-      if (!it.stale) for (const step of fillSteps(it, mine)) step();
+      if (!it.stale) for (const step of seriesSteps(it, mine)) step();
       const carried = drawingCarriers(it);
       for (const pane of carried) {
         if (pane === 'separate' && sepPane < 0) {

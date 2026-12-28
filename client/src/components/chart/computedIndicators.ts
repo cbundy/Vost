@@ -1,4 +1,5 @@
 import { computeIndicator, type ComputedSeries, type IndicatorSpec } from '../../lib/indicatorCompute';
+import { styledBuiltin, type StyledBuiltin } from '../../lib/plotStyle';
 import { appearanceKey } from '../../lib/theme';
 import type { Candle } from '../../types';
 
@@ -16,4 +17,36 @@ export function computedIndicator(spec: IndicatorSpec, candles: Candle[]): Compu
   let kept = bySpec.get(spec);
   if (kept?.appearance !== appearance) bySpec.set(spec, (kept = { appearance, series: computeIndicator(spec, candles) }));
   return kept.series;
+}
+
+const times = new WeakMap<readonly Candle[], number[]>();
+
+/** The bar times of a set of bars, listed once and shared by everything that fills a series from them. */
+export function candleTimes(candles: Candle[]): number[] {
+  let listed = times.get(candles);
+  if (!listed) times.set(candles, (listed = candles.map((c) => c.time)));
+  return listed;
+}
+
+export interface StyledSeries {
+  cs: ComputedSeries;
+  st: StyledBuiltin;
+}
+
+const styled = new WeakMap<readonly ComputedSeries[], StyledSeries[]>();
+
+/**
+ * The series of `spec` as drawn under its style, styled once per computed result: a switch fills one series per step
+ * and each step reads the same one. Keyed by that result, so whatever computes the indicator again (new bars, a changed
+ * indicator or style, another appearance) styles it again.
+ */
+export function styledIndicator(spec: IndicatorSpec, candles: Candle[]): StyledSeries[] {
+  const computed = computedIndicator(spec, candles);
+  let result = styled.get(computed);
+  if (!result) {
+    // The times only fill the gaps of a styled line, so an unstyled indicator does not list them.
+    const at = spec.style ? candleTimes(candles) : [];
+    styled.set(computed, (result = computed.map((cs) => ({ cs, st: styledBuiltin(cs, spec.style, at) }))));
+  }
+  return result;
 }
