@@ -207,6 +207,22 @@ describe('pine indicators', () => {
     }
   });
 
+  it('marks a result with the data set it was computed on, so a switch leaves the old one recognisable', async () => {
+    const { useStore, candles } = await setup();
+    chartOf(useStore).getState().addIndicator('pine');
+    const id = pineId(useStore);
+    const first = await settle(useStore, id);
+    expect(first.dataKey).toBe(chartOf(useStore).getState().dataKey);
+
+    // The same bar times under another series: only the data set tells the two results apart.
+    chartOf(useStore).getState().addDataset({ name: 'other', candles } as never);
+    const after = chartOf(useStore).getState();
+    expect(after.pineRuns[id].result).toBe(first.result);
+    expect(after.pineRuns[id].dataKey).not.toBe(after.dataKey);
+
+    await vi.waitFor(() => expect(chartOf(useStore).getState().pineRuns[id].dataKey).toBe(chartOf(useStore).getState().dataKey), { timeout: 20000 });
+  });
+
   it('loads old saved prefs that have no pine entries', async () => {
     seedRaw('prefs.v1',
       JSON.stringify({

@@ -1,6 +1,7 @@
 import type { IChartApi, ISeriesApi, MouseEventParams, Time } from 'lightweight-charts';
 import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import { legendValueText, paneLegendHtml } from '../lib/paneLegend';
+import { lastSeriesValue } from '../lib/seriesValues';
 import { paneFactors, recordFactors, type PaneFactors } from '../lib/subPaneSizes';
 
 type ValueSeries = ISeriesApi<'Line'> | ISeriesApi<'Baseline'> | ISeriesApi<'Histogram'>;
@@ -70,8 +71,7 @@ function valueAt(series: ValueSeries, param: MouseEventParams<Time> | null): num
     const d = param.seriesData.get(series) as { value?: number } | undefined;
     return d?.value ?? null;
   }
-  const data = series.data() as ReadonlyArray<{ value?: number }>;
-  return data.length > 0 ? (data[data.length - 1].value ?? null) : null;
+  return lastSeriesValue(series);
 }
 
 /**

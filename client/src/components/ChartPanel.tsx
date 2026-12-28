@@ -21,6 +21,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Candle } from '../types';
 import { candlesToCsv, downloadDataUrl, downloadFile, sanitizeFileName } from '../lib/export';
 import { fmtTime } from '../lib/format';
 import { legendAdjustment, legendHtml, writeLegend, type LegendBar } from '../lib/legend';
@@ -31,9 +32,12 @@ import { ChartRangeBar } from './ChartRangeBar';
 import { PerpStatsStrip } from './PerpStatsStrip';
 import { fmtTick } from '../lib/time';
 import { newPaneState, releasePanes, sizePanes, usePaneLegends, type OverlayReg, type PaneReg, type PaneState } from './usePaneLegends';
-import { INDICATOR_META, computeIndicator, hexToRgba, type ComputedSeries, type IndicatorSpec } from '../lib/indicatorCompute';
+import { INDICATOR_META, hexToRgba, type ComputedSeries, type IndicatorSpec } from '../lib/indicatorCompute';
 import { seriesFormat, styledBuiltin, withOpacity, type StyledBuiltin } from '../lib/plotStyle';
 import { indicatorDrawn } from '../lib/indicatorSettings';
+import { drawnSignature } from '../lib/drawnIndicators';
+import { computedIndicator } from './chart/computedIndicators';
+import { createSwitchScheduler } from './chart/switchScheduler';
 import { getProvider } from '../lib/providers';
 import { useStore } from '../state/store';
 import { canPageOlder, selectDataCandles } from '../state/chart';
@@ -92,9 +96,9 @@ function mapIndicatorPoint(st: StyledBuiltin, point: { time: number; value?: num
 }
 
 /** The series of `spec` as drawn under its style; the bar times are only read when a style is set. */
-function styledSeries(spec: IndicatorSpec, candles: ReadonlyArray<{ time: number }>) {
+function styledSeries(spec: IndicatorSpec, candles: Candle[]) {
   const times = spec.style ? candles.map((c) => c.time) : [];
-  return computeIndicator(spec, candles as never).map((cs) => ({ cs, st: styledBuiltin(cs, spec.style, times) }));
+  return computedIndicator(spec, candles).map((cs) => ({ cs, st: styledBuiltin(cs, spec.style, times) }));
 }
 
 export function ChartPanel({
@@ -125,8 +129,13 @@ export function ChartPanel({
   const setProvider = useChart((s) => s.setProvider);
   const timeZone = useStore((s) => s.timeZone);
   const timeframe = useChart((s) => s.timeframe);
-  /** The indicators drawn at this timeframe: the one rule (see lib/indicatorSettings) every drawing site uses. */
-  const drawn = useMemo(() => indicators.filter((i) => indicatorDrawn(i, timeframe)), [indicators, timeframe]);
+  /**
+   * The indicators drawn at this timeframe: the one rule (see lib/indicatorSettings) every drawing site uses. The list
+   * stays the same object while it draws the same, so a timeframe switch replaces data and rebuilds nothing.
+   */
+  const filtered = useMemo(() => indicators.filter((i) => indicatorDrawn(i, timeframe)), [indicators, timeframe]);
+  const signature = useMemo(() => drawnSignature(filtered), [filtered]);
+  const drawn = useMemo(() => filtered, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
   const replayPhase = useChart((s) => s.replay?.phase ?? null);
   /** During replay: the last visible bar's time, the cut-off for trade markers and Pine output. */
   const replayCutoff = replayPhase === 'active' ? (candles[candles.length - 1]?.time ?? null) : null;
@@ -147,6 +156,18 @@ export function ChartPanel({
   const savedRangeRef = useRef<{ from: number; to: number } | null>(null);
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
   const paneEpochRef = useRef(0);
+  /** Counts the switches whose last data has arrived: the pane legends read the series again then. */
+  const [filled, setFilled] = useState(0);
+  const [switcher] = useState(() => createSwitchScheduler({
+    currentKey: () => chartStore.getState().dataKey,
+    onBusy: (busy) => {
+      // Marked on the element for whatever waits for the chart to be whole again (the captures).
+      containerRef.current?.toggleAttribute('data-switching', busy);
+      if (!busy) setFilled((n) => n + 1);
+    },
+  }));
+  /** The bars the candle series was last sent in full, which after a cancelled switch are not the last ones seen. */
+  const shownCandlesRef = useRef<Candle[] | null>(null);
   const paneStateRef = useRef<PaneState>(newPaneState());
   const paneLegendsRef = useRef<HTMLDivElement | null>(null);
   const legendRowsRef = useRef<HTMLDivElement | null>(null);
@@ -221,6 +242,9 @@ export function ChartPanel({
       candleSeriesRef.current = null;
       chartRef.current = null;
       indMapRef.current.clear();
+      switcher.cancel();
+      lastDataKeyRef.current = ''; // a new chart starts empty
+      shownCandlesRef.current = null;
       setChartApi(null);
       chart.remove();
     };
@@ -272,6 +296,7 @@ export function ChartPanel({
   useEffect(() => {
     const chart = chartApi;
     if (!chart) return;
+    switcher.flush(); // queued steps may write to the series removed below
     paneEpochRef.current++; // panes are dropped below: pine series must be rebuilt
     // Keep the sizes the user dragged the sub panes to, per indicator id, before removing series empties and drops them.
     releasePanes(chart, paneStateRef.current, 'all', new Set(indicators.map((i) => i.id)));
@@ -306,7 +331,7 @@ export function ChartPanel({
 
     let subIdx = 0;
     for (const spec of visible) {
-      const computed = computeIndicator(spec, chartStore.getState().candles);
+      const computed = computedIndicator(spec, chartStore.getState().candles);
       if (computed.length === 0) continue;
       let paneIndex = 0;
       if (computed[0].pane === 'sub') {
@@ -422,9 +447,9 @@ export function ChartPanel({
     }
   }, [chartApi, drawn]);
 
-  usePineSeries(chartApi, drawn, pineRuns, paneEpochRef, replayCutoff, paneStateRef);
+  const clearPineSteps = usePineSeries(chartApi, drawn, pineRuns, paneEpochRef, replayCutoff, paneStateRef, dataKey, switcher);
   /* barcolor() of the visible Pine scripts: kept as the same map while its content is unchanged. */
-  const mergedBarColors = useMemo(() => mergeBarColors(drawn, pineRuns, replayCutoff), [drawn, pineRuns, replayCutoff]);
+  const mergedBarColors = useMemo(() => mergeBarColors(drawn, pineRuns, replayCutoff, dataKey), [drawn, pineRuns, replayCutoff, dataKey]);
   const barColorsRef = useRef(mergedBarColors);
   if (!sameBarColors(barColorsRef.current, mergedBarColors)) barColorsRef.current = mergedBarColors;
   const barColors = barColorsRef.current;
@@ -525,27 +550,76 @@ export function ChartPanel({
   }
 
   /* ---------------- push data (full or incremental) ---------------- */
+
+  /* A new series: the bars and the view. Read what the chart shows now, which the new view may carry over. */
+  function showSwitchedBars(candles: Candle[], series: SeriesIdentity, dataKey: string) {
+    const chart = chartRef.current;
+    const candleSeries = candleSeriesRef.current;
+    if (!chart || !candleSeries) return;
+    const ts = chart.timeScale();
+    const oldLogical = ts.getVisibleLogicalRange();
+    const prev = shownCandlesRef.current;
+    const prevSeries = lastSeriesRef.current;
+    // Sub panes are kept across a timeframe switch: their scales start over as a new pane's would.
+    if (prevSeries && prevSeries.timeframe !== series.timeframe) {
+      for (let i = 1; i < chart.panes().length; i++) chart.priceScale('right', i).applyOptions({ autoScale: true });
+    }
+    sentBarColorsRef.current = barColorsRef.current;
+    // Emptied first. The other series are empty by now, and lightweight-charts (5.2.1) given the same bar times again
+    // for its only series with data keeps the old time points, so later pushes and clears work on the wrong ones.
+    candleSeries.setData([]);
+    candleSeries.setData(candles.map((c) => toCandleData(c, barColorsRef.current)));
+    shownCandlesRef.current = candles;
+    lastLeftEdgeRef.current = null; // the fit below is not a scroll back: do not page for it
+    carryingRef.current = false;
+    const carried =
+      oldLogical && prev && isAssetSwitch(prevSeries, series) ? carriedView({ logical: oldLogical, candles: prev }, candles) : null;
+    lastSeriesRef.current = series;
+    if (carried?.kind === 'logical') {
+      ts.setVisibleLogicalRange(carried.range);
+      lastLeftEdgeRef.current = carried.range.from;
+    } else if (carried) {
+      carryingRef.current = true;
+      void showCarriedWindow(carried.from, carried.to, carried.needFrom, dataKey);
+    } else if (chartStore.getState().chartRange != null) {
+      ts.fitContent();
+    } else {
+      // A fresh series opens on the Reset view window; fit first so the chart is not blank while older bars page in.
+      const needsPaging = defaultWindowNeed(chartStore.getState()) != null;
+      const range = needsPaging ? null : resetLogicalRange(timeframe, candles, timeZone, RIGHT_OFFSET);
+      if (range) {
+        ts.setVisibleLogicalRange(range);
+        lastLeftEdgeRef.current = range.from;
+      } else {
+        ts.fitContent();
+        if (needsPaging) {
+          carryingRef.current = true;
+          void showDefaultWindow(dataKey);
+        }
+      }
+    }
+    updateLegend(candles[candles.length - 1]);
+  }
+
+  /* While a switch is under way the bars may not be set yet: what works on them takes a place in its queue. */
+  function afterSwitch(step: () => void) {
+    if (switcher.pending()) switcher.add(chartStore.getState().dataKey, step);
+    else step();
+  }
+
   useEffect(() => {
     const chart = chartApi;
     const candleSeries = candleSeriesRef.current;
     if (!chart || !candleSeries || candles.length === 0) return;
 
     const dataChanged = lastDataKeyRef.current !== dataKey;
+    // The rest of this effect changes series in place, so they have to be filled.
+    if (!dataChanged) switcher.flush();
     const indChanged = lastIndicatorsRef.current !== drawn;
 
     // One bar appended or the last bar changed: send just that bar. Any other change to the same data
     // (replay entering, stepping back, exiting, a merged backfill) replaces the bars without refitting.
     const prev = lastCandlesRef.current;
-    // The view of the series being replaced, read before setData: an asset switch on the same timeframe carries it over.
-    const ts = chart.timeScale();
-    const oldLogical = dataChanged ? ts.getVisibleLogicalRange() : null;
-    const st0 = chartStore.getState();
-    const series: SeriesIdentity = {
-      providerId: st0.providerId,
-      symbol: st0.symbol,
-      timeframe: st0.timeframe,
-      datasetId: st0.activeDatasetId ?? (st0.chartRange != null ? 'range' : null),
-    };
     const incremental =
       !dataChanged &&
       prev != null &&
@@ -560,46 +634,46 @@ export function ChartPanel({
     const prepended = !dataChanged && !incremental && prev != null && prev.length > 0 && candles[0].time < prev[0].time;
 
     if (dataChanged) {
-      candleSeries.setData(candles.map((c) => toCandleData(c, barColors)));
+      // Another series. Everything else is emptied first, so no old data meets the new bars and each later push
+      // costs the library one series and not all of them. Then the bars and the view, then the rest.
+      const st0 = chartStore.getState();
+      const series: SeriesIdentity = {
+        providerId: st0.providerId,
+        symbol: st0.symbol,
+        timeframe: st0.timeframe,
+        datasetId: st0.activeDatasetId ?? (st0.chartRange != null ? 'range' : null),
+      };
       lastDataKeyRef.current = dataKey;
-      lastLeftEdgeRef.current = null; // the fit below is not a scroll back: do not page for it
-      carryingRef.current = false;
-      const carried =
-        oldLogical && prev && isAssetSwitch(lastSeriesRef.current, series)
-          ? carriedView({ logical: oldLogical, candles: prev }, candles)
-          : null;
-      lastSeriesRef.current = series;
-      if (carried?.kind === 'logical') {
-        ts.setVisibleLogicalRange(carried.range);
-        lastLeftEdgeRef.current = carried.range.from;
-      } else if (carried) {
-        carryingRef.current = true;
-        void showCarriedWindow(carried.from, carried.to, carried.needFrom, dataKey);
-      } else if (st0.chartRange != null) {
-        ts.fitContent();
-      } else {
-        // A fresh series opens on the Reset view window; fit first so the chart is not blank while older bars page in.
-        const needsPaging = defaultWindowNeed(chartStore.getState()) != null;
-        const range = needsPaging ? null : resetLogicalRange(timeframe, candles, timeZone, RIGHT_OFFSET);
-        if (range) {
-          ts.setVisibleLogicalRange(range);
-          lastLeftEdgeRef.current = range.from;
-        } else {
-          ts.fitContent();
-          if (needsPaging) {
-            carryingRef.current = true;
-            void showDefaultWindow(dataKey);
-          }
-        }
-      }
-    } else if (incremental && sentBarColorsRef.current === barColors) {
+      lastIndicatorsRef.current = drawn;
+      sentBarColorsRef.current = barColors;
+      lastLeftEdgeRef.current = null;
+      const builtin = drawn.flatMap((spec) =>
+        [...indMapRef.current].filter(([id]) => id.startsWith(`${spec.id}|`)).map(([id, entry]) => ({ spec, id, entry })),
+      );
+      switcher.add(
+        dataKey,
+        ...builtin.map(({ entry }) => () => entry.series.setData([])),
+        ...clearPineSteps(dataKey),
+        () => showSwitchedBars(candles, series, dataKey),
+        ...drawn.map((spec) => () => void computedIndicator(spec, candles)),
+        ...builtin.map(({ spec, id, entry }) => () => {
+          const found = styledSeries(spec, candles).find(({ cs }) => `${spec.id}|${cs.key}` === id);
+          if (found) (entry.series as ISeriesApi<'Line'>).setData(found.st.data.map((p) => mapIndicatorPoint(found.st, p)) as never);
+        }),
+      );
+      switcher.run();
+      return;
+    }
+
+    if (incremental && sentBarColorsRef.current === barColors) {
       candleSeries.update(toCandleData(candles[candles.length - 1], barColors));
     } else {
       // Also when only the bar colors changed since the last send: the update path would recolor one bar.
       candleSeries.setData(candles.map((c) => toCandleData(c, barColors)));
     }
+    shownCandlesRef.current = candles;
 
-    if (dataChanged || indChanged || !incremental) {
+    if (indChanged || !incremental) {
       for (const spec of drawn) {
         for (const { cs, st } of styledSeries(spec, candles)) {
           const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
@@ -637,11 +711,13 @@ export function ChartPanel({
     if (!chartApi || !viewRequest) return;
     // One frame later: a range set in the same frame as the merged bars is overridden by the chart's own update for them.
     const frame = requestAnimationFrame(() => {
-      try {
-        chartApi.timeScale().setVisibleRange({ from: viewRequest.from as UTCTimestamp, to: viewRequest.to as UTCTimestamp });
-      } catch {
-        /* no data to place the range on */
-      }
+      afterSwitch(() => {
+        try {
+          chartApi.timeScale().setVisibleRange({ from: viewRequest.from as UTCTimestamp, to: viewRequest.to as UTCTimestamp });
+        } catch {
+          /* no data to place the range on */
+        }
+      });
       chartStore.getState().clearViewRequest();
     });
     return () => cancelAnimationFrame(frame);
@@ -652,9 +728,12 @@ export function ChartPanel({
   useEffect(() => {
     const candleSeries = candleSeriesRef.current;
     if (!chartApi || !candleSeries || candles.length === 0) return;
-    if (sentBarColorsRef.current === barColors) return;
-    sentBarColorsRef.current = barColors;
-    candleSeries.setData(candles.map((c) => toCandleData(c, barColors)));
+    const send = () => {
+      if (sentBarColorsRef.current === barColorsRef.current) return;
+      sentBarColorsRef.current = barColorsRef.current;
+      candleSeries.setData(lastBarRef.current.candles.map((c) => toCandleData(c, barColorsRef.current)));
+    };
+    afterSwitch(send);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartApi, barColors]);
 
@@ -679,7 +758,7 @@ export function ChartPanel({
     if (replayPhase === 'active' || !chartApi) return;
     const saved = savedRangeRef.current;
     savedRangeRef.current = null;
-    if (saved) chartApi.timeScale().setVisibleLogicalRange(saved);
+    if (saved) afterSwitch(() => chartApi.timeScale().setVisibleLogicalRange(saved));
   }, [chartApi, replayPhase]);
 
   /* Picking a replay start: the next click on a bar starts the replay there. */
@@ -926,7 +1005,7 @@ export function ChartPanel({
     onDeleteAll: drawings.deleteAll,
   };
 
-  const paneLegends = usePaneLegends(chartApi, paneStateRef, paneLegendsRef, legendRowsRef, setSettingsId, [drawn, pineRuns, candles, replayCutoff]);
+  const paneLegends = usePaneLegends(chartApi, paneStateRef, paneLegendsRef, legendRowsRef, setSettingsId, [drawn, pineRuns, candles, replayCutoff, filled]);
   const paneLabels = new Map([...paneStateRef.current.panes].map(([id, p]) => [id, [p.name, ...p.params].join(' ')] as const));
   const pineIds = new Set(indicators.filter((i) => i.kind === 'pine').map((i) => i.id));
 

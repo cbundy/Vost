@@ -276,6 +276,61 @@ Two things still cost more than what is in view:
 
 Raw files: `raw/fix2-before{1,2,3,4}-heavy1x-timings.txt` and `-attribution.txt`, and `raw/fix2-after{1,2}-heavy1x-*`.
 
+## After fix 3
+
+Issue #572: a symbol or timeframe switch no longer holds the page for about a second.
+
+**Cause.** Every `setData` call in lightweight-charts (5.2.1) on a chart with more than one series with data rebuilds
+and sorts the whole list of time points (`_internal_setSeriesData`), then re-sets every series and recalculates every
+pane, even when the times did not change. A switch made about twenty such calls of 20000 points in one task. A
+timeframe switch also removed and re-added every indicator series, sub pane and Pine series, and each recalculation
+rebuilt the drawings' axis labels and copied whole series for the pane legends.
+
+**Fix.** A timeframe switch with the same indicators keeps its series and panes and only replaces data. The switch is
+split into one step per series, run over several tasks (`switchScheduler.ts`): old data is removed first, then the
+candles and the view are set, then the indicator and Pine data follow. A newer switch drops the steps still queued.
+The candles come after the removal, not before it, so that no old line is ever drawn over the new symbol. Each
+indicator is computed once, drawing labels are rebuilt only when an input changes, and legends read single values.
+
+**Measured** on 2026-12-28, base `722c450`, both on one machine (4 CPU quota, load average 3-6), five runs each:
+`CHART_PERF_ONLY=heavy:1:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d` ("filtered") and
+`CHART_PERF_ONLY=heavy:1` ("full", where the switches follow the drawing interactions).
+
+| Switch (heavy, 1x) | longest task ms, filtered | settle ms, filtered | longest task ms, full | settle ms, full |
+|---|---|---|---|---|
+| symbol-switch-away | 427 -> 141 | 456 -> 613 | 803 -> 117 | 638 -> 1055 |
+| symbol-switch-back | 595 -> 114 | 571 -> 522 | 821 -> 108 | 612 -> 1181 |
+| tf-1d-to-1h | 727 -> 193 | 1166 -> 532 | 1167 -> 106 | 1463 -> 609 |
+| tf-1h-to-1d | 887 -> 265 | 1265 -> 935 | 1069 -> 185 | 1325 -> 978 |
+
+**The targets (about 100 ms settle, no task over 50 ms) are not met; this is the floor of the library as used here.**
+Settle is wall-clock time until the chart is whole. Timeframe switches settle sooner. A symbol switch can settle later
+than before, because the browser now repaints between the pieces; the page answers input meanwhile (about four times
+as many frames are painted during a switch). The longest tasks are single calls that our code cannot split
+(`raw/fix3-step-timings.txt`, `raw/fix3-step-probe.md`):
+
+| One step on the heavy chart | Measured ms |
+|---|---|
+| empty one series (`setData([])`), with other series still filled | 10-100 |
+| set the 20000 candles and the view | 10-70 |
+| fill one indicator series | 10-80 |
+| compute one indicator over 20000 bars | up to 90 |
+| repaint of the chart after a step | 50-100 |
+
+Going lower needs fewer series, fewer bars, or a change in the library (a batched `setData`).
+
+Pan, zoom, crosshair, drawing and idle did not get worse (`raw/fix3-*-heavy-full-timings.txt`).
+
+**A bug this removes.** On `722c450` a timeframe switch on the heavy chart could open on the wrong dates (July instead
+of the latest bars on `1d`), because the view was set while other series still held the old timeframe's times. Later
+symbol switches carried that window along. Old data is now removed before the view is set. The same `1d` chart after `1d` to `1h` and back:
+[before](fix3-before-1d-after-switch.png), [after](fix3-after-1d-after-switch.png).
+
+Still open: the live tick recomputes every indicator over all bars (`ChartPanel.tsx`).
+
+Raw files: `raw/fix3-{before,after}-timings.txt` and `-attribution.txt` (filtered),
+`raw/fix3-{before,after}-heavy-full-timings.txt`.
+
 ## Raw files
 
 `raw/run{1,2,3}-timings.txt` and `raw/run{1,2,3}-attribution.txt` (the commit, machine, byte-identity check and top

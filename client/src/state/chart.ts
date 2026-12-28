@@ -62,6 +62,8 @@ export interface PineRunState {
   result?: PineResult;
   /** The candles `result` was computed on (its values align 1:1 with these). */
   candles?: Candle[];
+  /** The `dataKey` of the data set those candles belong to: after a switch the result is not of the chart's series. */
+  dataKey?: string;
   error?: PineError;
 }
 
@@ -557,7 +559,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
   const runPineIndicator = async (id: string): Promise<void> => {
     const spec = get().indicators.find((i) => i.id === id);
     if (!spec || spec.kind !== 'pine') return;
-    const { candles } = get();
+    const { candles, dataKey } = get();
     if (candles.length === 0) return;
     pineInflight.add(id);
     pineDirty.delete(id);
@@ -590,12 +592,12 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
         sameInputs({ ...now.calculation }, { ...calculation }) &&
         runIsPrefixOf(candles, get().candles)
       ) {
-        setPineRun(id, { running: true, result: outcome, candles });
+        setPineRun(id, { running: true, result: outcome, candles, dataKey });
       }
       void runPineIndicator(id);
       return;
     }
-    if (outcome.ok) setPineRun(id, { running: false, result: outcome, candles });
+    if (outcome.ok) setPineRun(id, { running: false, result: outcome, candles, dataKey });
     else setPineRun(id, { running: false, error: outcome.error });
   };
 
