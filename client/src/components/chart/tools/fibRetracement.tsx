@@ -3,6 +3,7 @@ import { DEFAULT_LEVELS, cssColor, type FibLevel } from '../../../lib/drawingSty
 import { fibLevelPrices } from '../../../lib/geometry/fib';
 import { theme } from '../../../lib/theme';
 import { Svg } from '../../DrawingIcons';
+import { EVERYWHERE, anchorSpan, openSides } from '../viewWindow';
 import { boolField, opacityField } from './fields';
 import { drawLevelLabel, enabledLevels, levelLabel } from './fibLevels';
 import type { DrawingTool, ToolView } from './types';
@@ -43,6 +44,11 @@ export const fibRetracement: DrawingTool = {
     </Svg>
   ),
   anchors: 2,
+  timeSpan(anchors, style) {
+    // The level labels are clamped into the pane, so a retracement that shows them paints wherever its anchors are.
+    if (style.showLevels === true || style.showPrices === true) return EVERYWHERE;
+    return openSides(anchorSpan(anchors), false, style.extendLines === true);
+  },
   settings: [
     { key: 'levels', label: 'Levels', kind: 'levels', tab: 'style', default: DEFAULT_LEVELS },
     boolField('showLevels', 'Show levels', true),

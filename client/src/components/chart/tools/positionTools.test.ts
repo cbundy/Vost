@@ -187,3 +187,15 @@ describe('the Inputs settings', () => {
     expect(validateValue(fieldOf('riskUnit'), 'lots')).toBeUndefined();
   });
 });
+
+describe('position time spans', () => {
+  const spanOf = (tool: DrawingTool, times: number[], style: Record<string, unknown> = {}, content = { text: '', width: 400 }) =>
+    tool.timeSpan!(times.map((time) => ({ time, price: 1 })), resolveStyle(tool.settings ?? [], style, undefined).values, content);
+
+  it('runs from the entry to the end, and is open while the stats always show', () => {
+    for (const tool of [longPosition, shortPosition]) {
+      expect(spanOf(tool, [10, 20, 20])).toEqual({ from: 10, to: 20 });
+      expect(spanOf(tool, [10, 20, 20], { alwaysStats: true })).toEqual({ from: -Infinity, to: Infinity });
+    }
+  });
+});

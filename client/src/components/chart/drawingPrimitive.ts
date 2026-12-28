@@ -19,6 +19,7 @@ import { drawingBox } from '../../lib/toolbarPlacement';
 import { fractionToPoint, pointToFraction } from './paneAnchor';
 import { getTool } from './tools';
 import type { DrawingTool, ToolView } from './tools/types';
+import { overlaps, viewWindow, type TimeSpan } from './viewWindow';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -271,6 +272,18 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
     };
   }
 
+  /** The visible time window, computed once per repaint or hover; null when nothing may be skipped. */
+  private window(): TimeSpan | null {
+    return this.chart ? viewWindow(this.chart.timeScale(), this.getTimes()) : null;
+  }
+
+  /** Whether the drawing may show in the window: it is selected, or its tool cannot tell, or its span reaches in. */
+  private inView(d: Drawing, window: TimeSpan | null, width: number): boolean {
+    if (!window || this.selected.has(d.id)) return true;
+    const timeSpan = getTool(d.tool)?.timeSpan;
+    return !timeSpan || overlaps(timeSpan(d.anchors, this.styleOf(d).values, { text: d.text ?? '', width }), window);
+  }
+
   /** What a press at p would grab: the selected drawing's handles first, then drawings from the top. */
   hit(p: Pt, opts: HitOpts = MOUSE_HIT): DrawingHit | null {
     // Handles are only for a single selection.
@@ -283,17 +296,19 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
         for (let i = 0; i < hs.length; i++) if (hitsHandle(p, hs[i], opts.handleRadius)) return { id: sel.id, handle: i };
       }
     }
+    const window = this.window();
+    const width = window ? this.chart!.paneSize(0).width : 0;
     // An open popup is painted over every drawing, so it is pressed first.
     for (let i = this.drawings.length - 1; i >= 0; i--) {
       const d = this.drawings[i];
-      if (d.id === this.skipId || !this.popupOpen(d) || !this.shown(d)) continue;
+      if (d.id === this.skipId || !this.popupOpen(d) || !this.shown(d) || !this.inView(d, window, width)) continue;
       const tool = getTool(d.tool);
       const pts = tool?.popupHit && this.points(d);
       if (tool?.popupHit && pts && tool.popupHit(pts, p, this.viewFor(d), opts.tolerance)) return { id: d.id, handle: null };
     }
     for (let i = this.drawings.length - 1; i >= 0; i--) {
       const d = this.drawings[i];
-      if (!this.shown(d)) continue;
+      if (!this.shown(d) || !this.inView(d, window, width)) continue;
       const tool = getTool(d.tool);
       const pts = tool && this.points(d);
       if (tool && pts && tool.hit(pts, p, this.viewFor(d), opts.tolerance)) return { id: d.id, handle: null };
@@ -309,8 +324,11 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   private paint(target: RenderTarget): void {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const all = [...this.drawings, ...(this.measure ? [this.measure] : []), ...(this.draft ? [this.draft] : [])];
+      const window = this.window();
       for (const d of all) {
         if (d.id === this.skipId || !this.shown(d)) continue;
+        // The draft and the measure follow the pointer and are always painted.
+        if (d !== this.draft && d !== this.measure && !this.inView(d, window, mediaSize.width)) continue;
         const tool = getTool(d.tool);
         const pts = tool && this.points(d);
         if (!tool || !pts) continue;
@@ -348,7 +366,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
       }
       // Popups last, so no drawing covers one.
       for (const d of this.drawings) {
-        if (d.id === this.skipId || !this.popupOpen(d) || !this.shown(d)) continue;
+        if (d.id === this.skipId || !this.popupOpen(d) || !this.shown(d) || !this.inView(d, window, mediaSize.width)) continue;
         const tool = getTool(d.tool);
         const pts = tool?.popup && this.points(d);
         if (!tool?.popup || !pts) continue;
@@ -381,9 +399,11 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
     }
     const price: ISeriesPrimitiveAxisView[] = [];
     const time: ISeriesPrimitiveAxisView[] = [];
+    const window = this.window();
+    const width = window ? chart.paneSize(0).width : 0;
     for (const d of this.drawings) {
       const tool = getTool(d.tool);
-      if (!tool?.axisLabels) continue;
+      if (!tool?.axisLabels || !this.inView(d, window, width)) continue;
       const { values } = this.styleOf(d);
       const labels = tool.axisLabels(d.anchors, values, this.selected.size === 1 && this.selected.has(d.id), this.getTimes(), this.getCandles());
       const back = () => cssColor(values.labelColor ?? theme.accent2);

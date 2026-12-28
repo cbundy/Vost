@@ -261,3 +261,20 @@ describe('shared level helpers', () => {
     expect(s.calls).toEqual([{ name: 'fillText', args: ['x', 5, 6] }]);
   });
 });
+
+describe('fib retracement time span', () => {
+  const spanOf = (tool: DrawingTool, times: number[], style: Record<string, unknown> = {}, content = { text: '', width: 400 }) =>
+    tool.timeSpan!(times.map((time) => ({ time, price: 1 })), resolveStyle(tool.settings ?? [], style, undefined).values, content);
+
+  const bare = { showLevels: false, showPrices: false };
+  it('runs from anchor to anchor, open on the right when the lines extend', () => {
+    expect(spanOf(fibRetracement, [20, 10], bare)).toEqual({ from: 10, to: 20 });
+    expect(spanOf(fibRetracement, [20, 10], { ...bare, extendLines: true })).toEqual({ from: 10, to: Infinity });
+  });
+  it('is open while level labels show, which stay on the pane when the lines do not', () => {
+    const everywhere = { from: -Infinity, to: Infinity };
+    expect(spanOf(fibRetracement, [10, 20])).toEqual(everywhere);
+    expect(spanOf(fibRetracement, [10, 20], { showLevels: false })).toEqual(everywhere);
+    expect(spanOf(fibRetracement, [10, 20], { showPrices: false })).toEqual(everywhere);
+  });
+});

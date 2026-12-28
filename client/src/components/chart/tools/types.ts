@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { OhlcBar, Pt } from '../../../lib/drawingGeometry';
 import type { SettingField } from '../../../lib/drawingStyle';
 import type { Anchor, AnchorSpec, Drawing } from '../../../lib/drawings';
+import type { TimeSpan } from '../viewWindow';
 
 export type ToolRenderOpts = { selected: boolean };
 
@@ -119,6 +120,14 @@ export interface DrawingTool {
    * loaded bars, for a tool whose labels are not at its anchors.
    */
   axisLabels?(anchors: readonly Anchor[], style: Readonly<Record<string, unknown>>, selected: boolean, times?: readonly number[], candles?: readonly OhlcBar[]): AxisLabels;
+  /**
+   * The times (unix seconds; an open side is -Infinity or Infinity) the drawing may paint or be hit at. A drawing
+   * whose span misses the visible window (see `viewWindow`) is skipped, so the span covers everything `draw` puts
+   * on the pane, including what it continues past its anchors or keeps on screen by clamping it into the pane.
+   * Pixel-sized content may reach up to one pane width (`width`) past the span; wider content needs an open span.
+   * Absent: always painted.
+   */
+  timeSpan?(anchors: readonly Anchor[], style: Readonly<Record<string, unknown>>, content: { text: string; width: number }): TimeSpan;
   /**
    * While a drawing with more than two anchors is placed, `pts` holds fewer points than `anchors` (the placed ones
    * and the moving one; a ranged tool holds anywhere from two up to its max): draw what can be drawn, never throw.

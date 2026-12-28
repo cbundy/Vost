@@ -2,14 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setTheme } from '../../lib/theme';
 import { DrawingPrimitive } from './drawingPrimitive';
 import { getTool } from './tools';
+import type { DrawingTool } from './tools/types';
 
 const TIMES = [100, 200, 300];
 const HEIGHT = 200;
 
 /** A chart whose price scale shows 0..100 over 0..200 pixels, newest-last times at 10 px per bar. */
-function attach(prim: DrawingPrimitive, timeFormatter?: (t: number) => string) {
+function attach(prim: DrawingPrimitive, timeFormatter?: (t: number) => string, range: { from: number; to: number } | null = null) {
   const chart = {
-    timeScale: () => ({ logicalToCoordinate: (l: number) => l * 10 }),
+    timeScale: () => ({ logicalToCoordinate: (l: number) => l * 10, getVisibleLogicalRange: () => range }),
     paneSize: () => ({ width: 400, height: HEIGHT }),
     options: () => ({ localization: { timeFormatter } }),
   };
@@ -241,5 +242,100 @@ describe('axis label colours follow the theme', () => {
     setTheme('openmarket');
     expect(label().textColor()).toBe('#121214');
     expect(label().backColor()).toBe('#f2f2f2');
+  });
+});
+
+describe('drawings outside the visible time window', () => {
+  /** Two bars in view, so the window (one view wider on each side) is the times -100 to 500. */
+  const inRange = (range: { from: number; to: number } | null = { from: 0, to: 2 }) => {
+    const prim = new DrawingPrimitive(() => TIMES);
+    attach(prim, (t) => `t${t}`, range);
+    return prim;
+  };
+  function paint(prim: DrawingPrimitive) {
+    const ctx = new Proxy({ measureText: (s: string) => ({ width: 6 * s.length }) } as Record<string, unknown>, {
+      get: (t, k: string) => (k in t ? t[k] : () => {}),
+      set: () => true,
+    });
+    const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 400, height: HEIGHT } }) };
+    (prim.paneViews()[0].renderer() as { draw(t: unknown): void }).draw(target);
+  }
+  const line = (from: number, to: number, style?: Record<string, unknown>, tool = 'trendLine') => ({
+    id: 'd',
+    tool,
+    anchors: [{ time: from, price: 20 }, { time: to, price: 80 }],
+    style,
+  });
+  /** How many times each paint of `drawings` draws with `tool`. */
+  function draws(prim: DrawingPrimitive, tool: string, drawings: Parameters<DrawingPrimitive['set']>[0], selected: string[] = []) {
+    const spy = vi.spyOn(getTool(tool)!, 'draw');
+    prim.set(drawings, selected, null);
+    paint(prim);
+    const n = spy.mock.calls.length;
+    spy.mockRestore();
+    return n;
+  }
+
+  it('paints a trend line that is in view or only touches the window, and skips one wholly outside it', () => {
+    expect(draws(inRange(), 'trendLine', [line(100, 200)])).toBe(1);
+    expect(draws(inRange(), 'trendLine', [line(500, 900)])).toBe(1);
+    expect(draws(inRange(), 'trendLine', [line(600, 900)])).toBe(0);
+    expect(draws(inRange(), 'trendLine', [line(-900, -200)])).toBe(0);
+  });
+  it('paints a line that is extended into the view from anchors left of it', () => {
+    expect(draws(inRange(), 'trendLine', [line(-900, -600, { extendRight: true })])).toBe(1);
+    expect(draws(inRange(), 'trendLine', [line(-900, -600, { extendLeft: true })])).toBe(0);
+    expect(draws(inRange(), 'trendLine', [line(900, 600, { extendRight: true })])).toBe(1);
+  });
+  it('paints a horizontal line far away in time, a vertical line in view and any tool without a span', () => {
+    expect(draws(inRange(), 'horizontalLine', [{ id: 'h', tool: 'horizontalLine', anchors: [{ time: 90000, price: 50 }] }])).toBe(1);
+    expect(draws(inRange(), 'verticalLine', [{ id: 'v', tool: 'verticalLine', anchors: [{ time: 200, price: 50 }] }])).toBe(1);
+    expect(draws(inRange(), 'circle', [line(90000, 90100, undefined, 'circle')])).toBe(1);
+  });
+  it('always paints a selected drawing, the draft and the measure', () => {
+    expect(draws(inRange(), 'trendLine', [line(600, 900)], ['d'])).toBe(1);
+    const prim = inRange();
+    const trend = vi.spyOn(getTool('trendLine')!, 'draw');
+    const measure = vi.spyOn(getTool('measure')!, 'draw');
+    prim.set([], [], line(600, 900), line(600, 900, undefined, 'measure'));
+    paint(prim);
+    expect([trend.mock.calls.length, measure.mock.calls.length]).toEqual([1, 1]);
+    vi.restoreAllMocks();
+  });
+  it('paints everything when there is no visible range', () => {
+    expect(draws(inRange(null), 'trendLine', [line(600, 900)])).toBe(1);
+  });
+  it('hits a drawing in view as before and skips one outside the window without asking its tool', () => {
+    const prim = inRange();
+    const spy = vi.spyOn(getTool('trendLine')!, 'hit');
+    prim.set([line(100, 300)], [], null);
+    expect(prim.hit({ x: 0, y: 160 })).toEqual({ id: 'd', handle: null });
+    spy.mockClear();
+    prim.set([line(600, 900)], [], null);
+    expect(prim.hit({ x: 50, y: 160 })).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+  it('grabs the handle of a selected drawing outside the window', () => {
+    const prim = inRange();
+    prim.set([line(600, 900)], ['d'], null);
+    expect(prim.hit({ x: 50, y: 160 })).toEqual({ id: 'd', handle: 0 });
+  });
+  it('builds no axis labels for a drawing outside the window, unless it is selected', () => {
+    const prim = inRange();
+    const spy = vi.spyOn(getTool('trendLine') as Required<DrawingTool>, 'axisLabels');
+    prim.set([line(600, 900)], [], null);
+    expect(spy).not.toHaveBeenCalled();
+    expect(prim.timeAxisViews()).toHaveLength(0);
+    prim.set([line(100, 200)], [], null);
+    expect(spy).toHaveBeenCalledTimes(1);
+    prim.set([line(600, 900)], ['d'], null);
+    expect(prim.timeAxisViews()).toHaveLength(2);
+    spy.mockRestore();
+  });
+  it('keeps the price label of a horizontal line wherever its time is', () => {
+    const prim = inRange();
+    prim.set([{ id: 'h', tool: 'horizontalLine', anchors: [{ time: 90000, price: 70 }] }], [], null);
+    expect(prim.priceAxisViews().map((v) => v.text())).toEqual(['$70']);
   });
 });

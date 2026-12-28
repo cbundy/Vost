@@ -2,6 +2,7 @@ import { HIT_TOLERANCE, pointInRect, rectCornerDrag, rectCorners, type Pt } from
 import { theme } from '../../../lib/theme';
 import { Svg } from '../../DrawingIcons';
 import { cssColor } from '../../../lib/drawingStyle';
+import { anchorSpan, openSides } from '../viewWindow';
 import { applyDash, boolField, colorField, lineStyleField, opacityField, strokeColor, strokeWidth, widthField } from './fields';
 import type { ToolView } from './types';
 import type { DrawingTool } from './types';
@@ -23,6 +24,7 @@ export const rectangle: DrawingTool = {
     </Svg>
   ),
   anchors: 2,
+  timeSpan: (anchors, style) => openSides(anchorSpan(anchors), style.extendLeft === true, style.extendRight === true),
   settings: [
     colorField('color', 'Border colour', 'accent'),
     widthField('width', 'Border width', 1.5),

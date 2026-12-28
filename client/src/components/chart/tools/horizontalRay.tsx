@@ -1,5 +1,6 @@
 import { HANDLE_RADIUS, HIT_TOLERANCE, distToSegment } from '../../../lib/drawingGeometry';
 import { Svg } from '../../DrawingIcons';
+import { anchorSpan, openSides } from '../viewWindow';
 import { applyDash, colorField, lineStyleField, opacityField, strokeColor, strokeWidth, widthField } from './fields';
 import type { DrawingTool } from './types';
 
@@ -17,6 +18,7 @@ export const horizontalRay: DrawingTool = {
     </Svg>
   ),
   anchors: 1,
+  timeSpan: (anchors) => openSides(anchorSpan(anchors), false, true),
   settings: [colorField('color', 'Colour', 'accent'), opacityField('opacity', 'Opacity', 1), widthField('width', 'Width', 1.5), lineStyleField('lineStyle', 'Line style')],
   axisLabels: (anchors, _style, selected) => (selected ? { price: [anchors[0].price], time: [anchors[0].time] } : {}),
   draw(ctx, [a], view, { selected }) {

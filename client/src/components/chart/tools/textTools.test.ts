@@ -68,3 +68,13 @@ describe('anchored text', () => {
     expect(text.paneAnchored).toBeUndefined();
   });
 });
+
+describe('text time span', () => {
+  const spanOf = (tool: DrawingTool, times: number[], style: Record<string, unknown> = {}, content = { text: '', width: 400 }) =>
+    tool.timeSpan!(times.map((time) => ({ time, price: 1 })), resolveStyle(tool.settings ?? [], style, undefined).values, content);
+
+  it('is the anchor time while the box is no wider than the pane, and open when it is wider', () => {
+    expect(spanOf(text, [10], {}, { text: 'note', width: 400 })).toEqual({ from: 10, to: 10 });
+    expect(spanOf(text, [10], { wrap: false }, { text: 'x'.repeat(200), width: 400 })).toEqual({ from: -Infinity, to: Infinity });
+  });
+});

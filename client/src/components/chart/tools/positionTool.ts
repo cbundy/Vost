@@ -3,6 +3,7 @@ import { HIT_TOLERANCE, pointInRect, timeToLogical, type Pt } from '../../../lib
 import { cssColor } from '../../../lib/drawingStyle';
 import { formatMoney, positionOutcome, positionStats, sidesValid, type PositionInputs, type PositionSide, type RiskUnit } from '../../../lib/geometry/position';
 import { theme } from '../../../lib/theme';
+import { EVERYWHERE, anchorSpan } from '../viewWindow';
 import { boolField, choiceField, colorField, numberField, opacityField, strokeColor } from './fields';
 import type { AxisLabels, DragMods, DrawingTool, ToolView } from './types';
 
@@ -116,6 +117,8 @@ export function positionTool(side: PositionSide, id: string, label: string, icon
     placed: 1,
     hoverPreview: true,
     settings: SETTINGS,
+    // The always-shown stats box is clamped into the pane.
+    timeSpan: (anchors, style) => (style.alwaysStats === true ? EVERYWHERE : anchorSpan(anchors)),
     axisLabels: (anchors, _style, selected): AxisLabels =>
       selected && anchors.length >= 3 ? { price: anchors.map((a) => a.price), time: [anchors[0].time, anchors[1].time] } : {},
     validate(d) {

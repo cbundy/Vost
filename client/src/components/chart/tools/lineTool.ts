@@ -2,6 +2,7 @@ import { HIT_TOLERANCE, distToSegment, extendSegment, measureSummary, type Pt } 
 import { cssColor, type SettingField } from '../../../lib/drawingStyle';
 import { lineDistance } from '../../../lib/geometry/lines';
 import { fmtDurationBarCount, fmtElapsed, fmtPct } from '../../../lib/format';
+import { EVERYWHERE, lineTimeSpan } from '../viewWindow';
 import { applyDash, boolField, colorField, lineStyleField, numberField, opacityField, strokeColor, strokeWidth, widthField } from './fields';
 import type { DrawingTool, ToolView } from './types';
 
@@ -92,6 +93,11 @@ export function lineTool(base: Pick<DrawingTool, 'id' | 'label' | 'group' | 'sec
     ...base,
     anchors: 2,
     settings: lineSettings(defaults, text),
+    timeSpan([a, b], style) {
+      // The stats box is clamped into the pane, so a line that shows one paints wherever its anchors are.
+      if (style.showPriceChange === true || style.showBars === true || style.showAngle === true || style.showDistance === true) return EVERYWHERE;
+      return lineTimeSpan(a.time, b.time, style.extendLeft === true, style.extendRight === true);
+    },
     axisLabels: (anchors, _style, selected) => (selected ? { price: anchors.map((a) => a.price), time: anchors.map((a) => a.time) } : {}),
     draw(ctx, pts, view, { selected }) {
       const [a, b] = pts;

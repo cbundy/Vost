@@ -25,6 +25,8 @@ const line = lineTool(
 /** A trend line with an arc and its angle in degrees at the first anchor and a dotted horizontal from it. */
 export const trendAngle: DrawingTool = {
   ...line,
+  // The angle's label is clamped into the pane, so it paints wherever the anchors are.
+  timeSpan: undefined,
   settings: lineSettings({}, true).filter((f) => f.key !== 'showAngle'),
   draw(ctx, pts, view, opts) {
     line.draw(ctx, pts, view, opts);

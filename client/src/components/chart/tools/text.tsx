@@ -1,5 +1,6 @@
 import { Svg } from '../../DrawingIcons';
-import { NOTE_SIZE, textBoxTool, textSettings } from './textBox';
+import { EVERYWHERE, anchorSpan } from '../viewWindow';
+import { NOTE_SIZE, layoutOf, textBoxTool, textSettings } from './textBox';
 import type { DrawingTool } from './types';
 
 /** Text keeps its original look (12 px, wrapped at 240 px) so notes saved before the Text tab hold still look the same. */
@@ -15,6 +16,8 @@ export const text: DrawingTool = {
   ),
   anchors: 1,
   text: true,
+  // The box runs right from its anchor; with wrapping off or a wide wrap it can be wider than the pane.
+  timeSpan: (anchors, style, { text: content, width }) => (layoutOf(content, style).width > width ? EVERYWHERE : anchorSpan(anchors)),
   settings: textSettings(NOTE_SIZE, true),
   ...textBoxTool(false),
 };

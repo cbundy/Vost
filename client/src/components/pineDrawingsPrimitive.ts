@@ -10,13 +10,14 @@ import type {
   SeriesType,
   Time,
 } from 'lightweight-charts';
-import { timeToLogical, type Pt } from '../lib/drawingGeometry';
+import { logicalToTime, timeToLogical, type Pt } from '../lib/drawingGeometry';
 import { drawingPriceRange } from '../lib/pine/drawingObjects';
 import { lineDash } from '../lib/drawingStyle';
 import { boxRect, boxTextLines, linefillPolygon, lineSpan, polylinePoints, type PxRect } from '../lib/pine/drawingGeometry';
 import { labelHit } from '../lib/pine/labelGeometry';
-import type { PineBox, PineDrawings, PineLine, PinePolyline } from '../lib/pine/types';
+import type { PineBox, PineDrawings, PineLabel, PineLine, PinePolyline } from '../lib/pine/types';
 import { arrowHead } from './chart/tools/lineTool';
+import { EVERYWHERE, anchorSpan, lineTimeSpan, openSides, overlaps, viewWindow, type TimeSpan } from './chart/viewWindow';
 import { paintLabel } from './pineLabelPaint';
 import { paintTable } from './pineTablePaint';
 
@@ -132,14 +133,22 @@ export class PineDrawingsPrimitive implements ISeriesPrimitive<Time> {
       return a && b ? lineSpan(a, b, l.extend, width, height) : null;
     };
 
+    // Only what reaches into the view is converted and painted.
+    const window = viewWindow(scale, times);
+    const inView = (s: TimeSpan) => overlaps(s, window);
+
     for (const f of data.linefills) {
+      // The fill also covers what lies between its two lines.
+      const [t1, t2] = [lineTimes(f.line1), lineTimes(f.line2)];
+      if (!inView({ from: Math.min(t1.from, t2.from), to: Math.max(t1.to, t2.to) })) continue;
       const s1 = span(f.line1);
       const s2 = span(f.line2);
       if (f.color && s1 && s2) fillPoly(ctx, linefillPolygon(s1, s2), f.color);
     }
-    for (const p of data.polylines) paintPolyline(ctx, p, pt);
-    for (const b of data.boxes) paintBox(ctx, b, pt, width);
+    for (const p of data.polylines) if (inView(polylineTimes(p, times))) paintPolyline(ctx, p, pt);
+    for (const b of data.boxes) if (inView(boxTimes(b))) paintBox(ctx, b, pt, width);
     for (const l of data.lines) {
+      if (!inView(lineTimes(l))) continue;
       const a = pt(l.time1, l.price1);
       const b = pt(l.time2, l.price2);
       const s = span(l);
@@ -147,6 +156,7 @@ export class PineDrawingsPrimitive implements ISeriesPrimitive<Time> {
     }
     const tips: { rect: PxRect; text: string }[] = [];
     for (const l of data.labels) {
+      if (!inView(labelTimes(l, width))) continue;
       const at = pt(l.time, l.price);
       if (!at) continue;
       const layout = paintLabel(ctx, l, at);
@@ -165,6 +175,30 @@ export class PineDrawingsPrimitive implements ISeriesPrimitive<Time> {
     this.tips = tips;
     if (this.hover) paintTooltip(ctx, this.hover.point, this.hover.text, width, height);
   }
+}
+
+function lineTimes(l: PineLine): TimeSpan {
+  return lineTimeSpan(l.time1, l.time2, l.extend === 'l' || l.extend === 'b', l.extend === 'r' || l.extend === 'b');
+}
+
+function boxTimes(b: PineBox): TimeSpan {
+  return openSides(anchorSpan([{ time: b.time1 }, { time: b.time2 }]), b.extend === 'l' || b.extend === 'b', b.extend === 'r' || b.extend === 'b');
+}
+
+function polylineTimes(p: PinePolyline, times: readonly number[]): TimeSpan {
+  const span = anchorSpan(p.points);
+  if (!p.curved || p.points.length < 3 || times.length === 0) return span;
+  // The spline can swing past its outermost points, by at most a sixth of their extent in bars.
+  const from = timeToLogical(times, span.from);
+  const to = timeToLogical(times, span.to);
+  const swing = (to - from) / 6;
+  return { from: logicalToTime(times, from - swing), to: logicalToTime(times, to + swing) };
+}
+
+/** A label is sized by its text, so one that may be wider than the pane is never skipped. */
+function labelTimes(l: PineLabel, width: number): TimeSpan {
+  const longest = Math.max(...l.text.split('\n').map((s) => s.length));
+  return longest * l.textSize > width ? EVERYWHERE : { from: l.time, to: l.time };
 }
 
 function paintTooltip(ctx: Ctx, at: Pt, text: string, width: number, height: number): void {

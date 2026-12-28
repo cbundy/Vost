@@ -9,6 +9,9 @@ import { extendedLine } from './extendedLine';
 import { trendAngle } from './trendAngle';
 import type { DrawingTool, ToolView } from './types';
 import { verticalLine } from './verticalLine';
+import { arrow } from './arrow';
+import { ray } from './ray';
+import { trendLine } from './trendLine';
 
 const W = 400;
 const H = 300;
@@ -126,5 +129,36 @@ describe('axis labels', () => {
     expect(horizontalLine.axisLabels?.([A], style, false)).toEqual({ price: [10] });
     expect(horizontalLine.axisLabels?.([A], style, true)).toEqual({ price: [10] });
     expect(horizontalLine.axisLabels?.([A], { showLabel: false }, true)).toEqual({});
+  });
+});
+
+describe('line tool time spans', () => {
+  const spanOf = (tool: DrawingTool, times: number[], style: Record<string, unknown> = {}, content = { text: '', width: 400 }) =>
+    tool.timeSpan!(times.map((time) => ({ time, price: 1 })), resolveStyle(tool.settings ?? [], style, undefined).values, content);
+
+  it('runs from anchor to anchor, open on the side an extension runs to', () => {
+    for (const tool of [trendLine, arrow]) {
+      expect(spanOf(tool, [10, 20])).toEqual({ from: 10, to: 20 });
+      expect(spanOf(tool, [10, 20], { extendRight: true })).toEqual({ from: 10, to: Infinity });
+      expect(spanOf(tool, [10, 20], { extendLeft: true })).toEqual({ from: -Infinity, to: 20 });
+      expect(spanOf(tool, [20, 10], { extendRight: true })).toEqual({ from: -Infinity, to: 20 });
+    }
+    expect(spanOf(ray, [10, 20])).toEqual({ from: 10, to: Infinity });
+    expect(spanOf(ray, [20, 10])).toEqual({ from: -Infinity, to: 20 });
+    expect(spanOf(extendedLine, [10, 20])).toEqual({ from: -Infinity, to: Infinity });
+    expect(spanOf(extendedLine, [10, 20], { showPriceChange: false, extendLeft: false, extendRight: false })).toEqual({ from: 10, to: 20 });
+  });
+  it('is open while a stats box shows, which stays on the pane when the line does not', () => {
+    const everywhere = { from: -Infinity, to: Infinity };
+    for (const key of ['showPriceChange', 'showBars', 'showAngle', 'showDistance']) expect(spanOf(trendLine, [10, 20], { [key]: true })).toEqual(everywhere);
+    expect(spanOf(infoLine, [10, 20])).toEqual(everywhere);
+  });
+  it('runs right from a horizontal ray', () => {
+    expect(spanOf(horizontalRay, [10])).toEqual({ from: 10, to: Infinity });
+  });
+  it('is declared by these tools alone, every other one is always painted', () => {
+    expect(TOOLS.filter((t) => t.timeSpan).map((t) => t.id).sort()).toEqual(
+      ['arrow', 'extendedLine', 'fibRetracement', 'horizontalRay', 'infoLine', 'longPosition', 'ray', 'rectangle', 'shortPosition', 'text', 'trendLine'],
+    );
   });
 });
