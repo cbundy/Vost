@@ -8,9 +8,9 @@ A candlestick chart with a volume pane, drawn with TradingView's open-source lig
 
 ## In the OpenMarket theme
 
-With the OpenMarket theme picked in [Settings](getting-started.md#the-settings-popup) the chart wears the theme's own look: a slightly lighter ground than the page, faint grid and pane edges, a grey crosshair with dark labels, the High and Low labels in the same dark grey, and a legend set in Barlow Semi Condensed (smaller on a phone). Switching theme repaints all of it at once, drawings included, and Classic looks exactly as before.
+The chart takes the colours of the **Mode** picked in [Settings](getting-started.md#the-settings-popup) (Dark, Gray, Light or Cream): its ground, grid, scales, crosshair, candles, High and Low labels and drawing labels. A change repaints it at once, drawings included. The legend is set in Barlow Semi Condensed (smaller on a phone).
 
-![The chart, an indicator legend and a trend line in the OpenMarket theme](../evidence/theme/theme-openmarket-chart-detail-desktop.png)
+![The chart, an indicator legend and a trend line in Dark](../evidence/theme/theme-openmarket-chart-detail-desktop.png)
 
 ## Legend
 
@@ -75,7 +75,7 @@ The gear opens a dialog titled with the indicator's short name (for example **EM
 
 The bar under the chart has quick ranges **1D, 5D, 1M, 3M, 6M, YTD, 1Y, 5Y** and **All**. A button is disabled when the loaded bars do not reach that far back and the provider has no older bars to page in; while older bars can still load, a range that reaches before the first loaded bar is enabled, and clicking it loads older pages until the range is covered (or the provider's history starts), then zooms. **All** shows the bars loaded so far and does not page. See [how history loads](data.md#how-history-loads).
 
-The **Range** control opens a From and To picker that crops the chart to a window. If the window lies outside the loaded bars, Vost fetches that span from the provider (Demo generates it). On a live chart the range pauses **Live** (with a note) and clearing it returns to the latest bars and Live.
+The **Range** control in [the footer](getting-started.md#the-footer-in-openmarket) opens a From and To picker that crops the chart to a window. If the window lies outside the loaded bars, Vost fetches that span from the provider (Demo generates it). On a live chart the range pauses **Live** (with a note) and clearing it returns to the latest bars and Live.
 
 ![Quick ranges under the chart](../evidence/chart-range/chart-range-quick-desktop.png)
 
@@ -115,7 +115,7 @@ Switching to another symbol on the same timeframe keeps the dates and zoom you w
 
 ## Live candles
 
-Charts open live on their own for providers that support it: the **Live** dot in the top bar streams new candles (green when live, amber while connecting, red on an error, grey when off; hover it for the state in words). Turning Live off sticks for that chart through symbol, timeframe and provider changes until you turn it back on, and picking a chart range pauses it until you clear the range. The server keeps one exchange connection per feed and shares it between tabs, reconnects by itself and backfills the bars a drop missed. Live works on built timeframes too ([Timeframes](timeframes.md)). When live fails, the error goes to the inbox. See [how often data updates](data.md#how-often-data-updates).
+Charts open live on their own for providers that support it: the **Live** dot in the chart toolbar streams new candles (green when live, amber while connecting, red on an error, grey when off; hover it for the state in words). Turning Live off sticks for that chart through symbol, timeframe and provider changes until you turn it back on, and picking a chart range pauses it until you clear the range. The server keeps one exchange connection per feed and shares it between tabs, reconnects by itself and backfills the bars a drop missed. Live works on built timeframes too ([Timeframes](timeframes.md)). When live fails, the error goes to the inbox. See [how often data updates](data.md#how-often-data-updates).
 
 ## Countdown to bar close
 
@@ -131,6 +131,6 @@ Two labels on the price scale, **High** and **Low**, show the highest and lowest
 
 ## Connection light
 
-The dot in the top bar shows whether each exchange's price history, symbol lookup and live stream work right now. Click it for latency, the last good time, the error text and a **Test now** button. The server checks about once a minute (`VOST_STATUS_INTERVAL=0` turns that off).
+The dot in [the footer](getting-started.md#the-footer-in-openmarket) shows whether each exchange's price history, symbol lookup and live stream work right now. Click it for latency, the last good time, the error text and a **Test now** button. The server checks about once a minute (`VOST_STATUS_INTERVAL=0` turns that off).
 
 ![The connection status popover](../evidence/conn-status/conn-status-open-desktop.png)

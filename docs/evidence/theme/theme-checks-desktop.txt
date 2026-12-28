@@ -1,10 +1,14 @@
-default: {"id":"classic","bg":"#09090b","accent":"#3b82f6","onAccent":"#fff","mono":"ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace","body":"Inter, \"Segoe UI\", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif","bodyBg":"rgb(9, 9, 11)","interLoaded":false,"monoLoaded":false}
-openmarket: {"id":"openmarket","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
+default: {"id":"openmarket","mode":"dark","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
+light: {"id":"openmarket","mode":"light","bg":"#ffffff","accent":"#17181c","onAccent":"#ffffff","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(255, 255, 255)","interLoaded":true,"monoLoaded":true}
+light chart ground #ffffff
 openmarket chart ground #121214; legend {"title":"rgb(154, 154, 154)","value":"rgb(219, 219, 219)","family":"\"Vost Barlow Semi Condensed\", \"Barlow Semi Condensed\", sans-serif","loaded":true}
 pine editor font: "Vost Roboto Mono", "Roboto Mono", ui-monospace, monospace
 indicator legend value colour: rgb(219, 219, 219)
-prefs.v1 theme: openmarket
-after reload: {"id":"openmarket","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
+cream pine editor background: rgb(243, 238, 221)
+prefs.v1 mode: cream
+after reload: {"id":"openmarket","mode":"cream","bg":"#fdf6e3","accent":"#073642","onAccent":"#fdf6e3","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(253, 246, 227)","interLoaded":true,"monoLoaded":true}
+cream chart ground #fdf6e3
+back to dark: {"id":"openmarket","mode":"dark","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
 dialog background: rgb(31, 31, 31)
 dialog border: rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)
 dialog radius: 12px
@@ -45,10 +49,10 @@ Live: the demo provider has no live feed, not measured
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol and press Enter to load > Provider > Timeframe > Select layout > Indicators > Layers: Object tree > Chart data > Watchlist > Replay > Pine Editor > Alerts > Panels
+visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol, a name or a prefixed symb > Provider > Timeframe > Select layout > Indicators > Layers: Object tree > Chart data > Watchlist > Replay > Pine Editor > Alerts > Panels
 page width: scrollWidth 1440, body 1440, innerWidth 1440
 profile menu holds: Settings, Import CSV
-layout picker menu: top 82, left 462, 372x720 (picker button bottom 76)
+layout picker menu: top 82, left 485, 372x720 (picker button bottom 76)
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
@@ -110,7 +114,7 @@ Watchlist button radius: 8px
 Layers padding: 0px 10px 0px 10px
 Layers gap: 6px
 Layers font: 11px / 600
-Panels menu rows: Watchlist, Data and library, Indicators, Object tree
+Panels menu rows: Watchlist, Data and library, Indicators, Object tree, Assistant
 Panels menu width (capped to the viewport less 16px) (508px, tokens.md 508px): true
 Panels row height (32px, tokens.md 32px): true
 Panels row padding: 0px 6px 0px 6px
@@ -238,7 +242,7 @@ dock at its largest: no horizontal scroll (scrollWidth 1440 <= 1440): true
 dock open: footer starts where the dock ends (864px, tokens.md 864px): true
 dock open: footer bottom (900px, tokens.md 900px): true
 dock open: no horizontal scroll (scrollWidth 1440 <= 1440): true
-connection pop-up: x 1016..1396, y 9..860 (footer top 864, viewport 1440x900)
+connection pop-up: x 1016..1396, y 8..860 (footer top 864, viewport 1440x900)
 connection pop-up is inside the viewport: true
 connection pop-up is above the footer: true
 connection pop-up sits above its button: true
@@ -254,6 +258,4 @@ toast border (top): rgb(51, 51, 51)
 toast radius: 8px
 toast shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
 metric tooltip: not reachable from the same page without a dedicated fixture, checked by the unit tests on the tokens
-back to classic: {"id":"classic","bg":"#09090b","accent":"#3b82f6","onAccent":"#fff","mono":"ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace","body":"Inter, \"Segoe UI\", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif","bodyBg":"rgb(9, 9, 11)","interLoaded":true,"monoLoaded":true}
-classic chart ground #09090b
 requests outside the Vost server: 0

@@ -1,10 +1,14 @@
-default: {"id":"classic","bg":"#09090b","accent":"#3b82f6","onAccent":"#fff","mono":"ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace","body":"Inter, \"Segoe UI\", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif","bodyBg":"rgb(9, 9, 11)","interLoaded":false,"monoLoaded":false}
-openmarket: {"id":"openmarket","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
+default: {"id":"openmarket","mode":"dark","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
+light: {"id":"openmarket","mode":"light","bg":"#ffffff","accent":"#17181c","onAccent":"#ffffff","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(255, 255, 255)","interLoaded":true,"monoLoaded":true}
+light chart ground #ffffff
 openmarket chart ground #121214; legend {"title":"rgb(154, 154, 154)","value":"rgb(219, 219, 219)","family":"\"Vost Barlow Semi Condensed\", \"Barlow Semi Condensed\", sans-serif","loaded":true}
 pine editor font: "Vost Roboto Mono", "Roboto Mono", ui-monospace, monospace
 indicator legend value colour: rgb(219, 219, 219)
-prefs.v1 theme: openmarket
-after reload: {"id":"openmarket","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
+cream pine editor background: rgb(243, 238, 221)
+prefs.v1 mode: cream
+after reload: {"id":"openmarket","mode":"cream","bg":"#fdf6e3","accent":"#073642","onAccent":"#fdf6e3","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(253, 246, 227)","interLoaded":true,"monoLoaded":true}
+cream chart ground #fdf6e3
+back to dark: {"id":"openmarket","mode":"dark","bg":"#0f0f0f","accent":"#e0e0e0","onAccent":"#0f0f0f","mono":"\"Vost Roboto Mono\", \"Roboto Mono\", ui-monospace, monospace","body":"\"Vost Inter\", Inter, sans-serif","bodyBg":"rgb(15, 15, 15)","interLoaded":true,"monoLoaded":true}
 dialog background: rgb(31, 31, 31)
 dialog border: rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)|rgb(51, 51, 51)
 dialog radius: 12px
@@ -41,10 +45,10 @@ Chart data radius: 8px (tokens.md 8px)
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol and press Enter to load > Chart data > Watchlist > Pine Editor > Alerts > Panels > More
+visual and tab order: Layout: Unnamed > Inbox > Menu > Type a symbol, a name or a prefixed symb > Chart data > Watchlist > Pine Editor > Alerts > Panels > More
 page width: scrollWidth 390, body 390, innerWidth 390
 profile menu holds: Settings, Import CSV
-More rows: Vost v0.24.0 | PROVIDER Binance Coinbase Kraken Bybit OKX Hyperliquid Perps Hyperliquid Spot Yahoo Finance Demo (offline) | REPLAY Replay
+More rows: Vost v0.27.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | REPLAY Replay
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
@@ -83,7 +87,7 @@ Layers button width (compact) (32px, tokens.md 32px): true
 Watchlist button height (32px, tokens.md 32px): true
 Watchlist button radius: 8px
 Watchlist button width (compact) (32px, tokens.md 32px): true
-Panels menu rows: Watchlist, Data and library, Indicators, Object tree
+Panels menu rows: Watchlist, Data and library, Indicators, Object tree, Assistant
 Panels menu width (capped to the viewport less 16px) (374px, tokens.md 374px): true
 Panels row height (32px, tokens.md 32px): true
 Panels row padding: 0px 6px 0px 6px
@@ -169,7 +173,7 @@ no Help in the top area: 0
 no GitHub or connection light in the top area: 0
 no Range button under the chart: 0
 one Range button on the page: 1
-More rows hold no Range, Undo, GitHub or Help (Vost v0.24.0 | PROVIDER Binance Coinbase Kraken Bybit OKX Hyperliquid Perps Hyperliquid Spot Yahoo Finance Demo (offline) | REPLAY Replay): false
+More rows hold no Range, Undo, GitHub or Help (Vost v0.27.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | REPLAY Replay): false
 drawings saved after drawing a line: 1
 footer Undo takes the line away: 0
 footer Redo brings it back: 1
@@ -214,6 +218,4 @@ toast border (top): rgb(51, 51, 51)
 toast radius: 8px
 toast shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
 metric tooltip: not reachable from the same page without a dedicated fixture, checked by the unit tests on the tokens
-back to classic: {"id":"classic","bg":"#09090b","accent":"#3b82f6","onAccent":"#fff","mono":"ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace","body":"Inter, \"Segoe UI\", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif","bodyBg":"rgb(9, 9, 11)","interLoaded":true,"monoLoaded":true}
-classic chart ground #09090b
 requests outside the Vost server: 0

@@ -6,13 +6,13 @@ Vost can show 1 to 16 charts at once in 55 arrangements.
 
 ## Arrangements
 
-The **Select layout** button at the left of the top bar opens the arrangements, grouped by chart count. Going to more charts copies the active chart's market, timeframe and bars into the new ones; going to fewer keeps the first ones and stops the rest.
+The **Select layout** button in the chart toolbar opens the arrangements, grouped by chart count. Going to more charts copies the active chart's market, timeframe and bars into the new ones; going to fewer keeps the first ones and stops the rest.
 
 ![The layout picker](../evidence/layouts/layouts-picker-desktop.png)
 
 ## Active chart
 
-Click a chart to make it active: it gets an accent outline. The top bar, the dock, the Pine pane and the watchlist act on the active chart. The top bar's Undo and Redo buttons and the drawing shortcuts (Escape, undo, redo, Delete) also act only on the active chart ([Drawings](drawings.md)).
+Click a chart to make it active: it gets an accent outline. The top bar, the dock, the Pine pane and the watchlist act on the active chart. The footer's Undo and Redo buttons and the drawing shortcuts (Escape, undo, redo, Delete) also act only on the active chart ([Drawings](drawings.md)).
 
 ## Dividers
 
@@ -34,7 +34,7 @@ Five switches at the bottom of the layout picker: **Symbol**, **Interval**, **Cr
 
 ## Named layouts
 
-The layout's name sits in the top bar (in the **More** menu on narrow screens) and opens a menu:
+The layout's name sits in the top row, beside the logo, and opens a menu:
 
 - **Save layout**: Ctrl+S, or Cmd+S on a Mac (the browser's save dialog does not open).
 - **Autosave**: on by default. With it off, a dot after the name marks unsaved changes, and switching layouts asks **Save**, **Don't save** or **Cancel**.
