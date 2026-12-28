@@ -3,7 +3,9 @@ import type { Alert } from '../../../shared/alerts.ts';
 import { RETRY_MAX_MS, RETRY_MIN_MS, useAlerts, type SourceLike } from './alerts';
 
 const alert = (over: Partial<Alert> = {}): Alert => ({
-  id: 'a1', provider: 'binance', symbol: 'BTCUSDT', condition: 'crossing-up', level: 65000, note: '', createdAt: 1,
+  id: 'a1', provider: 'binance', symbol: 'BTCUSDT', conditions: [{ kind: 'crosses-above', level: 65000 }], note: '', createdAt: 1,
+  interval: '1m', check: 'instant', trigger: 'once', expiresAt: null, notify: { toast: true, email: false, webhook: null, sound: 'default' },
+  fireCount: 1, lastFiredAt: 1000, lastBarTime: 0, lastFiredBar: 0, held: true,
   status: 'triggered', lastPrice: null, triggeredAt: 1000, triggerPrice: 65012, telegram: 'sent', ...over,
 });
 
@@ -58,7 +60,7 @@ function harness(opts: { chimeResult?: boolean; seen?: string[] } = {}) {
     loadSeen: () => stored,
     saveSeen: (k: string[]) => void (stored = k),
     pushMessage: (s: string, sev: string, t: string) => void messages.push([s, sev, t]),
-    fetchList: async () => ({ alerts: [], telegram: { configured: true } }),
+    fetchList: async () => ({ alerts: [], telegram: { configured: true }, email: { configured: false }, webhook: { available: true } }),
   };
   return { deps, sources, timers, messages, chimes: () => chimes, seen: () => stored };
 }

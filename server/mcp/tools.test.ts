@@ -118,7 +118,7 @@ describe('market data', () => {
 
 describe('what Vost keeps', () => {
   it('list_alerts returns the stored alerts', async () => {
-    world.world.alerts = [{ id: 'a', provider: 'binance', symbol: 'BTCUSDT', level: 1 } as Alert];
+    world.world.alerts = [{ id: 'a', provider: 'binance', symbol: 'BTCUSDT', level: 1 } as unknown as Alert];
     expect((await run('list_alerts')).data).toEqual({ alerts: world.world.alerts });
   });
 
@@ -297,8 +297,8 @@ describe('alert actions', () => {
 
   it('creates, edits and deletes an alert, logging one line each without the note', async () => {
     const { alert } = (await run('create_alert', NEW)).data;
-    expect(alert).toMatchObject({ symbol: 'BTCUSDT', level: 100, note: 'private words', status: 'active' });
-    expect((await run('edit_alert', { id: alert.id, level: '120', note: 'other words' })).data.alert).toMatchObject({ condition: 'crossing-up', level: 120, note: 'other words' });
+    expect(alert).toMatchObject({ symbol: 'BTCUSDT', conditions: [{ kind: 'crosses-above', level: 100 }], note: 'private words', status: 'active' });
+    expect((await run('edit_alert', { id: alert.id, level: '120', note: 'other words' })).data.alert).toMatchObject({ conditions: [{ kind: 'crosses-above', level: 120 }], note: 'other words' });
     expect(world.world.alerts).toHaveLength(1);
     expect((await run('delete_alert', { id: alert.id })).data).toEqual({ deleted: alert.id });
     expect(world.world.alerts).toEqual([]);
@@ -307,6 +307,18 @@ describe('alert actions', () => {
       `[mcp] edit_alert ok (id=${alert.id})`,
       `[mcp] delete_alert ok (id=${alert.id})`,
     ]);
+  });
+
+  it('takes the new fields, and pauses', async () => {
+    const fields = { conditions: [{ kind: 'inside-channel', lower: 1, upper: 2 }], interval: '1h', check: 'close', trigger: 'once-per-bar', expiresAt: '5000', notify: { email: true } };
+    const { alert } = (await run('create_alert', { provider: 'binance', symbol: 'BTCUSDT', ...fields })).data;
+    expect(alert).toMatchObject({ ...fields, expiresAt: 5000, notify: { toast: true, email: true } });
+    expect((await run('edit_alert', { id: alert.id, status: 'paused' })).data.alert).toMatchObject({ status: 'paused' });
+    expect((await run('edit_alert', { id: alert.id, trigger: 'every-time', expiresAt: null })).data.alert).toMatchObject({ status: 'active', trigger: 'every-time', expiresAt: null });
+  });
+
+  it('refuses both forms together', async () => {
+    expect(await run('create_alert', { ...NEW, conditions: [{ kind: 'less-than', level: 1 }] })).toMatchObject({ isError: true, text: expect.stringContaining('not both') });
   });
 
   it('gives the validation message of the service', async () => {

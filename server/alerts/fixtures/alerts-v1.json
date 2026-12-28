@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "alerts": [
+    {
+      "id": "up",
+      "provider": "binance",
+      "symbol": "BTCUSDT",
+      "condition": "crossing-up",
+      "level": 65000,
+      "note": "take profit",
+      "createdAt": 1700000000000,
+      "status": "active",
+      "lastPrice": 64000,
+      "triggeredAt": null,
+      "triggerPrice": null
+    },
+    {
+      "id": "down",
+      "provider": "yahoo",
+      "symbol": "AAPL",
+      "condition": "crossing-down",
+      "level": 150.5,
+      "note": "",
+      "createdAt": 1700000001000,
+      "status": "triggered",
+      "lastPrice": 150,
+      "triggeredAt": 1700000002000,
+      "triggerPrice": 150,
+      "telegram": "failed",
+      "telegramError": "chat not found"
+    },
+    {
+      "id": "gone",
+      "provider": "stooq",
+      "symbol": "AAPL.US",
+      "condition": "crossing",
+      "level": 10,
+      "note": "",
+      "createdAt": 1700000003000,
+      "status": "active",
+      "lastPrice": null,
+      "triggeredAt": null,
+      "triggerPrice": null
+    },
+    {
+      "id": "broken",
+      "provider": "binance",
+      "symbol": "ETHUSDT",
+      "condition": "sideways",
+      "level": 1,
+      "note": "",
+      "createdAt": 1700000004000,
+      "status": "active",
+      "lastPrice": null,
+      "triggeredAt": null,
+      "triggerPrice": null
+    }
+  ]
+}

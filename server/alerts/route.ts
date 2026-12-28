@@ -101,7 +101,14 @@ export async function handleAlerts(req: IncomingMessage, res: ServerResponse, ur
     res.setHeader('allow', allowed.join(', '));
     return refuse(405, `Use ${allowed.join(' or ')}`);
   }
-  if (method === 'GET') return reply(res, 200, { alerts: alerts.list(), telegram: { configured: alerts.telegram.configured } } satisfies AlertList);
+  if (method === 'GET') {
+    return reply(res, 200, {
+      alerts: alerts.list(),
+      telegram: { configured: alerts.telegram.configured },
+      email: { configured: false },
+      webhook: { available: true },
+    } satisfies AlertList);
+  }
 
   // Writes.
   const reason = crossSiteReason(req);

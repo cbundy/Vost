@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Alert } from '../../../shared/alerts.ts';
 import { seedStorageForTest } from './storage';
 import { seedRaw } from '../state/stateTestKit';
-import { NETWORK_ERROR, SEEN_CAP, addSeen, announcementText, conditionLabel, createAlert, loadSeen, pruneSeen, seenKey, unseenTriggers } from './alerts';
+import { NETWORK_ERROR, SEEN_CAP, addSeen, announcementText, conditionLabel, conditionSummary, createAlert, legacyConditionOf, loadSeen, pruneSeen, seenKey, unseenTriggers } from './alerts';
 
 const alert = (over: Partial<Alert> = {}): Alert => ({
-  id: 'a1', provider: 'binance', symbol: 'BTCUSDT', condition: 'crossing-up', level: 65000, note: '', createdAt: 1,
+  id: 'a1', provider: 'binance', symbol: 'BTCUSDT', conditions: [{ kind: 'crosses-above', level: 65000 }], note: '', createdAt: 1,
+  interval: '1m', check: 'instant', trigger: 'once', expiresAt: null, notify: { toast: true, email: false, webhook: null, sound: 'default' },
+  fireCount: 0, lastFiredAt: null, lastBarTime: null, lastFiredBar: null, held: false,
   status: 'active', lastPrice: null, triggeredAt: null, triggerPrice: null, ...over,
 });
 const fired = (over: Partial<Alert> = {}): Alert => alert({ status: 'triggered', triggeredAt: 1000, triggerPrice: 65012, telegram: 'sent', ...over });
@@ -59,13 +61,24 @@ describe('seen record', () => {
 
 describe('labels', () => {
   it('names the conditions', () => {
-    expect(conditionLabel('crossing-up')).toBe('Crossing up');
-    expect(conditionLabel('crossing-down')).toBe('Crossing down');
+    expect(conditionLabel('crosses-above')).toBe('Crossing up');
+    expect(conditionLabel('crosses-below')).toBe('Crossing down');
     expect(conditionLabel('crossing')).toBe('Crossing');
+    expect(legacyConditionOf('crosses-below')).toBe('crossing-down');
+    expect(legacyConditionOf('greater-than')).toBeUndefined();
+  });
+  it('sums up every family of condition', () => {
+    expect(conditionSummary({ kind: 'crosses-above', level: 65000 })).toBe('Crossing up 65,000');
+    expect(conditionSummary({ kind: 'inside-channel', lower: 100, upper: 1200 })).toBe('Inside channel 100 - 1,200');
+    expect(conditionSummary({ kind: 'moving-down', percent: 5, bars: 10 })).toBe('Moving down 5% in 10 bars');
+  });
+  it('joins several conditions in an announcement', () => {
+    const conditions: Alert['conditions'] = [{ kind: 'greater-than', level: 1000 }, { kind: 'entering-channel', lower: 1, upper: 2 }];
+    expect(announcementText(fired({ conditions }))).toBe('BTCUSDT is above 1,000 and entered the channel 1 - 2 (at 65,012)');
   });
   it('words an announcement with the price and the note', () => {
     expect(announcementText(fired())).toBe('BTCUSDT crossed up 65,000 (at 65,012)');
-    expect(announcementText(fired({ condition: 'crossing-down', note: 'watch it' }))).toBe('BTCUSDT crossed down 65,000 (at 65,012) - watch it');
+    expect(announcementText(fired({ conditions: [{ kind: 'crosses-below', level: 65000 }], note: 'watch it' }))).toBe('BTCUSDT crossed down 65,000 (at 65,012) - watch it');
   });
 });
 

@@ -103,3 +103,53 @@ describe('price watch', () => {
     expect(t.prices).toEqual([]);
   });
 });
+
+describe('price watch with intervals', () => {
+  const bar = (time: number, close: number): Candle => ({ ...candle(close), time });
+
+  function watchCandles() {
+    const calls: HistoryRequest[] = [];
+    const adapter = { id: 'yahoo', history: async (_ctx: unknown, req: HistoryRequest) => (calls.push(req), [bar(0, 1), bar(60, 2), bar(120, 3)]), search: async () => [] } as ProviderAdapter;
+    const relay = fakeRelay();
+    const seen: unknown[] = [];
+    let targets: Market[] = [];
+    const watch = createPriceWatch({
+      relay: relay.relay,
+      adapters: new Map([['yahoo', adapter]]),
+      ctx: () => ({ symbols: undefined as never }),
+      timers: fakeTimers(),
+      log: () => undefined,
+      tag: 'alerts',
+      targets: () => targets,
+      onPrice: () => seen.push('price'),
+      onCandle: (p, s, i, c, closed) => seen.push([p, s, i, c.close, closed]),
+      onHistory: (p, s, i, closed) => seen.push([p, s, i, closed.map((c) => c.close)]),
+    });
+    return { watch, relay, calls, seen, set: (next: Market[]) => ((targets = next), watch.sync()) };
+  }
+
+  it('subscribes each interval and reports candles, not prices', () => {
+    const t = watchCandles();
+    t.set([{ ...BTC, interval: '1h' }, { ...BTC, interval: '5m' }, { ...BTC, interval: '5m' }]);
+    expect(t.relay.open()).toEqual(['binance|BTCUSDT|1h', 'binance|BTCUSDT|5m']);
+    t.relay.subs[1].sub.onKline({ candle: bar(300, 7), closed: true });
+    expect(t.seen).toEqual([['binance', 'BTCUSDT', '5m', 7, true]]);
+    t.set([{ ...BTC, interval: '5m' }]);
+    expect(t.relay.open()).toEqual(['binance|BTCUSDT|5m']);
+    t.watch.stop();
+  });
+
+  it('polls the interval with the longest window, and reports the bar before as closed then the last as forming', async () => {
+    const t = watchCandles();
+    t.set([{ ...AAPL, interval: '1d', window: 10 }, { ...AAPL, interval: '1d', window: 3 }]);
+    expect(t.calls).toEqual([{ symbol: 'AAPL', timeframe: '1d', bars: 12 }]);
+    await vi.waitFor(() =>
+      expect(t.seen).toEqual([
+        ['yahoo', 'AAPL', '1d', [1, 2]],
+        ['yahoo', 'AAPL', '1d', 2, true],
+        ['yahoo', 'AAPL', '1d', 3, false],
+      ]),
+    );
+    t.watch.stop();
+  });
+});

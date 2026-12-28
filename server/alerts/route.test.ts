@@ -54,6 +54,7 @@ afterEach(async () => {
 });
 
 const JSON_H = { 'content-type': 'application/json' };
+const CAPABILITIES = { email: { configured: false }, webhook: { available: true } };
 const create = (over: object = {}, headers: Record<string, string> = {}) =>
   fetch(`${base}/api/alerts`, { method: 'POST', headers: { ...JSON_H, ...headers }, body: JSON.stringify({ provider: 'binance', symbol: 'btcusdt', condition: 'crossing-up', level: 100, ...over }) });
 
@@ -61,16 +62,16 @@ describe('alerts routes', () => {
   beforeEach(() => boot());
 
   it('lists, creates, edits and deletes', async () => {
-    expect(await (await fetch(`${base}/api/alerts`)).json()).toEqual({ alerts: [], telegram: { configured: false } });
+    expect(await (await fetch(`${base}/api/alerts`)).json()).toEqual({ alerts: [], telegram: { configured: false }, ...CAPABILITIES });
     const res = await create({ note: 'hi' });
     expect(res.status).toBe(201);
     const made = await res.json();
-    expect(made).toMatchObject({ provider: 'binance', symbol: 'BTCUSDT', level: 100, note: 'hi', status: 'active', lastPrice: null });
+    expect(made).toMatchObject({ provider: 'binance', symbol: 'BTCUSDT', conditions: [{ kind: 'crosses-above', level: 100 }], note: 'hi', status: 'active', lastPrice: null });
     expect((await (await fetch(`${base}/api/alerts`)).json()).alerts).toHaveLength(1);
 
     const put = await fetch(`${base}/api/alerts/${made.id}`, { method: 'PUT', headers: JSON_H, body: JSON.stringify({ level: 150, symbol: 'ZZZ' }) });
     expect(put.status).toBe(200);
-    expect(await put.json()).toMatchObject({ id: made.id, level: 150, symbol: 'BTCUSDT' });
+    expect(await put.json()).toMatchObject({ id: made.id, conditions: [{ kind: 'crosses-above', level: 150 }], symbol: 'BTCUSDT' });
 
     expect((await fetch(`${base}/api/alerts/${made.id}`, { method: 'DELETE', headers: JSON_H })).status).toBe(204);
     expect((await fetch(`${base}/api/alerts/${made.id}`, { method: 'DELETE', headers: JSON_H })).status).toBe(404);
@@ -83,6 +84,37 @@ describe('alerts routes', () => {
     expect((await res.json()).error).toMatch(/level/);
     const bad = await fetch(`${base}/api/alerts`, { method: 'POST', headers: JSON_H, body: '{nope' });
     expect(bad.status).toBe(400);
+  });
+
+  it('takes the new body, pauses and resumes', async () => {
+    const res = await create({ condition: undefined, level: undefined, conditions: [{ kind: 'greater-than', level: 100 }], interval: '1h', check: 'close', trigger: 'every-time' });
+    expect(res.status).toBe(201);
+    const made = await res.json();
+    expect(made).toMatchObject({ interval: '1h', check: 'close', trigger: 'every-time', fireCount: 0 });
+    const put = async (body: object) => fetch(`${base}/api/alerts/${made.id}`, { method: 'PUT', headers: JSON_H, body: JSON.stringify(body) });
+    expect(await (await put({ status: 'paused' })).json()).toMatchObject({ status: 'paused' });
+    expect(subs).toHaveLength(0);
+    expect(await (await put({ status: 'active' })).json()).toMatchObject({ status: 'active' });
+    expect(subs).toHaveLength(1);
+  });
+
+  it('answers 400 naming the field of the new body', async () => {
+    const both = await create({ conditions: [{ kind: 'less-than', level: 1 }] });
+    expect(both.status).toBe(400);
+    expect((await both.json()).error).toMatch(/conditions/);
+    for (const [over, field] of [
+      [{ interval: '2m' }, 'interval'],
+      [{ check: 'x' }, 'check'],
+      [{ trigger: 'x' }, 'trigger'],
+      [{ expiresAt: 1 }, 'expiresAt'],
+      [{ notify: { webhook: 'nope' } }, 'notify.webhook'],
+      [{ status: 'expired' }, 'status'],
+      [{ note: 'n'.repeat(2001) }, 'note'],
+    ] as const) {
+      const res = await create(over);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain(field);
+    }
   });
 
   it('answers 404 for a malformed percent-escape and keeps serving', async () => {
@@ -206,7 +238,7 @@ describe('alerts and Telegram', () => {
 
   it('reports configured: true and sends exactly one message per firing', async () => {
     await withTelegram();
-    expect(await (await fetch(`${base}/api/alerts`)).json()).toEqual({ alerts: [], telegram: { configured: true } });
+    expect(await (await fetch(`${base}/api/alerts`)).json()).toEqual({ alerts: [], telegram: { configured: true }, ...CAPABILITIES });
     const id = await fire();
     await until(() => logs.some((l) => l.includes('telegram sent')));
     expect(calls).toHaveLength(1);

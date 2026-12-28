@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { ALERT_CONDITIONS, type Alert, type AlertCondition } from '../../../shared/alerts.ts';
+import { ALERT_CONDITIONS, LEGACY_CONDITION_KIND, MAX_NOTE, isLevelCondition, type Alert, type AlertConditionKind, type LegacyAlertCondition } from '../../../shared/alerts.ts';
 import {
-  CONDITION_LABEL,
+  STATUS_LABEL,
+  conditionLabel,
+  conditionSummary,
   createAlert,
   deleteAlert,
   editAlert,
   fmtLevel,
+  legacyConditionOf,
   sendTelegramTest,
 } from '../lib/alerts';
 import { fmtTime } from '../lib/format';
@@ -53,10 +56,15 @@ function Telegram({ configured }: { configured: boolean | null }) {
   );
 }
 
+const legacyLabel = (c: LegacyAlertCondition): string => conditionLabel(LEGACY_CONDITION_KIND[c]);
+
 function AlertRow({ alert, timeZone, onError }: { alert: Alert; timeZone: string; onError: (text: string | null) => void }) {
   const [editing, setEditing] = useState(false);
-  const [condition, setCondition] = useState<AlertCondition>(alert.condition);
-  const [level, setLevel] = useState(String(alert.level));
+  // The form edits the first condition, when that is a level one.
+  const first = alert.conditions[0];
+  const editable = isLevelCondition(first);
+  const [condition, setCondition] = useState<LegacyAlertCondition | AlertConditionKind>(legacyConditionOf(first.kind) ?? first.kind);
+  const [level, setLevel] = useState(isLevelCondition(first) ? String(first.level) : '');
   const [note, setNote] = useState(alert.note);
   const [busy, setBusy] = useState(false);
   const upsert = useAlerts((s) => s.upsert);
@@ -68,7 +76,9 @@ function AlertRow({ alert, timeZone, onError }: { alert: Alert; timeZone: string
     if (level.trim() === '' || !Number.isFinite(n)) return onError('Level must be a number');
     setBusy(true);
     onError(null);
-    editAlert(alert.id, { condition, level: n, note })
+    // "Greater than" and "less than" have no short name: leaving `condition` out keeps the kind.
+    const legacy = ALERT_CONDITIONS.find((c) => c === condition);
+    editAlert(alert.id, { ...(legacy && { condition: legacy }), level: n, note })
       .then((a) => {
         upsert(a);
         setEditing(false);
@@ -90,14 +100,12 @@ function AlertRow({ alert, timeZone, onError }: { alert: Alert; timeZone: string
       <div className="alerts-item-head">
         <b>{alert.symbol}</b>
         <span className="muted-2">{alert.provider}</span>
-        <span>
-          {CONDITION_LABEL[alert.condition]} {fmtLevel(alert.level)}
-        </span>
-        <span className={`alerts-status ${alert.status}`}>{alert.status === 'active' ? 'Active' : 'Triggered'}</span>
+        <span>{alert.conditions.map(conditionSummary).join(' and ')}</span>
+        <span className={`alerts-status ${alert.status}`}>{STATUS_LABEL[alert.status]}</span>
       </div>
       {alert.note && <div className="alerts-note">{alert.note}</div>}
       <div className="alerts-meta muted-2">Created {when(alert.createdAt)}</div>
-      {alert.status === 'triggered' && alert.triggeredAt != null && (
+      {alert.triggeredAt != null && (
         <div className="alerts-meta">
           Triggered {when(alert.triggeredAt)}
           {alert.triggerPrice != null ? ` at ${fmtLevel(alert.triggerPrice)}` : ''}
@@ -109,17 +117,18 @@ function AlertRow({ alert, timeZone, onError }: { alert: Alert; timeZone: string
       )}
       {editing ? (
         <div className="alerts-edit">
-          <select aria-label="Condition" value={condition} onChange={(e) => setCondition(e.target.value as AlertCondition)}>
+          <select aria-label="Condition" value={condition} onChange={(e) => setCondition(e.target.value as LegacyAlertCondition)}>
+            {!legacyConditionOf(first.kind) && <option value={first.kind}>{conditionLabel(first.kind)}</option>}
             {ALERT_CONDITIONS.map((c) => (
               <option key={c} value={c}>
-                {CONDITION_LABEL[c]}
+                {legacyLabel(c)}
               </option>
             ))}
           </select>
           <input aria-label="Level" type="number" step="any" value={level} onChange={(e) => setLevel(e.target.value)} />
-          <input aria-label="Note" type="text" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+          <input aria-label="Note" type="text" value={note} maxLength={MAX_NOTE} onChange={(e) => setNote(e.target.value)} />
           <button className="primary" disabled={busy} onClick={save}>
-            {alert.status === 'triggered' ? 'Save and re-arm' : 'Save'}
+            {alert.status === 'active' ? 'Save' : 'Save and re-arm'}
           </button>
           <button disabled={busy} onClick={() => setEditing(false)}>
             Cancel
@@ -127,9 +136,11 @@ function AlertRow({ alert, timeZone, onError }: { alert: Alert; timeZone: string
         </div>
       ) : (
         <div className="alerts-actions">
-          <button disabled={busy} onClick={() => setEditing(true)}>
-            Edit
-          </button>
+          {editable && (
+            <button disabled={busy} onClick={() => setEditing(true)}>
+              Edit
+            </button>
+          )}
           <button disabled={busy} onClick={del}>
             Delete
           </button>
@@ -155,7 +166,7 @@ export function AlertsPanel({ onClose, initialLevel }: { onClose: () => void; in
 
   const [provider, setProvider] = useState(chartProvider);
   const [symbol, setSymbol] = useState(chartSymbol);
-  const [condition, setCondition] = useState<AlertCondition>('crossing-up');
+  const [condition, setCondition] = useState<LegacyAlertCondition>('crossing-up');
   const [level, setLevel] = useState(initialLevel != null ? String(initialLevel) : '');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -214,15 +225,15 @@ export function AlertsPanel({ onClose, initialLevel }: { onClose: () => void; in
             ))}
           </select>
           <input aria-label="Symbol" type="text" value={symbol} onChange={(e) => setSymbol(e.target.value)} />
-          <select aria-label="Condition" value={condition} onChange={(e) => setCondition(e.target.value as AlertCondition)}>
+          <select aria-label="Condition" value={condition} onChange={(e) => setCondition(e.target.value as LegacyAlertCondition)}>
             {ALERT_CONDITIONS.map((c) => (
               <option key={c} value={c}>
-                {CONDITION_LABEL[c]}
+                {legacyLabel(c)}
               </option>
             ))}
           </select>
           <input aria-label="Level" type="number" step="any" placeholder="Level" value={level} onChange={(e) => setLevel(e.target.value)} />
-          <input aria-label="Note" type="text" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+          <input aria-label="Note" type="text" placeholder="Note (optional)" maxLength={MAX_NOTE} value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="primary" type="submit" disabled={busy}>
             Add alert
           </button>

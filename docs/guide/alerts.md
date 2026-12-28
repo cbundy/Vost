@@ -9,7 +9,7 @@ A price alert fires once when the price crosses a level. The Vost server stores 
 Three ways in:
 
 - Right-click the chart and choose **Add alert at** the price you clicked. The Alerts dialog opens with the provider, symbol and level filled in.
-- Press the bell (**Alerts**) in the top bar and fill the form: **Provider**, **Symbol**, **Condition** (Crossing up, Crossing down or Crossing), **Level** and an optional **Note** (200 characters), then **Add alert**.
+- Press the bell (**Alerts**) in the top bar and fill the form: **Provider**, **Symbol**, **Condition** (Crossing up, Crossing down or Crossing), **Level** and an optional **Note** (2000 characters), then **Add alert**.
 
 ![The chart right-click menu](../evidence/alerts-109/alerts-menu-desktop.png)
 
