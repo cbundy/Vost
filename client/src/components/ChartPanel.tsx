@@ -1070,7 +1070,7 @@ export function ChartPanel({
         />
       )}
       {drawings.toolbar && !drawings.settings && !drawings.editor && (
-        <DrawingToolbar model={drawings.toolbar} actions={drawings.actions} onStyle={drawings.setStyleField} />
+        <DrawingToolbar model={drawings.toolbar} actions={drawings.actions} edits={drawings.toolbarEdits} offset={drawings.toolbarOffset} onOffset={drawings.setToolbarOffset} />
       )}
       {drawings.picker && isGlyphKind(drawings.picker) && <IconPicker key={drawings.picker} kind={drawings.picker} onPick={drawings.choosePick} onClose={drawings.closePicker} />}
       {drawings.settings && <DrawingSettingsDialog key={drawings.settings.drawing.id} model={drawings.settings} />}

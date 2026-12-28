@@ -3,6 +3,7 @@ import { cssColor } from '../../../lib/drawingStyle';
 import { smoothPath, strokeHit } from '../../../lib/geometry/freehand';
 import { pointInPolygon } from '../../../lib/geometry/shapes';
 import { Svg } from '../../DrawingIcons';
+import { paintAnchorDot } from './anchorDot';
 import { boolField, colorField, numberField, opacityField, strokeColor, strokeWidth, widthField } from './fields';
 import type { DrawingTool } from './types';
 
@@ -12,6 +13,9 @@ export const FREEHAND_MAX_POINTS = 200;
 const CLOSE_PX = 10;
 
 const closed = (pts: Pt[]) => pts.length > 2 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) <= CLOSE_PX;
+
+/** A selected stroke shows a dot at each end. */
+const ends = (pts: Pt[]) => (pts.length < 2 ? [] : [pts[0], pts[pts.length - 1]]);
 
 function trace(ctx: CanvasRenderingContext2D, pts: Pt[]): void {
   ctx.beginPath();
@@ -50,7 +54,8 @@ export const brush: DrawingTool = {
       ctx.fill();
     }
     trace(ctx, line);
-    ctx.strokeStyle = strokeColor(view, selected);
+    // Selected, a stroke keeps its own colour and translucency: the dots at its ends say it is selected.
+    ctx.strokeStyle = strokeColor(view, false);
     ctx.lineWidth = strokeWidth(view, selected);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -62,6 +67,8 @@ export const brush: DrawingTool = {
     return view.style.fill === true && closed(pts) && pointInPolygon(p, line);
   },
   handles: () => [],
+  marks: ends,
+  paintMark: paintAnchorDot,
 };
 
 /** A wide translucent freehand stroke with round caps and joins. */
@@ -82,7 +89,8 @@ export const highlighter: DrawingTool = {
   draw(ctx, pts, view, { selected }) {
     if (pts.length < 2) return;
     trace(ctx, pts);
-    ctx.strokeStyle = strokeColor(view, selected);
+    // Selected, a stroke keeps its own colour and translucency: the dots at its ends say it is selected.
+    ctx.strokeStyle = strokeColor(view, false);
     ctx.lineWidth = strokeWidth(view, selected);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -90,4 +98,6 @@ export const highlighter: DrawingTool = {
   },
   hit: (pts, p, view, tolerance = HIT_TOLERANCE) => strokeHit(pts, p, (view.style.width as number) / 2, tolerance),
   handles: () => [],
+  marks: ends,
+  paintMark: paintAnchorDot,
 };

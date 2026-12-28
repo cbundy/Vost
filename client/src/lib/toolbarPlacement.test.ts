@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawingBox, placeToolbar } from './toolbarPlacement';
+import { drawingBox, placeToolbar, moveSpot } from './toolbarPlacement';
 
 const pane = { width: 800, height: 400 };
 const size = { width: 200, height: 32 };
@@ -51,5 +51,36 @@ describe('placeToolbar', () => {
   });
   it('keeps the margin when the toolbar is wider than the area', () => {
     expect(placeToolbar(box, { width: 900, height: 32 }, area).left).toBe(4);
+  });
+});
+
+describe('moveSpot', () => {
+  const size = { width: 100, height: 40 };
+  const area = { width: 500, height: 300 };
+  const spot = { left: 200, top: 100, side: 'above' as const };
+
+  it('moves the toolbar by the offset', () => {
+    expect(moveSpot(spot, { x: 30, y: -20 }, size, area)).toEqual({ left: 230, top: 80, offset: { x: 30, y: -20 } });
+  });
+  it('keeps the whole toolbar inside the area and gives the offset it applied', () => {
+    expect(moveSpot(spot, { x: 1000, y: 1000 }, size, area)).toEqual({ left: 396, top: 256, offset: { x: 196, y: 156 } });
+    expect(moveSpot(spot, { x: -1000, y: -1000 }, size, area)).toEqual({ left: 4, top: 4, offset: { x: -196, y: -96 } });
+  });
+});
+
+describe('placeToolbar with the chart buttons in the way', () => {
+  const area = { width: 360, height: 600 };
+  const size = { width: 300, height: 70 };
+  const buttons = { left: 210, right: 350, top: 8, bottom: 44 };
+  const place = (box: { left: number; right: number; top: number; bottom: number }) => placeToolbar(box, size, area, 4, 8, buttons);
+
+  it('goes below a drawing whose spot above is on the buttons', () => {
+    expect(place({ left: 50, right: 250, top: 100, bottom: 200 })).toMatchObject({ top: 208, side: 'below' });
+  });
+  it('stays above when it is clear of them', () => {
+    expect(place({ left: 50, right: 250, top: 200, bottom: 300 })).toMatchObject({ top: 122, side: 'above' });
+  });
+  it('sits under them when neither side has room', () => {
+    expect(place({ left: 50, right: 250, top: 20, bottom: 590 }).top).toBe(48);
   });
 });

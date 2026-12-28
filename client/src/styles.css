@@ -5015,15 +5015,44 @@ table.data-table th.sortable .sort-btn:focus-visible {
   position: absolute;
   z-index: 6;
   display: flex;
+  user-select: none;
   flex-wrap: wrap;
+  align-items: center;
   gap: 2px;
+  width: max-content;
   max-width: calc(100% - 8px);
   box-sizing: border-box;
-  padding: 3px;
+  padding: 4px;
   background: var(--panel);
   border: 1px solid var(--border-2);
-  border-radius: var(--radius);
+  border-radius: 10px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.dt-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 28px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.dt-grip:active {
+  cursor: grabbing;
+}
+.dt-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 3px;
+  background: var(--border-2);
+}
+.dt-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 .dt-btn {
   display: inline-flex;
@@ -5031,12 +5060,17 @@ table.data-table th.sortable .sort-btn:focus-visible {
   justify-content: center;
   min-width: 28px;
   height: 28px;
-  padding: 0 6px;
+  padding: 0 5px;
   background: transparent;
   border: none;
   color: var(--text);
 }
-.dt-btn:hover,
+.dt-btn.dt-minus {
+  min-width: 20px;
+  padding: 0;
+  color: var(--muted);
+}
+.dt-btn:hover:not(:disabled),
 .dt-btn[aria-expanded='true'],
 .dt-btn[aria-pressed='true'] {
   background: var(--panel-3);
@@ -5044,11 +5078,88 @@ table.data-table th.sortable .sort-btn:focus-visible {
 .dt-btn[aria-pressed='true'] {
   color: var(--accent-2);
 }
+.dt-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--border-3);
+}
+.dt-swatch[aria-pressed='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.drawing-toolbar .dt-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.drawing-toolbar .dt-swatch[aria-pressed='true'] {
+  border: 2px solid var(--text);
+  outline: none;
+}
 .dt-chip {
   width: 16px;
   height: 16px;
   border-radius: 3px;
   border: 1px solid var(--border-3);
+}
+.dt-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: 1px dashed var(--muted);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.dt-add svg {
+  width: 14px;
+  height: 14px;
+}
+/* never shown: the plus button opens its picker */
+.dt-color-input {
+  width: 0;
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.drawing-toolbar .dt-width {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  margin: 0;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--border-2);
+  border-radius: 7px;
+  color: var(--muted);
+}
+.drawing-toolbar .dt-width:focus-within {
+  border-color: var(--accent);
+}
+.drawing-toolbar .dt-width svg {
+  width: 14px;
+  height: 14px;
+}
+.drawing-toolbar .dt-width input {
+  width: 3.2ch;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
 }
 .dt-line {
   display: inline-block;
@@ -5062,6 +5173,8 @@ table.data-table th.sortable .sort-btn:focus-visible {
   position: fixed;
   z-index: 230;
   max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 6px;
   background: var(--panel);
@@ -5069,21 +5182,11 @@ table.data-table th.sortable .sort-btn:focus-visible {
   border-radius: var(--radius);
   box-shadow: var(--shadow-floating, 0 10px 28px rgba(0, 0, 0, 0.5));
 }
+/* the swatch row of an indicator plot's colour popover */
 .dt-swatches {
   display: flex;
   gap: 4px;
   margin-bottom: 6px;
-}
-.dt-swatch {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border-radius: 4px;
-  border: 1px solid var(--border-3);
-}
-.dt-swatch[aria-pressed='true'] {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
 }
 .dt-custom {
   display: flex;
@@ -5103,14 +5206,46 @@ table.data-table th.sortable .sort-btn:focus-visible {
   border: none;
   white-space: nowrap;
 }
-.dt-list button:hover,
-.dt-list button[aria-checked='true'] {
+.dt-list button:hover:not(:disabled),
+.dt-list:not(.dt-menu) button[aria-checked='true'] {
   background: var(--panel-3);
+}
+.dt-menu {
+  min-width: 190px;
+}
+.dt-item-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  color: var(--muted);
+}
+.dt-item-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.dt-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border-2);
+}
+.dt-menu-header {
+  padding: 4px 8px 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  /* the toolbar wraps here, and a rule left at the end of a line divides nothing */
+  .dt-sep {
+    display: none;
+  }
 }
 @media (max-width: 400px) {
   .dt-btn {
     min-width: 26px;
-    padding: 0 4px;
+    padding: 0 3px;
   }
 }
 

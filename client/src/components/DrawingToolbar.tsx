@@ -1,45 +1,64 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { colorHex, LINE_STYLES } from '../lib/drawingStyle';
-import { placeToolbar, type ToolbarSpot } from '../lib/toolbarPlacement';
-import { SWATCHES, widthChoices } from '../lib/toolbarPickers';
-import { theme, useAppearance } from '../lib/theme';
-import { drawingMenuItems } from './chart/drawingMenuItems';
-import type { ToolbarModel } from './chart/useDrawingToolbar';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import type { Pt } from '../lib/drawingGeometry';
+import { LINE_STYLES } from '../lib/drawingStyle';
+import { moveSpot, placeToolbar, TOOLBAR_GAP, TOOLBAR_MARGIN, type ToolbarSpot } from '../lib/toolbarPlacement';
+import { useStore } from '../state/store';
+import { toolbarMoreItems } from './chart/toolbarMoreItems';
+import type { ToolbarEdits, ToolbarModel } from './chart/useDrawingToolbar';
 import type { DrawingActions } from './chart/useDrawingActions';
-import { LockIcon, TrashIcon } from './DrawingIcons';
+import { GearIcon, GripIcon, LockIcon, MoreIcon, TemplateIcon, TrashIcon, UnlockIcon } from './DrawingIcons';
+import { DrawingSwatches } from './DrawingSwatches';
+import { DrawingToolbarMore } from './DrawingToolbarMore';
+import { DrawingWidthField } from './DrawingWidthField';
 
-type Popover = 'color' | 'width' | 'lineStyle' | 'more';
+type Popover = 'lineStyle' | 'template' | 'more';
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /**
- * The toolbar that floats over the one selected drawing: quick colour, width and line style, settings, lock, clone,
- * delete and a menu with the right-click menu's items. It sits in the chart area beside the chart container and stops
- * its pointer events, so a press on it never draws, drags, deselects or pans.
+ * The toolbar that floats over the one selected drawing: a grip to move it, recent colours, width, line style, lock,
+ * the style template, settings, a "More" menu and delete. It sits in the chart area beside the chart container and
+ * stops its pointer events, so a press on it never draws, drags, deselects or pans.
  */
-export function DrawingToolbar({ model, actions, onStyle }: { model: ToolbarModel; actions: DrawingActions; onStyle(id: string, key: string, value: unknown): void }) {
-  useAppearance(); // the swatches show the active theme's colours
+export function DrawingToolbar({
+  model,
+  actions,
+  edits,
+  offset,
+  onOffset,
+}: {
+  model: ToolbarModel;
+  actions: DrawingActions;
+  edits: ToolbarEdits;
+  /** How far the user has dragged the toolbar from its spot beside the drawing. */
+  offset: Pt;
+  onOffset(offset: Pt): void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<Popover, HTMLButtonElement>());
   const [open, setOpen] = useState<Popover | null>(null);
-  const [renaming, setRenaming] = useState(false);
   const [spot, setSpot] = useState<ToolbarSpot | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const [pop, setPop] = useState<{ left: number; top: number } | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  /** The grip drag in progress: where the pointer and the offset were at its start. */
+  const gripRef = useRef<{ pointer: number; from: Pt; offset: Pt } | null>(null);
   const { id, pickers, values } = model;
+  const hasDefault = useStore((s) => Object.prototype.hasOwnProperty.call(s.drawingDefaults, model.tool));
+  const shown = spot && moveSpot(spot, offset, size, model.area);
 
   /* A different drawing starts with everything closed. */
   useEffect(() => {
     setOpen(null);
-    setRenaming(false);
   }, [id]);
 
   /* Placed from its measured size, so it wraps or shrinks with the chart. */
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const next = placeToolbar(model.box, { width: el.offsetWidth, height: el.offsetHeight }, model.area);
+    const next = placeToolbar(model.box, { width: el.offsetWidth, height: el.offsetHeight }, model.area, TOOLBAR_MARGIN, TOOLBAR_GAP, model.buttons);
     setSpot((cur) => (cur && cur.left === next.left && cur.top === next.top && cur.side === next.side ? cur : next));
+    setSize((cur) => (cur.width === el.offsetWidth && cur.height === el.offsetHeight ? cur : { width: el.offsetWidth, height: el.offsetHeight }));
   });
 
   /* A popover stays inside the window. */
@@ -54,12 +73,11 @@ export function DrawingToolbar({ model, actions, onStyle }: { model: ToolbarMode
     const below = r.bottom + 4;
     const top = below + h + 4 > window.innerHeight ? Math.max(4, r.top - h - 4) : below;
     setPop({ left, top });
-  }, [open, renaming, spot]);
+  }, [open, spot, offset]);
 
   const close = (focus: boolean) => {
     const was = open;
     setOpen(null);
-    setRenaming(false);
     if (focus && was) buttons.current.get(was)?.focus();
   };
 
@@ -67,10 +85,7 @@ export function DrawingToolbar({ model, actions, onStyle }: { model: ToolbarMode
   useEffect(() => {
     if (!open) return;
     const onDown = (ev: PointerEvent) => {
-      if (!(ev.target instanceof Node) || !ref.current?.contains(ev.target)) {
-        setOpen(null);
-        setRenaming(false);
-      }
+      if (!(ev.target instanceof Node) || !ref.current?.contains(ev.target)) setOpen(null);
     };
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);
@@ -112,94 +127,59 @@ export function DrawingToolbar({ model, actions, onStyle }: { model: ToolbarMode
   const widthField = pickers.width;
   const styleField = pickers.lineStyle;
   const info = actions.infoFor(id);
-  const items = open === 'more' && info ? drawingMenuItems(info, actions) : [];
-  const pick = (key: string, value: unknown) => {
-    onStyle(id, key, value);
+  const sep = <span className="dt-sep" aria-hidden="true" />;
+
+  const onGripDown = (ev: ReactPointerEvent<HTMLSpanElement>) => {
+    if (ev.button !== 0 || !shown) return;
+    ev.preventDefault();
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+    gripRef.current = { pointer: ev.pointerId, from: { x: ev.clientX, y: ev.clientY }, offset: shown.offset };
+  };
+  const onGripMove = (ev: ReactPointerEvent<HTMLSpanElement>) => {
+    const drag = gripRef.current;
+    if (!drag || drag.pointer !== ev.pointerId || !spot) return;
+    const to = { x: drag.offset.x + ev.clientX - drag.from.x, y: drag.offset.y + ev.clientY - drag.from.y };
+    onOffset(moveSpot(spot, to, size, model.area).offset);
+  };
+  const onGripUp = () => {
+    gripRef.current = null;
   };
 
   let popover: ReactNode = null;
-  if (open === 'color' && colorField) {
-    const cur = colorHex(values[colorField.key]);
+  if (open === 'lineStyle' && styleField) {
     popover = (
-      <>
-        <div className="dt-swatches">
-          {SWATCHES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className="dt-swatch"
-              style={{ background: theme[s] }}
-              aria-label={cap(s)}
-              title={cap(s)}
-              aria-pressed={cur === theme[s]}
-              onClick={() => pick(colorField.key, s)}
-            />
-          ))}
-        </div>
-        <label className="dt-custom">
-          Custom
-          <input type="color" value={cur ?? '#3b82f6'} aria-label={`Custom ${colorField.label.toLowerCase()}`} onChange={(e) => pick(colorField.key, e.target.value)} />
-        </label>
-      </>
-    );
-  } else if (open === 'width' && widthField) {
-    popover = (
-      <div className="dt-list">
-        {widthChoices(widthField).map((w) => (
-          <button key={w} type="button" role="menuitemradio" aria-checked={values[widthField.key] === w} onClick={() => pick(widthField.key, w)}>
-            <span className="dt-line" style={{ borderTopWidth: w }} /> {w}px
-          </button>
-        ))}
-      </div>
-    );
-  } else if (open === 'lineStyle' && styleField) {
-    popover = (
-      <div className="dt-list">
+      <div role="menu" aria-label={styleField.label} className="dt-list">
         {LINE_STYLES.map((s) => (
-          <button key={s} type="button" role="menuitemradio" aria-checked={values[styleField.key] === s} onClick={() => pick(styleField.key, s)}>
+          <button key={s} type="button" role="menuitemradio" aria-checked={values[styleField.key] === s} onClick={() => edits.setStyleField(id, styleField.key, s)}>
             <span className="dt-line" style={{ borderTopStyle: s }} /> {cap(s)}
           </button>
         ))}
       </div>
     );
-  } else if (open === 'more' && info) {
+  } else if (open === 'template') {
+    const item = (label: string, run: () => void, disabled?: boolean) => (
+      <button
+        type="button"
+       
+        role="menuitem"
+        disabled={disabled}
+        onClick={() => {
+          close(true);
+          run();
+        }}
+      >
+        {label}
+      </button>
+    );
     popover = (
-      <div role="menu" aria-label={`${info.title} menu`} className="dt-list">
-        {items.map((it) =>
-          it.special === 'rename' && renaming ? (
-            <input
-              key={it.key}
-              className="chart-context-menu-input"
-              aria-label="Name"
-              autoFocus
-              defaultValue={info.name}
-              maxLength={60}
-              onKeyDown={(ev) => {
-                if (ev.key === 'Enter') {
-                  ev.preventDefault();
-                  const name = ev.currentTarget.value;
-                  close(true);
-                  actions.rename(id, name);
-                }
-              }}
-            />
-          ) : (
-            <button
-              key={it.key}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                if (it.special === 'rename') return setRenaming(true);
-                close(false);
-                it.run();
-              }}
-            >
-              {it.label}
-            </button>
-          ),
-        )}
+      <div role="menu" aria-label="Style template" className="dt-list">
+        {item('Save as default', () => edits.saveDefault(id))}
+        {item('Apply default', () => edits.applyDefault(id), !hasDefault)}
       </div>
     );
+  } else if (open === 'more' && info) {
+    const showOn = { kind: model.kind, values: model.visibility, apply: (next: Record<string, boolean>) => edits.setStyleFields(id, next) };
+    popover = <DrawingToolbarMore title={info.title} entries={toolbarMoreItems(id, actions, showOn)} onPick={() => close(false)} />;
   }
 
   return (
@@ -208,7 +188,7 @@ export function DrawingToolbar({ model, actions, onStyle }: { model: ToolbarMode
       className="drawing-toolbar"
       role="toolbar"
       aria-label={`${model.title} tools`}
-      style={spot ? { left: spot.left, top: spot.top } : { visibility: 'hidden' }}
+      style={shown ? { left: shown.left, top: shown.top } : { visibility: 'hidden' }}
       data-side={spot?.side}
       onPointerDown={stop}
       onMouseDown={stop}
@@ -219,14 +199,37 @@ export function DrawingToolbar({ model, actions, onStyle }: { model: ToolbarMode
       onWheel={stop}
       onKeyDown={onKeyDown}
     >
-      {colorField && btn('color', colorField.label, <span className="dt-chip" style={{ background: colorHex(values[colorField.key]) ?? theme.accent }} />)}
-      {widthField && btn('width', widthField.label, <span className="dt-line" style={{ borderTopWidth: Math.min(4, Number(values[widthField.key]) || 1) }} />)}
-      {styleField && btn('lineStyle', styleField.label, <span className="dt-line" style={{ borderTopStyle: String(values[styleField.key]) as 'solid' }} />)}
-      {model.hasSettings && plain('Settings', '⚙', () => actions.edit(id))}
-      {plain('Lock', <LockIcon />, () => actions.toggleLock([id]), model.locked)}
-      {plain('Clone', '⧉', () => actions.clone([id]))}
+      <span
+        className="dt-grip"
+        role="img"
+        aria-label="Move toolbar"
+        title="Move toolbar"
+        onPointerDown={onGripDown}
+        onPointerMove={onGripMove}
+        onPointerUp={onGripUp}
+        onPointerCancel={onGripUp}
+      >
+        <GripIcon />
+      </span>
+      {colorField && <DrawingSwatches label={colorField.label} value={values[colorField.key]} onPick={(c) => edits.setStyleField(id, colorField.key, c)} />}
+      {widthField && (
+        <>
+          {sep}
+          <DrawingWidthField key={`${id}:${widthField.key}`} field={widthField} value={Number(values[widthField.key])} onCommit={(w) => edits.setStyleField(id, widthField.key, w)} />
+        </>
+      )}
+      {styleField && (
+        <>
+          {sep}
+          {btn('lineStyle', styleField.label, <span className="dt-line" style={{ borderTopStyle: String(values[styleField.key]) as 'solid' }} />)}
+        </>
+      )}
+      {sep}
+      {plain('Lock', model.locked ? <LockIcon /> : <UnlockIcon />, () => actions.toggleLock([id]), model.locked)}
+      {model.hasStyle && btn('template', 'Style template', <TemplateIcon />)}
+      {model.hasSettings && plain('Settings', <GearIcon />, () => actions.edit(id))}
+      {btn('more', 'More', <MoreIcon />)}
       {plain('Delete', <TrashIcon />, () => actions.remove([id]))}
-      {btn('more', 'More', '⋯')}
       {open && (
         <div ref={popRef} className="dt-popover" style={pop ? { left: pop.left, top: pop.top } : { visibility: 'hidden' }}>
           {popover}

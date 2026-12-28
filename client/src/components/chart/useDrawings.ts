@@ -1339,7 +1339,9 @@ export function useDrawings(
     drawingCount,
     /** The floating toolbar's model (null when it is hidden) and its quick style edit. */
     toolbar: toolbar.model,
-    setStyleField: toolbar.setStyleField,
+    toolbarEdits: toolbar.edits,
+    toolbarOffset: toolbar.offset,
+    setToolbarOffset: toolbar.setOffset,
     /** The open settings dialog's model, or null. */
     settings,
     /** The glyph tool whose picker is open, or null; the chosen item arms the tool. */
