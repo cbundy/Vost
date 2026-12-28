@@ -12,7 +12,7 @@ import type { CallFrame, CpuProfile, Source } from '../../../../e2e/capture/perf
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const DIST = path.join(ROOT, 'client', 'dist');
-const TOP = 8;
+const TOP = Number(process.env.MAP_PROFILE_TOP) || 8;
 
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: node map-profile.ts <profiles dir>');

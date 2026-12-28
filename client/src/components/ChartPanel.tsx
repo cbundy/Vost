@@ -33,12 +33,13 @@ import { PerpStatsStrip } from './PerpStatsStrip';
 import { fmtTick } from '../lib/time';
 import { newPaneState, releasePanes, sizePanes, usePaneLegends, type OverlayReg, type PaneReg, type PaneState } from './usePaneLegends';
 import { INDICATOR_META, hexToRgba, type ComputedSeries, type IndicatorSpec } from '../lib/indicatorCompute';
-import { seriesFormat, styledBuiltin, withOpacity, type StyledBuiltin } from '../lib/plotStyle';
+import { seriesFormat, withOpacity, type StyledBuiltin } from '../lib/plotStyle';
 import { indicatorDrawn } from '../lib/indicatorSettings';
 import { drawnSignature } from '../lib/drawnIndicators';
-import { computedIndicator } from './chart/computedIndicators';
-import { createSwitchScheduler } from './chart/switchScheduler';
+import { computedIndicator, styledIndicator } from './chart/computedIndicators';
+import { createSwitchScheduler, fillSteps } from './chart/switchScheduler';
 import { getProvider } from '../lib/providers';
+import { LARGE_DATA_BARS } from '../lib/afterPaint';
 import { useStore } from '../state/store';
 import { canPageOlder, selectDataCandles } from '../state/chart';
 import { IndicatorSettingsDialog } from './IndicatorSettingsDialog';
@@ -93,12 +94,6 @@ function mapIndicatorPoint(st: StyledBuiltin, point: { time: number; value?: num
   if (point.value === undefined) return { time };
   if (st.type === 'histogram') return { time, value: point.value, color: point.color ?? st.color };
   return { time, value: point.value };
-}
-
-/** The series of `spec` as drawn under its style; the bar times are only read when a style is set. */
-function styledSeries(spec: IndicatorSpec, candles: Candle[]) {
-  const times = spec.style ? candles.map((c) => c.time) : [];
-  return computedIndicator(spec, candles).map((cs) => ({ cs, st: styledBuiltin(cs, spec.style, times) }));
 }
 
 export function ChartPanel({
@@ -335,18 +330,16 @@ export function ChartPanel({
 
     let subIdx = 0;
     for (const spec of visible) {
-      const computed = computedIndicator(spec, chartStore.getState().candles);
-      if (computed.length === 0) continue;
+      const styled = styledIndicator(spec, chartStore.getState().candles);
+      if (styled.length === 0) continue;
       let paneIndex = 0;
-      if (computed[0].pane === 'sub') {
+      if (styled[0].cs.pane === 'sub') {
         paneIndex = 1 + subIdx;
         subIdx++;
       }
       const legendEntries: PaneReg['entries'] = [];
       const overlayEntries: OverlayReg['entries'] = [];
-      const candleTimes = spec.style ? chartStore.getState().candles.map((c) => c.time) : [];
-      for (const cs of computed) {
-        const st = styledBuiltin(cs, spec.style, candleTimes);
+      for (const { cs, st } of styled) {
         if (!st.visible) continue;
         const fmt = seriesFormat(spec.style, cs.pane !== 'volume');
         const priceLine = { priceLineVisible: st.priceLine, ...(st.priceLine && { priceLineColor: st.color }) };
@@ -556,7 +549,12 @@ export function ChartPanel({
   /* ---------------- push data (full or incremental) ---------------- */
 
   /* A new series: the bars and the view. Read what the chart shows now, which the new view may carry over. */
-  function showSwitchedBars(candles: Candle[], series: SeriesIdentity, dataKey: string) {
+  function showSwitchedBars(
+    candles: Candle[],
+    { data, colors }: { data: ReturnType<typeof toCandleData>[]; colors: Map<number, string> },
+    series: SeriesIdentity,
+    dataKey: string,
+  ) {
     const chart = chartRef.current;
     const candleSeries = candleSeriesRef.current;
     if (!chart || !candleSeries) return;
@@ -568,11 +566,11 @@ export function ChartPanel({
     if (prevSeries && prevSeries.timeframe !== series.timeframe) {
       for (let i = 1; i < chart.panes().length; i++) chart.priceScale('right', i).applyOptions({ autoScale: true });
     }
-    sentBarColorsRef.current = barColorsRef.current;
+    sentBarColorsRef.current = colors;
     // Emptied first. The other series are empty by now, and lightweight-charts (5.2.1) given the same bar times again
     // for its only series with data keeps the old time points, so later pushes and clears work on the wrong ones.
     candleSeries.setData([]);
-    candleSeries.setData(candles.map((c) => toCandleData(c, barColorsRef.current)));
+    candleSeries.setData(data);
     shownCandlesRef.current = candles;
     lastLeftEdgeRef.current = null; // the fit below is not a scroll back: do not page for it
     carryingRef.current = false;
@@ -658,14 +656,28 @@ export function ChartPanel({
         dataKey,
         ...builtin.map(({ entry }) => () => entry.series.setData([])),
         ...clearPineSteps(dataKey),
-        () => showSwitchedBars(candles, series, dataKey),
+        ...fillSteps(
+          () => ({ data: candles.map((c) => toCandleData(c, barColorsRef.current)), colors: barColorsRef.current }),
+          (bars) => showSwitchedBars(candles, bars, series, dataKey),
+        ),
+        // Computing and styling each indicator are steps of their own, and so is making each series' points.
         ...drawn.map((spec) => () => void computedIndicator(spec, candles)),
-        ...builtin.map(({ spec, id, entry }) => () => {
-          const found = styledSeries(spec, candles).find(({ cs }) => `${spec.id}|${cs.key}` === id);
-          if (found) (entry.series as ISeriesApi<'Line'>).setData(found.st.data.map((p) => mapIndicatorPoint(found.st, p)) as never);
-        }),
+        ...drawn.map((spec) => () => void styledIndicator(spec, candles)),
+        ...builtin.flatMap(({ spec, id, entry }) =>
+          fillSteps(
+            () => {
+              const found = styledIndicator(spec, candles).find(({ cs }) => `${spec.id}|${cs.key}` === id);
+              return found?.st.data.map((p) => mapIndicatorPoint(found.st, p));
+            },
+            (points) => {
+              if (points) (entry.series as ISeriesApi<'Line'>).setData(points as never);
+            },
+          ),
+        ),
       );
-      switcher.run();
+      // A long history starts in a later task: this one already holds the render of the new bars.
+      if (candles.length >= LARGE_DATA_BARS) switcher.start();
+      else switcher.run();
       return;
     }
 
@@ -679,7 +691,7 @@ export function ChartPanel({
 
     if (indChanged || !incremental) {
       for (const spec of drawn) {
-        for (const { cs, st } of styledSeries(spec, candles)) {
+        for (const { cs, st } of styledIndicator(spec, candles)) {
           const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
           if (!entry) continue;
           const data = st.data.map((p) => mapIndicatorPoint(st, p));
@@ -689,7 +701,7 @@ export function ChartPanel({
       lastIndicatorsRef.current = drawn;
     } else {
       for (const spec of drawn) {
-        for (const { cs, st } of styledSeries(spec, candles)) {
+        for (const { cs, st } of styledIndicator(spec, candles)) {
           const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
           if (!entry || st.data.length === 0) continue;
           const point = mapIndicatorPoint(st, st.data[st.data.length - 1]);
@@ -715,7 +727,7 @@ export function ChartPanel({
     switcher.flush(); // a queued step may already have sent the old colours
     for (const spec of drawn) {
       if (spec.kind !== 'volume') continue;
-      for (const { cs, st } of styledSeries(spec, candles)) {
+      for (const { cs, st } of styledIndicator(spec, candles)) {
         const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
         if (entry) (entry.series as ISeriesApi<'Line'>).setData(st.data.map((p) => mapIndicatorPoint(st, p)) as never);
       }

@@ -7,6 +7,20 @@
 /** A task takes no further step once it has run this long. */
 const BUDGET_MS = 16;
 
+/**
+ * The two steps of a fill: making the data, then handing it to the chart. The library's part of a long history is one
+ * call that cannot be split, so our part does not run in the same task as it.
+ */
+export function fillSteps<T>(make: () => T, send: (data: T) => void): Array<() => void> {
+  let data: T;
+  return [
+    () => {
+      data = make();
+    },
+    () => send(data),
+  ];
+}
+
 export interface SwitchSchedulerOptions {
   /** The data set now on the chart: steps of any other are dropped. */
   currentKey: () => string;
@@ -69,6 +83,12 @@ export function createSwitchScheduler({ currentKey, onBusy, defer = later, now =
         key = forKey;
       }
       queue.push(...steps);
+    },
+    /** Starts on the queue in a later task, so it does not add to the one that queued it. A run already going is left alone. */
+    start(): void {
+      if (cancelTimer !== null || queue.length === 0) return;
+      setBusy(true);
+      cancelTimer = defer(() => pump(BUDGET_MS));
     },
     /** Starts on the queue now; what does not fit this task follows in later ones. A run already going is left alone. */
     run(): void {

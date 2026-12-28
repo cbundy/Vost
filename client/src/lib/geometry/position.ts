@@ -7,6 +7,7 @@
  * quotient is first cleaned of float noise (rounded to 6 decimals) so that an exact fit such as 250 / 0.1 is not
  * pushed down a whole unit by the binary representation of 0.1.
  */
+import { firstBarWhere } from '../barSearch.ts';
 import type { OhlcBar } from '../drawingGeometry';
 
 export type PositionSide = 'long' | 'short';
@@ -91,8 +92,9 @@ export type PositionOutcome = { result: 'target' | 'stop' | 'open'; time?: numbe
  */
 export function positionOutcome(side: PositionSide, prices: PositionPrices, startTime: number, endTime: number, candles: readonly OhlcBar[]): PositionOutcome {
   const { target, stop } = prices;
-  for (const c of candles) {
-    if (c.time <= startTime) continue;
+  // Called on every repaint: start at the first bar after the entry without walking the history before it.
+  for (let i = firstBarWhere(candles, (t) => t > startTime); i < candles.length; i++) {
+    const c = candles[i];
     if (c.time > endTime) break;
     const hitTarget = side === 'long' ? c.high >= target : c.low <= target;
     const hitStop = side === 'long' ? c.low <= stop : c.high >= stop;

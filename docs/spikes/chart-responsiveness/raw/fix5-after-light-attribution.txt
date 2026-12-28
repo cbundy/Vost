@@ -1,0 +1,82 @@
+commit 903759f1a693c755a6e33bc455cc0ad3dae5325f
+cores 4 (container quota 4 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 36 s
+filtered: CHART_PERF_ONLY=light:1,4:bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 11 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-light-1x-desktop.cpuprofile: busy 329 ms, idle 92 ms
+  lightweight-charts	81.8 ms	25%
+  chart code	6.9 ms	2%
+  react	5.1 ms	2%
+  other	235.4 ms	72%
+  time-to-position	1.2 ms	0.37%
+    161.0 ms	[other] (program)
+    28.7 ms	[other] (garbage collector)
+    14.8 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    7.0 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    6.4 ms	[lightweight-charts] Rb node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    5.8 ms	[lightweight-charts] M9 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    5.2 ms	[other] fetchHistory client/src/lib/providers/demo.ts:80
+    4.1 ms	[other] LK client/src/lib/indicatorCompute.ts:203
+    4.1 ms	[other] tI client/src/lib/providers/demo.ts:11
+    3.9 ms	[other] (anonymous) client/src/lib/random.ts:4
+    3.6 ms	[lightweight-charts] fS node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    3.6 ms	[lightweight-charts] data node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    2.9 ms	[lightweight-charts] $5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    2.9 ms	[lightweight-charts] Hn node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    2.4 ms	[lightweight-charts] z9 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    2.3 ms	[lightweight-charts] N5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    2.3 ms	[lightweight-charts] Fh node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    2.3 ms	[lightweight-charts] tfe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    2.3 ms	[lightweight-charts] Candlestick node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    1.8 ms	[other] (anonymous) client/src/components/TopBarMore.tsx:64
+    1.8 ms	[other] ol client/src/lib/indicatorCompute.ts:193
+    1.7 ms	[lightweight-charts] Au node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    1.7 ms	[other] XU client/src/lib/time.ts:91
+    1.7 ms	[other] getBoundingClientRect (native) in T client/src/components/usePaneLegends.ts:138
+    1.3 ms	[lightweight-charts] zh node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    1.2 ms	[other] (anonymous) client/src/lib/indicatorCompute.ts:260
+    1.2 ms	[lightweight-charts] _g node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    1.2 ms	[lightweight-charts] t.useBitmapCoordinateSpace node_modules/fancy-canvas/canvas-rendering-target.mjs:32
+    1.2 ms	[other] na shared/market.ts:44
+    1.2 ms	[lightweight-charts] ug node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-bars-1000-to-20000-light-4x-desktop.cpuprofile: busy 807 ms, idle 41 ms
+  lightweight-charts	189.7 ms	24%
+  chart code	20.4 ms	3%
+  react	21.7 ms	3%
+  other	575.4 ms	71%
+  time-to-position	3.3 ms	0.41%
+    421.6 ms	[other] (program)
+    57.5 ms	[other] (garbage collector)
+    50.6 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    20.8 ms	[lightweight-charts] $5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    16.9 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    14.8 ms	[lightweight-charts] Rb node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    11.5 ms	[other] fetchHistory client/src/lib/providers/demo.ts:80
+    8.4 ms	[other] getBoundingClientRect (native) in T client/src/components/usePaneLegends.ts:138
+    7.2 ms	[other] (anonymous) client/src/components/TopBarMore.tsx:64
+    6.8 ms	[lightweight-charts] M9 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    6.7 ms	[other] LK client/src/lib/indicatorCompute.ts:203
+    6.2 ms	[other] (anonymous) client/src/lib/random.ts:4
+    6.0 ms	[lightweight-charts] tfe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    5.6 ms	[other] ol client/src/lib/indicatorCompute.ts:193
+    5.3 ms	[lightweight-charts] Lg node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    5.1 ms	[other] (anonymous) client/src/lib/indicatorCompute.ts:260
+    3.8 ms	[lightweight-charts] _g node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    3.8 ms	[other] (anonymous)
+    3.8 ms	[lightweight-charts] zh node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    3.7 ms	[other] fetch (native) in U_ client/src/lib/storage.ts:58
+    3.7 ms	[lightweight-charts] A5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    3.6 ms	[other] elementsFromPoint
+    3.6 ms	[other] Cc client/src/lib/format.ts:6
+    3.6 ms	[lightweight-charts] N5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    3.4 ms	[lightweight-charts] fillText (native) in (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    3.3 ms	[chart code] (anonymous) client/src/components/ChartPanel.tsx:664
+    3.2 ms	[other] query
+    3.2 ms	[lightweight-charts] Candlestick node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    3.0 ms	[lightweight-charts] ug node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    2.5 ms	[lightweight-charts] wh node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7

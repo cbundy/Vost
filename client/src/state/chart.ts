@@ -54,6 +54,7 @@ import { nextPineSelection } from '../lib/pineSelection';
 import { CancelledError, workerCall } from './worker';
 import { reattachJobs, runJob, runOptimizerJob, ServerRestartedError, type JobRun, type JobSetting, type JobOptions } from './jobs';
 import { AUTO_UNMEASURED } from '../lib/benchmark';
+import { LARGE_DATA_BARS, afterPaint, nextTask } from '../lib/afterPaint';
 import type { BroadcastOpt, SyncChange } from '../lib/layoutSync';
 
 /** Latest Pine run of one indicator entry. `result` is kept while a newer run is in flight. */
@@ -636,7 +637,9 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     });
     olderSeq++;
     olderInflight = null;
-    schedulePineAll();
+    // Posting a long history to the Pine worker copies every bar: in a task of its own, not on top of the new bars'.
+    if (candles.length >= LARGE_DATA_BARS) setTimeout(schedulePineAll, 0);
+    else schedulePineAll();
   };
 
   const applyRange = (slice: Candle[], full: Candle[], range: TimeRange, fetched: boolean) => {
@@ -866,7 +869,13 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
       get().exitReplay();
       set({ loadState: 'loading', timeframe: tf });
       try {
+        // Bars made in the page arrive without a network wait: for a long history, let the loading state paint first,
+        // and show the bars in a task after the one that made them.
+        const inPage = provider.offline && bars >= LARGE_DATA_BARS;
+        if (inPage) await afterPaint();
+        if (token !== requestToken) return;
         const candles = await provider.fetchHistory({ symbol, timeframe: tf, bars, ...sourceOpt(provider) });
+        if (inPage) await nextTask();
         if (token !== requestToken) return; // a newer load or range fetch owns the data now
         if (candles.length < 2) throw new Error(`Not enough data returned for ${symbol}.`);
         setCandles(candles, `${provider.name} · ${toPrefixed(providerId, symbol)} · ${tf}`, null);

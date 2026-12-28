@@ -226,7 +226,10 @@ const COLUMNS = [
 async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFilter): Promise<{ rows: Row[]; profiles: Map<string, string> }> {
   const { page } = ctx;
   const rows: Row[] = [];
-  /** The CPU profile of the slowest run of each interaction on the heavy chart without throttling. */
+  /**
+   * The CPU profiles: of the slowest run of each interaction on the heavy chart without throttling, and of the slowest
+   * Bars change on every chart and throttle measured (named `<interaction>-<chart>-<throttle>x` for the others).
+   */
   const profiles = new Map<string, string>();
   const wanted = (name: PerfInteraction) => only.interactions.includes(name);
   const sleep = (ms: number) => page.waitForTimeout(ms);
@@ -280,7 +283,9 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
 
   let profile: Profile;
   let throttle = 1;
-  const profiling = () => profile.name === 'heavy' && throttle === 1;
+  const mainChart = () => profile.name === 'heavy' && throttle === 1;
+  const profiling = (name: PerfInteraction) => mainChart() || name === 'bars-1000-to-20000';
+  const profileName = (name: PerfInteraction) => (mainChart() ? name : `${name}-${profile.name}-${throttle}x`);
   /** The run takes many minutes on the heavy chart: say where it is. */
   const progress = (what: string) => process.stderr.write(`chart-perf ${new Date().toISOString().slice(11, 19)} ${profile.name} ${throttle}x ${what}\n`);
   const slow = (rate: number) => cdp.send('Emulation.setCPUThrottlingRate', { rate });
@@ -288,7 +293,7 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
    * Runs one measured repetition: throttled (preparing and checking are not, which changes no number and saves many
    * minutes on the heavy chart) and under the CPU profiler where one is wanted.
    */
-  const profiled = async <T>(measured: () => Promise<T>): Promise<{ result: T; cpu: string | null }> => {
+  const profiled = async <T>(name: PerfInteraction, measured: () => Promise<T>): Promise<{ result: T; cpu: string | null }> => {
     const fn = async () => {
       await slow(throttle);
       try {
@@ -297,7 +302,7 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
         await slow(1);
       }
     };
-    if (!profiling()) return { result: await fn(), cpu: null };
+    if (!profiling(name)) return { result: await fn(), cpu: null };
     await cdp.send('Profiler.start');
     const result = await fn();
     const { profile: cpu } = await cdp.send('Profiler.stop');
@@ -336,7 +341,7 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
         await view();
         await rep.prepare?.();
         if (!rep.busy) await calm();
-        const { result, cpu } = await profiled(async () => {
+        const { result, cpu } = await profiled(name, async () => {
           await page.evaluate(() => (window as unknown as PerfWindow).__perf.start());
           await rep.act();
           await sleep(200);
@@ -346,7 +351,7 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
         const slowness = percentile(result.frames, 95) ?? 0;
         if (cpu && slowness > worst) {
           worst = slowness;
-          profiles.set(name, cpu);
+          profiles.set(profileName(name), cpu);
         }
         await rep.verify?.();
       }
@@ -378,13 +383,13 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
             await measure(); // only to get back to where the next measured switch starts
             continue;
           }
-          const { result, cpu } = await profiled(measure);
+          const { result, cpu } = await profiled(part.name, measure);
           const got = results[n];
           got.records.push(result.record);
           got.settled.push(result.settled);
           if (cpu && result.settled > got.worst) {
             got.worst = result.settled;
-            profiles.set(part.name, cpu);
+            profiles.set(profileName(part.name), cpu);
           }
         }
         await after?.();
@@ -626,7 +631,7 @@ export const chartPerf: Scenario = {
     await ctx.writeText('timings', toTsv(COLUMNS, rows));
     const written: string[] = [];
     for (const [name, cpu] of profiles) written.push(await ctx.writeFile(name, 'cpuprofile', cpu));
-    // Only the heavy chart at 1x is profiled: a run filtered to something else has nothing to attribute.
+    // A run filtered to interactions that are not profiled has nothing to attribute.
     if (written.length === 0) return;
     const dir = path.dirname(written[0]);
     // The attribution reads every profile there: drop the ones an earlier run left, which this run did not replace.
@@ -640,7 +645,7 @@ export const chartPerf: Scenario = {
         `user agent ${await ctx.page.evaluate(() => navigator.userAgent)}`,
         `run took ${Math.round((Date.now() - started) / 1000)} s`,
         ...(filter ? [`filtered: CHART_PERF_ONLY=${filter}`] : []),
-        'CPU profiles of the slowest run of each interaction on the heavy chart at 1x (main thread only)',
+        'CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)',
       ];
       await ctx.writeText('attribution', `${header.join('\n')}\n\n${stdout}`);
     });

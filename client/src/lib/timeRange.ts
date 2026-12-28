@@ -75,17 +75,29 @@ export function chartRangeErrorText(error: ChartRangeError): string {
   return `Fewer than ${CHART_MIN_BARS} bars in the chart range`;
 }
 
+/** One formatter per zone: building one costs far more than formatting with it. */
+const inputFormats = new Map<string, Intl.DateTimeFormat>();
+
+function inputFormat(tz: string): Intl.DateTimeFormat {
+  let format = inputFormats.get(tz);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    inputFormats.set(tz, format);
+  }
+  return format;
+}
+
 /** "YYYY-MM-DDTHH:mm" wall clock of an instant in a zone (datetime-local value). */
 export function toZonedInputValue(sec: number, tz: string): string {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(sec * 1000));
+  const parts = inputFormat(tz).formatToParts(new Date(sec * 1000));
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
