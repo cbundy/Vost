@@ -1,4 +1,4 @@
-import { chartTheme, downColor, theme, themeFont, upColor, useAppearance } from '../lib/theme';
+import { borderDownColor, borderUpColor, chartTheme, downColor, theme, themeFont, upColor, useAppearance, wickDownColor, wickUpColor } from '../lib/theme';
 import {
   AreaSeries,
   CandlestickSeries,
@@ -224,9 +224,11 @@ export function ChartPanel({
     const candleSeries = chart.addSeries(CandlestickSeries, {
       upColor: upColor(),
       downColor: downColor(),
-      borderVisible: false,
-      wickUpColor: upColor(),
-      wickDownColor: downColor(),
+      borderVisible: true,
+      borderUpColor: borderUpColor(),
+      borderDownColor: borderDownColor(),
+      wickUpColor: wickUpColor(),
+      wickDownColor: wickDownColor(),
       priceLineWidth: 1,
       priceLineStyle: LineStyle.Dotted,
     });
@@ -268,8 +270,10 @@ export function ChartPanel({
     candleSeriesRef.current?.applyOptions({
       upColor: upColor(),
       downColor: downColor(),
-      wickUpColor: upColor(),
-      wickDownColor: downColor(),
+      borderUpColor: borderUpColor(),
+      borderDownColor: borderDownColor(),
+      wickUpColor: wickUpColor(),
+      wickDownColor: wickDownColor(),
     });
     // A bundled face may still be downloading: once it is ready, apply the options again so the axis text does
     // not stay on the fallback font.
@@ -704,6 +708,21 @@ export function ChartPanel({
     updateLegend(candles[candles.length - 1]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartApi, candles, dataKey, drawn]);
+
+  /* The volume bars carry palette colours in their data: another appearance sends them again, the view kept. */
+  useEffect(() => {
+    if (!chartApi || candles.length === 0) return;
+    switcher.flush(); // a queued step may already have sent the old colours
+    for (const spec of drawn) {
+      if (spec.kind !== 'volume') continue;
+      for (const { cs, st } of styledSeries(spec, candles)) {
+        const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
+        if (entry) (entry.series as ISeriesApi<'Line'>).setData(st.data.map((p) => mapIndicatorPoint(st, p)) as never);
+      }
+    }
+    // Only the appearance: new bars and indicators are sent by the data effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appearance]);
 
   /* A backtest or optimizer run that loaded older history asks the chart to show its range (once). */
   const viewRequest = useChart((s) => s.viewRequest);

@@ -4,7 +4,9 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { MODE_IDS } from '../../../shared/themes.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getMode, getTheme, isThemeId, labelChipFill, modeColors, onThemeChange, registerTheme, rgba, setMode, setTheme, theme, useActiveTheme, useAppearance, themeColors, themeFont, themeIds, themeVar, upColor, type ThemeColors } from './theme';
+import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getMode, getTheme, isThemeId, labelChipFill, modeColors, onThemeChange, registerTheme, rgba, setMode, setPalette, getPalette, setTheme, theme, borderDownColor, borderUpColor, volumeDownColor, volumeUpColor, wickDownColor, wickUpColor, useActiveTheme, useAppearance, appearanceKey, themeColors, themeFont, themeIds, themeVar, upColor, type ThemeColors } from './theme';
+import { CHART_PALETTES } from './chartPalettes';
+import { DEFAULT_PALETTE_ID, PALETTE_IDS } from '../../../shared/themes.ts';
 
 const css = readFileSync(fileURLToPath(new URL('../styles.css', import.meta.url)), 'utf8');
 const rootBlock = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
@@ -144,8 +146,8 @@ describe('chart colours', () => {
       paneSeparatorHover: 'rgba(255,255,255,0.05)',
       highLowText: '#f2f2f2',
     });
-    expect(upColor()).toBe('#23d18b');
-    expect(downColor()).toBe('#d9303e');
+    expect(upColor()).toBe('#d97755'); // the default palette, Terracotta
+    expect(downColor()).toBe('#cecece');
   });
 
   it('a theme registered with chart overrides gets them; one without gets the palette-derived values', () => {
@@ -274,8 +276,8 @@ describe('switching theme', () => {
     expect(chartTheme.background).toBe(fixture.bg);
     expect(chartTheme.text).toBe(fixture.muted);
     expect(editorTheme().background).toBe(fixture.bg2);
-    expect(upColor()).toBe(fixture.green);
-    expect(downColor()).toBe(fixture.red);
+    // The candle colours are the chart palette's: a theme does not change them.
+    expect([upColor(), downColor()]).toEqual([classic.up, classic.down]);
     setTheme('classic');
     expect({ theme: { ...theme }, chart: { ...chartTheme }, editor: editorTheme(), up: upColor(), down: downColor() }).toEqual(classic);
     expect(document.documentElement.getAttribute('data-theme')).toBe('classic');
@@ -344,7 +346,8 @@ describe('colour modes', () => {
       }
       setMode(mode);
       expect({ ...theme }).toEqual(modeColors(mode));
-      expect([upColor(), downColor(), editorTheme().background]).toEqual([modeColors(mode).green, modeColors(mode).red, modeColors(mode).bg2]);
+      const terracotta = mode === 'dark' || mode === 'gray' ? ['#d97755', '#cecece'] : ['#0b9982', '#f03645'];
+      expect([upColor(), downColor(), editorTheme().background]).toEqual([...terracotta, modeColors(mode).bg2]);
     });
 
     it(`${mode}: body text and muted labels are readable`, () => {
@@ -384,7 +387,7 @@ describe('colour modes', () => {
     expect(getMode()).toBe('gray');
     expect(getTheme()).toBe('openmarket');
     expect(read()).toContain('openmarket:gray');
-    expect(read()).toMatch(/openmarket:gray openmarket</);
+    expect(read()).toMatch(/openmarket:gray:terracotta openmarket</);
   });
 
   it('falls back to dark for an unknown mode', () => {
@@ -404,3 +407,59 @@ describe('colour modes', () => {
     expect(using('useAppearance').length).toBe(11);
   });
 });
+
+describe('chart palettes', () => {
+  const attrs = new Map<string, string>();
+  beforeEach(() => {
+    attrs.clear();
+    vi.stubGlobal('document', { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } });
+  });
+  afterEach(() => {
+    setPalette(DEFAULT_PALETTE_ID);
+    setMode('dark');
+    vi.unstubAllGlobals();
+  });
+
+  const live = () => ({
+    up: upColor(), down: downColor(), wickUp: wickUpColor(), wickDown: wickDownColor(),
+    borderUp: borderUpColor(), borderDown: borderDownColor(), volumeUp: volumeUpColor(), volumeDown: volumeDownColor(),
+  });
+  const HEX = /^#[0-9a-f]{6}$/;
+  const RGBA = /^rgba\(\d{1,3},\d{1,3},\d{1,3},0\.\d+\)$/;
+
+  it.each(PALETTE_IDS)('%s has all eight colours in every mode, and the getters return them', (id) => {
+    setPalette(id);
+    expect(getPalette()).toBe(id);
+    for (const mode of MODE_IDS) {
+      setMode(mode);
+      const c = CHART_PALETTES[id][mode];
+      expect(Object.keys(c).sort()).toEqual(['borderDown', 'borderUp', 'down', 'up', 'volumeDown', 'volumeUp', 'wickDown', 'wickUp']);
+      for (const k of ['up', 'down', 'wickUp', 'wickDown', 'borderUp', 'borderDown'] as const) expect(c[k], k).toMatch(HEX);
+      for (const k of ['volumeUp', 'volumeDown'] as const) expect(c[k], k).toMatch(RGBA);
+      expect(live()).toEqual(c);
+    }
+  });
+
+  it('no two palettes look alike', () => {
+    for (const mode of MODE_IDS) expect(new Set(PALETTE_IDS.map((id) => `${CHART_PALETTES[id][mode].up}${CHART_PALETTES[id][mode].down}`)).size, mode).toBe(PALETTE_IDS.length);
+  });
+
+  it('setPalette puts the id on the page, tells subscribers and changes the appearance', () => {
+    const before = appearanceKey();
+    const heard = vi.fn();
+    const off = onThemeChange(heard);
+    setPalette('volt');
+    off();
+    expect(attrs.get('data-palette')).toBe('volt');
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(appearanceKey()).not.toBe(before);
+  });
+
+  it.each(['sepia', '', '__proto__'])('falls back to the default for the unknown id "%s"', (id) => {
+    setPalette('volt');
+    setPalette(id);
+    expect(getPalette()).toBe('terracotta');
+    expect(attrs.get('data-palette')).toBe('terracotta');
+  });
+});
+

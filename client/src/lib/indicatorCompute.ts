@@ -7,6 +7,7 @@ import type { Candle } from '../types';
 import type { PineCalculation, PineInputValue } from './pine/types';
 import type { TimeframeKind } from './drawingStyle';
 import type { IndicatorStyle } from './plotStyle';
+import { volumeDownColor, volumeUpColor } from './theme';
 
 export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'pine';
 
@@ -260,7 +261,7 @@ export function computeIndicator(spec: IndicatorSpec, candles: Candle[]): Comput
         .map((c) => ({
           time: c.time,
           value: Math.max(0, c.volume),
-          color: c.close >= c.open ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)',
+          color: c.close >= c.open ? volumeUpColor() : volumeDownColor(),
         }));
       return [
         {

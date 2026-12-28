@@ -12,7 +12,7 @@ import {
 } from 'lightweight-charts';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Candle } from '../../../shared/market.ts';
-import { chartTheme, downColor, theme, upColor, useAppearance } from '../lib/theme';
+import { borderDownColor, borderUpColor, chartTheme, downColor, upColor, useAppearance, wickDownColor, wickUpColor } from '../lib/theme';
 import { strokeTrade, type HighlightTrade, type Tool } from './brush';
 import { openingRange } from './data';
 import { FoundMarks } from './foundMarks';
@@ -200,10 +200,10 @@ function candleColors() {
   return {
     upColor: upColor(),
     downColor: downColor(),
-    borderUpColor: upColor(),
-    borderDownColor: downColor(),
-    wickUpColor: upColor(),
-    wickDownColor: downColor(),
+    borderUpColor: borderUpColor(),
+    borderDownColor: borderDownColor(),
+    wickUpColor: wickUpColor(),
+    wickDownColor: wickDownColor(),
   };
 }
 
@@ -211,7 +211,7 @@ function markersFor(trades: readonly HighlightTrade[]): SeriesMarker<Time>[] {
   const out: SeriesMarker<Time>[] = [];
   for (const t of trades) {
     const long = t.side === 'long';
-    const color = long ? theme.green : theme.red;
+    const color = long ? upColor() : downColor();
     out.push({ time: t.entryTime as Time, position: long ? 'belowBar' : 'aboveBar', shape: long ? 'arrowUp' : 'arrowDown', color, text: 'in' });
     out.push({ time: t.exitTime as Time, position: long ? 'aboveBar' : 'belowBar', shape: 'circle', color, text: 'out' });
   }

@@ -5,13 +5,24 @@ import type { JobSetting } from '../lib/benchmark';
 import { Modal } from './Modal';
 import { BenchmarkSection } from './BenchmarkSection';
 import { loadBenchmark } from '../lib/benchmark';
-import type { ModeId } from '../../../shared/themes.ts';
+import type { ModeId, PaletteId } from '../../../shared/themes.ts';
 
 export const MODE_OPTIONS: { value: ModeId; label: string; hint: string }[] = [
   { value: 'dark', label: 'Dark', hint: 'Near-black ground, the default.' },
   { value: 'gray', label: 'Gray', hint: 'A softer blue-grey dark.' },
   { value: 'light', label: 'Light', hint: 'White ground with dark ink.' },
   { value: 'cream', label: 'Cream', hint: 'Warm paper ground with deep teal ink.' },
+];
+
+export const PALETTE_OPTIONS: { value: PaletteId; label: string }[] = [
+  { value: 'volt', label: 'Volt' },
+  { value: 'terracotta', label: 'Terracotta' },
+  { value: 'seoul', label: 'Seoul' },
+  { value: 'shanghai', label: 'Shanghai' },
+  { value: 'classic', label: 'Classic' },
+  { value: 'sourgum', label: 'Sourgum' },
+  { value: 'carbon', label: 'Carbon' },
+  { value: 'quartz', label: 'Quartz' },
 ];
 
 const PINE_OPTIONS: { value: 'forming' | 'finished'; label: string; hint: string }[] = [
@@ -55,6 +66,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const setJobPlace = useStore((s) => s.setJobPlace);
   const mode = useStore((s) => s.mode);
   const setMode = useStore((s) => s.setMode);
+  const palette = useStore((s) => s.palette);
+  const setPalette = useStore((s) => s.setPalette);
   const [benchmark, setBenchmark] = useState(loadBenchmark);
   return (
     <Modal title="Settings" onClose={onClose} width={460}>
@@ -68,6 +81,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 <span className="settings-radio-label">{o.label}</span>
                 <span className="hint settings-radio-hint">{o.hint}</span>
               </span>
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="settings-row">
+          <legend>Chart colors</legend>
+          {PALETTE_OPTIONS.map((o) => (
+            <label key={o.value} className="settings-radio">
+              <input type="radio" name="palette" value={o.value} checked={palette === o.value} onChange={() => setPalette(o.value)} />
+              <span className="settings-radio-label">{o.label}</span>
             </label>
           ))}
         </fieldset>

@@ -7,7 +7,7 @@ import type {
   SeriesAttachedParameter,
   Time,
 } from 'lightweight-charts';
-import { theme } from '../lib/theme';
+import { downColor, upColor } from '../lib/theme';
 import type { HighlightTrade } from './brush';
 
 export class TradeBands implements ISeriesPrimitive<Time> {
@@ -64,7 +64,7 @@ export class TradeBands implements ISeriesPrimitive<Time> {
       const x2 = ts.timeToCoordinate(t.exitTime as Time);
       if (x1 === null || x2 === null) return;
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = t.side === 'long' ? theme.green : theme.red;
+      ctx.fillStyle = t.side === 'long' ? upColor() : downColor();
       ctx.fillRect(x1 - half, 0, x2 - x1 + half * 2, height);
     };
     for (const t of this.bands) draw(t, 0.18);

@@ -109,9 +109,9 @@ describe('CountdownPrimitive under OpenMarket', () => {
       prim.attached({ series: { priceToCoordinate: () => 100 }, requestUpdate: vi.fn() } as never);
       return prim.priceAxisViews()[0];
     };
-    expect(mk(true).backColor()).toBe('#23d18b');
-    expect(mk(true).textColor()).toBe('#ffffff'); // textOn: luminance 0.58 is under its 0.6 cut
-    expect(mk(false).backColor()).toBe('#d9303e');
-    expect(mk(false).textColor()).toBe('#ffffff');
+    expect(mk(true).backColor()).toBe('#d97755'); // the default chart palette, Terracotta
+    expect(mk(true).textColor()).toBe('#ffffff'); // textOn: luminance 0.57 is under its 0.6 cut
+    expect(mk(false).backColor()).toBe('#cecece');
+    expect(mk(false).textColor()).toBe('#000000'); // a light grey takes dark text
   });
 });

@@ -4861,6 +4861,10 @@ table.data-table th.sortable .sort-btn:focus-visible {
   gap: 10px;
 }
 
+fieldset.settings-row + fieldset.settings-row {
+  margin-top: 14px;
+}
+
 .settings-row legend {
   padding: 0;
   margin-bottom: 8px;

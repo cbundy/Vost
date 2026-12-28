@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_MODE_ID, DEFAULT_THEME_ID, isModeId, type ModeId, type ThemeId } from '../../../shared/themes.ts';
+import { DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, DEFAULT_THEME_ID, isModeId, isPaletteId, type ModeId, type PaletteId, type ThemeId } from '../../../shared/themes.ts';
+import { CHART_PALETTES, type PaletteColors } from './chartPalettes.ts';
 
 /**
  * The Vost palette as JS values for the places CSS variables cannot reach (the chart canvases and the code
@@ -8,7 +9,7 @@ import { DEFAULT_MODE_ID, DEFAULT_THEME_ID, isModeId, type ModeId, type ThemeId 
  * `themes/openmarket.css` (dark) and `themes/modes.css` (gray, light, cream), which the same test checks.
  *
  * The active theme can change while the app runs (`setTheme`), so `theme`, `chartTheme`, `editorTheme` and the
- * candle colours read it at use time. Never keep one of their values in a module-scope constant: read it where
+ * candle and volume colours (of the chart palette, `setPalette`) read it at use time. Never keep one of their values in a module-scope constant: read it where
  * it is painted and repaint on `onThemeChange`.
  */
 export type ThemeKey =
@@ -176,6 +177,7 @@ const CHART_OVERRIDES: Record<string, Partial<ChartColors> | undefined> = { open
 
 let activeId: string = DEFAULT_THEME_ID;
 let activeMode: ModeId = DEFAULT_MODE_ID;
+let activePalette: PaletteId = DEFAULT_PALETTE_ID;
 let active: ThemeColors = CLASSIC;
 const listeners = new Set<() => void>();
 
@@ -237,6 +239,17 @@ export function getMode(): ModeId {
   return activeMode;
 }
 
+/** Picks the chart palette (an unknown id falls back to the default), sets `data-palette` and tells subscribers. */
+export function setPalette(id: string): void {
+  activePalette = isPaletteId(id) ? id : DEFAULT_PALETTE_ID;
+  if (typeof document !== 'undefined') document.documentElement.setAttribute('data-palette', activePalette);
+  repaint();
+}
+
+export function getPalette(): PaletteId {
+  return activePalette;
+}
+
 /** The palette of a colour mode. */
 export function modeColors(id: ModeId): ThemeColors {
   return MODE_THEMES[id];
@@ -247,7 +260,7 @@ export function isLightMode(): boolean {
   return activeId === 'openmarket' && (activeMode === 'light' || activeMode === 'cream');
 }
 
-/** Calls `fn` after every theme or mode change; returns the unsubscribe. */
+/** Calls `fn` after every theme, mode or chart palette change; returns the unsubscribe. */
 export function onThemeChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => {
@@ -291,9 +304,16 @@ export const THEME_CSS_VARS: Record<ThemeKey, string> = {
 /** The box behind a canvas label written in theme ink: near-black on a dark ground, the ground on a light one. */
 export const labelChipFill = (): string => (isLightMode() ? rgba(active.bg, 0.92) : 'rgba(23,23,27,0.92)');
 
-/** Candle and equity colours of the active theme. */
-export const upColor = (): string => active.green;
-export const downColor = (): string => active.red;
+/** Candle, volume, equity and trade-marker colours of the chart palette in the active mode. */
+const candles = (): PaletteColors => CHART_PALETTES[activePalette][activeMode];
+export const upColor = (): string => candles().up;
+export const downColor = (): string => candles().down;
+export const wickUpColor = (): string => candles().wickUp;
+export const wickDownColor = (): string => candles().wickDown;
+export const borderUpColor = (): string => candles().borderUp;
+export const borderDownColor = (): string => candles().borderDown;
+export const volumeUpColor = (): string => candles().volumeUp;
+export const volumeDownColor = (): string => candles().volumeDown;
 
 /** `#rrggbb` to `rgba(r,g,b,a)`. */
 export function rgba(hex: string, alpha: number): string {
@@ -340,9 +360,10 @@ export function useActiveTheme(): string {
   return useSyncExternalStore(onThemeChange, getTheme, getTheme);
 }
 
-const appearance = (): string => `${activeId}:${activeMode}`;
+/** Names everything a paint reads from here: it differs whenever the look, the mode or the chart palette does. */
+export const appearanceKey = (): string => `${activeId}:${activeMode}:${activePalette}`;
 
-/** The look and mode as React state: a component that paints from `theme` re-renders when either changes. */
+/** `appearanceKey` as React state: a component that paints from here re-renders when it changes. */
 export function useAppearance(): string {
-  return useSyncExternalStore(onThemeChange, appearance, appearance);
+  return useSyncExternalStore(onThemeChange, appearanceKey, appearanceKey);
 }

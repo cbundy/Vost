@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const setMode = vi.fn();
+const setPalette = vi.fn();
 const state: Record<string, unknown> = {
   mode: 'dark', setMode,
+  palette: 'seoul', setPalette,
   historyLoading: 'scroll', setHistoryLoading: vi.fn(), barCountdown: false, setBarCountdown: vi.fn(),
   highLowLabels: false, setHighLowLabels: vi.fn(), pineHigherBars: 'forming', setPineHigherBars: vi.fn(),
   jobPlace: 'browser', setJobPlace: vi.fn(),
@@ -12,6 +14,7 @@ vi.mock('../state/store', () => ({ useStore: (sel: (s: typeof state) => unknown)
 vi.mock('react', async (orig) => ({ ...(await orig<typeof import('react')>()), useState: (init: unknown) => [typeof init === 'function' ? (init as () => unknown)() : init, () => {}] }));
 vi.mock('../lib/benchmark', () => ({ loadBenchmark: () => null }));
 
+import { PALETTE_IDS } from '../../../shared/themes.ts';
 import { SettingsDialog } from './SettingsDialog';
 
 /** Every element of a React tree that satisfies `pick`. */
@@ -37,5 +40,16 @@ describe('SettingsDialog Appearance section', () => {
   it.each(['gray', 'light', 'cream'])('calls the store setMode with %s when it is ticked', (id) => {
     radios.find((r) => r.props.value === id).props.onChange();
     expect(setMode).toHaveBeenLastCalledWith(id);
+  });
+
+  const palettes = find(tree, (el) => el.type === 'input' && el.props.name === 'palette');
+
+  it('offers the eight chart palettes by name, with the stored one checked', () => {
+    expect(palettes.map((r) => [r.props.value, r.props.checked])).toEqual(PALETTE_IDS.map((id) => [id, id === 'seoul']));
+  });
+
+  it.each(PALETTE_IDS)('calls the store setPalette with %s when it is ticked', (id) => {
+    palettes.find((r) => r.props.value === id).props.onChange();
+    expect(setPalette).toHaveBeenLastCalledWith(id);
   });
 });

@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const LIVE = new Set(['theme', 'chartTheme', 'editorTheme', 'upColor', 'downColor']);
+const LIVE = new Set(['theme', 'chartTheme', 'editorTheme', 'upColor', 'downColor', 'wickUpColor', 'wickDownColor', 'borderUpColor', 'borderDownColor', 'volumeUpColor', 'volumeDownColor']);
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

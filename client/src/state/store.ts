@@ -8,8 +8,8 @@
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { DEFAULT_BAR_POS, sanitizeBarPos, sanitizeCursorKind, sanitizeFavorites, sanitizeLastTool, type BarPos, type CursorKind } from '../lib/drawingRail';
 import { create } from 'zustand';
-import { setMode as setActiveMode, setTheme as setActiveTheme } from '../lib/theme';
-import { DEFAULT_MODE_ID, isModeId, type ModeId } from '../../../shared/themes.ts';
+import { setMode as setActiveMode, setPalette as setActivePalette, setTheme as setActiveTheme } from '../lib/theme';
+import { DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, isModeId, isPaletteId, type ModeId, type PaletteId } from '../../../shared/themes.ts';
 import type { Dataset } from '../types';
 import { uid } from '../types';
 import { appendMessage, markAllRead, type InboxMessage, type MessageSeverity } from '../lib/messages';
@@ -109,6 +109,7 @@ interface Prefs {
   historyLoading?: HistoryLoading;
   barCountdown?: boolean;
   mode?: ModeId;
+  palette?: PaletteId;
   highLowLabels?: boolean;
   pineHigherBars?: 'forming' | 'finished';
   jobPlace?: JobSetting;
@@ -130,13 +131,18 @@ const sanitizeModel = (v: unknown): string | null => (typeof v === 'string' && v
 /** A stored colour mode as a known one; anything else is the default mode. */
 const sanitizeMode = (v: unknown): ModeId => (isModeId(v) ? v : DEFAULT_MODE_ID);
 
+/** A stored chart palette as a known one; anything else is the default palette. */
+const sanitizePalette = (v: unknown): PaletteId => (isPaletteId(v) ? v : DEFAULT_PALETTE_ID);
+
 /**
- * Applies the look and the saved colour mode (`data-theme`, `data-mode`); the page calls it once storage is ready,
+ * Applies the look, the saved colour mode and chart palette (`data-theme`, `data-mode`, `data-palette`); the page calls it once storage is ready,
  * before it mounts. A saved `theme` of an older version does not count: there is one look.
  */
 export function applyStoredTheme(): void {
   setActiveTheme('openmarket');
-  setActiveMode(sanitizeMode(loadJson<Prefs>(PREFS_KEY, defaultPrefs).mode));
+  const prefs = loadJson<Prefs>(PREFS_KEY, defaultPrefs);
+  setActiveMode(sanitizeMode(prefs.mode));
+  setActivePalette(sanitizePalette(prefs.palette));
 }
 const DATASETS_KEY = 'datasets.v1';
 const MAX_PERSISTED_DATASETS_BYTES = 4_500_000;
@@ -254,6 +260,7 @@ export interface AppState {
   barCountdown: boolean;
   /** The colour mode. */
   mode: ModeId;
+  palette: PaletteId;
   /** Show High and Low labels on the price scale for the bars on screen. */
   highLowLabels: boolean;
   /** Pine: whether the live bar sees the forming higher-timeframe bar or only finished ones. */
@@ -340,6 +347,7 @@ export interface AppState {
   setBarCountdown(v: boolean): void;
   /** Switches the colour mode now (charts, drawings and the editor repaint) and saves the choice. */
   setMode(id: string): void;
+  setPalette(id: string): void;
   setHighLowLabels(v: boolean): void;
   setPineHigherBars(v: 'forming' | 'finished'): void;
   setJobPlace(v: JobSetting): void;
@@ -434,6 +442,7 @@ export const useStore = create<AppState>()((set, get) => {
       historyLoading: s.historyLoading,
       barCountdown: s.barCountdown,
       mode: s.mode,
+      palette: s.palette,
       assistantModel: s.assistantModel ?? undefined,
       highLowLabels: s.highLowLabels,
       pineHigherBars: s.pineHigherBars,
@@ -640,6 +649,7 @@ export const useStore = create<AppState>()((set, get) => {
     historyLoading: 'scroll',
     barCountdown: true,
     mode: DEFAULT_MODE_ID,
+    palette: DEFAULT_PALETTE_ID,
     highLowLabels: true,
     pineHigherBars: 'forming',
     jobPlace: 'browser',
@@ -753,6 +763,7 @@ export const useStore = create<AppState>()((set, get) => {
         historyLoading: prefs.historyLoading === 'all' ? 'all' : 'scroll',
         barCountdown: prefs.barCountdown !== false,
         mode: sanitizeMode(prefs.mode),
+        palette: sanitizePalette(prefs.palette),
         highLowLabels: prefs.highLowLabels !== false,
         pineHigherBars: prefs.pineHigherBars === 'finished' ? 'finished' : 'forming',
         jobPlace: sanitizeJobSetting(prefs.jobPlace),
@@ -922,6 +933,13 @@ export const useStore = create<AppState>()((set, get) => {
       const next = sanitizeMode(id);
       setActiveMode(next);
       set({ mode: next });
+      persistPrefs();
+    },
+
+    setPalette(id) {
+      const next = sanitizePalette(id);
+      setActivePalette(next);
+      set({ palette: next });
       persistPrefs();
     },
 

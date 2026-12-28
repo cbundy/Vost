@@ -85,7 +85,7 @@ describe('styledBuiltin with a style', () => {
     expect(over.data.every((p) => p.color === undefined)).toBe(true);
     const half = styledBuiltin(vol, { plots: { [key]: { opacity: 50 } } }, times);
     expect(half.data[0].color).toBe(withOpacity(vol.data[0].color!, 50));
-    expect(half.data[0].color).toMatch(/^rgba\(\d+,\d+,\d+,0\.175\)$/);
+    expect(half.data[0].color).toMatch(/^rgba\(\d+,\d+,\d+,0\.1\)$/);
   });
   it('opacity alone scales the alpha of the base colour (BB upper keeps its 0.55)', () => {
     const bb = computeIndicator(spec('bb'), candles);

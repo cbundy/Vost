@@ -20,7 +20,7 @@ The chart pans, zooms and resizes with the window, and works on a narrow screen 
 
 Once candles are showing, a toolbar above the chart lets you mark the trades you would have taken, with a brush. These marks are what the tool learns a strategy from; you need at least 30 of them.
 
-- **Brush long** and **Brush short**: pick one (it shows as pressed), then press on the chart, drag across some bars and let go. The bars from the first to the last one you touched become one trade, shaded green for long or red for short, with an entry and an exit marker. Dragging right to left gives the same trade. A plain click, or a drag over a single bar, marks nothing.
+- **Brush long** and **Brush short**: pick one (it shows as pressed), then press on the chart, drag across some bars and let go. The bars from the first to the last one you touched become one trade, shaded in the rising candle colour for long or the falling one for short (the [Chart colors](getting-started.md#the-settings-popup) palette), with an entry and an exit marker. Dragging right to left gives the same trade. A plain click, or a drag over a single bar, marks nothing.
 - **Eraser**: drag over trades to remove every one you touch.
 - **Undo**, **Redo** and **Clear** (which asks first) work on the marks of this chart.
 - While a tool is on, dragging paints instead of moving the chart. Press the tool again, or **Escape**, to pan and zoom as before. One finger paints on a touch screen.

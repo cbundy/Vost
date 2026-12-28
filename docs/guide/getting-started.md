@@ -59,7 +59,7 @@ The **Help** button (the question mark at the right end of [the footer](#the-foo
 
 ## The Settings popup
 
-**Settings** is in the profile **Menu** at the right end of the nav row. Its **Appearance** section holds **Mode**, the colours of the whole app:
+**Settings** is in the profile **Menu** at the right end of the nav row. Its **Appearance** section holds **Mode**, the colours of the whole app, and **Chart colors**, the colours of the candles. **Mode** is one of:
 
 - **Dark** (the default): a near-black ground with a near-white accent.
 - **Gray**: a softer blue-grey dark.
@@ -83,6 +83,12 @@ A choice repaints the app, the chart (its ground, grid, scales, crosshair, legen
 ![The Pine editor in Cream](../evidence/appearance/appearance-cream-pine-desktop.png)
 
 ![The manual in Cream](../evidence/theme-screens/theme-screens-cream-manual-desktop.png)
+
+**Chart colors** is one of **Volt**, **Terracotta** (the default), **Seoul**, **Shanghai**, **Classic**, **Sourgum**, **Carbon** or **Quartz**. It colours the candles, their wicks and borders, the volume bars and the trade markers on every chart, including the strategy maker's, and the equity curves and the optimizer's heatmap, in every mode. Most palettes use slightly different shades on a dark ground (Dark, Gray) and on a light one (Light, Cream). Terracotta, for example, draws rising candles orange and falling ones light grey in Dark, and teal and red in Cream. A choice repaints the open charts at once and is kept the next time you open Vost. A colour you set yourself in an indicator's style still wins.
+
+![The Chart colors choice with Terracotta picked](../evidence/appearance/appearance-chart-colors-settings-desktop.png)
+
+![Cream with the Seoul palette: rising candles red, falling ones blue](../evidence/appearance/appearance-cream-seoul-desktop.png)
 
 Its **Charts** section holds **Chart history**: **Load as you scroll back** (the default; older bars load in pages as you scroll or zoom back) or **Load all bars at once** (the **Number of bars** menu then sets how many bars load). Its **Pine scripts** section holds **Higher timeframes on the live bar**: **Follow the forming bar (as TradingView)** (the default) or **Only finished bars (no repaint)**, which keeps a script that declares a higher timeframe from changing its live bar later (see [Repainting](pine.md#repainting)). Its **Heavy jobs** section holds **Run backtests, optimizer, Monte Carlo and the strategy maker on**: **Browser** (the default; runs in this tab and stops when the tab closes), **Server** (keeps running when the tab closes, and the result shows when you reopen the chart or the strategy maker) or **Auto** (each kind of job runs where the benchmark found it faster). **Run benchmark**, under the choices, times five standard jobs in this browser and on the server and shows both times side by side (see [Where heavy jobs run](backtesting.md#where-heavy-jobs-run)); Pine and custom-code strategies follow this switch too, so on Server (or when Auto picks it) their code runs on the server machine (see [Running user code on the server](../DEPLOYMENT.md#running-user-code-on-the-server)); only chart indicators always run in the browser. A choice applies at once, with no Save button; the chart history choice reloads the open charts and the Pine choice re-runs their Pine indicators. A heavy-jobs choice applies to the next job. Escape, the close button or a click outside closes the popup. See [Data](data.md#how-history-loads).
 

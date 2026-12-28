@@ -359,6 +359,56 @@ describe('barCountdown setting', () => {
   });
 });
 
+describe('chart palette setting', () => {
+  async function fresh(saved: Record<string, unknown> = {}) {
+    vi.resetModules();
+    stubStorage();
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    seedRaw('prefs.v1', JSON.stringify({ providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, ...saved }));
+    const attrs = new Map<string, string>();
+    vi.stubGlobal('document', { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } });
+    const lib = await import('../lib/theme');
+    const { useStore, applyStoredTheme } = await import('./store');
+    track(useStore);
+    return { useStore, applyStoredTheme, lib, attrs };
+  }
+
+  it('applies the saved palette before the store starts, and keeps it', async () => {
+    const { useStore, applyStoredTheme, lib, attrs } = await fresh({ palette: 'quartz' });
+    applyStoredTheme();
+    expect(lib.getPalette()).toBe('quartz');
+    expect(attrs.get('data-palette')).toBe('quartz');
+    useStore.getState().init();
+    expect(useStore.getState().palette).toBe('quartz');
+  });
+
+  it.each([
+    ['nothing', {}],
+    ['an unknown palette', { palette: 'sepia' }],
+    ['a palette that is no string', { palette: 1 }],
+  ])('loads Terracotta for %s', async (_label, saved) => {
+    const { useStore, applyStoredTheme, lib } = await fresh(saved);
+    applyStoredTheme();
+    useStore.getState().init();
+    expect(useStore.getState().palette).toBe('terracotta');
+    expect(lib.getPalette()).toBe('terracotta');
+  });
+
+  it('setPalette applies at once and saves it; an unknown id saves the default', async () => {
+    const { useStore, applyStoredTheme, lib } = await fresh();
+    applyStoredTheme();
+    useStore.getState().init();
+    useStore.getState().setPalette('volt');
+    expect(lib.getPalette()).toBe('volt');
+    useStore.getState().flushPersist();
+    expect(JSON.parse(storedRaw('prefs.v1')!).palette).toBe('volt');
+    useStore.getState().setPalette('sepia');
+    expect(lib.getPalette()).toBe('terracotta');
+    useStore.getState().flushPersist();
+    expect(JSON.parse(storedRaw('prefs.v1')!).palette).toBe('terracotta');
+  });
+});
+
 describe('colour mode setting', () => {
   async function fresh(saved: Record<string, unknown> = {}) {
     vi.resetModules();
@@ -723,6 +773,7 @@ describe('chart registry and flat prefs', () => {
     historyLoading: 'all',
     barCountdown: false,
     mode: 'cream',
+    palette: 'seoul',
     highLowLabels: false,
     pineHigherBars: 'finished',
     jobPlace: 'server',
