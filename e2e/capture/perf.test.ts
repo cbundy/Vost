@@ -93,7 +93,7 @@ describe('parsePerfFilter', () => {
   it('refuses an unknown name with the valid ones', () => {
     expect(() => parsePerfFilter('huge')).toThrow('unknown profile huge; valid: light, heavy');
     expect(() => parsePerfFilter(':2')).toThrow('unknown CPU throttle 2; valid: 1, 4');
-    expect(() => parsePerfFilter('::pan,spin')).toThrow(/unknown interaction spin; valid: idle, pan, .*bars-1000-to-20000/);
+    expect(() => parsePerfFilter('::pan,spin')).toThrow(/unknown interaction spin; valid: idle, .*bars-1000-to-20000/);
     expect(() => parsePerfFilter('heavy:1:pan:zoom')).toThrow('at most three parts');
   });
 });

@@ -196,29 +196,33 @@ Issue #570 did proposed issue 1: the bar interval is computed once per set of lo
 `faab8f3`. Two runs, one at a time on a shared machine (load average 3-6), against a baseline of three concurrent runs:
 read the figures as orders of magnitude, not as differences of a few milliseconds.
 
-| Interaction (heavy, 1x) | Measured | Baseline | Run 1 | Run 2 | Time-to-position, run 1 / run 2 |
-|---|---|---|---|---|---|
-| idle | frame p95 ms | 1160 | 16.8 | 33.3 | 0.2% / 0.3% |
-| pan | frame p95 ms | 1608 | 33.4 | 99.9 | 0.7% / 0.5% |
-| zoom | frame p95 ms | 1608 | 50 | 100 | 0.6% / 0.3% |
-| crosshair | frame p95 ms | 1521 | 50 | 50.1 | 4.3% / 0.8% |
-| draw-trend-line | frame p95 ms | 1388 | 50 | 33.4 | 2.6% / 0.8% |
-| drag-drawing | frame p95 ms | 1305 | 45 | 50 | 0.5% / 0.3% |
-| symbol-switch-away | settle ms | 5085 | 664 | 662 | 0.0% / 0.0% |
-| symbol-switch-back | settle ms | 15520 | 852 | 861 | 0.3% / 0.3% |
-| tf-1d-to-1h | settle ms | 30126 | 1722 | 1871 | 0.2% / 0.3% |
-| tf-1h-to-1d | settle ms | 31146 | 1644 | 1870 | 0.4% / 0.3% |
-| bars-1000-to-20000 | settle ms | 1521 | 579 | 361 | 0.1% / 0.1% |
+| Interaction (heavy, 1x) | Measured | Baseline | Run 1 | Run 2 | With fix 4 | Time-to-position, run 1 / run 2 / with fix 4 |
+|---|---|---|---|---|---|---|
+| idle | frame p95 ms | 1160 | 16.8 | 33.3 | 16.8 | 0.2% / 0.3% / 0.3% |
+| pan | frame p95 ms | 1608 | 33.4 | 99.9 | 33.3 | 0.7% / 0.5% / 0.8% |
+| zoom | frame p95 ms | 1608 | 50 | 100 | 16.8 | 0.6% / 0.3% / 0.6% |
+| crosshair | frame p95 ms | 1521 | 50 | 50.1 | 33.3 | 4.3% / 0.8% / 1.2% |
+| draw-trend-line | frame p95 ms | 1388 | 50 | 33.4 | 16.8 | 2.6% / 0.8% / 0.7% |
+| drag-drawing | frame p95 ms | 1305 | 45 | 50 | 33.4 | 0.5% / 0.3% / 0.9% |
+| symbol-switch-away | settle ms | 5085 | 664 | 662 | 606 | 0.0% / 0.0% / 0.0% |
+| symbol-switch-back | settle ms | 15520 | 852 | 861 | 700 | 0.3% / 0.3% / 0.4% |
+| tf-1d-to-1h | settle ms | 30126 | 1722 | 1871 | 1570 | 0.2% / 0.3% / 0.4% |
+| tf-1h-to-1d | settle ms | 31146 | 1644 | 1870 | 1623 | 0.4% / 0.3% / 0.2% |
+| bars-1000-to-20000 | settle ms | 1521 | 579 | 361 | 328 | 0.1% / 0.1% / 0.0% |
 
 "Time-to-position" is the share of busy CPU time in `medianInterval`, `timeToLogical` and the binary search it calls
 (62-80% before). `medianInterval` itself is at most 1.3 ms in any profile. The two high readings of run 1 are not
 typical: its crosshair figure is nearly all one reading of the binary search (`medianInterval` plus `timeToLogical` was
 0.5%), and three further draw-trend-line runs read 0.8%, 0.4% and 0.5%.
 
+"With fix 4" is one more run of the same command after merging the bar countdown fix below (commit `791f5b7`). Its
+`idle-countdown-off` row read 16.8 ms.
+
 The pan target (under 400 ms) and the timeframe switch target (under 8 s) are met. The 16.7 ms frame and 100 ms settle
 budgets are not yet: what remains is painting and the library, which proposed issues 2 to 5 address.
 
-Raw files: `raw/after1-heavy1x-run{1,2}-timings.txt` and `-attribution.txt`, and
+Raw files: `raw/after1-heavy1x-run{1,2}-timings.txt` and `-attribution.txt`, `raw/after1-merged-heavy1x-timings.txt`
+and `-attribution.txt`, and
 `raw/after1-heavy1x-draw-trend-line-repeat{1,2,3}-attribution.txt`.
 
 ## After fix 4
