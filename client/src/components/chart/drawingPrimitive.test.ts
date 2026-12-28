@@ -305,6 +305,17 @@ describe('drawings outside the visible time window', () => {
   it('paints everything when there is no visible range', () => {
     expect(draws(inRange(null), 'trendLine', [line(600, 900)])).toBe(1);
   });
+  it('follows a changed default style and a changed drawing style', () => {
+    let defaults: Record<string, Record<string, unknown>> = {};
+    const prim = new DrawingPrimitive(() => TIMES, () => '', () => defaults);
+    attach(prim, undefined, { from: 0, to: 2 });
+    const d = line(-900, -600);
+    expect(draws(prim, 'trendLine', [d])).toBe(0);
+    defaults = { trendLine: { extendRight: true } };
+    expect(draws(prim, 'trendLine', [d])).toBe(1);
+    d.style = { extendRight: false };
+    expect(draws(prim, 'trendLine', [d])).toBe(0);
+  });
   it('hits a drawing in view as before and skips one outside the window without asking its tool', () => {
     const prim = inRange();
     const spy = vi.spyOn(getTool('trendLine')!, 'hit');

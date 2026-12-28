@@ -10,7 +10,7 @@ import type {
   Time,
 } from 'lightweight-charts';
 import { MOUSE_HIT, HANDLE_RADIUS, type HitOpts, type OhlcBar, barSlotTime, hitsHandle, logicalToTime, timeToLogical, type Pt } from '../../lib/drawingGeometry';
-import { cssColor, resolveStyle, timeframeKind, visibleOn } from '../../lib/drawingStyle';
+import { cssColor, resolveStyle, timeframeKind, visibleOn, type ResolvedStyle } from '../../lib/drawingStyle';
 import { anchorRange, type Anchor, type Drawing } from '../../lib/drawings';
 import { inBox, type Rect } from '../../lib/drawingSelection';
 import { onGlyphLoaded } from '../../lib/iconSets';
@@ -43,6 +43,8 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   private axisViews: ISeriesPrimitiveAxisView[] = [];
   private timeViews: ISeriesPrimitiveAxisView[] = [];
   private readonly view: IPrimitivePaneView;
+  /** Resolved styles by drawing, so a repaint does not resolve every drawing's again. */
+  private readonly styles = new WeakMap<object, { tool: string; style: unknown; own: unknown; resolved: ResolvedStyle }>();
 
   /**
    * `getTimeframe` is the chart's timeframe (a drawing can be hidden on some kinds of it) and `getDefaults` the user's
@@ -236,11 +238,14 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   }
 
   /** A drawing's effective style: its own values, else the user's default for its tool, else the tool's. */
-  private styleOf(d: Pick<Drawing, 'tool' | 'style'>) {
-    const tool = getTool(d.tool);
+  private styleOf(d: Pick<Drawing, 'tool' | 'style'>): ResolvedStyle {
     const defaults = this.getDefaults();
     const own = Object.prototype.hasOwnProperty.call(defaults, d.tool) ? defaults[d.tool] : undefined;
-    return resolveStyle(tool?.settings ?? [], d.style, own);
+    const last = this.styles.get(d);
+    if (last && last.tool === d.tool && last.style === d.style && last.own === own) return last.resolved;
+    const resolved = resolveStyle(getTool(d.tool)?.settings ?? [], d.style, own);
+    this.styles.set(d, { tool: d.tool, style: d.style, own, resolved });
+    return resolved;
   }
 
   /** Whether the drawing shows on the chart's current timeframe; a drawing of an unknown tool or a hidden one never does. */
