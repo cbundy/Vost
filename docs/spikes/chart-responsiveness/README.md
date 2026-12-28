@@ -292,90 +292,29 @@ candles and the view are set, then the indicator and Pine data follow. A newer s
 The candles come after the removal, not before it, so that no old line is ever drawn over the new symbol. Each
 indicator is computed once, drawing labels are rebuilt only when an input changes, and legends read single values.
 
-**Measured** on 2026-12-28, base `722c450`, both on one machine (4 CPU quota, load average 3-6), five runs each:
-`CHART_PERF_ONLY=heavy:1:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d` ("filtered") and
-`CHART_PERF_ONLY=heavy:1` ("full", where the switches follow the drawing interactions).
-
-| Switch (heavy, 1x) | longest task ms, filtered | settle ms, filtered | longest task ms, full | settle ms, full |
-|---|---|---|---|---|
-| symbol-switch-away | 427 -> 141 | 456 -> 613 | 803 -> 117 | 638 -> 1055 |
-| symbol-switch-back | 595 -> 114 | 571 -> 522 | 821 -> 108 | 612 -> 1181 |
-| tf-1d-to-1h | 727 -> 193 | 1166 -> 532 | 1167 -> 106 | 1463 -> 609 |
-| tf-1h-to-1d | 887 -> 265 | 1265 -> 935 | 1069 -> 185 | 1325 -> 978 |
-
-**The targets (about 100 ms settle, no task over 50 ms) are not met; this is the floor of the library as used here.**
-Settle is wall-clock time until the chart is whole. Timeframe switches settle sooner. A symbol switch can settle later
-than before, because the browser now repaints between the pieces; the page answers input meanwhile (about four times
-as many frames are painted during a switch). The longest tasks are single calls that our code cannot split
-(`raw/fix3-step-timings.txt`, `raw/fix3-step-probe.md`):
-
-| One step on the heavy chart | Measured ms |
-|---|---|
-| empty one series (`setData([])`), with other series still filled | 10-100 |
-| set the 20000 candles and the view | 10-70 |
-| fill one indicator series | 10-80 |
-| compute one indicator over 20000 bars | up to 90 |
-| repaint of the chart after a step | 50-100 |
-
-Going lower needs fewer series, fewer bars, or a change in the library (a batched `setData`).
-
-Pan, zoom, crosshair, drawing and idle did not get worse (`raw/fix3-*-heavy-full-timings.txt`).
-
-**A bug this removes.** On `722c450` a timeframe switch on the heavy chart could open on the wrong dates (July instead
-of the latest bars on `1d`), because the view was set while other series still held the old timeframe's times. Later
-symbol switches carried that window along. Old data is now removed before the view is set. The same `1d` chart after `1d` to `1h` and back:
-[before](fix3-before-1d-after-switch.png), [after](fix3-after-1d-after-switch.png).
-
-Still open: the live tick recomputes every indicator over all bars (`ChartPanel.tsx`).
-
-Raw files: `raw/fix3-{before,after}-timings.txt` and `-attribution.txt` (filtered),
-`raw/fix3-{before,after}-heavy-full-timings.txt`.
-
-## After fix 5
-
-Issue #574: loading a long history (1000 to 20000 bars with the Load button) shows progress at once and holds the page
-far less. It still takes about 0.3 s on the heavy chart at 1x, not the 0.1 s aimed for.
-
-`chart-perf` now profiles the slowest Bars change of **every** chart and CPU speed it measures, not only the heavy chart
-at 1x (the profiles of the others are named `bars-1000-to-20000-<chart>-<cpu>`).
-
-**Where the time went** (on `32d5329`, before any app change):
-
-| Part | Cost |
-|---|---|
-| Chart library: `setData` and repainting | the largest part: 22-37% of busy CPU time by itself, and most of the "other" share is the browser drawing for it and collecting its garbage (a major collection of 143 ms in one heavy 1x profile) |
-| Repaint of the heavy chart: a position drawing walked every bar before its entry to find its outcome | 45 ms of one 56 ms paint of the drawings (1x) |
-| React re-render: the quick range buttons built a date formatter per range and copied the bars to count them | 33 ms (light, 4x) |
-| Indicator compute | about 20 ms (heavy, 1x) |
-| Copy of the bars to the Pine worker | 13 ms (1x), 26 ms (4x), per Pine indicator |
-| Our styling and mapping | each series step styled every series of its indicator and, for a styled one, listed all bar times again |
-| All of it | the whole load up to the first switch step ran in the click's task, so nothing painted until it ended (up to 312 ms after the click at 4x) |
-
-**Fix.** Each indicator series is styled once per set of bars, and the bar times are listed once. Making a series' data
-and handing it to the library are separate scheduler steps. From 5000 bars on, the loading state paints before the demo
-provider makes the bars, showing them and starting the switch each take a task of their own, and so does the copy to the
-Pine worker. A position's outcome starts at its entry, and the quick ranges count bars by halving.
-
-**Measured** on 2026-12-28, five runs each, back to back on one machine (4 CPU quota, load average 1.8-2.9):
-`CHART_PERF_ONLY=<chart>:1,4:bars-1000-to-20000`. "Before" is the same tree with `client/src` as on `32d5329` (so the
-commit in its raw header is the branch's). "Progress" is the longest event duration of the click: from pressing Load to
-the next paint, which shows the Load button's and the chart data button's spinner. The measurement relies on that paint.
+**Measured** on 2026-12-28, five runs each, back to back on one machine (4 CPU quota, load average 2.7-3.6):
+`CHART_PERF_ONLY=<chart>:1,4:bars-1000-to-20000`. "Before" is the same tree with `client/src` as on `8a75240` (`main`
+then), "after" is this change. "Progress" is the longest event duration of the click: from pressing Load to the next
+paint, which shows the Load button's and the chart data button's spinner. The measurement relies on that paint.
 
 | Chart, CPU | settle ms | longest task ms | progress ms |
 |---|---|---|---|
-| light, 1x | 123 -> 128 | 71 -> none over 50 | 104 -> 48 |
-| light, 4x | 408 -> 335 | 182 -> 85 | 272 -> 40 |
-| heavy, 1x | 346 -> 296 | 116 -> 72 | 184 -> 24 |
-| heavy, 4x | 2102 -> 1716 | 284 -> 109 | 312 -> 48 |
+| light, 1x | 109 -> 111 | 64 -> none over 50 | 96 -> 40 |
+| light, 4x | 361 -> 339 | 130 -> 108 | 240 -> 56 |
+| heavy, 1x | 345 -> 330 | 108 -> 70 | 120 -> 32 |
+| heavy, 4x | 1943 -> 1687 | 153 -> 160 | 240 -> 48 |
 
-Settle times move by about 100 ms (light, 4x) and several hundred (heavy, 4x) from run to run with the machine's load.
+The gain is in how the page answers, not in the total: settle times moved little, and by about 100 ms (light, 4x) and
+several hundred (heavy, 4x) from run to run with the machine's load. The longest task at 4x did not improve on the heavy
+chart: it is one of the tasks listed below.
 
 **The floor.** Progress shows within 100 ms everywhere. **The settle target of about 100 ms is met on neither chart at
-4x nor on the heavy chart at 1x** (light at 1x: 98-166 ms over five measurements): a load is now mostly the library's
+4x nor on the heavy chart at 1x** (light at 1x: 98-166 ms over six measurements): a load is now mostly the library's
 own `setData` calls, each followed by a repaint the browser does between steps so the page keeps answering, and the
 garbage those calls leave. Going lower needs fewer series, fewer bars, or a batched `setData` in the library.
 
-**Tasks still over 50 ms** (from Chromium traces of the five runs; tracing makes them longer than in the table above):
+**Tasks still over 50 ms** (from Chromium traces of five runs of the change on `32d5329`; tracing makes them longer than
+in the table above):
 
 | Task | Measured ms |
 |---|---|
@@ -387,14 +326,14 @@ garbage those calls leave. Going lower needs fewer series, fewer bars, or a batc
 
 None is over 50 ms on the light chart at 1x.
 
-**The other interactions did not get worse.** Heavy chart at 1x with every row but `idle-countdown-off`, after the fix
-(load average 1.3-2.2): frame p95 16.7-33.3 ms for idle, pan, zoom, crosshair, drawing and dragging, and switches settling
+**The other interactions did not get worse.** Heavy chart at 1x with every row but `idle-countdown-off`, the change on
+`32d5329` (load average 1.3-2.2): frame p95 16.7-33.3 ms for idle, pan, zoom, crosshair, drawing and dragging, and switches settling
 in 476-528 ms with a longest task of at most 100 ms (after fix 3: 522-935 ms and up to 265 ms).
 
 `idle-countdown-off` does not finish on `32d5329` either (the run stops there until it is ended), so it was left out.
 
-Raw files: `raw/fix5-{before,after}-{light,heavy}-timings.txt` and `-attribution.txt`, and
-`raw/fix5-after-heavy1x-{switches,gestures}-timings.txt`.
+Raw files: `raw/fix5-{before,after}-{light,heavy}-timings.txt` and `-attribution.txt` (taken with `MAP_PROFILE_TOP=30`,
+which lists more functions per profile), and `raw/fix5-after-heavy1x-{switches,gestures}-timings.txt`.
 
 ## Raw files
 
