@@ -1,17 +1,17 @@
 /**
- * Price alerts: the stored list, the evaluator that watches prices for it and
+ * Price alerts: the stored list, the price watch over its active alerts and
  * the HTTP route. `createAlerts` loads the file, starts watching and returns
  * the handler `server/main.ts` mounts at `/api/alerts`.
  */
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Alert } from '../../shared/alerts.ts';
+import { createPriceWatch } from '../live/priceWatch.ts';
 import type { Relay } from '../live/relay.ts';
 import type { Timers } from '../live/socket.ts';
 import { adapters as defaultAdapters } from '../providers/index.ts';
 import { createSymbolCache } from '../providers/symbolCache.ts';
 import type { AdapterContext, ProviderAdapter } from '../providers/types.ts';
-import { createEvaluator } from './evaluator.ts';
 import { editAlert, evaluate, newAlert, parseAlertEdit, parseAlertInput } from './model.ts';
 import { handleAlerts } from './route.ts';
 import { createAlertStore, type AlertStore } from './store.ts';
@@ -101,14 +101,15 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
 
   const persist = (): Promise<void> => store.save([...alerts]);
 
-  const evaluator = createEvaluator({
+  const watch = createPriceWatch({
     relay: deps.relay,
     adapters: deps.adapters ?? defaultAdapters,
     ctx: deps.ctx ?? (() => ({ symbols })),
     timers: deps.timers,
     pollSeconds: deps.pollSeconds,
     log,
-    alerts: () => alerts,
+    tag: 'alerts',
+    targets: () => alerts.filter((a) => a.status === 'active'),
     onPrice(provider, symbol, price) {
       const fired: Alert[] = [];
       let changed = false;
@@ -134,7 +135,7 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
         }
         announce();
       })();
-      evaluator.sync();
+      watch.sync();
     },
   });
 
@@ -148,7 +149,7 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
       throw new StoreError(err);
     }
     announce();
-    evaluator.sync();
+    watch.sync();
     return value;
   };
 
@@ -223,14 +224,14 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
   };
   listeners.push((a) => void notify(a));
 
-  evaluator.sync();
+  watch.sync();
 
   return {
     handle: (req, res, url) => handleAlerts(req, res, url, service, log, deps.heartbeatMs),
     service,
     onTriggered: (listener) => void listeners.push(listener),
     async stop() {
-      evaluator.stop();
+      watch.stop();
       each(subscribers, (s) => s.onEnd());
       subscribers.clear();
       await store.flush();

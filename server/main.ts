@@ -13,11 +13,11 @@
  *   HOST  (default 0.0.0.0)
  *   VOST_STATUS_INTERVAL  seconds between background health checks of the
  *                         exchanges (default 60; 0 turns them off)
- *   VOST_DATA_DIR  folder for the files the server writes: alerts.json,
+ *   VOST_DATA_DIR  folder for the files the server writes: alerts.json, paper.json (the Paper account),
  *                  pine-libraries.json, the settings/ folder (one file per
  *                  setting), the strategy-maker/ folder (marked trades, find form and
  *                  trained model of the strategy maker), the jobs/ folder (one file per server job: its summary and result), the images/ folder (drawing pictures) and the candle store (default <repo>/data; /data in the Docker image)
- *   VOST_ALERT_POLL  seconds between price polls for alerts on providers
+ *   VOST_ALERT_POLL  seconds between price polls for alerts and the Paper account on providers
  *                    without a live feed (default 60; minimum 10)
  *   VOST_TELEGRAM_BOT_TOKEN, VOST_TELEGRAM_CHAT_ID  both set: every alert that
  *                       fires is also sent to that Telegram chat (the token is a secret)
@@ -80,6 +80,7 @@ import { openCandleStore } from './candles/store.ts';
 import { sendJson } from './respond.ts';
 import { handleStatus } from './status/route.ts';
 import { createStatusService } from './status/scheduler.ts';
+import { createTrading, isTradingPath } from './trading/index.ts';
 import { handleMcp, isMcpPath, readMcpToken } from './mcp/route.ts';
 import { readTestUpstream, setTestUpstream } from './testUpstream.ts';
 import { themeDocsHtml } from './docsTheme.ts';
@@ -261,6 +262,14 @@ const alerts = await createAlerts({
   ctx: () => ({ fetch: apiDeps.fetch, symbols: apiDeps.symbols }),
 });
 
+// The Paper account: pretend money on live prices; it sends nothing to any exchange.
+const trading = await createTrading({
+  dataDir: DATA_DIR,
+  pollSeconds: Number.isFinite(pollEnv) ? pollEnv : 60,
+  relay,
+  ctx: () => ({ fetch: apiDeps.fetch, symbols: apiDeps.symbols }),
+});
+
 const pineLibraries = createLibraries({ dir: DATA_DIR, fetch: apiDeps.fetch, log: (line) => console.log(line) });
 await pineLibraries.load();
 const pineIndicators = createIndicators({ dir: DATA_DIR, fetch: apiDeps.fetch, log: (line) => console.log(line) });
@@ -303,6 +312,9 @@ const server = http.createServer(async (req, res) => {
 
   // Alerts are same-origin only: no CORS grant, not even on the preflight.
   if (isAlertsPath(url.pathname)) return void alerts.handle(req, res, url);
+
+  // The Paper account is same-origin only as well.
+  if (isTradingPath(url.pathname)) return void trading.handle(req, res, url);
 
   // Settings are same-origin only too: no CORS grant on any reply.
   if (isSettingsPath(url.pathname)) return void handleSettings(req, res, url, settingsDeps);
@@ -378,6 +390,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  → MCP (AI apps): /api/mcp (actions ${mcpToken ? 'on' : 'off'})`);
   console.log(`  → assistant: /api/assistant (model ${llmConfig ? new URL(llmConfig.url).host : 'off'})`);
   console.log(`  → price alerts: /api/alerts (stored in ${DATA_DIR}; Telegram ${telegram.configured ? 'on' : 'off'})`);
+  console.log(`  → paper trading: /api/trading (stored in ${DATA_DIR})`);
   console.log(`  → pine libraries: /api/pine/libraries (${pineLibraries.count} stored in ${DATA_DIR})`);
   console.log(`  → pine indicators: /api/pine/indicators (${pineIndicators.count} stored in ${DATA_DIR})`);
   console.log(`  → settings: /api/settings (${settingsCount} stored in ${path.join(DATA_DIR, 'settings')})`);
@@ -393,7 +406,7 @@ server.listen(PORT, HOST, () => {
 
 const shutdown = (): void => {
   status.scheduler.stop();
-  const saved = alerts.stop(); // drops its feeds, ends its streams, writes held prices
+  const saved = Promise.all([alerts.stop(), trading.stop()]); // drop their feeds, end their streams, write held prices
   jobs.close(); // no job is written failed: the next start marks the unfinished ones interrupted
   pool.close();
   recorder.stop(); // unsubscribes its feeds and aborts its fill, before the relay and the store go
