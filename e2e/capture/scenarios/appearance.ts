@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import { CHART_PALETTES, type PaletteColors } from '../../../client/src/lib/chartPalettes.ts';
 import { PALETTE_IDS, type ModeId, type PaletteId } from '../../../shared/themes.ts';
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { groundPixel } from './theme.ts';
@@ -60,14 +61,14 @@ export const appearance: Scenario = {
   viewports: ['desktop'],
   async run(ctx) {
     const { page } = ctx;
-    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+    const dialog = settingsDialog(page);
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
     await ctx.step('open the watchlist', () => showSideSection(page, 'Watchlist', false));
+    await ctx.step('take the stills\' 1600x900', () => page.setViewportSize({ width: 1600, height: 900 }));
     for (const mode of MODES) {
       await ctx.step(`${mode.id}: pick the mode`, async () => {
-        await page.getByRole('button', { name: 'Menu', exact: true }).click();
-        await page.getByRole('button', { name: /Settings/ }).first().click();
+        await openSettings(page);
         await dialog.getByLabel(mode.label).check();
         await page.waitForFunction((m) => document.documentElement.getAttribute('data-mode') === m, mode.id);
       });
@@ -95,14 +96,12 @@ export const appearance: Scenario = {
       const ground = MODES.find((m) => m.id === mode)!.ground;
       const colors = CHART_PALETTES[palette][mode];
       await ctx.step(`${mode}: pick ${palette}`, async () => {
-        await page.getByRole('button', { name: 'Menu', exact: true }).click();
-        await page.getByRole('button', { name: /Settings/ }).first().click();
+        await openSettings(page);
         await dialog.getByLabel(MODES.find((m) => m.id === mode)!.label).check();
         await dialog.locator(`input[name="palette"][value="${palette}"]`).check();
         await page.waitForFunction((p) => document.documentElement.getAttribute('data-palette') === p, palette);
       });
       if (palette === 'terracotta' && mode === 'dark') {
-        await dialog.locator('input[name="palette"][value="quartz"]').scrollIntoViewIfNeeded();
         await ctx.screenshot('chart-colors-settings');
       }
       await ctx.step(`${mode}: the candles and volume bars took ${palette}`, async () => {
@@ -123,8 +122,7 @@ export const appearance: Scenario = {
     });
     for (const mode of MODES) {
       await ctx.step(`${mode.id}: the Pine editor`, async () => {
-        await page.getByRole('button', { name: 'Menu', exact: true }).click();
-        await page.getByRole('button', { name: /Settings/ }).first().click();
+        await openSettings(page);
         await dialog.getByLabel(mode.label).check();
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'detached' });

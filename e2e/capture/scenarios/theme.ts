@@ -1,3 +1,4 @@
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
@@ -274,7 +275,7 @@ export const theme: Scenario = {
     const { page, viewport } = ctx;
     const narrow = viewport === 'narrow';
     const notes: string[] = [];
-    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+    const dialog = settingsDialog(page);
     const vars = () => page.evaluate(() => {
       const cs = getComputedStyle(document.documentElement);
       return {
@@ -296,10 +297,6 @@ export const theme: Scenario = {
       await page.getByRole('button', { name: 'Menu', exact: true }).click();
       await page.getByRole('button', { name: new RegExp(name) }).first().click();
     };
-    const openSettings = async () => {
-      await openMenuItem('^Settings$');
-      await dialog.waitFor();
-    };
     const closeSettings = async () => {
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'detached' });
@@ -317,7 +314,7 @@ export const theme: Scenario = {
       const v = await record('default', DARK);
       if (!v.body.includes('Vost Inter')) throw new Error(`body font ${v.body}`);
       if (!v.interLoaded) throw new Error('the Vost Inter face did not load');
-      await openSettings();
+      await openSettings(page);
       if (!(await dialog.getByLabel(/^Dark/).isChecked())) throw new Error('Dark is not checked');
       if (await dialog.getByLabel(/^(Classic|OpenMarket)/).count()) throw new Error('a retired theme is still offered');
     });
@@ -336,7 +333,7 @@ export const theme: Scenario = {
     await ctx.screenshot('openmarket-chart');
     await ctx.step('the chart wears the OpenMarket colours and legend', async () => {
       // The demo chart already lists Volume and SMA 20; add a trend line and hover a candle for the crosshair.
-      await openSettings();
+      await openSettings(page, 'Charts');
       const hl = dialog.getByLabel(/High and low price labels/);
       if (!(await hl.isChecked())) await hl.check();
       await closeSettings();
@@ -389,7 +386,7 @@ export const theme: Scenario = {
     });
     await ctx.screenshot('openmarket-pine');
     await ctx.step('a chosen mode is kept after a reload', async () => {
-      await openSettings();
+      await openSettings(page);
       await pick('cream', /^Cream/);
       const cream = await page.evaluate(() => getComputedStyle(document.querySelector('.pine-editor .cm-editor')!).backgroundColor);
       notes.push(`cream pine editor background: ${cream}`);
@@ -401,7 +398,7 @@ export const theme: Scenario = {
       await page.reload();
       await ctx.waitForChart();
       await record('after reload', { mode: 'cream', bg: '#fdf6e3', accent: '#073642' });
-      await openSettings();
+      await openSettings(page);
       if (!(await dialog.getByLabel(/^Cream/).isChecked())) throw new Error('Cream is not still checked');
       const ground = await groundPixel(page);
       notes.push(`cream chart ground ${ground}`);
@@ -419,7 +416,7 @@ export const theme: Scenario = {
       expectStyle(notes, 'dialog shadow', m.shadow.split(') ')[0] + ') ' + m.shadow.split(') ')[1], OM.dialogShadow);
       const scrim = await page.locator('.modal-overlay').first().evaluate((el) => getComputedStyle(el).backgroundColor);
       expectStyle(notes, 'scrim', scrim, 'rgba(0, 0, 0, 0.5)');
-      const close = dialog.locator('.modal-head button').first();
+      const close = dialog.getByTitle('Close (Esc)');
       await close.hover();
       await page.waitForTimeout(250);
       const c = await readStyles(close);

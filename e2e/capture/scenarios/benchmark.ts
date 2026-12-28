@@ -1,3 +1,4 @@
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
 
 export const benchmark: Scenario = {
@@ -10,15 +11,13 @@ export const benchmark: Scenario = {
     const notes: string[] = [];
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
-    const gear = page.getByRole('button', { name: 'Settings', exact: true });
-    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
-    const openSettings = async () => {
-      await gear.click();
-      await dialog.waitFor();
-      await dialog.getByRole('heading', { name: 'Heavy jobs' }).scrollIntoViewIfNeeded();
+    const dialog = settingsDialog(page);
+    const openPerformance = async () => {
+      await openSettings(page, 'Performance');
+      await dialog.getByRole('heading', { name: 'Heavy jobs' }).waitFor();
     };
     await ctx.step('the Auto hint asks for the benchmark and only the Run benchmark button shows', async () => {
-      await openSettings();
+      await openPerformance();
       const hint = await dialog.locator('.settings-radio', { hasText: /^Auto/ }).innerText();
       notes.push(`Auto hint before a benchmark: ${hint.replace(/\s+/g, ' ')}`);
       if (!hint.includes('Run the benchmark to let Auto choose')) throw new Error('the Auto hint does not ask for the benchmark');
@@ -59,7 +58,7 @@ export const benchmark: Scenario = {
       await page.waitForTimeout(500);
       await dialog.getByTitle('Close (Esc)').click();
       await dialog.waitFor({ state: 'detached' });
-      await openSettings();
+      await openPerformance();
       if (!(await dialog.getByLabel(/^Auto/).isChecked())) throw new Error('Auto is not still checked');
       await dialog.getByRole('table', { name: 'Benchmark result' }).waitFor();
       const hint = await dialog.locator('.settings-radio', { hasText: /^Auto/ }).innerText();

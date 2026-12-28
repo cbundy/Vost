@@ -1,3 +1,4 @@
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
 
 export const highLow: Scenario = {
@@ -30,8 +31,8 @@ export const highLow: Scenario = {
     await ctx.screenshot('zoomed');
     if (!moved) throw new Error('the labels did not move with the zoom');
     await ctx.step('turn the labels off in Settings', async () => {
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+      await openSettings(page, 'Charts');
+      const dialog = settingsDialog(page);
       await dialog.getByLabel(/High and low price labels/).uncheck();
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'detached' });

@@ -1,3 +1,4 @@
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
 
 export const barCountdown: Scenario = {
@@ -32,8 +33,8 @@ export const barCountdown: Scenario = {
       await ctx.screenshot(tf);
     }
     await ctx.step('turn the countdown off in Settings', async () => {
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+      await openSettings(page, 'Charts');
+      const dialog = settingsDialog(page);
       await dialog.getByLabel(/Countdown to bar close/).uncheck();
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'detached' });

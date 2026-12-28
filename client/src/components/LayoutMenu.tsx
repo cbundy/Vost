@@ -3,7 +3,7 @@ import { activeMarket, currentEntry, recent } from '../lib/savedLayouts';
 import { useTopKeydown } from '../lib/useDialogKeys';
 import { leaveLayout, useLayoutUi, type LayoutDialog } from '../state/layoutUi';
 import { useStore } from '../state/store';
-import { IS_MAC } from './LayoutDialogs';
+import { IS_MAC } from '../lib/layoutKeys';
 
 const SAVE_HINT = IS_MAC ? 'Cmd + S' : 'Ctrl + S';
 

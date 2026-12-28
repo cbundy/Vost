@@ -5136,16 +5136,317 @@ table.data-table th.sortable .sort-btn:focus-visible {
 }
 
 /* ----------------------------- settings ----------------------------- */
-.settings-section + .settings-section {
-  margin-top: 18px;
+/* The two-column dialog of stills 0350 and 0328 (docs/spikes/openmarket-video), measured at 1600x900. */
+.modal-overlay.settings-overlay {
+  backdrop-filter: none;
 }
 
-.settings-section h3 {
-  margin: 0 0 10px;
-  font-size: 12px;
+.modal.settings-dialog {
+  --settings-page: var(--panel-2);
+  --settings-nav: color-mix(in srgb, var(--panel-2) 80%, #000);
+  --settings-card: color-mix(in srgb, var(--panel-3) 50%, var(--panel-2));
+  flex-direction: row;
+  width: min(960px, 100%);
+  height: min(660px, calc(100vh - 40px));
+  height: min(660px, calc(100dvh - 40px));
+  max-height: none;
+}
+
+:root[data-mode='light'] .modal.settings-dialog,
+:root[data-mode='cream'] .modal.settings-dialog {
+  --settings-page: rgb(var(--backdrop-rgb));
+  --settings-nav: color-mix(in srgb, rgb(var(--backdrop-rgb)) 96%, #000);
+  --settings-card: var(--panel);
+}
+
+:root[data-theme] .modal.settings-dialog {
+  background: var(--settings-page);
+}
+
+.settings-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 236px;
+  padding: 25px 8px 12px;
+  overflow-y: auto;
+  background: var(--settings-nav);
+  border-right: 1px solid var(--border);
+}
+
+.settings-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav-label {
+  padding: 0 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted-2);
+}
+
+.settings-nav .settings-nav-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 8px;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  /* The pill moves at once, as in the video, and never shows half-way inks while a mode changes. */
+  transition: none;
+}
+
+.settings-nav .settings-nav-item svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.settings-nav .settings-nav-item:hover {
+  background: var(--hover, var(--panel-3));
+}
+
+.settings-nav .settings-nav-item[aria-current='page'] {
+  color: var(--primary-ink);
+  background: var(--primary-bg);
+  border-color: var(--primary-bg);
+}
+
+.settings-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.settings-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 19px 20px 0 28px;
+}
+
+.settings-page-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.settings-page-head button {
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+}
+
+.settings-page-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 26px 36px 24px 28px;
+}
+
+.settings-page-body[hidden] {
+  display: none;
+}
+
+.settings-group + .settings-group {
+  margin-top: 26px;
+}
+
+.settings-group h3 {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.settings-card {
+  margin: 0;
+  padding: 18px 24px;
+  background: var(--settings-card);
+  border-radius: 10px;
+}
+
+.settings-card > p {
+  margin: 0;
+}
+
+/* Over the plain `.settings-row` and `.settings-benchmark` margins, which come later. */
+.settings-dialog .settings-card > * + * {
+  margin-top: 16px;
+}
+
+.settings-card.settings-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+  padding: 23px 24px 22px;
+}
+
+.settings-card.settings-tiles > * {
+  margin: 0;
+}
+
+.settings-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* The input lies over the tile, invisible but clickable and focusable. */
+:root .settings-tile input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.settings-tile-art {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 132 / 72;
+  background: var(--panel-3);
+  border: 1px solid var(--border-3);
+  border-radius: 8px;
+}
+
+.settings-tile-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.settings-tile-name {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+
+.settings-tile input:checked ~ .settings-tile-art {
+  outline: 1px solid var(--text);
+  outline-offset: 2px;
+}
+
+.settings-tile input:checked ~ .settings-tile-name {
+  color: var(--text);
+}
+
+.settings-tile input:focus-visible ~ .settings-tile-art {
+  outline: 2px solid var(--focus, var(--accent));
+  outline-offset: 2px;
+}
+
+.settings-shortcuts {
+  list-style: none;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.settings-shortcuts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+
+.settings-dialog .settings-card.settings-shortcuts > li + li {
+  margin-top: 0;
+  border-top: 1px solid var(--border);
+}
+
+.settings-chords,
+.settings-chord {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.settings-chords {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.settings-chord kbd {
+  min-width: 22px;
+  padding: 2px 6px;
+  font: 500 12px/16px var(--font-ui);
+  text-align: center;
+  background: var(--panel-3);
+  border: 1px solid var(--border-3);
+  border-radius: 4px;
+}
+
+@media (max-width: 820px) {
+  .settings-card.settings-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+  }
+}
+
+/* A phone: the pages become a row above the chosen one. */
+@media (max-width: 600px) {
+  .modal.settings-dialog {
+    flex-direction: column;
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+  }
+
+  .settings-nav {
+    flex-direction: row;
+    gap: 2px;
+    width: auto;
+    padding: 8px;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .settings-nav-group {
+    flex-direction: row;
+  }
+
+  .settings-nav-label {
+    display: none;
+  }
+
+  .settings-page-head {
+    padding: 12px 12px 0 16px;
+  }
+
+  .settings-page-body {
+    padding: 16px 12px;
+  }
+
+  .settings-card,
+  .settings-card.settings-tiles {
+    padding: 16px;
+  }
 }
 
 .settings-row {
@@ -5181,10 +5482,6 @@ fieldset.settings-row + fieldset.settings-row {
 .settings-radio-label,
 .settings-radio-hint {
   display: block;
-}
-
-.settings-benchmark {
-  margin-top: 12px;
 }
 
 .settings-benchmark-bar {

@@ -1,3 +1,4 @@
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
 
 export const serverJobs: Scenario = {
@@ -17,8 +18,8 @@ export const serverJobs: Scenario = {
       if (jobRequests().length > 0) throw new Error('the page asked for /api/jobs on Browser');
     });
     await ctx.step('pick Server in Settings', async () => {
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+      await openSettings(page, 'Performance');
+      const dialog = settingsDialog(page);
       await dialog.getByRole('heading', { name: 'Heavy jobs' }).waitFor();
       await dialog.getByLabel(/^Server/).check();
       await page.waitForTimeout(700);

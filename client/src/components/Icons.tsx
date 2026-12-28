@@ -213,3 +213,40 @@ export const AlarmIcon = () => (
     <path d="M5 4 2 7M19 4l3 3" />
   </Svg>
 );
+
+/** The Settings pages' icons. */
+export const ModeIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7a5 5 0 0 1 0 10z" />
+  </Svg>
+);
+
+export const ChartsIcon = () => (
+  <Svg>
+    <path d="M7 3v3M7 16v5M17 3v5M17 18v3" />
+    <rect x="4" y="6" width="6" height="10" rx="1" />
+    <rect x="14" y="8" width="6" height="10" rx="1" />
+  </Svg>
+);
+
+export const KeyboardIcon = () => (
+  <Svg>
+    <rect x="2" y="5" width="20" height="14" rx="2" />
+    <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10" />
+  </Svg>
+);
+
+export const PerformanceIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 12l4-3" />
+  </Svg>
+);
+
+export const NotesIcon = () => (
+  <Svg>
+    <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+    <path d="M14 3v5h5M9 13h6M9 17h6" />
+  </Svg>
+);

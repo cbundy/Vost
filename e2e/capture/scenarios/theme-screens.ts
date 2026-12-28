@@ -1,3 +1,4 @@
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
@@ -230,7 +231,7 @@ export const themeScreens: Scenario = {
     const narrow = viewport === 'narrow';
     let palette: Palette | null = null;
     const w = walker(ctx, () => palette!);
-    const settingsDialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+    const dialogBox = settingsDialog(page);
     const report = () =>
       ctx.writeText(
         'checks',
@@ -272,12 +273,11 @@ export const themeScreens: Scenario = {
       });
       await page.reload();
       await ctx.waitForChart();
-      await page.getByRole('button', { name: 'Menu', exact: true }).click();
-      await page.getByRole('button', { name: /Settings/ }).first().click();
-      await settingsDialog.getByLabel(/^Dark/).check();
+      await openSettings(page);
+      await dialogBox.getByLabel(/^Dark/).check();
       await page.waitForFunction(() => document.documentElement.getAttribute('data-mode') === 'dark');
       await page.keyboard.press('Escape');
-      await settingsDialog.waitFor({ state: 'detached' });
+      await dialogBox.waitFor({ state: 'detached' });
       palette = await readPalette(page);
       if (palette.solid.length < 15) throw new Error(`only ${palette.solid.length} theme colours found`);
       w.notes.push(`theme colours: ${palette.solid.join(' | ')}`, `translucent also: ${palette.wash.filter((c) => !palette!.solid.includes(c)).join(' | ')}`, `fonts: ${palette.fonts.join(' | ')}`);
@@ -473,12 +473,11 @@ export const themeScreens: Scenario = {
       await ctx.step(`${mode}: the manual and two screens`, async () => {
         await page.goto('/');
         await page.locator('.chart-legend .legend-title').first().waitFor();
-        await page.getByRole('button', { name: 'Menu', exact: true }).click();
-        await page.getByRole('button', { name: /Settings/ }).first().click();
-        await settingsDialog.getByLabel(label).check();
+        await openSettings(page);
+        await dialogBox.getByLabel(label).check();
         await page.waitForFunction((m) => document.documentElement.getAttribute('data-mode') === m, mode);
         await page.keyboard.press('Escape');
-        await settingsDialog.waitFor({ state: 'detached' });
+        await dialogBox.waitFor({ state: 'detached' });
         await page.waitForTimeout(900);
         const screen = async (name: string, root: string) => {
           palette = await readPalette(page);

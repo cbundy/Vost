@@ -4,6 +4,9 @@
  */
 import type { KeyLike } from './drawingKeys';
 
+/** Whether this platform uses Cmd rather than Ctrl. */
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
 export type LayoutKeyAction = 'save' | 'open' | null;
 
 export interface LayoutKeyContext {

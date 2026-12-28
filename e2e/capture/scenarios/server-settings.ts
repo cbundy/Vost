@@ -1,3 +1,4 @@
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
 
 const OFFLINE = 'Settings are not saved: the Vost server cannot be reached';
@@ -14,8 +15,7 @@ export const serverSettings: Scenario = {
       if (!ok) throw new Error(`check failed: ${label} ${detail}`);
     };
     const toasts = page.locator('.toasts .toast');
-    const settingsButton = page.getByTitle('Vost settings');
-    const settingsDialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+    const dialogBox = settingsDialog(page);
     const countdown = (p: typeof page) => p.getByRole('dialog').getByLabel(/Countdown to bar close/);
 
     await ctx.step('open the app, then leave old browser data behind as an earlier version would have', async () => {
@@ -47,10 +47,10 @@ export const serverSettings: Scenario = {
     });
 
     await ctx.step('turn the countdown off and draw a trend line', async () => {
-      await settingsButton.click();
+      await openSettings(page, 'Charts');
       await countdown(page).uncheck();
       await page.keyboard.press('Escape');
-      await settingsDialog.waitFor({ state: 'detached' });
+      await dialogBox.waitFor({ state: 'detached' });
       await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend line' }).click();
       const b = await page.locator('.chart-container').boundingBox();
       if (!b) throw new Error('chart container has no box');
@@ -73,7 +73,7 @@ export const serverSettings: Scenario = {
         await other.goto('/');
         await other.locator('.chart-container canvas').first().waitFor({ state: 'visible' });
         await other.locator('.chart-legend .legend-title', { hasText: 'DEMO' }).waitFor({ state: 'visible' });
-        await other.getByTitle('Vost settings').click();
+        await openSettings(other, 'Charts');
         check('the countdown is still off', !(await countdown(other).isChecked()));
         await other.keyboard.press('Escape');
         await other.getByRole('dialog').waitFor({ state: 'detached' });
@@ -88,10 +88,10 @@ export const serverSettings: Scenario = {
 
     await ctx.step('failed saves raise one outage toast, and one when saving works again', async () => {
       await page.route('**/api/settings/*', (route) => (route.request().method() === 'PUT' ? route.abort() : route.fallback()));
-      await settingsButton.click();
+      await openSettings(page, 'Charts');
       await countdown(page).check();
       await page.keyboard.press('Escape');
-      await settingsDialog.waitFor({ state: 'detached' });
+      await dialogBox.waitFor({ state: 'detached' });
       await toasts.filter({ hasText: OFFLINE }).first().waitFor({ timeout: 8000 });
       await page.waitForTimeout(2500);
       check('one outage toast, however many retries', (await toasts.filter({ hasText: OFFLINE }).count()) === 1);
