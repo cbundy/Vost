@@ -5,6 +5,12 @@ changed; the fixes are the follow-ups under [Proposed issues](#proposed-issues).
 
 ## Verdict
 
+**Final: slow spots are left (switches and history loads, gestures at 4x and the heavy crosshair), and what limits them is now the chart
+library and the browser's drawing rather than our code; for switches and loads the engine is the floor** - see
+[Final measurement](#final-measurement); nothing measured argues for replacing it.
+
+At the baseline:
+
 **Replacing the chart engine is not warranted.** The library takes 1-5% of the CPU time of panning, zooming, drawing and switching timeframe on the heavy
 chart (12-13% of a symbol or Bars change). Our own code takes 75-93%, and one function that turns a drawing's time into
 a chart position takes 62-80%. A light chart already holds 60 frames a second without throttling on the same engine.
@@ -39,10 +45,12 @@ step cannot run.
 ### Run it
 
 ```sh
-timeout 5400 npm run -s e2e:capture -- chart-perf     # about 70 minutes today, nearly all of it the heavy chart
-timeout 60 node docs/spikes/chart-responsiveness/probes/baseline.ts   # the tables below, from raw/run*-timings.txt
+timeout 5400 npm run -s e2e:capture -- chart-perf     # about 10 minutes (about 70 at the baseline)
+timeout 60 node docs/spikes/chart-responsiveness/probes/baseline.ts   # the baseline tables, from raw/run*-timings.txt
+timeout 60 node docs/spikes/chart-responsiveness/probes/baseline.ts final run   # old -> new, from raw/final* and raw/run*
 timeout 300 node docs/spikes/chart-responsiveness/probes/map-profile.ts docs/evidence/chart-perf   # after a run
 CHART_PERF_ONLY=heavy:1:pan,zoom timeout 600 npm run -s e2e:capture -- chart-perf   # one chart, CPU speed or interaction
+CHART_PERF_ONLY=light:4 CHART_PERF_PROFILE=light:4 timeout 1800 npm run -s e2e:capture -- chart-perf   # profile more
 ```
 
 ### Where and how the baseline ran
@@ -166,7 +174,8 @@ Two more things make it worse:
 ## Proposed issues
 
 In this order. The first changes the numbers so much that the others should start with a new run of `chart-perf`.
-Issues 1, 2 and 5 are done: see [After fix 1](#after-fix-1), [After fix 2](#after-fix-2) and [After fix 5](#after-fix-5).
+All six are done: see [After fix 1](#after-fix-1) to [After fix 5](#after-fix-5) and, for the sixth,
+[Final measurement](#final-measurement).
 All numbers are the heavy chart at 1x unless said. "After 1" figures are estimates from the CPU shares, not measured.
 
 1. **Compute the bar interval once per data set, not once per anchor.** Slows everything ranked above (62-80% of CPU
@@ -403,9 +412,169 @@ in 476-528 ms with a longest task of at most 100 ms (after fix 3: 522-935 ms and
 Raw files: `raw/fix5-{before,after}-{light,heavy}-timings.txt` and `-attribution.txt` (taken with `MAP_PROFILE_TOP=30`,
 which lists more functions per profile), and `raw/fix5-after-heavy1x-{switches,gestures}-timings.txt`.
 
+## Final measurement
+
+Proposed issue 6 (#575): everything measured again after the other five fixes. Three full runs of
+`chart-perf`, **one after another**, on 2026-12-28 at commit `306f82b` (app code as on `main` at `194ecde`), in the same
+kind of container as the baseline (4 CPU quota, 12 visible cores, `HeadlessChrome/156.0.8078.4`), load average 1.6-4.0.
+Each run took about 10 minutes.
+
+Read old against new with two differences in mind:
+
+- The baseline's three runs ran at the same time and these did not, which favours the new numbers a little.
+- The app has changed beyond the speed fixes: the default layout, its appearance and a trading dock under the chart
+  are new, so the [heavy chart screenshot](../../evidence/chart-perf/chart-perf-heavy-desktop.png) looks different.
+
+A p95 of 16.7 or 16.8 ms is one display frame at 60 Hz, so within budget (the ranking rounds it to "1x").
+
+#### Continuous interactions
+
+| Chart | CPU | Interaction | frame median | frame p95 | frame max | frames > 16.7 | frames > 50 | frames | longest task | longest animation frame | input delay |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| light | 1x | idle | 16.7 -> 16.7 | 16.8 -> 16.7 | 50 -> 100 | 327 -> 328 | 0 -> 1 | 953 -> 950 | 0 -> 0 | 0 -> 84.7 | - -> - |
+| light | 1x | idle-countdown-off | - -> 16.7 | - -> 16.8 | - -> 16.8 | - -> 448 | - -> 0 | - -> 957 | - -> 0 | - -> 0 | - -> - |
+| light | 1x | pan | 16.7 -> 16.7 | 16.7 -> 16.8 | 16.8 -> 16.8 | 133 -> 73 | 0 -> 0 | 265 -> 265 | 0 -> 0 | 0 -> 0 | 12.7 -> 15.3 |
+| light | 1x | zoom | 16.7 -> 16.7 | 16.8 -> 16.7 | 33.4 -> 16.8 | 111 -> 63 | 0 -> 0 | 228 -> 227 | 0 -> 0 | 0 -> 0 | 2.3 -> 3.8 |
+| light | 1x | crosshair | 16.7 -> 16.7 | 16.8 -> 16.8 | 33.3 -> 16.8 | 138 -> 83 | 0 -> 0 | 287 -> 285 | 0 -> 0 | 0 -> 0 | 16.9 -> 17.2 |
+| light | 1x | draw-trend-line | 16.7 -> 16.7 | 16.7 -> 16.8 | 16.8 -> 16.8 | 52 -> 53 | 0 -> 0 | 190 -> 191 | 0 -> 0 | 0 -> 0 | 15.8 -> 17.1 |
+| light | 1x | drag-drawing | 16.7 -> 16.7 | 16.7 -> 16.7 | 16.8 -> 49.9 | 62 -> 52 | 0 -> 0 | 220 -> 224 | 0 -> 0 | 0 -> 60.7 | 9.1 -> 5.6 |
+| light | 4x | idle | 16.7 -> 16.7 | 16.8 -> 16.8 | 133 -> 117 | 312 -> 328 | 2 -> 7 | 937 -> 925 | 54 -> 91 | 152 -> 128 | - -> - |
+| light | 4x | idle-countdown-off | - -> 16.7 | - -> 16.8 | - -> 16.8 | - -> 443 | - -> 0 | - -> 959 | - -> 0 | - -> 0 | - -> - |
+| light | 4x | pan | 16.7 -> 16.7 | 33.4 -> 33.4 | 83.4 -> 50.1 | 150 -> 94 | 2 -> 1 | 249 -> 254 | 66 -> 57 | 53.6 -> 0 | 22.8 -> 28.5 |
+| light | 4x | zoom | 16.7 -> 16.7 | 33.3 -> 33.2 | 50 -> 50 | 113 -> 73 | 0 -> 0 | 204 -> 216 | 50 -> 52 | 0 -> 0 | - -> - |
+| light | 4x | crosshair | 16.7 -> 16.7 | 33.3 -> 33.4 | 50 -> 83.4 | 124 -> 110 | 0 -> 4 | 259 -> 230 | 0 -> 76 | 0 -> 0 | 18.6 -> 16.5 |
+| light | 4x | draw-trend-line | 16.7 -> 16.7 | 33.4 -> 50 | 66.7 -> 117 | 79 -> 82 | 2 -> 8 | 186 -> 158 | 55 -> 95 | 0 -> 53.8 | 46.2 -> 66.6 |
+| light | 4x | drag-drawing | 16.7 -> 16.7 | 50 -> 50 | 66.7 -> 100 | 99 -> 93 | 5 -> 10 | 210 -> 211 | 68 -> 84 | 55.4 -> 86.2 | 36.5 -> 47 |
+| heavy | 1x | idle | 933 -> 16.7 | 1160 -> 16.7 | 1183 -> 50.1 | 14 -> 349 | 14 -> 1 | 14 -> 951 | 1421 -> 52 | 1143 -> 57 | - -> - |
+| heavy | 1x | idle-countdown-off | - -> 16.7 | - -> 16.8 | - -> 50 | - -> 408 | - -> 0 | - -> 951 | - -> 0 | - -> 55 | - -> - |
+| heavy | 1x | pan | 1183 -> 16.7 | 1608 -> 16.8 | 1733 -> 50.1 | 25 -> 78 | 24 -> 1 | 35 -> 257 | 1745 -> 55 | 1759 -> 55.1 | 16 -> 16.6 |
+| heavy | 1x | zoom | 1333 -> 16.7 | 1608 -> 16.8 | 1783 -> 33.4 | 32 -> 70 | 25 -> 0 | 35 -> 221 | 1716 -> 0 | 1479 -> 0 | - -> - |
+| heavy | 1x | crosshair | 16.7 -> 16.7 | 1521 -> 33.4 | 1533 -> 83.2 | 11 -> 86 | 5 -> 2 | 17 -> 254 | 1543 -> 90 | 0 -> 57.5 | 15.4 -> 16.9 |
+| heavy | 1x | draw-trend-line | 1033 -> 16.7 | 1388 -> 16.8 | 1417 -> 50 | 18 -> 44 | 16 -> 0 | 21 -> 190 | 1428 -> 0 | 1441 -> 0 | 934 -> 22.1 |
+| heavy | 1x | drag-drawing | 967 -> 16.7 | 1305 -> 16.8 | 1850 -> 50 | 48 -> 44 | 41 -> 0 | 56 -> 234 | 1859 -> 0 | 1855 -> 71.6 | - -> 14.7 |
+| heavy | 4x | idle | 33.3 -> 16.7 | 33.3 -> 16.8 | 33.3 -> 167 | 0 -> 322 | 0 -> 17 | 0 -> 857 | 4580 -> 150 | 0 -> 127 | - -> - |
+| heavy | 4x | idle-countdown-off | - -> 16.7 | - -> 16.8 | - -> 167 | - -> 427 | - -> 2 | - -> 941 | - -> 53 | - -> 183 | - -> - |
+| heavy | 4x | pan | 5250 -> 16.7 | 6483 -> 100 | 6750 -> 183 | 59 -> 82 | 51 -> 45 | 65 -> 147 | 6504 -> 135 | 6721 -> 143 | 15.7 -> 60.6 |
+| heavy | 4x | zoom | 5416 -> 16.7 | 7463 -> 83.4 | 8033 -> 150 | 29 -> 61 | 25 -> 35 | 38 -> 101 | 6767 -> 134 | 8025 -> 110 | - -> - |
+| heavy | 4x | crosshair | 16.7 -> 16.7 | 5930 -> 100 | 6183 -> 183 | 12 -> 70 | 5 -> 40 | 27 -> 127 | 6188 -> 139 | 0 -> 127 | 19.1 -> 17.6 |
+| heavy | 4x | draw-trend-line | 4100 -> 50 | 5751 -> 100 | 6367 -> 133 | 38 -> 68 | 33 -> 30 | 42 -> 92 | 6375 -> 111 | 6375 -> 78.4 | 15.8 -> 85.6 |
+| heavy | 4x | drag-drawing | 3817 -> 50 | 4573 -> 100 | 5250 -> 183 | 65 -> 85 | 49 -> 41 | 91 -> 117 | 5205 -> 145 | 5104 -> 89.1 | - -> 86.4 |
+
+#### Switches
+
+| Chart | CPU | Interaction | settle median | settle max | longest task |
+|---|---|---|---|---|---|
+| light | 1x | symbol-switch-away | 73.3 -> 75.9 | 75.3 -> 82.2 | 0 -> 0 |
+| light | 1x | symbol-switch-back | 75.7 -> 73.5 | 81.9 -> 76.8 | 0 -> 0 |
+| light | 1x | tf-1d-to-1h | 88.7 -> 76.6 | 108 -> 88.2 | 0 -> 0 |
+| light | 1x | tf-1h-to-1d | 87.2 -> 74.8 | 99.1 -> 88.8 | 0 -> 0 |
+| light | 1x | bars-1000-to-20000 | 94.7 -> 129 | 113 -> 148 | 71 -> 0 |
+| light | 4x | symbol-switch-away | 152 -> 210 | 170 -> 374 | 73 -> 86 |
+| light | 4x | symbol-switch-back | 142 -> 186 | 192 -> 287 | 55 -> 91 |
+| light | 4x | tf-1d-to-1h | 250 -> 209 | 285 -> 288 | 123 -> 137 |
+| light | 4x | tf-1h-to-1d | 237 -> 220 | 344 -> 297 | 122 -> 121 |
+| light | 4x | bars-1000-to-20000 | 372 -> 494 | 393 -> 934 | 274 -> 180 |
+| heavy | 1x | symbol-switch-away | 5085 -> 777 | 6304 -> 1023 | 2243 -> 71 |
+| heavy | 1x | symbol-switch-back | 15520 -> 973 | 18950 -> 1166 | 8742 -> 80 |
+| heavy | 1x | tf-1d-to-1h | 30126 -> 793 | 37205 -> 1242 | 25445 -> 206 |
+| heavy | 1x | tf-1h-to-1d | 31146 -> 708 | 34112 -> 1280 | 22784 -> 82 |
+| heavy | 1x | bars-1000-to-20000 | 1521 -> 380 | 3943 -> 446 | 1709 -> 92 |
+| heavy | 4x | symbol-switch-away | 13304 -> 3367 | 16071 -> 4420 | 3632 -> 181 |
+| heavy | 4x | symbol-switch-back | 51891 -> 4229 | 53213 -> 5223 | 24093 -> 250 |
+| heavy | 4x | tf-1d-to-1h | 111655 -> 3532 | 114219 -> 3870 | 76527 -> 196 |
+| heavy | 4x | tf-1h-to-1d | 110746 -> 3545 | 112260 -> 4488 | 75154 -> 288 |
+| heavy | 4x | bars-1000-to-20000 | 12877 -> 1722 | 13910 -> 2055 | 5315 -> 151 |
+
+#### Ranked
+
+| # | Interaction (heavy, 1x) | Measured | Budget | Times over | Chart library | Our chart code | of which time-to-position | React | Other |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | symbol-switch-back | settle 15520 -> 973 ms | 100 ms | 10x | 33% | 10% | 0% | 1% | 55% |
+| 2 | tf-1d-to-1h | settle 30126 -> 793 ms | 100 ms | 8x | 29% | 5% | 0% | 1% | 66% |
+| 3 | symbol-switch-away | settle 5085 -> 777 ms | 100 ms | 8x | 37% | 3% | 0% | 1% | 57% |
+| 4 | tf-1h-to-1d | settle 31146 -> 708 ms | 100 ms | 7x | 36% | 8% | 0% | 1% | 52% |
+| 5 | bars-1000-to-20000 | settle 1521 -> 380 ms | 100 ms | 4x | 25% | 3% | 0% | 1% | 72% |
+| 6 | crosshair | frame p95 1521 -> 33.4 ms | 16.7 ms | 2x | 19% | 14% | 0% | 1% | 66% |
+| 7 | idle-countdown-off | frame p95 - -> 16.8 ms | 16.7 ms | 1x | 1% | 0% | 0% | 0% | 99% |
+| 8 | pan | frame p95 1608 -> 16.8 ms | 16.7 ms | 1x | 19% | 15% | 0% | 0% | 66% |
+| 9 | zoom | frame p95 1608 -> 16.8 ms | 16.7 ms | 1x | 20% | 13% | 0% | 0% | 67% |
+| 10 | draw-trend-line | frame p95 1388 -> 16.8 ms | 16.7 ms | 1x | 18% | 12% | 0% | 1% | 69% |
+| 11 | drag-drawing | frame p95 1305 -> 16.8 ms | 16.7 ms | 1x | 17% | 11% | 0% | 1% | 70% |
+| 12 | idle | frame p95 1160 -> 16.7 ms | 16.7 ms | 1x | 10% | 5% | 0% | 0% | 84% |
+
+`idle-countdown-off` has no old value: the row was added by fix 4. It stopped finishing later, when the default layout
+moved Settings into the profile menu (#605): the step that turns the countdown off waited for a gear button that was no
+longer rendered, up to the step's ten minute timeout. The Settings rebuild (#610) made the scenario open Settings from
+the menu, and the row now finishes on every chart and CPU speed.
+
+### What is still slow
+
+- **Heavy chart, 1x:** panning, zooming, drawing and dragging are within one frame (p95 16.8 ms, from 1.3-1.6 s);
+  the crosshair sweep reads two frames (33 ms). Switches settle in 0.7-1.0 s (from 5-31 s) and the Bars change in
+  0.4 s. In the profiles of the switches, the browser's native work, garbage collection and the library are most of the
+  busy time, and time-to-position is 0%. Fix 3 found the floor: single `setData` calls of 10-100 ms, one per series, each
+  followed by a repaint.
+- **Heavy chart, 4x:** gestures 83-100 ms p95 (from 4.6-7.5 s), switches 3.4-4.2 s (from 13-112 s), Bars 1.7 s.
+  These were not profiled at 4x.
+- **Light chart:** within budget at 1x except the Bars change (129 ms). At 4x see below.
+
+### The light chart at 4x
+
+Not met: 16.7 ms frames on the five gestures, 100 ms on every switch (only the idle rows are within budget). One more
+run of the light chart at 4x alone, with every interaction CPU profiled (`raw/final-light4x-*`), says where the time of
+the slowest run of each went. The frame and settle figures below are the medians of the three unprofiled runs; the
+shares are of the busy time on the main thread.
+
+| Interaction | Measured | Browser native work | Garbage collection | Chart library | Our JavaScript | React | Other native |
+|---|---|---|---|---|---|---|---|
+| pan | frame p95 33.4 ms | 62% | 3% | 25% | 5% | 1% | 5% |
+| zoom | frame p95 33.2 ms | 68% | 1% | 24% | 6% | 1% | 1% |
+| crosshair | frame p95 33.4 ms | 79% | 2% | 10% | 7% | 1% | 2% |
+| draw-trend-line | frame p95 50 ms | 68% | 1% | 21% | 6% | 2% | 3% |
+| drag-drawing | frame p95 50 ms | 61% | 0% | 21% | 8% | 4% | 5% |
+| symbol-switch-away | settle 210 ms | 44% | 4% | 22% | 17% | 7% | 6% |
+| symbol-switch-back | settle 186 ms | 54% | 7% | 13% | 13% | 9% | 4% |
+| tf-1d-to-1h | settle 209 ms | 43% | 1% | 24% | 13% | 15% | 5% |
+| tf-1h-to-1d | settle 220 ms | 57% | 0% | 21% | 14% | 5% | 4% |
+| bars-1000-to-20000 | settle 494 ms | 45% | 7% | 28% | 11% | 2% | 6% |
+
+"Browser native work" is the profile's `(program)`: time on the main thread outside JavaScript (drawing the canvases,
+style and layout), which a JavaScript profile cannot split further. "Our JavaScript" is all of the app's own code, not
+only the chart's.
+
+**No code change follows from it.** Browser native work, garbage collection and the chart library are 68-93% of the busy
+time of every row. The largest costs of our own
+are reading the pane positions for the legends (`getBoundingClientRect` in `usePaneLegends.ts`, 10-15 ms in a switch)
+and formatting prices and times (`fmtPrice` and `formatInZone`/`fmtTick`, up to about 25 ms of about a second of busy
+time in a gesture). Removing all of it would not bring a switch under 100 ms, and at 5-8% of a gesture it is unlikely to
+change a frame figure.
+
+**Against the baseline app under the same conditions.** To separate the app from the way the runs were taken, the light
+chart at 4x was also run on the baseline commit (`e4a04c7`) and on `194ecde`, back to back, one run of five each
+(`raw/final-control-{e4a04c7,194ecde}-light4x-timings.txt`):
+
+| Light chart, 4x | pan / zoom / crosshair / draw / drag, frame p95 ms | symbol away / back, settle ms | 1d to 1h / back, settle ms | bars, settle ms (longest task) |
+|---|---|---|---|---|
+| baseline app | 33 / 33 / 33 / 33 / 50 | 144 / 149 | 211 / 218 | 325 (446) |
+| now | 33 / 50 / 33 / 50 / 41 | 167 / 192 | 212 / 200 | 537 (102) |
+
+So the light chart at 4x is about where it was at the baseline: the fixes were for costs that grow with bars and
+drawings, which it has few of. Two things read worse now:
+
+- **The Bars change settles later** (325 -> 537 ms) and holds the page far less (longest task 446 -> 102 ms). Two
+  alternating runs of the switches and the Bars change on `32d5329`, `b168a23` and `194ecde`
+  (`raw/final-control-*-light4x-switches*`) read 333-366, 403-419 and 405-491 ms for it: part of the added time comes
+  with fix 5 (`b168a23`), which gives the browser a repaint between the steps of a load.
+- **Drawing a trend line is one frame slower at p95** (33 -> 50 ms, also in the three final runs). Its profile has 68%
+  in browser native work and 6% in our JavaScript; this spike did not find which change since the baseline caused it.
+
+The symbol switches also read higher (167-210 ms against 142-152), but the runs on those three commits spread over
+110-208 ms, too wide to tell them apart.
+
 ## Raw files
 
-`raw/run{1,2,3}-timings.txt` and `raw/run{1,2,3}-attribution.txt` (the commit, machine, byte-identity check and top
-functions of every profile). The last run's files are also in [`docs/evidence/chart-perf/`](../../evidence/chart-perf/),
+Baseline: `raw/run{1,2,3}-timings.txt` and `-attribution.txt`; final: `raw/final{1,2,3}-*` and `raw/final-light4x-*`
+(the attributions hold the commit, machine, byte-identity check and top functions of every profile). The last full run's
+files are also in [`docs/evidence/chart-perf/`](../../evidence/chart-perf/),
 with a [screenshot of the heavy chart](../../evidence/chart-perf/chart-perf-heavy-desktop.png). The `.cpuprofile`
 files are large and not kept.

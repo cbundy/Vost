@@ -1,0 +1,4 @@
+profile	throttle	interaction	runs	frames	frame_median_ms	frame_p95_ms	frame_max_ms	over_16_7	over_50	longtask_max_ms	loaf_max_ms	input_delay_max_ms	event_max_ms	settle_median_ms	settle_max_ms
+light	4x	symbol-switch-away	5	42	16.7	83.4	200	18	5	121	186.7	80.2	216	135.2	286.6
+light	4x	symbol-switch-back	5	46	16.7	83.4	166.6	20	6	116	134	115.7	184	153.2	275.8
+light	4x	bars-1000-to-20000	5	46	16.7	162.5	216.7	33	12	169	221.6	167.6	232	332.8	383.3
