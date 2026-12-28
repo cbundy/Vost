@@ -90,6 +90,12 @@ export interface Alert {
   telegram?: 'sent' | 'failed' | 'off';
   /** Why it failed (Telegram's reason, token removed, at most 200 characters). */
   telegramError?: string;
+  /** The note of the latest firing with its `{{...}}` words filled in; absent until it fired, or without a note. */
+  message?: string;
+  /** How the webhook call of the latest firing went; absent until it fired, or without a webhook. */
+  webhook?: 'sent' | 'failed';
+  /** Why it failed (at most 200 characters, never the address's path or query). */
+  webhookError?: string;
 }
 
 /** Answer of `GET /api/alerts`. */

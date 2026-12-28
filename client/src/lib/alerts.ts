@@ -63,7 +63,8 @@ export function conditionSummary(c: AlertCondition): string {
 /** "BTCUSDT crossed up 65,000 (at 65,012) - note" */
 export function announcementText(a: Alert): string {
   const at = a.triggerPrice != null ? ` (at ${fmtLevel(a.triggerPrice)})` : '';
-  const note = a.note.trim() ? ` - ${a.note.trim()}` : '';
+  const words = (a.message ?? a.note).trim();
+  const note = words ? ` - ${words}` : '';
   return `${a.symbol} ${a.conditions.map((c) => conditionText(c, fmtLevel)).join(' and ')}${at}${note}`;
 }
 

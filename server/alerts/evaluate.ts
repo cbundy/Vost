@@ -67,7 +67,7 @@ export function evaluate(alert: Alert, candle: Candle, closed: boolean, window: 
     return { ...alert, lastPrice: price, lastBarTime: candle.time, held };
   }
   // The delivery result on record belongs to the previous firing.
-  const { telegram: _sent, telegramError: _error, ...rest } = alert;
+  const { telegram: _sent, telegramError: _error, message: _message, webhook: _webhook, webhookError: _webhookError, ...rest } = alert;
   return {
     ...rest,
     lastPrice: price,

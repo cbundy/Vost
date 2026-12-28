@@ -51,7 +51,8 @@ export function alertMessage(alert: Alert): string {
   const what = alert.conditions.map((c) => conditionText(c, fmt)).join(' and ');
   const provider = catalogEntry(alert.provider)?.name ?? alert.provider;
   const now = alert.triggerPrice === null ? '' : ` - now ${fmt(alert.triggerPrice)}`;
-  const note = alert.note.trim() ? ` Note: ${alert.note.trim()}` : '';
+  const words = (alert.message ?? alert.note).trim();
+  const note = words ? ` Note: ${words}` : '';
   return `Vost alert: ${alert.symbol} (${provider}) ${what}${now}.${note}`;
 }
 

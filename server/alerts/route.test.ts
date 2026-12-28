@@ -209,6 +209,70 @@ describe('unwritable data dir', () => {
   });
 });
 
+describe('POST /api/alerts/webhook-test', () => {
+  let hook: http.Server;
+  let hookUrl = '';
+  let got: string[] = [];
+  let status = 200;
+  beforeEach(async () => {
+    got = [];
+    status = 200;
+    hook = http.createServer((req, res) => {
+      let text = '';
+      req.on('data', (d) => (text += d));
+      req.on('end', () => {
+        got.push(text);
+        res.writeHead(status).end();
+      });
+    });
+    await new Promise<void>((r) => hook.listen(0, '127.0.0.1', r));
+    hookUrl = `http://127.0.0.1:${(hook.address() as AddressInfo).port}/SECRET`;
+    await boot();
+  });
+  afterEach(async () => {
+    hook.closeAllConnections();
+    await new Promise((r) => hook.close(r));
+  });
+  const post = (body: string, headers: Record<string, string> = JSON_H) => fetch(`${base}/api/alerts/webhook-test`, { method: 'POST', headers, body });
+  const good = () => JSON.stringify({ url: hookUrl });
+
+  it('answers 200 after posting the test text', async () => {
+    const res = await post(good());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(got.map((t) => JSON.parse(t))).toEqual([{ text: 'Vost: test message' }]);
+  });
+
+  it('answers 400 with the validation message', async () => {
+    for (const body of ['{"url":"ftp://x/y"}', '{"url":"https://a:b@x/y"}', '{}', 'null']) {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('url must be an http or https URL');
+    }
+    expect((await post('{nope')).status).toBe(400);
+    expect(got).toHaveLength(0);
+  });
+
+  it('answers 502 naming the reason, without the path', async () => {
+    status = 403;
+    const res = await post(good());
+    expect(res.status).toBe(502);
+    const text = await res.text();
+    expect(text).toContain('HTTP 403');
+    expect(text + logs.join('\n')).not.toContain('SECRET');
+  });
+
+  it('refuses cross-origin, wrong content type, a huge body and other methods', async () => {
+    expect((await post(good(), { ...JSON_H, origin: 'http://evil.example' })).status).toBe(403);
+    expect((await post(good(), { 'content-type': 'text/plain' })).status).toBe(415);
+    expect((await post(JSON.stringify({ url: 'x'.repeat(20_000) }))).status).toBe(413);
+    const get = await fetch(`${base}/api/alerts/webhook-test`);
+    expect(get.status).toBe(405);
+    expect(get.headers.get('allow')).toBe('POST');
+    expect(got).toHaveLength(0);
+  });
+});
+
 describe('alerts and Telegram', () => {
   const TOKEN = '123456:SECRET-tok_en';
   type Call = { url: string; body: { chat_id: string; text: string } };

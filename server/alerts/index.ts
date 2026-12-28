@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { fillPlaceholders } from '../../shared/alertMessage.ts';
 import { MAX_MOVING_BARS, conditionText, type Alert } from '../../shared/alerts.ts';
 import type { Candle, Timeframe } from '../../shared/market.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
@@ -15,11 +16,13 @@ import { adapters as defaultAdapters } from '../providers/index.ts';
 import { createSymbolCache } from '../providers/symbolCache.ts';
 import type { AdapterContext, ProviderAdapter } from '../providers/types.ts';
 import { createCandleWindows } from './candles.ts';
+import { createDelivery, type DeliveryPatch } from './deliver.ts';
 import { evaluate, expire } from './evaluate.ts';
 import { editAlert, newAlert, parseAlertEdit, parseAlertInput } from './model.ts';
 import { handleAlerts } from './route.ts';
 import { createAlertStore, type AlertStore } from './store.ts';
-import { alertMessage, createTelegram, type Telegram } from './telegram.ts';
+import { createTelegram, type Telegram } from './telegram.ts';
+import { createWebhook, type Webhook } from './webhook.ts';
 
 export { isAlertsPath } from './route.ts';
 
@@ -48,11 +51,13 @@ export interface AlertsService {
   subscribe(sub: AlertSubscriber): () => void;
   /** Whether fired alerts are sent to Telegram. */
   readonly telegram: Telegram;
+  /** Posts to the addresses alerts name. */
+  readonly webhook: Webhook;
   /**
-   * Records how the Telegram message of a firing went. Saves and announces but
+   * Records how the Telegram message and the webhook call of a firing went. Saves and announces but
    * never re-arms, and does nothing when the alert was deleted or edited since.
    */
-  recordDelivery(id: string, triggeredAt: number | null, patch: Pick<Alert, 'telegram' | 'telegramError'>): Promise<void>;
+  recordDelivery(id: string, triggeredAt: number | null, patch: DeliveryPatch): Promise<void>;
 }
 
 export interface AlertsDeps {
@@ -68,6 +73,8 @@ export interface AlertsDeps {
   store?: AlertStore;
   /** The Telegram sender; default: off. */
   telegram?: Telegram;
+  /** The webhook sender; tests inject one. */
+  webhook?: Webhook;
   /** Called once per firing, after the trigger is persisted. */
   onTriggered?: (alert: Alert) => void;
   heartbeatMs?: number;
@@ -76,7 +83,7 @@ export interface AlertsDeps {
 export interface Alerts {
   handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void>;
   service: AlertsService;
-  /** Adds a firing listener (the Telegram notifier is registered through `AlertsDeps.telegram`). */
+  /** Adds a firing listener (Telegram and webhooks are sent through `deliver.ts`). */
   onTriggered(listener: (alert: Alert) => void): void;
   /** Stops watching, ends the streams and writes held price changes. */
   stop(): Promise<void>;
@@ -96,6 +103,7 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
   const listeners: ((alert: Alert) => void)[] = deps.onTriggered ? [deps.onTriggered] : [];
   const subscribers = new Set<AlertSubscriber>();
   const telegram = deps.telegram ?? createTelegram({ config: null });
+  const webhook = deps.webhook ?? createWebhook();
 
   const symbols = createSymbolCache();
   let alerts: Alert[] = await store.load();
@@ -215,10 +223,13 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
       if (seeds.get(key) === 'loading' && windowOf(a) > 0) return a;
       // A poll also reports the bar before the current one: to an instant alert that has seen nothing yet it is the past.
       if (closed && a.check === 'instant' && a.lastBarTime === null && !isLive(provider)) return a;
-      const next = evaluate(a, candle, closed, window, now());
+      let next = evaluate(a, candle, closed, window, now());
       if (next !== a) changed = true;
-      if (next.fireCount > a.fireCount) fired.push(next);
-      else if (next.status === 'expired') expired.push(next);
+      if (next.fireCount > a.fireCount) {
+        // Only here is the firing candle known, so the note is filled now.
+        if (next.note.trim()) next = { ...next, message: fillPlaceholders(next.note, next, candle) };
+        fired.push(next);
+      } else if (next.status === 'expired') expired.push(next);
       return next;
     });
     if (!changed) return;
@@ -290,13 +301,13 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
       return () => void subscribers.delete(sub);
     },
     telegram,
+    webhook,
     async recordDelivery(id, triggeredAt, patch) {
       const before = alerts.find((a) => a.id === id);
       // A later firing or a re-arm changes `triggeredAt`.
       if (!before || before.triggeredAt !== triggeredAt) return;
-      const after: Alert = { ...before, telegram: patch.telegram };
-      if (patch.telegramError) after.telegramError = patch.telegramError;
-      else delete after.telegramError;
+      const { telegramError: _error, webhook: _webhook, webhookError: _webhookError, ...rest } = before;
+      const after: Alert = { ...rest, ...patch };
       await change(() => {
         alerts = alerts.map((a) => (a.id === id ? after : a));
         return { value: undefined, undo: () => void (alerts = alerts.map((a) => (a.id === id ? before : a))) };
@@ -304,27 +315,8 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
     },
   };
 
-  /** One message per firing, sent after the trigger is saved and announced; never throws. */
-  const notify = async (a: Alert): Promise<void> => {
-    try {
-      let patch: Pick<Alert, 'telegram' | 'telegramError'>;
-      if (!telegram.configured) patch = { telegram: 'off' };
-      else {
-        const result = await telegram.send(alertMessage(a));
-        if (result.ok) {
-          log(`[alerts] ${a.id} telegram sent`);
-          patch = { telegram: 'sent' };
-        } else {
-          log(`[alerts] ${a.id} telegram failed: ${result.reason}`);
-          patch = { telegram: 'failed', telegramError: result.reason };
-        }
-      }
-      await service.recordDelivery(a.id, a.triggeredAt, patch);
-    } catch (err) {
-      log(`[alerts] ${a.id} telegram result not saved: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  };
-  listeners.push((a) => void notify(a));
+  const deliver = createDelivery({ telegram, webhook, log, record: service.recordDelivery });
+  listeners.push((a) => void deliver(a));
 
   sweep(); // alerts that ran out while the server was down
   update();

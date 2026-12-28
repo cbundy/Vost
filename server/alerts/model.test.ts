@@ -87,6 +87,7 @@ describe('parseAlertInput', () => {
     ['a bad toast', { notify: { toast: 1 } }, /notify\.toast/],
     ['a webhook that is not a URL', { notify: { webhook: 'hook' } }, /notify\.webhook/],
     ['a webhook with another scheme', { notify: { webhook: 'ftp://x/y' } }, /notify\.webhook/],
+    ['a webhook with a user and password', { notify: { webhook: 'https://me:secret@x/y' } }, /notify\.webhook/],
     ['a long webhook', { notify: { webhook: `https://x/${'y'.repeat(2000)}` } }, /notify\.webhook/],
     ['an empty sound', { notify: { sound: '' } }, /notify\.sound/],
     ['a long sound', { notify: { sound: 's'.repeat(41) } }, /notify\.sound/],
@@ -118,7 +119,8 @@ describe('parseAlertEdit', () => {
 
 describe('editAlert', () => {
   it('clears the Telegram delivery fields and the evaluator state, keeping the count', () => {
-    const again = editAlert({ ...fired, telegram: 'failed', telegramError: 'nope' }, { level: 200 }, 20);
+    const again = editAlert({ ...fired, telegram: 'failed', telegramError: 'nope', message: 'm', webhook: 'failed', webhookError: 'HTTP 404' }, { level: 200 }, 20);
+    for (const field of ['message', 'webhook', 'webhookError']) expect(again).not.toHaveProperty(field);
     expect(again).not.toHaveProperty('telegram');
     expect(again).not.toHaveProperty('telegramError');
     expect(again).toMatchObject({ status: 'active', fireCount: 1, lastFiredAt: 9, lastPrice: null, lastBarTime: null, lastFiredBar: null, held: false, triggeredAt: null });

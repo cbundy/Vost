@@ -13,7 +13,6 @@ import {
   MAX_MOVING_PERCENT,
   MAX_NOTE,
   MAX_SOUND,
-  MAX_WEBHOOK,
   isLevelCondition,
   type Alert,
   type AlertCondition,
@@ -29,6 +28,7 @@ import { TIMEFRAMES, type Timeframe } from '../../shared/market.ts';
 import { PROVIDER_CATALOG, catalogEntry } from '../../shared/providerCatalog.ts';
 import { adapters } from '../providers/index.ts';
 import { InputError } from '../providers/errors.ts';
+import { checkWebhookUrl } from './webhook.ts';
 
 export { MAX_NOTE };
 export const MAX_ALERTS = 500;
@@ -109,16 +109,7 @@ function parseNotify(v: unknown): Partial<AlertNotify> {
     if (typeof flag !== 'boolean') throw new InputError(`notify.${name} must be true or false`);
     out[name] = flag;
   }
-  if (n.webhook !== undefined) {
-    if (n.webhook === null) out.webhook = null;
-    else {
-      const url = typeof n.webhook === 'string' && n.webhook.length <= MAX_WEBHOOK ? URL.parse(n.webhook) : null;
-      if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
-        throw new InputError(`notify.webhook must be an http or https URL of at most ${MAX_WEBHOOK} characters, or null`);
-      }
-      out.webhook = n.webhook as string;
-    }
-  }
+  if (n.webhook !== undefined) out.webhook = n.webhook === null ? null : checkWebhookUrl(n.webhook, 'notify.webhook');
   if (n.sound !== undefined) {
     if (typeof n.sound !== 'string' || n.sound.length < 1 || n.sound.length > MAX_SOUND) throw new InputError(`notify.sound must be a name of 1 to ${MAX_SOUND} characters`);
     out.sound = n.sound;
@@ -214,7 +205,7 @@ export function editAlert(alert: Alert, edit: AlertEdit, now: number): Alert {
   if (status === 'active' && expiresAt !== null && expiresAt <= now) {
     throw new InputError('expiresAt has passed: set a later time or null to arm the alert again');
   }
-  const { telegram: _sent, telegramError: _error, ...rest } = alert;
+  const { telegram: _sent, telegramError: _error, message: _message, webhook: _webhook, webhookError: _webhookError, ...rest } = alert;
   return {
     ...rest,
     conditions: editConditions(alert, edit),

@@ -49,7 +49,7 @@ export const alerts: Scenario = {
       const level = (open * 1.001).toFixed(2);
       checks.push(`bar open ${open}, alert level ${level}`);
       await panel.getByLabel('Level').fill(level);
-      await panel.getByLabel('Note').fill('capture run');
+      await panel.getByLabel('Note').fill('capture run {{symbol}} at {{close}}');
       await panel.getByRole('button', { name: 'Add alert' }).click();
       await panel.getByTestId('alert-row').waitFor();
       await page.getByTestId('alerts-badge').waitFor();
@@ -59,7 +59,9 @@ export const alerts: Scenario = {
     await ctx.step('wait for the fake feed to cross it: popup and inbox line', async () => {
       await page.keyboard.press('Escape');
       await page.locator('.alert-popup[role="alert"]').first().waitFor({ timeout: 30_000 });
-      checks.push(`popup text: ${await page.locator('.alert-popup-text').first().innerText()}`);
+      const popup = await page.locator('.alert-popup-text').first().innerText();
+      checks.push(`popup text: ${popup}`);
+      if (!/capture run BTCUSDT at [\d.]+/.test(popup)) throw new Error(`the note's placeholders are not filled: ${popup}`);
       if ((await page.locator('.alert-popup').count()) !== 1) throw new Error('more than one popup for one firing');
     });
     await ctx.screenshot('popup');
