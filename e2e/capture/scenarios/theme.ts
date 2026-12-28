@@ -316,7 +316,7 @@ export const theme: Scenario = {
       if (!v.interLoaded) throw new Error('the Vost Inter face did not load');
       await openSettings(page);
       if (!(await dialog.getByLabel(/^Dark/).isChecked())) throw new Error('Dark is not checked');
-      if (await dialog.getByLabel(/^(Classic|OpenMarket)/).count()) throw new Error('a retired theme is still offered');
+      if (await dialog.getByRole('radiogroup', { name: 'Mode' }).getByLabel(/^(Classic|OpenMarket)/).count()) throw new Error('a retired theme is still offered');
     });
     await ctx.screenshot('openmarket-settings');
     await ctx.step('pick Light: the page and the chart repaint at once', async () => {

@@ -115,7 +115,7 @@ When the range starts before the bars the chart has loaded (the chart opens on t
 
 ## Where heavy jobs run
 
-By default a backtest, an optimizer run and a Monte Carlo run run in your browser tab and stop when the tab closes. The same choice sends the strategy maker's Find, Retrain and market search to the server (see [Where Find and the market search run](strategy-maker.md#where-find-and-the-market-search-run)). In **Settings**, **Heavy jobs** lets you pick **Server** instead (see [The Settings popup](getting-started.md#the-settings-popup)). A choice applies to the next job; a job already running is not moved.
+By default a backtest, an optimizer run and a Monte Carlo run run in your browser tab and stop when the tab closes. The same choice sends the strategy maker's Find, Retrain and market search to the server (see [Where Find and the market search run](strategy-maker.md#where-find-and-the-market-search-run)). In **Settings**, **Performance**, **Heavy jobs** lets you pick **Server** instead (see [The Settings popup](getting-started.md#the-settings-popup)). A choice applies to the next job; a job already running is not moved.
 
 On **Server**, a run of a built-in strategy goes to the Vost server and shows the same progress bar and the same results as in the browser. Pine and custom-code strategies follow the same switch, so their code then runs on the server machine (see [Running user code on the server](../DEPLOYMENT.md#running-user-code-on-the-server) before you turn that on for a Vost others can reach); only chart indicators always run in the browser. The finish message says where the run happened ("Backtest finished on the server in 1,898 ms ...").
 
@@ -123,7 +123,7 @@ On **Server**, a run of a built-in strategy goes to the Vost server and shows th
 
 ### The benchmark and Auto
 
-Which place is faster depends on your machine and on the server's. **Run benchmark** in **Settings**, **Heavy jobs**, runs five standard jobs one at a time, each first in the browser and then on the server: a backtest, an optimizer run, a Monte Carlo run, a Find and a market search, all on the same built-in demo data so two runs compare. The line under the button names the job running ("Benchmark: Optimizer on the server, 3 of 10") and **Cancel** stops the run and saves nothing. Each time is the whole job: for the server it includes sending the job, waiting in the queue, the run and fetching the result.
+Which place is faster depends on your machine and on the server's. **Run benchmark** in **Settings**, **Performance**, **Heavy jobs**, runs five standard jobs one at a time, each first in the browser and then on the server: a backtest, an optimizer run, a Monte Carlo run, a Find and a market search, all on the same built-in demo data so two runs compare. The line under the button names the job running ("Benchmark: Optimizer on the server, 3 of 10") and **Cancel** stops the run and saves nothing. Each time is the whole job: for the server it includes sending the job, waiting in the queue, the run and fetching the result.
 
 ![The benchmark running](../evidence/benchmark/benchmark-running-desktop.png)
 
