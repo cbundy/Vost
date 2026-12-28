@@ -323,7 +323,8 @@ Pan, zoom, crosshair, drawing and idle did not get worse (`raw/fix3-*-heavy-full
 
 **A bug this removes.** On `722c450` a timeframe switch on the heavy chart could open on the wrong dates (July instead
 of the latest bars on `1d`), because the view was set while other series still held the old timeframe's times. Later
-symbol switches carried that window along. Old data is now removed before the view is set.
+symbol switches carried that window along. Old data is now removed before the view is set. The same `1d` chart after `1d` to `1h` and back:
+[before](fix3-before-1d-after-switch.png), [after](fix3-after-1d-after-switch.png).
 
 Still open: the live tick recomputes every indicator over all bars (`ChartPanel.tsx`).
 
