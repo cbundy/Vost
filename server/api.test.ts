@@ -7,7 +7,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { MAX_BARS, TIMEFRAMES } from '../shared/market.ts';
 import { PROVIDER_CATALOG } from '../shared/providerCatalog.ts';
 import { createApiDeps, handleApi, providerHistory, type ApiDeps } from './api.ts';
-import { REST_HOSTS } from '../e2e/fake-upstream/rest.ts';
 import { OPTIONS_CACHE_MS } from './options/cache.ts';
 import { PERP_STATS_CACHE_MS } from './providers/perpStatsCache.ts';
 import type { FetchFn } from './providers/upstream.ts';
@@ -760,7 +759,20 @@ describe('GET /api/perp-stats', () => {
 });
 
 describe('GET /api/options', () => {
-  const deribit = (u: URL): unknown => REST_HOSTS['www.deribit.com'](u, Math.floor(Date.now() / 1000)).body;
+  // A local stub, not the e2e fake: the Docker build typechecks server/ without e2e/.
+  const deribit = (u: URL): unknown => {
+    const method = u.pathname.split('/').pop()!;
+    const currency = u.searchParams.get('currency');
+    const name = `${currency}-1JAN99-100-C`;
+    const results: Record<string, unknown> = {
+      get_instruments: [{ instrument_name: name, strike: 100, option_type: 'call', expiration_timestamp: Date.UTC(2099, 0, 1), contract_size: 1 }],
+      get_book_summary_by_currency: [{ instrument_name: name, bid_price: 0.09, ask_price: 0.11, mark_price: 0.1, mark_iv: 55, open_interest: 10, volume: 1, underlying_price: 100 }],
+      get_last_trades_by_currency: { trades: [] },
+      get_index_price: { index_price: 100 },
+      get_volatility_index_data: { data: [] },
+    };
+    return { jsonrpc: '2.0', result: results[method] };
+  };
 
   /** One request through the handler, without a socket, against `deps`. */
   async function ask(deps: ApiDeps, qs: string): Promise<{ status: number; body: any }> {
