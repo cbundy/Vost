@@ -692,6 +692,7 @@ describe('chart registry and flat prefs', () => {
     sidebarWidth: 333,
     pineWidth: 444,
     dockHeight: 255,
+    dockShownTabs: ['funding-history'],
     sidePanel: 'data',
     sidePanelCollapsed: true,
     drawingMagnet: true,
@@ -878,6 +879,7 @@ describe('chart registry and flat prefs', () => {
     expect(Object.keys(saved).sort()).toEqual(Object.keys(prefs).sort());
     expect(saved.bars).toBe(77);
     expect(saved.dockHeight).toBe(260);
+    expect(saved.dockShownTabs).toEqual(['funding-history']);
     // an older build, compare.ts and the e2e seeds read these straight off the top level
     expect(saved.indicators).toEqual(prefs.indicators);
     expect(saved.providerId).toBe('kraken');
@@ -1072,5 +1074,47 @@ describe('watchlists changed elsewhere', () => {
     expect(names()).toEqual(['My edit']);
     await vi.waitFor(() => expect((server.doc as { lists: Array<{ name: string }> }).lists[0]!.name).toBe('My edit'));
     expect(names()).toEqual(['My edit']);
+  });
+});
+
+describe('dock shown tabs', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    stubStorage();
+  });
+
+  async function setup(stored_?: unknown) {
+    if (stored_ !== undefined) seedRaw('prefs.v1', JSON.stringify({ dockShownTabs: stored_ }));
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    return useStore;
+  }
+
+  it('shows Order history and Portfolio, not Funding history, by default', async () => {
+    const useStore = await setup();
+    expect(useStore.getState().dockShownTabs).toEqual(['order-history', 'portfolio']);
+  });
+
+  it('keeps only known keys of the stored choice', async () => {
+    const useStore = await setup(['portfolio', 'balances', 'nonsense', 7, 'funding-history']);
+    expect(useStore.getState().dockShownTabs).toEqual(['funding-history', 'portfolio']);
+  });
+
+  it('saves a change to prefs.v1', async () => {
+    const useStore = await setup();
+    useStore.getState().setDockTabShown('funding-history', true);
+    useStore.getState().setDockTabShown('portfolio', false);
+    useStore.getState().flushPersist();
+    expect(JSON.parse(storedRaw('prefs.v1')!).dockShownTabs).toEqual(['funding-history', 'order-history']);
+  });
+
+  it('selects Balances when the selected tab is hidden, and only then', async () => {
+    const useStore = await setup();
+    useStore.getState().setDockTab('portfolio');
+    useStore.getState().setDockTabShown('order-history', false);
+    expect(useStore.getState().dockTab).toBe('portfolio');
+    useStore.getState().setDockTabShown('portfolio', false);
+    expect(useStore.getState().dockTab).toBe('balances');
   });
 });

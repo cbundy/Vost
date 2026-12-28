@@ -19,6 +19,8 @@ import { useViewportSize } from './lib/useViewportSize';
 import { useHelpKey } from './lib/helpKey';
 import { useActiveTheme } from './lib/theme';
 import { useAlerts } from './state/alerts';
+import { useTrading } from './state/trading';
+import { TradeConfirm } from './components/trading/TradeConfirm';
 import { useStore } from './state/store';
 import { ChartStoreProvider } from './state/chartContext';
 
@@ -89,6 +91,11 @@ export default function App() {
     return () => useAlerts.getState().stop();
   }, []);
 
+  useEffect(() => {
+    useTrading.getState().start();
+    return () => useTrading.getState().stop();
+  }, []);
+
   const railDrawer: RailDrawer | undefined = isDrawer
     ? { open: drawerShown, onOpen: (btn) => { openerRef.current = btn; setDrawerOpen(true); } }
     : undefined;
@@ -155,6 +162,7 @@ export default function App() {
         {inboxOpen && <Inbox onClose={() => setInboxOpen(false)} />}
         {alertsPanel && <AlertsPanel key={alertsPanel.level ?? 'none'} initialLevel={alertsPanel.level} onClose={() => setAlertsPanel(null)} />}
         <AlertPopup onOpenAlerts={() => setAlertsPanel({})} />
+        <TradeConfirm />
         <Toasts />
       </div>
     </ChartStoreProvider>

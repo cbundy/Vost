@@ -1585,6 +1585,8 @@ button.icon {
 }
 
 .dock-tab {
+  /* Holds the hidden label on a phone inside the scrolling strip, so it cannot widen the page. */
+  position: relative;
   flex: none;
   background: transparent;
   border: none;
@@ -1635,6 +1637,236 @@ button.icon {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+/* ----------------------------- trading ------------------------------ */
+
+.dock-tab-divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border-2);
+}
+
+/* Eleven tabs and the Paper controls share the strip. */
+.dock-tablist .dock-tab {
+  padding-left: 9px;
+  padding-right: 9px;
+  white-space: nowrap;
+}
+
+.paper-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 4px 9px;
+  font-size: 13px;
+}
+
+.paper-mark {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg-2);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dock-pop {
+  position: fixed;
+  z-index: 60;
+  min-width: 210px;
+  max-width: calc(100vw - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-dialog);
+  font-size: 13px;
+}
+
+.dock-pop-head {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 4px 4px;
+}
+
+.dock-pop-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+
+.paper-totals {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 18px;
+  margin: 0 0 6px;
+  padding: 0 4px;
+}
+
+.paper-totals dt {
+  color: var(--muted);
+}
+
+.paper-totals dd {
+  margin: 0;
+  text-align: right;
+  font-family: var(--mono);
+}
+
+.dock-pop-item {
+  text-align: left;
+}
+
+.trade-notice {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border-2);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  word-break: break-word;
+}
+
+.trade-notice.warning {
+  border-left-color: var(--amber);
+}
+
+.trade-notice.error {
+  border-left-color: var(--red);
+}
+
+.trade-empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 18px 0;
+}
+
+.trade-scroll {
+  overflow-x: auto;
+}
+
+.trade-table td,
+.trade-table th {
+  white-space: nowrap;
+}
+
+.trade-table td.trade-reason {
+  white-space: normal;
+  min-width: 180px;
+  text-align: left;
+}
+
+/* The row's buttons stay in reach while a narrow screen scrolls the columns. */
+.trade-table th.trade-actions,
+.trade-table td.trade-actions {
+  position: sticky;
+  right: 0;
+  text-align: right;
+}
+
+.trade-table th.trade-actions {
+  z-index: 2;
+}
+
+.trade-table td.trade-actions,
+.trade-table tr:hover td.trade-actions {
+  background: var(--bg-2);
+}
+
+.trade-actions .trade-btn + .trade-btn {
+  margin-left: 6px;
+}
+
+.trade-btn {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+.trade-table .up,
+.portfolio .up {
+  color: var(--green);
+}
+
+.trade-table .down,
+.portfolio .down {
+  color: var(--red);
+}
+
+.trade-sub {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.trade-stop {
+  margin-left: 8px;
+}
+
+.trade-edit {
+  background: transparent;
+  border: none;
+  border-bottom: 1px dashed var(--border-3);
+  border-radius: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.trade-input {
+  width: 110px;
+  padding: 1px 6px;
+}
+
+.trade-table tr.trade-error-row td {
+  color: var(--red);
+  text-align: left;
+  white-space: normal;
+}
+
+.trade-confirm-text {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.portfolio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.portfolio-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+
+.portfolio-stat dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.portfolio-stat dd {
+  margin: 2px 0 0;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.portfolio-chart {
+  flex: 1;
+  min-height: 140px;
 }
 
 /* --------------------------- forms & panels -------------------------- */

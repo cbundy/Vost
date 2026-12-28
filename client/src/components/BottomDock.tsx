@@ -7,6 +7,13 @@ import { BacktestTab } from './BacktestTab';
 import { OptimizerTab } from './OptimizerTab';
 import { ResultsTab } from './ResultsTab';
 import { useChart } from '../state/chartContext';
+import { TRADING_TABS, type TradingTab } from '../lib/dockTabs';
+import { PaperMenu } from './trading/PaperMenu';
+import { ShowTabsMenu } from './trading/ShowTabsMenu';
+import { TradingBody } from './trading/TradingBody';
+import { TradingTabs } from './trading/TradingTabs';
+
+const isTradingTab = (t: DockTab): t is TradingTab => (TRADING_TABS as readonly string[]).includes(t);
 
 /** `frameHeight` is the height outside the app body (`frameSizes()` top plus bottom), which the dock's largest height leaves free. */
 export function BottomDock({ frameHeight }: { frameHeight: number }) {
@@ -17,6 +24,7 @@ export function BottomDock({ frameHeight }: { frameHeight: number }) {
   const btResult = useChart((s) => s.btResult);
   const btRunning = useChart((s) => s.btRunning);
   const optResult = useChart((s) => s.optResult);
+  const shownTabs = useStore((s) => s.dockShownTabs);
 
   const dockHeight = useStore((s) => s.dockHeight);
   const setDockHeight = useStore((s) => s.setDockHeight);
@@ -42,7 +50,7 @@ export function BottomDock({ frameHeight }: { frameHeight: number }) {
     const left = el.offsetLeft - list.offsetLeft;
     if (left < list.scrollLeft) list.scrollLeft = left;
     else if (left + el.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = left + el.offsetWidth - list.clientWidth;
-  }, [tab, collapsed]);
+  }, [tab, collapsed, shownTabs]);
 
   const select = (t: DockTab) => setDockTab(t);
   const tabProps = (t: DockTab) => ({
@@ -73,6 +81,8 @@ export function BottomDock({ frameHeight }: { frameHeight: number }) {
       />
       <div className="dock-tabs">
         <div className="dock-tablist" role="tablist" aria-label="Dock" ref={tablistRef}>
+          <TradingTabs tabProps={tabProps} />
+          <span className="dock-tab-divider" role="presentation" />
           <button {...tabProps('backtest')}>
             <span>⚙</span> <span className="dock-tab-label">Backtest</span>
             {btRunning && <span className="spinner" />}
@@ -87,6 +97,8 @@ export function BottomDock({ frameHeight }: { frameHeight: number }) {
           </button>
         </div>
         <div className="dock-spacer" />
+        <PaperMenu />
+        <ShowTabsMenu />
         <button className="ghost icon" title={collapsed ? 'Expand' : 'Collapse'} onClick={() => setDockCollapsed(!collapsed)}>
           {collapsed ? '▲' : '▼'}
         </button>
@@ -96,6 +108,7 @@ export function BottomDock({ frameHeight }: { frameHeight: number }) {
           {tab === 'backtest' && <BacktestTab />}
           {tab === 'optimizer' && <OptimizerTab />}
           {tab === 'results' && <ResultsTab />}
+          {isTradingTab(tab) && <TradingBody tab={tab} />}
         </div>
       )}
     </section>

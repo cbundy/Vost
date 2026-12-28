@@ -10,6 +10,7 @@ import { crossSiteReason } from '../alerts/route.ts';
 import { readBody } from '../body.ts';
 import { HEARTBEAT_MS } from '../live/route.ts';
 import { InputError } from '../providers/errors.ts';
+import { NOT_WRITABLE } from '../../shared/trading.ts';
 import type { TradingService } from './index.ts';
 
 export const MAX_BODY_BYTES = 16 * 1024;
@@ -27,7 +28,7 @@ function reply(res: ServerResponse, status: number, body?: unknown): void {
   res.end(JSON.stringify(body, null, 2));
 }
 
-export const NOT_WRITABLE = 'The Paper account cannot be saved: the data folder is not writable. Check VOST_DATA_DIR.';
+export { NOT_WRITABLE };
 export const saveFailed = (reason: string): string => `The Paper account could not be saved (${reason}). Check VOST_DATA_DIR.`;
 
 type Action = (body: unknown) => Promise<{ status: number; body: unknown }>;

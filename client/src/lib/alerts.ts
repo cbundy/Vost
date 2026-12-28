@@ -87,7 +87,7 @@ export function saveSound(on: boolean): void {
 
 /* ------------------------------ API ------------------------------ */
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, init);
@@ -102,7 +102,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-const JSON_HEADERS = { 'content-type': 'application/json' };
+export const JSON_HEADERS = { 'content-type': 'application/json' };
 
 export const fetchAlerts = (): Promise<AlertList> => call<AlertList>('/api/alerts');
 

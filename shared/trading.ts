@@ -13,6 +13,9 @@ export const ORDER_TYPES: readonly OrderType[] = ['market', 'limit', 'stop', 'st
 
 export const DEFAULT_STARTING_BALANCE = 100000;
 
+/** Why every change is refused while the server cannot save. */
+export const NOT_WRITABLE = 'The Paper account cannot be saved: the data folder is not writable. Check VOST_DATA_DIR.';
+
 export interface PaperAccount {
   currency: 'USD';
   startingBalance: number;
