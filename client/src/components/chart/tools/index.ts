@@ -85,8 +85,10 @@ import type { DrawingTool } from './types';
 /** Every drawing tool, in rail order. A new tool adds its module (id, group, section, anchors, icon) and a line here. */
 export const TOOLS: readonly DrawingTool[] = [trendLine, ray, infoLine, extendedLine, trendAngle, horizontalLine, horizontalRay, verticalLine, crossLine, parallelChannel, regressionTrend, flatTopBottom, disjointChannel, pitchfork, schiffPitchfork, modifiedSchiffPitchfork, insidePitchfork, brush, highlighter, rectangle, circle, arrow, arrowMarker, arrowMarkUp, arrowMarkDown, path, polyline, rotatedRectangle, ellipse, triangle, arc, curve, doubleCurve, fibRetracement, fibExtension, fibChannel, fibTimeZone, fibSpeedFan, fibTrendTime, fibCircles, fibSpiral, fibSpeedArcs, fibWedge, pitchfan, gannBox, gannSquareFixed, gannSquare, gannFan, xabcdPattern, cypherPattern, abcdPattern, headAndShoulders, trianglePattern, threeDrives, elliottImpulse, elliottCorrection, elliottTriangle, elliottDoubleCombo, elliottTripleCombo, cyclicLines, timeCycles, sineLine, text, anchoredText, table, note, anchoredNote, priceNote, callout, comment, priceLabel, signpost, flagMark, image, longPosition, shortPosition, forecast, projection, barsPattern, ghostFeed, anchoredVwap, fixedRangeVolumeProfile, anchoredVolumeProfile, priceRange, dateRange, datePriceRange, measure, ...glyphTools];
 
+const BY_ID: ReadonlyMap<string, DrawingTool> = new Map(TOOLS.map((t) => [t.id, t]));
+
 export function getTool(id: string): DrawingTool | undefined {
-  return TOOLS.find((t) => t.id === id);
+  return BY_ID.get(id);
 }
 
 export type { DrawingGroup, DrawingTool } from './types';

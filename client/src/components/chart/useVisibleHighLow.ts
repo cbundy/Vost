@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { IChartApi, IPriceLine, ISeriesApi } from 'lightweight-charts';
 import { chartTheme, useActiveTheme } from '../../lib/theme';
-import { visibleHighLow } from '../../lib/visibleHighLow';
+import { barsInRange } from '../../lib/seriesValues';
+import { visibleHighLow, type HighLowBar } from '../../lib/visibleHighLow';
 import { useStore } from '../../state/store';
 
 /** Shows "High" and "Low" labels on the price scale for the highest high and lowest low of the bars on screen. */
@@ -27,7 +28,8 @@ export function useVisibleHighLow(chart: IChartApi | null, series: ISeriesApi<'C
     const lo: IPriceLine = make();
     const update = () => {
       try {
-        const res = enabledRef.current ? visibleHighLow(series.data() as never, chart.timeScale().getVisibleLogicalRange()) : null;
+        const shown = enabledRef.current ? barsInRange<HighLowBar>(series, chart.timeScale().getVisibleLogicalRange()) : null;
+        const res = shown ? visibleHighLow(shown.bars, shown.range) : null;
         if (res) {
           hi.applyOptions({ price: res.high, axisLabelVisible: true, title: 'High' });
           lo.applyOptions({ price: res.low, axisLabelVisible: true, title: 'Low' });

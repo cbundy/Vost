@@ -32,6 +32,12 @@ describe('mergeBarColors', () => {
     expect(mergeBarColors([spec('a')], runs, 180).size).toBe(3);
   });
 
+  it('a run of another data set colors nothing', () => {
+    const runs = { a: { ...run(['red', 'red', 'red']), dataKey: 'data_old' } };
+    expect(mergeBarColors([spec('a')], runs, null, 'data_new').size).toBe(0);
+    expect(mergeBarColors([spec('a')], runs, null, 'data_old').size).toBe(3);
+  });
+
   it('empty input gives an empty map', () => {
     expect(mergeBarColors([], {}, null).size).toBe(0);
     expect(mergeBarColors([spec('a')], {}, null).size).toBe(0);

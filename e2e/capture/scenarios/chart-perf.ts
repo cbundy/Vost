@@ -2,8 +2,8 @@
 // cannot run. See docs/spikes/chart-responsiveness/README.md.
 //
 // A switch (symbol, timeframe, bars) is SETTLED when the legend shows the new symbol and timeframe (for a Bars change
-// the chart data button shows the new bar count), no loading overlay is up, and then two animation frames have passed
-// with no long task in between. The clock starts at the input event that asks for the switch (for Bars,
+// the chart data button shows the new bar count), no loading overlay is up, no series data is still queued for a later
+// task, and then two animation frames have passed with no long task in between. The clock starts at the input event that asks for the switch (for Bars,
 // the press of Load after the new count is picked). Pine results computed after that are not counted.
 //
 // Mouse moves and wheel turns are sent at the pace of a real mouse without waiting for the page, so a slow page
@@ -176,7 +176,9 @@ function installProbe(): void {
         flush();
         const shown = document.querySelector('.chart-legend .legend-title')?.textContent?.endsWith(o.legend) === true
           && (o.data === null || document.querySelector('button[aria-label="Chart data"]')?.getAttribute('title')?.includes(o.data) === true)
-          && !document.querySelector('.chart-empty');
+          && !document.querySelector('.chart-empty')
+          // Data still queued for a later task: the chart is not whole yet, however quiet the gap between tasks is.
+          && !document.querySelector('.chart-container[data-switching]');
         quiet = !shown ? -1 : quiet >= 0 && lastLongEnd > prev ? 0 : quiet + 1;
         prev = performance.now();
         if (quiet >= 2) settledMs = prev - t0;

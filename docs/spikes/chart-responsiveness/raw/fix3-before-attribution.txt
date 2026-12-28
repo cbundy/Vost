@@ -1,0 +1,68 @@
+commit 05f87000ae502eb606edd68db524740e89a468c0
+cores 4 (container quota 4 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 104 s
+filtered: CHART_PERF_ONLY=heavy:1:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x (main thread only)
+
+byte-identity check passed: 11 scripts of the source map build equal client/dist
+
+chart-perf-symbol-switch-away-desktop.cpuprofile: busy 1700 ms, idle 117 ms
+  lightweight-charts	801.5 ms	47%
+  chart code	27.6 ms	2%
+  react	10.5 ms	1%
+  other	860.5 ms	51%
+  time-to-position	0.0 ms	0.00%
+    597.0 ms	[other] (program)
+    369.4 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    182.4 ms	[other] (garbage collector)
+    181.4 ms	[lightweight-charts] Jx node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    73.8 ms	[lightweight-charts] Lg node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    49.3 ms	[lightweight-charts] Line node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    24.9 ms	[lightweight-charts] data node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    21.4 ms	[lightweight-charts] j5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-symbol-switch-back-desktop.cpuprofile: busy 2412 ms, idle 193 ms
+  lightweight-charts	1354.6 ms	56%
+  chart code	298.9 ms	12%
+  react	8.9 ms	0%
+  other	749.4 ms	31%
+  time-to-position	8.4 ms	0.35%
+    461.0 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    370.4 ms	[other] (program)
+    185.3 ms	[other] (garbage collector)
+    168.4 ms	[lightweight-charts] N5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    139.4 ms	[lightweight-charts] Jx node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    133.3 ms	[lightweight-charts] Rb node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    121.0 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    77.9 ms	[other] (anonymous) client/src/state/worker.ts:81
+
+chart-perf-tf-1d-to-1h-desktop.cpuprofile: busy 5389 ms, idle 138 ms
+  lightweight-charts	2530.2 ms	47%
+  chart code	265.2 ms	5%
+  react	107.7 ms	2%
+  other	2485.5 ms	46%
+  time-to-position	1.8 ms	0.03%
+    1447.5 ms	[other] (program)
+    787.0 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    734.4 ms	[other] (garbage collector)
+    461.2 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    255.4 ms	[lightweight-charts] Line node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    215.0 ms	[lightweight-charts] Jx node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    121.4 ms	[lightweight-charts] cg node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    116.2 ms	[lightweight-charts] N5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-tf-1h-to-1d-desktop.cpuprofile: busy 4149 ms, idle 103 ms
+  lightweight-charts	2289.8 ms	55%
+  chart code	277.8 ms	7%
+  react	12.0 ms	0%
+  other	1569.8 ms	38%
+  time-to-position	2.1 ms	0.05%
+    888.3 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    794.2 ms	[other] (program)
+    573.3 ms	[other] (garbage collector)
+    280.6 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    189.4 ms	[lightweight-charts] Lg node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    185.4 ms	[lightweight-charts] Line node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    167.9 ms	[lightweight-charts] Jx node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    97.4 ms	[lightweight-charts] _g node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7

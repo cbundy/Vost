@@ -25,6 +25,9 @@ type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
 export type DrawingHit = { id: string; /** Index of the grabbed handle, or null for the body. */ handle: number | null };
 
+const NO_DEFAULTS: Readonly<Record<string, Record<string, unknown>>> = {};
+const NO_CANDLES: readonly OhlcBar[] = [];
+
 /** One series primitive that draws every drawing of the current source, the selection handles and the draft. */
 export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   private chart: IChartApiBase<Time> | null = null;
@@ -45,6 +48,8 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   private readonly view: IPrimitivePaneView;
   /** Resolved styles by drawing, so a repaint does not resolve every drawing's again. */
   private readonly styles = new WeakMap<object, { tool: string; style: unknown; own: unknown; resolved: ResolvedStyle }>();
+  /** The inputs from outside `set` that the axis views were last built from. */
+  private axisInputs: readonly unknown[] = [];
 
   /**
    * `getTimeframe` is the chart's timeframe (a drawing can be hidden on some kinds of it) and `getDefaults` the user's
@@ -53,9 +58,9 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   constructor(
     private readonly getTimes: () => readonly number[],
     private readonly getTimeframe: () => string = () => '',
-    private readonly getDefaults: () => Readonly<Record<string, Record<string, unknown>>> = () => ({}),
+    private readonly getDefaults: () => Readonly<Record<string, Record<string, unknown>>> = () => NO_DEFAULTS,
     /** The loaded bars (ascending), for tools that read them. */
-    private readonly getCandles: () => readonly OhlcBar[] = () => [],
+    private readonly getCandles: () => readonly OhlcBar[] = () => NO_CANDLES,
   ) {
     const renderer: IPrimitivePaneRenderer = {
       draw: (target: RenderTarget) => this.paint(target),
@@ -162,7 +167,9 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   onViewsUpdated: (() => void) | null = null;
 
   updateAllViews(): void {
-    this.rebuildAxisViews();
+    // The library calls this on every recalculation, many times for one data change: rebuild only on new inputs.
+    const inputs = this.chart ? this.readAxisInputs(this.window()) : [];
+    if (inputs.some((v, i) => v !== this.axisInputs[i])) this.rebuildAxisViews();
     this.onViewsUpdated?.();
   }
 
@@ -246,6 +253,15 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
     const resolved = resolveStyle(getTool(d.tool)?.settings ?? [], d.style, own);
     this.styles.set(d, { tool: d.tool, style: d.style, own, resolved });
     return resolved;
+  }
+
+  /**
+   * What the axis views depend on besides what `set` takes: the bars, their times, the defaults, the timeframe and,
+   * because a drawing out of view gets no label, the visible window.
+   */
+  private readAxisInputs(window: TimeSpan | null): readonly unknown[] {
+    const width = window ? this.chart!.paneSize(0).width : 0;
+    return [this.getTimes(), this.getCandles(), this.getDefaults(), this.getTimeframe(), window?.from, window?.to, width];
   }
 
   /** Whether the drawing shows on the chart's current timeframe; a drawing of an unknown tool or a hidden one never does. */
@@ -405,6 +421,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
     const price: ISeriesPrimitiveAxisView[] = [];
     const time: ISeriesPrimitiveAxisView[] = [];
     const window = this.window();
+    this.axisInputs = this.readAxisInputs(window);
     const width = window ? chart.paneSize(0).width : 0;
     for (const d of this.drawings) {
       const tool = getTool(d.tool);

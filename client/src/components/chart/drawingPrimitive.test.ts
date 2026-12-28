@@ -3,6 +3,12 @@ import { setTheme } from '../../lib/theme';
 import { DrawingPrimitive } from './drawingPrimitive';
 import { getTool } from './tools';
 import type { DrawingTool } from './tools/types';
+import { resolveStyle } from '../../lib/drawingStyle';
+
+vi.mock('../../lib/drawingStyle', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/drawingStyle')>();
+  return { ...real, resolveStyle: vi.fn(real.resolveStyle) };
+});
 
 const TIMES = [100, 200, 300];
 const HEIGHT = 200;
@@ -348,5 +354,62 @@ describe('drawings outside the visible time window', () => {
     const prim = inRange();
     prim.set([{ id: 'h', tool: 'horizontalLine', anchors: [{ time: 90000, price: 70 }] }], [], null);
     expect(prim.priceAxisViews().map((v) => v.text())).toEqual(['$70']);
+  });
+});
+
+describe('updateAllViews', () => {
+  const line = { id: 'h', tool: 'horizontalLine', anchors: [{ time: 200, price: 50 }] };
+
+  it('builds the axis labels again only when an input changed, and resolves no style twice', () => {
+    let times = TIMES;
+    let defaults: Record<string, Record<string, unknown>> = {};
+    let timeframe = '1d';
+    const prim = new DrawingPrimitive(() => times, () => timeframe, () => defaults);
+    attach(prim);
+    prim.set([line], [], null);
+    const views = prim.priceAxisViews();
+    expect(views.map((v) => v.text())).toEqual(['$50']);
+    vi.mocked(resolveStyle).mockClear();
+
+    prim.updateAllViews();
+    prim.updateAllViews();
+    expect(prim.priceAxisViews()).toBe(views);
+    expect(resolveStyle).not.toHaveBeenCalled();
+
+    times = [...TIMES];
+    prim.updateAllViews();
+    const rebuilt = prim.priceAxisViews();
+    expect(rebuilt).not.toBe(views);
+    expect(resolveStyle).not.toHaveBeenCalled(); // same drawing, same style
+
+    timeframe = '1h';
+    prim.updateAllViews();
+    expect(prim.priceAxisViews()).not.toBe(rebuilt);
+
+    defaults = { horizontalLine: { showLabel: false } };
+    prim.updateAllViews();
+    expect(prim.priceAxisViews()).toEqual([]);
+    expect(resolveStyle).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds the labels again when the visible window moves onto or off a drawing', () => {
+    let range = { from: 0, to: 2 };
+    const prim = new DrawingPrimitive(() => TIMES);
+    const chart = {
+      timeScale: () => ({ logicalToCoordinate: (l: number) => l * 10, getVisibleLogicalRange: () => range }),
+      paneSize: () => ({ width: 400, height: HEIGHT }),
+      options: () => ({ localization: {} }),
+    };
+    const series = { priceToCoordinate: () => 0, priceFormatter: () => ({ format: (p: number) => `$${p}` }) };
+    prim.attached({ chart, series, requestUpdate: () => {} } as never);
+    prim.set([{ id: 't', tool: 'trendLine', anchors: [{ time: 600, price: 20 }, { time: 900, price: 80 }] }], [], null);
+    const spy = vi.spyOn(getTool('trendLine') as Required<DrawingTool>, 'axisLabels');
+    prim.updateAllViews();
+    expect(spy).not.toHaveBeenCalled();
+    range = { from: 5, to: 7 };
+    prim.updateAllViews();
+    prim.updateAllViews();
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   });
 });

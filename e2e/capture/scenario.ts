@@ -156,6 +156,7 @@ export async function runScenario(opts: RunOptions): Promise<string[]> {
       await step('wait for chart', async () => {
         await page.locator('.chart-container canvas').first().waitFor({ state: 'visible' });
         await page.locator('.chart-legend .legend-title', { hasText: 'DEMO' }).waitFor({ state: 'visible' });
+        await page.locator('.chart-container[data-switching]').waitFor({ state: 'detached' });
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
       });
     },
