@@ -436,6 +436,14 @@ describe('parsing', () => {
     }
   });
 
+  it('takes the four Show on chart settings, on by default, and refuses anything else for them', () => {
+    for (const key of ['showOrders', 'showPositions', 'showFills', 'showPnl'] as const) {
+      expect(DEFAULT_TRADE_SETTINGS[key]).toBe(true);
+      expect(model.parseSettings({ [key]: false }, DEFAULT_TRADE_SETTINGS)[key]).toBe(false);
+      expect(() => model.parseSettings({ [key]: 'no' }, DEFAULT_TRADE_SETTINGS)).toThrow(`${key} must be true or false`);
+    }
+  });
+
   it('takes a starting balance within bounds', () => {
     expect(model.parseStartingBalance({})).toBe(100_000);
     expect(() => model.parseStartingBalance({ startingBalance: 1e8 })).toThrow(model.InputError);

@@ -20,7 +20,10 @@ import { useHelpKey } from './lib/helpKey';
 import { useActiveTheme } from './lib/theme';
 import { useAlerts } from './state/alerts';
 import { useTrading } from './state/trading';
+import { TradeDialogs } from './components/trading/TradeButton';
 import { TradeConfirm } from './components/trading/TradeConfirm';
+import { useFillSound } from './components/trading/useFillSound';
+import { oneClick } from './lib/oneClick';
 import { useStore } from './state/store';
 import { ChartStoreProvider } from './state/chartContext';
 
@@ -90,6 +93,10 @@ export default function App() {
     useAlerts.getState().start();
     return () => useAlerts.getState().stop();
   }, []);
+
+  useFillSound();
+  // Created at start, so that input in this tab holds off the one-click pause of every tab.
+  useEffect(() => void oneClick(), []);
 
   useEffect(() => {
     useTrading.getState().start();
@@ -162,6 +169,7 @@ export default function App() {
         {inboxOpen && <Inbox onClose={() => setInboxOpen(false)} />}
         {alertsPanel && <AlertsPanel key={alertsPanel.level ?? 'none'} initialLevel={alertsPanel.level} onClose={() => setAlertsPanel(null)} />}
         <AlertPopup onOpenAlerts={() => setAlertsPanel({})} />
+        <TradeDialogs />
         <TradeConfirm />
         <Toasts />
       </div>

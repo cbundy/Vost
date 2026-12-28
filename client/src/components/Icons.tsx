@@ -96,6 +96,13 @@ export const StarIcon = () => (
   </Svg>
 );
 
+export const SearchIcon = () => (
+  <Svg size={16}>
+    <circle cx="11" cy="11" r="7" />
+    <line x1="21" y1="21" x2="16.6" y2="16.6" />
+  </Svg>
+);
+
 export const MoreIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <circle cx="5" cy="12" r="2" />

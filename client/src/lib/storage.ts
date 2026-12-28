@@ -10,7 +10,8 @@
  * says which, and a name someone listens to (`onSettingChanged`) is read again. A name with a write
  * still pending here is read only once that write is done, so the last save wins.
  *
- * The only code that ever touches `localStorage` is `migrateBrowserData` below: it moves the
+ * The only code that keeps app data in `localStorage` (apart from `oneClick.ts`, state of this browser alone) is
+ * `migrateBrowserData` below: it moves the
  * `vost.*` keys of an older version to the server once and removes them from the browser.
  */
 

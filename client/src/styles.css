@@ -1839,6 +1839,301 @@ button.icon {
   line-height: 1.5;
 }
 
+/* The top bar's split Trade button. */
+.trade-split {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+}
+
+.topbar .trade-split .trade-split-main {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  font-weight: 600;
+}
+
+.topbar .trade-split .trade-split-more {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+  border: 1px solid var(--border-2);
+  border-left: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.trade-split .more-row button {
+  flex: 1;
+  justify-content: flex-start;
+}
+
+/* Trade settings. */
+.trade-settings fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.trade-settings h3 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+}
+
+.trade-settings section + section {
+  margin-top: 18px;
+}
+
+.trade-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+
+.trade-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 7px 12px;
+  min-height: 44px;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+
+.trade-row + .trade-row {
+  border-top: 1px solid var(--border);
+}
+
+.trade-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.trade-row-text .hint {
+  font-size: 12px;
+}
+
+.trade-row-error {
+  flex-basis: 100%;
+  color: var(--red);
+  font-size: 12px;
+  text-align: right;
+}
+
+.trade-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.trade-search {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.trade-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 66px;
+  height: 26px;
+  padding: 0 7px 0 10px;
+  border-radius: 13px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-2);
+  flex: none;
+}
+
+.trade-switch i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted-2);
+}
+
+.trade-switch.on {
+  color: var(--text);
+  background: var(--panel-3);
+  border-color: var(--border-3);
+}
+
+.trade-switch.on i {
+  background: var(--accent);
+}
+
+.trade-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 130px;
+  padding: 0 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.trade-field:focus-within {
+  border-color: var(--accent);
+}
+
+/* The box is the field's: the theme's own input box inside it would draw a second one. */
+:root .modal .trade-settings .trade-card .trade-field input[type='text'] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 5px 0;
+  text-align: right;
+  color: var(--text);
+}
+
+.trade-field-wide {
+  width: 180px;
+}
+
+.trade-presets {
+  display: flex;
+  gap: 6px;
+}
+
+.trade-presets .trade-field {
+  width: 72px;
+}
+
+.trade-sound {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.trade-sound input[type='range'] {
+  width: 90px;
+}
+
+.trade-row-link {
+  font-size: 18px;
+}
+
+/* The order ticket. */
+.ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.ticket-market {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ticket-last {
+  margin-left: auto;
+  font-family: var(--mono);
+}
+
+.ticket-segments,
+.ticket-presets {
+  display: flex;
+  gap: 6px;
+}
+
+.ticket-segment,
+.ticket-preset {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.ticket-segment.active,
+.ticket-preset.active {
+  color: var(--text);
+  background: var(--panel-3);
+  border-color: var(--accent);
+}
+
+.ticket-side .ticket-segment.buy.active {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+.ticket-side .ticket-segment.sell.active {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.ticket-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.ticket-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.ticket-exits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ticket-summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.ticket-summary dt {
+  color: var(--muted);
+}
+
+.ticket-summary dd {
+  margin: 0;
+  text-align: right;
+  font-family: var(--mono);
+}
+
+.ticket-error {
+  margin: 0;
+  color: var(--red);
+}
+
+.ticket-submit {
+  padding: 8px;
+  font-weight: 600;
+}
+
+.ticket-submit.buy,
+.ticket-submit.buy:hover:not(:disabled) {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--bg);
+}
+
+.ticket-submit.sell,
+.ticket-submit.sell:hover:not(:disabled) {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
 .portfolio {
   display: flex;
   flex-direction: column;
@@ -2158,6 +2453,7 @@ table.data-table td.side-short {
 }
 
 .modal-head h2 {
+  flex: 1;
   margin: 0;
   font-size: 15px;
 }
