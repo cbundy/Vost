@@ -17,6 +17,7 @@
 // CHART_PERF_ONLY=<profiles>:<throttles>:<interactions> limits a run (comma lists; a part left out or empty means all),
 // for example CHART_PERF_ONLY=heavy:1:pan,zoom. The names are in ../perf.ts. The two directions of a symbol or
 // timeframe switch need each other: asking for one also performs the other, unmeasured.
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { readdir, rm } from 'node:fs/promises';
@@ -444,8 +445,8 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
   };
 
   const setCountdown = async (on: boolean) => {
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+    await openSettings(page, 'Charts');
+    const dialog = settingsDialog(page);
     await dialog.getByLabel(/Countdown to bar close/).setChecked(on);
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });

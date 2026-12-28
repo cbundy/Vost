@@ -1,8 +1,18 @@
-gear inside viewport at narrow (topbar): true (right 384 of 390, scrollWidth 390)
-dialog heading: Settings
+Menu inside viewport at narrow (topbar): true (right 374 of 390, scrollWidth 390)
+page heading: Appearance
+Mode tiles columns: 2
+Appearance: dialog 374x828 at 8,8; sideways overflow {"document":0,"dialog":0,"page":0}
+Manual: /docs/ target _blank
+Release notes: https://github.com/cbundy/Vost/releases target _blank
+focused tile outline: 2px
 Escape closes the popup: true
-gear inside viewport at narrow (with Bars menu): true (right 384 of 390, scrollWidth 390)
+outside press closes the popup: true
+Charts: dialog 374x828 at 8,8; sideways overflow {"document":0,"dialog":0,"page":0}
+Menu inside viewport at narrow (with Bars menu): true (right 374 of 390, scrollWidth 390)
 prefs.v1 historyLoading: all
 new /api/history requests after the switch: 1
+shortcut groups: Chart and drawings, Layouts, Help, Strategy maker
+Keyboard shortcuts: dialog 374x828 at 8,8; sideways overflow {"document":0,"dialog":0,"page":0}
+Performance: dialog 374x828 at 8,8; sideways overflow {"document":0,"dialog":0,"page":0}
 prefs.v1 jobPlace: server
 prefs.v1 pineHigherBars: finished

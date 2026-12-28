@@ -35,6 +35,7 @@ import { SweepPanel } from './SweepPanel';
 import { loadFromCsv, loadFromDataset, loadFromProvider, readLibrary, PROVIDER_BARS, type Loaded } from './data';
 import { useHelpKey } from '../lib/helpKey';
 import './strategyMaker.css';
+import { strategyKeyAction } from '../lib/strategyKeys';
 
 const SAVE_DELAY_MS = 400;
 const NO_TRADES: readonly HighlightTrade[] = [];
@@ -521,17 +522,15 @@ export default function StrategyMakerPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
-      const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && k === 'z') {
+      const action = strategyKeyAction(e);
+      if (action === 'undo' || action === 'redo') {
         e.preventDefault();
-        setHistory(e.shiftKey ? redo : undo);
-      } else if (e.ctrlKey || e.metaKey || e.altKey) {
-        return;
-      } else if (k === 'b') {
+        setHistory(action === 'redo' ? redo : undo);
+      } else if (action === 'brush') {
         setTool((t) => (t?.kind === 'brush' ? null : { kind: 'brush', side: lastSide.current }));
-      } else if (k === 'e') {
+      } else if (action === 'eraser') {
         setTool((t) => (t?.kind === 'eraser' ? null : { kind: 'eraser' }));
-      } else if (k === 'escape') {
+      } else if (action === 'drop-tool') {
         setTool(null);
       }
     };

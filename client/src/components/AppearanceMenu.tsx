@@ -4,7 +4,7 @@ import { useStore } from '../state/store';
 import { CHART_PALETTES } from '../lib/chartPalettes';
 import { PALETTE_IDS, type PaletteId } from '../../../shared/themes.ts';
 import { CheckIcon, ContrastIcon, PaletteIcon, ShuffleIcon, UpDownIcon } from './Icons';
-import { MODE_OPTIONS, PALETTE_OPTIONS } from './SettingsDialog';
+import { MODE_OPTIONS, PALETTE_OPTIONS } from './settings/AppearancePage';
 
 type Submenu = 'mode' | 'palette';
 

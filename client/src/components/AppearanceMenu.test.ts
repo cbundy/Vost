@@ -4,7 +4,6 @@ const setMode = vi.fn();
 const setPalette = vi.fn();
 const state: Record<string, unknown> = { mode: 'cream', palette: 'terracotta', setMode, setPalette };
 vi.mock('../state/store', () => ({ useStore: (sel: (s: typeof state) => unknown) => sel(state) }));
-vi.mock('../lib/benchmark', () => ({ loadBenchmark: () => null }));
 
 // The suite runs in node: the menu is called as a function, and its one state is held here between renders.
 let openSubmenu: unknown = null;

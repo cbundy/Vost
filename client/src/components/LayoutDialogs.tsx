@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { layoutKeyAction } from '../lib/layoutKeys';
+import { layoutKeyAction, IS_MAC } from '../lib/layoutKeys';
 import { currentEntry } from '../lib/savedLayouts';
 import { leaveLayout, useLayoutUi, type LayoutDialog } from '../state/layoutUi';
 import { useStore } from '../state/store';
@@ -9,7 +9,6 @@ import { LayoutNameDialog } from './LayoutNameDialog';
 import { OpenLayoutDialog } from './OpenLayoutDialog';
 import { UnsavedLayoutDialog } from './UnsavedLayoutDialog';
 
-export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 const isEditable = (t: EventTarget | null): boolean => {
   const el = t as HTMLElement | null;
