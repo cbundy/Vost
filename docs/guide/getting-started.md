@@ -14,7 +14,7 @@ Vost opens on a chart. To see something at once, pick the **Demo (offline)** pro
 
 ### The top bar in OpenMarket
 
-Vost has one layout, OpenMarket, named after the look it follows; the [Mode](#the-settings-popup) only changes its colours. The top of the app is two rows. The **global nav** row holds the Vost logo, the **layout name** menu ([Layouts](layouts.md)) and, at its right end, the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings** and **Import CSV** (see [Data](data.md)).
+Vost has one layout, OpenMarket, named after the look it follows; the [Mode](#the-settings-popup) only changes its colours. The top of the app is two rows. The **global nav** row holds the Vost logo, the **layout name** menu ([Layouts](layouts.md)) and, at its right end, the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings**, **Import CSV** (see [Data](data.md)) and the [**Appearance** rows](#appearance-in-the-profile-menu).
 
 The **chart toolbar** row under it holds, from left to right:
 
@@ -32,6 +32,16 @@ At 1160px and below the panel buttons are icons only, and Provider, Live and Rep
 ![The top area: the nav row over the chart toolbar row](../evidence/theme/theme-openmarket-top-area-desktop.png)
 
 ![The profile menu](../evidence/theme/theme-openmarket-profile-menu-desktop.png)
+
+#### Appearance in the profile menu
+
+Under **Appearance**, **Mode** and **Color Theme** show what is in use; click a row to open its list. **Mode** offers Dark, Gray, Light and Cream. **Color Theme** offers the eight candle palettes, each with its up and down colours, and **Shuffle colors**, which applies one of the other seven at random. Picking a mode or a palette repaints at once and closes the menu; Shuffle leaves it open, so you can press it again. These are the same settings as [**Mode** and **Chart colors**](#the-settings-popup) in Settings, and they are kept the next time you open Vost. By keyboard, Enter or Space opens a list, the up and down arrows move in it, and Escape closes the list, then the menu.
+
+![The profile menu in Cream](../evidence/appearance/appearance-menu-desktop.png)
+
+![The Color Theme list](../evidence/appearance/appearance-menu-color-theme-desktop.png)
+
+![The Mode list](../evidence/appearance/appearance-menu-mode-desktop.png)
 
 ![The Chart data pop-up](../evidence/topbar/topbar-data-open-desktop.png)
 
@@ -59,7 +69,7 @@ The **Help** button (the question mark at the right end of [the footer](#the-foo
 
 ## The Settings popup
 
-**Settings** is in the profile **Menu** at the right end of the nav row. Its **Appearance** section holds **Mode**, the colours of the whole app, and **Chart colors**, the colours of the candles. **Mode** is one of:
+**Settings** is in the profile **Menu** at the right end of the nav row (the menu also changes the mode and the chart colours [without opening it](#appearance-in-the-profile-menu)). Its **Appearance** section holds **Mode**, the colours of the whole app, and **Chart colors**, the colours of the candles. **Mode** is one of:
 
 - **Dark** (the default): a near-black ground with a near-white accent.
 - **Gray**: a softer blue-grey dark.

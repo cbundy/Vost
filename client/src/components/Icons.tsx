@@ -197,6 +197,41 @@ export const GearIcon = () => (
   </Svg>
 );
 
+/** A half-filled circle: the colour mode. */
+export const ContrastIcon = () => (
+  <Svg size={16}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7a5 5 0 0 1 0 10z" />
+  </Svg>
+);
+
+export const PaletteIcon = () => (
+  <Svg size={16}>
+    <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-1.3-1-1.4-1-2.5 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" />
+    <path d="M7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01" />
+  </Svg>
+);
+
+/** A die: something picked at random. */
+export const ShuffleIcon = () => (
+  <Svg size={16}>
+    <rect x="4" y="4" width="16" height="16" rx="4" />
+    <path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01" />
+  </Svg>
+);
+
+export const UpDownIcon = () => (
+  <Svg>
+    <path d="m7 15 5 5 5-5M7 9l5-5 5 5" />
+  </Svg>
+);
+
+export const CheckIcon = () => (
+  <Svg>
+    <path d="M20 6 9 17l-5-5" />
+  </Svg>
+);
+
 /** A generic person: the profile-style menu button of the OpenMarket top bar. */
 export const PersonIcon = () => (
   <Svg size={16}>

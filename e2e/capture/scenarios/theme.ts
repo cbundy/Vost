@@ -319,7 +319,8 @@ export const theme: Scenario = {
       if (!v.interLoaded) throw new Error('the Vost Inter face did not load');
       await openSettings();
       if (!(await dialog.getByLabel(/^Dark/).isChecked())) throw new Error('Dark is not checked');
-      if (await dialog.getByLabel(/^(Classic|OpenMarket)/).count()) throw new Error('a retired theme is still offered');
+      // Among the modes only: the chart palettes have one named Classic.
+      if (await dialog.locator('label:has(input[name="mode"])').filter({ hasText: /^(Classic|OpenMarket)/ }).count()) throw new Error('a retired theme is still offered');
     });
     await ctx.screenshot('openmarket-settings');
     await ctx.step('pick Light: the page and the chart repaint at once', async () => {
@@ -527,8 +528,8 @@ export const theme: Scenario = {
       await page.getByRole('button', { name: 'Menu', exact: true }).click();
       const pop = page.getByRole('dialog', { name: 'Menu' });
       await pop.waitFor();
-      for (const n of ['Settings', 'Import CSV']) await pop.getByRole('button', { name: n }).waitFor();
-      notes.push('profile menu holds: Settings, Import CSV');
+      for (const n of ['Settings', 'Import CSV', /^Mode/, /^Color Theme/]) await pop.getByRole('button', { name: n }).waitFor();
+      notes.push('profile menu holds: Settings, Import CSV, Mode, Color Theme');
       await ctx.screenshot('openmarket-profile-menu');
       await page.keyboard.press('Escape');
       await pop.waitFor({ state: 'detached' });

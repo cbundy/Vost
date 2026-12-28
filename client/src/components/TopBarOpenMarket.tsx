@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { APP_VERSION } from '../lib/constants';
 import { topBarOmSlots } from '../lib/topBarSlots';
 import { AlarmIcon, BellIcon, GearIcon, PersonIcon } from './Icons';
+import { AppearanceMenu } from './AppearanceMenu';
 import { LayoutDialogs } from './LayoutDialogs';
 import { LayoutMenu } from './LayoutMenu';
 import { LayoutPicker } from './LayoutPicker';
@@ -53,7 +54,7 @@ export function TopBarOpenMarket({
             <BellIcon />
             {c.unread > 0 && <span className="inbox-badge">{c.unread > 99 ? '99+' : c.unread}</span>}
           </button>
-          <TopBarPopover label="Menu" title="Settings and Import CSV" icon={<PersonIcon />} align="right" wrapClass="topbar-popwrap topbar-profile">
+          <TopBarPopover label="Menu" title="Settings and Import CSV" icon={<PersonIcon />} align="right" wrapClass="topbar-popwrap topbar-profile" className="profile-menu">
             {(close) => (
               <>
                 <div className="more-row">
@@ -69,6 +70,7 @@ export function TopBarOpenMarket({
                   </button>
                 </div>
                 <div className="more-row">{c.importButton(close)}</div>
+                <AppearanceMenu close={close} />
               </>
             )}
           </TopBarPopover>
