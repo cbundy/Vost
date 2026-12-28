@@ -2,7 +2,15 @@
  * The tools that start a server backtest or change the price alerts (`watchlists.ts` has the watchlist ones). Who may run them is
  * the transport's business (`protocol.ts`). Each call is logged in one line, without Pine source or note text.
  */
-import { ALERT_CONDITIONS } from '../../shared/alerts.ts';
+import {
+  ALERT_CHECKS,
+  ALERT_CONDITION_KINDS,
+  ALERT_CONDITIONS,
+  ALERT_TRIGGERS,
+  MAX_CONDITIONS,
+  MAX_MOVING_BARS,
+  MAX_MOVING_PERCENT,
+} from '../../shared/alerts.ts';
 import { MAX_BARS, type Candle } from '../../shared/market.ts';
 import { NOT_WRITABLE, saveFailed } from '../alerts/route.ts';
 import { queryApi } from '../api.ts';
@@ -125,7 +133,7 @@ function alertBody(args: Args, names: string[]): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   for (const name of names) {
     if (args[name] === undefined) continue;
-    body[name] = name === 'level' ? (toNumber(args[name]) ?? args[name]) : args[name];
+    body[name] = name === 'level' || name === 'expiresAt' ? (toNumber(args[name]) ?? args[name]) : args[name];
   }
   return body;
 }
@@ -139,9 +147,48 @@ function alertId(args: Args): string {
 /* -------------------------------- registry -------------------------------- */
 
 const number = (description: string) => ({ type: 'number', description });
-const condition = { type: 'string', enum: [...ALERT_CONDITIONS], description: 'Which way the price must cross the level' };
+const condition = { type: 'string', enum: [...ALERT_CONDITIONS], description: 'Which way the price must cross the level; with level, the short form of conditions' };
 const level = number('Price level, above 0');
 const noteArg = string('Text kept with the alert');
+const alertFields = {
+  condition,
+  level,
+  conditions: {
+    type: 'array',
+    minItems: 1,
+    maxItems: MAX_CONDITIONS,
+    description: 'Conditions that must all hold on the same candle; give this, or condition and level',
+    items: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: [...ALERT_CONDITION_KINDS] },
+        level: number('For crosses-above, crosses-below, crossing, greater-than and less-than: price level, above 0'),
+        upper: number('For the channel kinds: upper price, above lower'),
+        lower: number('For the channel kinds: lower price, above 0'),
+        percent: number(`For moving-up and moving-down: percent move, above 0 and at most ${MAX_MOVING_PERCENT}`),
+        bars: integer('For moving-up and moving-down: how many closed bars it is measured over', { minimum: 1, maximum: MAX_MOVING_BARS }),
+      },
+      required: ['kind'],
+    },
+  },
+  interval: string('Candle length the conditions are checked on, one of the provider timeframes, such as 1m, 1h or 1d (default the smallest)'),
+  check: { type: 'string', enum: [...ALERT_CHECKS], description: 'instant (default) checks every price update, close only closed candles' },
+  trigger: { type: 'string', enum: [...ALERT_TRIGGERS], description: 'How often it fires (default once)' },
+  expiresAt: { type: ['integer', 'null'], description: 'When it stops, unix milliseconds; null (default) for never' },
+  notify: {
+    type: 'object',
+    description: 'Notification settings; what is left out stays',
+    properties: {
+      toast: { type: 'boolean' },
+      email: { type: 'boolean' },
+      webhook: { type: ['string', 'null'], description: 'http or https URL' },
+      sound: string('Sound name'),
+    },
+  },
+  status: { type: 'string', enum: ['active', 'paused'], description: 'paused stops watching it, active resumes it' },
+  note: noteArg,
+};
+const ALERT_FIELDS = Object.keys(alertFields);
 const idArg = string('Alert id, as list_alerts returns it');
 
 export const ACTION_TOOLS: readonly Tool[] = [
@@ -175,27 +222,27 @@ export const ACTION_TOOLS: readonly Tool[] = [
   },
   {
     name: 'create_alert',
-    description: 'Create a price alert in Vost. It fires once, when the price crosses the level.',
+    description: 'Create a price alert in Vost: give condition and level, or conditions. By default it checks every price update and fires once.',
     inputSchema: {
       type: 'object',
-      properties: { provider: symbolProviderArg, symbol: string(`Symbol as the provider writes it, such as BTCUSDT, ${PREFIXED_SYMBOL}`), condition, level, note: noteArg },
-      required: ['symbol', 'condition', 'level'],
+      properties: { provider: symbolProviderArg, symbol: string(`Symbol as the provider writes it, such as BTCUSDT, ${PREFIXED_SYMBOL}`), ...alertFields },
+      required: ['symbol'],
     },
     readOnly: false,
     run: async (deps, args, _signal, note) => {
-      const alert = await saved(deps, () => deps.alerts.create(alertBody(args, ['provider', 'symbol', 'condition', 'level', 'note'])));
+      const alert = await saved(deps, () => deps.alerts.create(alertBody(args, ['provider', 'symbol', ...ALERT_FIELDS])));
       if (note) note.facts.id = alert.id;
       return { alert };
     },
   },
   {
     name: 'edit_alert',
-    description: 'Change the condition, level or note of a price alert; what is left out stays. The alert is armed again.',
-    inputSchema: { type: 'object', properties: { id: idArg, condition, level, note: noteArg }, required: ['id'] },
+    description: 'Change a price alert; what is left out stays. condition and level change its first condition. Any change other than pausing arms it again.',
+    inputSchema: { type: 'object', properties: { id: idArg, ...alertFields }, required: ['id'] },
     readOnly: false,
     run: async (deps, args) => {
       const id = alertId(args);
-      const alert = await saved(deps, () => deps.alerts.edit(id, alertBody(args, ['condition', 'level', 'note'])));
+      const alert = await saved(deps, () => deps.alerts.edit(id, alertBody(args, ALERT_FIELDS)));
       if (!alert) throw new NotFoundError(`No alert ${id}`);
       return { alert };
     },

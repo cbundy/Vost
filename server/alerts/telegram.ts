@@ -4,7 +4,7 @@
  * request URL, so every log line, reason and error text this file produces
  * goes through `redact`.
  */
-import type { Alert } from '../../shared/alerts.ts';
+import { conditionText, type Alert } from '../../shared/alerts.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { RETRY_DELAYS_MS, TIMEOUT_MS, type FetchFn } from '../providers/upstream.ts';
 import { upstreamUrl } from '../testUpstream.ts';
@@ -48,11 +48,11 @@ const fmt = (n: number): string => n.toLocaleString('en-US', { maximumFractionDi
 
 /** e.g. `Vost alert: BTCUSDT (Binance) crossed up 65,000 - now 65,012.5. Note: take profit` */
 export function alertMessage(alert: Alert): string {
-  const verb = alert.condition === 'crossing-up' ? 'crossed up' : alert.condition === 'crossing-down' ? 'crossed down' : 'crossed';
+  const what = alert.conditions.map((c) => conditionText(c, fmt)).join(' and ');
   const provider = catalogEntry(alert.provider)?.name ?? alert.provider;
   const now = alert.triggerPrice === null ? '' : ` - now ${fmt(alert.triggerPrice)}`;
   const note = alert.note.trim() ? ` Note: ${alert.note.trim()}` : '';
-  return `Vost alert: ${alert.symbol} (${provider}) ${verb} ${fmt(alert.level)}${now}.${note}`;
+  return `Vost alert: ${alert.symbol} (${provider}) ${what}${now}.${note}`;
 }
 
 export interface TelegramDeps {

@@ -78,7 +78,7 @@ export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string
         const edit = parseAlertEdit(body);
         const before = world.alerts.find((a) => a.id === id);
         if (!before) return null;
-        const after = editAlert(before, edit);
+        const after = editAlert(before, edit, 1);
         save(world.alerts.map((a) => (a.id === id ? after : a)));
         return after;
       },

@@ -62,7 +62,7 @@ describe.each([
     const client = await connect(transport(TOKEN));
     const out = await client.callTool({ name: 'create_alert', arguments: { provider: 'binance', symbol: 'BTCUSDT', condition: 'crossing', level: 5 } });
     expect(out.isError).toBe(false);
-    expect(JSON.parse((out.content as Array<{ text: string }>)[0].text).alert).toMatchObject({ symbol: 'BTCUSDT', level: 5 });
+    expect(JSON.parse((out.content as Array<{ text: string }>)[0].text).alert).toMatchObject({ symbol: 'BTCUSDT', conditions: [{ kind: 'crossing', level: 5 }] });
   });
 
   it('without the token, has the read tools only', async () => {

@@ -3,10 +3,22 @@
  * keeps a firing from being announced twice, and the pure `unseenTriggers`.
  */
 import type { ApiError } from '../../../shared/market.ts';
-import type { Alert, AlertCondition, AlertEdit, AlertInput, AlertList } from '../../../shared/alerts.ts';
+import {
+  ALERT_CONDITIONS,
+  LEGACY_CONDITION_KIND,
+  conditionText,
+  type Alert,
+  type AlertCondition,
+  type AlertConditionKind,
+  type AlertEdit,
+  type AlertInput,
+  type AlertList,
+  type AlertStatus,
+  type LegacyAlertCondition,
+} from '../../../shared/alerts.ts';
 import { loadJson, saveJson } from './storage';
 
-export type { Alert, AlertCondition, AlertEdit, AlertInput, AlertList };
+export type { Alert, AlertCondition, AlertEdit, AlertInput, AlertList, LegacyAlertCondition };
 
 export const SEEN_KEY = 'alerts.seen.v1';
 export const SOUND_KEY = 'alerts.sound.v1';
@@ -15,30 +27,44 @@ export const SEEN_CAP = 500;
 
 export const NETWORK_ERROR = 'Could not reach the Vost server';
 
-export const CONDITION_LABEL: Record<AlertCondition, string> = {
-  'crossing-up': 'Crossing up',
-  'crossing-down': 'Crossing down',
+export const CONDITION_LABEL: Record<AlertConditionKind, string> = {
+  'crosses-above': 'Crossing up',
+  'crosses-below': 'Crossing down',
   crossing: 'Crossing',
+  'greater-than': 'Greater than',
+  'less-than': 'Less than',
+  'entering-channel': 'Entering channel',
+  'exiting-channel': 'Exiting channel',
+  'inside-channel': 'Inside channel',
+  'outside-channel': 'Outside channel',
+  'moving-up': 'Moving up',
+  'moving-down': 'Moving down',
 };
 
-const CONDITION_VERB: Record<AlertCondition, string> = {
-  'crossing-up': 'crossed up',
-  'crossing-down': 'crossed down',
-  crossing: 'crossed',
-};
+export const STATUS_LABEL: Record<AlertStatus, string> = { active: 'Active', paused: 'Paused', triggered: 'Triggered', expired: 'Expired' };
 
-export const conditionLabel = (c: AlertCondition): string => CONDITION_LABEL[c] ?? c;
+export const conditionLabel = (kind: AlertConditionKind): string => CONDITION_LABEL[kind] ?? kind;
+
+/** The single-level form's name for a kind, when it has one. */
+export const legacyConditionOf = (kind: AlertConditionKind): LegacyAlertCondition | undefined => ALERT_CONDITIONS.find((c) => LEGACY_CONDITION_KIND[c] === kind);
 
 /** A level or price as people read it: grouped thousands, up to 8 decimals. */
 export function fmtLevel(n: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 8 });
 }
 
+/** "Crossing up 65,000", "Inside channel 100 - 120", "Moving up 5% in 10 bars" */
+export function conditionSummary(c: AlertCondition): string {
+  if ('level' in c) return `${conditionLabel(c.kind)} ${fmtLevel(c.level)}`;
+  if ('upper' in c) return `${conditionLabel(c.kind)} ${fmtLevel(c.lower)} - ${fmtLevel(c.upper)}`;
+  return `${conditionLabel(c.kind)} ${c.percent}% in ${c.bars} ${c.bars === 1 ? 'bar' : 'bars'}`;
+}
+
 /** "BTCUSDT crossed up 65,000 (at 65,012) - note" */
 export function announcementText(a: Alert): string {
   const at = a.triggerPrice != null ? ` (at ${fmtLevel(a.triggerPrice)})` : '';
   const note = a.note.trim() ? ` - ${a.note.trim()}` : '';
-  return `${a.symbol} ${CONDITION_VERB[a.condition] ?? 'crossed'} ${fmtLevel(a.level)}${at}${note}`;
+  return `${a.symbol} ${a.conditions.map((c) => conditionText(c, fmtLevel)).join(' and ')}${at}${note}`;
 }
 
 /* ------------------------------ seen record ------------------------------ */

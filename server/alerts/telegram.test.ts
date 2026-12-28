@@ -8,8 +8,10 @@ const TOKEN = '987654:AAH-secret_Tok';
 const config = { token: TOKEN, chatId: '-100' };
 
 const alert = (over: Partial<Alert> = {}): Alert => ({
-  id: 'a1', provider: 'binance', symbol: 'BTCUSDT', condition: 'crossing-up', level: 65000, note: 'take profit',
-  createdAt: 1, status: 'triggered', lastPrice: 65012.5, triggeredAt: 2, triggerPrice: 65012.5, ...over,
+  id: 'a1', provider: 'binance', symbol: 'BTCUSDT', conditions: [{ kind: 'crosses-above', level: 65000 }], note: 'take profit',
+  interval: '1m', check: 'instant', trigger: 'once', expiresAt: null, notify: { toast: true, email: false, webhook: null, sound: 'default' },
+  createdAt: 1, status: 'triggered', fireCount: 1, lastFiredAt: 2, lastPrice: 65012.5, lastBarTime: 0, lastFiredBar: 0, held: true,
+  triggeredAt: 2, triggerPrice: 65012.5, ...over,
 });
 
 describe('readTelegramConfig', () => {
@@ -35,8 +37,25 @@ describe('readTelegramConfig', () => {
 describe('alertMessage', () => {
   it('words the three conditions', () => {
     expect(alertMessage(alert())).toBe('Vost alert: BTCUSDT (Binance) crossed up 65,000 - now 65,012.5. Note: take profit');
-    expect(alertMessage(alert({ condition: 'crossing-down', note: '' }))).toBe('Vost alert: BTCUSDT (Binance) crossed down 65,000 - now 65,012.5.');
-    expect(alertMessage(alert({ condition: 'crossing', provider: 'kraken', level: 0.000123, triggerPrice: 1234567.891 }))).toBe('Vost alert: BTCUSDT (Kraken) crossed 0.000123 - now 1,234,567.891. Note: take profit');
+    expect(alertMessage(alert({ conditions: [{ kind: 'crosses-below', level: 65000 }], note: '' }))).toBe('Vost alert: BTCUSDT (Binance) crossed down 65,000 - now 65,012.5.');
+    expect(alertMessage(alert({ conditions: [{ kind: 'crossing', level: 0.000123 }], provider: 'kraken', triggerPrice: 1234567.891 }))).toBe('Vost alert: BTCUSDT (Kraken) crossed 0.000123 - now 1,234,567.891. Note: take profit');
+  });
+});
+
+describe('alertMessage for the other kinds', () => {
+  const words = (conditions: Alert['conditions']) => alertMessage(alert({ conditions, note: '', triggerPrice: null }));
+  it.each<[Alert['conditions'], string]>([
+    [[{ kind: 'greater-than', level: 65000 }], 'is above 65,000'],
+    [[{ kind: 'less-than', level: 65000 }], 'is below 65,000'],
+    [[{ kind: 'entering-channel', lower: 100, upper: 120 }], 'entered the channel 100 - 120'],
+    [[{ kind: 'exiting-channel', lower: 100, upper: 120 }], 'left the channel 100 - 120'],
+    [[{ kind: 'inside-channel', lower: 100, upper: 120 }], 'is inside the channel 100 - 120'],
+    [[{ kind: 'outside-channel', lower: 100, upper: 120 }], 'is outside the channel 100 - 120'],
+    [[{ kind: 'moving-up', percent: 5, bars: 10 }], 'rose 5% in 10 bars'],
+    [[{ kind: 'moving-down', percent: 2.5, bars: 1 }], 'fell 2.5% in 1 bar'],
+    [[{ kind: 'greater-than', level: 1 }, { kind: 'moving-up', percent: 5, bars: 10 }], 'is above 1 and rose 5% in 10 bars'],
+  ])('%j', (conditions, text) => {
+    expect(words(conditions)).toBe(`Vost alert: BTCUSDT (Binance) ${text}.`);
   });
 });
 

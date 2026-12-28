@@ -32,8 +32,8 @@ These tools change something, so they are off until you set an access token.
 | Tool | What it does |
 |---|---|
 | `run_backtest` | Backtests a built-in strategy (`strategyId`, `params`) or a Pine Script v6 strategy (`source`) on a symbol (`provider`, `symbol`, `timeframe`) on the server: the latest 2000 bars by default, or `bars` (at most 20000), or `from` / `to`. Capital, position size, fee, slippage, shorts, stop loss and take profit can be set; left out, they are those of a new backtest in the app. A run that takes longer than about 50 seconds goes on in the background, and `get_job` reads it |
-| `create_alert` | Creates a price alert (`provider`, `symbol`, `condition`, `level`, `note`). An open Vost page shows it at once |
-| `edit_alert` | Changes the condition, level or note of an alert (`id`) and arms it again |
+| `create_alert` | Creates a price alert (`provider`, `symbol`, then `condition` and `level`, or `conditions`; optionally `interval`, `check`, `trigger`, `expiresAt`, `notify`, `status`, `note`; see [the alert fields](../DEPLOYMENT.md#health-checks--updates)). An open Vost page shows it at once |
+| `edit_alert` | Changes an alert (`id`; the same fields as `create_alert` except `provider` and `symbol`) and arms it again; `status` `paused` pauses it |
 | `delete_alert` | Deletes an alert (`id`) for good |
 | `create_watchlist` | Creates an empty watchlist (`name`). The list you are looking at stays the active one |
 | `add_to_watchlist` | Adds a symbol (`provider`, `symbol`, `label`) to a watchlist: the active list and its first section, or the `list` and `section` named (by id or name). The symbol is not checked with the provider; `search_symbols` finds the right spelling |
