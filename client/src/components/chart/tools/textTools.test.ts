@@ -76,5 +76,7 @@ describe('text time span', () => {
   it('is the anchor time while the box is no wider than the pane, and open when it is wider', () => {
     expect(spanOf(text, [10], {}, { text: 'note', width: 400 })).toEqual({ from: 10, to: 10 });
     expect(spanOf(text, [10], { wrap: false }, { text: 'x'.repeat(200), width: 400 })).toEqual({ from: -Infinity, to: Infinity });
+    // Too long to fit by its character count, but wrapped it is narrower than the pane.
+    expect(spanOf(text, [10], {}, { text: 'word '.repeat(40), width: 400 })).toEqual({ from: 10, to: 10 });
   });
 });

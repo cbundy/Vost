@@ -17,7 +17,11 @@ export const text: DrawingTool = {
   anchors: 1,
   text: true,
   // The box runs right from its anchor; with wrapping off or a wide wrap it can be wider than the pane.
-  timeSpan: (anchors, style, { text: content, width }) => (layoutOf(content, style).width > width ? EVERYWHERE : anchorSpan(anchors)),
+  timeSpan(anchors, style, { text: content, width }) {
+    // No glyph is wider than the font size, so most texts are known to fit without measuring them.
+    const fits = content.length * (style.size as number) <= width || layoutOf(content, style).width <= width;
+    return fits ? anchorSpan(anchors) : EVERYWHERE;
+  },
   settings: textSettings(NOTE_SIZE, true),
   ...textBoxTool(false),
 };
