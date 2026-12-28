@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { OrderSide, PaperOrder } from '../../../../shared/trading.ts';
 import { fmtTime } from '../../lib/format';
 import { providers } from '../../lib/providers';
+import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
 import { useTrading } from '../../state/trading';
 
@@ -12,6 +13,15 @@ export const providerName = (id: string): string => providers.find((p) => p.id =
 
 /** Changes are possible only on a live stream to a server that can save. */
 export const useCanTrade = (): boolean => useTrading((s) => s.connected && s.snapshot?.writable === true);
+
+/** Paper trading cannot reach the chart's market: a dataset, or a provider that lives only in the browser (the alerts panel's rule). */
+export function useClientOnly(): boolean {
+  const chartProvider = useChart((s) => s.providerId);
+  const datasetActive = useChart((s) => s.activeDatasetId != null);
+  return datasetActive || !providers.some((p) => !p.offline && p.id === chartProvider);
+}
+
+export const CLIENT_ONLY_NOTICE = 'Paper trading needs a server provider. Pick Binance, Coinbase or another exchange.';
 
 export function useTimeText(): (ms: number) => string {
   const timeZone = useStore((s) => s.timeZone);

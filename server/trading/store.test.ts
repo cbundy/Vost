@@ -23,6 +23,13 @@ describe('trading store', () => {
     expect(await mk().load()).toEqual(newState());
   });
 
+  it('loads settings saved before the Show on chart ones with those on', async () => {
+    const state = newState();
+    const { showOrders: _o, showPositions: _p, showFills: _f, showPnl: _n, ...old } = { ...state.settings, maxContracts: 7 };
+    await writeFile(path.join(dir, 'paper.json'), JSON.stringify({ version: 1, ...state, settings: old }));
+    expect((await mk().load()).settings).toMatchObject({ maxContracts: 7, showOrders: true, showPositions: true, showFills: true, showPnl: true });
+  });
+
   it('round trips, versioned, and leaves no temp file', async () => {
     const s = mk();
     await s.load();

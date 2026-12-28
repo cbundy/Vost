@@ -2,7 +2,33 @@
 
 Vost has a **Paper** account for practice trading with pretend money. Nothing is ever sent to an exchange. The bottom panel shows the account and updates on its own as orders fill.
 
-There is no order button or ticket in the page yet: the panel shows the account and lets you manage the orders and positions it already holds.
+## The Trade button
+
+**Trade**, at the top right, opens the order ticket. The arrow beside it opens a menu with **Trade settings** and **Open trading panel** (the bottom panel on Balances).
+
+![The Trade menu](../evidence/trading-settings/trading-settings-menu-desktop.png)
+
+## Placing an order
+
+The ticket is for the market on the active chart and shows its latest price.
+
+1. Pick **Buy** or **Sell**, then the type: **Market** (at once, at the current price), **Limit** (at your price or better) or **Stop** (a market order once the price reaches your stop).
+2. For a limit or stop order, type its price.
+3. Give the size in **USD**, with one of your four size presets or a typed amount, or as a **Quantity**. A USD amount is turned into a quantity at the latest price.
+4. Optionally set a **Take-profit** and a **Stop-loss**. They become exit orders when the order fills, and filling one cancels the other.
+5. Check the quantity and estimated value, then press **Buy** or **Sell**.
+
+If the order is rejected, the ticket says why. The ticket needs a server provider: with the Demo provider or a CSV dataset it cannot send.
+
+![The order ticket with a limit order and its exits](../evidence/trading-settings/trading-settings-ticket-limit-desktop.png)
+
+## Confirmations
+
+By default Vost asks before a new order, a change to an order, and closing, reversing, flattening or cancelling all. Cancelling one order does not ask. Each of these can be turned on or off in Trade settings.
+
+A limit more than 3% through the market (a buy far above the price, a sell far below it) always asks, whatever the settings, because it would fill at a worse price. So does a limit when there is no latest price to check it against. A stop-limit is measured from its stop price. This applies to new orders and to changing an order's price. Resetting the account always asks too.
+
+![The confirmation of a limit far through the market](../evidence/trading-settings/trading-settings-far-confirm-desktop.png)
 
 ![The Positions tab with a long and a short position](../evidence/trading-dock/trading-dock-positions-desktop.png)
 
@@ -29,11 +55,46 @@ The count beside Balances, Positions and Open orders is the number of rows in ea
 - **Cancel** removes one open order. **Cancel all** removes them all and says how many.
 - Click an order's size, price or stop price to change it in place. **Enter** saves and **Escape** drops the change. If the server refuses the change, the reason appears under the order.
 
-Closing, reversing, flattening and changing an order ask you to confirm first. Cancelling does not.
+Which of these ask you to confirm first is set in [Trade settings](#trade-settings).
 
 ![The Open orders tab](../evidence/trading-dock/trading-dock-open-orders-desktop.png)
 
 ![The Portfolio tab with its equity line](../evidence/trading-dock/trading-dock-portfolio-desktop.png)
+
+## Trade settings
+
+Open them from the menu beside **Trade**. Each change is saved at once, on the server with the account; a number is saved when you press **Enter** or leave the field. A value the server does not accept is not saved, and the reason appears under the row. The magnifier searches the rows. **Escape** closes the dialog.
+
+![The top of Trade settings](../evidence/trading-settings/trading-settings-top-desktop.png)
+
+![The bottom of Trade settings](../evidence/trading-settings/trading-settings-bottom-desktop.png)
+
+| Section | Setting | What it does |
+|---|---|---|
+| Ask before sending | New orders, Changes, Cancels, Flatten reverse and cancel all | Which actions [ask first](#confirmations) |
+| Orders | Max contracts per order | The largest quantity one order may have |
+| | Max contracts per order, Micro contracts | Kept for micro futures; Paper has no futures yet |
+| | Attached exits follow the position | Exits shrink when the position they protect shrinks |
+| | Max order value | Blocks bigger orders, except ones that close what you hold. Empty means no limit |
+| | Daily agent limit | Kept for orders placed by agents |
+| | Market slippage cap | An opening market order is refused when its price has moved further than this from the price you saw; closes allow 5% |
+| Sound | Sound on fill | A sound (Pluck, Ping, Siren, Ringtone, Techno or Pop) and its volume, played when an order fills while Vost is open. The triangle plays it now, even with the sound off |
+| Session | Keep the trading key on this browser, Pause one-click after | How long [one-click trading](#one-click-trading-session-rules) stays on |
+| Chart | Size presets | The four USD amounts on the order ticket |
+| | Futures size presets | Up to ten quantities, for futures |
+| | Show on chart... | Orders, Positions, Fills and PnL: what the chart is to draw of the account |
+| | Drag an order line to move it, Quick trade pill, One-click ladder orders | For order lines on the chart and the price ladder |
+
+The chart does not draw the account yet and there is no price ladder yet: the Show on chart, Drag an order line, Quick trade pill and One-click ladder orders choices are saved for them.
+
+![Show on chart](../evidence/trading-settings/trading-settings-show-on-chart-desktop.png)
+
+### One-click trading session rules
+
+One-click orders come with the price ladder. Whether they are turned on belongs to one browser and is never sent to the server.
+
+- With **Keep the trading key on this browser** on, it is remembered across visits for up to 180 days. With it off, you turn it on again each time you open or reload Vost.
+- It turns off after the **Pause one-click after** time with no activity (mouse or keyboard) in any Vost tab. Time with Vost closed counts too.
 
 ## The Paper menu and reset
 

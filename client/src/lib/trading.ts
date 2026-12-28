@@ -2,15 +2,38 @@
  * The Paper account, client side: the API calls and the pure sums, orderings
  * and formatting the dock's trading tabs show. Paper only.
  */
-import type { PaperAccount, PaperFill, PaperOrder, PaperOrderEdit, PaperPosition, TradingSnapshot } from '../../../shared/trading.ts';
+import { catalogEntry } from '../../../shared/providerCatalog.ts';
+import type { Timeframe } from '../../../shared/market.ts';
+import type { PaperAccount, PaperFill, PaperOrder, PaperOrderEdit, PaperOrderInput, PaperPosition, TradeSettings, TradingSnapshot } from '../../../shared/trading.ts';
 import { call, JSON_HEADERS } from './alerts';
+import { fetchHistoryApi } from './providers/api';
 
 /* ------------------------------ API ------------------------------ */
 
 const send = <T>(method: string, path: string, body?: unknown): Promise<T> =>
   call<T>(`/api/trading${path}`, { method, headers: JSON_HEADERS, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
+/** The settings as saved, with the keys of `patch` applied. A bad value is refused with its reason. */
+export const saveTradeSettings = (patch: Partial<Record<keyof TradeSettings, unknown>>): Promise<TradeSettings> => send('PUT', '/settings', patch);
+
+/**
+ * The latest price of a server provider's market, read the way the server's own price watch reads it (the last
+ * close of its smallest timeframe); null when there is none.
+ */
+export async function latestPrice(provider: string, symbol: string, signal?: AbortSignal): Promise<number | null> {
+  const timeframe = catalogEntry(provider)?.timeframes[0] as Timeframe | undefined;
+  if (!timeframe) return null;
+  try {
+    const candles = await fetchHistoryApi(provider, { symbol, timeframe, bars: 3 }, signal);
+    const price = candles[candles.length - 1]?.close;
+    return typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A refused order comes back (201) with status `rejected` and its reason: check it. */
+export const placeOrder = (input: PaperOrderInput): Promise<PaperOrder> => send('POST', '/orders', input);
 export const flattenPosition = (p: PaperPosition): Promise<PaperOrder> => send('POST', '/flatten', positionRequest(p));
 export const reversePosition = (p: PaperPosition): Promise<PaperOrder> => send('POST', '/reverse', positionRequest(p));
 export const editOrder = (id: string, edit: PaperOrderEdit): Promise<PaperOrder> => send('PUT', `/orders/${encodeURIComponent(id)}`, edit);

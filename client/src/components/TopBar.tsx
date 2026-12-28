@@ -11,6 +11,7 @@ import { LayoutMenu } from './LayoutMenu';
 import { LayoutPicker } from './LayoutPicker';
 import { SettingsDialog } from './SettingsDialog';
 import { SymbolSearch } from './SymbolSearch';
+import { TradeButton } from './trading/TradeButton';
 import { TopBarData } from './TopBarData';
 import { TopBarMore } from './TopBarMore';
 import { TopBarOpenMarket } from './TopBarOpenMarket';
@@ -74,6 +75,7 @@ export function TopBar({
       <ConnectionStatus />
 
       <div className="topbar-right">
+        <TradeButton />
         <button className="ghost icon inbox-btn" onClick={onOpenInbox} title="Inbox (messages and errors)" aria-label="Inbox">
           <InboxIcon />
           {unread > 0 && <span className="inbox-badge">{unread > 99 ? '99+' : unread}</span>}

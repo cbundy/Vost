@@ -12,7 +12,7 @@ export function TradeConfirm() {
       footer={
         <>
           <button onClick={() => pending.answer(false)} autoFocus={pending.danger}>
-            Keep as is
+            {pending.cancelLabel ?? 'Keep as is'}
           </button>
           <button className="primary" data-testid="trade-confirm" onClick={() => pending.answer(true)} autoFocus={!pending.danger}>
             {pending.confirmLabel}

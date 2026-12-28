@@ -7,9 +7,11 @@ import {
   CLOSE_SLIPPAGE_CAP_PCT,
   DEFAULT_STARTING_BALANCE,
   DEFAULT_TRADE_SETTINGS,
+  farThrough,
   FILL_SOUNDS,
   ORDER_SIDES,
   ORDER_TYPES,
+  THROUGH_LIMIT_PCT,
   type OrderSide,
   type OrderType,
   type PaperOrder,
@@ -28,8 +30,6 @@ export const MAX_HISTORY = 1000;
 export const MAX_OPEN_ORDERS = 500;
 /** How old a price may be and still fill a market order. */
 export const FRESH_MS = 30_000;
-/** A limit further than this through the market needs `confirmed`. */
-export const THROUGH_LIMIT_PCT = 3;
 /** Above this a double no longer holds 8 decimals reliably. */
 export const MAX_STARTING_BALANCE = 10_000_000;
 const MAX_SYMBOL = 40;
@@ -163,6 +163,10 @@ const SETTING_CHECKS: Record<keyof TradeSettings, [Check, string]> = {
   dragOrderLine: [bool, 'true or false'],
   quickTradePill: [bool, 'true or false'],
   oneClickLadder: [bool, 'true or false'],
+  showOrders: [bool, 'true or false'],
+  showPositions: [bool, 'true or false'],
+  showFills: [bool, 'true or false'],
+  showPnl: [bool, 'true or false'],
 };
 
 /** `current` with the keys of `body` applied; unknown keys are dropped, a bad value is refused. */
@@ -420,13 +424,8 @@ function refusal(state: TradingState, market: Market, o: Guarded, env: OrderEnv,
   if (o.type === 'market' && last === null) return 'no fresh price';
   if (o.type === 'limit' && last === null && !o.confirmed) return 'no fresh price to check the limit against: confirmation needed';
 
-  // A limit is through the market; a stop-limit is through the price that triggers it.
-  const anchor = o.type === 'limit' ? last : o.type === 'stop-limit' ? o.stopPrice! : null;
-  if (anchor !== null && !o.confirmed) {
-    const through = o.side === 'buy' ? o.price! - anchor : anchor - o.price!;
-    if (through > money((anchor * THROUGH_LIMIT_PCT) / 100)) {
-      return `limit is more than ${THROUGH_LIMIT_PCT}% through the ${o.type === 'limit' ? 'market' : 'stop price'}: confirmation needed`;
-    }
+  if (!o.confirmed && farThrough(o.side, o.type, o.price, last, o.stopPrice)) {
+    return `limit is more than ${THROUGH_LIMIT_PCT}% through the ${o.type === 'limit' ? 'market' : 'stop price'}: confirmation needed`;
   }
 
   // The price the order is expected to fill at.

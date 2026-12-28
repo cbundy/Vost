@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { PaperOrder, PaperOrderEdit, TradeSettings, TradingSnapshot } from '../../../../shared/trading.ts';
-import { cancelAllOrders, cancelOrder, editOrder, fmtSize, openOrders } from '../../lib/trading';
+import { cancelAllOrders, cancelOrder, editOrder, fmtSize, latestPrice, openOrders } from '../../lib/trading';
 import { useStore } from '../../state/store';
 import { Empty, message, providerName, sideText, TradeTable, TYPE_LABEL, useBusy, useCanTrade, useTimeText } from './common';
-import { confirmTrade } from './confirmTrade';
+import { confirmOrder, confirmTrade } from './confirmTrade';
 
 type Field = 'price' | 'stopPrice' | 'quantity';
 
@@ -53,14 +53,19 @@ function OrderRow({ order, settings, canTrade }: { order: PaperOrder; settings: 
   const save = async (field: Field, next: number) => {
     setError(null);
     const question = { title: 'Change order?', text: `Change the ${FIELD_LABEL[field]} of the ${describe(order)} to ${fmtSize(next)}.`, confirmLabel: 'Change order' };
-    if (!(await confirmTrade('edit', settings, question))) return;
-    // A refusal stays on the row, beside the value it could not change.
-    await run('row', 'Could not change the order', () =>
-      editOrder(order.id, { [field]: next } satisfies PaperOrderEdit).then(
+    await run('row', 'Could not change the order', async () => {
+      const changed = { ...order, [field]: next };
+      // A stop-limit that already triggered is a resting limit, as the server sees it.
+      const type = order.type === 'stop-limit' && order.triggeredAt !== undefined ? 'limit' : order.type;
+      const last = type === 'limit' ? await latestPrice(order.provider, order.symbol) : null;
+      const answer = await confirmOrder('edit', settings, question, { side: order.side, type, price: changed.price, stopPrice: changed.stopPrice, last });
+      if (!answer) return;
+      // A refusal stays on the row, beside the value it could not change.
+      await editOrder(order.id, { [field]: next, ...(answer.confirmed ? { confirmed: true } : {}) } satisfies PaperOrderEdit).then(
         () => undefined,
         (err: unknown) => setError(message(err)),
-      ),
-    );
+      );
+    });
   };
 
   const cancel = async () => {

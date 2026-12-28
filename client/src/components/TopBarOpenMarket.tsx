@@ -7,6 +7,7 @@ import { LayoutMenu } from './LayoutMenu';
 import { LayoutPicker } from './LayoutPicker';
 import { PanelOpener, PanelsMenu, type PanelOpenersProps } from './PanelOpeners';
 import { SymbolSearch } from './SymbolSearch';
+import { TradeButton } from './trading/TradeButton';
 import { TopBarData } from './TopBarData';
 import { TopBarMore, TopBarPopover } from './TopBarMore';
 import { BRAND_TITLE, BrandMark, type TopBarControls } from './topBarControls';
@@ -47,6 +48,7 @@ export function TopBarOpenMarket({
         <LayoutMenu />
         <LayoutDialogs />
         <div className="topbar-nav-right">
+          <TradeButton />
           <button className="ghost icon inbox-btn" onClick={onOpenInbox} title="Inbox (messages and errors)" aria-label="Inbox">
             <BellIcon />
             {c.unread > 0 && <span className="inbox-badge">{c.unread > 99 ? '99+' : c.unread}</span>}

@@ -1,10 +1,13 @@
 /**
- * Nothing but the one-time migration in client/src/lib/storage.ts may touch browser storage, and the capture
+ * The app keeps its data on the server, so nothing but the one-time migration in client/src/lib/storage.ts may touch
+ * browser storage, with one exception: client/src/lib/oneClick.ts, whose armed state belongs to this browser alone
+ * ("Keep the trading key on this browser") and must not reach the server or other browsers. The capture
  * harness may do so only in the server-settings scenario (which seeds the old browser data to prove the migration).
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ACTIVITY_KEY, ARMED_KEY } from '../client/src/lib/oneClick.ts';
 
 const ROOT = path.resolve(__dirname, '..');
 const TOUCH = /\b(localStorage|sessionStorage)\b/;
@@ -26,9 +29,15 @@ describe('browser storage', () => {
   // the unit tests fake the browser to exercise the migration and are not shipped
   const shipped = (f: string) => code(f) && !/\.test\.tsx?$/.test(f);
 
-  it('client/src touches it only in the migration in lib/storage.ts', () => {
+  const ALLOWED = ['client/src/lib/storage.ts', 'client/src/lib/oneClick.ts'];
+
+  it('client/src touches it only in the migration in lib/storage.ts and the one-click state', () => {
     const files = walk(path.join(ROOT, 'client/src')).filter(shipped);
-    expect(offenders(files, (f) => readFileSync(f, 'utf8'), (f) => rel(f) === 'client/src/lib/storage.ts').map(rel)).toEqual([]);
+    expect(offenders(files, (f) => readFileSync(f, 'utf8'), (f) => ALLOWED.includes(rel(f))).map(rel)).toEqual([]);
+  });
+
+  it('the one-click keys are outside the `vost.*` ones the migration moves to the server', () => {
+    for (const key of [ARMED_KEY, ACTIVITY_KEY]) expect(key.startsWith('vost.')).toBe(false);
   });
 
   it('e2e/capture touches it only in the server-settings scenario', () => {

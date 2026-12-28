@@ -122,9 +122,29 @@ export interface TradeSettings {
   dragOrderLine: boolean;
   quickTradePill: boolean;
   oneClickLadder: boolean;
+  /** What the chart draws of the account. */
+  showOrders: boolean;
+  showPositions: boolean;
+  showFills: boolean;
+  showPnl: boolean;
 }
 
 export const CLOSE_SLIPPAGE_CAP_PCT = 5;
+
+/** A limit further than this through the market needs `confirmed`. */
+export const THROUGH_LIMIT_PCT = 3;
+
+/**
+ * Whether a limit is far through the market: further than {@link THROUGH_LIMIT_PCT} beyond `last`, the way
+ * that fills at once. A stop-limit is measured from the price that triggers it instead. False when there is
+ * no price to measure from: a limit without a latest price is for the caller to deal with.
+ */
+export function farThrough(side: OrderSide, type: OrderType, price: number | undefined, last: number | null, stopPrice?: number): boolean {
+  const anchor = type === 'limit' ? last : type === 'stop-limit' ? (stopPrice ?? null) : null;
+  if (anchor === null || price === undefined) return false;
+  const through = side === 'buy' ? price - anchor : anchor - price;
+  return through > Number(((anchor * THROUGH_LIMIT_PCT) / 100).toFixed(8));
+}
 
 export const DEFAULT_TRADE_SETTINGS: TradeSettings = {
   askNewOrders: true,
@@ -147,6 +167,10 @@ export const DEFAULT_TRADE_SETTINGS: TradeSettings = {
   dragOrderLine: true,
   quickTradePill: false,
   oneClickLadder: true,
+  showOrders: true,
+  showPositions: true,
+  showFills: true,
+  showPnl: true,
 };
 
 /** What the server stores. */
