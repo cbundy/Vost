@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME_BUDGET_MS, SLOW_FRAME_MS, bucketOfSource, bucketProfile, countOver, max, median, percentile, toTsv } from './perf.ts';
+import {
+  FRAME_BUDGET_MS, PERF_INTERACTIONS, PERF_PROFILES, PERF_THROTTLES, SLOW_FRAME_MS, bucketOfSource, bucketProfile, countOver, max, median,
+  parsePerfFilter, percentile, toTsv,
+} from './perf.ts';
 import type { CpuProfile } from './perf.ts';
 
 describe('percentiles', () => {
@@ -73,5 +76,24 @@ describe('profile bucketing', () => {
       'fillRect (native) in paint client/src/components/chart/a.ts:3',
       'paint client/src/components/chart/a.ts:3',
     ]);
+  });
+});
+
+describe('parsePerfFilter', () => {
+  const all = { profiles: [...PERF_PROFILES], throttles: [...PERF_THROTTLES], interactions: [...PERF_INTERACTIONS] };
+  it('selects everything with no value or only empty parts', () => {
+    for (const value of [undefined, '', ':', '::']) expect(parsePerfFilter(value)).toEqual(all);
+  });
+  it('limits each part alone', () => {
+    expect(parsePerfFilter('heavy')).toEqual({ ...all, profiles: ['heavy'] });
+    expect(parsePerfFilter(':4')).toEqual({ ...all, throttles: [4] });
+    expect(parsePerfFilter('::zoom,pan')).toEqual({ ...all, interactions: ['pan', 'zoom'] });
+    expect(parsePerfFilter('heavy:1:pan,zoom')).toEqual({ profiles: ['heavy'], throttles: [1], interactions: ['pan', 'zoom'] });
+  });
+  it('refuses an unknown name with the valid ones', () => {
+    expect(() => parsePerfFilter('huge')).toThrow('unknown profile huge; valid: light, heavy');
+    expect(() => parsePerfFilter(':2')).toThrow('unknown CPU throttle 2; valid: 1, 4');
+    expect(() => parsePerfFilter('::pan,spin')).toThrow(/unknown interaction spin; valid: idle, .*bars-1000-to-20000/);
+    expect(() => parsePerfFilter('heavy:1:pan:zoom')).toThrow('at most three parts');
   });
 });

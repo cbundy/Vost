@@ -9,8 +9,20 @@ export const HANDLE_RADIUS = 5;
 /** Pixels within which a press counts as grabbing a handle. */
 export const HANDLE_HIT_RADIUS = 9;
 
-/** Median gap between consecutive bar times (seconds); 60 when fewer than two bars. */
+const intervals = new WeakMap<readonly number[], number>();
+
+/**
+ * Median gap between consecutive bar times (seconds); 60 when fewer than two bars. It is computed once per
+ * `times` array and remembered by identity, so an array must never be mutated after it is passed in here (or to
+ * any function that places a time against it): pass a new array for new bars.
+ */
 export function medianInterval(times: readonly number[]): number {
+  let step = intervals.get(times);
+  if (step === undefined) intervals.set(times, (step = computeMedianInterval(times)));
+  return step;
+}
+
+function computeMedianInterval(times: readonly number[]): number {
   if (times.length < 2) return 60;
   const gaps: number[] = [];
   for (let i = 1; i < times.length; i++) {
@@ -45,9 +57,8 @@ function lastAtOrBefore(times: readonly number[], t: number): number {
 export function timeToLogical(times: readonly number[], t: number): number {
   const n = times.length;
   if (n === 0) return 0;
-  const step = medianInterval(times);
-  if (t <= times[0]) return (t - times[0]) / step;
-  if (t >= times[n - 1]) return n - 1 + (t - times[n - 1]) / step;
+  if (t <= times[0]) return (t - times[0]) / medianInterval(times);
+  if (t >= times[n - 1]) return n - 1 + (t - times[n - 1]) / medianInterval(times);
   const i = lastAtOrBefore(times, t);
   const span = times[i + 1] - times[i];
   return i + (t - times[i]) / span;
@@ -57,9 +68,8 @@ export function timeToLogical(times: readonly number[], t: number): number {
 export function logicalToTime(times: readonly number[], logical: number): number {
   const n = times.length;
   if (n === 0) return 0;
-  const step = medianInterval(times);
-  if (logical <= 0) return times[0] + logical * step;
-  if (logical >= n - 1) return times[n - 1] + (logical - (n - 1)) * step;
+  if (logical <= 0) return times[0] + logical * medianInterval(times);
+  if (logical >= n - 1) return times[n - 1] + (logical - (n - 1)) * medianInterval(times);
   const i = Math.floor(logical);
   return times[i] + (logical - i) * (times[i + 1] - times[i]);
 }
@@ -101,6 +111,15 @@ export const WEAK_MAGNET_PX = 10;
 
 export type OhlcBar = { time: number; open: number; high: number; low: number; close: number; /** Traded volume; absent or not finite counts as zero. */ volume?: number };
 
+const candleTimes = new WeakMap<readonly OhlcBar[], number[]>();
+
+/** The bar times of `candles`, one array per `candles` array (which must not be mutated afterwards). */
+function timesOf(candles: readonly OhlcBar[]): number[] {
+  let times = candleTimes.get(candles);
+  if (!times) candleTimes.set(candles, (times = candles.map((c) => c.time)));
+  return times;
+}
+
 /**
  * Magnet: when the anchor's fractional bar index is within half a bar of a real bar, moves it to that
  * bar's time and to the nearest of its open, high, low, close. Outside every bar it is returned as is.
@@ -115,10 +134,7 @@ export function snapToBar(
 ): { time: number; price: number } {
   const n = candles.length;
   if (n === 0) return anchor;
-  const logical = timeToLogical(
-    candles.map((c) => c.time),
-    anchor.time,
-  );
+  const logical = timeToLogical(timesOf(candles), anchor.time);
   const i = Math.round(logical);
   if (i < 0 || i > n - 1 || Math.abs(logical - i) > 0.5) return anchor;
   const bar = candles[i];
