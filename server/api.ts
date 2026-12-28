@@ -1,6 +1,6 @@
 /**
  * The market-data API: `GET /api/providers`, `/api/history`, `/api/symbols`,
- * `/api/search`, `/api/market-info` and `/api/perp-stats`. Handlers take their dependencies as a parameter so tests
+ * `/api/search`, `/api/market-info`, `/api/perp-stats` and `/api/options`. Handlers take their dependencies as a parameter so tests
  * can inject a fake fetch and never touch the network.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -17,6 +17,9 @@ import { sendJson } from './respond.ts';
 import type { CandleStore } from './candles/store.ts';
 import { createMarketInfoCache, type MarketInfoCache } from './providers/marketInfoCache.ts';
 import { createPerpStatsCache, type PerpStatsCache } from './providers/perpStatsCache.ts';
+import { createOptionsCache, type OptionsCache } from './options/cache.ts';
+import { loadOptionsSnapshot } from './options/snapshot.ts';
+import { OPTIONS_CURRENCIES } from '../shared/options.ts';
 import { streamingMarketInfo } from '../shared/markets.ts';
 import { readThroughHistory } from './candles/history.ts';
 import { builtHistory } from './providers/built.ts';
@@ -38,15 +41,17 @@ export interface ApiDeps {
   markets: MarketInfoCache;
   /** Mark price and funding per `provider:symbol` for `/api/perp-stats`, shared by every chart on it. */
   perpStats: PerpStatsCache;
+  /** The Deribit options snapshot per currency for `/api/options`, shared by every client. */
+  options: OptionsCache;
   /** Optional CoinMarketCap key (a secret): with it CoinMarketCap is tried before CoinGecko for the crypto lists. */
   coinMarketCapKey?: string;
 }
 
 export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
-  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), ...overrides };
+  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), ...overrides };
 }
 
-const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/live', '/api/orderflow', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
+const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/live', '/api/orderflow', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
 
 function provider(url: URL) {
   return providerById(url.searchParams.get('provider') ?? '');
@@ -213,6 +218,13 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
       if (!symbol) throw new InputError('Missing symbol');
       // No abort signal: the call is shared, so one browser going away must not fail it for the others.
       return deps.perpStats.get(info.id, symbol, () => ask.call(adapter, { fetch: deps.fetch, symbols: deps.symbols }, symbol));
+    }
+    case '/api/options': {
+      const raw = (url.searchParams.get('currency') ?? '').trim().toUpperCase();
+      const currency = OPTIONS_CURRENCIES.find((c) => c === raw);
+      if (!currency) throw new InputError(`currency must be ${OPTIONS_CURRENCIES.join(' or ')}`);
+      // No abort signal: the load is shared, as for perp stats.
+      return deps.options.get(currency, () => loadOptionsSnapshot(currency, { fetch: deps.fetch }));
     }
     case '/api/market-lists':
       return { lists: await deps.marketLists.get({ fetch: deps.fetch, symbols: deps.symbols, coinMarketCapKey: deps.coinMarketCapKey }) };

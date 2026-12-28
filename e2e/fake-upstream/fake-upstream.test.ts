@@ -7,6 +7,8 @@ import { catalogEntry, PROVIDER_CATALOG } from '../../shared/providerCatalog.ts'
 import { liveFeed } from '../../server/live/feeds.ts';
 import { openUpstream, type UpstreamSocket } from '../../server/live/socket.ts';
 import { createApiDeps } from '../../server/api.ts';
+import { loadOptionsSnapshot } from '../../server/options/snapshot.ts';
+import { OPTIONS_CURRENCIES } from '../../shared/options.ts';
 import { createCnHkAdapter } from '../../server/providers/cnhk/index.ts';
 import { adapters } from '../../server/providers/index.ts';
 import { createSymbolCache } from '../../server/providers/symbolCache.ts';
@@ -175,6 +177,25 @@ describe('fake upstream REST, through the real adapters and the real fetch', () 
     const keyed = createApiDeps();
     const withKey = await keyed.marketLists.get({ symbols: keyed.symbols, coinMarketCapKey: 'k' });
     expect(withKey[0].source).toMatch(/CoinMarketCap/);
+  });
+
+  it('answers Deribit, and /api/options builds a snapshot from it offline', async () => {
+    const deps = createApiDeps();
+    for (const currency of OPTIONS_CURRENCIES) {
+      const before = fake.requests.length;
+      const snapshot = await deps.options.get(currency, () => loadOptionsSnapshot(currency, {}));
+      const asked = fake.requests.slice(before);
+      expect(new Set(asked.map((r) => r.host))).toEqual(new Set(['www.deribit.com']));
+      expect(asked.map((r) => r.path.split('?')[0].split('/').pop()).sort()).toEqual(['get_book_summary_by_currency', 'get_index_price', 'get_instruments', 'get_last_trades_by_currency', 'get_volatility_index_data']);
+      expect(snapshot.expiries).toHaveLength(3);
+      expect(snapshot.instruments.length).toBeGreaterThan(20);
+      expect(snapshot.trades.length).toBeGreaterThan(5);
+      expect(snapshot.dvol.length).toBeGreaterThan(160);
+      expect(snapshot.summary.expectedMove!.move).toBeGreaterThan(0);
+      expect(snapshot.summary.riskReversal25).not.toBeNull();
+      expect(snapshot.summary.topNode).not.toBeNull();
+      expect(snapshot.summary.putCallRatio).toBeGreaterThan(0);
+    }
   });
 
   it('answers 404 for a host it does not know', async () => {

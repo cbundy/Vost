@@ -1,0 +1,85 @@
+/**
+ * The options snapshot `GET /api/options` answers, shared by server and client.
+ * Every formula behind these figures is written out in docs/DATA-SOURCES.md ("Deribit (options data)").
+ *
+ * Units: money is USD, strikes are USD, times are unix milliseconds, sizes are contracts
+ * (one contract is one coin of the underlying) and implied volatility is a decimal (0.55 is 55%).
+ */
+
+export const OPTIONS_CURRENCIES = ['BTC', 'ETH'] as const;
+export type OptionsCurrency = (typeof OPTIONS_CURRENCIES)[number];
+
+export interface OptionInstrument {
+  /** Deribit's name, such as `BTC-29JAN27-90000-C`. */
+  name: string;
+  strike: number;
+  expiry: number;
+  type: 'call' | 'put';
+  /** Mark implied volatility (decimal); null when Deribit has none. */
+  markIv: number | null;
+  /** Null when that side of the book is empty. */
+  bid: number | null;
+  ask: number | null;
+  mark: number | null;
+  openInterest: number;
+  /** Contracts traded in the last 24 hours. */
+  volume: number;
+  /** Forward delta and gamma from the mark IV; null for an expired or zero-IV instrument. */
+  delta: number | null;
+  gamma: number | null;
+}
+
+/** Gamma exposure of one strike over all expiries: USD of dealer delta per 1% move of spot. */
+export interface GexRow {
+  strike: number;
+  /** Zero or positive (dealers taken as long calls). */
+  call: number;
+  /** Zero or negative (dealers taken as short puts). */
+  put: number;
+  net: number;
+}
+
+export interface OptionsSummary {
+  /** The straddle of the nearest future expiry; null when there is none with a priced call and put at one strike. */
+  expectedMove: { expiry: number; strike: number; move: number; percent: number } | null;
+  /** Ascending by strike. */
+  gexByStrike: GexRow[];
+  totalGex: number;
+  regime: 'long-gamma' | 'short-gamma';
+  /** Put open interest over call open interest; null without call open interest. */
+  putCallRatio: number | null;
+  /** 25 delta call IV minus 25 delta put IV (decimal); null when either delta is not bracketed by two strikes. */
+  riskReversal25: { expiry: number; value: number } | null;
+  /** The strike with the largest absolute net GEX. */
+  topNode: { strike: number; gex: number } | null;
+  /** Net GEX summed over the strikes above and below spot. */
+  aboveSpot: number;
+  belowSpot: number;
+}
+
+export interface OptionTrade {
+  instrument: string;
+  /** The taker's side. */
+  side: 'buy' | 'sell';
+  size: number;
+  /** Total premium paid, in USD. */
+  premium: number;
+  iv: number;
+  time: number;
+}
+
+export interface OptionsSnapshot {
+  currency: OptionsCurrency;
+  /** When the figures were worked out. */
+  asOf: number;
+  /** Deribit's index price. */
+  spot: number;
+  /** Ascending. */
+  expiries: number[];
+  instruments: OptionInstrument[];
+  summary: OptionsSummary;
+  /** The latest option trades, newest first. */
+  trades: OptionTrade[];
+  /** Hourly closes of Deribit's DVOL index over the last 7 days, oldest first: `[time, index points]` (55 is 55% a year). */
+  dvol: Array<[number, number]>;
+}

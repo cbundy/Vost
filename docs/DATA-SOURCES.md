@@ -463,6 +463,38 @@ Not price sources: the server asks them only for the ranking behind the crypto l
 - ToS: both free plans are for personal use with attribution rules; see [CoinGecko terms](https://www.coingecko.com/en/api_terms) and [CoinMarketCap terms](https://coinmarketcap.com/terms/). Not re-read for this entry.
 - Checked: the CoinGecko `coins/markets` request above returned 200 with 100 coins on 2026-11-05 (strategy-search spike). The CoinMarketCap request and the free-plan allowances were not called or re-checked (no key available); they follow CoinMarketCap's published API documentation.
 
+## Deribit (options data)
+
+Not a price source: the server asks it only for the options figures of `GET /api/options?currency=BTC|ETH` (case-insensitive; any other currency is a 400). The answer is typed in [`shared/options.ts`](https://github.com/cbundy/Vost/blob/main/shared/options.ts).
+
+- Endpoints, all `GET https://www.deribit.com/api/v2/public/<method>`, JSON-RPC answers (`result` or `error`):
+  - `get_instruments?currency=BTC&kind=option`: strike, call or put, expiry, contract size (1 coin).
+  - `get_book_summary_by_currency?currency=BTC&kind=option`: bid, ask, mark, mark IV (percent), open interest, 24h volume and the expiry's forward (`underlying_price`) of every option. It has no greeks, so the server computes them.
+  - `get_last_trades_by_currency?currency=BTC&kind=option&count=100&sorting=desc`: the latest 100 trades; `direction` is the taker's side.
+  - `get_index_price?index_name=btc_usd`: spot.
+  - `get_volatility_index_data?currency=BTC&start_timestamp=<now - 7 days>&end_timestamp=<now>&resolution=3600`: DVOL candles; the hourly close is kept.
+- Prices are quoted in the coin, not USD: book prices are converted at the option's forward, trade premiums at the trade's index price.
+- Rate limits: public requests without a key are limited per IP; `get_instruments` costs more than other methods (1 request per second sustained, burst 50), and an exceeded limit is `too_many_requests` (code 10028). [Docs](https://docs.deribit.com/articles/rate-limits).
+- Cache: one snapshot per currency for 20 seconds; concurrent misses share one load, so any number of clients cost five calls per currency and window. A failure is not cached; a failed call is a 502.
+- Server hosts: `www.deribit.com` (browser CORS not checked; the server makes the calls).
+- Key: none.
+- ToS: [Terms of service](https://www.deribit.com/kb/terms-of-service). Not re-read for this entry.
+- Checked 2026-12-28: the five requests returned 200 for BTC (920 options, 169 DVOL hours).
+
+### Formulas
+
+Units: money and strikes in USD, implied volatility as a decimal (0.55 is 55%), OI in contracts, DVOL in index points as Deribit publishes it. An option that has expired or has no mark IV has no greeks and is left out of every figure built on them.
+
+- Greeks (Black-Scholes on the forward, undiscounted): with `F` the option's `underlying_price`, `K` the strike, `s` the mark IV and `T` the years to expiry (ACT/365), `d1 = (ln(F/K) + s^2 T / 2) / (s sqrt(T))`. Call delta `N(d1)`, put delta `N(d1) - 1`, gamma `n(d1) / (F s sqrt(T))`, where `N` and `n` are the standard normal distribution and density. No interest rate term: the forward already carries it (Deribit's `interest_rate` is 0).
+- Expected move: for the nearest expiry still ahead, the at-the-money strike is the one closest to that expiry's forward (the lower on a tie); move = call mid + put mid at that strike. The mid is (bid + ask) / 2, or the mark when either side is empty. Percent = move / spot x 100.
+- Gamma exposure (GEX) by strike, summed over all expiries: call GEX = `+gamma x OI x contract size x spot^2 x 0.01`, put GEX = `-gamma x OI x contract size x spot^2 x 0.01` (dealers taken as long calls and short puts); net = call + put. It is the USD change in dealer delta per 1% move of spot.
+- Total GEX: the sum of net GEX over all strikes. Dealer regime: long gamma when the total is above 0, else short gamma.
+- Put/call ratio: total put OI / total call OI over all expiries; none when call OI is 0.
+- 25 delta risk reversal: for the nearest expiry with at least two calls and two puts that have greeks, call IV at delta 0.25 minus put IV at delta -0.25, each interpolated linearly in delta between the two neighbouring strikes around that delta; none when a delta is not bracketed.
+- Top node: the strike with the largest absolute net GEX, with that value.
+- Above and below spot: the sum of net GEX of the strikes above, and of those below, spot. A strike equal to spot counts in neither.
+- Trade premium: price (in coin) x amount x index price.
+
 ## Link check
 
 Provider docs links were requested with `curl -sIL` on 2026-10-23. The ones used above returned 200, except `developers.binance.com` (202, a bot-challenge page that serves content in a browser) and `finnhub.io/docs/api` and `finnhub.io/pricing` (302, redirected; the final page was not followed to a 200 here). Other links (terms pages, rate limit sub-pages) were not individually checked.
