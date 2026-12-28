@@ -9,9 +9,10 @@
 // Mouse moves and wheel turns are sent at the pace of a real mouse without waiting for the page, so a slow page
 // coalesces them as it would for a person, and a gesture takes the same time however slow the chart is.
 //
-// The bar countdown's one second timer repaints the whole chart (also with the countdown turned off), so that
-// repaint is measured on its own (`idle`) and the timer is held for every other row: otherwise each number would
-// hold a share of it, and a chart whose repaint takes more than a second would never settle.
+// The bar countdown's one second timer runs only while the countdown is on (the default) and repaints the whole chart
+// when its label changes, so an untouched chart is measured on its own with it on (`idle`) and off
+// (`idle-countdown-off`), and the timer is held for every other row: otherwise each number would hold a share of that
+// repaint, and a chart whose repaint takes more than a second would never settle.
 import { execFile, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -419,6 +420,14 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
     await calm();
   };
 
+  const setCountdown = async (on: boolean) => {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Settings' }) });
+    await dialog.getByLabel(/Countdown to bar close/).setChecked(on);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+  };
+
   const interactions = async () => {
     const baseline = profile.drawings.length;
     let before: string;
@@ -550,6 +559,17 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
       await hold(false);
       await continuous('idle', { busy: true, act: () => sleep(3000) });
       await hold(true);
+      await ctx.step('turn the countdown off', () => setCountdown(false));
+      // The timers are released only once the chart is calm, so a repaint they still asked for would be in the row
+      // rather than keep the chart from ever calming.
+      await continuous('idle-countdown-off', {
+        act: async () => {
+          await hold(false);
+          await sleep(3000);
+        },
+        verify: () => hold(true),
+      });
+      await ctx.step('turn the countdown back on', () => setCountdown(true));
       if (one.name === 'heavy' && rate === 1) {
         await view();
         await calm();
