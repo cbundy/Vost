@@ -524,8 +524,8 @@ export const theme: Scenario = {
       await page.getByRole('button', { name: 'Menu', exact: true }).click();
       const pop = page.getByRole('dialog', { name: 'Menu' });
       await pop.waitFor();
-      for (const n of ['Settings', 'Import CSV']) await pop.getByRole('button', { name: n }).waitFor();
-      notes.push('profile menu holds: Settings, Import CSV');
+      for (const n of ['Settings', 'Import CSV', /^Mode/, /^Color Theme/]) await pop.getByRole('button', { name: n }).waitFor();
+      notes.push('profile menu holds: Settings, Import CSV, Mode, Color Theme');
       await ctx.screenshot('openmarket-profile-menu');
       await page.keyboard.press('Escape');
       await pop.waitFor({ state: 'detached' });

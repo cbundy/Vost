@@ -14,7 +14,7 @@ Vost opens on a chart. To see something at once, pick the **Demo (offline)** pro
 
 ### The top bar in OpenMarket
 
-Vost has one layout, OpenMarket, named after the look it follows; the [Mode](#the-settings-popup) only changes its colours. The top of the app is two rows. The **global nav** row holds the Vost logo, the **layout name** menu ([Layouts](layouts.md)) and, at its right end, the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings** and **Import CSV** (see [Data](data.md)).
+Vost has one layout, OpenMarket, named after the look it follows; the [Mode](#the-settings-popup) only changes its colours. The top of the app is two rows. The **global nav** row holds the Vost logo, the **layout name** menu ([Layouts](layouts.md)) and, at its right end, the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings**, **Import CSV** (see [Data](data.md)) and the [**Appearance** rows](#appearance-in-the-profile-menu).
 
 The **chart toolbar** row under it holds, from left to right:
 
@@ -32,6 +32,16 @@ At 1160px and below the panel buttons are icons only, and Provider, Live and Rep
 ![The top area: the nav row over the chart toolbar row](../evidence/theme/theme-openmarket-top-area-desktop.png)
 
 ![The profile menu](../evidence/theme/theme-openmarket-profile-menu-desktop.png)
+
+#### Appearance in the profile menu
+
+Under **Appearance**, **Mode** and **Color Theme** show what is in use; click a row to open its list. **Mode** offers Dark, Gray, Light and Cream. **Color Theme** offers the eight candle palettes, each with its up and down colours, and **Shuffle colors**, which applies one of the other seven at random. Picking a mode or a palette repaints at once and closes the menu; Shuffle leaves it open, so you can press it again. These are the same settings as [**Mode** and **Chart colors**](#appearance) in Settings, and they are kept the next time you open Vost. By keyboard, Enter or Space opens a list, the up and down arrows move in it, and Escape closes the list, then the menu.
+
+![The profile menu in Cream](../evidence/appearance/appearance-menu-desktop.png)
+
+![The Color Theme list](../evidence/appearance/appearance-menu-color-theme-desktop.png)
+
+![The Mode list](../evidence/appearance/appearance-menu-mode-desktop.png)
 
 ![The Chart data pop-up](../evidence/topbar/topbar-data-open-desktop.png)
 
@@ -59,7 +69,7 @@ The **Help** button (the question mark at the right end of [the footer](#the-foo
 
 ## The Settings popup
 
-**Settings** is in the profile **Menu** at the right end of the nav row. It lists its pages on the left and shows the chosen one on the right; on a phone the pages are a row above it, which scrolls sideways. Under **App** are [Appearance](#appearance), [Charts](#charts), [Keyboard shortcuts](#keyboard-shortcuts) and [Performance](#performance). Under **Help**, **Manual** opens [the manual](#the-manual) and **Release notes** opens the releases on GitHub, each in a new tab. A choice applies at once, with no Save button. Escape, the close button or a click outside closes the popup.
+**Settings** is in the profile **Menu** at the right end of the nav row (the menu also changes the mode and the chart colours [without opening it](#appearance-in-the-profile-menu)). It lists its pages on the left and shows the chosen one on the right; on a phone the pages are a row above it, which scrolls sideways. Under **App** are [Appearance](#appearance), [Charts](#charts), [Keyboard shortcuts](#keyboard-shortcuts) and [Performance](#performance). Under **Help**, **Manual** opens [the manual](#the-manual) and **Release notes** opens the releases on GitHub, each in a new tab. A choice applies at once, with no Save button. Escape, the close button or a click outside closes the popup.
 
 ### Appearance
 

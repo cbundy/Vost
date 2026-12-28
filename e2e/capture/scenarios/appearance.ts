@@ -2,7 +2,7 @@ import type { Page } from 'playwright';
 import { CHART_PALETTES, type PaletteColors } from '../../../client/src/lib/chartPalettes.ts';
 import { PALETTE_IDS, type ModeId, type PaletteId } from '../../../shared/themes.ts';
 import { openSettings, settingsDialog } from '../settings-dialog.ts';
-import type { Scenario } from '../scenario.ts';
+import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { groundPixel } from './theme.ts';
 
@@ -54,10 +54,125 @@ async function paintedPixels(page: Page, colors: PaletteColors, ground: string) 
   return { up, down, volumeUp, volumeDown };
 }
 
+/**
+ * The profile menu's Appearance group at the stills' 1600x900 (0416, 0420, 0514), in Cream with Terracotta: both
+ * submenus, picking from them, Shuffle colors, the keyboard and that the choice is kept after a reload.
+ */
+async function profileMenu(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const menuButton = page.getByRole('button', { name: 'Menu', exact: true });
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  const modeRow = menu.getByRole('button', { name: /^Mode/ });
+  const paletteRow = menu.getByRole('button', { name: /^Color Theme/ });
+  const submenu = page.locator('.profile-submenu');
+  const attr = (name: string) => page.evaluate((n) => document.documentElement.getAttribute(n), name);
+  const expectAttr = async (name: string, value: string) => {
+    await page.waitForFunction(([n, v]) => document.documentElement.getAttribute(n) === v, [name, value]);
+  };
+  const focused = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+  const expectFocus = async (text: string) => {
+    const got = await focused();
+    if (got !== text) throw new Error(`focus on "${got}", not "${text}"`);
+  };
+  const pickFromMenu = async (row: typeof modeRow, name: string) => {
+    await menuButton.click();
+    await row.click();
+    await submenu.getByRole('menuitemradio', { name, exact: true }).click();
+    await menu.waitFor({ state: 'detached' });
+  };
+  /** The submenu lies whole inside the window, as wide as its row and under it. */
+  const expectUnder = async (row: typeof modeRow) => {
+    const r = (await row.boundingBox())!;
+    const s = (await submenu.boundingBox())!;
+    const view = page.viewportSize()!;
+    const under = Math.abs(s.x - r.x) <= 1 && Math.abs(s.width - r.width) <= 1 && s.y >= r.y + r.height && s.y <= r.y + r.height + 8;
+    if (!under || s.y + s.height > view.height) throw new Error(`submenu misplaced: ${JSON.stringify({ row: r, submenu: s })}`);
+    const heights = await submenu.locator('button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    if (heights.some((h) => h !== 32)) throw new Error(`submenu rows are not 32px: ${heights}`);
+  };
+
+  await ctx.step('profile menu: take 1600x900, Cream with Terracotta, without the Pine editor', async () => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.getByRole('button', { name: 'Pine Editor', exact: true }).click();
+    await pickFromMenu(modeRow, 'Cream');
+    await pickFromMenu(paletteRow, 'Terracotta');
+    await expectAttr('data-mode', 'cream');
+    await expectAttr('data-palette', 'terracotta');
+  });
+  await ctx.step('profile menu: open it', () => menuButton.click());
+  await ctx.screenshot('menu');
+  await ctx.step('profile menu: the Color Theme submenu', async () => {
+    await paletteRow.click();
+    await submenu.getByRole('menuitemradio', { name: 'Seoul', exact: true }).hover();
+    await expectUnder(paletteRow);
+  });
+  await ctx.screenshot('menu-color-theme');
+  await ctx.step('profile menu: the Mode submenu', async () => {
+    await modeRow.click();
+    if ((await submenu.count()) !== 1) throw new Error('both submenus are open');
+    await expectUnder(modeRow);
+  });
+  await ctx.screenshot('menu-mode');
+  await ctx.step('profile menu: the open row closes its submenu', async () => {
+    await modeRow.click();
+    await submenu.waitFor({ state: 'detached' });
+  });
+  await ctx.step('profile menu: Shuffle colors applies another palette, twice, with the menu left open', async () => {
+    for (let i = 0; i < 2; i++) {
+      const before = await attr('data-palette');
+      if (i === 0) await paletteRow.click();
+      await submenu.getByRole('menuitem', { name: 'Shuffle colors', exact: true }).click();
+      await page.waitForFunction((p) => document.documentElement.getAttribute('data-palette') !== p, before);
+    }
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+  });
+  await ctx.step('profile menu: picking repaints at once', async () => {
+    await pickFromMenu(paletteRow, 'Sourgum');
+    await expectAttr('data-palette', 'sourgum');
+    await pickFromMenu(modeRow, 'Gray');
+    await expectAttr('data-mode', 'gray');
+  });
+  await ctx.step('profile menu: by keyboard, Escape closes the submenu and then the menu', async () => {
+    await menuButton.focus();
+    await page.keyboard.press('Enter');
+    await modeRow.focus();
+    await page.keyboard.press('Enter');
+    await expectFocus('Gray');
+    await page.keyboard.press('ArrowDown');
+    await expectFocus('Light');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expectFocus('Dark');
+    await page.keyboard.press('Escape');
+    await submenu.waitFor({ state: 'detached' });
+    await expectFocus('ModeGray');
+    if (!(await menu.isVisible())) throw new Error('the first Escape closed the menu');
+    await paletteRow.focus();
+    await page.keyboard.press('Space');
+    await expectFocus('Sourgum');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+    if ((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) !== 'Menu') throw new Error('focus did not return to Menu');
+  });
+  await ctx.step('profile menu: the choice is kept after a reload', async () => {
+    // Preferences are saved a moment after a change.
+    await page.waitForTimeout(700);
+    const saved = (await ctx.settings.get('prefs.v1')) as { mode?: string; palette?: string } | null;
+    if (saved?.mode !== 'gray' || saved.palette !== 'sourgum') throw new Error(`saved ${saved?.mode} ${saved?.palette}`);
+    await page.reload();
+    await ctx.waitForChart();
+    await expectAttr('data-mode', 'gray');
+    await expectAttr('data-palette', 'sourgum');
+  });
+}
+
 export const appearance: Scenario = {
   name: 'appearance',
   description:
-    'Settings > Appearance > Mode: each of Dark, Gray, Light and Cream is picked in turn without a reload; the chart ground pixel must be the mode\'s, and the Settings popup, the chart (with a hovered crosshair, a measure and the watchlist) and the Pine editor are captured; then Settings > Appearance > Chart colors picks each of the eight palettes in Cream, Quartz in Light and Gray, and Sourgum and Terracotta in Dark, without a reload, and the candle bodies and volume bars must take each one\'s colours; all for comparison with the stills of docs/spikes/openmarket-video',
+    'Settings > Appearance > Mode: each of Dark, Gray, Light and Cream is picked in turn without a reload; the chart ground pixel must be the mode\'s, and the Settings popup, the chart (with a hovered crosshair, a measure and the watchlist) and the Pine editor are captured; then Settings > Appearance > Chart colors picks each of the eight palettes in Cream, Quartz in Light and Gray, and Sourgum and Terracotta in Dark, without a reload, and the candle bodies and volume bars must take each one\'s colours; then the profile menu\'s Appearance group and its Mode and Color Theme submenus are captured at 1600x900 in Cream with Terracotta and worked by mouse (picking, Shuffle colors) and keyboard, and the choice must survive a reload; all for comparison with the stills of docs/spikes/openmarket-video',
   viewports: ['desktop'],
   async run(ctx) {
     const { page } = ctx;
@@ -130,5 +245,6 @@ export const appearance: Scenario = {
       });
       await ctx.screenshot(`${mode.id}-pine`);
     }
+    await profileMenu(ctx);
   },
 };

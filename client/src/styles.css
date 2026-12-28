@@ -3351,6 +3351,96 @@ a:hover {
   min-width: 0;
 }
 
+/* The profile menu and the Appearance submenus: flat full-width rows (stills 0416, 0420, 0514). */
+.topbar-more-pop.profile-menu {
+  width: 278px;
+  padding: 8px;
+  gap: 0;
+}
+
+.topbar-more-pop.profile-menu button.profile-item,
+.topbar-more-pop.profile-menu .more-row > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+}
+
+.topbar-more-pop.profile-menu button.profile-item:hover,
+.topbar-more-pop.profile-menu button.profile-item:focus-visible,
+.topbar-more-pop.profile-menu button.profile-item[aria-expanded='true'],
+.topbar-more-pop.profile-menu .more-row > button:hover,
+.topbar-more-pop.profile-menu .more-row > button:focus-visible {
+  background: var(--hover, rgba(127, 127, 127, 0.12));
+}
+
+.profile-name {
+  flex: 1;
+}
+
+.profile-value {
+  color: var(--muted);
+}
+
+.profile-item > .topbar-icon,
+.more-row > button > .topbar-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.profile-heading {
+  padding: 14px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+/* Fixed, so the pop-up's scrolling does not clip it; AppearanceMenu places it under its row. */
+.profile-submenu {
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--menu-bg, var(--panel));
+  border: 1px solid var(--floating-border, var(--border));
+  border-radius: 8px;
+  box-shadow: var(--shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.5));
+}
+
+.profile-submenu .profile-heading {
+  padding-top: 10px;
+}
+
+.profile-dots {
+  display: flex;
+  gap: 2px;
+}
+
+.profile-dots > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
 .more-label {
   color: var(--muted-2);
   font-size: 11px;

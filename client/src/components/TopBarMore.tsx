@@ -25,7 +25,8 @@ export function TopBarPopover({
   buttonClassName?: string;
   /** Lets the caller give the button the focus. */
   buttonRef?: MutableRefObject<HTMLButtonElement | null>;
-  children: (close: () => void) => ReactNode;
+  /** `close(true)` also gives the focus back to the button. */
+  children: (close: (refocus?: boolean) => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [left, setLeft] = useState(8);
@@ -97,7 +98,7 @@ export function TopBarPopover({
           role="dialog"
           aria-label={label}
         >
-          {children(() => setOpen(false))}
+          {children((refocus) => close(refocus === true))}
         </div>
       )}
     </div>
