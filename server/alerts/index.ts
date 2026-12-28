@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { MAX_MOVING_BARS, conditionText, type Alert } from '../../shared/alerts.ts';
-import type { Candle } from '../../shared/market.ts';
+import type { Candle, Timeframe } from '../../shared/market.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { createPriceWatch, keyOf } from '../live/priceWatch.ts';
 import type { Relay } from '../live/relay.ts';
@@ -201,8 +201,8 @@ export async function createAlerts(deps: AlertsDeps): Promise<Alerts> {
     update();
   };
 
-  const onCandle = (provider: string, symbol: string, interval: string, candle: Candle, closed: boolean): void => {
-    const key = keyOf(provider, symbol, interval as Alert['interval']);
+  const onCandle = (provider: string, symbol: string, interval: Timeframe, candle: Candle, closed: boolean): void => {
+    const key = keyOf(provider, symbol, interval);
     const window = windows.before(key, candle.time);
     if (closed) windows.add(key, [candle]);
     const fired: Alert[] = [];
