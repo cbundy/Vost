@@ -41,6 +41,25 @@ Both `GET /api/history` and `GET /api/live` take an optional `source`: absent or
 
 `GET /api/live?sub=<key>&sub=<key>...` serves several subscriptions on one event stream, so a grid of live charts uses one browser connection. A key is `<provider>:<timeframe>:<source>:<symbol>` (`source` is `native` or `built`; the symbol is everything after the third `:`), URL-encoded per parameter. Duplicate keys collapse to one; more than 16 distinct keys is a JSON 400. Every `status`, `kline` and `log` event carries `sub: <key>`. A key the server cannot serve gets one tagged `status` with `fatal: true` and the other keys keep streaming; the response ends only when every key failed. The client changes the set make-before-break (the new stream opens before the old one closes) so the charts that stay are not interrupted. The older query (`provider`, `symbol`, `timeframe`, `source`) is still served, with untagged events.
 
+### Order flow: trades and the order book
+
+`GET /api/orderflow?sub=<key>&sub=<key>...` is a second event stream, for Binance, Binance Perps and Coinbase. A key is `<provider>:<symbol>` (the symbol is everything after the first `:`), URL-encoded per parameter. Duplicate keys collapse to one; no key, or more than 8 distinct keys, is a JSON 400, and any method but GET a JSON 405. Every event carries `sub: <key>`:
+
+| Event | Data |
+|---|---|
+| `status` | `status` (`connecting`, `live`, `reconnecting`, `error`), sometimes `detail` (a log line or the reason) and `fatal` |
+| `trades` | `trades`: a list of `{time, price, size, side}`, `time` in milliseconds, `side` the aggressor (`buy` or `sell`) |
+| `book` | `bids` and `asks` as `[price, size]`, best first, at most 1000 levels a side, and `seq` |
+| `bookDelta` | the changed levels as `bids` and `asks` (size 0 removes one) and the `seq` of the `book` they apply to |
+
+`trades` and `bookDelta` are each sent at most every 100 ms. A full `book` with a new `seq` is sent on joining and after every resync or reconnect. A key of another provider gets one fatal `status` with the detail "No order flow for this market", a malformed key one with "Malformed order flow subscription"; the other keys keep streaming and the response ends only when every key failed. A `: ping` comment goes out every 15 s.
+
+The server keeps one pair of exchange sockets (trades, book) per market, shared by every subscriber, keeps the book itself (every level it learns), and closes both when the last subscriber leaves. The status is `live` only when both sockets are. Its log lines start with `[orderflow]`.
+
+- Binance: trades from `<symbol>@aggTrade` (`m: true`, the buyer is the maker, is a sell), the book from `<symbol>@depth@100ms`. Spot uses `wss://stream.binance.com:9443/ws/...` (mirror `data-stream.binance.vision`) and `GET /api/v3/depth?symbol=&limit=1000`; futures use `wss://fstream.binance.com/market/ws/...` for trades, `wss://fstream.binance.com/public/ws/...` for the book and `GET https://fapi.binance.com/fapi/v1/depth`.
+- Binance book sync, on every connection, as [Binance documents it](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams#how-to-manage-a-local-order-book-correctly): buffer the diffs and fetch the snapshot. Spot drops diffs with `u <= lastUpdateId`, the first applied one must have `U <= lastUpdateId + 1`, and each next one `U` = previous `u` + 1. Futures drop diffs with `u < lastUpdateId`, the first applied one must have `U <= lastUpdateId`, and each next one `pu` = previous `u`. A gap drops the book and syncs again without closing the socket. A failed or too old snapshot is retried with backoff, and a market asks for at most one snapshot per 5 s.
+- Coinbase: trades from the `matches` channel (`side` is the maker's, so the aggressor is the other one; `last_match` is ignored), the book from `level2_batch` (the public form of `level2`): a `snapshot`, then `l2update`s that set the size of single levels. The channel has no sequence numbers; a reconnect brings a fresh snapshot.
+
 Things to know with the setting on:
 - Built daily bars for stocks (Yahoo) can differ slightly from the exchange's official daily bars.
 - OKX's own daily bars use UTC+8 days; built ones use UTC days.
@@ -101,6 +120,7 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - Rate limits: weight based, 6000 weight per minute per IP (reported by `exchangeInfo`); a klines call costs 2 weight. [Docs](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/general-api-information).
 - Server hosts: `api.binance.com`, falling back to `data-api.binance.vision`. The `.com` host is region blocked in some countries; `data-api.binance.vision` is the market-data-only mirror. The browser does not call these (CORS `*` was observed).
 - Live: websocket `wss://stream.binance.com:9443/ws/<symbol>@kline_<interval>` (used by Vost). [Docs](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams).
+- Order flow: `@aggTrade`, `@depth@100ms` and `GET /api/v3/depth` (see [order flow](#order-flow-trades-and-the-order-book)). Checked 2026-12-28.
 - Key: none for market data.
 - ToS: market data is for personal use; redistribution needs Binance's permission. [Terms](https://www.binance.com/en/terms).
 - Checked 2026-10-23: `api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=1000` returned 200 with 1000 candles; `data-api.binance.vision` same path returned 200 with 1000 candles; `data-api.binance.vision/api/v3/exchangeInfo?symbol=BTCUSDT` returned 200.
@@ -118,6 +138,7 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - Rate limits: 2400 request weight per minute per IP (reported by `exchangeInfo`). [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Kline-Candlestick-Data).
 - Server hosts: `fapi.binance.com` only; there is no market-data mirror for futures. Binance region blocks it in some countries.
 - Live: websocket `wss://fstream.binance.com/market/ws/<symbol>@kline_<interval>`. The `/market` part is required: the bare `/ws/` path connects and sends nothing. [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams).
+- Order flow: `/market/ws/<symbol>@aggTrade`, `/public/ws/<symbol>@depth@100ms` and `GET /fapi/v1/depth` (see [order flow](#order-flow-trades-and-the-order-book)). Checked 2026-12-28.
 - Key: none for market data.
 - ToS: as Binance spot. [Terms](https://www.binance.com/en/terms).
 - Checked 2026-12-27: `klines?symbol=BTCUSDT&interval=1h&limit=1000` returned 200 with 1000 candles; `exchangeInfo` returned 983 symbols (517 `PERPETUAL` and 259 `TRADIFI_PERPETUAL` are USDT and TRADING); the websocket above streamed kline frames.
@@ -235,6 +256,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Rate limits: public endpoints 10 requests per second per IP (burst 15). [Docs](https://docs.cdp.coinbase.com/exchange/docs/rest-rate-limits).
 - Server hosts: `api.exchange.coinbase.com` (CORS `*` was observed, but the server makes the call).
 - Live: websocket `wss://ws-feed.exchange.coinbase.com`. [Docs](https://docs.cdp.coinbase.com/exchange/docs/websocket-overview). The feed has no candle channel, so the server subscribes to the `matches` channel (`{"type":"subscribe","product_ids":["BTC-USD"],"channels":["matches"]}`; a `last_match` first, then one `match` per trade, no ping needed) and builds each candle itself: open is the first trade, high and low the extremes, close the latest, volume the sum of sizes, in buckets aligned to the granularity (1d at UTC midnight). On every connect and reconnect the bar in progress is seeded from Coinbase's REST candle for that bucket (trades seen before the socket opened only widen high and low, so nothing is counted twice), so it never looks smaller than the real one; if the seed fails it is retried every 15 s and nothing is shown for that bar meanwhile. The built timeframes (30m, 4h, 1w, 1M) stream live from this feed's 15m, 1h and 1d bars.
+- Order flow: the `matches` and `level2_batch` channels (see [order flow](#order-flow-trades-and-the-order-book)). Checked 2026-12-28: `level2_batch` needed no key and sent a full book (about 1 MB for BTC-USD).
 - Key: none for market data.
 - ToS: market data is for use by the user; redistribution is restricted. [Terms](https://www.coinbase.com/legal/market_data).
 - Docs: [API reference](https://docs.cdp.coinbase.com/exchange/docs/welcome).

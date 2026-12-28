@@ -16,6 +16,7 @@ import { advanceTick } from './data.ts';
 import { binanceSubscription, coinbaseSubscription, bybitSubscription, gateSubscription, krakenSubscription, mexcSubscription, okxSubscription, subscribeAck, type Subscription } from './live.ts';
 import { HYPERLIQUID_HOST, hyperliquidAck, hyperliquidInfo, hyperliquidSubscription } from './hyperliquid.ts';
 import { MODEL_HOST, modelReply } from './model.ts';
+import { binanceOrderFlowSubscription } from './orderFlow.ts';
 import { REST_HOSTS } from './rest.ts';
 
 /** How often every live socket gets a new frame. The brief wants one at least every second. */
@@ -55,16 +56,22 @@ function split(rawUrl: string): { scheme: string; host: string; path: string } |
   return { scheme: m[1], host: m[2], path: m[3] ?? '/' };
 }
 
+/** Sends what one push of a subscription makes. */
+function push(ws: WebSocket, sub: Subscription, nowSec: number): void {
+  const made = sub.frame(nowSec);
+  for (const frame of Array.isArray(made) ? made : [made]) ws.send(frame);
+}
+
 const hostName = (host: string): string => host.replace(/:\d+$/, '');
 
 function newSubscription(host: string, path: string, msg: unknown): Subscription | null {
   switch (hostName(host)) {
     case 'stream.binance.com':
     case 'data-stream.binance.vision':
-      return binanceSubscription(path);
+      return binanceSubscription(path) ?? binanceOrderFlowSubscription(path, false);
     case 'fstream.binance.com':
-      // Like the real futures host: only the /market path streams klines.
-      return path.startsWith('/market/') ? binanceSubscription(path) : null;
+      // Like the real futures host: klines and trades stream under /market only, the book under /public only.
+      return (path.startsWith('/market/') ? binanceSubscription(path) : null) ?? binanceOrderFlowSubscription(path, true);
     case 'ws.kraken.com':
       return krakenSubscription(msg);
     case 'stream.bybit.com':
@@ -171,10 +178,10 @@ export async function startFakeUpstream(): Promise<FakeUpstream> {
         subs.set(ws, sub);
         const ack = hostName(parts.host) === HYPERLIQUID_HOST ? hyperliquidAck(msg) : subscribeAck(hostName(parts.host), msg);
         if (ack) ws.send(ack);
-        ws.send(sub.frame(Math.floor(Date.now() / 1000))); // like a real feed: the current candle at once
+        push(ws, sub, Math.floor(Date.now() / 1000)); // like a real feed: the current candle (or book) at once
       });
       const sub = subs.get(ws);
-      if (sub) ws.send(sub.frame(Math.floor(Date.now() / 1000)));
+      if (sub) push(ws, sub, Math.floor(Date.now() / 1000));
     });
   };
 
@@ -194,7 +201,7 @@ export async function startFakeUpstream(): Promise<FakeUpstream> {
     pusher = setInterval(() => {
       advanceTick();
       const nowSec = Math.floor(Date.now() / 1000);
-      for (const [ws, sub] of subs) if (ws.readyState === ws.OPEN) ws.send(sub.frame(nowSec));
+      for (const [ws, sub] of subs) if (ws.readyState === ws.OPEN) push(ws, sub, nowSec);
     }, PUSH_MS);
   };
 

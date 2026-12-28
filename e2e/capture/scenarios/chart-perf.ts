@@ -13,8 +13,13 @@
 // when its label changes, so an untouched chart is measured on its own with it on (`idle`) and off
 // (`idle-countdown-off`), and the timer is held for every other row: otherwise each number would hold a share of that
 // repaint, and a chart whose repaint takes more than a second would never settle.
+//
+// CHART_PERF_ONLY=<profiles>:<throttles>:<interactions> limits a run (comma lists; a part left out or empty means all),
+// for example CHART_PERF_ONLY=heavy:1:pan,zoom. The names are in ../perf.ts. The two directions of a symbol or
+// timeframe switch need each other: asking for one also performs the other, unmeasured.
 import { execFile, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { readdir, rm } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,14 +27,14 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { CDPSession } from 'playwright';
 import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
-import { FRAME_BUDGET_MS, SLOW_FRAME_MS, countOver, max, median, percentile, toTsv } from '../perf.ts';
+import { FRAME_BUDGET_MS, SLOW_FRAME_MS, countOver, max, median, parsePerfFilter, percentile, toTsv } from '../perf.ts';
+import type { PerfFilter, PerfInteraction, PerfProfile } from '../perf.ts';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const PROBE = path.join(ROOT, 'docs', 'spikes', 'chart-responsiveness', 'probes', 'map-profile.ts');
 const REPS = 5;
-const THROTTLES = [1, 4];
 /** A mouse that reports 60 times a second. */
 const MOUSE_STEP_MS = 16;
 /** A heavy chart at 4x throttling needs many seconds for one repaint; a step that outlasts this cannot run. */
@@ -87,7 +92,7 @@ function heavyDrawings() {
 }
 
 interface Profile {
-  name: 'light' | 'heavy';
+  name: PerfProfile;
   bars: number;
   indicators: unknown[];
   drawings: unknown[];
@@ -216,11 +221,12 @@ const COLUMNS = [
   'longtask_max_ms', 'loaf_max_ms', 'input_delay_max_ms', 'event_max_ms', 'settle_median_ms', 'settle_max_ms',
 ] as const;
 
-async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ rows: Row[]; profiles: Map<string, string> }> {
+async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFilter): Promise<{ rows: Row[]; profiles: Map<string, string> }> {
   const { page } = ctx;
   const rows: Row[] = [];
   /** The CPU profile of the slowest run of each interaction on the heavy chart without throttling. */
   const profiles = new Map<string, string>();
+  const wanted = (name: PerfInteraction) => only.interactions.includes(name);
   const sleep = (ms: number) => page.waitForTimeout(ms);
   const container = page.locator('.chart-container');
   const box = async () => {
@@ -318,8 +324,9 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
   };
 
   /** A continuous interaction: `prepare` and `verify` stay outside the measured time. */
-  const continuous = (name: string, rep: { busy?: boolean; prepare?: () => Promise<void>; act: () => Promise<void>; verify?: () => Promise<void> }) =>
-    ctx.step(`${profile.name} ${throttle}x ${name}`, async () => {
+  const continuous = async (name: PerfInteraction, rep: { busy?: boolean; prepare?: () => Promise<void>; act: () => Promise<void>; verify?: () => Promise<void> }) => {
+    if (!wanted(name)) return;
+    await ctx.step(`${profile.name} ${throttle}x ${name}`, async () => {
       progress(name);
       const records: Recording[] = [];
       let worst = -1;
@@ -343,26 +350,33 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
       }
       row(name, records);
     });
+  };
 
   /** The switches of one repetition, measured one after the other. */
-  const switches = (
-    parts: Array<{ name: string; event: { type: string; key?: string }; legend: string; data: string | null; prepare?: () => Promise<void>; act: () => Promise<void> }>,
+  const switches = async (
+    parts: Array<{ name: PerfInteraction; event: { type: string; key?: string }; legend: string; data: string | null; prepare?: () => Promise<void>; act: () => Promise<void> }>,
     after?: () => Promise<void>,
-  ) =>
-    ctx.step(`${profile.name} ${throttle}x ${parts.map((p) => p.name).join(' and ')}`, async () => {
+  ) => {
+    if (!parts.some((p) => wanted(p.name))) return;
+    await ctx.step(`${profile.name} ${throttle}x ${parts.map((p) => p.name).join(' and ')}`, async () => {
       progress(parts.map((p) => p.name).join(', '));
       const results = parts.map(() => ({ records: [] as Recording[], settled: [] as number[], worst: -1 }));
       for (let i = 0; i < REPS; i++) {
         for (const [n, part] of parts.entries()) {
           await part.prepare?.();
           await calm();
-          const { result, cpu } = await profiled(async () => {
+          const measure = async () => {
             await page.evaluate((o) => (window as unknown as PerfWindow).__perf.arm(o), { ...part.event, legend: part.legend, data: part.data });
             await part.act();
             const handle = await page.waitForFunction(() => (window as unknown as PerfWindow).__perf.settled(), undefined, { polling: 100 });
             const settled = (await handle.jsonValue()) as number;
             return { settled, record: await page.evaluate(() => (window as unknown as PerfWindow).__perf.stop()) };
-          });
+          };
+          if (!wanted(part.name)) {
+            await measure(); // only to get back to where the next measured switch starts
+            continue;
+          }
+          const { result, cpu } = await profiled(measure);
           const got = results[n];
           got.records.push(result.record);
           got.settled.push(result.settled);
@@ -374,10 +388,12 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
         await after?.();
       }
       for (const [n, part] of parts.entries()) {
+        if (!wanted(part.name)) continue;
         const got = results[n];
         row(part.name, got.records, { settle_median_ms: median(got.settled), settle_max_ms: max(got.settled) });
       }
     });
+  };
 
   const changed = async (before: string, what: string) => {
     if (before === (await timeAxis())) throw new Error(`${what} did not change the time axis`);
@@ -551,25 +567,27 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession): Promise<{ ro
   await page.addInitScript(installProbe);
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
-  for (const one of list) {
+  for (const one of list.filter((p) => only.profiles.includes(p.name))) {
     profile = one;
-    for (const rate of THROTTLES) {
+    for (const rate of only.throttles) {
       throttle = rate;
       await ctx.step(`load the ${one.name} chart`, () => load(one));
-      await hold(false);
+      await hold(!wanted('idle'));
       await continuous('idle', { busy: true, act: () => sleep(3000) });
       await hold(true);
-      await ctx.step('turn the countdown off', () => setCountdown(false));
-      // The timers are released only once the chart is calm, so a repaint they still asked for would be in the row
-      // rather than keep the chart from ever calming.
-      await continuous('idle-countdown-off', {
-        act: async () => {
-          await hold(false);
-          await sleep(3000);
-        },
-        verify: () => hold(true),
-      });
-      await ctx.step('turn the countdown back on', () => setCountdown(true));
+      if (wanted('idle-countdown-off')) {
+        await ctx.step('turn the countdown off', () => setCountdown(false));
+        // The timers are released only once the chart is calm, so a repaint they still asked for would be in the row
+        // rather than keep the chart from ever calming.
+        await continuous('idle-countdown-off', {
+          act: async () => {
+            await hold(false);
+            await sleep(3000);
+          },
+          verify: () => hold(true),
+        });
+        await ctx.step('turn the countdown back on', () => setCountdown(true));
+      }
       if (one.name === 'heavy' && rate === 1) {
         await view();
         await calm();
@@ -598,12 +616,20 @@ export const chartPerf: Scenario = {
   description: 'Measures, does not capture: frame times, long tasks and settle times of pan, zoom, crosshair, drawing, symbol, timeframe and Bars changes on a light and a heavy chart at 1x and 4x CPU throttling, with CPU time split by source; takes about an hour while the heavy chart needs over a second per repaint',
   viewports: ['desktop'],
   async run(ctx) {
+    const filter = process.env.CHART_PERF_ONLY;
+    const only = parsePerfFilter(filter);
     const cdp = await ctx.page.context().newCDPSession(ctx.page);
     const started = Date.now();
-    const { rows, profiles } = await measureChart(ctx, cdp);
+    const { rows, profiles } = await measureChart(ctx, cdp, only);
     await ctx.writeText('timings', toTsv(COLUMNS, rows));
-    let dir = '';
-    for (const [name, cpu] of profiles) dir = path.dirname(await ctx.writeFile(name, 'cpuprofile', cpu));
+    const written: string[] = [];
+    for (const [name, cpu] of profiles) written.push(await ctx.writeFile(name, 'cpuprofile', cpu));
+    // Only the heavy chart at 1x is profiled: a run filtered to something else has nothing to attribute.
+    if (written.length === 0) return;
+    const dir = path.dirname(written[0]);
+    // The attribution reads every profile there: drop the ones an earlier run left, which this run did not replace.
+    const stale = (await readdir(dir)).filter((f) => f.endsWith('.cpuprofile') && !written.some((w) => path.basename(w) === f));
+    for (const f of stale) await rm(path.join(dir, f));
     await ctx.step('attribute the CPU profiles', async () => {
       const { stdout } = await promisify(execFile)(process.execPath, [PROBE, dir], { cwd: ROOT, timeout: 300_000 });
       const header = [
@@ -611,6 +637,7 @@ export const chartPerf: Scenario = {
         `cores ${availableParallelism()}${cpuQuota()}`,
         `user agent ${await ctx.page.evaluate(() => navigator.userAgent)}`,
         `run took ${Math.round((Date.now() - started) / 1000)} s`,
+        ...(filter ? [`filtered: CHART_PERF_ONLY=${filter}`] : []),
         'CPU profiles of the slowest run of each interaction on the heavy chart at 1x (main thread only)',
       ];
       await ctx.writeText('attribution', `${header.join('\n')}\n\n${stdout}`);

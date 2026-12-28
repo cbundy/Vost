@@ -62,6 +62,9 @@ const live = { tick: 0 };
 export function advanceTick(): number {
   return ++live.tick;
 }
+export function currentTick(): number {
+  return live.tick;
+}
 
 /** The candle opening at `time` (a multiple of `step`); the one still forming gets a close that moves with the tick. */
 export function barAt(symbol: string, time: number, step: number, nowSec: number): Bar {

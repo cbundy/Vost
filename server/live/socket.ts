@@ -4,9 +4,9 @@
  * it gave up. The WebSocket constructor and the timers are injected so tests
  * never open a socket or wait.
  */
-import { formatClose, type Candle, type LiveLogEvent, type LiveStatusEvent } from '../../shared/market.ts';
+import { formatClose, type LiveLogEvent, type LiveStatusEvent } from '../../shared/market.ts';
 import { upstreamUrl } from '../testUpstream.ts';
-import type { LiveFeed } from './feeds.ts';
+import type { LiveFeed, ParsedKline } from './feeds.ts';
 
 /** Failed attempts in a row before the feed reports `error` and falls back to the slow retry. */
 export const MAX_ATTEMPTS = 8;
@@ -46,15 +46,16 @@ export const realTimers: Timers = {
   clearInterval: (h) => clearInterval(h as ReturnType<typeof setInterval>),
 };
 
-export interface SocketOptions {
-  feed: LiveFeed;
+export interface SocketOptions<T = ParsedKline> {
+  feed: LiveFeed<T>;
   /** Defaults to `globalThis.WebSocket`. */
   WebSocket?: WebSocketCtor;
   timers?: Timers;
   /** Short label for log lines, e.g. `BTCUSDT 1m`. */
   label: string;
   onStatus: (ev: LiveStatusEvent) => void;
-  onKline: (candle: Candle, closed: boolean) => void;
+  /** Called for each item the feed parsed or emitted, in order. */
+  onItem: (item: T) => void;
   onLog: (ev: LiveLogEvent) => void;
   /** Called for every failed attempt with its description (feeds the relay's counters). */
   onFailure?: (text: string) => void;
@@ -65,14 +66,14 @@ export interface UpstreamSocket {
 }
 
 /** Text frames go to `parse`; for a feed with `parseBinary`, binary ones go there. */
-function parseFrame(feed: LiveFeed, data: unknown): ReturnType<LiveFeed['parse']> {
+function parseFrame<T>(feed: LiveFeed<T>, data: unknown): T[] {
   if (!feed.parseBinary || typeof data === 'string') return feed.parse(String(data));
   if (data instanceof ArrayBuffer) return feed.parseBinary(new Uint8Array(data));
   if (ArrayBuffer.isView(data)) return feed.parseBinary(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
   return [];
 }
 
-export function openUpstream(opts: SocketOptions): UpstreamSocket {
+export function openUpstream<T = ParsedKline>(opts: SocketOptions<T>): UpstreamSocket {
   const { feed, label } = opts;
   const Ctor = opts.WebSocket ?? (globalThis.WebSocket as unknown as WebSocketCtor);
   const timers = opts.timers ?? realTimers;
@@ -205,7 +206,7 @@ export function openUpstream(opts: SocketOptions): UpstreamSocket {
           feed.onOpen({
             emit: (items) => {
               if (ws !== sock || stopped) return;
-              for (const k of items) opts.onKline(k.candle, k.closed);
+              for (const item of items) opts.onItem(item);
             },
             log,
             timers,
@@ -218,13 +219,13 @@ export function openUpstream(opts: SocketOptions): UpstreamSocket {
     };
     sock.onmessage = (ev) => {
       if (ws !== sock) return;
-      let items: ReturnType<LiveFeed['parse']> = [];
+      let items: T[] = [];
       try {
         items = parseFrame(feed, ev.data);
       } catch {
         /* ignore malformed frames */
       }
-      for (const k of items) opts.onKline(k.candle, k.closed);
+      for (const item of items) opts.onItem(item);
     };
     sock.onerror = () => {
       /* onclose carries the details and handles the retry */

@@ -115,3 +115,39 @@ export function bucketProfile(profile: CpuProfile, sourceOf: (frame: CallFrame) 
   }
   return { buckets, idle, functions: [...functions.values()].sort((a, b) => b.ms - a.ms) };
 }
+
+/** The charts, CPU throttling rates and interactions chart-perf measures; CHART_PERF_ONLY names a part of them. */
+export const PERF_PROFILES = ['light', 'heavy'] as const;
+export const PERF_THROTTLES = [1, 4] as const;
+export const PERF_INTERACTIONS = [
+  'idle', 'idle-countdown-off', 'pan', 'zoom', 'crosshair', 'draw-trend-line', 'drag-drawing', 'symbol-switch-away', 'symbol-switch-back',
+  'tf-1d-to-1h', 'tf-1h-to-1d', 'bars-1000-to-20000',
+] as const;
+export type PerfProfile = (typeof PERF_PROFILES)[number];
+export type PerfInteraction = (typeof PERF_INTERACTIONS)[number];
+
+export interface PerfFilter {
+  profiles: PerfProfile[];
+  throttles: number[];
+  interactions: PerfInteraction[];
+}
+
+/**
+ * Parses `<profiles>:<throttles>:<interactions>` (comma lists, for example `heavy:1:pan,zoom`). A part that is left out
+ * or empty selects everything, as does no value at all. What is selected keeps the order of the full run.
+ */
+export function parsePerfFilter(value: string | undefined): PerfFilter {
+  const parts = (value ?? '').split(':');
+  if (parts.length > 3) throw new Error(`CHART_PERF_ONLY has at most three parts, <profiles>:<throttles>:<interactions>: ${value}`);
+  const pick = <T extends string | number>(part: string | undefined, valid: readonly T[], what: string): T[] => {
+    const names = (part ?? '').split(',').map((n) => n.trim()).filter(Boolean);
+    const unknown = names.filter((n) => !valid.some((v) => String(v) === n));
+    if (unknown.length) throw new Error(`CHART_PERF_ONLY: unknown ${what} ${unknown.join(', ')}; valid: ${valid.join(', ')}`);
+    return valid.filter((v) => names.length === 0 || names.includes(String(v)));
+  };
+  return {
+    profiles: pick(parts[0], PERF_PROFILES, 'profile'),
+    throttles: pick(parts[1], PERF_THROTTLES, 'CPU throttle'),
+    interactions: pick(parts[2], PERF_INTERACTIONS, 'interaction'),
+  };
+}

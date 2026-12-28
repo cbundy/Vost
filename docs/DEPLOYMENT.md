@@ -138,6 +138,17 @@ server {
         proxy_read_timeout 1h;
     }
 
+    # Order flow (trades and order book): the same kind of stream, so the same treatment
+    location /api/orderflow {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8787;
         proxy_http_version 1.1;
@@ -157,7 +168,7 @@ server {
 
 Notes:
 
-- `/api/live` is a server-sent-events stream. Without the `location /api/live` block above (`proxy_buffering off`, a long `proxy_read_timeout`) the proxy holds the events back or cuts the stream, and the live indicator will not recover cleanly. The server also sends a `: ping` comment every 15 s and replies with `X-Accel-Buffering: no`.
+- `/api/live` and `/api/orderflow` are server-sent-events streams. Without their `location` blocks above (`proxy_buffering off`, a long `proxy_read_timeout`) the proxy holds the events back or cuts the stream, and the live indicator will not recover cleanly. The server also sends a `: ping` comment every 15 s and replies with `X-Accel-Buffering: no`.
 - The app saves your settings, layouts, drawings, watchlists, datasets, pictures and strategy maker data through `/api` (requests of up to 32 MB, 5 MB for a picture, 64 MB for the one-time settings move and 128 MB for a strategy maker import or move). A proxy's request-size cap below that (nginx defaults to 1 MB) answers `413`, and the app then reports the save as refused and does not retry it, so raise the cap as in `client_max_body_size` above.
 - Hashed assets (`/assets/*.js`, `*.css`) are served with `Cache-Control: immutable`; `index.html` with `no-cache`. Don't override this — it's what makes updates instant.
 - If you gate the app behind HTTP basic auth or an SSO proxy, protect `/` **and** `/api/*` so the market-data API isn't left open.

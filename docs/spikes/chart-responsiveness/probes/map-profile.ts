@@ -19,6 +19,13 @@ if (!dir) throw new Error('usage: node map-profile.ts <profiles dir>');
 const profiles = readdirSync(dir).filter((f) => f.endsWith('.cpuprofile')).sort();
 if (profiles.length === 0) throw new Error(`no .cpuprofile files in ${dir}`);
 
+/** Where a drawing's time becomes a chart position: the functions' lines in the geometry source, read so they cannot go stale. */
+const CONVERSION_FILE = 'client/src/lib/drawingGeometry.ts';
+const conversionLines = readFileSync(path.join(ROOT, CONVERSION_FILE), 'utf8')
+  .split('\n')
+  .flatMap((line, i) => (/function (medianInterval|computeMedianInterval|lastAtOrBefore|timeToLogical)\b|gaps\.sort\(/.test(line) ? [i + 1] : []));
+const conversionLabels = conversionLines.map((n) => ` ${CONVERSION_FILE}:${n}`);
+
 const out = mkdtempSync(path.join(tmpdir(), 'vost-sourcemap-'));
 try {
   execFileSync(
@@ -63,6 +70,8 @@ try {
     const busy = BUCKETS.reduce((sum, b) => sum + got.buckets[b], 0);
     console.log(`\n${file}: busy ${busy.toFixed(0)} ms, idle ${got.idle.toFixed(0)} ms`);
     for (const b of BUCKETS) console.log(`  ${b}\t${got.buckets[b].toFixed(1)} ms\t${busy ? ((100 * got.buckets[b]) / busy).toFixed(0) : 0}%`);
+    const conversion = got.functions.filter((f) => conversionLabels.some((l) => f.label.endsWith(l))).reduce((sum, f) => sum + f.ms, 0);
+    console.log(`  time-to-position\t${conversion.toFixed(1)} ms\t${busy ? ((100 * conversion) / busy).toFixed(2) : 0}%`);
     for (const f of got.functions.slice(0, TOP)) console.log(`    ${f.ms.toFixed(1)} ms\t[${f.bucket}] ${f.label}`);
   }
 } finally {

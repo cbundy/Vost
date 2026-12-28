@@ -22,7 +22,7 @@ function setup(provider = 'binance', symbol = 'BTCUSDT', tf = '1m') {
     timers,
     label: `${symbol} ${tf}`,
     onStatus: (e) => statuses.push(e),
-    onKline: (c, closed) => klines.push([c.time, closed]),
+    onItem: ({ candle, closed }) => klines.push([candle.time, closed]),
     onLog: (e) => logs.push(e),
     onFailure: (t) => failures.push(t),
   });
@@ -117,7 +117,7 @@ describe('openUpstream', () => {
       timers,
       label: 'x',
       onStatus: (e) => statuses.push(e.status),
-      onKline: () => undefined,
+      onItem: () => undefined,
       onLog: (e) => logs.push(e.text),
     });
     expect(logs[0]).toContain('boom');
@@ -211,7 +211,7 @@ describe('feed onOpen hook', () => {
       timers,
       label: 'x',
       onStatus: () => undefined,
-      onKline: (c) => klines.push(c.time),
+      onItem: ({ candle }) => klines.push(candle.time),
       onLog: () => undefined,
     });
     return { timers, opens, klines, closed, sock };
@@ -252,7 +252,7 @@ describe('openUpstream with an async subscribe', () => {
   const start = (feed: LiveFeed) => {
     const timers = fakeTimers();
     const logs: LiveLogEvent[] = [];
-    const sock = openUpstream({ feed, WebSocket: FakeWebSocket, timers, label: 'X 1h', onStatus: () => undefined, onKline: () => undefined, onLog: (e) => logs.push(e) });
+    const sock = openUpstream({ feed, WebSocket: FakeWebSocket, timers, label: 'X 1h', onStatus: () => undefined, onItem: () => undefined, onLog: (e) => logs.push(e) });
     return { timers, logs, sock };
   };
   const flush = async (): Promise<void> => {
@@ -313,7 +313,7 @@ describe('binary frames', () => {
   const kline = (time: number) => ({ candle: { time, open: 1, high: 1, low: 1, close: 1, volume: 1 }, closed: false });
   const start = (feed: LiveFeed) => {
     const times: number[] = [];
-    openUpstream({ feed, WebSocket: FakeWebSocket, timers: fakeTimers(), label: 'X 1m', onStatus: () => undefined, onKline: (c) => times.push(c.time), onLog: () => undefined });
+    openUpstream({ feed, WebSocket: FakeWebSocket, timers: fakeTimers(), label: 'X 1m', onStatus: () => undefined, onItem: ({ candle }) => times.push(candle.time), onLog: () => undefined });
     FakeWS.last.open();
     return times;
   };
