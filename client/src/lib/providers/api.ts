@@ -3,6 +3,7 @@
  * server's `/api/*` (same origin, relative URLs only). The server owns the
  * upstream calls, so the browser never meets an upstream host or its CORS rules.
  */
+import type { OptionsCurrency, OptionsSnapshot } from '../../../../shared/options.ts';
 import type { ApiError, Candle, MarketInfo, PerpStats, ProviderInfo, SymbolSuggestion } from '../../../../shared/market.ts';
 import type { HistoryRequest } from './http';
 
@@ -40,6 +41,10 @@ export function fetchMarketInfoApi(provider: string, symbol: string, signal?: Ab
 
 export function fetchPerpStatsApi(provider: string, symbol: string, signal?: AbortSignal): Promise<PerpStats> {
   return getJson<PerpStats>('perp-stats', { provider, symbol }, signal);
+}
+
+export function fetchOptionsApi(currency: OptionsCurrency, signal?: AbortSignal): Promise<OptionsSnapshot> {
+  return getJson<OptionsSnapshot>('options', { currency }, signal);
 }
 
 export function searchSymbolsApi(provider: string, q: string, signal?: AbortSignal): Promise<SymbolSuggestion[]> {

@@ -3,23 +3,17 @@ import { useEffect, useState } from 'react';
 import type { PerpStats } from '../../../shared/market.ts';
 import { marketKey } from '../lib/marketBadge';
 import { fetchPerpStatsApi } from '../lib/providers/api';
+import { startVisiblePoll, type PollDocLike, type VisiblePollDeps } from '../lib/visiblePoll';
 import { getProvider } from '../lib/providers';
 import { useChart } from '../state/chartContext';
 import { useStore } from '../state/store';
 
 export const PERP_STATS_POLL_MS = 30_000;
 
-export interface PerpDocLike {
-  readonly hidden: boolean;
-  addEventListener(type: 'visibilitychange', fn: () => void): void;
-  removeEventListener(type: 'visibilitychange', fn: () => void): void;
-}
+export type PerpDocLike = PollDocLike;
 
-export interface PerpPollDeps {
+export interface PerpPollDeps extends VisiblePollDeps {
   fetchStats?: (providerId: string, symbol: string, signal: AbortSignal) => Promise<PerpStats>;
-  doc?: PerpDocLike;
-  setInterval?: (fn: () => void, ms: number) => unknown;
-  clearInterval?: (handle: unknown) => void;
   pushMessage?: (source: string, severity: 'warning', text: string) => void;
 }
 
@@ -39,53 +33,25 @@ export function startPerpStatsPoll({ providerId, symbol, onStats }: PerpPollTarg
   const provider = getProvider(providerId);
   if (!provider.hasPerpStats) return () => undefined;
   const fetchStats = deps.fetchStats ?? fetchPerpStatsApi;
-  const doc = deps.doc ?? document;
-  const setTick = deps.setInterval ?? ((fn, ms) => setInterval(fn, ms));
-  const clearTick = deps.clearInterval ?? ((h) => clearInterval(h as ReturnType<typeof setInterval>));
   const pushMessage = deps.pushMessage ?? ((source, severity, text) => useStore.getState().pushMessage(source, severity, text));
-
-  let inflight: AbortController | null = null;
-  let timer: unknown;
   let failing = false;
 
-  const load = (): void => {
-    if (inflight) return;
-    const abort = (inflight = new AbortController());
-    fetchStats(providerId, symbol, abort.signal).then(
-      (stats) => {
-        if (abort.signal.aborted) return;
-        inflight = null;
+  return startVisiblePoll(
+    {
+      intervalMs: PERP_STATS_POLL_MS,
+      load: (signal) => fetchStats(providerId, symbol, signal),
+      onValue: (stats) => {
         failing = false;
         onStats(stats);
       },
-      (err: unknown) => {
-        if (abort.signal.aborted) return;
-        inflight = null;
+      onError: (err) => {
         onStats(null);
         if (!failing) pushMessage('Perps', 'warning', `Funding for ${provider.name} ${symbol} could not be loaded: ${err instanceof Error ? err.message : String(err)}`);
         failing = true;
       },
-    );
-  };
-  const pause = (): void => {
-    if (timer !== undefined) clearTick(timer);
-    timer = undefined;
-    inflight?.abort();
-    inflight = null;
-  };
-  const begin = (): void => {
-    if (timer !== undefined) return;
-    timer = setTick(load, PERP_STATS_POLL_MS);
-    load();
-  };
-  const onVisibility = (): void => (doc.hidden ? pause() : begin());
-  doc.addEventListener('visibilitychange', onVisibility);
-  if (!doc.hidden) begin();
-
-  return () => {
-    pause();
-    doc.removeEventListener('visibilitychange', onVisibility);
-  };
+    },
+    deps,
+  );
 }
 
 /** Null for every chart but a perpetual one with a provider symbol, until its stats arrive, and after a failed fetch. */

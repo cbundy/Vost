@@ -4,6 +4,7 @@ import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
 import { fmtNum, fmtTime } from '../lib/format';
 import { AssistantPanel } from './AssistantPanel';
 import { ObjectTree } from './ObjectTree';
+import { OptionsPanel } from './options/OptionsPanel';
 import { SymbolCard } from './SymbolCard';
 import { Watchlist } from './Watchlist';
 import { useStore } from '../state/store';
@@ -293,6 +294,8 @@ export function Sidebar({
         />
       </section>
       )}
+
+      {section === 'options' && <OptionsPanel />}
 
       {section === 'assistant' && <AssistantPanel onOpenEditor={drawer?.onClose} />}
       </div>

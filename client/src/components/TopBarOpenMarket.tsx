@@ -87,6 +87,7 @@ export function TopBarOpenMarket({
             <LayoutPicker />
           </div>
           <PanelOpener section="indicators" label="Indicators" compact={compact} {...panels} />
+          <PanelOpener section="options" label="Options" compact={compact} {...panels} />
           <PanelOpener section="objects" label="Layers" compact={compact} {...panels} />
         </div>
         <div className="topbar-pinned">

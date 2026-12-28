@@ -254,6 +254,16 @@ describe('pane size prefs', () => {
     expect(useStore.getState().sidePanelCollapsed).toBe(false);
   });
 
+  it('loads the options section', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...base, sidePanel: 'options' }));
+    const useStore = await fresh();
+    useStore.getState().init();
+    expect(useStore.getState().sidePanel).toBe('options');
+    useStore.getState().setSidePanel('data');
+    useStore.getState().setSidePanel('options');
+    expect(useStore.getState().sidePanel).toBe('options');
+  });
+
   it('loads the object tree section', async () => {
     seedRaw('prefs.v1', JSON.stringify({ ...base, sidePanel: 'objects' }));
     const useStore = await fresh();
