@@ -1,0 +1,6 @@
+profile	throttle	interaction	runs	frames	frame_median_ms	frame_p95_ms	frame_max_ms	over_16_7	over_50	longtask_max_ms	loaf_max_ms	input_delay_max_ms	event_max_ms	settle_median_ms	settle_max_ms
+heavy	1x	pan	5	263	16.7	33.3	83.3	80	2	87	81.4	22	48	-	-
+heavy	1x	zoom	5	193	16.7	33.4	66.7	102	3	56	60.4	-	-	-	-
+heavy	1x	crosshair	5	236	16.7	33.4	66.8	147	2	59	54.9	17.5	56	-	-
+heavy	1x	draw-trend-line	5	164	16.7	50	83.3	90	5	89	83.3	42.1	112	-	-
+heavy	1x	drag-drawing	5	220	16.7	33.4	50.1	86	1	52	56	50	88	-	-

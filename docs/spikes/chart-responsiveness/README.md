@@ -166,7 +166,7 @@ Two more things make it worse:
 ## Proposed issues
 
 In this order. The first changes the numbers so much that the others should start with a new run of `chart-perf`.
-Issue 1 is done: see [After fix 1](#after-fix-1).
+Issues 1 and 2 are done: see [After fix 1](#after-fix-1) and [After fix 2](#after-fix-2).
 All numbers are the heavy chart at 1x unless said. "After 1" figures are estimates from the CPU shares, not measured.
 
 1. **Compute the bar interval once per data set, not once per anchor.** Slows everything ranked above (62-80% of CPU
@@ -241,6 +241,40 @@ With the countdown on, a day chart's label changes every second, so it still rep
 cheap (proposals 1 and 2). Raw: `raw/fix4-before-timings.txt` and `raw/fix4-after2-timings.txt`. A first run after the
 fix (`raw/fix4-after1-timings.txt`) also had no long task with the countdown off; its one 9 s task in 4x `idle` did not
 come back in the second run.
+
+## After fix 2
+
+Issue #573 did proposed issue 2: a drawing or Pine object wholly outside the visible time window (the view and one view
+width on each side) is skipped in paint, hover and axis labels, and a drawing's style is resolved once rather than on
+every repaint. Measured on 2026-12-28 with
+`CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair,draw-trend-line,drag-drawing` on the same container (load average 3-7).
+"Before" is the same branch with `drawingPrimitive.ts` and `pineDrawingsPrimitive.ts` as on `main`.
+
+| Interaction (heavy, 1x) | frame p95 ms, before (4 runs) | frame p95 ms, after (2 runs) | chart code ms, before (runs 2-4) | chart code ms, after |
+|---|---|---|---|---|
+| pan | 103, 33, 33, 33 | 33, 33 | 290-301 | 164, 234 |
+| zoom | 78, 33, 33, 33 | 33, 17 | 179-260 | 151, 96 |
+| crosshair | 67, 33, 33, 33 | 33, 33 | 300-343 | 249, 216 |
+| draw-trend-line | 100, 33, 33, 50 | 33, 17 | 231-295 | 221, 105 |
+| drag-drawing | 100, 33, 33, 33 | 33, 17 | 281-308 | 185, 144 |
+
+"Chart code ms" is the CPU time of our chart code in the profile of the slowest run of each interaction. The first
+"before" run ran on a busier machine and is left out of it.
+
+**The 16.7 ms target is not reliably met; the measured floor is 33 ms (two display frames).** Our chart code takes less
+time, but it was never most of a repaint after fix 1: the chart library takes 12-20% of busy time and the browser's own
+work (software canvas drawing in headless Chromium, garbage collection) more than half, so frame times barely move.
+Off-screen painting was cheap already, because the canvas clips it.
+
+Two things still cost more than what is in view:
+
+- A fib retracement that shows level labels (the default) is painted wherever it is, because its labels are clamped
+  into the pane: today they stack at the pane's edge for a retracement scrolled far away. Skipping those too would
+  change what the chart shows.
+- A long or short position in view reads the bars after its entry on every repaint to find its outcome
+  (`positionOutcome`), the largest single function of our own code left.
+
+Raw files: `raw/fix2-before{1,2,3,4}-heavy1x-timings.txt` and `-attribution.txt`, and `raw/fix2-after{1,2}-heavy1x-*`.
 
 ## Raw files
 

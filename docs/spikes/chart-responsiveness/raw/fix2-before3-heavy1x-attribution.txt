@@ -1,0 +1,83 @@
+commit aa4809e31170e06468d731040dda0a99fc68a04d with uncommitted changes
+cores 4 (container quota 4 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 61 s
+filtered: CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair,draw-trend-line,drag-drawing
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x (main thread only)
+
+byte-identity check passed: 11 scripts of the source map build equal client/dist
+
+chart-perf-crosshair-desktop.cpuprofile: busy 921 ms, idle 219 ms
+  lightweight-charts	153.9 ms	17%
+  chart code	320.2 ms	35%
+  react	4.6 ms	0%
+  other	442.7 ms	48%
+  time-to-position	12.3 ms	1.33%
+    411.3 ms	[other] (program)
+    65.0 ms	[lightweight-charts] vc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    59.6 ms	[chart code] mj client/src/lib/drawingStyle.ts:199
+    57.3 ms	[chart code] Eae client/src/lib/geometry/position.ts:92
+    15.8 ms	[chart code] O_ client/src/components/chart/tools/textBox.ts:48
+    13.6 ms	[chart code] measureText (native) in O_ client/src/components/chart/tools/textBox.ts:48
+    13.0 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    11.7 ms	[chart code] draw client/src/components/chart/tools/positionTool.ts:136
+
+chart-perf-drag-drawing-desktop.cpuprofile: busy 980 ms, idle 100 ms
+  lightweight-charts	140.9 ms	14%
+  chart code	307.5 ms	31%
+  react	5.9 ms	1%
+  other	525.2 ms	54%
+  time-to-position	9.4 ms	0.96%
+    459.6 ms	[other] (program)
+    67.9 ms	[chart code] mj client/src/lib/drawingStyle.ts:199
+    49.7 ms	[other] (garbage collector)
+    48.1 ms	[chart code] Eae client/src/lib/geometry/position.ts:92
+    17.0 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    16.9 ms	[lightweight-charts] vc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    16.2 ms	[chart code] styleOf client/src/components/chart/drawingPrimitive.ts:238
+    11.2 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 751 ms, idle 165 ms
+  lightweight-charts	118.9 ms	16%
+  chart code	239.7 ms	32%
+  react	3.6 ms	0%
+  other	389.2 ms	52%
+  time-to-position	9.2 ms	1.22%
+    368.8 ms	[other] (program)
+    56.5 ms	[chart code] mj client/src/lib/drawingStyle.ts:199
+    49.6 ms	[chart code] Eae client/src/lib/geometry/position.ts:92
+    18.6 ms	[lightweight-charts] vc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    15.8 ms	[chart code] fillText (native) in ro client/src/components/chart/tools/fibLevels.ts:20
+    12.8 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    11.7 ms	[chart code] (anonymous) client/src/components/chart/tools/index.ts:89
+    11.0 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-pan-desktop.cpuprofile: busy 904 ms, idle 264 ms
+  lightweight-charts	165.0 ms	18%
+  chart code	300.9 ms	33%
+  react	4.1 ms	0%
+  other	434.3 ms	48%
+  time-to-position	9.2 ms	1.02%
+    402.3 ms	[other] (program)
+    63.4 ms	[chart code] mj client/src/lib/drawingStyle.ts:199
+    49.7 ms	[chart code] Eae client/src/lib/geometry/position.ts:92
+    45.6 ms	[lightweight-charts] vc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    15.2 ms	[chart code] O_ client/src/components/chart/tools/textBox.ts:48
+    11.7 ms	[chart code] measureText (native) in O_ client/src/components/chart/tools/textBox.ts:48
+    11.3 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    10.8 ms	[lightweight-charts] Phe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-zoom-desktop.cpuprofile: busy 703 ms, idle 253 ms
+  lightweight-charts	143.8 ms	20%
+  chart code	213.1 ms	30%
+  react	1.7 ms	0%
+  other	343.9 ms	49%
+  time-to-position	6.4 ms	0.92%
+    325.7 ms	[other] (program)
+    52.5 ms	[chart code] mj client/src/lib/drawingStyle.ts:199
+    40.3 ms	[lightweight-charts] vc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    33.4 ms	[chart code] Eae client/src/lib/geometry/position.ts:92
+    14.2 ms	[chart code] O_ client/src/components/chart/tools/textBox.ts:48
+    11.6 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    10.1 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    8.3 ms	[lightweight-charts] data node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7

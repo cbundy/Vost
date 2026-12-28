@@ -1,0 +1,83 @@
+commit aa4809e31170e06468d731040dda0a99fc68a04d
+cores 4 (container quota 4 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 61 s
+filtered: CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair,draw-trend-line,drag-drawing
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x (main thread only)
+
+byte-identity check passed: 11 scripts of the source map build equal client/dist
+
+chart-perf-crosshair-desktop.cpuprofile: busy 910 ms, idle 244 ms
+  lightweight-charts	165.0 ms	18%
+  chart code	216.3 ms	24%
+  react	4.7 ms	1%
+  other	523.9 ms	58%
+  time-to-position	3.6 ms	0.40%
+    485.0 ms	[other] (program)
+    59.7 ms	[chart code] Mae client/src/lib/geometry/position.ts:92
+    39.1 ms	[lightweight-charts] wc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    16.6 ms	[lightweight-charts] t.useMediaCoordinateSpace node_modules/fancy-canvas/canvas-rendering-target.mjs:17
+    13.5 ms	[chart code] fillText (native) in ro client/src/components/chart/tools/fibLevels.ts:20
+    13.2 ms	[chart code] draw client/src/components/chart/tools/positionTool.ts:136
+    13.0 ms	[chart code] B_ client/src/components/chart/tools/textBox.ts:48
+    12.6 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-drag-drawing-desktop.cpuprofile: busy 746 ms, idle 248 ms
+  lightweight-charts	148.9 ms	20%
+  chart code	143.8 ms	19%
+  react	9.7 ms	1%
+  other	443.3 ms	59%
+  time-to-position	2.4 ms	0.32%
+    423.7 ms	[other] (program)
+    48.5 ms	[chart code] Mae client/src/lib/geometry/position.ts:92
+    19.2 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    13.6 ms	[lightweight-charts] wc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    12.0 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    11.8 ms	[lightweight-charts] t.useMediaCoordinateSpace node_modules/fancy-canvas/canvas-rendering-target.mjs:17
+    9.4 ms	[chart code] fillText (native) in ro client/src/components/chart/tools/fibLevels.ts:20
+    7.7 ms	[chart code] (anonymous) client/src/components/chart/tools/index.ts:89
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 573 ms, idle 236 ms
+  lightweight-charts	96.8 ms	17%
+  chart code	104.6 ms	18%
+  react	4.6 ms	1%
+  other	366.6 ms	64%
+  time-to-position	1.1 ms	0.19%
+    355.1 ms	[other] (program)
+    33.2 ms	[chart code] Mae client/src/lib/geometry/position.ts:92
+    16.8 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    12.7 ms	[lightweight-charts] wc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    11.1 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    6.5 ms	[chart code] fillText (native) in ro client/src/components/chart/tools/fibLevels.ts:20
+    5.8 ms	[chart code] draw client/src/components/chart/tools/positionTool.ts:136
+    5.8 ms	[chart code] ro client/src/components/chart/tools/fibLevels.ts:20
+
+chart-perf-pan-desktop.cpuprofile: busy 1290 ms, idle 266 ms
+  lightweight-charts	352.1 ms	27%
+  chart code	234.2 ms	18%
+  react	4.9 ms	0%
+  other	698.5 ms	54%
+  time-to-position	3.5 ms	0.27%
+    603.3 ms	[other] (program)
+    83.1 ms	[chart code] draw client/src/components/chart/tools/positionTool.ts:136
+    66.1 ms	[lightweight-charts] fill (native) in t5 node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    62.4 ms	[other] (garbage collector)
+    61.4 ms	[lightweight-charts] et node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    26.8 ms	[lightweight-charts] wc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    19.9 ms	[lightweight-charts] measureText (native) in Ns node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    17.8 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+
+chart-perf-zoom-desktop.cpuprofile: busy 664 ms, idle 315 ms
+  lightweight-charts	130.7 ms	20%
+  chart code	96.0 ms	14%
+  react	1.6 ms	0%
+  other	436.0 ms	66%
+  time-to-position	2.3 ms	0.35%
+    385.2 ms	[other] (program)
+    40.2 ms	[other] (garbage collector)
+    24.7 ms	[chart code] Mae client/src/lib/geometry/position.ts:92
+    22.2 ms	[lightweight-charts] wc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    12.6 ms	[lightweight-charts] Td node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    11.1 ms	[lightweight-charts] Fhe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    7.6 ms	[chart code] Me client/src/components/ChartPanel.tsx:726
+    6.5 ms	[lightweight-charts] fillText (native) in (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
