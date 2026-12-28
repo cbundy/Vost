@@ -4,6 +4,7 @@ import { getProvider } from '../lib/providers';
 import { joinColor, layoutInputs, splitColor, timeframeOptions, timeToUtcText, utcTextToTime } from '../lib/pine/inputs';
 import type { PineInput, PineInputValue } from '../lib/pine/types';
 import { useStore } from '../state/store';
+import { HelpPopover, SettingHelpButton } from './HelpPopover';
 import { useChart } from '../state/chartContext';
 
 type OnChange = (v: PineInputValue) => void;
@@ -39,20 +40,18 @@ export function PineInputList({
   );
 }
 
-/** One Pine input: the control that fits its type, with the script's tooltip as a hint on the label. */
+/** One Pine input: the control that fits its type, with the script's tooltip in a help popover beside the label. */
 export function PineInputControl({ input, value, onChange }: { input: PineInput; value: PineInputValue | null; onChange: OnChange }) {
   const id = useId();
   const tip = input.tooltip;
   return (
     <div className={`pine-input pine-input-${input.type}`}>
-      <label htmlFor={id} title={tip} className="pine-input-label">
-        {input.name}
-        {tip && (
-          <span className="pine-info" role="img" aria-label={`${input.name}: ${tip}`} title={tip}>
-            i
-          </span>
-        )}
-      </label>
+      <span className="pine-input-name">
+        <label htmlFor={id} className="pine-input-label">
+          {input.name}
+        </label>
+        {tip && <HelpPopover title={input.name} text={tip} />}
+      </span>
       <InputField id={id} input={input} value={value} onChange={onChange} />
     </div>
   );
@@ -143,11 +142,17 @@ export function PineCalculationSection({
   gaps,
   onTimeframe,
   onGaps,
+  show = { timeframe: true, gaps: true },
+  help = false,
 }: {
   timeframe: string;
   gaps: boolean;
   onTimeframe: (v: string) => void;
   onGaps: (v: boolean) => void;
+  /** Which of the two rows to show (the settings search hides one). */
+  show?: { timeframe: boolean; gaps: boolean };
+  /** A help popover beside each label. */
+  help?: boolean;
 }) {
   const tfId = useId();
   const gapsId = useId();
@@ -155,18 +160,28 @@ export function PineCalculationSection({
     <div className="pine-inputs pine-calculation">
       <section className="pine-input-group" aria-label="Calculation">
         <h4 className="pine-input-heading">Calculation</h4>
-        <div className="pine-input-row">
-          <div className="pine-input pine-input-timeframe">
-            <label htmlFor={tfId} className="pine-input-label">Timeframe</label>
-            <TimeframeField id={tfId} value={timeframe} onChange={(v) => onTimeframe(String(v))} />
+        {show.timeframe && (
+          <div className="pine-input-row">
+            <div className="pine-input pine-input-timeframe">
+              <span className="pine-input-name">
+                <label htmlFor={tfId} className="pine-input-label">Timeframe</label>
+                {help && <SettingHelpButton id="calculation.timeframe" />}
+              </span>
+              <TimeframeField id={tfId} value={timeframe} onChange={(v) => onTimeframe(String(v))} />
+            </div>
           </div>
-        </div>
-        <div className="pine-input-row">
-          <div className="pine-input pine-input-bool">
-            <label htmlFor={gapsId} className="pine-input-label">Wait for timeframe closes</label>
-            <input id={gapsId} type="checkbox" checked={gaps} onChange={(ev) => onGaps(ev.target.checked)} />
+        )}
+        {show.gaps && (
+          <div className="pine-input-row">
+            <div className="pine-input pine-input-bool">
+              <span className="pine-input-name">
+                <label htmlFor={gapsId} className="pine-input-label">Wait for timeframe closes</label>
+                {help && <SettingHelpButton id="calculation.gaps" />}
+              </span>
+              <input id={gapsId} type="checkbox" checked={gaps} onChange={(ev) => onGaps(ev.target.checked)} />
+            </div>
           </div>
-        </div>
+        )}
       </section>
     </div>
   );

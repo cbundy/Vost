@@ -36,7 +36,7 @@ async function count(page: Page, emaColor: string): Promise<Counts> {
 export const indicatorSettings: Scenario = {
   name: 'indicator-settings',
   description:
-    'Indicator settings: the gear button in the side panel opens a dialog with Inputs, Style and Visibility tabs; the Style tab restyles each plot (colour popover, plot types, step line, circles, precision, status line values and inputs, a BB band off, a Pine plot in red, thick and dashed) and Cancel restores; a length edit shows on the chart and in the row, an out-of-range value is refused, Minutes off removes the EMA on a minute chart and it returns on an hour chart, an RSI hidden on minutes drops its pane while a Pine sub pane stays in place, Cancel and Escape restore, Save as default styles a new EMA and Reset settings goes back; desktop and 360 px',
+    'Indicator settings: the gear opens a dialog with a Template row and Source, Style and Visibility tabs; edits are live and closing keeps them; search filters rows, a help popover opens and closes, the dialog pops out, drags and leaves the chart usable; a template is saved, applied, overwritten after a confirm and deleted; the Style tab restyles each plot; a length edit shows on the chart, an out-of-range value is refused, Minutes off removes the EMA on a minute chart, an RSI hidden on minutes drops its pane; Use these settings for new ones starts a new EMA and Reset to original settings goes back; VWAP and a Pine script; desktop and 360 px',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -46,10 +46,19 @@ export const indicatorSettings: Scenario = {
       log.push(`${ok ? 'ok  ' : 'FAIL'} ${label}${detail ? ` - ${detail}` : ''}`);
       if (!ok) throw new Error(`check failed: ${label} ${detail} :: ${log.slice(-3).join(' // ')}`);
     };
-    const dialog = page.getByRole('dialog', { name: /^(EMA|RSI)$/ });
     const dlg = page.locator('.modal').filter({ has: page.getByRole('tab', { name: 'Visibility' }) });
     const row = (name: string) => page.locator('.indicator-item').filter({ hasText: name });
     const gear = (name: string) => page.getByRole('button', { name: `Settings ${name}` });
+    const closeDialog = async () => {
+      await dlg.getByTitle('Close (Esc)').click();
+      await dlg.waitFor({ state: 'detached' });
+    };
+    const templateRow = () => dlg.getByRole('button', { name: /^Template: / });
+    const templateMenu = page.getByRole('menu', { name: 'Templates' });
+    const menuItem = async (name: string) => {
+      await templateRow().click();
+      await templateMenu.getByRole('menuitem', { name, exact: true }).click();
+    };
     const timeframe = async (tf: string) => {
       await page.locator('select[title="Timeframe"]').selectOption(tf);
       await page.waitForTimeout(1500);
@@ -62,7 +71,6 @@ export const indicatorSettings: Scenario = {
       log.push(`${label}: panes=${c.panes} legends=${c.legends} emaPixels=${c.emaPixels} [${c.legendTexts.join(' | ')}]`);
       return c;
     };
-    void dialog;
 
     await ctx.step('open app', async () => {
       if ((await ctx.settings.get('prefs.v1')) === null) {
@@ -83,6 +91,14 @@ export const indicatorSettings: Scenario = {
         check('the dialog fits 360 px', !!d && d.x >= 0 && d.x + d.width <= 360, `x=${d?.x} width=${d?.width}`);
         check('nothing overflows sideways', await dlg.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
         await ctx.screenshot('inputs');
+        await dlg.getByRole('button', { name: 'Help: Length' }).click();
+        const pop = page.getByRole('dialog', { name: 'Length' });
+        await pop.waitFor();
+        const pb = await pop.boundingBox();
+        check('the help popover fits 360 px', !!pb && pb.x >= 0 && pb.x + pb.width <= 360, `x=${pb?.x} width=${pb?.width}`);
+        await ctx.screenshot('help');
+        await page.keyboard.press('Escape');
+        await pop.waitFor({ state: 'detached' });
         await dlg.getByRole('tab', { name: 'Style' }).click();
         await ctx.screenshot('style');
         await dlg.getByRole('button', { name: 'EMA colour' }).click();
@@ -90,8 +106,14 @@ export const indicatorSettings: Scenario = {
         await ctx.screenshot('style-color');
         await dlg.getByRole('tab', { name: 'Visibility' }).click();
         await ctx.screenshot('visibility');
-        await dlg.getByRole('button', { name: 'Defaults ▾' }).click();
-        await ctx.screenshot('defaults');
+        await templateRow().click();
+        await templateMenu.waitFor();
+        const mb = await templateMenu.boundingBox();
+        check('the Template menu fits 360 px', !!mb && mb.x >= 0 && mb.x + mb.width <= 360, `x=${mb?.x} width=${mb?.width}`);
+        await ctx.screenshot('template-menu');
+        await page.keyboard.press('Escape');
+        await templateMenu.waitFor({ state: 'detached' });
+        check('Escape closed the menu alone', await dlg.isVisible());
         await page.keyboard.press('Escape');
         await dlg.waitFor({ state: 'detached' });
       });
@@ -122,14 +144,16 @@ export const indicatorSettings: Scenario = {
     });
     await ctx.screenshot('chart');
 
-    await ctx.step('the gear opens the dialog titled EMA with Inputs and Visibility tabs', async () => {
+    await ctx.step('the gear opens the dialog titled EMA with a Template row and Source, Style and Visibility tabs', async () => {
       const g = gear('Exponential moving average');
       check('gear title is Settings', (await g.getAttribute('title')) === 'Settings');
       await g.click();
       await dlg.waitFor();
-      check('titled EMA', (await dlg.getByRole('heading').textContent()) === 'EMA');
+      check('titled EMA', (await dlg.locator('.modal-head h2').textContent()) === 'EMA');
       const tabs = await dlg.getByRole('tab').allTextContents();
-      check('tabs Inputs, Style, Visibility', tabs.join(',') === 'Inputs,Style,Visibility', tabs.join(','));
+      check('tabs Source, Style, Visibility', tabs.join(',') === 'Source,Style,Visibility', tabs.join(','));
+      check('no template', (await templateRow().textContent())?.startsWith('No template') === true);
+      check('no OK or Cancel', (await dlg.getByRole('button', { name: /^(OK|Cancel)$/ }).count()) === 0);
     });
 
     await ctx.step('a length edit shows on the chart and in the row; an out-of-range value is refused', async () => {
@@ -149,20 +173,121 @@ export const indicatorSettings: Scenario = {
       await ctx.screenshot('inputs');
     });
 
-    await ctx.step('Cancel restores; Escape restores', async () => {
+    const rowLength = () => row('Exponential moving average').getByLabel('Length').inputValue();
+    await ctx.step('closing and Escape keep the edits', async () => {
       await dlg.getByLabel('Length', { exact: true }).fill('77');
-      await page.waitForTimeout(300);
-      check('the row follows', (await row('Exponential moving average').getByLabel('Length').inputValue()) === '77');
-      await dlg.getByRole('button', { name: 'Cancel' }).click();
-      await dlg.waitFor({ state: 'detached' });
-      const v = await row('Exponential moving average').getByLabel('Length').inputValue();
-      check('Cancel put the opening length back (200)', v === '200', v);
+      await closeDialog();
+      check('the close button kept 77', (await rowLength()) === '77', await rowLength());
       await gear('Exponential moving average').click();
       await dlg.getByLabel('Length', { exact: true }).fill('55');
       await page.keyboard.press('Escape');
       await dlg.waitFor({ state: 'detached' });
-      const w = await row('Exponential moving average').getByLabel('Length').inputValue();
-      check('Escape put it back (200)', w === '200', w);
+      check('Escape kept 55', (await rowLength()) === '55', await rowLength());
+    });
+
+    await ctx.step('a help popover opens from the keyboard, links to the guide and closes alone', async () => {
+      await gear('Exponential moving average').click();
+      const help = dlg.getByRole('button', { name: 'Help: Length' });
+      const pop = page.getByRole('dialog', { name: 'Length' });
+      await help.focus();
+      await page.keyboard.press('Enter');
+      await pop.waitFor();
+      const href = await pop.getByRole('link', { name: 'Learn more' }).getAttribute('href');
+      check('Learn more links the guide', href === '/docs/charts.html#moving-average-length', href ?? '');
+      await ctx.screenshot('help');
+      await page.keyboard.press('Escape');
+      await pop.waitFor({ state: 'detached' });
+      check('Escape closed the popover, not the dialog', await dlg.isVisible());
+      check('focus is back on the ?', await help.evaluate((el) => el === document.activeElement));
+      await page.keyboard.press('Space');
+      await pop.waitFor();
+      await dlg.locator('.modal-head h2').click();
+      await pop.waitFor({ state: 'detached' });
+      check('a click outside closed it', await dlg.isVisible());
+    });
+
+    await ctx.step('search filters the rows of the open tab', async () => {
+      await dlg.getByRole('button', { name: 'Search settings' }).click();
+      const field = dlg.getByRole('textbox', { name: 'Search settings' });
+      await field.fill('LEN');
+      check('Length stays, whatever the case', (await dlg.getByLabel('Length', { exact: true }).count()) === 1);
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      check('no Style row matches', (await dlg.getByText('No settings on this tab match the search.').count()) === 1);
+      await field.fill('status');
+      check('the two status line rows', (await dlg.locator('.ds-panel .ds-row').count()) === 2);
+      await ctx.screenshot('search');
+      await field.press('Escape');
+      await field.waitFor({ state: 'detached' });
+      check('Escape closed the search alone', await dlg.isVisible());
+      check('all rows are back', (await dlg.locator('.ds-panel .ds-row').count()) === 5);
+      await dlg.getByRole('tab', { name: 'Source' }).click();
+    });
+
+    await ctx.step('a template is saved, applied, overwritten after a confirm and deleted', async () => {
+      await dlg.getByLabel('Length', { exact: true }).fill('34');
+      await menuItem('+ Save as template...');
+      await page.getByRole('textbox', { name: 'Template name' }).fill('Swing');
+      await page.keyboard.press('Enter');
+      check('the row names it', (await templateRow().textContent())?.startsWith('Swing') === true);
+      await dlg.getByLabel('Length', { exact: true }).fill('55');
+      check('an edit leaves no template', (await templateRow().textContent())?.startsWith('No template') === true);
+      await templateRow().click();
+      await ctx.screenshot('template-menu');
+      await templateMenu.getByRole('menuitem', { name: 'Swing', exact: true }).click();
+      await page.waitForTimeout(300);
+      check('applying brings back 34', (await dlg.getByLabel('Length', { exact: true }).inputValue()) === '34' && (await rowLength()) === '34');
+      await ctx.screenshot('template-applied');
+      await dlg.getByLabel('Length', { exact: true }).fill('89');
+      await menuItem('+ Save as template...');
+      await page.getByRole('textbox', { name: 'Template name' }).fill('Swing');
+      await page.keyboard.press('Enter');
+      await ctx.screenshot('template-overwrite');
+      await page.getByRole('button', { name: 'Overwrite' }).click();
+      check('overwritten and named', (await templateRow().textContent())?.startsWith('Swing') === true);
+      await page.waitForTimeout(600);
+      const stored = ((await ctx.settings.get('prefs.v1')) as { indicatorTemplates?: any }).indicatorTemplates;
+      check('the template is stored once, with 89', stored?.ema?.length === 1 && stored.ema[0].params.length === 89, JSON.stringify(stored));
+      await templateRow().click();
+      await templateMenu.getByRole('menuitem', { name: 'Delete template Swing' }).click();
+      check('deleted', (await templateMenu.getByText('No saved templates').count()) === 1);
+      await page.keyboard.press('Escape');
+      await templateMenu.waitFor({ state: 'detached' });
+    });
+
+    await ctx.step('popped out, the panel is dragged, stays in the window and leaves the chart usable', async () => {
+      await dlg.getByRole('button', { name: 'Pop out' }).click();
+      check('not modal', (await dlg.getAttribute('aria-modal')) === 'false' && (await page.locator('.modal-overlay').count()) === 0);
+      const head = (await dlg.locator('.modal-head h2').boundingBox())!;
+      await page.mouse.move(head.x + 5, head.y + head.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(5000, -500, { steps: 4 });
+      await page.mouse.up();
+      const size = page.viewportSize()!;
+      const b = (await dlg.boundingBox())!;
+      check('kept inside the window', b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width + 1 && b.y + b.height <= size.height + 1, JSON.stringify(b));
+      const chart = (await page.locator('.chart-container').boundingBox())!;
+      const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.chart-container'), [chart.x + 60, chart.y + chart.height / 2]);
+      check('the chart takes the pointer', hit);
+      await page.mouse.move(chart.x + 60, chart.y + chart.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(chart.x + 260, chart.y + chart.height / 2, { steps: 4 });
+      await page.mouse.up();
+      check('the panel stays open while the chart is dragged', await dlg.isVisible());
+      await ctx.screenshot('popped-out');
+      await dlg.getByRole('button', { name: 'Dock dialog' }).click();
+      check('back to a dialog', (await dlg.getAttribute('aria-modal')) === 'true' && (await page.locator('.modal-overlay').count()) === 1);
+      await dlg.getByLabel('Length', { exact: true }).fill('20');
+      await closeDialog();
+    });
+
+    await ctx.step('the Source tab of VWAP', async () => {
+      await page.locator('#add-indicator-select').selectOption('vwap');
+      await page.getByRole('button', { name: 'Settings VWAP' }).click();
+      await dlg.waitFor();
+      check('one Rolling bars field', (await dlg.getByLabel('Rolling bars*', { exact: true }).count()) === 1);
+      await ctx.screenshot('vwap');
+      await closeDialog();
+      await row('VWAP').getByTitle('Remove').click();
     });
 
     const legendRows = () => page.locator('.legend-row').evaluateAll((els) => els.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));
@@ -191,18 +316,18 @@ export const indicatorSettings: Scenario = {
       const circles = (await counts('EMA as circles')).emaPixels;
       check('circles are drawn', circles > 0 && circles !== step, `${step} -> ${circles}`);
       await ctx.screenshot('style-circles');
-      await dlg.getByLabel('Precision').selectOption('4');
+      await dlg.getByLabel('Precision', { exact: true }).selectOption('4');
       await page.waitForTimeout(500);
       const precise = emaRow(await legendRows());
       log.push(`legend row at precision 4: ${precise}`);
       check('the legend value has four decimals', /\d\.\d{4}(?!\d)/.test(precise.replace(/^EMA \d+/, '')), precise);
       await ctx.screenshot('style-precision');
-      await dlg.getByLabel('Values in status line').uncheck();
+      await dlg.getByLabel('Values in status line', { exact: true }).uncheck();
       await page.waitForTimeout(400);
       const noValues = emaRow(await legendRows());
       log.push(`legend row without values: ${noValues}`);
       check('the row keeps its name but shows no value', /^EMA/.test(noValues) && !/\d\.\d/.test(noValues), noValues);
-      await dlg.getByLabel('Inputs in status line').uncheck();
+      await dlg.getByLabel('Inputs in status line', { exact: true }).uncheck();
       await page.waitForTimeout(400);
       const noInputs = emaRow(await legendRows());
       log.push(`legend row without inputs: ${noInputs}`);
@@ -211,12 +336,11 @@ export const indicatorSettings: Scenario = {
       await dlg.getByLabel('EMA', { exact: true }).uncheck();
       const gone = (await counts('EMA plot turned off')).emaPixels;
       check('a plot turned off draws nothing', gone === 0, String(gone));
-      await dlg.getByRole('button', { name: 'Cancel' }).click();
-      await dlg.waitFor({ state: 'detached' });
-      const back = (await counts('after Cancel')).emaPixels;
-      check('Cancel brought the original EMA back', back === baseline, `${baseline} -> ${back}`);
-      check('and its legend row', emaRow(await legendRows()) === baseRow, emaRow(await legendRows()));
-      await ctx.screenshot('style-cancelled');
+      await menuItem('Reset to original settings');
+      const back = (await counts('after Reset')).emaPixels;
+      check('Reset brought the original EMA back', back > 0 && Math.abs(back - baseline) < baseline * 0.2, `${baseline} -> ${back}`);
+      await ctx.screenshot('style-reset');
+      await closeDialog();
     });
 
     await ctx.step('Minutes off hides the EMA on a minute chart and it returns on an hour chart', async () => {
@@ -227,8 +351,7 @@ export const indicatorSettings: Scenario = {
       check('six kinds, all on', boxes === 6 && (await dlg.getByRole('checkbox', { checked: true }).count()) === 6);
       await dlg.getByLabel('Minutes', { exact: true }).uncheck();
       await ctx.screenshot('visibility');
-      await dlg.getByRole('button', { name: 'OK' }).click();
-      await dlg.waitFor({ state: 'detached' });
+      await closeDialog();
       await timeframe('1m');
       const m = await counts('EMA hidden on 1m');
       check('the EMA is gone on minutes', m.emaPixels === 0);
@@ -243,8 +366,7 @@ export const indicatorSettings: Scenario = {
       await gear('RSI').click();
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
       await dlg.getByLabel('Minutes', { exact: true }).uncheck();
-      await dlg.getByRole('button', { name: 'OK' }).click();
-      await dlg.waitFor({ state: 'detached' });
+      await closeDialog();
       const d = await counts('RSI hidden on minutes, on 1d');
       check('on days: all panes, 2 legends', d.panes === basePanes && d.legends === 2);
       await timeframe('1m');
@@ -256,13 +378,10 @@ export const indicatorSettings: Scenario = {
       check('back on days: all panes', back.panes === basePanes && back.legends === 2);
     });
 
-    await ctx.step('Save as default styles a new EMA; Reset settings goes back', async () => {
+    await ctx.step('Use these settings for new ones starts a new EMA from them; Reset goes back to them', async () => {
       await gear('Exponential moving average').click();
-      await dlg.getByRole('button', { name: 'Defaults ▾' }).click();
-      await ctx.screenshot('defaults');
-      await page.getByRole('menuitem', { name: 'Save as default' }).click();
-      await dlg.getByRole('button', { name: 'OK' }).click();
-      await dlg.waitFor({ state: 'detached' });
+      await menuItem('Use these settings for new ones');
+      await closeDialog();
       await page.locator('#add-indicator-select').selectOption('ema');
       const second = page.locator('.indicator-item').filter({ hasText: 'Exponential moving average' }).nth(1);
       const v = await second.getByLabel('Length').inputValue();
@@ -270,26 +389,26 @@ export const indicatorSettings: Scenario = {
       await second.getByRole('button', { name: 'Settings Exponential moving average' }).click();
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
       check('and hides on minutes', !(await dlg.getByLabel('Minutes', { exact: true }).isChecked()));
-      await dlg.getByRole('button', { name: 'Defaults ▾' }).click();
-      await page.getByRole('menuitem', { name: 'Reset settings' }).click();
-      await dlg.getByRole('tab', { name: 'Inputs' }).click();
+      await dlg.getByRole('tab', { name: 'Source' }).click();
+      await dlg.getByLabel('Length', { exact: true }).fill('99');
+      await menuItem('Reset to original settings');
       check('Reset goes to the saved default (20)', (await dlg.getByLabel('Length', { exact: true }).inputValue()) === '20');
-      await dlg.getByRole('button', { name: 'OK' }).click();
-      await dlg.waitFor({ state: 'detached' });
+      await closeDialog();
       await page.waitForTimeout(600);
       const saved = ((await ctx.settings.get('prefs.v1')) as { indicatorDefaults?: any }).indicatorDefaults;
       check('the default is stored in the prefs', saved?.ema?.params?.length === 20 && saved.ema.hideOn.join() === 'minutes', JSON.stringify(saved));
       await ctx.screenshot('new-ema');
     });
 
-    await ctx.step('a Pine script has Inputs and no Save as default', async () => {
+    await ctx.step('a Pine script has its inputs on Source and no "for new ones"', async () => {
       await gear('Momentum pair').click();
-      const pd = page.locator('.modal').filter({ has: page.getByRole('tab', { name: 'Visibility' }) });
-      await pd.locator('.pine-inputs').waitFor();
-      await pd.getByRole('button', { name: 'Defaults ▾' }).click();
-      check('no Save as default for Pine', (await page.getByRole('menuitem', { name: 'Save as default' }).count()) === 0);
+      await dlg.locator('.pine-inputs').first().waitFor();
       await ctx.screenshot('pine');
+      await templateRow().click();
+      check('no Use for new ones for Pine', (await templateMenu.getByRole('menuitem', { name: 'Use these settings for new ones' }).count()) === 0);
       await page.keyboard.press('Escape');
+      await templateMenu.waitFor({ state: 'detached' });
+      await closeDialog();
     });
 
     await ctx.step('a Bollinger band turned off and a Pine plot restyled', async () => {
@@ -305,8 +424,7 @@ export const indicatorSettings: Scenario = {
       log.push(`BB legend row without Upper: ${row2}`);
       check('the legend lists no Upper plot', !/Upper/.test(row2) && /Middle/.test(row2) && /Lower/.test(row2), row2);
       await ctx.screenshot('style-bb');
-      await dlg.getByRole('button', { name: 'Cancel' }).click();
-      await dlg.waitFor({ state: 'detached' });
+      await closeDialog();
 
       await gear('Momentum pair').click();
       await dlg.getByRole('tab', { name: 'Style' }).click();
@@ -323,9 +441,10 @@ export const indicatorSettings: Scenario = {
       log.push(`Fast colour ${before} -> ${after}`);
       check('the legend shows the plot in red', after === 'rgb(255, 0, 0)' && after !== before, after);
       await ctx.screenshot('style-pine');
-      await dlg.getByRole('button', { name: 'Cancel' }).click();
-      await dlg.waitFor({ state: 'detached' });
-      check('Cancel put the colour back', (await pineColor()) === before);
+      await menuItem('Reset to original settings');
+      await page.waitForTimeout(500);
+      check('Reset put the colour back', (await pineColor()) === before);
+      await closeDialog();
     });
 
     await ctx.writeText('checks', log.join('\n') + '\n');

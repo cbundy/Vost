@@ -569,15 +569,14 @@ export const theme: Scenario = {
       const check = dlg.locator('input[type="checkbox"]').first();
       await check.waitFor();
       expectStyle(notes, 'checkbox accent', (await readStyles(check)).accent, OM.primaryBg);
-      const save = dlg.getByRole('button', { name: 'Cancel' });
-      await save.hover();
+      const pop = dlg.getByRole('button', { name: 'Pop out' });
+      await pop.hover();
       await page.waitForTimeout(250);
-      const b = await readStyles(save);
-      expectStyle(notes, 'button hover border', b.border.split('|')[0], OM.buttonHoverBorder);
-      expectStyle(notes, 'button hover ink', b.color, OM.white);
-      expectStyle(notes, 'button radius', b.radius, OM.radiusSm);
+      const h = await readStyles(pop);
+      expectStyle(notes, 'header button hover wash', h.background, OM.hover);
+      expectStyle(notes, 'header button hover ink', h.color, OM.white);
       await ctx.screenshot('openmarket-indicator-settings');
-      await dlg.getByRole('button', { name: 'Cancel' }).click();
+      await dlg.getByTitle('Close (Esc)').click();
       await dlg.waitFor({ state: 'detached' });
       if (narrow && (await page.getByRole('dialog', { name: 'Sidebar' }).count()) > 0) {
         await page.keyboard.press('Escape');
@@ -610,7 +609,18 @@ export const theme: Scenario = {
       expectStyle(notes, 'layout menu radius', s.radius, OM.radius);
       expectStyle(notes, 'layout menu shadow', s.shadow, OM.floatingShadow);
       await ctx.screenshot('openmarket-layout-menu');
-      await page.keyboard.press('Escape');
+      // A dialog with a plain button: the Rename dialog's Cancel.
+      await menu.getByRole('menuitem', { name: 'Rename...' }).click();
+      const rename = page.getByRole('dialog').filter({ has: page.getByRole('textbox', { name: 'Layout name' }) });
+      const cancel = rename.getByRole('button', { name: 'Cancel' });
+      await cancel.hover();
+      await page.waitForTimeout(250);
+      const b = await readStyles(cancel);
+      expectStyle(notes, 'button hover border', b.border.split('|')[0], OM.buttonHoverBorder);
+      expectStyle(notes, 'button hover ink', b.color, OM.white);
+      expectStyle(notes, 'button radius', b.radius, OM.radiusSm);
+      await cancel.click();
+      await rename.waitFor({ state: 'detached' });
     });
     await ctx.step('OpenMarket left toolbar', async () => {
       const px = (v: number) => `${Math.round(v)}px`;
