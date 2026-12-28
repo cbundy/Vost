@@ -1,15 +1,15 @@
 /**
- * Watches the prices alerts need. Live-capable providers get one relay
- * subscription per (provider, symbol, 1m); the others are polled through the
- * adapter's `history` at the provider's smallest timeframe, one request per
- * (provider, symbol) per round. It only reports prices: it never changes an
- * alert itself, and a feed error never reports one.
+ * Watches the prices of a list of markets, shared by the price alerts and the
+ * Paper account. Live-capable providers get one relay subscription per
+ * (provider, symbol, 1m); the others are polled through the adapter's
+ * `history` at the provider's smallest timeframe, one request per
+ * (provider, symbol) per round. It only reports prices: it never changes
+ * anything itself, and a feed error never reports one.
  */
-import type { Alert } from '../../shared/alerts.ts';
 import { catalogEntry } from '../../shared/providerCatalog.ts';
 import type { Timeframe } from '../../shared/market.ts';
-import type { Relay } from '../live/relay.ts';
-import { realTimers, type Timers } from '../live/socket.ts';
+import type { Relay } from './relay.ts';
+import { realTimers, type Timers } from './socket.ts';
 import type { AdapterContext, ProviderAdapter } from '../providers/types.ts';
 
 export const MIN_POLL_SECONDS = 10;
@@ -20,28 +20,37 @@ export function clampPollSeconds(n: number | undefined): number {
   return Math.max(MIN_POLL_SECONDS, n);
 }
 
-export interface EvaluatorDeps {
+export interface Market {
+  provider: string;
+  symbol: string;
+}
+
+export interface PriceWatchDeps {
   relay: Relay;
   adapters: ReadonlyMap<string, ProviderAdapter>;
   ctx: () => AdapterContext;
   timers?: Timers;
   pollSeconds?: number;
   log: (line: string) => void;
-  /** The alerts as they are now (only active ones need prices). */
-  alerts: () => Alert[];
+  /** Prefix of the log lines, e.g. `alerts`. */
+  tag: string;
+  /** The markets that need prices now; repeats are watched once. */
+  targets: () => Market[];
   /** A price was seen for (provider, symbol). */
   onPrice: (provider: string, symbol: string, price: number) => void;
 }
 
-export interface Evaluator {
-  /** Makes the subscriptions and polls match the active alerts. */
+export interface PriceWatch {
+  /** Makes the subscriptions and polls match the targets. */
   sync(): void;
+  /** One price fetched now, without reporting it to `onPrice`; null when there is none. */
+  refresh(provider: string, symbol: string): Promise<number | null>;
   stop(): void;
 }
 
 const keyOf = (provider: string, symbol: string): string => `${provider}|${symbol}`;
 
-export function createEvaluator(deps: EvaluatorDeps): Evaluator {
+export function createPriceWatch(deps: PriceWatchDeps): PriceWatch {
   const timers = deps.timers ?? realTimers;
   const pollMs = clampPollSeconds(deps.pollSeconds) * 1000;
   const live = new Map<string, { unsubscribe(): void }>();
@@ -54,33 +63,43 @@ export function createEvaluator(deps: EvaluatorDeps): Evaluator {
   const fail = (key: string, provider: string, symbol: string, text: string): void => {
     if (failing.get(key) === text) return;
     failing.set(key, text);
-    deps.log(`[alerts] ${provider} ${symbol} ${text}`);
+    deps.log(`[${deps.tag}] ${provider} ${symbol} ${text}`);
   };
   const recover = (key: string, provider: string, symbol: string): void => {
-    if (failing.delete(key)) deps.log(`[alerts] ${provider} ${symbol} recovered`);
+    if (failing.delete(key)) deps.log(`[${deps.tag}] ${provider} ${symbol} recovered`);
+  };
+
+  /**
+   * Reads the latest close from the adapter's history. `done` gets it, or null
+   * (the failure is logged), in the same tick as the answer arrives.
+   */
+  const fetchPrice = async (key: string, provider: string, symbol: string, done: (price: number | null) => void): Promise<void> => {
+    const adapter = deps.adapters.get(provider);
+    const timeframe = catalogEntry(provider)?.timeframes[0] as Timeframe | undefined;
+    if (!adapter || !timeframe) {
+      fail(key, provider, symbol, `${provider} is no longer offered`);
+      return done(null);
+    }
+    try {
+      const candles = await adapter.history(deps.ctx(), { symbol, timeframe, bars: 3 });
+      const price = candles[candles.length - 1]?.close;
+      if (typeof price !== 'number' || !Number.isFinite(price)) throw new Error('no price in the answer');
+      recover(key, provider, symbol);
+      done(price);
+    } catch (err) {
+      fail(key, provider, symbol, err instanceof Error ? err.message : String(err));
+      done(null);
+    }
   };
 
   const pollOne = async (key: string): Promise<void> => {
     const target = polled.get(key);
     if (!target || target.busy || stopped) return;
-    const adapter = deps.adapters.get(target.provider);
-    const timeframe = catalogEntry(target.provider)?.timeframes[0] as Timeframe | undefined;
-    if (!adapter || !timeframe) {
-      fail(key, target.provider, target.symbol, `${target.provider} is no longer offered`);
-      return;
-    }
     target.busy = true;
-    try {
-      const candles = await adapter.history(deps.ctx(), { symbol: target.symbol, timeframe, bars: 3 });
-      const price = candles[candles.length - 1]?.close;
-      if (typeof price !== 'number' || !Number.isFinite(price)) throw new Error('no price in the answer');
-      recover(key, target.provider, target.symbol);
-      if (!stopped && polled.get(key) === target) deps.onPrice(target.provider, target.symbol, price);
-    } catch (err) {
-      fail(key, target.provider, target.symbol, err instanceof Error ? err.message : String(err));
-    } finally {
+    await fetchPrice(key, target.provider, target.symbol, (price) => {
       target.busy = false;
-    }
+      if (price !== null && !stopped && polled.get(key) === target) deps.onPrice(target.provider, target.symbol, price);
+    });
   };
 
   const round = (): void => {
@@ -88,12 +107,13 @@ export function createEvaluator(deps: EvaluatorDeps): Evaluator {
   };
 
   return {
+    refresh: (provider, symbol) =>
+      new Promise((resolve, reject) => void fetchPrice(keyOf(provider, symbol), provider, symbol, resolve).catch(reject)),
     sync() {
       if (stopped) return;
-      const wantLive = new Map<string, Alert>();
-      const wantPoll = new Map<string, Alert>();
-      for (const a of deps.alerts()) {
-        if (a.status !== 'active') continue;
+      const wantLive = new Map<string, Market>();
+      const wantPoll = new Map<string, Market>();
+      for (const a of deps.targets()) {
         (catalogEntry(a.provider)?.supportsLive ? wantLive : wantPoll).set(keyOf(a.provider, a.symbol), a);
       }
 
@@ -124,7 +144,7 @@ export function createEvaluator(deps: EvaluatorDeps): Evaluator {
         } else if (live.get(key) === slot) {
           slot.unsubscribe = result.unsubscribe;
         } else {
-          result.unsubscribe(); // the alert fired or was removed while subscribing
+          result.unsubscribe(); // the target went away while subscribing
         }
       }
 
