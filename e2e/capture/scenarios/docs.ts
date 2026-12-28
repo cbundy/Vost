@@ -3,7 +3,7 @@ import type { Scenario } from '../scenario.ts';
 
 export const docs: Scenario = {
   name: 'docs',
-  description: 'F1 or the Help button in the top bar (in More on a narrow screen) opens the built-in manual at /docs in a new page: the index, Getting started and Backtesting with their screenshots, an in-guide anchor link, Back to Vost, and no request leaves the server',
+  description: 'F1 or the Help button in the footer opens the built-in manual at /docs in a new page: the index, Getting started and Backtesting with their screenshots, an in-guide anchor link, Back to Vost, and no request leaves the server',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -24,22 +24,16 @@ export const docs: Scenario = {
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
 
-    const help = narrow ? page.getByRole('dialog', { name: 'More' }).getByRole('link', { name: 'Help' }) : page.getByRole('link', { name: 'Help', exact: true });
-    await ctx.step('the top bar has the Help button', async () => {
-      if (narrow) await page.getByRole('button', { name: 'More', exact: true }).click();
+    const help = page.getByRole('contentinfo').getByRole('link', { name: 'Help', exact: true });
+    await ctx.step('the footer has the Help button', async () => {
       await help.waitFor();
       check('href is /docs/', (await help.getAttribute('href')) === '/docs/');
       check('opens in a new page', (await help.getAttribute('target')) === '_blank' && /noopener/.test((await help.getAttribute('rel')) ?? ''));
       check('title names the offline manual', /offline/.test((await help.getAttribute('title')) ?? ''));
       check('title names F1', /F1/.test((await help.getAttribute('title')) ?? ''));
-      if (!narrow) {
-        const gear = await page.getByRole('button', { name: 'Settings', exact: true }).boundingBox();
-        const link = await help.boundingBox();
-        check('immediately left of the Settings gear', !!gear && !!link && link.x + link.width <= gear.x && gear.x - (link.x + link.width) < 16, `${link?.x},${gear?.x}`);
-        check('the page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      }
+      check('the page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     });
-    await ctx.screenshot(narrow ? 'more-help' : 'bar');
+    await ctx.screenshot('footer-help');
 
     const manual = await ctx.step('Help opens the manual in a new page', async () => {
       const [popup] = await Promise.all([page.context().waitForEvent('page'), help.click()]);
@@ -48,7 +42,6 @@ export const docs: Scenario = {
       check('the header shows the version', /v\d+\.\d+\.\d+/.test(await popup.locator('.doc-head').innerText()));
       return popup;
     });
-    if (narrow) await page.keyboard.press('Escape');
 
     await ctx.step('F1 opens the manual from the chart, also from a text field', async () => {
       const [viaKey] = await Promise.all([page.context().waitForEvent('page'), page.keyboard.press('F1')]);

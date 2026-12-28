@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DRAWER_MAX_WIDTH, DRAWER_QUERY, isDrawerWidth, topbarTier,
-  CHART_BAR_HEIGHT, CHART_MIN_HEIGHT, DOCK_COLLAPSE_BELOW, DOCK_DEFAULT, DOCK_MIN, SIDEBAR_DEFAULT, TOPBAR_HEIGHT,
-  CHART_MIN_WIDTH, PINE_MIN, RAIL_WIDTH, pineLimits, frameSizes,
+  CHART_BAR_HEIGHT, CHART_MIN_HEIGHT, DOCK_COLLAPSE_BELOW, DOCK_DEFAULT, DOCK_MIN, SIDEBAR_DEFAULT,
+  CHART_MIN_WIDTH, PINE_MIN, pineLimits, frameSizes,
   clamp, dockLimits, dragDelta, resolveDockResize, sanitizeStoredSize, shouldCollapseDock, sidebarLimits, step,
 } from './paneSizes';
 
@@ -25,10 +25,10 @@ describe('pineLimits', () => {
   it('keeps the chart at CHART_MIN_WIDTH at 1280px with and without the sidebar', () => {
     for (const sb of [0, 264, 512]) {
       const l = pineLimits(1280, sb);
-      expect(1280 - sb - RAIL_WIDTH - l.max).toBeGreaterThanOrEqual(CHART_MIN_WIDTH);
+      expect(1280 - sb - l.max).toBeGreaterThanOrEqual(CHART_MIN_WIDTH);
     }
-    expect(pineLimits(1280, 264).max).toBe(616);
-    expect(pineLimits(1280, 0).max).toBe(880);
+    expect(pineLimits(1280, 264).max).toBe(656);
+    expect(pineLimits(1280, 0).max).toBe(920);
   });
   it('never goes below PINE_MIN on a small viewport', () => {
     expect(pineLimits(500, 264)).toEqual({ min: PINE_MIN, max: PINE_MIN });
@@ -38,43 +38,32 @@ describe('pineLimits', () => {
 describe('dockLimits', () => {
   it('keeps 200px of chart on 720px and 600px viewports', () => {
     for (const h of [720, 600, 900]) {
-      const l = dockLimits(h);
-      expect(h - TOPBAR_HEIGHT - CHART_BAR_HEIGHT - l.max).toBeGreaterThanOrEqual(CHART_MIN_HEIGHT);
+      const l = dockLimits(h, 121);
+      expect(h - 121 - CHART_BAR_HEIGHT - l.max).toBeGreaterThanOrEqual(CHART_MIN_HEIGHT);
     }
-    expect(dockLimits(720).max).toBe(450);
-    expect(dockLimits(600).max).toBe(330);
+    expect(dockLimits(720, 121).max).toBe(370);
+    expect(dockLimits(600, 121).max).toBe(250);
   });
   it('never goes below the tab strip', () => {
-    expect(dockLimits(100)).toEqual({ min: DOCK_MIN, max: DOCK_MIN });
+    expect(dockLimits(100, 121)).toEqual({ min: DOCK_MIN, max: DOCK_MIN });
   });
 });
 
 describe('frameSizes', () => {
-  it('Classic is the 41px top and 40px rail at every width, so its limits are unchanged', () => {
-    for (const w of [360, 600, 601, 1440]) expect(frameSizes('classic', w)).toEqual({ top: TOPBAR_HEIGHT, bottom: 0, rail: RAIL_WIDTH });
-    const f = frameSizes('classic', 1280);
-    expect(dockLimits(720, f.top)).toEqual(dockLimits(720));
-    expect(dockLimits(720, f.top).max).toBe(450);
-    expect(pineLimits(1280, 264, f.rail)).toEqual({ min: PINE_MIN, max: 616 });
+  it('has the two-row top area and the footer, both taller from 600px down, at 360, 600, 601 and 1440', () => {
+    expect(frameSizes(1440)).toEqual({ top: 85, bottom: 36 });
+    expect(frameSizes(601)).toEqual({ top: 85, bottom: 36 });
+    expect(frameSizes(600)).toEqual({ top: 103, bottom: 50 });
+    expect(frameSizes(390)).toEqual({ top: 103, bottom: 50 });
+    expect(frameSizes(360)).toEqual({ top: 103, bottom: 50 });
   });
-  it('OpenMarket has the two-row top area and the footer (both taller from 600px down) and no rail', () => {
-    expect(frameSizes('openmarket', 1440)).toEqual({ top: 85, bottom: 36, rail: 0 });
-    expect(frameSizes('openmarket', 601)).toEqual({ top: 85, bottom: 36, rail: 0 });
-    expect(frameSizes('openmarket', 600)).toEqual({ top: 103, bottom: 50, rail: 0 });
-    expect(frameSizes('openmarket', 390)).toEqual({ top: 103, bottom: 50, rail: 0 });
-  });
-  it('keeps 200px of chart above the footer under OpenMarket at 900px and 844px high', () => {
+  it('keeps 200px of chart above the footer at 900px and 844px high', () => {
     for (const [w, h] of [[1440, 900], [390, 844]]) {
-      const { top, bottom } = frameSizes('openmarket', w);
+      const { top, bottom } = frameSizes(w);
       expect(h - top - bottom - CHART_BAR_HEIGHT - dockLimits(h, top + bottom).max).toBe(CHART_MIN_HEIGHT);
     }
     expect(dockLimits(900, 85 + 36).max).toBe(550);
     expect(dockLimits(844, 103 + 50).max).toBe(462);
-  });
-  it('gives the Pine pane the width the rail no longer takes', () => {
-    const { rail } = frameSizes('openmarket', 1280);
-    expect(pineLimits(1280, 264, rail).max).toBe(656);
-    expect(1280 - 264 - pineLimits(1280, 264, rail).max).toBe(CHART_MIN_WIDTH);
   });
 });
 
@@ -155,7 +144,7 @@ describe('sanitizeStoredSize', () => {
 });
 
 describe('resolveDockResize', () => {
-  const limits = dockLimits(900);
+  const limits = dockLimits(900, 121);
   it('keeps the drag-start height when a drag collapses the dock', () => {
     expect(resolveDockResize(30, 'drag', false, 400, limits)).toEqual({ height: 400, collapsed: true });
   });

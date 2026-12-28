@@ -154,9 +154,12 @@ describe('the OpenMarket look of the manual', () => {
     expect(own.get('color-scheme')).toBe(app.get('color-scheme'));
   });
 
-  it('overrides every colour the plain stylesheet defines, so no Classic colour is left', () => {
+  it('has no colour of its own in the plain stylesheet: the theme blocks give them all', () => {
     const plain = /:root\{([^}]*)\}/.exec(html)![1];
-    for (const m of plain.matchAll(/(--[\w-]+):#/g)) expect(manual.has(m[1]), m[1]).toBe(true);
+    expect(plain).toBe('color-scheme:dark');
+    for (const old of ['#09090b', '#111114', '#3b82f6', '#60a5fa']) expect(html).not.toContain(old);
+    // every token the plain rules read is one the dark block declares
+    for (const [, name] of html.matchAll(/var\((--[\w-]+)/g)) expect(manual.has(name), name).toBe(true);
   });
 
   it('is off by default: <html> carries no data-theme', () => {

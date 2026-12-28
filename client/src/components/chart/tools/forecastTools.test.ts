@@ -89,8 +89,8 @@ describe('forecast', () => {
       forecast.draw(r.ctx, pts, view(forecast, [anchors[0], { time: 30, price }], { candles: bars, times: [10, 20, 30] }), opts);
       return r.strokes[0];
     };
-    expect(colorOf(140)).toBe('#22c55e');
-    expect(colorOf(200)).toBe('#ef4444');
+    expect(colorOf(140)).toBe('#23d18b');
+    expect(colorOf(200)).toBe('#d9303e');
   });
 });
 

@@ -1,19 +1,20 @@
 import { history, historyField, undo } from '@codemirror/commands';
 import { Compartment, EditorState } from '@codemirror/state';
 import { afterEach, describe, expect, it } from 'vitest';
-import { registerTheme, setTheme, theme } from '../lib/theme';
+import { editorTheme, setMode } from '../lib/theme';
 import { editorThemeExtension } from './PineEditor';
 
 describe('the Pine editor theme compartment', () => {
-  afterEach(() => setTheme('classic'));
+  afterEach(() => setMode('dark'));
 
-  it('reconfigures to the new theme and keeps the document, selection and undo history', () => {
-    registerTheme('fixture', { ...theme, bg2: '#123456' });
+  it('reconfigures to the new mode and keeps the document, selection and undo history', () => {
     const slot = new Compartment();
     let state = EditorState.create({ doc: 'plot(close)', selection: { anchor: 3, head: 5 }, extensions: [history(), slot.of(editorThemeExtension())] });
     state = state.update({ changes: { from: 11, insert: '\n' } }).state;
     const before = slot.get(state);
-    setTheme('fixture');
+    const ground = editorTheme().background;
+    setMode('light');
+    expect(editorTheme().background).not.toBe(ground);
     state = state.update({ effects: slot.reconfigure(editorThemeExtension()) }).state;
     expect(slot.get(state)).not.toBe(before);
     expect(state.doc.toString()).toBe('plot(close)\n');

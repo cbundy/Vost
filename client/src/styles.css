@@ -1,36 +1,12 @@
 /* ==================================================================
-   Vost — dark trading terminal theme
+   Vost — trading terminal theme
+   The colour and font tokens are those of themes/openmarket.css (dark)
+   and themes/modes.css (gray, light, cream).
    ================================================================== */
 
 :root {
-  --bg: #09090b;
-  --bg-2: #0d0d10;
-  --panel: #111114;
-  --panel-2: #17171b;
-  --panel-3: #1d1d22;
-  --border: #212126;
-  --border-2: #2f2f36;
-  --border-3: #3d3d46;
-  --text: #e8e8ed;
-  --muted: #9b9ba6;
-  --muted-2: #71717c;
-  --accent: #3b82f6;
-  --accent-2: #60a5fa;
-  --green: #22c55e;
-  --red: #ef4444;
-  --amber: #f59e0b;
-  --on-accent: #fff;
-  --accent-end: #2f6fe0;
-  --accent-hover: #4c8ff8;
-  --accent-hover-end: #3b7ce9;
-  --wash-rgb: 17, 21, 31;
-  --backdrop-rgb: 4, 6, 10;
-  --font-ui: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
   --radius: 8px;
   --radius-sm: 6px;
-  --radius-lg: 12px;
-  --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6);
-  --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   font-size: 14px;
 }
 
@@ -82,13 +58,12 @@ textarea {
 .app {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 40px minmax(0, 1fr) auto;
   height: 100%;
 }
 
 .app-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
   min-height: 0;
   border-top: 1px solid var(--border);
 }
@@ -141,20 +116,6 @@ textarea {
   background-clip: text;
   color: transparent;
   font-size: 15px;
-}
-
-.topbar-sep {
-  width: 1px;
-  height: 22px;
-  background: var(--border);
-  margin: 0 2px;
-}
-
-.topbar-right {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .field {
@@ -425,7 +386,6 @@ button.icon {
 @media (max-width: 900px) {
   .sidebar.drawer {
     position: fixed;
-    top: 41px;
     bottom: 0;
     right: 0;
     width: min(300px, calc(100vw - 48px));
@@ -450,7 +410,6 @@ button.icon {
 
   .drawer-backdrop {
     position: fixed;
-    top: 41px;
     right: 0;
     bottom: 0;
     left: 0;
@@ -1156,29 +1115,8 @@ button.icon {
   color: var(--muted);
 }
 
-.chart-range-bar .chart-range-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
-  font-size: 12px;
-}
-
-.chart-range-bar .chart-range {
-  flex: none;
-  position: static;
-}
-
 .chart-range-bar .zone-clock-btn {
   flex: none;
-}
-
-.chart-range-bar .chart-range-panel {
-  top: auto;
-  bottom: calc(100% + 8px);
-  left: auto;
-  right: 6px;
 }
 
 .chart-container.picking {
@@ -1330,19 +1268,6 @@ button.icon {
   gap: 8px;
   justify-content: center;
   margin-top: 16px;
-}
-
-/* The icon rail at the right edge, at every width. Above 900px it switches the panel's section; at 900px and below it opens the drawer (which covers it and carries the same buttons in its head). */
-.side-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 40px;
-  padding: 8px 0;
-  background: var(--bg-2);
-  border-left: 1px solid var(--border);
-  min-height: 0;
 }
 
 .rail-btn.active {
@@ -1501,11 +1426,11 @@ button.icon {
 
 .splitter:hover,
 .app.resizing .splitter:active {
-  background: var(--accent, #3b82f6);
+  background: var(--accent);
 }
 
 .splitter:focus-visible {
-  outline: 2px solid var(--accent, #3b82f6);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -3222,7 +3147,7 @@ a:hover {
 
 .pine-toggle.active {
   background: color-mix(in srgb, var(--accent) 20%, transparent);
-  border-color: var(--accent, #3b82f6);
+  border-color: var(--accent);
 }
 
 .pine-entry {
@@ -3454,26 +3379,6 @@ a:hover {
   gap: 6px;
 }
 
-.topbar-more-pop .more-row:has(.chart-range-panel) {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.topbar-more-pop .chart-range {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-.topbar-more-pop .chart-range-panel {
-  position: static;
-  flex: 1 0 100%;
-  width: auto;
-  max-width: 100%;
-  box-sizing: border-box;
-  box-shadow: none;
-}
-
 @media (max-width: 1024px) {
   .topbar {
     gap: 8px;
@@ -3484,15 +3389,6 @@ a:hover {
   .topbar {
     gap: 6px;
     padding: 0 8px;
-  }
-
-  .topbar-right {
-    gap: 4px;
-  }
-
-  /* Undo and Redo are the last controls to fit on a tablet: a little narrower keeps the row inside the screen. */
-  .topbar button.icon.undo-btn {
-    width: 24px;
   }
 }
 
@@ -3507,11 +3403,6 @@ a:hover {
 
   .brand-name {
     display: none;
-  }
-
-  /* The select's widest option ("Add interval...") must not set its width: that pushed the top bar 4px past the screen. */
-  .topbar > .field select {
-    width: 70px;
   }
 
   .symbol-search {
@@ -3538,19 +3429,9 @@ a:hover {
 }
 
 @media (max-width: 420px) {
-  .brand,
-  .topbar-sep {
-    display: none;
-  }
-
-  /* The layout button takes the brand's place: tighten the row so the symbol box keeps its width. */
   .topbar {
     gap: 4px;
     padding: 0 6px;
-  }
-
-  .topbar-right {
-    gap: 2px;
   }
 }
 
@@ -3580,38 +3461,10 @@ a:hover {
   justify-content: center;
 }
 
-/* The Help link looks like the ghost icon buttons around it (Settings gear, Alerts bell). */
-.topbar a.help-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  box-sizing: border-box;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  color: var(--muted);
-  line-height: 1;
-}
-.topbar a.help-link:hover {
-  color: var(--text);
-  background: rgba(var(--ink-rgb, 255, 255, 255), 0.05);
-}
-.topbar a.help-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text);
-  text-decoration: none;
-}
-
 /* On a 360px phone the Settings gear needs the icon buttons 4px narrower to keep the row inside the screen. */
 @media (max-width: 420px) {
   .topbar button.icon,
   .topbar-more > button {
-    width: 24px;
-  }
-  .topbar a.help-link {
     width: 24px;
   }
 }
@@ -3632,10 +3485,6 @@ a:hover {
 .topbar .badge,
 .topbar .build-toggle {
   border-radius: var(--radius-sm);
-}
-
-.topbar .topbar-sep {
-  height: 18px;
 }
 
 .brand-logo {
@@ -4823,27 +4672,6 @@ a:hover {
 
 }
 
-/* In the More menu (narrow screens) the layout menu opens in the flow, on its own line under the name button. */
-.more-layout {
-  flex-wrap: wrap;
-}
-
-.layout-name-wrap.inline {
-  display: contents;
-}
-
-.layout-name-wrap.inline .layout-name-btn {
-  max-width: 200px;
-}
-
-.layout-name-wrap.inline .lm-menu {
-  position: static;
-  flex: 1 1 100%;
-  width: auto;
-  min-width: 240px;
-  box-shadow: none;
-}
-
 table.data-table th.sortable {
   padding: 0;
 }
@@ -4986,7 +4814,7 @@ table.data-table th.sortable .sort-btn:focus-visible {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--accent, #3b82f6);
+  background: var(--accent);
   pointer-events: none;
 }
 .object-row.drop-before::before {

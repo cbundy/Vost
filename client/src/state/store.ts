@@ -8,7 +8,7 @@
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { DEFAULT_BAR_POS, sanitizeBarPos, sanitizeCursorKind, sanitizeFavorites, sanitizeLastTool, type BarPos, type CursorKind } from '../lib/drawingRail';
 import { create } from 'zustand';
-import { setMode as setActiveMode, setPalette as setActivePalette, setTheme as setActiveTheme } from '../lib/theme';
+import { setMode as setActiveMode, setPalette as setActivePalette } from '../lib/theme';
 import { DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, isModeId, isPaletteId, type ModeId, type PaletteId } from '../../../shared/themes.ts';
 import type { Dataset } from '../types';
 import { uid } from '../types';
@@ -135,11 +135,10 @@ const sanitizeMode = (v: unknown): ModeId => (isModeId(v) ? v : DEFAULT_MODE_ID)
 const sanitizePalette = (v: unknown): PaletteId => (isPaletteId(v) ? v : DEFAULT_PALETTE_ID);
 
 /**
- * Applies the look, the saved colour mode and chart palette (`data-theme`, `data-mode`, `data-palette`); the page calls it once storage is ready,
+ * Applies the saved colour mode and chart palette (`data-mode`, `data-palette`); the page calls it once storage is ready,
  * before it mounts. A saved `theme` of an older version does not count: there is one look.
  */
 export function applyStoredTheme(): void {
-  setActiveTheme('openmarket');
   const prefs = loadJson<Prefs>(PREFS_KEY, defaultPrefs);
   setActiveMode(sanitizeMode(prefs.mode));
   setActivePalette(sanitizePalette(prefs.palette));

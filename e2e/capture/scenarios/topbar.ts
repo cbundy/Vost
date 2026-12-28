@@ -1,3 +1,4 @@
+import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
 import { chartDataDialog, closeChartData, liveButton, openChartData, waitLive } from '../topbar.ts';
 
@@ -75,8 +76,8 @@ export const topbar: Scenario = {
     });
 
     await ctx.step('Settings: Load all bars at once shows Bars', async () => {
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
-      const settings = page.getByRole('dialog').filter({ hasText: /Load all bars at once/ });
+      await openSettings(page, 'Charts');
+      const settings = settingsDialog(page);
       await settings.getByLabel(/Load all bars at once/).check();
       await settings.getByTitle('Close (Esc)').click();
       await settings.waitFor({ state: 'detached' });

@@ -1,4 +1,7 @@
-/* The OpenMarket theme: the measured tokens of docs/spikes/openmarket-theme/tokens.md. client/src/lib/theme.ts holds the same colours for the canvases; theme.test.ts fails if the two drift apart. */
+/* The OpenMarket theme: the measured tokens of docs/spikes/openmarket-theme/tokens.md. client/src/lib/theme.ts holds the same colours for the canvases; theme.test.ts fails if the two drift apart.
+   It is the only look, and its rules stay scoped to `data-theme="openmarket"` (set on <html> by client/index.html and
+   server/docsTheme.ts): the scope is what ranks them above the base rules of styles.css, so unscoping would change which
+   rule wins in many places for no visible gain. */
 
 @font-face {
   font-family: 'Vost Inter';
@@ -686,11 +689,6 @@
     height: 54px;
   }
 
-  /* Classic hides the brand on a small phone to make room; the nav row has room for the logo mark. */
-  :root[data-theme='openmarket'] .topbar-om .brand {
-    display: flex;
-  }
-
   :root[data-theme='openmarket'] .topbar-om .topbar-nav .layout-name-btn,
   :root[data-theme='openmarket'] .topbar-om .topbar-nav-right button.inbox-btn {
     height: 38px;
@@ -1352,7 +1350,7 @@
   color: var(--text);
 }
 
-/* The theme's mono is wider than the system one: a five-digit price needs more than the Classic columns. */
+/* The theme's mono is wider than the system one: a five-digit price needs more than the columns of styles.css. */
 :root[data-theme='openmarket'] .wl-row {
   grid-template-columns: minmax(0, 1fr) 64px 50px 50px;
 }
@@ -1444,7 +1442,7 @@
   cursor: pointer;
 }
 
-/* Pine editor: the washes CodeMirror's theme sets in Classic's blue, green and red (PineEditor.tsx). */
+/* Pine editor: these replace the blue, green and red washes CodeMirror's theme sets (PineEditor.tsx). */
 :root[data-theme='openmarket'] .pine-editor .cm-selectionBackground,
 :root[data-theme='openmarket'] .pine-editor .cm-tooltip-autocomplete ul li[aria-selected] {
   background: var(--active);

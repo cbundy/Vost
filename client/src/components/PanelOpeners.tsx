@@ -1,10 +1,10 @@
 import type { MutableRefObject } from 'react';
 import { PanelRightIcon } from './Icons';
-import { SIDE_SECTIONS, useRail, type RailDrawer } from './SideRail';
+import { SIDE_SECTIONS, useRail, type RailDrawer } from './sideSections';
 import { TopBarPopover } from './TopBarMore';
 import type { SidePanelSection } from '../state/store';
 
-/** The OpenMarket chart toolbar's ways into the side panel, which replace the right icon rail (docs/spikes/openmarket-theme/tokens.md, "Placement map"). */
+/** The chart toolbar's ways into the side panel (docs/spikes/openmarket-theme/tokens.md, "Placement map"). */
 export interface PanelOpenersProps {
   /** Set on narrow screens, where the panel is a drawer. */
   drawer?: RailDrawer;

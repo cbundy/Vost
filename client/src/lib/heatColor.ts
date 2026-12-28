@@ -1,7 +1,7 @@
 /** The optimizer heatmap's cell colours: a scale from the theme's down colour (worst) to its up colour (best). */
 
-/** A cell without a value: Classic's grey wash, which a theme replaces with `--heat-empty`. */
-export const HEAT_EMPTY = 'var(--heat-empty, rgba(139,148,167,0.1))';
+/** A cell without a value: the wash `themes/openmarket.css` gives `--heat-empty`. */
+export const HEAT_EMPTY = 'var(--heat-empty)';
 
 const channels = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 

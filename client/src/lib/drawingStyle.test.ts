@@ -41,13 +41,13 @@ describe('default styles equal the look drawings had before styles', () => {
   it('horizontal line', () => {
     const v = defaults('horizontalLine');
     expect(colorHex(v.color)).toBe(theme.amber);
-    expect(cssColor(v.color, v.opacity as number)).toBe('rgba(245,158,11,0.85)');
+    expect(cssColor(v.color, v.opacity as number)).toBe('rgba(224,175,104,0.85)');
     expect(v).toMatchObject({ width: 1.5, lineStyle: 'solid', showLabel: true, labelColor: 'amber' });
   });
   it('rectangle', () => {
     const v = defaults('rectangle');
     expect(colorHex(v.color)).toBe(theme.accent);
-    expect(cssColor(v.fillColor, v.fillOpacity as number)).toBe('rgba(59,130,246,0.15)');
+    expect(cssColor(v.fillColor, v.fillOpacity as number)).toBe('rgba(224,224,224,0.15)');
     expect(v).toMatchObject({ width: 1.5, lineStyle: 'solid', extendLeft: false, extendRight: false });
   });
   it('fibonacci retracement', () => {
@@ -91,7 +91,7 @@ describe('default styles equal the look drawings had before styles', () => {
   it('text', () => {
     const v = defaults('text');
     expect(colorHex(v.color)).toBe(theme.text);
-    expect(cssColor(v.backgroundColor, v.backgroundOpacity as number)).toBe('rgba(23,23,27,0.92)');
+    expect(cssColor(v.backgroundColor, v.backgroundOpacity as number)).toBe('rgba(31,31,31,0.92)');
     expect(colorHex(v.borderColor)).toBe(theme.border3);
     expect(v).toMatchObject({ size: 12, bold: false, italic: false, align: 'left', wrap: true, wrapWidth: 240 });
   });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { downColor, setTheme, upColor } from '../../lib/theme';
+import { downColor, upColor } from '../../lib/theme';
 import { CountdownPrimitive, LABEL_HEIGHT, type CountdownBar } from './countdownPrimitive';
 
 const OPEN = Date.UTC(2024, 0, 10, 12, 0, 0) / 1000;
@@ -97,13 +97,7 @@ describe('CountdownPrimitive', () => {
 });
 
 describe('CountdownPrimitive under OpenMarket', () => {
-  afterEach(() => {
-    setTheme('classic');
-    vi.unstubAllGlobals();
-  });
   it('wears the theme up and down colours with readable text', () => {
-    vi.stubGlobal('document', { documentElement: { setAttribute: () => {} } });
-    setTheme('openmarket');
     const mk = (up: boolean) => {
       const prim = new CountdownPrimitive(() => ({ time: OPEN, close: 50, up }), () => '1m', () => true, upColor, downColor, () => NOW);
       prim.attached({ series: { priceToCoordinate: () => 100 }, requestUpdate: vi.fn() } as never);

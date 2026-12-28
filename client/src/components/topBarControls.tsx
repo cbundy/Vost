@@ -56,19 +56,18 @@ export function UndoRedoButtons() {
   );
 }
 
-/** `iconOnly` hides the word (the footer's community button) and keeps it as the accessible name. */
-export function GitHubLink({ iconOnly = false }: { iconOnly?: boolean }) {
+/** The footer's community button: the star alone, "GitHub" as its accessible name. */
+export function GitHubLink() {
   return (
     <a
-      className={iconOnly ? 'footer-community' : 'badge'}
+      className="footer-community"
       href={PROVIDER_GITHUB_URL}
       target="_blank"
       rel="noreferrer"
       title="Star Vost on GitHub"
-      aria-label={iconOnly ? 'GitHub' : undefined}
+      aria-label="GitHub"
     >
       <StarIcon />
-      {!iconOnly && 'GitHub'}
     </a>
   );
 }
@@ -82,8 +81,8 @@ export function HelpLink() {
 }
 
 /**
- * The top bar's shared controls and the state they read, built once for both layouts (Classic and OpenMarket), so a
- * control is the same element wherever a layout puts it.
+ * The top bar's shared controls and the state they read, built once, so a control is the same element whether the row
+ * or the More menu holds it.
  */
 export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: TopBarControlsProps) {
   const viewportW = useViewportSize().width;
@@ -186,14 +185,6 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
       Import CSV
     </button>
   );
-  /** The Help row of the More menu. */
-  const helpMoreLink = (
-    <a className="help-more" href={MANUAL_URL} target="_blank" rel="noopener" title={HELP_TITLE} aria-label="Help">
-      <HelpIcon />
-      Help
-    </a>
-  );
-
   return {
     viewportW,
     tier,
@@ -204,11 +195,7 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
     timeframeSelect,
     liveButton,
     replayButton,
-    undoButtons: <UndoRedoButtons />,
     importButton,
-    githubLink: <GitHubLink />,
-    helpLink: <HelpLink />,
-    helpMoreLink,
     unread,
     activeAlerts,
     pineOpen,

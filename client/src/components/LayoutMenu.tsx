@@ -9,9 +9,9 @@ const SAVE_HINT = IS_MAC ? 'Cmd + S' : 'Ctrl + S';
 
 /**
  * The layout's name with its menu: save, autosave, copy, rename, download, create, recent and open. It sits in the
- * top bar; on narrow screens it sits in the More menu (`inline`), where the menu opens in the flow and `onDone` closes More.
+ * top bar.
  */
-export function LayoutMenu({ inline = false, onDone }: { inline?: boolean; onDone?: () => void }) {
+export function LayoutMenu() {
   const saved = useStore((s) => s.savedLayouts);
   const dirty = useStore((s) => s.layoutDirty);
   const saveLayout = useStore((s) => s.saveLayout);
@@ -26,25 +26,22 @@ export function LayoutMenu({ inline = false, onDone }: { inline?: boolean; onDon
   const recents = recent(saved);
 
   useEffect(() => {
-    if (!open || inline) return;
+    if (!open) return;
     const onDown = (ev: MouseEvent) => {
       if (!wrapRef.current?.contains(ev.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [open, inline]);
+  }, [open]);
 
-  useTopKeydown(open && !inline, (ev) => {
+  useTopKeydown(open, (ev) => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
     setOpen(false);
     btnRef.current?.focus();
   });
 
-  const done = () => {
-    setOpen(false);
-    onDone?.();
-  };
+  const done = () => setOpen(false);
   const item = (label: string, onClick: () => void, hint?: string) => (
     <button role="menuitem" className="lm-item" onClick={onClick}>
       <span>{label}</span>
@@ -57,7 +54,7 @@ export function LayoutMenu({ inline = false, onDone }: { inline?: boolean; onDon
   };
 
   return (
-    <div className={`layout-name-wrap${inline ? ' inline' : ''}`} ref={wrapRef}>
+    <div className="layout-name-wrap" ref={wrapRef}>
       <button
         ref={btnRef}
         className="ghost layout-name-btn"

@@ -158,7 +158,7 @@ const OPENMARKET_CSS = `${FONT_FACES}
 :root[data-theme='openmarket'] th,:root[data-theme='openmarket'] td{height:32px;padding:4px 10px;font-size:12px}
 :root[data-theme='openmarket'] hr{color:var(--border);border-color:var(--border)}`;
 
-const CSS = `:root{color-scheme:dark;--bg:#09090b;--panel:#111114;--panel-2:#17171b;--border:#212126;--border-2:#2f2f36;--text:#e8e8ed;--muted:#9b9ba6;--accent:#3b82f6;--accent-2:#60a5fa;--mono:ui-monospace,'SF Mono','Cascadia Code',Menlo,Consolas,monospace}
+const CSS = `:root{color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-padding-top:64px}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}

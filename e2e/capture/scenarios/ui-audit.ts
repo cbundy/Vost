@@ -330,7 +330,15 @@ export const uiAudit: Scenario = {
         act(`symbol ${sym}`, async () => {
           await search.click();
           await search.fill(q);
-          await page.locator('.symbol-suggestion', { hasText: sym }).first().click();
+          const option = page.locator('.symbol-suggestion', { hasText: sym }).first();
+          await option.waitFor();
+          const width = (await page.locator('.symbol-suggestions').boundingBox())!.width;
+          if (width >= 100) await option.click();
+          else {
+            // A list too narrow to click is a finding, not the end of the audit: the keyboard still picks from it.
+            notes.layout.push(`symbol list for "${q}": only ${Math.round(width)}px wide at ${innerWidth()}px, so it cannot be tapped`);
+            await page.keyboard.press('Enter');
+          }
           await page.locator('.chart-legend .legend-title', { hasText: sym }).waitFor();
         }),
       );
@@ -455,9 +463,9 @@ export const uiAudit: Scenario = {
     // ---- CSV import ----------------------------------------------------------------------------------------------
     const csvText = await readFile(path.join(EXAMPLES, 'sample-daily.csv'), 'utf8');
     const openCsv = async (): Promise<void> => {
-      // Import CSV sits in the More menu below 1601px, which covers the 1440px desktop capture too.
-      await openMore();
-      await page.getByRole('button', { name: /Import CSV/ }).first().click();
+      // Import CSV sits in the profile menu at every width.
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await page.locator('.topbar-profile').getByRole('button', { name: /Import CSV/ }).click();
       await page.locator('.modal').waitFor();
     };
     await ctx.step('CSV import from examples/', async () => {
@@ -646,10 +654,10 @@ export const uiAudit: Scenario = {
     });
     await ctx.step('drawer and More menu cycles with Esc', async () => {
       if (!narrow) return;
-      const railButton = page.getByRole('toolbar', { name: 'Side panel' }).getByRole('button', { name: 'Watchlist', exact: true });
+      const opener = page.locator('.topbar-pinned').getByRole('button', { name: 'Watchlist', exact: true });
       await snap('before drawer cycles');
       for (let i = 0; i < 5; i++) {
-        await railButton.click();
+        await opener.click();
         await page.getByRole('dialog', { name: 'Sidebar' }).waitFor();
         await page.keyboard.press('Escape');
         await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
@@ -658,13 +666,13 @@ export const uiAudit: Scenario = {
         await page.getByRole('dialog', { name: 'More' }).waitFor({ state: 'detached' });
       }
       await snap('after 5 drawer + More cycles');
-      await railButton.click();
+      await opener.click();
       await page.getByRole('dialog', { name: 'Sidebar' }).waitFor();
       await ctx.screenshot('drawer');
       await scan('drawer');
       const d = (await page.getByRole('dialog', { name: 'Sidebar' }).boundingBox())!;
-      const rb = (await railButton.boundingBox())!;
-      notes.stack.push(`drawer open: drawer centre -> ${await topAt(page, d.x + d.width / 2, d.y + 200)}; the rail Watchlist button -> ${await topAt(page, rb.x + rb.width / 2, rb.y + rb.height / 2)}`);
+      const rb = (await opener.boundingBox())!;
+      notes.stack.push(`drawer open: drawer centre -> ${await topAt(page, d.x + d.width / 2, d.y + 200)}; the toolbar Watchlist button -> ${await topAt(page, rb.x + rb.width / 2, rb.y + rb.height / 2)}`);
       await page.keyboard.press('Escape');
     });
     await ctx.step('dock collapse, tab and zone clock', async () => {
@@ -808,6 +816,9 @@ export const uiAudit: Scenario = {
 
     // ---- narrow / desktop layout at both sizes ------------------------------------------------------------------
     await ctx.step('layout scan of the settled app', async () => {
+      // The steps above end on a market provider; the wait below looks for the demo chart.
+      await selectProvider('demo');
+      await settle(500);
       await page.goto('/');
       await ctx.waitForChart();
       await settle(400);

@@ -437,8 +437,8 @@ describe('colour mode setting', () => {
     applyStoredTheme();
     useStore.getState().init();
     expect(useStore.getState().mode).toBe('dark');
-    expect(lib.getTheme()).toBe('openmarket');
-    expect(attrs.get('data-theme')).toBe('openmarket');
+    expect(lib.theme.bg).toBe(lib.modeColors('dark').bg);
+    expect(lib.appearanceKey()).toBe('dark:terracotta');
     expect(attrs.get('data-mode')).toBe('dark');
   });
 
@@ -462,7 +462,6 @@ describe('colour mode setting', () => {
     const { useStore, applyStoredTheme, lib, attrs } = await fresh({ mode: 'light' });
     applyStoredTheme();
     expect(lib.getMode()).toBe('light');
-    expect(attrs.get('data-theme')).toBe('openmarket');
     expect(attrs.get('data-mode')).toBe('light');
     useStore.getState().init();
     expect(useStore.getState().mode).toBe('light');

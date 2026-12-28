@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
+import { showSideSection } from '../side-panel.ts';
 
 interface Layout {
   scrollWidth: number;
@@ -16,9 +17,8 @@ interface Layout {
   hasMore: boolean;
   hasSidebarSplitter: boolean;
   sidebarVisible: boolean;
-  /** The icon rail's box, or null when it is not in the page. */
-  rail: { left: number; right: number; width: number; top: number; bottom: number } | null;
   panelLeft: number | null;
+  panelRight: number | null;
   chartRight: number;
   /** The drawer's right edge, or null when it is not open. */
   drawerRight: number | null;
@@ -28,7 +28,7 @@ async function layout(page: Page): Promise<Layout> {
   return page.evaluate(() => {
     const W = innerWidth;
     const clipped: string[] = [];
-    for (const sel of ['.topbar', '.dock-tabs', '.chart-range-bar', '.app-body', '.dock', '.modal', '.sidebar.drawer', '.topbar-more-pop', '.topbar-data-pop']) {
+    for (const sel of ['.topbar', '.app-footer', '.dock-tabs', '.chart-range-bar', '.app-body', '.dock', '.modal', '.sidebar.drawer', '.topbar-more-pop', '.topbar-data-pop']) {
       for (const root of document.querySelectorAll(sel)) {
         for (const e of [root, ...root.querySelectorAll('*')]) {
           // a scroller's content may extend past its own box; only boxes that are not inside one count
@@ -55,7 +55,6 @@ async function layout(page: Page): Promise<Layout> {
     };
     const dock = document.querySelector('.dock')!.getBoundingClientRect();
     const sb = document.querySelector('.sidebar');
-    const railEl = document.querySelector('.side-rail')?.getBoundingClientRect();
     const drawerEl = document.querySelector('.sidebar.drawer')?.getBoundingClientRect();
     return {
       scrollWidth: document.documentElement.scrollWidth,
@@ -72,8 +71,8 @@ async function layout(page: Page): Promise<Layout> {
       hasMore: document.querySelector('.topbar-more') != null,
       hasSidebarSplitter: document.querySelector('[aria-label="Resize sidebar"]') != null,
       sidebarVisible: sb != null && sb.getBoundingClientRect().width > 0,
-      rail: railEl ? { left: railEl.left, right: railEl.right, width: railEl.width, top: railEl.top, bottom: railEl.bottom } : null,
       panelLeft: sb && !drawerEl ? sb.getBoundingClientRect().left : null,
+      panelRight: sb && !drawerEl ? sb.getBoundingClientRect().right : null,
       chartRight: document.querySelector('.chart-area')!.getBoundingClientRect().right,
       drawerRight: drawerEl ? drawerEl.right : null,
     };
@@ -84,7 +83,7 @@ const CSV = ['time,open,high,low,close,volume', ...Array.from({ length: 12 }, (_
 
 export const responsive: Scenario = {
   name: 'responsive',
-  description: 'Layout at phone, tablet and desktop sizes: no overflow, the sidebar drawer, the top bar More menu, the dock tab strip and both dialogs',
+  description: 'Layout at phone, tablet and desktop sizes: no overflow, the toolbar panel openers and the sidebar drawer, the top bar More menu, the footer Range panel, the dock tab strip and both dialogs',
   viewports: ['desktop'],
   async run(ctx) {
     const { page } = ctx;
@@ -98,10 +97,14 @@ export const responsive: Scenario = {
         log.push(`${label}: scrollWidth=${l.scrollWidth}/${l.innerWidth} topbar=${l.topbarHeight} chartH=${l.chartHeight} dock=${l.dock.height} more=${l.hasMore} clipped=${l.clipped.length}`);
         if (l.scrollWidth > l.innerWidth) throw new Error(`${label}: horizontal overflow ${l.scrollWidth} > ${l.innerWidth}`);
         if (l.clipped.length) throw new Error(`${label}: past the viewport: ${l.clipped.slice(0, 3).join('; ')}`);
-        if (l.topbarHeight !== 40) throw new Error(`${label}: top bar is ${l.topbarHeight}px tall`);
+        // two rows: 84px, and 102px on a phone
+        if (l.topbarHeight !== (l.innerWidth <= 600 ? 102 : 84)) throw new Error(`${label}: top bar is ${l.topbarHeight}px tall`);
         if (l.scrollHeight > l.clientHeight) throw new Error(`${label}: vertical overflow ${l.scrollHeight} > ${l.clientHeight}`);
         if (opts.chart !== false) {
-          if (l.chartHeight < 200) throw new Error(`${label}: chart is ${l.chartHeight}px tall`);
+          // A landscape phone is too short for the frame and 200px of chart: there the dock is down to its tab strip and
+          // the chart has all the rest.
+          const squeezed = l.innerHeight < 400 && l.dock.height <= 43 && l.chartHeight >= 160;
+          if (l.chartHeight < 200 && !squeezed) throw new Error(`${label}: chart is ${l.chartHeight}px tall`);
           if (!l.clockInside) throw new Error(`${label}: zone clock not fully visible`);
           if (!l.collapseInside) throw new Error(`${label}: dock collapse button not fully visible`);
         }
@@ -119,26 +122,26 @@ export const responsive: Scenario = {
       const l = await check(`${w}x${h}`);
       if (w <= 900) {
         expect(!l.sidebarVisible && !l.hasSidebarSplitter, `${w}x${h}: sidebar or splitter shown in drawer mode`);
-        expect(l.rail != null && Math.abs(l.rail.right - l.innerWidth) <= 1 && l.rail.width >= 36 && l.rail.width <= 44, `${w}x${h}: icon rail is not about 40px wide at the right edge in drawer mode`);
-        expect(l.rail != null && l.rail.top >= l.topbarHeight - 1 && Math.abs(l.chartRight - l.rail.left) <= 4, `${w}x${h}: the chart does not end where the rail begins`);
+        expect(Math.abs(l.chartRight - l.innerWidth) <= 1, `${w}x${h}: the chart does not fill the width in drawer mode`);
       } else {
         expect(l.sidebarVisible && l.hasSidebarSplitter, `${w}x${h}: desktop sidebar or splitter missing`);
-        expect(l.rail != null && Math.abs(l.rail.right - l.innerWidth) <= 1 && l.rail.width >= 36 && l.rail.width <= 44, `${w}x${h}: icon rail is not about 40px wide at the right edge`);
-        expect(l.rail != null && l.panelLeft != null && l.panelLeft >= l.chartRight - 4 && l.panelLeft < l.rail.left, `${w}x${h}: the panel is not right of the chart and left of the rail`);
+        expect(l.panelLeft != null && l.panelRight != null && l.panelLeft >= l.chartRight - 4 && Math.abs(l.panelRight - l.innerWidth) <= 1, `${w}x${h}: the panel is not right of the chart at the right edge`);
       }
       expect((await page.getByRole('button', { name: 'Toggle sidebar' }).count()) === 0, `${w}x${h}: a Toggle sidebar button is present`);
-      if (w > 1600) expect(!l.hasMore, `${w}x${h}: More button present on a wide screen`);
+      if (w > 1160) expect(!l.hasMore, `${w}x${h}: More button present on a wide screen`);
       else expect(l.hasMore, `${w}x${h}: More button missing`);
       if (w === 360 || w === 768 || w === 1024 || w === 1920 || w === 740) await ctx.screenshot(`${w}x${h}`);
     }
 
-    const toggle = page.getByRole('toolbar', { name: 'Side panel' }).getByRole('button', { name: 'Watchlist', exact: true });
+    /** The chart toolbar's own opener of a section (the Panels menu holds all five). */
+    const opener = (name: string) => page.locator('.topbar-toolbar').getByRole('button', { name, exact: true });
+    const toggle = opener('Watchlist');
     const drawer = page.getByRole('dialog', { name: 'Sidebar' });
     const focusInfo = () =>
       page.evaluate(() => {
         const a = document.activeElement;
         const d = document.querySelector('.sidebar.drawer');
-        return { label: a?.getAttribute('aria-label') ?? null, inDrawer: !!(d && a && d.contains(a)), isToggle: a?.getAttribute('aria-label') === 'Watchlist' && !!a.closest('.side-rail') };
+        return { label: a?.getAttribute('aria-label') ?? null, inDrawer: !!(d && a && d.contains(a)), isToggle: a?.getAttribute('aria-label') === 'Watchlist' && !!a.closest('.topbar-toolbar') };
       });
 
     for (const [w, h] of [[360, 740], [768, 1024]] as const) {
@@ -146,14 +149,14 @@ export const responsive: Scenario = {
         await page.setViewportSize({ width: w, height: h });
         await page.waitForTimeout(250);
         expect((await drawer.count()) === 0, 'drawer present at load');
-        expect((await toggle.getAttribute('aria-expanded')) === 'false', 'rail button not collapsed at load');
-        expect((await toggle.getAttribute('aria-controls')) === 'sidebar', 'rail button has no aria-controls');
-        expect((await toggle.getAttribute('aria-haspopup')) === 'dialog', 'rail button has no aria-haspopup');
-        expect((await toggle.getAttribute('aria-pressed')) === 'false', 'rail button pressed while the drawer is closed');
+        expect((await toggle.getAttribute('aria-expanded')) === 'false', 'opener not collapsed at load');
+        expect((await toggle.getAttribute('aria-controls')) === 'sidebar', 'opener has no aria-controls');
+        expect((await toggle.getAttribute('aria-haspopup')) === 'dialog', 'opener has no aria-haspopup');
+        expect((await toggle.getAttribute('aria-pressed')) === 'false', 'opener pressed while the drawer is closed');
         await toggle.click();
         await drawer.waitFor({ state: 'visible' });
         expect((await drawer.getAttribute('aria-modal')) === 'true', 'drawer is not aria-modal');
-        expect((await toggle.getAttribute('aria-expanded')) === 'true', 'rail button not expanded');
+        expect((await toggle.getAttribute('aria-expanded')) === 'true', 'opener not expanded');
         expect((await focusInfo()).label === 'Close sidebar', 'focus did not move to the close button');
       });
       await ctx.screenshot(`drawer-${w}`);
@@ -175,23 +178,23 @@ export const responsive: Scenario = {
       await ctx.step(`Escape closes it at ${w}`, async () => {
         await page.keyboard.press('Escape');
         await drawer.waitFor({ state: 'detached' });
-        expect((await focusInfo()).isToggle, 'focus is not back on the rail button');
+        expect((await focusInfo()).isToggle, 'focus is not back on the Watchlist opener');
         await page.keyboard.press('Escape');
         expect((await drawer.count()) === 0, 'Escape on a closed drawer did something');
       });
       await ctx.step(`backdrop closes it at ${w}`, async () => {
         await toggle.click();
         await drawer.waitFor({ state: 'visible' });
-        await page.mouse.click(4, h - 4);
+        await page.mouse.click(4, 110); // above the phone's bottom sheet, left of the tablet's side drawer
         await drawer.waitFor({ state: 'detached' });
-        expect((await focusInfo()).isToggle, 'focus is not back on the rail button after the backdrop');
+        expect((await focusInfo()).isToggle, 'focus is not back on the Watchlist opener after the backdrop');
       });
       await ctx.step(`close button closes it at ${w}`, async () => {
         await toggle.click();
         await drawer.waitFor({ state: 'visible' });
         await page.getByRole('button', { name: 'Close sidebar' }).click();
         await drawer.waitFor({ state: 'detached' });
-        expect((await focusInfo()).isToggle, 'focus is not back on the rail button after the close button');
+        expect((await focusInfo()).isToggle, 'focus is not back on the Watchlist opener after the close button');
       });
     }
 
@@ -215,9 +218,9 @@ export const responsive: Scenario = {
       await drawer.waitFor({ state: 'detached' });
     });
 
-    await ctx.step('the Indicators rail button opens the drawer on Indicators', async () => {
+    await ctx.step('the Indicators opener opens the drawer on Indicators', async () => {
       await page.setViewportSize({ width: 360, height: 740 });
-      await page.getByRole('toolbar', { name: 'Side panel' }).getByRole('button', { name: 'Indicators', exact: true }).click();
+      await opener('Indicators').click();
       await drawer.waitFor({ state: 'visible' });
       expect((await drawer.getByRole('button', { name: 'Indicators', exact: true }).getAttribute('aria-pressed')) === 'true', 'Indicators not pressed in the drawer');
       await drawer.locator('#add-indicator-select').waitFor({ state: 'visible' });
@@ -254,24 +257,28 @@ export const responsive: Scenario = {
       // Bars is hidden in the default scroll mode (history pages in as the chart is scrolled)
       expect((await page.getByLabel('Number of bars', { exact: true }).count()) === 0, 'Bars select shown in scroll mode');
       for (const name of ['Timeframes', 'Bars']) expect((await pop.locator('.more-label', { hasText: new RegExp(`^${name}$`) }).count()) === 0, `${name} row is still in the More menu`);
-      for (const name of ['Provider']) expect((await page.getByLabel(name, { exact: true }).count()) === 1, `${name} select is not unique`);
-      expect((await page.getByRole('button', { name: 'Range', exact: true }).count()) === 1, 'Range is not unique');
+      expect((await page.getByLabel('Provider', { exact: true }).count()) === 1, 'Provider select is not unique');
+      expect((await pop.getByRole('button', { name: 'Replay' }).count()) === 1, 'Replay is not in the More menu');
       await check('more-360');
     });
     await ctx.screenshot('more-360');
-    await ctx.step('Range panel from the menu stays inside', async () => {
-      await page.getByRole('button', { name: 'Range', exact: true }).click();
-      const panel = page.getByRole('dialog', { name: 'Chart range' });
-      await panel.waitFor({ state: 'visible' });
-      const b = (await panel.boundingBox())!;
-      expect(b.x >= 0 && b.x + b.width <= 360 && b.y + b.height <= 740, `range panel outside the viewport: ${JSON.stringify(b)}`);
-      await check('range-from-more-360');
-    });
-    await ctx.screenshot('range-360');
     await ctx.step('Escape closes the menu and refocuses More', async () => {
       await page.keyboard.press('Escape');
       await page.getByRole('dialog', { name: 'More' }).waitFor({ state: 'detached' });
       expect(await more.evaluate((e) => e === document.activeElement), 'focus is not on More');
+    });
+    await ctx.step('Range panel from the footer stays inside', async () => {
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Range', exact: true }).click();
+      const panel = page.getByRole('dialog', { name: 'Chart range' });
+      await panel.waitFor({ state: 'visible' });
+      const b = (await panel.boundingBox())!;
+      expect(b.x >= 0 && b.x + b.width <= 360 && b.y + b.height <= 740, `range panel outside the viewport: ${JSON.stringify(b)}`);
+      await check('range-from-footer-360');
+    });
+    await ctx.screenshot('range-360');
+    await ctx.step('close the Range panel', async () => {
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Range', exact: true }).click();
+      await page.getByRole('dialog', { name: 'Chart range' }).waitFor({ state: 'detached' });
     });
     await ctx.step('outside click closes the menu', async () => {
       await more.click();
@@ -297,8 +304,8 @@ export const responsive: Scenario = {
 
     // dialogs at 360
     await ctx.step('CSV import dialog at 360', async () => {
-      await more.click();
-      await page.getByRole('button', { name: /Import CSV/ }).first().click();
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await page.locator('.topbar-profile').getByRole('button', { name: /Import CSV/ }).click();
       await page.locator('input[type=file]').setInputFiles({ name: 'sample.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) });
       await page.getByLabel('Dataset name').or(page.getByPlaceholder('My dataset')).first().waitFor();
       await page.waitForTimeout(250);
@@ -349,7 +356,7 @@ export const responsive: Scenario = {
     await ctx.step('widening past 900 closes the drawer', async () => {
       await page.setViewportSize({ width: 768, height: 1024 });
       await page.waitForTimeout(250);
-      await page.getByRole('toolbar', { name: 'Side panel' }).getByRole('button', { name: 'Data and library', exact: true }).click();
+      await showSideSection(page, 'Data and library', true);
       await drawer.waitFor({ state: 'visible' });
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.waitForTimeout(300);
@@ -359,30 +366,27 @@ export const responsive: Scenario = {
       await check('widened-1440');
     });
     await ctx.screenshot('widened-1440');
-    await ctx.step('rail buttons switch sections and the active one collapses the panel', async () => {
+    await ctx.step('the openers switch sections and the active one collapses the panel', async () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.waitForTimeout(250);
-      const rail = page.getByRole('toolbar', { name: 'Side panel' });
-      const pressed = async (name: string) => (await rail.getByRole('button', { name, exact: true }).getAttribute('aria-pressed')) === 'true';
-      // the drawer opened from the Data and library rail button left the stored section on it: the rail shows the same stored section
-      expect(await pressed('Data and library'), 'the rail does not follow the section chosen in the drawer');
-      await rail.getByRole('button', { name: 'Watchlist', exact: true }).click();
+      const names = ['Watchlist', 'Layers: Object tree', 'Indicators'];
+      const pressed = async (name: string) => (await opener(name).getAttribute('aria-pressed')) === 'true';
+      // the drawer opened on Data and library left the stored section on it: the desktop panel shows the same one
+      await page.locator('#sidebar').getByRole('button', { name: 'Import CSV' }).waitFor();
+      await opener('Watchlist').click();
       expect(await pressed('Watchlist'), 'Watchlist did not become pressed');
-      await rail.getByRole('button', { name: 'Indicators', exact: true }).click();
+      await opener('Indicators').click();
       await page.locator('#add-indicator-select').waitFor();
       expect((await pressed('Indicators')) && !(await pressed('Watchlist')), 'only Indicators should be pressed');
-      await rail.getByRole('button', { name: 'Data and library', exact: true }).click();
-      await page.locator('#sidebar').getByRole('button', { name: 'Import CSV' }).waitFor();
-      await rail.getByRole('button', { name: 'Data and library', exact: true }).click();
+      await opener('Indicators').click();
       await page.locator('#sidebar').waitFor({ state: 'detached' });
       expect((await page.locator('[aria-label="Resize sidebar"]').count()) === 0, 'splitter shown while collapsed');
-      for (const name of ['Watchlist', 'Data and library', 'Indicators']) expect(!(await pressed(name)), `${name} still pressed while collapsed`);
+      for (const name of names) expect(!(await pressed(name)), `${name} still pressed while collapsed`);
       const l = await layout(page);
-      expect(l.rail != null && Math.abs(l.rail.right - l.innerWidth) <= 1, 'rail not at the right edge while collapsed');
-      expect(Math.abs(l.chartRight - (l.rail?.left ?? 0)) <= 1, 'chart does not fill the width up to the rail while collapsed');
+      expect(Math.abs(l.chartRight - l.innerWidth) <= 1, 'chart does not fill the width while collapsed');
       await check('collapsed-1440');
       await ctx.screenshot('collapsed-1440');
-      await rail.getByRole('button', { name: 'Watchlist', exact: true }).click();
+      await opener('Watchlist').click();
       await page.locator('#sidebar').waitFor();
       expect(await pressed('Watchlist'), 'Watchlist not pressed after reopening');
     });

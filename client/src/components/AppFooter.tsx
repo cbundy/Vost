@@ -12,7 +12,7 @@ export function AppFooter({ chartId }: { chartId: string }) {
       <div className="app-footer-left">
         <UndoRedoButtons />
         <span className="app-footer-sep" aria-hidden="true" />
-        <GitHubLink iconOnly />
+        <GitHubLink />
       </div>
       <div className="app-footer-right">
         <ChartRangeControl key={chartId} />

@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, DEFAULT_THEME_ID, isModeId, isPaletteId, type ModeId, type PaletteId, type ThemeId } from '../../../shared/themes.ts';
+import { DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, isModeId, isPaletteId, type ModeId, type PaletteId } from '../../../shared/themes.ts';
 import { CHART_PALETTES, type PaletteColors } from './chartPalettes.ts';
 
 /**
  * The Vost palette as JS values for the places CSS variables cannot reach (the chart canvases and the code
- * editor). The `classic` values mirror the `:root` tokens in `styles.css`; `theme.test.ts` fails if the two drift
- * apart. The OpenMarket look has four colour modes (`setMode`); their palettes mirror the token blocks of
- * `themes/openmarket.css` (dark) and `themes/modes.css` (gray, light, cream), which the same test checks.
+ * editor). There is one look, with four colour modes (`setMode`); their palettes mirror the token blocks of
+ * `themes/openmarket.css` (dark) and `themes/modes.css` (gray, light, cream), and `theme.test.ts` fails if the two
+ * drift apart.
  *
- * The active theme can change while the app runs (`setTheme`), so `theme`, `chartTheme`, `editorTheme` and the
+ * The mode and the chart palette can change while the app runs, so `theme`, `chartTheme`, `editorTheme` and the
  * candle and volume colours (of the chart palette, `setPalette`) read it at use time. Never keep one of their values in a module-scope constant: read it where
  * it is painted and repaint on `onThemeChange`.
  */
@@ -23,25 +23,6 @@ export interface ChartColors {
   /** The pane edge and its hover wash, and the text on a high-low label. */
   paneSeparator: string; paneSeparatorHover: string; highLowText: string;
 }
-
-const CLASSIC = {
-  bg: '#09090b',
-  bg2: '#0d0d10',
-  panel: '#111114',
-  panel2: '#17171b',
-  panel3: '#1d1d22',
-  border: '#212126',
-  border2: '#2f2f36',
-  border3: '#3d3d46',
-  text: '#e8e8ed',
-  muted: '#9b9ba6',
-  muted2: '#71717c',
-  accent: '#3b82f6',
-  accent2: '#60a5fa',
-  green: '#22c55e',
-  red: '#ef4444',
-  amber: '#f59e0b',
-} as const;
 
 /**
  * The OpenMarket palette. Each value is a measured token of the reference, `docs/spikes/openmarket-theme/tokens.md`
@@ -95,30 +76,29 @@ const CREAM = {
 
 const MODE_THEMES: Record<ModeId, ThemeColors> = { dark: OPENMARKET, gray: GRAY, light: LIGHT, cream: CREAM };
 
-/** The fonts a theme paints with on the chart canvases (CSS cannot reach them). */
+/** The font the chart canvases paint with (CSS cannot reach them). */
 export interface ThemeFont {
   /** The `font-family` value for chart text. */
   ui: string;
-  /** Bundled families to load before the chart text can use them (empty when the theme uses system fonts). */
+  /** Bundled families to load before the chart text can use them. */
   faces: string[];
 }
 
-const CLASSIC_FONT: ThemeFont = { ui: "Inter, 'Segoe UI', system-ui, sans-serif", faces: [] };
 const OPENMARKET_FONT: ThemeFont = { ui: "'Vost Inter', Inter, sans-serif", faces: ['Vost Inter'] };
 
-export { DEFAULT_THEME_ID };
-
-/** Every theme by id: each built-in id of `shared/themes.ts`, plus what `registerTheme` adds. */
-const BUILT_IN: Record<ThemeId, ThemeColors> = { classic: CLASSIC, openmarket: OPENMARKET };
-const THEMES: Record<string, ThemeColors> = { ...BUILT_IN };
-const FONTS: Record<string, ThemeFont> = { [DEFAULT_THEME_ID]: CLASSIC_FONT, openmarket: OPENMARKET_FONT };
+/** The chart values a mode states itself; `chartColors` derives the others from the mode's palette. */
+type ModeChart = Pick<
+  ChartColors,
+  'background' | 'grid' | 'scaleBorder' | 'paneSeparator' | 'paneSeparatorHover' | 'crosshair' | 'crosshairLabel' | 'highLowLabel' | 'highLowText'
+> &
+  Partial<ChartColors>;
 
 /**
- * The OpenMarket chart values, laid over the palette-derived ones. Each names its row in
+ * The dark mode's chart values. Each names its row in
  * `docs/spikes/openmarket-theme/tokens.md` ("Chart: legend, scales, crosshair", "Bottom area", "Open menu"), or
  * "gap: from the palette" where the reference sets the value by script and the theme's own palette is used.
  */
-const OPENMARKET_CHART: Partial<ChartColors> = {
+const DARK_CHART: ModeChart = {
   background: '#121214', // chart ground
   grid: 'rgba(255,255,255,0.07)', // gridline hairline, white at 7%
   scaleBorder: 'rgba(255,255,255,0.07)', // chart edge: 1px chart-cell hairline
@@ -132,7 +112,7 @@ const OPENMARKET_CHART: Partial<ChartColors> = {
   // gap: from the palette
 };
 /** Gray: the measured keys of `.appearances.gray`; `gap:` washes are its `--mode-fg-rgb` at the alphas dark uses. */
-const GRAY_CHART: Partial<ChartColors> = {
+const GRAY_CHART: ModeChart = {
   background: '#1a1c21', // --mode-ground (still 0812)
   grid: 'rgba(216,222,233,0.07)', // gap: --mode-fg-rgb at 7%
   gridFaint: 'rgba(216,222,233,0.03)', // gap: --mode-fg-rgb at 3%
@@ -145,7 +125,7 @@ const GRAY_CHART: Partial<ChartColors> = {
   highLowText: '#b2b7c0', // --mode-tooltip-ink
 };
 /** Light: stills 0400 and 0518. */
-const LIGHT_CHART: Partial<ChartColors> = {
+const LIGHT_CHART: ModeChart = {
   background: '#ffffff', // still 0518: chart ground
   grid: 'rgba(22,22,22,0.07)', // gap: the ink at 7% (0518 shows no gridline)
   gridFaint: 'rgba(22,22,22,0.04)', // gap: the ink at 4%
@@ -158,7 +138,7 @@ const LIGHT_CHART: Partial<ChartColors> = {
   highLowText: '#ffffff', // still 0518: crosshair time label text
 };
 /** Cream: the measured keys of `.appearances.cream`. */
-const CREAM_CHART: Partial<ChartColors> = {
+const CREAM_CHART: ModeChart = {
   background: '#fdf6e3', // --mode-ground (still 0408)
   grid: 'rgba(7,54,66,0.07)', // gap: --mode-fg-rgb at 7%
   gridFaint: 'rgba(7,54,66,0.04)', // gap: --mode-fg-rgb at 4%
@@ -170,65 +150,25 @@ const CREAM_CHART: Partial<ChartColors> = {
   highLowLabel: '#eee8d5', // --mode-tooltip-bg
   highLowText: '#526870', // --mode-tooltip-ink
 };
-const MODE_CHART: Record<ModeId, Partial<ChartColors>> = { dark: OPENMARKET_CHART, gray: GRAY_CHART, light: LIGHT_CHART, cream: CREAM_CHART };
+const MODE_CHART: Record<ModeId, ModeChart> = { dark: DARK_CHART, gray: GRAY_CHART, light: LIGHT_CHART, cream: CREAM_CHART };
 
-/** Chart-colour overrides by theme id, laid over `chartColors(palette)`; the OpenMarket look takes its mode's. */
-const CHART_OVERRIDES: Record<string, Partial<ChartColors> | undefined> = { openmarket: OPENMARKET_CHART };
-
-let activeId: string = DEFAULT_THEME_ID;
 let activeMode: ModeId = DEFAULT_MODE_ID;
 let activePalette: PaletteId = DEFAULT_PALETTE_ID;
-let active: ThemeColors = CLASSIC;
+let active: ThemeColors = MODE_THEMES[DEFAULT_MODE_ID];
 const listeners = new Set<() => void>();
 
-const chartOverrides = (): Partial<ChartColors> | undefined => (activeId === 'openmarket' ? MODE_CHART[activeMode] : CHART_OVERRIDES[activeId]);
-
-/** Points `active` at the palette of the look and mode, then tells subscribers. */
+/** Points `active` at the palette of the mode, then tells subscribers. */
 function repaint(): void {
-  active = activeId === 'openmarket' ? MODE_THEMES[activeMode] : THEMES[activeId];
+  active = MODE_THEMES[activeMode];
   for (const fn of [...listeners]) fn();
 }
 
-/** Registers (or replaces) a theme; it becomes selectable with `setTheme`. */
-export function registerTheme(id: string, colors: ThemeColors, font: ThemeFont = CLASSIC_FONT, chart?: Partial<ChartColors>): void {
-  THEMES[id] = colors;
-  FONTS[id] = font;
-  CHART_OVERRIDES[id] = chart;
-}
-
-/** The chart-canvas font of the active theme. */
+/** The chart-canvas font. */
 export function themeFont(): ThemeFont {
-  return FONTS[activeId] ?? CLASSIC_FONT;
+  return OPENMARKET_FONT;
 }
 
-/** The registered palette of theme `id` (for tests and previews). */
-export function themeColors(id: string): ThemeColors | undefined {
-  return isThemeId(id) ? THEMES[id] : undefined;
-}
-
-/** Whether `id` names a registered theme. */
-export function isThemeId(id: unknown): id is string {
-  return typeof id === 'string' && Object.prototype.hasOwnProperty.call(THEMES, id);
-}
-
-/** The registered theme ids. */
-export function themeIds(): string[] {
-  return Object.keys(THEMES);
-}
-
-/** The id of the active theme. */
-export function getTheme(): string {
-  return activeId;
-}
-
-/** Makes `id` the active theme (an unknown id falls back to classic), sets `data-theme` and tells subscribers. */
-export function setTheme(id: string): void {
-  activeId = isThemeId(id) ? id : DEFAULT_THEME_ID;
-  if (typeof document !== 'undefined') document.documentElement.setAttribute('data-theme', activeId);
-  repaint();
-}
-
-/** Picks the colour mode of the OpenMarket look (an unknown id falls back to dark), sets `data-mode` and tells subscribers. */
+/** Picks the colour mode (an unknown id falls back to dark), sets `data-mode` and tells subscribers. */
 export function setMode(id: string): void {
   activeMode = isModeId(id) ? id : DEFAULT_MODE_ID;
   if (typeof document !== 'undefined') document.documentElement.setAttribute('data-mode', activeMode);
@@ -257,10 +197,10 @@ export function modeColors(id: ModeId): ThemeColors {
 
 /** Whether what is painted now has a light ground. */
 export function isLightMode(): boolean {
-  return activeId === 'openmarket' && (activeMode === 'light' || activeMode === 'cream');
+  return activeMode === 'light' || activeMode === 'cream';
 }
 
-/** Calls `fn` after every theme, mode or chart palette change; returns the unsubscribe. */
+/** Calls `fn` after every mode or chart palette change; returns the unsubscribe. */
 export function onThemeChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => {
@@ -268,15 +208,15 @@ export function onThemeChange(fn: () => void): () => void {
   };
 }
 
-/** The active palette; each key reads the active theme when used. */
+/** The active palette; each key reads the active mode when used. */
 export const theme: Readonly<ThemeColors> = Object.defineProperties(
   {} as ThemeColors,
   Object.fromEntries(
-    (Object.keys(CLASSIC) as ThemeKey[]).map((k) => [k, { get: () => active[k], enumerable: true }]),
+    (Object.keys(OPENMARKET) as ThemeKey[]).map((k) => [k, { get: () => active[k], enumerable: true }]),
   ),
 );
 
-/** `var(--token)` for a theme key: use it in inline styles and SVG so the browser follows the active theme. */
+/** `var(--token)` for a theme key: use it in inline styles and SVG so the browser follows the active mode. */
 export function themeVar(key: ThemeKey): string {
   return `var(${THEME_CSS_VARS[key]})`;
 }
@@ -321,47 +261,33 @@ export function rgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
-function chartColors(t: ThemeColors, over?: Partial<ChartColors>): ChartColors {
+function chartColors(t: ThemeColors, stated: ModeChart): ChartColors {
   return {
-    background: t.bg,
     text: t.muted,
-    grid: 'rgba(255,255,255,0.035)',
     gridFaint: 'rgba(255,255,255,0.03)',
-    crosshair: rgba(t.muted, 0.45),
     crosshairFaint: rgba(t.muted, 0.4),
-    crosshairLabel: t.border2,
-    scaleBorder: t.border,
     refLine: rgba(t.muted, 0.7),
     exit: rgba(t.muted, 0.9),
     benchmark: t.text,
-    highLowLabel: '#1e3a8a',
-    paneSeparator: '#E0E3EB', // the library defaults, which Classic always painted
-    paneSeparatorHover: 'rgba(178, 181, 189, 0.2)',
-    highLowText: t.text,
-    ...over,
+    ...stated,
   };
 }
 
-/** Colours for the lightweight-charts canvases, derived from the active theme at use time. */
+/** Colours for the lightweight-charts canvases, derived from the active mode at use time. */
 export const chartTheme: Readonly<ChartColors> = Object.defineProperties(
   {} as ChartColors,
   Object.fromEntries(
-    Object.keys(chartColors(CLASSIC)).map((k) => [k, { get: () => chartColors(active, chartOverrides())[k as keyof ChartColors], enumerable: true }]),
+    Object.keys(chartColors(OPENMARKET, DARK_CHART)).map((k) => [k, { get: () => chartColors(active, MODE_CHART[activeMode])[k as keyof ChartColors], enumerable: true }]),
   ),
 );
 
-/** Colours for the Pine code editor, from the active theme at use time. */
+/** Colours for the Pine code editor, from the active mode at use time. */
 export function editorTheme() {
   return { background: active.bg2, gutterText: active.muted2, tooltip: active.panel2, text: active.text, dark: !isLightMode() };
 }
 
-/** The active theme id as React state: a component that paints from `theme` re-renders when it changes. */
-export function useActiveTheme(): string {
-  return useSyncExternalStore(onThemeChange, getTheme, getTheme);
-}
-
-/** Names everything a paint reads from here: it differs whenever the look, the mode or the chart palette does. */
-export const appearanceKey = (): string => `${activeId}:${activeMode}:${activePalette}`;
+/** Names everything a paint reads from here: it differs whenever the mode or the chart palette does. */
+export const appearanceKey = (): string => `${activeMode}:${activePalette}`;
 
 /** `appearanceKey` as React state: a component that paints from here re-renders when it changes. */
 export function useAppearance(): string {

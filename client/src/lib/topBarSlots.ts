@@ -1,9 +1,6 @@
 import { topbarTier } from './paneSizes';
 
-/** At this viewport width and below Undo and Redo move into the More menu (a tablet and below). */
-export const UNDO_IN_MORE_MAX = 768;
-
-/** What the OpenMarket top bar shows where, from the viewport width alone. */
+/** What the top bar shows where, from the viewport width alone. */
 export interface TopBarOmSlots {
   /** Controls on the chart toolbar row (the rest are in More). */
   toolbar: { provider: boolean; live: boolean; replay: boolean };
@@ -13,7 +10,7 @@ export interface TopBarOmSlots {
   showMore: boolean;
 }
 
-/** The OpenMarket fold rules: the same breakpoints as Classic (`topbarTier`), minus the controls that are in the nav row or the footer. */
+/** The fold rules, on the breakpoints of `topbarTier`. Controls in the nav row or the footer never fold. */
 export function topBarOmSlots(viewportW: number): TopBarOmSlots {
   const tier = topbarTier(viewportW);
   const narrow = tier === 'narrow' || tier === 'tiny';
