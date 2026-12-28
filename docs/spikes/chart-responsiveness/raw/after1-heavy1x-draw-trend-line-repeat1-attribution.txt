@@ -1,0 +1,23 @@
+commit faab8f3ce5fa20d31f1b23ef6d898d7e14d99c50
+cores 4 (container quota 4 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 25 s
+filtered: CHART_PERF_ONLY=heavy:1:draw-trend-line
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x (main thread only)
+
+byte-identity check passed: 11 scripts of the source map build equal client/dist
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 849 ms, idle 145 ms
+  lightweight-charts	147.6 ms	17%
+  chart code	289.1 ms	34%
+  react	4.5 ms	1%
+  other	407.3 ms	48%
+  time-to-position	6.4 ms	0.76%
+    380.6 ms	[other] (program)
+    48.1 ms	[chart code] fj client/src/lib/drawingStyle.ts:199
+    44.2 ms	[chart code] wae client/src/lib/geometry/position.ts:92
+    17.5 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    16.3 ms	[lightweight-charts] vc node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    15.2 ms	[chart code] (anonymous) client/src/components/chart/tools/index.ts:89
+    15.2 ms	[chart code] fillText (native) in ro client/src/components/chart/tools/fibLevels.ts:20
+    14.0 ms	[lightweight-charts] Lt node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
