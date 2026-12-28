@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HEARTBEAT_MS } from '../server/live/route.ts';
 import { SWEEP_MS } from '../server/candles/recorder.ts';
-import { DEFAULT_POLL_SECONDS } from '../server/alerts/evaluator.ts';
+import { DEFAULT_POLL_SECONDS } from '../server/live/priceWatch.ts';
 import { SYMBOL_CACHE_MS } from '../server/providers/symbolCache.ts';
 import { QUOTE_MIN_AGE_MS } from '../client/src/lib/quotes.ts';
 import { PERP_STATS_CACHE_MS } from '../server/providers/perpStatsCache.ts';
