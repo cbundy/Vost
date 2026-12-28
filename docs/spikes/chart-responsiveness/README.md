@@ -28,8 +28,9 @@ step cannot run.
 - **Switches** (symbol, timeframe, 1000 to 20000 bars): time from the input to a **settled** chart - the legend shows
   the new symbol and timeframe (for bars, the chart data button shows the new count), no loading overlay is up, and two
   animation frames have passed with no long task between them.
-- `idle` is three seconds with no input. The bar countdown's one-second timer repaints the whole chart, also with the
-  countdown turned off, so it runs for `idle` only and is held for every other row.
+- `idle` is three seconds with no input. At the baseline the bar countdown's one-second timer repainted the whole chart,
+  also with the countdown turned off, so it ran for `idle` only and was held for every other row. It still is; the
+  scenario now also measures `idle-countdown-off` (see [After fix 4](#after-fix-4)).
 - **Attribution:** the CPU profile of the slowest run of each heavy-chart interaction at 1x, mapped to source by
   `probes/map-profile.ts` (a hidden-source-map build that must be byte identical to `client/dist`). Self time is split
   into the chart library, our chart code (`components/chart/`, `ChartPanel.tsx`, the Pine primitives and the drawing
@@ -185,6 +186,23 @@ All numbers are the heavy chart at 1x unless said. "After 1" figures are estimat
 6. **Light chart on a slow CPU.** Now (4x): dragging a drawing p95 50 ms, other gestures 33 ms, symbol switch 150 ms,
    timeframe switch 250 ms. Target: 16.7 ms frames, 100 ms switches. Measure again after 1 to 4 first. Files:
    `ChartPanel.tsx`, `drawingPrimitive.ts`.
+
+## After fix 4
+
+The countdown's timer now runs only while the countdown is on and outside replay, and repaints only when the label
+changes. Heavy chart, longest task over five idle runs of 3 s, 2026-12-28, one machine, only these rows run:
+
+| Row | CPU | Before the fix | After the fix |
+|---|---|---|---|
+| `idle-countdown-off` | 1x | 1136 ms | none over 50 ms |
+| `idle-countdown-off` | 4x | 4508 ms | none over 50 ms |
+| `idle` (countdown on, the default) | 1x | 1527 ms | 1281 ms |
+| `idle` (countdown on, the default) | 4x | 4523 ms | 4155 ms |
+
+With the countdown on, a day chart's label changes every second, so it still repaints every second until a repaint is
+cheap (proposals 1 and 2). Raw: `raw/fix4-before-timings.txt` and `raw/fix4-after2-timings.txt`. A first run after the
+fix (`raw/fix4-after1-timings.txt`) also had no long task with the countdown off; its one 9 s task in 4x `idle` did not
+come back in the second run.
 
 ## Raw files
 
