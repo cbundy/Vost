@@ -51,6 +51,7 @@ import type { Interval } from '../types';
 import { servable, MAX_CUSTOM_TIMEFRAMES, sanitizeCustomTimeframes } from '../lib/customTimeframes';
 import { sanitizeArmed, sanitizeRecent, withRecent } from '../lib/iconSets/prefs';
 import { isGlyphKind } from '../lib/iconSets/types';
+import { sanitizeRecentColors } from '../lib/toolbarPickers';
 import { sanitizeDefaults } from '../lib/drawingStyle';
 import { toolSettings } from '../components/chart/tools';
 import { canonicalInterval } from '../../../shared/market.ts';
@@ -97,6 +98,8 @@ interface Prefs {
   drawingsHidden?: boolean;
   /** The style new drawings of a tool start with, per tool id (see lib/drawingStyle). */
   drawingDefaults?: Record<string, Record<string, unknown>>;
+  /** The drawing toolbar's recent colours, newest first. */
+  drawingRecentColors?: string[];
   /** The params and hidden timeframe kinds a new indicator of a kind starts with, per kind (see lib/indicatorSettings). */
   indicatorDefaults?: Record<string, IndicatorDefault>;
   /** Named indicator settings, per built-in kind or Pine script title (see lib/indicatorSettings). */
@@ -239,6 +242,8 @@ export interface AppState {
   drawingStayMode: boolean;
   drawingsHidden: boolean;
   drawingDefaults: Record<string, Record<string, unknown>>;
+  /** The drawing toolbar's swatches: theme tokens or hex colours. */
+  drawingRecentColors: string[];
   /** The saved starting params and hidden timeframe kinds of a new indicator, per built-in kind. */
   indicatorDefaults: Record<string, IndicatorDefault>;
   indicatorTemplates: IndicatorTemplates;
@@ -381,6 +386,7 @@ export interface AppState {
   setDrawingsHidden(v: boolean): void;
   /** Saves (or with null clears) the style new drawings of a tool start with. */
   setDrawingDefault(tool: string, style: Record<string, unknown> | null): void;
+  setDrawingRecentColors(colors: readonly string[]): void;
   /** Saves (or with null clears) what a new indicator of a built-in kind starts with. */
   setIndicatorDefault(kind: IndicatorKind, value: IndicatorDefault | null): void;
   /** Saves a template under its key; one with the same name is replaced. */
@@ -436,6 +442,7 @@ export const useStore = create<AppState>()((set, get) => {
       drawingStayMode: s.drawingStayMode,
       drawingsHidden: s.drawingsHidden,
       drawingDefaults: s.drawingDefaults,
+      drawingRecentColors: s.drawingRecentColors,
       indicatorDefaults: s.indicatorDefaults,
       indicatorTemplates: s.indicatorTemplates,
       drawingFavorites: s.drawingFavorites,
@@ -644,6 +651,7 @@ export const useStore = create<AppState>()((set, get) => {
     drawingStayMode: false,
     drawingsHidden: false,
     drawingDefaults: {},
+    drawingRecentColors: sanitizeRecentColors(undefined),
     indicatorDefaults: {},
     indicatorTemplates: {},
     drawingFavorites: [],
@@ -759,6 +767,7 @@ export const useStore = create<AppState>()((set, get) => {
         drawingStayMode: prefs.drawingStayMode === true,
         drawingsHidden: prefs.drawingsHidden === true,
         drawingDefaults: sanitizeDefaults(prefs.drawingDefaults, toolSettings),
+        drawingRecentColors: sanitizeRecentColors(prefs.drawingRecentColors),
         indicatorDefaults: sanitizeIndicatorDefaults(prefs.indicatorDefaults),
         indicatorTemplates: sanitizeIndicatorTemplates(prefs.indicatorTemplates),
         drawingFavorites: sanitizeFavorites(prefs.drawingFavorites),
@@ -1144,6 +1153,11 @@ export const useStore = create<AppState>()((set, get) => {
 
     setDrawingsHidden(v) {
       set({ drawingsHidden: v });
+      persistPrefs();
+    },
+
+    setDrawingRecentColors(colors) {
+      set({ drawingRecentColors: sanitizeRecentColors(colors) });
       persistPrefs();
     },
 

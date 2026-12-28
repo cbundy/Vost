@@ -34,7 +34,8 @@ export type ToolbarSpot = { left: number; top: number; side: 'above' | 'below' }
 
 /**
  * The toolbar's top-left corner: centred over the box and `gap` above it, else `gap` below it, else (no room on either
- * side, as for a box that spans the pane's height) at the top. Always inside the area, `margin` from its edges.
+ * side, as for a box that spans the pane's height) at the top. Always inside the area, `margin` from its edges, and
+ * clear of `avoid` (the chart's own buttons, which would cover it): a spot on them counts as no room.
  */
 export function placeToolbar(
   box: Rect,
@@ -42,13 +43,33 @@ export function placeToolbar(
   area: { width: number; height: number },
   margin = TOOLBAR_MARGIN,
   gap = TOOLBAR_GAP,
+  avoid: Rect | null = null,
 ): ToolbarSpot {
   const clamp = (v: number, max: number) => Math.max(margin, Math.min(v, max));
   const left = clamp((box.left + box.right) / 2 - size.width / 2, area.width - size.width - margin);
   const maxTop = area.height - size.height - margin;
   const above = box.top - gap - size.height;
   const below = box.bottom + gap;
-  if (above >= margin) return { left, top: clamp(above, maxTop), side: 'above' };
-  if (below <= maxTop) return { left, top: below, side: 'below' };
-  return { left, top: clamp(above, maxTop), side: 'above' };
+  const covered = (top: number) => !!avoid && left < avoid.right && left + size.width > avoid.left && top < avoid.bottom && top + size.height > avoid.top;
+  if (above >= margin && !covered(clamp(above, maxTop))) return { left, top: clamp(above, maxTop), side: 'above' };
+  if (below <= maxTop && !covered(below)) return { left, top: below, side: 'below' };
+  const top = clamp(above, maxTop);
+  return { left, top: covered(top) ? clamp(avoid!.bottom + margin, maxTop) : top, side: 'above' };
+}
+
+/**
+ * A placed toolbar moved by the offset the user dragged it to, still wholly inside the area. Also gives the offset
+ * actually applied, so a drag past an edge does not have to be dragged back first.
+ */
+export function moveSpot(
+  spot: ToolbarSpot,
+  offset: Pt,
+  size: { width: number; height: number },
+  area: { width: number; height: number },
+  margin = TOOLBAR_MARGIN,
+): { left: number; top: number; offset: Pt } {
+  const clamp = (v: number, max: number) => Math.max(margin, Math.min(v, max));
+  const left = clamp(spot.left + offset.x, area.width - size.width - margin);
+  const top = clamp(spot.top + offset.y, area.height - size.height - margin);
+  return { left, top, offset: { x: left - spot.left, y: top - spot.top } };
 }

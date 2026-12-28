@@ -125,3 +125,86 @@ export const GripIcon = () => (
     <circle cx="7" cy="11" r="1.2" />
   </svg>
 );
+
+export const UnlockIcon = () => (
+  <Svg>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 7.5-1.9" />
+  </Svg>
+);
+
+export const MinusIcon = () => (
+  <Svg>
+    <path d="M6 12h12" />
+  </Svg>
+);
+
+export const PlusIcon = () => (
+  <Svg>
+    <path d="M12 6v12M6 12h12" />
+  </Svg>
+);
+
+export const WidthIcon = () => (
+  <Svg>
+    <path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" />
+  </Svg>
+);
+
+/** The style template button: saved defaults. */
+export const TemplateIcon = () => (
+  <Svg>
+    <rect x="4" y="4" width="16" height="6" rx="1.5" />
+    <rect x="4" y="14" width="7" height="6" rx="1.5" />
+    <rect x="15" y="14" width="5" height="6" rx="1.5" />
+  </Svg>
+);
+
+export const GearIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M10.3 3h3.4l.5 2.4 2 1.2 2.3-.8 1.7 3-1.8 1.6v2.4l1.8 1.6-1.7 3-2.3-.8-2 1.2-.5 2.4h-3.4l-.5-2.4-2-1.2-2.3.8-1.7-3 1.8-1.6v-2.4L3.8 8.8l1.7-3 2.3.8 2-1.2z" />
+  </Svg>
+);
+
+export const MoreIcon = () => (
+  <Svg>
+    <circle cx="5" cy="12" r="1" />
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+  </Svg>
+);
+
+export const DuplicateIcon = () => (
+  <Svg>
+    <rect x="8" y="8" width="12" height="12" rx="2" />
+    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2M14 11v6M11 14h6" />
+  </Svg>
+);
+
+export const CopyIcon = () => (
+  <Svg>
+    <rect x="8" y="8" width="12" height="12" rx="2" />
+    <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+  </Svg>
+);
+
+export const FrontIcon = () => (
+  <Svg>
+    <rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" />
+    <path d="M15 5V4H4v11h1" />
+  </Svg>
+);
+
+export const BackIcon = () => (
+  <Svg>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M4 4h11v5H9v6H4z" fill="currentColor" />
+  </Svg>
+);
+
+export const CheckIcon = () => (
+  <Svg>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Svg>
+);

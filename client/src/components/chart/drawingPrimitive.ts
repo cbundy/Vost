@@ -10,7 +10,7 @@ import type {
   Time,
 } from 'lightweight-charts';
 import { MOUSE_HIT, HANDLE_RADIUS, type HitOpts, type OhlcBar, barSlotTime, hitsHandle, logicalToTime, timeToLogical, type Pt } from '../../lib/drawingGeometry';
-import { cssColor, resolveStyle, timeframeKind, visibleOn, type ResolvedStyle } from '../../lib/drawingStyle';
+import { cssColor, resolveStyle, timeframeKind, visibleOn, type ResolvedStyle, type TimeframeKind } from '../../lib/drawingStyle';
 import { anchorRange, type Anchor, type Drawing } from '../../lib/drawings';
 import { inBox, type Rect } from '../../lib/drawingSelection';
 import { onGlyphLoaded } from '../../lib/iconSets';
@@ -27,6 +27,17 @@ export type DrawingHit = { id: string; /** Index of the grabbed handle, or null 
 
 const NO_DEFAULTS: Readonly<Record<string, Record<string, unknown>>> = {};
 const NO_CANDLES: readonly OhlcBar[] = [];
+
+/** The ring a selected drawing's handle is drawn as, unless its tool draws its own mark. */
+function paintHandle(ctx: CanvasRenderingContext2D, p: Pt): void {
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, HANDLE_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = chartTheme.background;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = theme.text;
+  ctx.stroke();
+}
 
 /** One series primitive that draws every drawing of the current source, the selection handles and the draft. */
 export class DrawingPrimitive implements ISeriesPrimitive<Time> {
@@ -264,9 +275,14 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
     return [this.getTimes(), this.getCandles(), this.getDefaults(), this.getTimeframe(), window?.from, window?.to, width];
   }
 
+  /** The kind of the chart's timeframe, which visibility switches speak about. */
+  timeframeKind(): TimeframeKind | null {
+    return timeframeKind(this.getTimeframe());
+  }
+
   /** Whether the drawing shows on the chart's current timeframe; a drawing of an unknown tool or a hidden one never does. */
   shown(d: Pick<Drawing, 'tool' | 'style'> & Partial<Pick<Drawing, 'hidden'>>): boolean {
-    return d.hidden !== true && !!getTool(d.tool) && visibleOn(this.styleOf(d).values, timeframeKind(this.getTimeframe()));
+    return d.hidden !== true && !!getTool(d.tool) && visibleOn(this.styleOf(d).values, this.timeframeKind());
   }
 
   /** The view context a tool sees for a drawing's anchors; the pane size comes from the chart unless given. */
@@ -357,31 +373,17 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
         ctx.save();
         const view = this.viewFor(d, mediaSize);
         tool.draw(ctx, pts, view, { selected });
+        const mark = tool.paintMark ?? paintHandle;
         if (selected && this.selected.size === 1 && !d.locked && !this.lockAll) {
-          for (const h of tool.handles(pts, view)) {
-            ctx.beginPath();
-            ctx.arc(h.x, h.y, HANDLE_RADIUS, 0, Math.PI * 2);
-            ctx.fillStyle = chartTheme.background;
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = theme.text;
-            ctx.stroke();
-          }
+          for (const h of tool.marks?.(pts) ?? tool.handles(pts, view)) mark(ctx, h);
         }
-        if (d === this.draft) {
+        // A freehand stroke's points are samples, not places the user picked: its draft marks none.
+        if (d === this.draft && !tool.freehand) {
           // A draft with more than two anchors shows the ones placed so far as handles (the last still follows the
           // pointer). A two-anchor draft shows its first anchor only while the second is still on it (first tap placed).
           const [first, second] = d.anchors;
           const placed = anchorRange(tool.anchors).max > 2 ? d.anchors.length - 1 : first.time === second.time && first.price === second.price ? 1 : 0;
-          for (const p0 of pts.slice(0, placed)) {
-            ctx.beginPath();
-            ctx.arc(p0.x, p0.y, HANDLE_RADIUS, 0, Math.PI * 2);
-            ctx.fillStyle = chartTheme.background;
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = theme.text;
-            ctx.stroke();
-          }
+          for (const p0 of pts.slice(0, placed)) mark(ctx, p0);
         }
         ctx.restore();
       }

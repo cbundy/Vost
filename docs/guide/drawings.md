@@ -142,11 +142,31 @@ Right-click empty chart for **Add alert at** the price, **Paste** (off while not
 
 ### Floating toolbar
 
-With the cursor tool, select one drawing and a small toolbar floats above it (below it when there is no room above, always inside the chart) and follows it as you pan, zoom, drag the price scale or resize the chart. It has a colour swatch row (plus a custom colour), a width list and a line style list, each only for the settings the tool has; then **Settings**, **Lock** (pressed while locked), **Clone**, **Delete** and **More**, which holds the same items as the right-click menu. Each quick pick is one undo step and also works on a locked drawing. The toolbar hides while you drag, while the settings dialog or a text editor is open, with Hide all drawings on, and when two or more drawings are selected. Pressing it never draws, drags or pans the chart.
+With the cursor tool, select one drawing and a small toolbar floats above it (below it when there is no room above, always inside the chart) and follows it as you pan, zoom, drag the price scale or resize the chart. Each change is one undo step and also works on a locked drawing. The toolbar hides while you drag a drawing, while the settings dialog or a text editor is open, with Hide all drawings on, and when two or more drawings are selected. Pressing it never draws, drags or pans the chart.
 
-![The floating toolbar with its colour popover](../evidence/drawing-toolbar/drawing-toolbar-colour-desktop.png)
+![The floating toolbar over a selected trend line](../evidence/drawing-toolbar/drawing-toolbar-selected-desktop.png)
+
+From left to right, each shown only when the drawing has that setting:
+
+- **Grip**: drag it to move the toolbar out of the way. It stays that far from the drawing, inside the chart, for whatever you select next, until you reload.
+- **Colours**: click a swatch to use it. **+** picks a new colour, applies it and puts it first; up to eight recent colours are remembered. **-** removes the drawing's current colour from the swatches without changing the drawing.
+- **Width**: type a number and press Enter, or use the arrow keys or the mouse wheel to step it. It stays within what the tool allows.
+- **Line style**: solid, dashed or dotted.
+- **Lock** (pressed while locked).
+- **Style template**: **Save as default** makes this drawing's style the start of every new drawing of its tool; **Apply default** gives this drawing the saved one.
+- **Settings**, **More** and **Delete**.
+
+![A colour added to the swatches and applied](../evidence/drawing-toolbar/drawing-toolbar-colour-desktop.png)
+
+![The toolbar dragged below its drawing by the grip](../evidence/drawing-toolbar/drawing-toolbar-moved-desktop.png)
+
+**More** has **Duplicate**, **Copy**, **Bring to front**, **Send to back**, the **Show on** presets and **Hide**. Show on picks the timeframes that show the drawing, counted from the chart's current unit (seconds, minutes, hours, days, weeks, months): **All intervals**, **This and above** (this unit and longer), **This and below** (this unit and shorter) or **Only this**. The settings dialog's Visibility tab sets any other mix. Rename, Bring forward, Send backward and Lock are also in the right-click menu.
 
 ![The More menu of the toolbar](../evidence/drawing-toolbar/drawing-toolbar-more-desktop.png)
+
+A selected path, brush or highlighter stroke keeps its own colour and shows a dot on each path point, or at each end of a stroke.
+
+![A selected path with its toolbar, below a brush and a highlighter stroke](../evidence/drawing-toolbar/drawing-toolbar-path-desktop.png)
 
 ### Object tree
 

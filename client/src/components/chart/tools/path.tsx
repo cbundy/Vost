@@ -3,8 +3,8 @@ import { cssColor } from '../../../lib/drawingStyle';
 import { pointInPolygon, polylineHit } from '../../../lib/geometry/shapes';
 import { theme } from '../../../lib/theme';
 import { Svg } from '../../DrawingIcons';
+import { paintAnchorDot } from './anchorDot';
 import { applyDash, boolField, colorField, lineStyleField, opacityField, strokeColor, strokeWidth, widthField } from './fields';
-import { arrowHead } from './lineTool';
 import type { DrawingTool } from './types';
 
 /** The most points a path or a polyline takes; reaching it ends placement. */
@@ -14,6 +14,20 @@ function trace(ctx: CanvasRenderingContext2D, pts: Pt[], closed: boolean): void 
   ctx.beginPath();
   pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
   if (closed && pts.length > 2) ctx.closePath();
+}
+
+/** An open arrowhead: two strokes back from the tip, in the line's own colour and width. */
+function openArrowHead(ctx: CanvasRenderingContext2D, tip: Pt, from: Pt, length: number): void {
+  if (tip.x === from.x && tip.y === from.y) return;
+  const angle = Math.atan2(tip.y - from.y, tip.x - from.x);
+  const wing = (turn: number) => ({ x: tip.x - length * Math.cos(angle + turn), y: tip.y - length * Math.sin(angle + turn) });
+  const a = wing(-Math.PI / 5);
+  const b = wing(Math.PI / 5);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(tip.x, tip.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
 }
 
 const axisLabels: DrawingTool['axisLabels'] = (anchors, _style, selected) => {
@@ -44,22 +58,23 @@ export const path: DrawingTool = {
   axisLabels,
   draw(ctx, pts, view, { selected }) {
     if (pts.length < 2) return;
-    const color = strokeColor(view, selected);
     trace(ctx, pts, false);
-    ctx.strokeStyle = color;
+    // Its own colour even while selected: the dots on its points say that.
+    ctx.strokeStyle = strokeColor(view, false);
     ctx.lineWidth = strokeWidth(view, selected);
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     applyDash(ctx, view.style.lineStyle);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = color;
-    const head = 6 + (view.style.width as number) * 2;
+    const head = Math.max(8, (view.style.width as number) * 6);
     const n = pts.length;
-    if (view.style.arrowEnd === true) arrowHead(ctx, pts[n - 1], pts[n - 2], head);
-    if (view.style.arrowStart === true) arrowHead(ctx, pts[0], pts[1], head);
+    if (view.style.arrowEnd === true) openArrowHead(ctx, pts[n - 1], pts[n - 2], head);
+    if (view.style.arrowStart === true) openArrowHead(ctx, pts[0], pts[1], head);
   },
   hit: (pts, p, _view, tolerance = HIT_TOLERANCE) => polylineHit(pts, p, false, tolerance),
   handles: (pts) => pts,
+  paintMark: paintAnchorDot,
 };
 
 /** A closed shape through any number of points (three to {@link PATH_MAX_POINTS}), with a border and a fill. */

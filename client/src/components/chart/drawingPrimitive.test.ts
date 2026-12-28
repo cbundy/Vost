@@ -140,6 +140,24 @@ describe('a draft with several anchors', () => {
     prim.set([], [], draft([a, b, c]));
     expect(paint(prim)).toHaveLength(2);
   });
+  it('marks none of the samples of a freehand stroke being drawn, and the two ends once it is selected', () => {
+    const prim = make();
+    const anchors = [{ time: 100, price: 10 }, { time: 200, price: 50 }, { time: 300, price: 30 }, { time: 400, price: 60 }];
+    for (const tool of ['brush', 'highlighter']) {
+      prim.set([], [], { id: 'draft', tool, anchors });
+      expect(paint(prim)).toEqual([]);
+      const d = { id: 'd', tool, anchors };
+      prim.set([d], [], null);
+      expect(paint(prim)).toEqual([]);
+      prim.set([d], ['d'], null);
+      expect(paint(prim)).toEqual([[0, 180], [30, 80]]);
+      prim.set([{ ...d, locked: true }], ['d'], null);
+      expect(paint(prim)).toEqual([]);
+      // the ends are marks only: they cannot be dragged
+      prim.set([d], ['d'], null);
+      expect(prim.hit({ x: 0, y: 180 })).toEqual({ id: 'd', handle: null });
+    }
+  });
 });
 
 describe('locked drawings', () => {

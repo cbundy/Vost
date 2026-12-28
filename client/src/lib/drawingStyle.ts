@@ -206,6 +206,34 @@ export function resolveStyle(fields: readonly SettingField[], stored: unknown, u
   return { values, styled };
 }
 
+export const SHOW_ON_PRESETS = [
+  { id: 'all', label: 'All intervals' },
+  { id: 'above', label: 'This and above' },
+  { id: 'below', label: 'This and below' },
+  { id: 'only', label: 'Only this' },
+] as const;
+export type ShowOnPreset = (typeof SHOW_ON_PRESETS)[number]['id'];
+
+/**
+ * The six visibility values of a preset, relative to the chart's timeframe kind ("above" is longer); null for a
+ * relative preset when the kind is unknown.
+ */
+export function showOnPreset(kind: TimeframeKind | null, preset: ShowOnPreset): Record<string, boolean> | null {
+  if (preset !== 'all' && kind === null) return null;
+  const at = kind === null ? 0 : TIMEFRAME_KINDS.indexOf(kind);
+  const on = (i: number) => preset === 'all' || (preset === 'above' ? i >= at : preset === 'below' ? i <= at : i === at);
+  return Object.fromEntries(TIMEFRAME_KINDS.map((k, i) => [kindKey(k), on(i)]));
+}
+
+/** The first preset (in menu order) whose values a drawing has, or null for a custom mix. */
+export function matchShowOnPreset(values: Record<string, unknown>, kind: TimeframeKind | null): ShowOnPreset | null {
+  const match = SHOW_ON_PRESETS.find(({ id }) => {
+    const want = showOnPreset(kind, id);
+    return !!want && Object.entries(want).every(([key, on]) => (values[key] !== false) === on);
+  });
+  return match?.id ?? null;
+}
+
 /** The drawing is shown on a timeframe of this kind (always when the kind is unknown). */
 export function visibleOn(values: Record<string, unknown>, kind: TimeframeKind | null): boolean {
   return kind === null || values[kindKey(kind)] !== false;

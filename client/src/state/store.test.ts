@@ -815,6 +815,7 @@ describe('chart registry and flat prefs', () => {
     drawingStayMode: true,
     drawingsHidden: true,
     drawingDefaults: { trendLine: { width: 3 } },
+    drawingRecentColors: ['#112233', 'green'],
     indicatorDefaults: { ema: { params: { length: 55 }, hideOn: ['minutes'] } },
     indicatorTemplates: { ema: [{ name: 'Swing', params: { length: 21 }, hideOn: [] }] },
     drawingFavorites: ['ray', 'eraser'],
@@ -1232,5 +1233,32 @@ describe('dock shown tabs', () => {
     expect(useStore.getState().dockTab).toBe('portfolio');
     useStore.getState().setDockTabShown('portfolio', false);
     expect(useStore.getState().dockTab).toBe('balances');
+  });
+});
+
+describe('the drawing toolbar\'s recent colours', () => {
+  const load = async (prefs: Record<string, unknown>) => {
+    seedRaw('prefs.v1', JSON.stringify(prefs));
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    return useStore;
+  };
+
+  it('start as the theme swatches when none are stored', async () => {
+    const useStore = await load({});
+    expect(useStore.getState().drawingRecentColors).toEqual(['text', 'muted', 'accent', 'green', 'red', 'amber']);
+  });
+
+  it('load sanitised', async () => {
+    const useStore = await load({ drawingRecentColors: ['#112233', 'nonsense', 7, '#112233', 'green'] });
+    expect(useStore.getState().drawingRecentColors).toEqual(['#112233', 'green']);
+  });
+
+  it('are saved when changed', async () => {
+    const useStore = await load({});
+    useStore.getState().setDrawingRecentColors(['#abcdef', 'red']);
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1').drawingRecentColors).toEqual(['#abcdef', 'red']);
   });
 });
