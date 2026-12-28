@@ -26,7 +26,7 @@ import { PineFillPrimitive } from './pineFillPrimitive';
 import { PineCharPrimitive } from './pineCharPrimitive';
 import { attachPineDrawings, type PineDrawingsPrimitive } from './pineDrawingsPrimitive';
 import { drawingPriceRange, drawingsOfPane } from '../lib/pine/drawingObjects';
-import { useActiveTheme } from '../lib/theme';
+import { useAppearance } from '../lib/theme';
 import { useChartStore } from '../state/chartContext';
 import { runFitsVisible } from '../lib/replay';
 import type { PineDrawings } from '../lib/pine/types';
@@ -110,7 +110,7 @@ export function usePineSeries(
   const paneState = paneStateRef ?? ownState;
   const chartStore = useChartStore();
   // Marker and series colours come from the active theme: a change rebuilds them.
-  const themeId = useActiveTheme();
+  const appearance = useAppearance();
   const ref = useRef({ sig: '', epoch: -1, built: [] as Built[], fills: [] as BuiltFill[], objects: [] as BuiltDrawings[], descs: [] as PineSeriesDesc[] });
 
   // The pointer goes to every drawings primitive, which shows a label's or table cell's tooltip when it is over one.
@@ -172,7 +172,7 @@ export function usePineSeries(
         params: pineInputParams(spec, run),
       });
     }
-    const sig = themeId + JSON.stringify(
+    const sig = appearance + JSON.stringify(
       items.map((it) => [
         it.id,
         [...new Set([...it.model.markers, ...it.model.chars].map(kindOf))].sort(),
@@ -468,5 +468,5 @@ export function usePineSeries(
     }
     st.sig = sig;
     st.epoch = epochRef.current;
-  }, [chart, chartStore, indicators, pineRuns, epochRef, lastVisibleTime, paneState, themeId]);
+  }, [chart, chartStore, indicators, pineRuns, epochRef, lastVisibleTime, paneState, appearance]);
 }

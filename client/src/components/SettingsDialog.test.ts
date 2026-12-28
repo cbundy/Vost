@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const setTheme = vi.fn();
+const setMode = vi.fn();
 const state: Record<string, unknown> = {
-  theme: 'classic', setTheme,
+  mode: 'dark', setMode,
   historyLoading: 'scroll', setHistoryLoading: vi.fn(), barCountdown: false, setBarCountdown: vi.fn(),
   highLowLabels: false, setHighLowLabels: vi.fn(), pineHigherBars: 'forming', setPineHigherBars: vi.fn(),
   jobPlace: 'browser', setJobPlace: vi.fn(),
@@ -25,16 +25,17 @@ function find(node: any, pick: (el: any) => boolean, out: any[] = []): any[] {
 
 describe('SettingsDialog Appearance section', () => {
   const tree = SettingsDialog({ onClose: () => {} });
-  const radios = find(tree, (el) => el.type === 'input' && el.props.name === 'theme');
+  const radios = find(tree, (el) => el.type === 'input' && el.props.name === 'mode');
 
-  it('is the first section and offers Classic and OpenMarket, with Classic checked by default', () => {
+  it('is the first section and offers the four modes and no Classic, with the stored mode checked', () => {
     const titles = find(tree, (el) => el.props?.title && el.type?.name === 'Section').map((el) => el.props.title);
     expect(titles[0]).toBe('Appearance');
-    expect(radios.map((r) => [r.props.value, r.props.checked])).toEqual([['classic', true], ['openmarket', false]]);
+    expect(radios.map((r) => [r.props.value, r.props.checked])).toEqual([['dark', true], ['gray', false], ['light', false], ['cream', false]]);
+    expect(JSON.stringify(radios.map((r) => r.props.value))).not.toContain('classic');
   });
 
-  it('calls the store setTheme with openmarket when OpenMarket is ticked', () => {
-    radios.find((r) => r.props.value === 'openmarket').props.onChange();
-    expect(setTheme).toHaveBeenCalledWith('openmarket');
+  it.each(['gray', 'light', 'cream'])('calls the store setMode with %s when it is ticked', (id) => {
+    radios.find((r) => r.props.value === id).props.onChange();
+    expect(setMode).toHaveBeenLastCalledWith(id);
   });
 });

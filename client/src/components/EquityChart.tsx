@@ -1,4 +1,4 @@
-import { chartTheme, downColor, rgba, upColor, useActiveTheme } from '../lib/theme';
+import { chartTheme, downColor, rgba, upColor, useAppearance } from '../lib/theme';
 import { MetricTip } from './MetricTip';
 import {
   AreaSeries,
@@ -21,7 +21,7 @@ export function EquityChart({ result }: { result: BacktestResult }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const timeZone = useStore((s) => s.timeZone);
-  const themeId = useActiveTheme();
+  const appearance = useAppearance();
 
   useEffect(() => {
     const el = ref.current;
@@ -106,7 +106,7 @@ export function EquityChart({ result }: { result: BacktestResult }) {
       chartRef.current = null;
       chart.remove();
     };
-  }, [result, themeId]);
+  }, [result, appearance]);
 
   /* Zone change: swap the formatters in place, keeping the visible range. */
   useEffect(() => {

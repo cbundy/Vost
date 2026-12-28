@@ -1,6 +1,6 @@
 import { measureSummary } from '../../../lib/drawingGeometry';
 import { fmtDurationBarCount, fmtElapsed, fmtPct } from '../../../lib/format';
-import { rgba, theme } from '../../../lib/theme';
+import { labelChipFill, rgba, theme } from '../../../lib/theme';
 import { Svg } from '../../DrawingIcons';
 import type { DrawingTool } from './types';
 
@@ -45,7 +45,7 @@ export const measure: DrawingTool = {
     const ly = Math.max(2, Math.min(b.y - lh / 2, view.height - lh - 2));
     ctx.beginPath();
     ctx.roundRect(lx, ly, lw, lh, 4);
-    ctx.fillStyle = 'rgba(23,23,27,0.92)';
+    ctx.fillStyle = labelChipFill();
     ctx.fill();
     ctx.strokeStyle = color;
     ctx.stroke();

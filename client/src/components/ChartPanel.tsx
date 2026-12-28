@@ -1,4 +1,4 @@
-import { chartTheme, downColor, theme, themeFont, upColor, useActiveTheme } from '../lib/theme';
+import { chartTheme, downColor, theme, themeFont, upColor, useAppearance } from '../lib/theme';
 import {
   AreaSeries,
   CandlestickSeries,
@@ -227,7 +227,7 @@ export function ChartPanel({
   }, []);
 
   /* ---------------- theme change: repaint the chart and its candles in place ---------------- */
-  const themeId = useActiveTheme();
+  const appearance = useAppearance();
   useEffect(() => {
     const repaint = () => chartRef.current?.applyOptions({
       layout: { background: { type: ColorType.Solid, color: chartTheme.background }, textColor: chartTheme.text, fontFamily: themeFont().ui,
@@ -257,7 +257,7 @@ export function ChartPanel({
         .catch(() => {});
     }
     return () => { live = false; };
-  }, [themeId]);
+  }, [appearance]);
 
   /* ---------------- price precision ---------------- */
   useEffect(() => {
@@ -876,7 +876,7 @@ export function ChartPanel({
     }
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     plugin.setMarkers(markers);
-  }, [btResult, showTrades, chartApi, replayCutoff, themeId]);
+  }, [btResult, showTrades, chartApi, replayCutoff, appearance]);
 
   const priceScale = usePriceScale(chartApi, containerRef, priceScaleMode);
   const provider = getProvider(providerId);

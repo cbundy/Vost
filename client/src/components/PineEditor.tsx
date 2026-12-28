@@ -1,4 +1,4 @@
-import { editorTheme, useActiveTheme } from '../lib/theme';
+import { editorTheme, useAppearance } from '../lib/theme';
 import { useEffect, useRef } from 'react';
 import { ChangeSet, Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view';
@@ -11,15 +11,15 @@ import { compareExtension, originalChange, type MergeLib } from '../lib/pine/com
 import { errorToDiagnostic, pineCompletions, pineLanguage, type PineEditorError } from '../lib/pine/language';
 
 const highlight = HighlightStyle.define([
-  { tag: t.keyword, color: '#c792ea' },
-  { tag: t.typeName, color: '#ffcb6b' },
-  { tag: t.namespace, color: '#82aaff' },
-  { tag: t.meta, color: '#f78c6c' },
-  { tag: t.comment, color: '#5c6784', fontStyle: 'italic' },
-  { tag: t.string, color: '#c3e88d' },
-  { tag: t.number, color: '#f78c6c' },
-  { tag: t.special(t.variableName), color: '#89ddff' },
-  { tag: t.operator, color: '#89ddff' },
+  { tag: t.keyword, color: 'var(--syn-keyword, #c792ea)' },
+  { tag: t.typeName, color: 'var(--syn-type, #ffcb6b)' },
+  { tag: t.namespace, color: 'var(--syn-namespace, #82aaff)' },
+  { tag: t.meta, color: 'var(--syn-meta, #f78c6c)' },
+  { tag: t.comment, color: 'var(--syn-comment, #5c6784)', fontStyle: 'italic' },
+  { tag: t.string, color: 'var(--syn-string, #c3e88d)' },
+  { tag: t.number, color: 'var(--syn-number, #f78c6c)' },
+  { tag: t.special(t.variableName), color: 'var(--syn-special, #89ddff)' },
+  { tag: t.operator, color: 'var(--syn-operator, #89ddff)' },
 ]);
 
 /** The editor's CodeMirror theme in the active theme's colours (rebuilt through a Compartment on a theme change). */
@@ -33,8 +33,8 @@ export function editorThemeExtension(): Extension {
     '.cm-content': { caretColor: e.text },
     '.cm-cursor': { borderLeftColor: e.text },
     '.cm-gutters': { backgroundColor: e.background, color: e.gutterText, border: 'none' },
-    '.cm-activeLine': { backgroundColor: 'rgba(255,255,255,0.03)' },
-    '.cm-activeLineGutter': { backgroundColor: 'rgba(255,255,255,0.03)' },
+    '.cm-activeLine': { backgroundColor: 'rgba(var(--ink-rgb, 255, 255, 255), 0.03)' },
+    '.cm-activeLineGutter': { backgroundColor: 'rgba(var(--ink-rgb, 255, 255, 255), 0.03)' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'rgba(100,140,255,0.3)' },
     '.cm-tooltip': { backgroundColor: e.tooltip, border: '1px solid var(--border-2)', color: e.text },
     '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'rgba(100,140,255,0.3)', color: e.text },
@@ -53,10 +53,10 @@ export function editorThemeExtension(): Extension {
     '&.cm-merge-b .cm-inlineChangedLineGutter': { background: 'var(--green)' },
     '&.cm-merge-b .cm-deletedText': { background: 'rgba(239,68,68,0.3)', textDecoration: 'line-through', textDecorationColor: 'var(--red)' },
     // folded unchanged runs
-    '&.cm-merge-b .cm-collapsedLines': { color: 'var(--muted)', background: 'rgba(255,255,255,0.05)', cursor: 'pointer', fontSize: '12px' },
-    '&.cm-merge-b .cm-collapsedLines:hover': { color: e.text, background: 'rgba(255,255,255,0.09)' },
+    '&.cm-merge-b .cm-collapsedLines': { color: 'var(--muted)', background: 'rgba(var(--ink-rgb, 255, 255, 255), 0.05)', cursor: 'pointer', fontSize: '12px' },
+    '&.cm-merge-b .cm-collapsedLines:hover': { color: e.text, background: 'rgba(var(--ink-rgb, 255, 255, 255), 0.09)' },
   },
-  { dark: true },
+  { dark: e.dark },
   );
 }
 
@@ -94,7 +94,7 @@ export function PineEditor({ value, onChange, error, ariaLabel = 'Pine source', 
   const sizing = useRef(new Compartment());
   const merge = useRef(new Compartment());
   const themeSlot = useRef(new Compartment());
-  const themeId = useActiveTheme();
+  const appearance = useAppearance();
   const onReplaceRef = useRef(onReplace);
   onReplaceRef.current = onReplace;
   const compareRef = useRef(compareTo);
@@ -193,7 +193,7 @@ export function PineEditor({ value, onChange, error, ariaLabel = 'Pine source', 
   // A theme change swaps the editor's colours through the compartment; the document, selection and history stay.
   useEffect(() => {
     view.current?.dispatch({ effects: themeSlot.current.reconfigure(editorThemeExtension()) });
-  }, [themeId]);
+  }, [appearance]);
 
   // Keep an external value in sync without resetting the cursor on our own edits.
   useEffect(() => {

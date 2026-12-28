@@ -12,7 +12,7 @@ import {
 } from 'lightweight-charts';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Candle } from '../../../shared/market.ts';
-import { chartTheme, downColor, theme, upColor, useActiveTheme } from '../lib/theme';
+import { chartTheme, downColor, theme, upColor, useAppearance } from '../lib/theme';
 import { strokeTrade, type HighlightTrade, type Tool } from './brush';
 import { openingRange } from './data';
 import { FoundMarks } from './foundMarks';
@@ -43,7 +43,7 @@ export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrade
   const ref = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
-  const themeId = useActiveTheme();
+  const appearance = useAppearance();
   const bands = useRef(new TradeBands());
   const foundMarks = useRef(new FoundMarks());
   const latestFound = useRef(foundTrades);
@@ -164,7 +164,7 @@ export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrade
     markers.current?.setMarkers(markersFor(latest.current.trades));
     bands.current.repaint();
     foundMarks.current.repaint();
-  }, [themeId]);
+  }, [appearance]);
 
   // A tool turns the chart's own pan and zoom off, and back on when it is left.
   useEffect(() => {

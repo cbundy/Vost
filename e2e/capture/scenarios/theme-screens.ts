@@ -223,7 +223,7 @@ const MESSAGES_SCRIPT = [
 export const themeScreens: Scenario = {
   name: 'theme-screens',
   description:
-    'With OpenMarket picked in Settings: the watchlist, alerts, inbox, backtest results, optimizer (table, heatmap, walk-forward), Monte Carlo, Pine pane, compare page, strategy maker and the manual are each checked for a colour or font outside the theme and measured (rows, tiles, tabs, controls); then Classic is picked again and the manual, the watchlist and the compare page are back on the Classic colours. The checks file lists what the colour check leaves out and why',
+    'In Dark: the watchlist, alerts, inbox, backtest results, optimizer (table, heatmap, walk-forward), Monte Carlo, Pine pane, compare page, strategy maker and the manual are each checked for a colour or font outside the theme and measured (rows, tiles, tabs, controls); then Gray, Light and Cream are picked in Settings and the manual, the watchlist and the compare page are checked and captured in each. The checks file lists what the colour check leaves out and why',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -263,7 +263,7 @@ export const themeScreens: Scenario = {
       await page.locator('#sidebar').waitFor({ state: 'detached' });
     };
 
-    await ctx.step('pick OpenMarket in Settings', async () => {
+    await ctx.step('Dark is the mode', async () => {
       await page.goto('/');
       // The server keeps its alerts between viewports: start from none, so no earlier popup covers the page.
       await page.evaluate(async () => {
@@ -272,9 +272,10 @@ export const themeScreens: Scenario = {
       });
       await page.reload();
       await ctx.waitForChart();
-      await page.getByRole('button', { name: /^Settings$/ }).first().click();
-      await settingsDialog.getByLabel(/^OpenMarket/).check();
-      await page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'openmarket');
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await page.getByRole('button', { name: /Settings/ }).first().click();
+      await settingsDialog.getByLabel(/^Dark/).check();
+      await page.waitForFunction(() => document.documentElement.getAttribute('data-mode') === 'dark');
       await page.keyboard.press('Escape');
       await settingsDialog.waitFor({ state: 'detached' });
       palette = await readPalette(page);
@@ -448,6 +449,7 @@ export const themeScreens: Scenario = {
     await ctx.step('manual', async () => {
       await page.goto('/docs/');
       expectStyle(w.notes, 'manual: data-theme', String(await page.locator('html').getAttribute('data-theme')), 'openmarket');
+      expectStyle(w.notes, 'manual: data-mode', String(await page.locator('html').getAttribute('data-mode')), 'dark');
       await w.screen('manual', 'body');
       await w.row(page, 'manual', 'nav.doc-nav a', SIZE.radiusSm);
       // The guide's cells hold sentences that wrap, so its rows are read for the cell's type and spacing instead.
@@ -467,36 +469,37 @@ export const themeScreens: Scenario = {
     await report();
     if (w.strays.length) throw new Error(`${w.strays.length} colours or fonts outside the theme, first: ${w.strays.slice(0, 5).join('; ')}`);
 
-    await ctx.step('pick Classic again: the manual and two screens are back', async () => {
-      const classic = async (label: string) => {
-        const got = await page.evaluate(() => {
-          const cs = getComputedStyle(document.documentElement);
-          return `${cs.getPropertyValue('--bg').trim()} ${cs.getPropertyValue('--accent').trim()} ${getComputedStyle(document.body).backgroundColor}`;
-        });
-        expectStyle(w.notes, `Classic ${label}: --bg --accent and body ground`, got, '#09090b #3b82f6 rgb(9, 9, 11)');
-      };
-      await page.goto('/');
-      await ctx.waitForChart().catch(() => undefined);
-      await page.getByRole('button', { name: 'Menu', exact: true }).click();
-      await page.getByRole('button', { name: /Settings/ }).first().click();
-      await settingsDialog.getByLabel(/^Classic/).check();
-      await page.keyboard.press('Escape');
-      await settingsDialog.waitFor({ state: 'detached' });
-      await page.waitForTimeout(900);
-      await page.goto('/docs/');
-      await classic('manual');
-      expectStyle(w.notes, 'Classic manual: <html> has no data-theme', String(await page.locator('html').getAttribute('data-theme')), 'null');
-      await ctx.screenshot('classic-manual');
-      await page.goto('/');
-      await page.locator('.chart-legend .legend-title').first().waitFor();
-      await showSideSection(page, 'Watchlist', narrow);
-      await classic('watchlist');
-      await ctx.screenshot('classic-watchlist');
-      await page.goto('/compare');
-      await page.getByRole('textbox', { name: 'Code A', exact: true }).waitFor();
-      await classic('compare');
-      await ctx.screenshot('classic-compare');
-    });
+    for (const [mode, label, bg] of [['gray', /^Gray/, '#1a1c21'], ['light', /^Light/, '#ffffff'], ['cream', /^Cream/, '#fdf6e3']] as const) {
+      await ctx.step(`${mode}: the manual and two screens`, async () => {
+        await page.goto('/');
+        await page.locator('.chart-legend .legend-title').first().waitFor();
+        await page.getByRole('button', { name: 'Menu', exact: true }).click();
+        await page.getByRole('button', { name: /Settings/ }).first().click();
+        await settingsDialog.getByLabel(label).check();
+        await page.waitForFunction((m) => document.documentElement.getAttribute('data-mode') === m, mode);
+        await page.keyboard.press('Escape');
+        await settingsDialog.waitFor({ state: 'detached' });
+        await page.waitForTimeout(900);
+        const screen = async (name: string, root: string) => {
+          palette = await readPalette(page);
+          // a white wash on a light ground is dark mode's ink left behind
+          if (mode !== 'gray') palette.wash = palette.wash.filter((c) => c !== '255,255,255' || palette!.solid.includes(c));
+          expectStyle(w.notes, `${mode} ${name}: --bg`, await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()), bg);
+          await w.screen(`${mode}-${name}`, root);
+        };
+        await page.goto('/docs/');
+        expectStyle(w.notes, `${mode} manual: data-mode`, String(await page.locator('html').getAttribute('data-mode')), mode);
+        await screen('manual', 'body');
+        await page.goto('/');
+        await page.locator('.chart-legend .legend-title').first().waitFor();
+        await showSideSection(page, 'Watchlist', narrow);
+        await screen('watchlist', '#sidebar');
+        await page.goto('/compare');
+        await page.getByRole('textbox', { name: 'Code A', exact: true }).waitFor();
+        await screen('compare', '.compare-page');
+      });
+    }
+    if (w.strays.length) throw new Error(`${w.strays.length} colours or fonts outside the theme, first: ${w.strays.slice(0, 5).join('; ')}`);
     await report();
   },
 };

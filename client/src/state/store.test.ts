@@ -359,52 +359,63 @@ describe('barCountdown setting', () => {
   });
 });
 
-describe('theme setting', () => {
-  async function fresh(saved?: unknown) {
+describe('colour mode setting', () => {
+  async function fresh(saved: Record<string, unknown> = {}) {
     vi.resetModules();
     stubStorage();
     vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
-    if (saved !== undefined) {
-      seedRaw('prefs.v1', JSON.stringify({ providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, theme: saved }));
-    }
-    const { useStore } = await import('./store');
-    track(useStore);
-    useStore.getState().init();
-    return useStore;
-  }
-
-  // One test per saved value: each re-imports the whole store, which a loaded machine cannot do six times in one time limit.
-  it.each([undefined, 'classic', 'nope', 1, null, '__proto__'])('loads classic for a saved value of %j', async (saved) => {
-    expect((await fresh(saved)).getState().theme).toBe('classic');
-  });
-
-  it('setTheme saves to prefs.v1, applies it, and an unknown id saves classic', async () => {
-    const useStore = await fresh();
-    const { registerTheme, getTheme, theme, setTheme: activate } = await import('../lib/theme');
-    registerTheme('fixture', { ...theme } as never);
-    useStore.getState().setTheme('fixture');
-    useStore.getState().flushPersist();
-    expect(stored('prefs.v1').theme).toBe('fixture');
-    expect(getTheme()).toBe('fixture');
-    useStore.getState().setTheme('nope');
-    useStore.getState().flushPersist();
-    expect(stored('prefs.v1').theme).toBe('classic');
-    activate('classic');
-  });
-
-  it('applyStoredTheme applies the saved id before the page mounts', async () => {
-    vi.resetModules();
-    stubStorage();
-    seedRaw('prefs.v1', JSON.stringify({ providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, theme: 'fixture' }));
+    seedRaw('prefs.v1', JSON.stringify({ providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, ...saved }));
     const attrs = new Map<string, string>();
     vi.stubGlobal('document', { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } });
     const lib = await import('../lib/theme');
-    lib.registerTheme('fixture', { ...lib.theme } as never);
-    const { applyStoredTheme } = await import('./store');
+    const { useStore, applyStoredTheme } = await import('./store');
+    track(useStore);
+    return { useStore, applyStoredTheme, lib, attrs };
+  }
+
+  // One test per saved value: each re-imports the whole store, which a loaded machine cannot do many times in one time limit.
+  it.each([
+    ['nothing', {}],
+    ['a stored Classic', { theme: 'classic' }],
+    ['a stored OpenMarket', { theme: 'openmarket' }],
+    ['an unknown mode', { mode: 'sepia' }],
+    ['a mode that is no string', { mode: 1 }],
+    ['a null mode', { mode: null }],
+    ['a prototype name', { mode: '__proto__' }],
+  ])('loads the OpenMarket look in Dark for %s', async (_label, saved) => {
+    const { useStore, applyStoredTheme, lib, attrs } = await fresh(saved);
     applyStoredTheme();
-    expect(lib.getTheme()).toBe('fixture');
-    expect(attrs.get('data-theme')).toBe('fixture');
-    lib.setTheme('classic');
+    useStore.getState().init();
+    expect(useStore.getState().mode).toBe('dark');
+    expect(lib.getTheme()).toBe('openmarket');
+    expect(attrs.get('data-theme')).toBe('openmarket');
+    expect(attrs.get('data-mode')).toBe('dark');
+  });
+
+  it('setMode applies the mode and saves it; an unknown id saves dark', async () => {
+    const { useStore, applyStoredTheme, lib, attrs } = await fresh();
+    applyStoredTheme();
+    useStore.getState().init();
+    useStore.getState().setMode('cream');
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1')).toMatchObject({ mode: 'cream' });
+    expect(useStore.getState().mode).toBe('cream');
+    expect(attrs.get('data-mode')).toBe('cream');
+    expect(lib.theme.bg).toBe(lib.modeColors('cream').bg);
+    useStore.getState().setMode('nope');
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1').mode).toBe('dark');
+    expect(attrs.get('data-mode')).toBe('dark');
+  });
+
+  it('applyStoredTheme applies the saved mode before the page mounts, and it loads into the store', async () => {
+    const { useStore, applyStoredTheme, lib, attrs } = await fresh({ mode: 'light' });
+    applyStoredTheme();
+    expect(lib.getMode()).toBe('light');
+    expect(attrs.get('data-theme')).toBe('openmarket');
+    expect(attrs.get('data-mode')).toBe('light');
+    useStore.getState().init();
+    expect(useStore.getState().mode).toBe('light');
   });
 });
 
@@ -710,7 +721,7 @@ describe('chart registry and flat prefs', () => {
     buildTimeframes: true,
     historyLoading: 'all',
     barCountdown: false,
-    theme: 'classic',
+    mode: 'cream',
     highLowLabels: false,
     pineHigherBars: 'finished',
     jobPlace: 'server',

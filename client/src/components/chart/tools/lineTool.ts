@@ -1,3 +1,4 @@
+import { labelChipFill } from '../../../lib/theme';
 import { HIT_TOLERANCE, distToSegment, extendSegment, measureSummary, type Pt } from '../../../lib/drawingGeometry';
 import { cssColor, type SettingField } from '../../../lib/drawingStyle';
 import { lineDistance } from '../../../lib/geometry/lines';
@@ -76,7 +77,7 @@ function drawStats(ctx: CanvasRenderingContext2D, lines: string[], b: Pt, view: 
   const ly = Math.max(2, Math.min(b.y - lh / 2, view.height - lh - 2));
   ctx.beginPath();
   ctx.roundRect(lx, ly, lw, lh, 4);
-  ctx.fillStyle = 'rgba(23,23,27,0.92)';
+  ctx.fillStyle = labelChipFill();
   ctx.fill();
   ctx.strokeStyle = color;
   ctx.lineWidth = 1;

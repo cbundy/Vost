@@ -1,7 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { MODE_IDS } from '../../../shared/themes.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getTheme, isThemeId, onThemeChange, registerTheme, setTheme, theme, themeColors, themeFont, themeIds, themeVar, upColor, type ThemeColors } from './theme';
+import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getMode, getTheme, isThemeId, labelChipFill, modeColors, onThemeChange, registerTheme, rgba, setMode, setTheme, theme, useActiveTheme, useAppearance, themeColors, themeFont, themeIds, themeVar, upColor, type ThemeColors } from './theme';
 
 const css = readFileSync(fileURLToPath(new URL('../styles.css', import.meta.url)), 'utf8');
 const rootBlock = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
@@ -300,5 +303,104 @@ describe('switching theme', () => {
 
   it('gives a var() reference for a key', () => {
     expect(themeVar('accent2')).toBe('var(--accent-2)');
+  });
+});
+
+const modesCss = readFileSync(fileURLToPath(new URL('../themes/modes.css', import.meta.url)), 'utf8');
+/** The declarations of a mode's block; dark is the plain block of openmarket.css. */
+function modeBlock(mode: string): string {
+  if (mode === 'dark') return omBlock;
+  return new RegExp(`:root\\[data-theme='openmarket'\\]\\[data-mode='${mode}'\\]\\s*\\{([^}]*)\\}`).exec(modesCss)?.[1] ?? '';
+}
+const properties = (block: string): string[] => [...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]);
+
+describe('colour modes', () => {
+  const attrs = new Map<string, string>();
+  beforeEach(() => {
+    attrs.clear();
+    vi.stubGlobal('document', { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } });
+    setTheme('openmarket');
+  });
+  afterEach(() => {
+    setMode('dark');
+    setTheme('classic');
+    vi.unstubAllGlobals();
+  });
+
+  it('the property check sees a missing property', () => {
+    const without = omBlock.replace(/--scrim:[^;]+;/, '');
+    expect(properties(omBlock).filter((p) => !properties(without).includes(p))).toEqual(['--scrim']);
+  });
+
+  for (const mode of MODE_IDS) {
+    it(`${mode}: its block defines every custom property the dark block defines`, () => {
+      expect(properties(omBlock).length).toBeGreaterThan(60);
+      expect(properties(omBlock).filter((p) => !properties(modeBlock(mode)).includes(p))).toEqual([]);
+    });
+
+    it(`${mode}: its JS palette equals its CSS block`, () => {
+      for (const [key, cssVar] of Object.entries(THEME_CSS_VARS)) {
+        expect(declared(modeBlock(mode), cssVar)?.replace(/\s*\/\*.*$/, '').toLowerCase(), cssVar).toBe(modeColors(mode)[key as keyof ThemeColors]);
+      }
+      setMode(mode);
+      expect({ ...theme }).toEqual(modeColors(mode));
+      expect([upColor(), downColor(), editorTheme().background]).toEqual([modeColors(mode).green, modeColors(mode).red, modeColors(mode).bg2]);
+    });
+
+    it(`${mode}: body text and muted labels are readable`, () => {
+      const t = modeColors(mode);
+      for (const bg of [t.bg, t.panel]) {
+        expect(contrast(t.text, bg)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(t.muted, bg)).toBeGreaterThanOrEqual(3);
+        expect(contrast(t.muted2, bg)).toBeGreaterThanOrEqual(3);
+      }
+    });
+  }
+
+  it('Light and Cream declare a light colour scheme, the dark grounds do not', () => {
+    for (const mode of ['light', 'cream']) expect(modeBlock(mode)).toMatch(/color-scheme:\s*light;/);
+    for (const mode of ['dark', 'gray']) expect(modeBlock(mode)).not.toContain('color-scheme');
+  });
+
+  it('gives every light mode dark grid lines, washes and label boxes, and the dark modes pale ones', () => {
+    for (const mode of MODE_IDS) {
+      setMode(mode);
+      const light = mode === 'light' || mode === 'cream';
+      for (const value of [chartTheme.grid, chartTheme.gridFaint]) expect(value.startsWith('rgba(255,255,255'), `${mode} ${value}`).toBe(mode === 'dark');
+      expect(editorTheme().dark, mode).toBe(!light);
+      expect(labelChipFill(), mode).toBe(light ? rgba(modeColors(mode).bg, 0.92) : 'rgba(23,23,27,0.92)');
+    }
+  });
+
+  it('setMode sets data-mode, notifies listeners and changes what useAppearance gives', () => {
+    const read = (): string => renderToString(createElement(() => createElement('i', null, `${useAppearance()} ${useActiveTheme()}`)));
+    expect(read()).toContain('openmarket:dark');
+    const listener = vi.fn();
+    const off = onThemeChange(listener);
+    setMode('gray');
+    off();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(attrs.get('data-mode')).toBe('gray');
+    expect(getMode()).toBe('gray');
+    expect(getTheme()).toBe('openmarket');
+    expect(read()).toContain('openmarket:gray');
+    expect(read()).toMatch(/openmarket:gray openmarket</);
+  });
+
+  it('falls back to dark for an unknown mode', () => {
+    setMode('light');
+    setMode('sepia');
+    expect(getMode()).toBe('dark');
+    expect(attrs.get('data-mode')).toBe('dark');
+    expect(theme.bg).toBe('#0f0f0f');
+  });
+
+  it('every component that paints from the palette repaints on a mode change, not only on a look change', () => {
+    const src = fileURLToPath(new URL('..', import.meta.url));
+    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !/\.test\.|lib\/theme\.ts$/.test(f));
+    const using = (hook: string): string[] => files.filter((f) => readFileSync(`${src}/${f}`, 'utf8').includes(`${hook}()`)).map((f) => f.split('/').pop()!).sort();
+    // the look id only chooses a layout
+    expect(using('useActiveTheme')).toEqual(['App.tsx', 'ChartRangeBar.tsx', 'TopBar.tsx']);
+    expect(using('useAppearance').length).toBe(10);
   });
 });

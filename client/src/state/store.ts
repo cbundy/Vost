@@ -8,7 +8,8 @@
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { DEFAULT_BAR_POS, sanitizeBarPos, sanitizeCursorKind, sanitizeFavorites, sanitizeLastTool, type BarPos, type CursorKind } from '../lib/drawingRail';
 import { create } from 'zustand';
-import { DEFAULT_THEME_ID, isThemeId, setTheme as setActiveTheme } from '../lib/theme';
+import { setMode as setActiveMode, setTheme as setActiveTheme } from '../lib/theme';
+import { DEFAULT_MODE_ID, isModeId, type ModeId } from '../../../shared/themes.ts';
 import type { Dataset } from '../types';
 import { uid } from '../types';
 import { appendMessage, markAllRead, type InboxMessage, type MessageSeverity } from '../lib/messages';
@@ -104,7 +105,7 @@ interface Prefs {
   buildTimeframes?: boolean;
   historyLoading?: HistoryLoading;
   barCountdown?: boolean;
-  theme?: string;
+  mode?: ModeId;
   highLowLabels?: boolean;
   pineHigherBars?: 'forming' | 'finished';
   jobPlace?: JobSetting;
@@ -123,12 +124,16 @@ const PREFS_KEY = 'prefs.v1';
 /** A stored model name the server would take (at most 200 characters), else none. */
 const sanitizeModel = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : null);
 
-/** A stored theme id as a known one; anything else is the default theme. */
-const sanitizeTheme = (v: unknown): string => (isThemeId(v) ? v : DEFAULT_THEME_ID);
+/** A stored colour mode as a known one; anything else is the default mode. */
+const sanitizeMode = (v: unknown): ModeId => (isModeId(v) ? v : DEFAULT_MODE_ID);
 
-/** Applies the saved theme (registry and `data-theme`); the page calls it once storage is ready, before it mounts. */
+/**
+ * Applies the look and the saved colour mode (`data-theme`, `data-mode`); the page calls it once storage is ready,
+ * before it mounts. A saved `theme` of an older version does not count: there is one look.
+ */
 export function applyStoredTheme(): void {
-  setActiveTheme(sanitizeTheme(loadJson<Prefs>(PREFS_KEY, defaultPrefs).theme));
+  setActiveTheme('openmarket');
+  setActiveMode(sanitizeMode(loadJson<Prefs>(PREFS_KEY, defaultPrefs).mode));
 }
 const DATASETS_KEY = 'datasets.v1';
 const MAX_PERSISTED_DATASETS_BYTES = 4_500_000;
@@ -242,8 +247,8 @@ export interface AppState {
   historyLoading: HistoryLoading;
   /** Show the time left in the last bar under the last price. */
   barCountdown: boolean;
-  /** The colour theme's id (a registered theme; `classic` when unknown). */
-  theme: string;
+  /** The colour mode. */
+  mode: ModeId;
   /** Show High and Low labels on the price scale for the bars on screen. */
   highLowLabels: boolean;
   /** Pine: whether the live bar sees the forming higher-timeframe bar or only finished ones. */
@@ -328,8 +333,8 @@ export interface AppState {
   setBuildTimeframes(v: boolean): void;
   setHistoryLoading(v: HistoryLoading): void;
   setBarCountdown(v: boolean): void;
-  /** Switches the colour theme now (charts, drawings and the editor repaint) and saves the choice. */
-  setTheme(id: string): void;
+  /** Switches the colour mode now (charts, drawings and the editor repaint) and saves the choice. */
+  setMode(id: string): void;
   setHighLowLabels(v: boolean): void;
   setPineHigherBars(v: 'forming' | 'finished'): void;
   setJobPlace(v: JobSetting): void;
@@ -420,7 +425,7 @@ export const useStore = create<AppState>()((set, get) => {
       buildTimeframes: s.buildTimeframes,
       historyLoading: s.historyLoading,
       barCountdown: s.barCountdown,
-      theme: s.theme,
+      mode: s.mode,
       assistantModel: s.assistantModel ?? undefined,
       highLowLabels: s.highLowLabels,
       pineHigherBars: s.pineHigherBars,
@@ -625,7 +630,7 @@ export const useStore = create<AppState>()((set, get) => {
     buildTimeframes: false,
     historyLoading: 'scroll',
     barCountdown: true,
-    theme: DEFAULT_THEME_ID,
+    mode: DEFAULT_MODE_ID,
     highLowLabels: true,
     pineHigherBars: 'forming',
     jobPlace: 'browser',
@@ -737,7 +742,7 @@ export const useStore = create<AppState>()((set, get) => {
         buildTimeframes: prefs.buildTimeframes === true,
         historyLoading: prefs.historyLoading === 'all' ? 'all' : 'scroll',
         barCountdown: prefs.barCountdown !== false,
-        theme: sanitizeTheme(prefs.theme),
+        mode: sanitizeMode(prefs.mode),
         highLowLabels: prefs.highLowLabels !== false,
         pineHigherBars: prefs.pineHigherBars === 'finished' ? 'finished' : 'forming',
         jobPlace: sanitizeJobSetting(prefs.jobPlace),
@@ -903,10 +908,10 @@ export const useStore = create<AppState>()((set, get) => {
       persistPrefs();
     },
 
-    setTheme(id) {
-      const next = sanitizeTheme(id);
-      setActiveTheme(next);
-      set({ theme: next });
+    setMode(id) {
+      const next = sanitizeMode(id);
+      setActiveMode(next);
+      set({ mode: next });
       persistPrefs();
     },
 

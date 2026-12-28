@@ -5,11 +5,13 @@ import type { JobSetting } from '../lib/benchmark';
 import { Modal } from './Modal';
 import { BenchmarkSection } from './BenchmarkSection';
 import { loadBenchmark } from '../lib/benchmark';
-import { DEFAULT_THEME_ID } from '../lib/theme';
+import type { ModeId } from '../../../shared/themes.ts';
 
-export const THEME_OPTIONS: { value: string; label: string; hint: string }[] = [
-  { value: DEFAULT_THEME_ID, label: 'Classic', hint: 'The Vost look: deep black ground with a blue accent.' },
-  { value: 'openmarket', label: 'OpenMarket', hint: 'Neutral dark greys with a near-white accent, Inter and Roboto Mono.' },
+export const MODE_OPTIONS: { value: ModeId; label: string; hint: string }[] = [
+  { value: 'dark', label: 'Dark', hint: 'Near-black ground, the default.' },
+  { value: 'gray', label: 'Gray', hint: 'A softer blue-grey dark.' },
+  { value: 'light', label: 'Light', hint: 'White ground with dark ink.' },
+  { value: 'cream', label: 'Cream', hint: 'Warm paper ground with deep teal ink.' },
 ];
 
 const PINE_OPTIONS: { value: 'forming' | 'finished'; label: string; hint: string }[] = [
@@ -51,17 +53,17 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const setPineHigherBars = useStore((s) => s.setPineHigherBars);
   const jobPlace = useStore((s) => s.jobPlace);
   const setJobPlace = useStore((s) => s.setJobPlace);
-  const theme = useStore((s) => s.theme);
-  const setTheme = useStore((s) => s.setTheme);
+  const mode = useStore((s) => s.mode);
+  const setMode = useStore((s) => s.setMode);
   const [benchmark, setBenchmark] = useState(loadBenchmark);
   return (
     <Modal title="Settings" onClose={onClose} width={460}>
       <Section title="Appearance">
         <fieldset className="settings-row">
-          <legend>Theme</legend>
-          {THEME_OPTIONS.map((o) => (
+          <legend>Mode</legend>
+          {MODE_OPTIONS.map((o) => (
             <label key={o.value} className="settings-radio">
-              <input type="radio" name="theme" value={o.value} checked={theme === o.value} onChange={() => setTheme(o.value)} />
+              <input type="radio" name="mode" value={o.value} checked={mode === o.value} onChange={() => setMode(o.value)} />
               <span>
                 <span className="settings-radio-label">{o.label}</span>
                 <span className="hint settings-radio-hint">{o.hint}</span>

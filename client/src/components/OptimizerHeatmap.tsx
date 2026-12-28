@@ -3,7 +3,7 @@ import { METRIC_LABELS, type MetricKey, type OptimizeRow } from '../lib/backtest
 import { formatMetric } from '../lib/backtest/optimizerTable';
 import { fmtNum, fmtPct } from '../lib/format';
 import { heatColor } from '../lib/heatColor';
-import { downColor, upColor, useActiveTheme } from '../lib/theme';
+import { downColor, upColor, useAppearance } from '../lib/theme';
 
 export function Heatmap({
   rows,
@@ -21,7 +21,7 @@ export function Heatmap({
 }) {
   const [rowKey, setRowKey] = useState(keys[0]);
   const [colKey, setColKey] = useState(keys[1] ?? '');
-  useActiveTheme(); // the cells are painted from JS: repaint when the theme changes
+  useAppearance(); // the cells are painted from JS: repaint when the theme changes
   if (!rowKey) return null;
 
   const best = rows[0];
