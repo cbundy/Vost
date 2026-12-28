@@ -1,0 +1,13 @@
+profile	throttle	interaction	runs	frames	frame_median_ms	frame_p95_ms	frame_max_ms	over_16_7	over_50	longtask_max_ms	loaf_max_ms	input_delay_max_ms	event_max_ms	settle_median_ms	settle_max_ms
+heavy	1x	idle	5	956	16.7	16.7	33.3	345	0	0	0	-	-	-	-
+heavy	1x	idle-countdown-off	5	948	16.7	16.8	150.1	396	1	0	180.2	-	-	-	-
+heavy	1x	pan	5	238	16.7	33.4	83.4	91	6	90	98.3	22.5	64	-	-
+heavy	1x	zoom	5	208	16.7	33.3	83.3	72	2	96	101.2	-	-	-	-
+heavy	1x	crosshair	5	268	16.7	33.3	66.7	84	2	63	55.4	17.7	48	-	-
+heavy	1x	draw-trend-line	5	191	16.7	16.8	83.3	44	1	0	58.4	32.6	104	-	-
+heavy	1x	drag-drawing	5	242	16.7	16.8	66.7	51	1	0	66.4	26.6	88	-	-
+heavy	1x	symbol-switch-away	5	40	16.7	550.8	816.6	16	7	803	839.6	69.1	848	638.3	892.9
+heavy	1x	symbol-switch-back	5	40	16.7	552.4	833.2	14	7	821	848.9	43	896	612	929.4
+heavy	1x	tf-1d-to-1h	5	38	16.7	1063.3	1233.3	18	10	1167	1232.7	-	-	1463.4	1680.5
+heavy	1x	tf-1h-to-1d	5	40	16.7	989.1	1116.6	20	10	1069	1123.6	-	-	1324.5	1464.1
+heavy	1x	bars-1000-to-20000	5	41	16.7	233.4	266.7	18	5	209	290.5	209.3	304	294.3	329
