@@ -71,6 +71,8 @@ import { createDocStore } from './settings/store.ts';
 import { handleStrategyMaker, isStrategyMakerPath } from './strategyMaker/route.ts';
 import { createRelay } from './live/relay.ts';
 import { handleLive } from './live/route.ts';
+import { createOrderFlowRelay } from './live/orderFlowRelay.ts';
+import { handleOrderFlow } from './live/orderFlowRoute.ts';
 import { describeRecord, readRecordConfig, recordedFilter } from './candles/recordConfig.ts';
 import { createRecorder } from './candles/recorder.ts';
 import { adapters } from './providers/index.ts';
@@ -237,6 +239,8 @@ const candles = await openCandleStore({ dir: DATA_DIR });
 const recordConfig = readRecordConfig(process.env, (line) => console.warn(line));
 const apiDeps = createApiDeps({ candles, coinMarketCapKey: process.env.VOST_COINMARKETCAP_API_KEY?.trim() || undefined, isRecorded: recordedFilter(recordConfig), onOutcome: (provider, feed, result) => status.registry.record(provider, feed, result, 'traffic') });
 
+const orderFlow = createOrderFlowRelay({ fetch: apiDeps.fetch });
+
 const recorder = createRecorder({
   config: recordConfig,
   store: candles,
@@ -349,6 +353,10 @@ const server = http.createServer(async (req, res) => {
     return handleLive(req, res, url, relay);
   }
 
+  if (url.pathname === '/api/orderflow') {
+    return handleOrderFlow(req, res, url, orderFlow);
+  }
+
   if (url.pathname === '/api/status') {
     return void handleStatus(req, res, url, status);
   }
@@ -366,6 +374,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  → http://localhost:${PORT}`);
   console.log(`  → market data: /api/providers, /api/history, /api/symbols, /api/search, /api/market-info, /api/status`);
   console.log(`  → live candles: /api/live`);
+  console.log(`  → order flow (trades and order book): /api/orderflow`);
   console.log(`  → MCP (AI apps): /api/mcp (actions ${mcpToken ? 'on' : 'off'})`);
   console.log(`  → assistant: /api/assistant (model ${llmConfig ? new URL(llmConfig.url).host : 'off'})`);
   console.log(`  → price alerts: /api/alerts (stored in ${DATA_DIR}; Telegram ${telegram.configured ? 'on' : 'off'})`);
@@ -389,6 +398,7 @@ const shutdown = (): void => {
   pool.close();
   recorder.stop(); // unsubscribes its feeds and aborts its fill, before the relay and the store go
   relay.closeAll(); // ends the streams, so server.close does not wait on them
+  orderFlow.closeAll();
   settingsChanges.close();
   candles.close();
   server.close(() => void saved.finally(() => process.exit(0)));

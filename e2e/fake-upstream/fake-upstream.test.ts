@@ -11,6 +11,11 @@ import { createCnHkAdapter } from '../../server/providers/cnhk/index.ts';
 import { adapters } from '../../server/providers/index.ts';
 import { createSymbolCache } from '../../server/providers/symbolCache.ts';
 import { setTestUpstream } from '../../server/testUpstream.ts';
+import { createOrderFlowRelay } from '../../server/live/orderFlowRelay.ts';
+import type { OrderFlowBook, OrderFlowBookDelta, OrderFlowTrade } from '../../shared/orderFlow.ts';
+import { advanceTick } from './data.ts';
+import { BOOK_LEVELS, GAP_AT_DIFF, binanceOrderFlowSubscription } from './orderFlow.ts';
+import { coinbaseSubscription, binanceSubscription } from './live.ts';
 import { createIndicators } from '../../server/pine/indicators.ts';
 import { createLibraries } from '../../server/pine/libraries.ts';
 import { createLlmClient } from '../../server/assistant/llm.ts';
@@ -196,8 +201,8 @@ function watch(provider: string, host?: 'fallback') {
       statuses.push(ev.status);
       poke();
     },
-    onKline: (c) => {
-      klines.push(c);
+    onItem: ({ candle }) => {
+      klines.push(candle);
       poke();
     },
     onLog: () => undefined,
@@ -298,6 +303,87 @@ describe('fake upstream live feeds, through the real socket and WebSocket', () =
     const other = await fetch(`${fake.url}/https/api.telegram.org/bottest-token/getMe`, { method: 'POST', body: '{}' });
     expect(other.status).toBe(404);
   });
+});
+
+describe('fake upstream order flow', () => {
+  interface Diff {
+    U: number;
+    u: number;
+    pu?: number;
+  }
+  const depth = async (host: string, path: string) =>
+    (await (await fetch(`${fake.url}/https/${host}${path}?symbol=BTCUSDT&limit=1000`)).json()) as { lastUpdateId: number; bids: string[][]; asks: string[][] };
+
+  it.each([
+    ['api.binance.com', '/api/v3/depth'],
+    ['fapi.binance.com', '/fapi/v1/depth'],
+  ])('%s answers an uncrossed depth snapshot', async (host, path) => {
+    const s = await depth(host, path);
+    expect([s.bids.length, s.asks.length]).toEqual([BOOK_LEVELS, BOOK_LEVELS]);
+    expect(Number(s.bids[0][0])).toBeGreaterThan(Number(s.bids[1][0]));
+    expect(Number(s.asks[0][0])).toBeGreaterThan(Number(s.bids[0][0]));
+  });
+
+  it.each([false, true])('depth diffs chain by id, straddle the snapshot, and skip exactly one (futures %s)', async (futures) => {
+    const sub = binanceOrderFlowSubscription(futures ? '/public/ws/btcusdt@depth@100ms' : '/ws/btcusdt@depth@100ms', futures)!;
+    const { lastUpdateId } = await depth('api.binance.com', '/api/v3/depth');
+    const diffs: Array<Diff | null> = [];
+    for (let i = 0; i < GAP_AT_DIFF * 3; i++) {
+      advanceTick();
+      const made = sub.frame(1000);
+      diffs.push(Array.isArray(made) ? null : (JSON.parse(made as string) as Diff));
+    }
+    expect(diffs.map((d, i) => (d ? -1 : i)).filter((i) => i >= 0)).toEqual([GAP_AT_DIFF - 1]);
+    expect(diffs[0]!.U).toBeLessThanOrEqual(lastUpdateId);
+    expect(diffs[0]!.u).toBeGreaterThanOrEqual(lastUpdateId + 1);
+    for (let i = 1; i < diffs.length; i++) {
+      const [a, b] = [diffs[i - 1], diffs[i]];
+      if (!a || !b) continue;
+      expect(b.U).toBe(a.u + 1);
+      expect(b.pu).toBe(futures ? a.u : undefined);
+    }
+  });
+
+  it('streams each futures route only what the real host does', () => {
+    expect(binanceOrderFlowSubscription('/public/ws/btcusdt@aggTrade', true)).toBeNull();
+    expect(binanceOrderFlowSubscription('/market/ws/btcusdt@depth@100ms', true)).toBeNull();
+    expect(binanceOrderFlowSubscription('/ws/btcusdt@aggTrade', true)).toBeNull();
+    expect(binanceOrderFlowSubscription('/market/ws/btcusdt@aggTrade', true)).not.toBeNull();
+  });
+
+  it('leaves the kline frames as they were, and alternates the side of Coinbase matches', () => {
+    const k = JSON.parse(binanceSubscription('/ws/btcusdt@kline_1m')!.frame(120) as string) as { e: string; k: object };
+    expect([k.e, Object.keys(k.k)]).toEqual(['kline', ['t', 'T', 's', 'i', 'o', 'c', 'h', 'l', 'v', 'x']]);
+    const matches = coinbaseSubscription({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['matches'] })!;
+    const sides = [1, 2, 3, 4].map(() => (JSON.parse(matches.frame(120) as string) as { side: string }).side);
+    expect(new Set([sides[0], sides[1]])).toEqual(new Set(['buy', 'sell']));
+    expect(sides.slice(2)).toEqual(sides.slice(0, 2));
+  });
+
+  it.each([
+    ['binance', 'BTCUSDT', 2],
+    ['binance-perps', 'BTCUSDT', 2],
+    ['coinbase', 'BTC-USD', 1],
+  ])('%s: the real relay gets trades and a book that survives the gap', async (provider, symbol, books) => {
+    const got = { books: [] as OrderFlowBook[], deltas: [] as OrderFlowBookDelta[], trades: [] as OrderFlowTrade[] };
+    const relay = createOrderFlowRelay({ log: () => undefined });
+    try {
+      relay.subscribe(provider, symbol, {
+        onStatus: () => undefined,
+        onTrades: (t) => got.trades.push(...t),
+        onBook: (b) => got.books.push(b),
+        onBookDelta: (d) => got.deltas.push(d),
+        onEnd: () => undefined,
+      });
+      await expect
+        .poll(() => got.books.length >= books && got.deltas.some((d) => d.seq === got.books.at(-1)!.seq) && new Set(got.trades.map((t) => t.side)).size, { timeout: 15_000, interval: 100 })
+        .toBe(2);
+      expect(got.books).toHaveLength(books); // one per sync: Binance loses a diff once, Coinbase nothing
+      expect(got.books[0].bids).toHaveLength(BOOK_LEVELS);
+    } finally {
+      relay.closeAll();
+    }
+  }, 20_000);
 });
 
 describe('fake upstream TradingView library endpoints, through the real Libraries lookup', () => {

@@ -1,0 +1,74 @@
+/**
+ * Wire types of the order flow feed, shared by the server and the client:
+ * `GET /api/orderflow?sub=<key>&sub=<key>...` is a server-sent-events stream of
+ * `status` (a `LiveStatusEvent`), `trades`, `book` and `bookDelta`, each tagged
+ * with the `sub` key it belongs to.
+ */
+
+/** Most distinct markets one `/api/orderflow` stream serves. */
+export const MAX_ORDER_FLOW_SUBS = 8;
+
+/** Most levels per side a `book` event carries (the ones nearest the touch). */
+export const MAX_BOOK_LEVELS = 1000;
+
+export type OrderFlowSide = 'buy' | 'sell';
+
+export interface OrderFlowTrade {
+  /** UNIX time in **milliseconds**. */
+  time: number;
+  price: number;
+  size: number;
+  /** The aggressor: the side that crossed the spread. */
+  side: OrderFlowSide;
+}
+
+export type BookLevel = [price: number, size: number];
+
+/** The whole book, each side best first. A new `seq` follows every (re)sync with the exchange. */
+export interface OrderFlowBook {
+  bids: BookLevel[];
+  asks: BookLevel[];
+  seq: number;
+}
+
+/** Changed levels of the book with the same `seq`: the new size of each, 0 removes it. */
+export interface OrderFlowBookDelta {
+  bids: BookLevel[];
+  asks: BookLevel[];
+  seq: number;
+}
+
+/** Event `trades`: what traded since the previous one, oldest first. */
+export interface OrderFlowTradesEvent {
+  trades: OrderFlowTrade[];
+  sub?: string;
+}
+
+/** Event `book`. */
+export interface OrderFlowBookEvent extends OrderFlowBook {
+  sub?: string;
+}
+
+/** Event `bookDelta`. */
+export interface OrderFlowBookDeltaEvent extends OrderFlowBookDelta {
+  sub?: string;
+}
+
+/** A subscription key: `<provider>:<symbol>` (the symbol may itself contain `:`). */
+export function orderFlowKey(provider: string, symbol: string): string {
+  return `${provider}:${symbol}`;
+}
+
+/** Parses a subscription key (splitting on the first `:` only), or null when malformed. */
+export function parseOrderFlowKey(key: string): { provider: string; symbol: string } | null {
+  const at = key.indexOf(':');
+  if (at <= 0 || at === key.length - 1) return null;
+  return { provider: key.slice(0, at), symbol: key.slice(at + 1) };
+}
+
+const SUPPORTED = new Set(['binance', 'binance-perps', 'coinbase']);
+
+/** Whether this provider's markets have live trades and an order book. */
+export function orderFlowSupport(provider: string): boolean {
+  return SUPPORTED.has(provider);
+}

@@ -21,16 +21,17 @@ export interface ParsedKline {
 }
 
 /** What a feed gets each time its socket opens: output that dies with that connection. */
-export interface FeedOpenContext {
-  /** Publishes candles; a no-op once this connection closed or a newer one opened. */
-  emit(items: ParsedKline[]): void;
+export interface FeedOpenContext<T = ParsedKline> {
+  /** Publishes items (candles, for a kline feed); a no-op once this connection closed or a newer one opened. */
+  emit(items: T[]): void;
   log(severity: LiveLogEvent['severity'], text: string): void;
   timers: Timers;
   /** Registers `fn` to run once when this connection ends (closed, dropped or replaced). */
   onClose(fn: () => void): void;
 }
 
-export interface LiveFeed {
+/** One upstream stream; `T` is what its frames turn into (candles unless said otherwise). */
+export interface LiveFeed<T = ParsedKline> {
   url: string;
   /** Mirror host tried after `fallbackAfter` failed attempts. */
   fallbackUrl?: string;
@@ -44,12 +45,12 @@ export interface LiveFeed {
   /** Keepalive: send `ping` every `pingMs` while open. */
   pingMs?: number;
   ping?: string;
-  /** Maps one raw frame to zero or more candles; may throw on a malformed frame. */
-  parse: (raw: string) => ParsedKline[];
+  /** Maps one raw frame to zero or more items; may throw on a malformed frame. */
+  parse: (raw: string) => T[];
   /** The same for one binary frame. Set only by feeds whose exchange pushes binary data; `parse` then gets just the text frames. */
-  parseBinary?: (data: Uint8Array) => ParsedKline[];
+  parseBinary?: (data: Uint8Array) => T[];
   /** Runs on every open (first connect and each reconnect), after `subscribe` was sent. */
-  onOpen?: (ctx: FeedOpenContext) => void;
+  onOpen?: (ctx: FeedOpenContext<T>) => void;
 }
 
 export interface LiveFeedDeps {

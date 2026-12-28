@@ -4,6 +4,7 @@
  */
 import { eastmoneyHistory, eastmoneySearch, tencentHistory, tencentSearch } from './cnhk.ts';
 import { bars, TIMEFRAME_SECONDS, type Bar } from './data.ts';
+import { binanceDepth } from './orderFlow.ts';
 import { indicatorFacade, indicatorSearch, scriptPage } from './pine-indicators.ts';
 import { tradingViewFacade, tradingViewSearch } from './pine-libraries.ts';
 
@@ -44,6 +45,9 @@ const binance: Handler = (url, nowSec) => {
   if (url.pathname === '/fapi/v1/premiumIndex') {
     const symbol = url.searchParams.get('symbol') ?? '';
     return json({ symbol, markPrice: markPrice(symbol, nowSec), lastFundingRate: '0.00004700', nextFundingTime: nextFundingMs(nowSec) });
+  }
+  if (url.pathname === '/api/v3/depth' || url.pathname === '/fapi/v1/depth') {
+    return json(binanceDepth(url.searchParams.get('symbol') ?? ''));
   }
   if (url.pathname === '/api/v3/klines' || url.pathname === '/fapi/v1/klines') {
     const step = BINANCE_STEPS[url.searchParams.get('interval') ?? ''];

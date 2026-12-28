@@ -3,14 +3,15 @@
  * protobuf bytes), with the subscribe and ping messages each one speaks. One call to `frame()` per push.
  */
 import { barAt, TIMEFRAME_SECONDS } from './data.ts';
+import { coinbaseLevel2Subscription } from './orderFlow.ts';
 import { bybitStep, gateStep, okxRow, okxStep } from './rest.ts';
 
 /** What one socket asked for. */
 export interface Subscription {
   symbol: string;
   step: number;
-  /** Builds the frame for the candle forming at `nowSec`: text, or bytes for a binary frame. */
-  frame(nowSec: number): string | Uint8Array;
+  /** Builds what one push sends at `nowSec`: a text frame, bytes for a binary one, or several text frames (or none). */
+  frame(nowSec: number): string | Uint8Array | string[];
 }
 
 const forming = (symbol: string, step: number, nowSec: number) => barAt(symbol, Math.floor(nowSec / step) * step, step, nowSec);
@@ -88,12 +89,15 @@ export function okxSubscription(msg: unknown): Subscription | null {
 
 /**
  * Coinbase Exchange: `{type:'subscribe', product_ids:[..], channels:['matches']}`. The first frame is
- * the `last_match`, then one `match` per push, priced at the fake forming bar's close, with rising ids.
+ * the `last_match`, then one `match` per push, priced at the fake forming bar's close, with rising ids
+ * and the maker's side in turn. `channels:['level2_batch']` is the order book (./orderFlow.ts).
  */
 export function coinbaseSubscription(msg: unknown): Subscription | null {
   const m = msg as { type?: string; product_ids?: string[]; channels?: unknown[] };
-  if (m?.type !== 'subscribe' || !m.product_ids?.[0] || !m.channels?.includes('matches')) return null;
+  if (m?.type !== 'subscribe' || !m.product_ids?.[0]) return null;
   const symbol = m.product_ids[0];
+  if (m.channels?.includes('level2_batch')) return coinbaseLevel2Subscription(symbol);
+  if (!m.channels?.includes('matches')) return null;
   const step = 60;
   let tradeId = 1000;
   return {
@@ -112,7 +116,7 @@ export function coinbaseSubscription(msg: unknown): Subscription | null {
         product_id: symbol,
         size: '0.01',
         price: String(b.close),
-        side: 'buy',
+        side: tradeId % 2 === 0 ? 'sell' : 'buy',
       });
     },
   };
@@ -188,7 +192,10 @@ export function gateSubscription(msg: unknown): Subscription | null {
 export function subscribeAck(host: string, msg: unknown): string | null {
   if (host === 'ws.kraken.com') return JSON.stringify({ method: 'subscribe', result: (msg as { params?: unknown }).params, success: true });
   if (host === 'stream.bybit.com') return JSON.stringify({ success: true, ret_msg: '', op: 'subscribe' });
-  if (host === 'ws-feed.exchange.coinbase.com') return JSON.stringify({ type: 'subscriptions', channels: [{ name: 'matches', product_ids: (msg as { product_ids?: string[] }).product_ids }] });
+  if (host === 'ws-feed.exchange.coinbase.com') {
+    const { channels, product_ids } = msg as { channels?: string[]; product_ids?: string[] };
+    return JSON.stringify({ type: 'subscriptions', channels: [{ name: channels?.[0], product_ids }] });
+  }
   if (host === 'wbs-api.mexc.com') return JSON.stringify({ id: 0, code: 0, msg: (msg as { params?: string[] }).params?.join(',') });
   if (host === 'api.gateio.ws') return JSON.stringify({ channel: 'spot.candlesticks', event: 'subscribe', result: { status: 'success' } });
   if (host === 'ws.okx.com') return JSON.stringify({ event: 'subscribe', arg: (msg as { args?: unknown[] }).args?.[0] });

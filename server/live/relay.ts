@@ -205,7 +205,7 @@ export function createRelay(deps: RelayDeps = {}): Relay {
             created.status = ev;
             each(created, (s) => s.onStatus(ev));
           },
-          onKline: (candle: Candle, closed: boolean) => {
+          onItem: ({ candle, closed }) => {
             created.lastKline = { candle, closed };
             each(created, (s) => s.onKline(created.lastKline!));
           },
