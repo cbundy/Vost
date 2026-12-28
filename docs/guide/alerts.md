@@ -42,6 +42,10 @@ Words in double braces in the **Note** are filled in when the alert fires, in th
 | `{{open}}`, `{{high}}`, `{{low}}`, `{{close}}`, `{{volume}}` | That value of the candle that fired the alert, as a plain number |
 | `{{time}}` | When it fired, in UTC, such as `2026-01-02T03:04:05.000Z` |
 
+A note typed as `capture run {{symbol}} at {{close}}` reads like this when it fires:
+
+![The alert popup with the symbol and price filled into the note](../evidence/alerts-637/alerts-popup-desktop.png)
+
 An alert can also call a web address (a webhook), for example a Discord or Slack channel's. When it fires, the server posts the message there once, and the alert shows **Webhook: sent** or **Webhook: failed** with the reason. A note written as JSON, such as `{"content": "{{symbol}} at {{close}}"}` for Discord, is sent exactly like that; any other note is sent with the alert's details. Until the new create view ships, the webhook address is set through the [API](../DEPLOYMENT.md) or [MCP](mcp.md), not in the Alerts dialog.
 
 ## Where alerts are saved

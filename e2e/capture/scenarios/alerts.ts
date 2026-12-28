@@ -24,6 +24,9 @@ export const alerts: Scenario = {
         for (const a of list.alerts) await fetch(`/api/alerts/${encodeURIComponent(a.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' } });
       });
       telegramBefore = telegramCalls().length;
+      // The last viewport's alert was announced as the page loaded, and its popup covers the bell.
+      await page.reload();
+      await ctx.waitForChart();
       await bell.click();
       await panel.getByTestId('alerts-client-only').waitFor();
       if ((await panel.getByRole('button', { name: 'Add alert' }).count()) !== 0) throw new Error('the create form is shown for Demo');
