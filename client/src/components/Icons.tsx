@@ -45,6 +45,14 @@ export const IndicatorIcon = () => (
   </Svg>
 );
 
+export const OptionsIcon = () => (
+  <Svg size={16}>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M3 12h18" />
+    <path d="M12 3v18" />
+  </Svg>
+);
+
 export const ChatIcon = () => (
   <Svg size={16}>
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />

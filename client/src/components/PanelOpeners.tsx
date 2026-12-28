@@ -12,7 +12,7 @@ export interface PanelOpenersProps {
   triggerRef: MutableRefObject<HTMLButtonElement | null>;
 }
 
-/** One toolbar button that opens the panel on a section: Indicators, Layers (the Object tree) or the Watchlist toggle. */
+/** One toolbar button that opens the panel on a section: Indicators, Options, Layers (the Object tree) or the Watchlist toggle. */
 export function PanelOpener({ section, label, compact, drawer }: PanelOpenersProps & { section: SidePanelSection; label: string; compact: boolean }) {
   const rail = useRail(drawer);
   const sec = SIDE_SECTIONS.find((s) => s.id === section)!;
@@ -35,7 +35,7 @@ export function PanelOpener({ section, label, compact, drawer }: PanelOpenersPro
   );
 }
 
-/** The Panels button and its menu of the five sections. */
+/** The Panels button and its menu of the side panel sections. */
 export function PanelsMenu({ compact, drawer, triggerRef }: PanelOpenersProps & { compact: boolean }) {
   const rail = useRail(drawer);
   return (

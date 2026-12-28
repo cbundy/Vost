@@ -1,0 +1,133 @@
+/** What the Options side panel reads out of a chart symbol and an options snapshot: the currency, the figures as text and the study list. */
+import type { OptionsCurrency } from '../../../shared/options.ts';
+import { fromPrefixed } from '../../../shared/symbolPrefixes.ts';
+
+/** Quote assets and contract words that may follow the base of a pair. */
+const QUOTES = ['FDUSD', 'PYUSD', 'USDT', 'USDC', 'TUSD', 'BUSD', 'USDE', 'DAI', 'USD', 'EUR', 'GBP', 'TRY', 'BRL', 'JPY', 'AUD', 'CAD', 'CHF', 'PLN', 'BTC', 'XBT', 'ETH', 'BNB', 'SOL'];
+const CONTRACTS = ['PERP', 'PERPETUAL', 'SWAP'];
+
+/** `UBTC` and `UETH` are Hyperliquid's spot bitcoin and ether. */
+const BASES: Record<string, OptionsCurrency> = { BTC: 'BTC', XBT: 'BTC', UBTC: 'BTC', ETH: 'ETH', UETH: 'ETH' };
+
+/** Providers that list stocks, where a bare `BTC` or `ETH` is a fund's ticker and not the coin. */
+const STOCK_PROVIDERS = ['yahoo', 'cn-hk'];
+
+/** The base of a native symbol: the part before the separator, or what is left before a quote or contract word. */
+function baseOf(providerId: string, symbol: string): string | null {
+  const s = symbol.replace(/\.P$/, '');
+  const [base, ...rest] = s.split(/[-/_]/);
+  if (rest.length > 0) return rest.every((part) => QUOTES.includes(part) || CONTRACTS.includes(part)) ? base : null;
+  if (BASES[s]) return STOCK_PROVIDERS.includes(providerId) ? null : s;
+  const ending = [...CONTRACTS, ...QUOTES].find((q) => s.endsWith(q) && BASES[s.slice(0, -q.length)]);
+  return ending ? s.slice(0, -ending.length) : null;
+}
+
+const currencyOf = (providerId: string, symbol: string): OptionsCurrency | null => BASES[baseOf(providerId, symbol) ?? ''] ?? null;
+
+/**
+ * The currency whose options describe a chart's symbol, or null when there are none. Takes every provider's spelling
+ * (`BTCUSDT`, `BTC-USD`, `XBTUSD`, `ETH-USDT-SWAP`, a bare Hyperliquid coin) and a `PREFIX:TICKER` name, including one
+ * inside the name of a saved fetch.
+ */
+export function optionsCurrency(symbol: string, providerId = ''): OptionsCurrency | null {
+  const text = symbol.trim().toUpperCase();
+  const prefixed = /(?:^|· )([A-Z]{2,12}:[^\s·]+)/.exec(text)?.[1];
+  if (!prefixed) return currencyOf(providerId, text);
+  // A China or Hong Kong symbol stays prefixed, and names a stock or an index: no coin is found in it.
+  const named = fromPrefixed(prefixed);
+  return named && 'providerId' in named ? currencyOf(named.providerId, named.symbol.toUpperCase()) : null;
+}
+
+/** What a figure that does not exist reads as. */
+export const NO_FIGURE = '-';
+
+const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
+const grouped = (v: number, digits = 0): string => v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** Signed USD with one decimal and a unit: `+$54.4M`, `-$30.7M`, `+$1.2B`. */
+export function compactMoney(v: number | null | undefined): string {
+  if (!finite(v)) return NO_FIGURE;
+  const abs = Math.abs(v);
+  const units = ['', 'K', 'M', 'B', 'T'];
+  let i = 0;
+  let scaled = abs;
+  // 999,950 rounds to 1000.0K, so it reads as 1.0M.
+  while (i < units.length - 1 && Number(scaled.toFixed(i === 0 ? 0 : 1)) >= 1000) {
+    scaled /= 1000;
+    i++;
+  }
+  const amount = scaled.toFixed(i === 0 ? 0 : 1);
+  const sign = Number(amount) === 0 ? '' : v > 0 ? '+' : '-';
+  return `${sign}$${amount}${units[i]}`;
+}
+
+/** A strike in USD with thousands separators: `52,000`. */
+export const formatStrike = (v: number | null | undefined): string => (finite(v) ? v.toLocaleString('en-US') : NO_FIGURE);
+
+/** The expected move in USD: `±908`. */
+export const formatMove = (v: number | null | undefined): string => (finite(v) ? `±${grouped(v)}` : NO_FIGURE);
+
+/** A figure already in percent: `±1.8%`. */
+export const formatMovePercent = (v: number | null | undefined): string => (finite(v) ? `±${v.toFixed(1)}%` : NO_FIGURE);
+
+export const formatRatio = (v: number | null | undefined): string => (finite(v) ? v.toFixed(2) : NO_FIGURE);
+
+/** A difference of implied volatilities (decimal) in signed vol points: `+4.4`. */
+export function formatVolPoints(v: number | null | undefined): string {
+  if (!finite(v)) return NO_FIGURE;
+  const points = (v * 100).toFixed(1);
+  if (Number(points) === 0) return '0.0';
+  return v > 0 ? `+${points}` : points;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const two = (n: number): string => String(n).padStart(2, '0');
+
+/** `Mon 28 Dec, 08:00 UTC`, whatever zone the machine is in. */
+export function formatExpiry(ms: number): string {
+  const d = new Date(ms);
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
+}
+
+/** An expiry's date alone: `Dec 28`. */
+export function formatExpiryDay(ms: number): string {
+  const d = new Date(ms);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
+
+/** Time left, started hours counted whole: `23h`, and past 48 hours `2d 5h`. */
+export function formatTimeLeft(expiry: number, now: number): string {
+  const hours = Math.max(0, Math.ceil((expiry - now) / 3_600_000));
+  return hours > 48 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours}h`;
+}
+
+export type StudyId =
+  | 'gex-profile'
+  | 'expected-move'
+  | 'gex-curve'
+  | 'strike-lanes'
+  | 'greek-exposure'
+  | 'options-heatmap'
+  | 'exposure-history'
+  | 'options-dashboard'
+  | 'odds-cloud'
+  | 'spot-exposures'
+  | 'strike-breakdown'
+  | 'strike-matrix';
+
+/** The studies of the Levels tab, in the order it lists them. The thumbnails are drawn by id (`StudyThumb`). */
+export const OPTIONS_STUDIES: ReadonlyArray<{ id: StudyId; name: string; description: string }> = [
+  { id: 'gex-profile', name: 'GEX Profile', description: 'Per-strike gamma exposure profile with Max Pain, the gamma flip and the walls.' },
+  { id: 'expected-move', name: 'Expected Move', description: 'How far the options market thinks price can move, as lines on the chart.' },
+  { id: 'gex-curve', name: 'GEX Curve', description: 'Net gamma exposure as a curve over a strike or a hypothetical spot price.' },
+  { id: 'strike-lanes', name: 'Strike Lanes', description: 'Strike lanes on the price chart: traded volume on every strike over time.' },
+  { id: 'greek-exposure', name: 'Greek Exposure', description: 'A snapshot of now: where dealers (options market makers) are exposed, by greek.' },
+  { id: 'options-heatmap', name: 'Options Heatmap', description: 'Strike-by-time map of options gamma exposure (GEX) behind the candles.' },
+  { id: 'exposure-history', name: 'Exposure History', description: 'How dealer exposure has changed over time.' },
+  { id: 'options-dashboard', name: 'Options Dashboard', description: 'The main options figures together in one table on the chart.' },
+  { id: 'odds-cloud', name: 'Options Odds Cloud', description: 'The price range the options market gives each probability, as a cloud.' },
+  { id: 'spot-exposures', name: 'Spot Exposures', description: 'Dealer exposure as it would be at other spot prices.' },
+  { id: 'strike-breakdown', name: 'Strike Breakdown', description: 'Calls, puts and open interest of each strike, side by side.' },
+  { id: 'strike-matrix', name: 'Strike Matrix', description: 'A table of exposure by strike and expiry.' },
+];
