@@ -237,3 +237,91 @@ describe('barSlotTime', () => {
     expect(barSlotTime([500], -0.2)).toBe(500);
   });
 });
+
+/** `values` behind a proxy that counts element reads. */
+function counted<T>(values: T[]): { array: T[]; reads: () => number } {
+  let reads = 0;
+  const array = new Proxy(values, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+  return { array, reads: () => reads };
+}
+
+describe('bar interval memo', () => {
+  const many = () => Array.from({ length: 1000 }, (_, i) => 1_000_000 + i * H);
+
+  it('walks a times array once, however often it extrapolates', () => {
+    const t = counted(many());
+    expect(medianInterval(t.array)).toBe(H);
+    const walked = t.reads();
+    expect(walked).toBeGreaterThanOrEqual(1000);
+    expect(medianInterval(t.array)).toBe(H);
+    expect(t.reads()).toBe(walked);
+    timeToLogical(t.array, 0);
+    logicalToTime(t.array, 5000);
+    expect(t.reads() - walked).toBeLessThan(10);
+  });
+  it('does not walk the bars to place a time inside the data', () => {
+    const t = counted(many());
+    expect(timeToLogical(t.array, 1_000_000 + 500.5 * H)).toBe(500.5);
+    expect(logicalToTime(t.array, 500.5)).toBe(1_000_000 + 500.5 * H);
+    expect(barSlotTime(t.array, 500.4)).toBe(1_000_000 + 500 * H);
+    expect(t.reads()).toBeLessThan(40);
+  });
+  it('gives another array with other gaps its own interval', () => {
+    const a = [0, 10, 20];
+    const b = [0, 300, 600];
+    expect(medianInterval(a)).toBe(10);
+    expect(medianInterval(b)).toBe(300);
+    expect(medianInterval(a)).toBe(10);
+    expect(timeToLogical(a, 40)).toBe(4);
+    expect(timeToLogical(b, 1200)).toBe(4);
+  });
+  it('places times exactly on short, repeated and irregular arrays, past both ends', () => {
+    // [times, time, logical]; the step is 60 with fewer than two distinct bars, else the median positive gap.
+    const cases: Array<[number[], number, number]> = [
+      [[100], 40, -1],
+      [[100], 220, 2],
+      [[100, 100], 40, -1],
+      [[100, 100], 160, 2],
+      [[0, 10, 10, 20], 10, 2],
+      [[0, 10, 10, 20], 40, 5],
+      [[0, 7, 27, 30, 130], -13.5, -1],
+      [[0, 7, 27, 30, 130], 17, 1.5],
+      [[0, 7, 27, 30, 130], 157, 6],
+    ];
+    for (const [times, time, logical] of cases) {
+      expect(timeToLogical(times, time)).toBe(logical);
+      // Again, from the remembered interval.
+      expect(timeToLogical(times, time)).toBe(logical);
+    }
+    expect(logicalToTime([100], -1)).toBe(40);
+    expect(logicalToTime([100, 100], 3)).toBe(220);
+    expect(logicalToTime([0, 7, 27, 30, 130], -1)).toBe(-13.5);
+    expect(logicalToTime([0, 7, 27, 30, 130], 6)).toBe(157);
+  });
+  it('snapToBar reads the bar times once per candles array and follows a new array', () => {
+    let timeReads = 0;
+    const candles = many().map((time) => ({
+      get time() {
+        timeReads++;
+        return time;
+      },
+      open: 1,
+      high: 2,
+      low: 0,
+      close: 1,
+    }));
+    const anchor = { time: 1_000_000 + 500.2 * H, price: 2.1 };
+    const snapped = { time: 1_000_000 + 500 * H, price: 2 };
+    expect(snapToBar(candles, anchor)).toEqual(snapped);
+    timeReads = 0;
+    expect(snapToBar(candles, anchor)).toEqual(snapped);
+    expect(timeReads).toBe(1);
+    // Older bars prepended: a new array, so the same anchor is placed against the new times.
+    expect(snapToBar([{ time: 1_000_000 - H, open: 1, high: 2, low: 0, close: 1 }, ...candles], anchor)).toEqual(snapped);
+  });
+});
