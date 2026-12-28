@@ -301,14 +301,14 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
     // An open popup is painted over every drawing, so it is pressed first.
     for (let i = this.drawings.length - 1; i >= 0; i--) {
       const d = this.drawings[i];
-      if (d.id === this.skipId || !this.popupOpen(d) || !this.shown(d) || !this.inView(d, window, width)) continue;
+      if (d.id === this.skipId || !this.popupOpen(d) || !this.inView(d, window, width) || !this.shown(d)) continue;
       const tool = getTool(d.tool);
       const pts = tool?.popupHit && this.points(d);
       if (tool?.popupHit && pts && tool.popupHit(pts, p, this.viewFor(d), opts.tolerance)) return { id: d.id, handle: null };
     }
     for (let i = this.drawings.length - 1; i >= 0; i--) {
       const d = this.drawings[i];
-      if (!this.shown(d) || !this.inView(d, window, width)) continue;
+      if (!this.inView(d, window, width) || !this.shown(d)) continue;
       const tool = getTool(d.tool);
       const pts = tool && this.points(d);
       if (tool && pts && tool.hit(pts, p, this.viewFor(d), opts.tolerance)) return { id: d.id, handle: null };
@@ -326,9 +326,9 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
       const all = [...this.drawings, ...(this.measure ? [this.measure] : []), ...(this.draft ? [this.draft] : [])];
       const window = this.window();
       for (const d of all) {
-        if (d.id === this.skipId || !this.shown(d)) continue;
         // The draft and the measure follow the pointer and are always painted.
-        if (d !== this.draft && d !== this.measure && !this.inView(d, window, mediaSize.width)) continue;
+        const follows = d === this.draft || d === this.measure;
+        if (d.id === this.skipId || (!follows && !this.inView(d, window, mediaSize.width)) || !this.shown(d)) continue;
         const tool = getTool(d.tool);
         const pts = tool && this.points(d);
         if (!tool || !pts) continue;
@@ -366,7 +366,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
       }
       // Popups last, so no drawing covers one.
       for (const d of this.drawings) {
-        if (d.id === this.skipId || !this.popupOpen(d) || !this.shown(d) || !this.inView(d, window, mediaSize.width)) continue;
+        if (d.id === this.skipId || !this.popupOpen(d) || !this.inView(d, window, mediaSize.width) || !this.shown(d)) continue;
         const tool = getTool(d.tool);
         const pts = tool?.popup && this.points(d);
         if (!tool?.popup || !pts) continue;
