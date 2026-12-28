@@ -7,9 +7,10 @@ import type { Candle } from '../types';
 import type { PineCalculation, PineInputValue } from './pine/types';
 import type { TimeframeKind } from './drawingStyle';
 import type { IndicatorStyle } from './plotStyle';
+import { EXPIRY_ALL, EXPIRY_NEAREST } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -19,6 +20,8 @@ export interface IndicatorParamSpec {
   min?: number;
   max?: number;
   step?: number;
+  /** The only values the param takes; the settings show them as a list. */
+  choices?: Array<{ value: number; label: string }>;
 }
 
 export interface IndicatorMeta {
@@ -31,6 +34,19 @@ export interface IndicatorMeta {
 }
 
 export const PALETTE = ['#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6', '#eab308'];
+
+function expiryParam(value: number): IndicatorParamSpec {
+  return {
+    key: 'expiry',
+    label: 'Expiry',
+    type: 'int',
+    default: value,
+    choices: [
+      { value: EXPIRY_NEAREST, label: 'Nearest expiry' },
+      { value: EXPIRY_ALL, label: 'All expiries' },
+    ],
+  };
+}
 
 export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
   sma: {
@@ -95,6 +111,22 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     ],
     defaultColor: '#3b82f6',
     description: 'Moving average convergence/divergence',
+  },
+  'gex-profile': {
+    kind: 'gex-profile',
+    name: 'GEX Profile',
+    pane: 'main',
+    params: [expiryParam(EXPIRY_ALL)],
+    defaultColor: '#23d18b',
+    description: 'Gamma exposure per options strike (BTC and ETH)',
+  },
+  'expected-move': {
+    kind: 'expected-move',
+    name: 'Expected Move',
+    pane: 'main',
+    params: [expiryParam(EXPIRY_NEAREST)],
+    defaultColor: '#3b82f6',
+    description: 'How far the options market thinks price can move (BTC and ETH)',
   },
   pine: {
     kind: 'pine',

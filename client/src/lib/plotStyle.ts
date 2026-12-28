@@ -7,6 +7,7 @@ import { LINE_STYLES, type LineStyle } from './drawingStyle';
 import type { ComputedSeries, IndicatorSpec } from './indicatorCompute';
 import { computeIndicator } from './indicatorCompute';
 import type { PineSeriesDesc } from './pine/chartSeries';
+import { isOptionsStudy, STUDY_PLOTS, type StudyPlot } from './optionsStudies';
 
 export type PlotType = 'line' | 'linebr' | 'step' | 'histogram' | 'area' | 'circles';
 
@@ -285,10 +286,15 @@ export interface PlotRow {
   color: string;
   width: number;
   lineStyle: LineStyle;
+  /** Only the colour, opacity and visibility can be set: the plot is not a series. */
+  paintOnly?: boolean;
 }
 
 /** The plots of a built-in indicator, in drawing order. */
 export function plotRowsBuiltin(spec: IndicatorSpec): PlotRow[] {
+  if (isOptionsStudy(spec.kind)) {
+    return Object.values<StudyPlot>(STUDY_PLOTS[spec.kind]).map((p) => ({ key: p.key, title: p.title, hline: false, type: 'line', color: p.color(), width: 1, lineStyle: 'solid', paintOnly: true }));
+  }
   return computeIndicator({ ...spec, style: undefined }, []).map((cs) => {
     const b = styledBuiltin(cs, undefined, []);
     return { key: cs.key, title: cs.title, hline: false, type: b.type, color: b.color, width: b.width, lineStyle: b.lineStyle };

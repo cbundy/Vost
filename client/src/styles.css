@@ -919,6 +919,10 @@ button.icon {
   letter-spacing: 0.2px;
 }
 
+.legend-row-note {
+  color: var(--muted);
+}
+
 .legend-row-params,
 .legend-row-na {
   font-family: var(--mono);
@@ -3590,6 +3594,159 @@ a:hover {
   font-size: 12.5px;
 }
 
+/* --------------------------- sound picker --------------------------- */
+
+.sound-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px;
+  background: var(--floating);
+  border: 1px solid var(--floating-border);
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+.sound-picker button {
+  border: 1px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+.sound-picker button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.sound-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.sound-picker .sound-tab {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.sound-picker .sound-tab:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.sound-picker .sound-tab[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--active);
+}
+.sound-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* The height of two rows, also on a short last page: the Default row does not move while paging. */
+  min-height: 165px;
+  align-content: start;
+  gap: 9px;
+}
+.sound-picker .sound-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+/* The hover rules of bare buttons would paint behind the label and over the dots, so these name the state too. */
+.sound-picker .sound-card:hover:not(:disabled) {
+  background: none;
+}
+.sound-card-face {
+  position: relative;
+  display: block;
+  height: 56px;
+  padding: 0 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+}
+.sound-card:hover .sound-card-face {
+  border-color: var(--border-3);
+}
+.sound-card[aria-pressed='true'] .sound-card-face {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.sound-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--muted);
+}
+.sound-check {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sound-card .sound-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.sound-card-label {
+  line-height: 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 2px;
+}
+.sound-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sound-card-time {
+  flex: none;
+  color: var(--muted);
+}
+.sound-dots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.sound-picker .sound-dot,
+.sound-picker .sound-dot:hover:not(:disabled) {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  /* The button is larger than the dot it draws, to be easy to hit. */
+  background: radial-gradient(circle, var(--border-3) 0 3.5px, transparent 4px);
+}
+.sound-picker .sound-dot[aria-pressed='true'],
+.sound-picker .sound-dot[aria-pressed='true']:hover:not(:disabled) {
+  background: radial-gradient(circle, var(--text) 0 3.5px, transparent 4px);
+}
+.sound-picker .sound-default {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 3px;
+  border: 0;
+  /* Square, so the divider above it does not curl at its ends. */
+  border-radius: 0;
+  border-top: 1px solid var(--border-2);
+  text-align: left;
+}
+.sound-picker .sound-default:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--border-2);
+}
+.sound-default-mark {
+  display: flex;
+  width: 12px;
+  height: 12px;
+}
+
 .alert-popups {
   position: fixed;
   top: 56px;
@@ -6116,6 +6273,13 @@ fieldset.settings-row + fieldset.settings-row {
   width: 100%;
   padding: 9px;
   font-weight: 600;
+}
+
+.options-show[aria-pressed='true'],
+.options-show[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--panel-3);
+  border-color: var(--primary-bg);
+  color: var(--text);
 }
 
 .options-caption {

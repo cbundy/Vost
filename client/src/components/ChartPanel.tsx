@@ -47,6 +47,7 @@ import { PaneLegendActions, PriceLegendRows } from './IndicatorLegend';
 import { builtinParams, priceLegendRows } from '../lib/paneLegend';
 import { usePineSeries } from './usePineSeries';
 import { useBarCountdown } from './chart/useBarCountdown';
+import { useOptionsStudies } from './options/useOptionsStudies';
 import { usePriceScale } from './chart/usePriceScale';
 import { PriceScaleButtons } from './PriceScaleButtons';
 import { useVisibleHighLow } from './chart/useVisibleHighLow';
@@ -169,7 +170,6 @@ export function ChartPanel({
   /** The indicator whose settings dialog is open from a legend row. */
   const settingsId = useChart((s) => s.settingsId);
   const setSettingsId = useChart((s) => s.openIndicatorSettings);
-  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns), [indicators, timeframe, pineRuns]);
 
   const precision = useMemo(() => {
     const last = candles[candles.length - 1];
@@ -467,6 +467,8 @@ export function ChartPanel({
     const c = cs[cs.length - 1];
     return c ? { time: c.time, close: c.close, up: c.close >= c.open, color: bc.get(c.time) } : null;
   }, timeframe, replayPhase);
+  const optionsNote = useOptionsStudies(chartApi, chartApi ? candleSeriesRef.current : null, drawn, candles);
+  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNote), [indicators, timeframe, pineRuns, optionsNote]);
   useVisibleHighLow(chartApi, chartApi ? candleSeriesRef.current : null);
   const drawings = useDrawings(chartApi, chartApi ? candleSeriesRef.current : null, containerRef, active);
 

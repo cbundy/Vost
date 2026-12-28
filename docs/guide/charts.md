@@ -89,6 +89,10 @@ The number of bars the average gain and loss are smoothed over. A shorter length
 
 The MACD line is the **Fast** average minus the **Slow** one; **Signal** is the span of the average of that line, and the histogram is the line minus the signal.
 
+#### Options study expiry
+
+The [GEX Profile and Expected Move](options.md#studies-on-the-chart) have one input, **Expiry**: **Nearest expiry** or **All expiries**.
+
 #### Calculation settings
 
 A Pine script that declares a timeframe also has **Timeframe** (the bars it runs on) and **Wait for timeframe closes** (on: a value shows only where its higher bar closes; off: the last value holds on every chart bar).

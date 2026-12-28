@@ -34,7 +34,7 @@ function sanitizeOne(kind: IndicatorKind, raw: unknown): IndicatorDefault | null
   const given = typeof r.params === 'object' && r.params !== null ? (r.params as Record<string, unknown>) : {};
   for (const p of INDICATOR_META[kind].params) {
     const v = given[p.key];
-    if (typeof v !== 'number' || !Number.isFinite(v)) {
+    if (typeof v !== 'number' || !Number.isFinite(v) || (p.choices && !p.choices.some((c) => c.value === v))) {
       params[p.key] = p.default;
       continue;
     }

@@ -1,5 +1,6 @@
 /** What the Options side panel reads out of a chart symbol and an options snapshot: the currency, the figures as text and the study list. */
 import type { OptionsCurrency } from '../../../shared/options.ts';
+import type { OptionsStudyKind } from './optionsStudies';
 import { fromPrefixed } from '../../../shared/symbolPrefixes.ts';
 
 /** Quote assets and contract words that may follow the base of a pair. */
@@ -131,3 +132,6 @@ export const OPTIONS_STUDIES: ReadonlyArray<{ id: StudyId; name: string; descrip
   { id: 'strike-breakdown', name: 'Strike Breakdown', description: 'Calls, puts and open interest of each strike, side by side.' },
   { id: 'strike-matrix', name: 'Strike Matrix', description: 'A table of exposure by strike and expiry.' },
 ];
+
+/** The studies of the list that can be put on a chart, each with the indicator it adds. The others are yet to come. */
+export const STUDY_KINDS: Partial<Record<StudyId, OptionsStudyKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move' };

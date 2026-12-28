@@ -2,7 +2,7 @@
  * The options panel's figures, as pure functions over the joined chain and the
  * spot. The formulas are written out in docs/DATA-SOURCES.md.
  */
-import type { GexRow, OptionInstrument, OptionsSummary } from '../../shared/options.ts';
+import type { ExpectedMove, GexRow, OptionInstrument, OptionsSummary } from '../../shared/options.ts';
 
 /** One option as the figures read it: the answered instrument plus what only the server needs. */
 export interface ChainOption extends OptionInstrument {
@@ -27,11 +27,8 @@ function mid(o: ChainOption): number | null {
   return o.bid !== null && o.ask !== null && o.bid > 0 && o.ask > 0 ? (o.bid + o.ask) / 2 : o.mark;
 }
 
-/** Call mid plus put mid at the strike closest to the forward (the lower one on a tie), nearest future expiry. */
-export function expectedMove(chain: ChainOption[], spot: number, now: number): OptionsSummary['expectedMove'] {
-  const nearest = futureExpiries(chain, now)[0];
-  if (!nearest) return null;
-  const [expiry, options] = nearest;
+/** Call mid plus put mid at one expiry's strike closest to its forward (the lower one on a tie). */
+function straddle(expiry: number, options: ChainOption[], spot: number): ExpectedMove | null {
   const forward = options[0].forward;
   const strikes = [...new Set(options.map((o) => o.strike))].sort((a, b) => Math.abs(a - forward) - Math.abs(b - forward) || a - b);
   const strike = strikes[0];
@@ -45,7 +42,18 @@ export function expectedMove(chain: ChainOption[], spot: number, now: number): O
   return { expiry, strike, move: call + put, percent: ((call + put) / spot) * 100 };
 }
 
-/** gamma x OI x contract size x spot^2 x 0.01 per strike, calls positive and puts negative, over all expiries. */
+/** The straddle of the nearest future expiry. */
+export function expectedMove(chain: ChainOption[], spot: number, now: number): ExpectedMove | null {
+  const nearest = futureExpiries(chain, now)[0];
+  return nearest ? straddle(...nearest, spot) : null;
+}
+
+/** The straddle of every future expiry that has one, nearest first. */
+export function expectedMoves(chain: ChainOption[], spot: number, now: number): ExpectedMove[] {
+  return futureExpiries(chain, now).flatMap(([expiry, options]) => straddle(expiry, options, spot) ?? []);
+}
+
+/** gamma x OI x contract size x spot^2 x 0.01 per strike, calls positive and puts negative, over the options given. */
 export function gexByStrike(chain: ChainOption[], spot: number): GexRow[] {
   const byStrike = new Map<number, GexRow>();
   for (const o of chain) {
@@ -100,7 +108,9 @@ export function summarize(chain: ChainOption[], spot: number, now: number): Opti
   for (const r of rows) if (!top || Math.abs(r.net) > Math.abs(top.net)) top = r;
   return {
     expectedMove: expectedMove(chain, spot, now),
+    expectedMoves: expectedMoves(chain, spot, now),
     gexByStrike: rows,
+    gexNearest: gexByStrike(futureExpiries(chain, now)[0]?.[1] ?? [], spot),
     totalGex,
     regime: totalGex > 0 ? 'long-gamma' : 'short-gamma',
     putCallRatio: putCallRatio(chain),

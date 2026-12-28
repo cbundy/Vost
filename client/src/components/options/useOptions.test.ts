@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OptionsCurrency, OptionsSnapshot } from '../../../../shared/options.ts';
 import type { PollDocLike } from '../../lib/visiblePoll';
-import { OPTIONS_POLL_MS, startOptionsPoll, type OptionsState } from './useOptions';
+import { createOptionsFeed, NO_OPTIONS, OPTIONS_POLL_MS, startOptionsPoll, type OptionsState } from './useOptions';
 
 const snapshot = (asOf: number) => ({ currency: 'BTC', asOf }) as OptionsSnapshot;
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -94,5 +94,69 @@ describe('options poll', () => {
       { data: snapshot(2), error: null },
     ]);
     h.stop();
+  });
+});
+
+describe('options feed', () => {
+  function feed() {
+    const timers = new Set<number>();
+    const calls: { currency: string; signal: AbortSignal; resolve: (s: OptionsSnapshot) => void }[] = [];
+    let ids = 0;
+    const made = createOptionsFeed({
+      doc: { hidden: false, addEventListener: () => undefined, removeEventListener: () => undefined },
+      setInterval: () => (timers.add(++ids), ids),
+      clearInterval: (h) => void timers.delete(h as number),
+      fetchOptions: (currency, signal) => new Promise((resolve) => calls.push({ currency, signal, resolve })),
+    });
+    return { ...made, calls, timers };
+  }
+
+  it('asks nothing without a subscriber', () => {
+    const f = feed();
+    f.retry('BTC');
+    expect([f.calls.length, f.timers.size]).toEqual([0, 0]);
+  });
+
+  it('starts one poll for two subscribers of a currency and tells both, a late one at once', async () => {
+    const f = feed();
+    const a: OptionsState[] = [];
+    const b: OptionsState[] = [];
+    const c: OptionsState[] = [];
+    f.subscribe('BTC', (s) => a.push(s));
+    f.subscribe('BTC', (s) => b.push(s));
+    expect([f.calls.length, f.timers.size]).toEqual([1, 1]);
+    f.calls[0].resolve(snapshot(1));
+    await flush();
+    f.subscribe('BTC', (s) => c.push(s));
+    expect([a, b, c].map((states) => states.map((s) => s.data?.asOf))).toEqual([[1], [1], [1]]);
+    expect(f.calls).toHaveLength(1);
+    f.subscribe('ETH', () => undefined);
+    expect(f.calls.map((call) => call.currency)).toEqual(['BTC', 'ETH']);
+  });
+
+  it('stops the poll with the last subscriber only, and starts afresh after', async () => {
+    const f = feed();
+    const first = f.subscribe('BTC', () => undefined);
+    const second = f.subscribe('BTC', () => undefined);
+    first();
+    first();
+    expect(f.timers.size).toBe(1);
+    expect(f.calls[0].signal.aborted).toBe(false);
+    second();
+    expect(f.timers.size).toBe(0);
+    expect(f.calls[0].signal.aborted).toBe(true);
+    const states: OptionsState[] = [];
+    f.subscribe('BTC', (s) => states.push(s));
+    expect(states).toEqual([]);
+    expect(f.calls).toHaveLength(2);
+  });
+
+  it('retry fetches again for every subscriber', () => {
+    const f = feed();
+    const states: OptionsState[] = [];
+    f.subscribe('BTC', (s) => states.push(s));
+    f.retry('BTC');
+    expect(states).toEqual([NO_OPTIONS]);
+    expect([f.calls.length, f.calls[0].signal.aborted, f.timers.size]).toEqual([2, true, 1]);
   });
 });

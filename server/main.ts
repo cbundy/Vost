@@ -84,6 +84,7 @@ import { createTrading, isTradingPath } from './trading/index.ts';
 import { handleMcp, isMcpPath, readMcpToken } from './mcp/route.ts';
 import { readTestUpstream, setTestUpstream } from './testUpstream.ts';
 import { themeDocsHtml } from './docsTheme.ts';
+import { MIME, TEXT_TYPES } from './staticTypes.ts';
 
 try {
   setTestUpstream(readTestUpstream(process.env));
@@ -96,28 +97,6 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const DIST = path.join(ROOT, 'client', 'dist');
 const PORT = Number(process.env.PORT ?? 8787);
 const HOST = process.env.HOST ?? '0.0.0.0';
-
-const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.txt': 'text/plain; charset=utf-8',
-  '.csv': 'text/csv; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.wasm': 'application/wasm',
-};
-
-const TEXT_TYPES = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.map', '.csv']);
 
 let version = '0.0.0';
 try {

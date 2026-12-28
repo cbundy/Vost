@@ -22,6 +22,7 @@ import { IndicatorStyleTab } from './IndicatorStyleTab';
 import { IndicatorTemplateMenu } from './IndicatorTemplateMenu';
 import { Modal } from './Modal';
 import { NumField } from './NumField';
+import { ParamSelect } from './ParamSelect';
 import { PineCalculationSection, PineInputList } from './PineInputControl';
 
 type Tab = 'source' | 'style' | 'visibility';
@@ -160,14 +161,18 @@ function BuiltinSource({ spec, match, onParam }: { spec: IndicatorSpec; match: M
               {help && <SettingHelpButton id={help} />}
             </span>
             <span className="ds-control">
-              <NumField
-                label={p.label}
-                value={spec.params[p.key] ?? p.default}
-                min={p.min}
-                max={p.max}
-                step={p.step ?? (p.type === 'int' ? 1 : 0.1)}
-                onCommit={(n) => onParam(p.key, n)}
-              />
+              {p.choices ? (
+                <ParamSelect param={p} value={spec.params[p.key]} onChange={(n) => onParam(p.key, n)} />
+              ) : (
+                <NumField
+                  label={p.label}
+                  value={spec.params[p.key] ?? p.default}
+                  min={p.min}
+                  max={p.max}
+                  step={p.step ?? (p.type === 'int' ? 1 : 0.1)}
+                  onCommit={(n) => onParam(p.key, n)}
+                />
+              )}
             </span>
           </div>
         );

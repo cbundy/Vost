@@ -17,6 +17,7 @@ export function PlotStylePopover({
   opacity,
   type,
   hline,
+  paintOnly = false,
   width,
   lineStyle,
   onChange,
@@ -27,13 +28,15 @@ export function PlotStylePopover({
   opacity: number;
   type: PlotType;
   hline: boolean;
+  /** No thickness or line style. */
+  paintOnly?: boolean;
   width: number;
   lineStyle: LineStyle;
   onChange: (patch: Partial<PlotStyle>) => void;
 }) {
   useAppearance(); // the swatches show the active theme's colours
   const hex = colorToHex(color);
-  const lineDrawn = hline || LINE_DRAWN.has(type);
+  const lineDrawn = !paintOnly && (hline || LINE_DRAWN.has(type));
   return (
     <div className="ind-pop" role="dialog" aria-label={`${title} style`}>
       <div className="dt-swatches">

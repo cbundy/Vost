@@ -140,6 +140,25 @@ describe('chart layouts in the app store', () => {
     expect(again.getState().charts[c].getState().indicators).toHaveLength(indicatorCount);
   });
 
+  it('the options studies and their settings survive a save and a load through layout.v1', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const chart = chartOf(app).getState();
+    const gex = chart.addIndicator('gex-profile');
+    const move = chart.addIndicator('expected-move');
+    chart.updateIndicator(gex, { params: { expiry: 0 }, style: { plots: { 'gex-profile_Positive': { color: '#112233' } } } });
+    chart.updateIndicator(move, { visible: false });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === gex || i.id === move)).toMatchObject([
+      { kind: 'gex-profile', params: { expiry: 0 }, visible: true, style: { plots: { 'gex-profile_Positive': { color: '#112233' } } } },
+      { kind: 'expected-move', params: { expiry: 0 }, visible: false },
+    ]);
+  });
+
   it('each chart keeps its own price scale mode through layout.v1, and a linear chart writes no key', async () => {
     vi.useFakeTimers();
     const app = await fresh();
