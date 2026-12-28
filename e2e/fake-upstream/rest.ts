@@ -4,6 +4,7 @@
  */
 import { eastmoneyHistory, eastmoneySearch, tencentHistory, tencentSearch } from './cnhk.ts';
 import { bars, TIMEFRAME_SECONDS, type Bar } from './data.ts';
+import { deribit } from './deribit.ts';
 import { binanceDepth } from './orderFlow.ts';
 import { indicatorFacade, indicatorSearch, scriptPage } from './pine-indicators.ts';
 import { tradingViewFacade, tradingViewSearch } from './pine-libraries.ts';
@@ -342,6 +343,7 @@ export const REST_HOSTS: Record<string, Handler> = {
   'ifzq.gtimg.cn': tencentHistory,
   'smartbox.gtimg.cn': tencentSearch,
   'api.coingecko.com': coingecko,
+  'www.deribit.com': deribit,
   'pro-api.coinmarketcap.com': coinmarketcap,
   // Search answers libraries for type=3 and indicators otherwise; /script/<id>/ is the script page.
   'www.tradingview.com': (url) => (url.pathname.startsWith('/script/') ? scriptPage(url) : url.searchParams.get('type') === '3' || url.pathname !== '/pubscripts-suggest-json/' ? tradingViewSearch(url) : indicatorSearch(url)),
