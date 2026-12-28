@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { IChartApi, IPriceLine, ISeriesApi } from 'lightweight-charts';
-import { chartTheme, useActiveTheme } from '../../lib/theme';
+import { chartTheme, useAppearance } from '../../lib/theme';
 import { barsInRange } from '../../lib/seriesValues';
 import { visibleHighLow, type HighLowBar } from '../../lib/visibleHighLow';
 import { useStore } from '../../state/store';
@@ -11,7 +11,7 @@ export function useVisibleHighLow(chart: IChartApi | null, series: ISeriesApi<'C
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
   const updateRef = useRef<(() => void) | null>(null);
-  const themeId = useActiveTheme();
+  const appearance = useAppearance();
 
   useEffect(() => {
     if (!chart || !series) return;
@@ -56,7 +56,7 @@ export function useVisibleHighLow(chart: IChartApi | null, series: ISeriesApi<'C
         /* the chart is already removed */
       }
     };
-  }, [chart, series, themeId]);
+  }, [chart, series, appearance]);
 
   useEffect(() => {
     updateRef.current?.();

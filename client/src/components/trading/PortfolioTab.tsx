@@ -2,7 +2,7 @@ import { AreaSeries, ColorType, createChart, type IChartApi, type ISeriesApi, ty
 import { useEffect, useMemo, useRef } from 'react';
 import type { TradingSnapshot } from '../../../../shared/trading.ts';
 import { fmtPct, fmtTime } from '../../lib/format';
-import { chartTheme, downColor, rgba, upColor, useActiveTheme } from '../../lib/theme';
+import { chartTheme, downColor, rgba, upColor, useAppearance } from '../../lib/theme';
 import { fmtTick } from '../../lib/time';
 import { equityOf, equitySeries, fmtAmount, fmtPnl, pnlClass, realizedNet, returnPct, unrealizedTotal, type EquityPoint } from '../../lib/trading';
 import { useStore } from '../../state/store';
@@ -11,9 +11,9 @@ function EquityLine({ points, gain }: { points: EquityPoint[]; gain: boolean }) 
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<{ chart: IChartApi; series: ISeriesApi<'Area'> } | null>(null);
   const timeZone = useStore((s) => s.timeZone);
-  const themeId = useActiveTheme();
+  const appearance = useAppearance();
 
-  // One chart per theme: prices move every second and only replace its data.
+  // One chart per appearance: prices move every second and only replace its data.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -33,14 +33,14 @@ function EquityLine({ points, gain }: { points: EquityPoint[]; gain: boolean }) 
       chartRef.current = null;
       chart.remove();
     };
-  }, [themeId]);
+  }, [appearance]);
 
   useEffect(() => {
     chartRef.current?.chart.applyOptions({
       localization: { timeFormatter: (t: Time) => fmtTime(t as number, { timeZone }) },
       timeScale: { tickMarkFormatter: (t: Time, type: number) => fmtTick(t as number, type, timeZone) },
     });
-  }, [timeZone, themeId]);
+  }, [timeZone, appearance]);
 
   useEffect(() => {
     const current = chartRef.current;
@@ -51,7 +51,7 @@ function EquityLine({ points, gain }: { points: EquityPoint[]; gain: boolean }) 
     // A young account's whole line can lie within minutes: label seconds then.
     current.chart.timeScale().applyOptions({ secondsVisible: points[points.length - 1].time - points[0].time < 3600 });
     current.chart.timeScale().fitContent();
-  }, [points, gain, themeId]);
+  }, [points, gain, appearance]);
 
   return <div ref={ref} className="portfolio-chart" data-testid="equity-line" />;
 }

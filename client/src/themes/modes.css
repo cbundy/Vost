@@ -1,0 +1,242 @@
+/*
+ * The Gray, Light and Cream modes of the OpenMarket look. Dark is the plain block of openmarket.css; each block here
+ * defines every custom property that block defines (theme.test.ts fails otherwise). A comment names the source:
+ * a `--mode-*` or other key of `.appearances.gray` / `.cream` in
+ * docs/spikes/openmarket-theme/raw/openmarket-tokens.json, a still of docs/spikes/openmarket-video/stills (Light,
+ * which was never measured), or `gap:` with how the value was derived.
+ */
+
+:root[data-theme='openmarket'][data-mode='gray'] {
+  --bg: #1a1c21; /* --mode-ground */
+  --bg-2: #23252a; /* gap: --mode-input-bg flattened over the ground */
+  --panel: #1f2126; /* --mode-card */
+  --panel-2: #1f2126; /* --mode-dialog */
+  --panel-3: #282a2f; /* --mode-raised */
+  --border: #34373d; /* --mode-hairline */
+  --border-2: #3a3d44; /* --mode-secondary-border */
+  --border-3: #484b52; /* --mode-line-strong */
+  --text: #d8dee9; /* --mode-ink */
+  --muted: #a0a5af; /* --mode-ink-muted */
+  --muted-2: #868b96; /* --mode-ink-faint */
+  --accent: #d8dee9; /* --mode-accent */
+  --accent-2: #ededed; /* --mode-ink-pill */
+  --green: #3fcf8e; /* --mode-live */
+  --red: #f28b8b; /* --mode-danger-text (the danger background is a wash here) */
+  --amber: #e0af68; /* --mode-warning-text */
+  --on-accent: #1a1c21; /* --mode-on-accent */
+  --accent-end: #d8d8d9; /* --mode-primary-hover */
+  --accent-hover: #ffffff; /* --mode-interval-on */
+  --accent-hover-end: #ededed; /* --mode-primary-bg */
+  --wash-rgb: 31, 33, 38; /* --mode-card-rgb */
+  --backdrop-rgb: 21, 23, 27; /* --mode-well-rgb */
+  --font-ui: 'Vost Inter', Inter, sans-serif;
+  --mono: 'Vost Roboto Mono', 'Roboto Mono', ui-monospace, monospace;
+  --font-legend: 'Vost Barlow Semi Condensed', 'Barlow Semi Condensed', sans-serif;
+  --menu-bg: #2a2a2d; /* --mode-floating */
+  --floating: #2a2a2d; /* --mode-floating */
+  --floating-border: #3a3d44; /* --mode-floating-border */
+  --shadow-floating: 0 4px 12px rgb(0 0 0 / 40%); /* --mode-floating-shadow */
+  --shadow-dialog: 0 8px 24px rgb(0 0 0 / 48%); /* --mode-dialog-shadow */
+  --scrim: rgba(0, 0, 0, 0.6); /* --mode-scrim */
+  --hover: rgba(216, 216, 216, 0.08); /* --mode-hover */
+  --active: rgba(216, 216, 216, 0.11); /* --mode-active */
+  --tooltip-bg: #282a2f; /* --mode-tooltip-bg */
+  --tooltip-ink: #b2b7c0; /* --mode-tooltip-ink */
+  --tooltip-title: #d8dee9; /* --mode-tooltip-title */
+  --input-bg: rgba(255, 255, 255, 0.04); /* --mode-input-bg */
+  --input-border: #3e4148; /* --mode-input-border */
+  --input-border-hover: #5c6066; /* --mode-input-border-hover */
+  --focus: #808080; /* --mode-focus */
+  --primary-bg: #ededed; /* --mode-primary-bg */
+  --primary-hover: #d8d8d9; /* --mode-primary-hover */
+  --primary-pressed: #c6c6c8; /* --mode-primary-pressed */
+  --primary-ink: #1a1c21; /* --mode-primary-ink */
+  --check-off-border: #7d828d; /* --mode-check-off-border */
+  --tab-rule: #d8dee9; /* --mode-tab-rule */
+  --radius-lg: 12px;
+  --control-h: 34px;
+  --ink-rgb: 216, 222, 233; /* --mode-fg-rgb */
+  --ink-strong: #d8dee9; /* --mode-tab-ink */
+  --ink-sub: #b2b7c0; /* --mode-ink-sub */
+  --control-hover-border: #5c6066; /* --mode-secondary-hover-border */
+  --legend-title: #959aa5; /* --legend-title-color */
+  --legend-value: #d8dee9; /* --legend-value-color */
+  --legend-backing: #1a1c21b3; /* --legend-values-bg */
+  --legend-btn: #8d929d; /* --legend-collapse-color */
+  --legend-btn-hover: #b2b7c0; /* --legend-collapse-hover-color */
+  --legend-btn-hover-bg: rgba(216, 222, 233, 0.05); /* --legend-summary-hover-bg */
+  --legend-btn-hover-border: rgba(216, 222, 233, 0.15); /* --legend-collapse-hover-border */
+  --shadow-sheet: 0 -8px 28px rgba(0, 0, 0, 0.5); /* gap: as dark */
+  /* gap: the syntax colours are dark's, the comment lifted to read on the lighter ground */
+  --syn-keyword: #c792ea;
+  --syn-type: #ffcb6b;
+  --syn-namespace: #82aaff;
+  --syn-meta: #f78c6c;
+  --syn-comment: #7f89a6;
+  --syn-string: #c3e88d;
+  --syn-number: #f78c6c;
+  --syn-special: #89ddff;
+  --syn-operator: #89ddff;
+}
+
+:root[data-theme='openmarket'][data-mode='light'] {
+  color-scheme: light;
+  --bg: #ffffff; /* still 0518: chart ground */
+  --bg-2: #f7f7f7; /* still 0518: symbol card */
+  --panel: #ffffff; /* still 0518: tool rail and toolbar */
+  --panel-2: #ececf0; /* still 0400: dialog body */
+  --panel-3: #eaeaea; /* still 0518: selected interval */
+  --border: #e3e3e3; /* still 0518: tool rail rule */
+  --border-2: #e2e2e4; /* still 0518: price scale rule */
+  --border-3: #8d8f8c; /* still 0400: swatch tile border */
+  --text: #161616; /* still 0518: legend values */
+  --muted: #5f5f62; /* still 0400: nav caption */
+  --muted-2: #6d6f72; /* still 0518: tool rail icons */
+  --accent: #17181c; /* still 0400: selected nav row */
+  --accent-2: #000000; /* gap: the accent's stronger ink */
+  --green: #26a08a; /* still 0518: volume bar (half alpha over white, solved) */
+  --red: #f23645; /* still 0518: candle body */
+  --amber: #8a5a00; /* gap: cream's warning ink, dark enough for white */
+  --on-accent: #ffffff; /* still 0400: selected nav label */
+  --accent-end: #2a2b30; /* gap: the accent lifted */
+  --accent-hover: #000000; /* gap: the accent darkened */
+  --accent-hover-end: #141519; /* gap: the accent darkened */
+  --wash-rgb: 255, 255, 255; /* still 0518: ground */
+  --backdrop-rgb: 236, 236, 240; /* still 0400: dialog body */
+  --font-ui: 'Vost Inter', Inter, sans-serif;
+  --mono: 'Vost Roboto Mono', 'Roboto Mono', ui-monospace, monospace;
+  --font-legend: 'Vost Barlow Semi Condensed', 'Barlow Semi Condensed', sans-serif;
+  --menu-bg: #ffffff; /* still 0400: card surface */
+  --floating: #ffffff; /* still 0400: card surface */
+  --floating-border: #e2e2e4; /* still 0518: price scale rule */
+  --shadow-floating: 0 4px 12px rgb(0 0 0 / 12%); /* gap: cream's strength in neutral */
+  --shadow-dialog: 0 8px 24px rgb(0 0 0 / 14%); /* gap: cream's strength in neutral */
+  --scrim: rgba(0, 0, 0, 0.4); /* still 0400: the chart behind the dialog (#ffffff reads #999999) */
+  --hover: rgba(22, 22, 22, 0.05); /* gap: the ink at 5% */
+  --active: rgba(22, 22, 22, 0.09); /* still 0518: selected interval over white */
+  --tooltip-bg: #141722; /* still 0518: crosshair time label */
+  --tooltip-ink: #ffffff; /* still 0518: crosshair time label */
+  --tooltip-title: #ffffff; /* still 0518: crosshair time label */
+  --input-bg: rgba(0, 0, 0, 0.03); /* still 0518: symbol card */
+  --input-border: #c7c7ca; /* still 0518: search box edge */
+  --input-border-hover: #a5a5a5; /* still 0518: price scale text */
+  --focus: #6d6f72; /* still 0518: tool rail icons */
+  --primary-bg: #17181c; /* still 0400: selected nav row */
+  --primary-hover: #2c2d33; /* gap: the primary lifted */
+  --primary-pressed: #404147; /* gap: the primary lifted twice */
+  --primary-ink: #ffffff; /* still 0400: selected nav label */
+  --check-off-border: #8d8f8c; /* still 0400: swatch tile border */
+  --tab-rule: #17181c; /* still 0400: selected nav row */
+  --radius-lg: 12px;
+  --control-h: 34px;
+  --ink-rgb: 22, 22, 22; /* still 0518: legend values */
+  --ink-strong: #000000; /* gap: the ink darkened */
+  --ink-sub: #38383b; /* gap: between the ink and the muted ink */
+  --control-hover-border: #a5a5a5; /* still 0518: price scale text */
+  --legend-title: #5f5f62; /* still 0400: nav caption */
+  --legend-value: #161616; /* still 0518: legend values */
+  --legend-backing: #ffffffb3; /* gap: the ground at dark's alpha */
+  --legend-btn: #6d6f72; /* still 0518: tool rail icons */
+  --legend-btn-hover: #38383b; /* gap: --ink-sub */
+  --legend-btn-hover-bg: rgba(22, 22, 22, 0.05); /* gap: the hover wash */
+  --legend-btn-hover-border: rgba(22, 22, 22, 0.15); /* gap: the ink at dark's alpha */
+  --shadow-sheet: 0 -8px 28px rgba(0, 0, 0, 0.14); /* gap: --shadow-dialog upward */
+  /* gap: the syntax hues darkened to read on a light ground */
+  --syn-keyword: #7b30a8;
+  --syn-type: #8a5a00;
+  --syn-namespace: #1f5fbf;
+  --syn-meta: #a8420f;
+  --syn-comment: #6b7280;
+  --syn-string: #33691e;
+  --syn-number: #a8420f;
+  --syn-special: #0b6e80;
+  --syn-operator: #0b6e80;
+}
+
+:root[data-theme='openmarket'][data-mode='cream'] {
+  color-scheme: light;
+  --bg: #fdf6e3; /* --mode-ground */
+  --bg-2: #f3eedd; /* gap: --mode-input-bg flattened over the ground */
+  --panel: #fef8ea; /* --mode-card */
+  --panel-2: #fdf6e3; /* --mode-dialog */
+  --panel-3: #eee8d5; /* --mode-raised */
+  --border: #dbdbcc; /* gap: --mode-hairline flattened over the ground */
+  --border-2: #cfc7b2; /* --mode-secondary-border */
+  --border-3: #93a1a1; /* --mode-line-strong */
+  --text: #073642; /* --mode-ink */
+  --muted: #526870; /* --mode-ink-muted */
+  --muted-2: #5e7277; /* --mode-ink-faint */
+  --accent: #073642; /* --mode-accent */
+  --accent-2: #073642; /* --mode-ink-pill */
+  --green: #146c36; /* --mode-live */
+  --red: #b3261e; /* --mode-danger-text (the danger background is a wash here) */
+  --amber: #8a5a00; /* --mode-warning-text */
+  --on-accent: #fdf6e3; /* --mode-on-accent */
+  --accent-end: #2c545e; /* gap: --mode-primary-hover flattened */
+  --accent-hover: #2c545e; /* gap: --mode-primary-hover flattened */
+  --accent-hover-end: #073642; /* --mode-primary-bg */
+  --wash-rgb: 254, 248, 234; /* --mode-card-rgb */
+  --backdrop-rgb: 238, 232, 213; /* --mode-well-rgb */
+  --font-ui: 'Vost Inter', Inter, sans-serif;
+  --mono: 'Vost Roboto Mono', 'Roboto Mono', ui-monospace, monospace;
+  --font-legend: 'Vost Barlow Semi Condensed', 'Barlow Semi Condensed', sans-serif;
+  --menu-bg: #fdfaf3; /* --mode-floating */
+  --floating: #fdfaf3; /* --mode-floating */
+  --floating-border: #cfc7b2; /* --mode-floating-border */
+  --shadow-floating: 0 4px 12px rgb(40 30 10 / 12%); /* --mode-floating-shadow */
+  --shadow-dialog: 0 8px 24px rgb(40 30 10 / 14%); /* --mode-dialog-shadow */
+  --scrim: rgba(7, 54, 66, 0.2); /* --mode-scrim */
+  --hover: rgba(7, 54, 66, 0.07); /* --mode-hover */
+  --active: rgba(7, 54, 66, 0.11); /* --mode-active */
+  --tooltip-bg: #eee8d5; /* --mode-tooltip-bg */
+  --tooltip-ink: #526870; /* --mode-tooltip-ink */
+  --tooltip-title: #073642; /* --mode-tooltip-title */
+  --input-bg: rgba(7, 54, 66, 0.04); /* --mode-input-bg */
+  --input-border: #cfc7b2; /* --mode-input-border */
+  --input-border-hover: #aeb8b8; /* --mode-input-border-hover */
+  --focus: #677c7f; /* --mode-focus */
+  --primary-bg: #073642; /* --mode-primary-bg */
+  --primary-hover: color-mix(in srgb, #073642 85%, #ffffff); /* --mode-primary-hover */
+  --primary-pressed: color-mix(in srgb, #073642 75%, #ffffff); /* --mode-primary-pressed */
+  --primary-ink: #fdf6e3; /* --mode-primary-ink */
+  --check-off-border: #76898a; /* --mode-check-off-border */
+  --tab-rule: #073642; /* --mode-tab-rule */
+  --radius-lg: 12px;
+  --control-h: 34px;
+  --ink-rgb: 7, 54, 66; /* --mode-fg-rgb */
+  --ink-strong: #073642; /* --mode-tab-ink */
+  --ink-sub: #395c63; /* --mode-ink-sub */
+  --control-hover-border: #aeb8b8; /* --mode-secondary-hover-border */
+  --legend-title: #526870; /* --legend-title-color */
+  --legend-value: #073642; /* --legend-value-color */
+  --legend-backing: #fdf6e3a0; /* --legend-values-bg */
+  --legend-btn: #566c73; /* --legend-collapse-color */
+  --legend-btn-hover: #395c63; /* --legend-collapse-hover-color */
+  --legend-btn-hover-bg: rgba(7, 54, 66, 0.05); /* --legend-summary-hover-bg */
+  --legend-btn-hover-border: rgba(7, 54, 66, 0.16); /* --legend-collapse-hover-border */
+  --shadow-sheet: 0 -8px 28px rgb(40 30 10 / 14%); /* gap: --mode-dialog-shadow upward */
+  /* gap: the syntax hues darkened to read on a light ground */
+  --syn-keyword: #7b30a8;
+  --syn-type: #7a4f00;
+  --syn-namespace: #1d57ad;
+  --syn-meta: #9c3d0e;
+  --syn-comment: #5e7277;
+  --syn-string: #2f611c;
+  --syn-number: #9c3d0e;
+  --syn-special: #0a6474;
+  --syn-operator: #0a6474;
+}
+
+/* styles.css gives these floating bars a heavy black shadow meant for a dark ground. */
+:root[data-theme='openmarket'][data-mode='light'] .favorites-bar,
+:root[data-theme='openmarket'][data-mode='cream'] .favorites-bar,
+:root[data-theme='openmarket'][data-mode='light'] .drawing-toolbar,
+:root[data-theme='openmarket'][data-mode='cream'] .drawing-toolbar {
+  box-shadow: var(--shadow-floating);
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  :root[data-theme='openmarket'][data-mode='light'] .sidebar.drawer,
+  :root[data-theme='openmarket'][data-mode='cream'] .sidebar.drawer {
+    box-shadow: var(--shadow-floating);
+  }
+}

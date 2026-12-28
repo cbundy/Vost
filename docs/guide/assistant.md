@@ -20,7 +20,7 @@ Without a model server the panel says how to set one up.
 
 ## Ask about your chart
 
-Open it with the **Assistant** button among the side panel sections (in OpenMarket also in the **Panels** menu). See [the side panel](getting-started.md#the-side-panel).
+Open it with the **Assistant** button among the side panel sections (or from the **Panels** menu in the chart toolbar). See [the side panel](getting-started.md#the-side-panel).
 
 - Pick a model at the top. Vost remembers your choice.
 - Type a question and press **Enter**. **Shift+Enter** adds a line.

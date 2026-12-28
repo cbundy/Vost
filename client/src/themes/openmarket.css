@@ -139,6 +139,29 @@
   --tab-rule: #f2f2f2;
   --radius-lg: 12px;
   --control-h: 34px;
+  /* the ink of washes and hairlines (--mode-fg-rgb), and the inks over them */
+  --ink-rgb: 255, 255, 255;
+  --ink-strong: #ffffff;
+  --ink-sub: #b8b8b8;
+  --control-hover-border: #3d3d3d;
+  --legend-title: #9a9a9a;
+  --legend-value: #dbdbdb;
+  --legend-backing: #0f0f0fb3;
+  --legend-btn: #8c8c8c;
+  --legend-btn-hover: #b8b8b8;
+  --legend-btn-hover-bg: rgba(255, 255, 255, 0.05);
+  --legend-btn-hover-border: #ffffff26;
+  --shadow-sheet: 0 -8px 28px rgba(0, 0, 0, 0.5);
+  /* Pine editor syntax colours */
+  --syn-keyword: #c792ea;
+  --syn-type: #ffcb6b;
+  --syn-namespace: #82aaff;
+  --syn-meta: #f78c6c;
+  --syn-comment: #5c6784;
+  --syn-string: #c3e88d;
+  --syn-number: #f78c6c;
+  --syn-special: #89ddff;
+  --syn-operator: #89ddff;
 }
 
 /* controls: dialogs, menus, tooltips, toasts, form controls */
@@ -214,7 +237,7 @@
 
 :root[data-theme='openmarket'] .chart-context-menu-sep,
 :root[data-theme='openmarket'] .lm-sep {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--ink-rgb), 0.1);
 }
 
 /* tooltip */
@@ -250,8 +273,8 @@
 
 :root[data-theme='openmarket'] button:not([class]):hover:not(:disabled):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-defaults-menu, .topbar) *) {
   background: var(--panel-3);
-  border-color: #3d3d3d;
-  color: #ffffff;
+  border-color: var(--control-hover-border);
+  color: var(--ink-strong);
 }
 
 :root[data-theme='openmarket'] button.primary {
@@ -281,7 +304,7 @@
 :root[data-theme='openmarket'] button.icon:hover:not(:disabled) {
   background: var(--hover);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--ink-strong);
 }
 
 :root[data-theme='openmarket'] button:focus-visible {
@@ -386,12 +409,12 @@
 :root[data-theme='openmarket'] .ds-tab:hover,
 :root[data-theme='openmarket'] .glyph-tab:hover,
 :root[data-theme='openmarket'] .glyph-tab:focus-visible {
-  color: #b8b8b8;
+  color: var(--ink-sub);
 }
 
 :root[data-theme='openmarket'] .ds-tab.active,
 :root[data-theme='openmarket'] .glyph-tab.active {
-  color: #ffffff;
+  color: var(--ink-strong);
 }
 
 :root[data-theme='openmarket'] .ds-tab.active {
@@ -417,7 +440,7 @@
 :root[data-theme='openmarket'] .chart-legend .legend-title,
 :root[data-theme='openmarket'] .legend-row-name,
 :root[data-theme='openmarket'] .pane-legend .pane-legend-title {
-  color: #9a9a9a;
+  color: var(--legend-title);
   font-weight: 600;
 }
 
@@ -434,28 +457,28 @@
 :root[data-theme='openmarket'] .chart-legend .legend-sub b,
 :root[data-theme='openmarket'] .legend-row-entry,
 :root[data-theme='openmarket'] .pane-legend .pane-legend-entry {
-  color: #dbdbdb;
-  background: #0f0f0fb3;
+  color: var(--legend-value);
+  background: var(--legend-backing);
 }
 
 /* The entries carry an inline plot colour, which beats any rule on the entry;
    the value is the bold child, so colour it directly. */
 :root[data-theme='openmarket'] .legend-row-entry b,
 :root[data-theme='openmarket'] .pane-legend .pane-legend-entry b {
-  color: #dbdbdb;
+  color: var(--legend-value);
 }
 
 :root[data-theme='openmarket'] .legend-btn {
-  color: #8c8c8c;
+  color: var(--legend-btn);
   height: 20px;
   border: 1px solid transparent;
 }
 
 :root[data-theme='openmarket'] .legend-btn:hover,
 :root[data-theme='openmarket'] .legend-btn:focus-visible {
-  color: #b8b8b8;
-  background: rgba(255, 255, 255, 0.05);
-  border-color: #ffffff26;
+  color: var(--legend-btn-hover);
+  background: var(--legend-btn-hover-bg);
+  border-color: var(--legend-btn-hover-border);
 }
 
 @media (max-width: 600px) {
@@ -1085,7 +1108,7 @@
     border-top: 1px solid var(--border-2);
     border-radius: 12px 12px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
-    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--shadow-sheet);
   }
 
   :root[data-theme='openmarket'] .drawer-backdrop {
@@ -1160,7 +1183,7 @@
 :root[data-theme='openmarket'] .app-footer .footer-community:hover,
 :root[data-theme='openmarket'] .app-footer a.help-link:hover {
   background: var(--hover);
-  color: #ffffff;
+  color: var(--ink-strong);
 }
 
 :root[data-theme='openmarket'] .app-footer a:focus-visible {
@@ -1190,7 +1213,7 @@
 
 :root[data-theme='openmarket'] .app-footer .chart-range-btn:hover:not(:disabled) {
   background: var(--hover);
-  color: #ffffff;
+  color: var(--ink-strong);
 }
 
 :root[data-theme='openmarket'] .app-footer .chart-range-btn.active {

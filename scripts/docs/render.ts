@@ -140,11 +140,15 @@ export const FONT_FILES = [
 const FONT_FACES = FONT_FILES.map((f) => `@font-face{font-family:'${f.family}';font-weight:${f.weight};font-display:block;src:url('/docs/fonts/${f.file}') format('woff2')}`).join('\n');
 
 /**
- * The OpenMarket look (the server sets `data-theme`, see server/docsTheme.ts). The colours are the tokens of
- * client/src/themes/openmarket.css; render.test.ts fails if the two drift apart. The faces load only when used.
+ * The OpenMarket look and its colour modes (the server sets `data-theme` and `data-mode`, see server/docsTheme.ts).
+ * The colours are the tokens of client/src/themes/openmarket.css (dark) and modes.css; render.test.ts fails if they
+ * drift apart. The faces load only when used.
  */
 const OPENMARKET_CSS = `${FONT_FACES}
 :root[data-theme='openmarket']{--bg:#0f0f0f;--panel:#171717;--panel-2:#1f1f1f;--border:#282828;--border-2:#2e2e2e;--text:#dbdbdb;--muted:#9a9a9a;--accent:#e0e0e0;--accent-2:#f2f2f2;--hover:rgba(219, 219, 219, 0.07);--active:rgba(219, 219, 219, 0.1);--radius:8px;--radius-sm:6px;--font-ui:'Vost Inter', Inter, sans-serif;--mono:'Vost Roboto Mono', 'Roboto Mono', ui-monospace, monospace;--font-legend:'Vost Barlow Semi Condensed', 'Barlow Semi Condensed', sans-serif}
+:root[data-theme='openmarket'][data-mode='gray']{--bg:#1a1c21;--panel:#1f2126;--panel-2:#1f2126;--border:#34373d;--border-2:#3a3d44;--text:#d8dee9;--muted:#a0a5af;--accent:#d8dee9;--accent-2:#ededed;--hover:rgba(216, 216, 216, 0.08);--active:rgba(216, 216, 216, 0.11)}
+:root[data-theme='openmarket'][data-mode='light']{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--panel-2:#ececf0;--border:#e3e3e3;--border-2:#e2e2e4;--text:#161616;--muted:#5f5f62;--accent:#17181c;--accent-2:#000000;--hover:rgba(22, 22, 22, 0.05);--active:rgba(22, 22, 22, 0.09)}
+:root[data-theme='openmarket'][data-mode='cream']{color-scheme:light;--bg:#fdf6e3;--panel:#fef8ea;--panel-2:#fdf6e3;--border:#dbdbcc;--border-2:#cfc7b2;--text:#073642;--muted:#526870;--accent:#073642;--accent-2:#073642;--hover:rgba(7, 54, 66, 0.07);--active:rgba(7, 54, 66, 0.11)}
 :root[data-theme='openmarket'] body{font-family:var(--font-ui)}
 :root[data-theme='openmarket'] pre,:root[data-theme='openmarket'] code,:root[data-theme='openmarket'] kbd,:root[data-theme='openmarket'] samp{font-family:var(--mono)}
 :root[data-theme='openmarket'] header.doc-head .back{border-radius:var(--radius-sm)}

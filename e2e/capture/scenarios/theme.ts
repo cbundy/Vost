@@ -6,7 +6,7 @@ import { OM, expectStyle, readStyles } from '../theme-checks.ts';
 import { openMarketFooter } from '../theme-footer.ts';
 
 /** The most common colour of the biggest chart canvas (its ground: the sample points are mostly clear of grid lines, candles and drawings), as `#rrggbb`. */
-async function groundPixel(page: Page): Promise<string> {
+export async function groundPixel(page: Page): Promise<string> {
   return page.evaluate(() => {
     let best: HTMLCanvasElement | null = null;
     for (const c of document.querySelectorAll<HTMLCanvasElement>('.chart-container canvas')) {
@@ -268,7 +268,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
 
 export const theme: Scenario = {
   name: 'theme',
-  description: 'Settings > Appearance > Theme: picking OpenMarket repaints the app, the chart text and the Pine editor at once and is kept after a reload; picking Classic repaints it back; the checks record the computed --bg, --accent, --font-ui and the body font, that the Vost Inter face loaded and that no request left the Vost server; with OpenMarket the chart (with a trend line and a hovered crosshair) is read for its ground pixel #121214, the legend title and value colours and the Vost Barlow Semi Condensed face, and Classic reads #09090b again; with OpenMarket the left toolbar, a pop-out list and the favourites bar (desktop) or the drawing-tools button and its menu (phone) are measured against the reference, and so are the toolbar\'s panel openers and Panels menu, the right drawer (a bottom sheet on a phone) and the bottom dock under the chart, and the footer (each box, its order, its pop-ups and controls)',
+  description: 'Settings > Appearance > Mode: Dark is the default; picking Light repaints the app and the chart at once, and Cream repaints the Pine editor and is kept after a reload; the checks record the computed --bg, --accent, --font-ui and the body font, that the Vost Inter face loaded and that no request left the Vost server; in Dark the chart (with a trend line and a hovered crosshair) is read for its ground pixel #121214, the legend title and value colours and the Vost Barlow Semi Condensed face; in Dark the left toolbar, a pop-out list and the favourites bar (desktop) or the drawing-tools button and its menu (phone) are measured against the reference, and so are the toolbar\'s panel openers and Panels menu, the right drawer (a bottom sheet on a phone) and the bottom dock under the chart, and the footer (each box, its order, its pop-ups and controls)',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -279,21 +279,21 @@ export const theme: Scenario = {
       const cs = getComputedStyle(document.documentElement);
       return {
         id: document.documentElement.getAttribute('data-theme'),
+        mode: document.documentElement.getAttribute('data-mode'),
         bg: cs.getPropertyValue('--bg').trim(), accent: cs.getPropertyValue('--accent').trim(), onAccent: cs.getPropertyValue('--on-accent').trim(),
         mono: cs.getPropertyValue('--mono').trim(), body: getComputedStyle(document.body).fontFamily, bodyBg: getComputedStyle(document.body).backgroundColor,
         interLoaded: document.fonts.check('14px "Vost Inter"'), monoLoaded: document.fonts.check('14px "Vost Roboto Mono"'),
       };
     });
-    const record = async (label: string, want: { id: string; bg: string; accent: string }) => {
+    const record = async (label: string, want: { mode: string; bg: string; accent: string }) => {
       const v = await vars();
       notes.push(`${label}: ${JSON.stringify(v)}`);
-      if (v.id !== want.id || v.bg !== want.bg || v.accent !== want.accent) throw new Error(`${label}: ${JSON.stringify(v)}`);
+      if (v.id !== 'openmarket' || v.mode !== want.mode || v.bg !== want.bg || v.accent !== want.accent) throw new Error(`${label}: ${JSON.stringify(v)}`);
       return v;
     };
-    // OpenMarket keeps Settings (and Import CSV) in the profile menu; Classic has the gear in the top bar.
+    // Settings (and Import CSV) are in the profile menu.
     const openMenuItem = async (name: string) => {
-      const openMarket = (await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) === 'openmarket';
-      if (openMarket) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
       await page.getByRole('button', { name: new RegExp(name) }).first().click();
     };
     const openSettings = async () => {
@@ -307,21 +307,31 @@ export const theme: Scenario = {
 
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
-    await ctx.step('Classic is the default', async () => {
-      await record('default', { id: 'classic', bg: '#09090b', accent: '#3b82f6' });
-      await openSettings();
-      if (!(await dialog.getByLabel(/^Classic/).isChecked())) throw new Error('Classic is not checked');
-    });
-    await ctx.screenshot('classic-settings');
-    await ctx.step('pick OpenMarket: the page repaints at once', async () => {
-      await dialog.getByLabel(/^OpenMarket/).check();
-      await page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'openmarket');
+    const DARK = { mode: 'dark', bg: '#0f0f0f', accent: '#e0e0e0' };
+    const pick = async (mode: string, label: RegExp) => {
+      await dialog.getByLabel(label).check();
+      await page.waitForFunction((m) => document.documentElement.getAttribute('data-mode') === m, mode);
+    };
+    await ctx.step('Dark is the default and Classic is not offered', async () => {
       await page.evaluate(() => document.fonts.load('14px "Vost Inter"'));
-      const v = await record('openmarket', { id: 'openmarket', bg: '#0f0f0f', accent: '#e0e0e0' });
+      const v = await record('default', DARK);
       if (!v.body.includes('Vost Inter')) throw new Error(`body font ${v.body}`);
       if (!v.interLoaded) throw new Error('the Vost Inter face did not load');
+      await openSettings();
+      if (!(await dialog.getByLabel(/^Dark/).isChecked())) throw new Error('Dark is not checked');
+      if (await dialog.getByLabel(/^(Classic|OpenMarket)/).count()) throw new Error('a retired theme is still offered');
     });
     await ctx.screenshot('openmarket-settings');
+    await ctx.step('pick Light: the page and the chart repaint at once', async () => {
+      await pick('light', /^Light/);
+      await record('light', { mode: 'light', bg: '#ffffff', accent: '#17181c' });
+      await page.waitForTimeout(400);
+      const ground = await groundPixel(page);
+      notes.push(`light chart ground ${ground}`);
+      if (ground !== '#ffffff') throw new Error(`light chart ground ${ground}`);
+    });
+    await ctx.screenshot('light-settings');
+    await ctx.step('pick Dark again', () => pick('dark', /^Dark/));
     await closeSettings();
     await ctx.screenshot('openmarket-chart');
     await ctx.step('the chart wears the OpenMarket colours and legend', async () => {
@@ -378,18 +388,28 @@ export const theme: Scenario = {
       if (entry !== 'rgb(219, 219, 219)') throw new Error(`indicator legend value ${entry}`);
     });
     await ctx.screenshot('openmarket-pine');
-    await ctx.step('the choice is kept after a reload', async () => {
+    await ctx.step('a chosen mode is kept after a reload', async () => {
+      await openSettings();
+      await pick('cream', /^Cream/);
+      const cream = await page.evaluate(() => getComputedStyle(document.querySelector('.pine-editor .cm-editor')!).backgroundColor);
+      notes.push(`cream pine editor background: ${cream}`);
+      if (cream !== 'rgb(243, 238, 221)') throw new Error(`the Pine editor did not repaint: ${cream}`);
       await page.waitForTimeout(700);
-      const saved = ((await ctx.settings.get('prefs.v1')) as { theme?: string } | null)?.theme;
-      notes.push(`prefs.v1 theme: ${saved}`);
-      if (saved !== 'openmarket') throw new Error(`saved ${saved}`);
+      const saved = ((await ctx.settings.get('prefs.v1')) as { mode?: string } | null)?.mode;
+      notes.push(`prefs.v1 mode: ${saved}`);
+      if (saved !== 'cream') throw new Error(`saved ${saved}`);
       await page.reload();
       await ctx.waitForChart();
-      await record('after reload', { id: 'openmarket', bg: '#0f0f0f', accent: '#e0e0e0' });
+      await record('after reload', { mode: 'cream', bg: '#fdf6e3', accent: '#073642' });
       await openSettings();
-      if (!(await dialog.getByLabel(/^OpenMarket/).isChecked())) throw new Error('OpenMarket is not still checked');
+      if (!(await dialog.getByLabel(/^Cream/).isChecked())) throw new Error('Cream is not still checked');
+      const ground = await groundPixel(page);
+      notes.push(`cream chart ground ${ground}`);
+      if (ground !== '#fdf6e3') throw new Error(`cream chart ground ${ground}`);
     });
-    await ctx.screenshot('openmarket-kept');
+    await ctx.screenshot('cream-kept');
+    await pick('dark', /^Dark/);
+    await record('back to dark', DARK);
     await ctx.step('OpenMarket dialog: surface, border, radius, shadow, a hovered button and a focused input', async () => {
       const modal = dialog;
       const m = await readStyles(modal);
@@ -723,18 +743,6 @@ export const theme: Scenario = {
       await ctx.screenshot('openmarket-toast');
     });
     notes.push('metric tooltip: not reachable from the same page without a dedicated fixture, checked by the unit tests on the tokens');
-    await openSettings();
-    await ctx.step('pick Classic: the page repaints back', async () => {
-      await dialog.getByLabel(/^Classic/).check();
-      await page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'classic');
-      await record('back to classic', { id: 'classic', bg: '#09090b', accent: '#3b82f6' });
-      await page.waitForTimeout(400);
-      const ground = await groundPixel(page);
-      notes.push(`classic chart ground ${ground}`);
-      if (ground !== '#09090b') throw new Error(`classic chart ground ${ground}`);
-    });
-    await ctx.screenshot('classic-back');
-    await closeSettings();
     const outside = ctx.requests.filter((u) => !u.startsWith('http://127.0.0.1') && !u.startsWith('http://localhost') && !u.startsWith('ws://127.0.0.1') && !u.startsWith('ws://localhost'));
     notes.push(`requests outside the Vost server: ${outside.length}`);
     if (outside.length) throw new Error(`outside requests: ${outside.join(', ')}`);

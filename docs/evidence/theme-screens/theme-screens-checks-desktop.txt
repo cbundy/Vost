@@ -9,10 +9,10 @@ Left out of the colour check (content colours):
   .pine-editor .cm-line span[class*="ͼ"] [color] - Pine syntax-highlight tokens
   border colours are read only where a border is drawn (width above 0)
 
-theme colours: 15,15,15 | 22,22,22 | 23,23,23 | 31,31,31 | 46,46,46 | 40,40,40 | 74,74,74 | 219,219,219 | 154,154,154 | 138,138,138 | 224,224,224 | 242,242,242 | 35,209,139 | 217,48,62 | 224,175,104 | 212,212,212 | 255,255,255 | 230,230,230 | 24,24,24 | 22,22,24 | 51,51,51 | 61,61,61 | 112,112,112 | 140,140,140 | 196,196,196
+theme colours: 15,15,15 | 22,22,22 | 23,23,23 | 31,31,31 | 46,46,46 | 40,40,40 | 74,74,74 | 219,219,219 | 154,154,154 | 138,138,138 | 224,224,224 | 242,242,242 | 35,209,139 | 217,48,62 | 224,175,104 | 212,212,212 | 255,255,255 | 230,230,230 | 24,24,24 | 22,22,24 | 51,51,51 | 61,61,61 | 112,112,112 | 140,140,140 | 196,196,196 | 184,184,184 | 199,146,234 | 255,203,107 | 130,170,255 | 247,140,108 | 92,103,132 | 195,232,141 | 137,221,255
 translucent also: 0,0,0 | 10,10,10
 fonts: "Vost Inter", Inter, sans-serif | "Vost Roboto Mono", "Roboto Mono", ui-monospace, monospace | "Vost Barlow Semi Condensed", "Barlow Semi Condensed", sans-serif
-watchlist: 425 elements checked under #sidebar, 0 outside the theme
+watchlist: 733 elements checked under #sidebar, 0 outside the theme
 watchlist: prices and changes wider than their column: 
 watchlist: row .wl-row:not(.wl-head) height (32px, want 32px): true
 watchlist: row .wl-row:not(.wl-head) radius: 6px
@@ -42,12 +42,12 @@ optimizer: tab #dock-tab-optimizer font: 12px / 500
 optimizer-table: 2327 elements checked under .dock, 0 outside the theme
 optimizer: row .dock table.data-table tbody tr height (32px, want 32px): true
 optimizer-walk-forward: 2456 elements checked under .dock, 0 outside the theme
-pine: 2631 elements checked under .pine-pane, 0 outside the theme
+pine: 2632 elements checked under .pine-pane, 0 outside the theme
 pine: row .pine-msg-group li height (32px, want 32px): true
 pine: control .pine-pane-head select height (34px, want 34px): true
 pine: control .pine-pane-head select radius: 6px
 pine-inputs: 232 elements checked under .pine-pane, 0 outside the theme
-alerts: 32 elements checked under .modal-overlay, 0 outside the theme
+alerts: 33 elements checked under .modal-overlay, 0 outside the theme
 alerts: tile .alerts-item radius: 8px
 alerts: tile .alerts-item border: 1px rgb(46, 46, 46)
 alerts: control .alerts-form select height (34px, want 34px): true
@@ -67,17 +67,35 @@ strategy-maker-results: 12554 elements checked under .sm-page, 0 outside the the
 strategy-maker: row .sm-table thead tr:first-child height (32px, want 32px): true
 strategy-maker-sets: 12554 elements checked under .sm-page, 0 outside the theme
 manual: data-theme: openmarket
-manual: 146 elements checked under body, 0 outside the theme
+manual: data-mode: dark
+manual: 164 elements checked under body, 0 outside the theme
 manual: row nav.doc-nav a height (32px, want 32px): true
 manual: row nav.doc-nav a radius: 6px
 manual: table cell type: 12px / 400
 manual: table cell padding: 4px 10px 4px 10px
 manual: table row at least 32px: true
-manual-code: 700 elements checked under body, 0 outside the theme
+manual-code: 831 elements checked under body, 0 outside the theme
 manual: loaded faces Vost Inter, Vost Roboto Mono
-Classic manual: --bg --accent and body ground: #09090b #3b82f6 rgb(9, 9, 11)
-Classic manual: <html> has no data-theme: null
-Classic watchlist: --bg --accent and body ground: #09090b #3b82f6 rgb(9, 9, 11)
-Classic compare: --bg --accent and body ground: #09090b #3b82f6 rgb(9, 9, 11)
+gray manual: data-mode: gray
+gray manual: --bg: #1a1c21
+gray-manual: 164 elements checked under body, 0 outside the theme
+gray watchlist: --bg: #1a1c21
+gray-watchlist: 722 elements checked under #sidebar, 0 outside the theme
+gray compare: --bg: #1a1c21
+gray-compare: 117 elements checked under .compare-page, 0 outside the theme
+light manual: data-mode: light
+light manual: --bg: #ffffff
+light-manual: 164 elements checked under body, 0 outside the theme
+light watchlist: --bg: #ffffff
+light-watchlist: 733 elements checked under #sidebar, 0 outside the theme
+light compare: --bg: #ffffff
+light-compare: 117 elements checked under .compare-page, 0 outside the theme
+cream manual: data-mode: cream
+cream manual: --bg: #fdf6e3
+cream-manual: 164 elements checked under body, 0 outside the theme
+cream watchlist: --bg: #fdf6e3
+cream-watchlist: 733 elements checked under #sidebar, 0 outside the theme
+cream compare: --bg: #fdf6e3
+cream-compare: 117 elements checked under .compare-page, 0 outside the theme
 
 outside the theme: 0

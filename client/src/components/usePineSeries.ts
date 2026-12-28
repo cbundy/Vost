@@ -26,7 +26,7 @@ import { PineFillPrimitive } from './pineFillPrimitive';
 import { PineCharPrimitive } from './pineCharPrimitive';
 import { attachPineDrawings, type PineDrawingsPrimitive } from './pineDrawingsPrimitive';
 import { drawingPriceRange, drawingsOfPane } from '../lib/pine/drawingObjects';
-import { useActiveTheme } from '../lib/theme';
+import { useAppearance } from '../lib/theme';
 import { useChartStore } from '../state/chartContext';
 import { runFitsVisible } from '../lib/replay';
 import { runOfOtherData } from '../lib/pine/barColors';
@@ -34,14 +34,17 @@ import type { SwitchScheduler } from './chart/switchScheduler';
 import type { PineDrawings } from '../lib/pine/types';
 import type { PineRunState } from '../state/chart';
 
-const models = new WeakMap<object, { candles: unknown; color: string; model: PineChartModel }>();
+const models = new WeakMap<object, { candles: unknown; color: string; appearance: string; model: PineChartModel }>();
 
-/** `buildPineChart`, kept per result: a switch looks at the same result several times before the new one arrives. */
-function builtModel(...[result, candles, color]: Parameters<typeof buildPineChart>): PineChartModel {
+/**
+ * `buildPineChart`, kept per result: a switch looks at the same result several times before the new one arrives.
+ * The model holds theme colours, so another appearance builds it again.
+ */
+export function builtModel(appearance: string, ...[result, candles, color]: Parameters<typeof buildPineChart>): PineChartModel {
   const kept = models.get(result);
-  if (kept && kept.candles === candles && kept.color === color) return kept.model;
+  if (kept && kept.candles === candles && kept.color === color && kept.appearance === appearance) return kept.model;
   const model = buildPineChart(result, candles, color);
-  models.set(result, { candles, color, model });
+  models.set(result, { candles, color, appearance, model });
   return model;
 }
 
@@ -127,7 +130,7 @@ export function usePineSeries(
   const paneState = paneStateRef ?? ownState;
   const chartStore = useChartStore();
   // Marker and series colours come from the active theme: a change rebuilds them.
-  const themeId = useActiveTheme();
+  const appearance = useAppearance();
   const ref = useRef({
     sig: '', epoch: -1, built: [] as Built[], fills: [] as BuiltFill[], objects: [] as BuiltDrawings[],
     /** Set while a switch has left the series without the data of the chart's data set. */
@@ -198,7 +201,7 @@ export function usePineSeries(
       const run = pineRuns[spec.id];
       if (spec.kind !== 'pine' || !spec.visible || !run?.result || !run.candles) continue;
       if (!runFitsVisible(run.candles, lastVisibleTime)) continue;
-      const model = builtModel(run.result, run.candles, spec.color);
+      const model = builtModel(appearance, run.result, run.candles, spec.color);
       const styled = model.series.map((d) => styledPine(d, spec.style));
       items.push({
         id: spec.id,
@@ -214,7 +217,7 @@ export function usePineSeries(
         params: pineInputParams(spec, run),
       });
     }
-    const sig = themeId + JSON.stringify(
+    const sig = appearance + JSON.stringify(
       items.map((it) => [
         it.id,
         [...new Set([...it.model.markers, ...it.model.chars].map(kindOf))].sort(),
@@ -532,7 +535,7 @@ export function usePineSeries(
     st.epoch = epochRef.current;
     st.cleared = items.some((it) => it.stale);
     st.filledKey = st.cleared ? '' : dataKey;
-  }, [chart, chartStore, indicators, pineRuns, epochRef, lastVisibleTime, paneState, themeId, dataKey, switcher]);
+  }, [chart, chartStore, indicators, pineRuns, epochRef, lastVisibleTime, paneState, appearance, dataKey, switcher]);
 
   return clearSteps;
 }

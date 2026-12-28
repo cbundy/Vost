@@ -36,7 +36,7 @@ export const assistant: Scenario = {
       await input.press('Enter');
       await send.waitFor();
     };
-    const theme = (id: 'openmarket' | 'classic') => ctx.settings.put('prefs.v1', { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1d', theme: id });
+    const useMode = (mode: 'dark' | 'light') => ctx.settings.put('prefs.v1', { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1d', mode });
     const waitForMarket = async () => {
       await page.locator('.chart-legend .legend-title', { hasText: 'BTCUSDT' }).waitFor();
       await page.locator('.chart-container canvas').first().waitFor();
@@ -45,7 +45,7 @@ export const assistant: Scenario = {
 
     await ctx.step('the setup note when no model server is set', async () => {
       await page.route('**/api/assistant', (route) => route.fulfill({ json: { configured: false, models: [], defaultModel: null } }));
-      await theme('openmarket');
+      await useMode('dark');
       await page.goto('/');
       await waitForMarket();
       await open();
@@ -60,11 +60,11 @@ export const assistant: Scenario = {
     });
     await ctx.screenshot('setup');
 
-    for (const id of ['openmarket', 'classic'] as const) {
-      const suffix = id === 'classic' ? 'classic-' : '';
+    for (const id of ['dark', 'light'] as const) {
+      const suffix = id === 'light' ? 'light-' : '';
       await ctx.step(`${id}: open the assistant`, async () => {
         await page.unroute('**/api/assistant');
-        await theme(id);
+        await useMode(id);
         await page.reload();
         await waitForMarket();
         await open();

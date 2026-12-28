@@ -142,6 +142,18 @@ describe('the OpenMarket look of the manual', () => {
     }
   });
 
+  it.each(['gray', 'light', 'cream'])('declares the %s block with the values it has in modes.css', (mode) => {
+    const modes = readFileSync(path.join(ROOT, 'client/src/themes/modes.css'), 'utf8');
+    const blockOf = (css: string): string => new RegExp(`:root\\[data-theme='openmarket'\\]\\[data-mode='${mode}'\\]\\s*\\{([^}]*)\\}`).exec(css)![1].replace(/\/\*[\s\S]*?\*\//g, '');
+    const decls = (css: string): Map<string, string> => new Map([...blockOf(css).matchAll(/(?<![\w-])((?:--)?[\w-]+):\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim().toLowerCase()]));
+    const app = decls(modes);
+    const own = decls(html);
+    // every colour token the manual's dark block sets is set again, so no dark colour shows in the mode
+    for (const [name, value] of manual) if (/^(#|rgb)/.test(value)) expect(own.has(name), name).toBe(true);
+    for (const [name, value] of own) expect(value, name).toBe(app.get(name));
+    expect(own.get('color-scheme')).toBe(app.get('color-scheme'));
+  });
+
   it('overrides every colour the plain stylesheet defines, so no Classic colour is left', () => {
     const plain = /:root\{([^}]*)\}/.exec(html)![1];
     for (const m of plain.matchAll(/(--[\w-]+):#/g)) expect(manual.has(m[1]), m[1]).toBe(true);
