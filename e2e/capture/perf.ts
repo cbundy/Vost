@@ -132,6 +132,14 @@ export interface PerfFilter {
   interactions: PerfInteraction[];
 }
 
+/** The names of a comma list, in the order of `valid`; all of them for an empty or missing list. */
+function pickNames<T extends string | number>(variable: string, part: string | undefined, valid: readonly T[], what: string): T[] {
+  const names = (part ?? '').split(',').map((n) => n.trim()).filter(Boolean);
+  const unknown = names.filter((n) => !valid.some((v) => String(v) === n));
+  if (unknown.length) throw new Error(`${variable}: unknown ${what} ${unknown.join(', ')}; valid: ${valid.join(', ')}`);
+  return valid.filter((v) => names.length === 0 || names.includes(String(v)));
+}
+
 /**
  * Parses `<profiles>:<throttles>:<interactions>` (comma lists, for example `heavy:1:pan,zoom`). A part that is left out
  * or empty selects everything, as does no value at all. What is selected keeps the order of the full run.
@@ -139,15 +147,29 @@ export interface PerfFilter {
 export function parsePerfFilter(value: string | undefined): PerfFilter {
   const parts = (value ?? '').split(':');
   if (parts.length > 3) throw new Error(`CHART_PERF_ONLY has at most three parts, <profiles>:<throttles>:<interactions>: ${value}`);
-  const pick = <T extends string | number>(part: string | undefined, valid: readonly T[], what: string): T[] => {
-    const names = (part ?? '').split(',').map((n) => n.trim()).filter(Boolean);
-    const unknown = names.filter((n) => !valid.some((v) => String(v) === n));
-    if (unknown.length) throw new Error(`CHART_PERF_ONLY: unknown ${what} ${unknown.join(', ')}; valid: ${valid.join(', ')}`);
-    return valid.filter((v) => names.length === 0 || names.includes(String(v)));
-  };
   return {
-    profiles: pick(parts[0], PERF_PROFILES, 'profile'),
-    throttles: pick(parts[1], PERF_THROTTLES, 'CPU throttle'),
-    interactions: pick(parts[2], PERF_INTERACTIONS, 'interaction'),
+    profiles: pickNames('CHART_PERF_ONLY', parts[0], PERF_PROFILES, 'profile'),
+    throttles: pickNames('CHART_PERF_ONLY', parts[1], PERF_THROTTLES, 'CPU throttle'),
+    interactions: pickNames('CHART_PERF_ONLY', parts[2], PERF_INTERACTIONS, 'interaction'),
+  };
+}
+
+export interface PerfProfiling {
+  profiles: PerfProfile[];
+  throttles: number[];
+}
+
+/**
+ * Parses CHART_PERF_PROFILE, `<profiles>:<throttles>` (for example `light:4`): the charts and CPU speeds whose every
+ * interaction is CPU profiled, on top of what a run always profiles. No value asks for nothing more (null); a part that
+ * is left out or empty means all, as in CHART_PERF_ONLY.
+ */
+export function parsePerfProfiling(value: string | undefined): PerfProfiling | null {
+  if (!value) return null;
+  const parts = value.split(':');
+  if (parts.length > 2) throw new Error(`CHART_PERF_PROFILE has at most two parts, <profiles>:<throttles>: ${value}`);
+  return {
+    profiles: pickNames('CHART_PERF_PROFILE', parts[0], PERF_PROFILES, 'profile'),
+    throttles: pickNames('CHART_PERF_PROFILE', parts[1], PERF_THROTTLES, 'CPU throttle'),
   };
 }

@@ -17,6 +17,9 @@
 // CHART_PERF_ONLY=<profiles>:<throttles>:<interactions> limits a run (comma lists; a part left out or empty means all),
 // for example CHART_PERF_ONLY=heavy:1:pan,zoom. The names are in ../perf.ts. The two directions of a symbol or
 // timeframe switch need each other: asking for one also performs the other, unmeasured.
+//
+// CHART_PERF_PROFILE=<profiles>:<throttles> (for example light:4) also CPU profiles every interaction of those charts and
+// CPU speeds. Profiling costs time, so numbers to compare with other runs are taken without it.
 import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -28,8 +31,8 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { CDPSession } from 'playwright';
 import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
-import { FRAME_BUDGET_MS, SLOW_FRAME_MS, countOver, max, median, parsePerfFilter, percentile, toTsv } from '../perf.ts';
-import type { PerfFilter, PerfInteraction, PerfProfile } from '../perf.ts';
+import { FRAME_BUDGET_MS, SLOW_FRAME_MS, countOver, max, median, parsePerfFilter, parsePerfProfiling, percentile, toTsv } from '../perf.ts';
+import type { PerfFilter, PerfInteraction, PerfProfile, PerfProfiling } from '../perf.ts';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 
@@ -224,12 +227,13 @@ const COLUMNS = [
   'longtask_max_ms', 'loaf_max_ms', 'input_delay_max_ms', 'event_max_ms', 'settle_median_ms', 'settle_max_ms',
 ] as const;
 
-async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFilter): Promise<{ rows: Row[]; profiles: Map<string, string> }> {
+async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFilter, extra: PerfProfiling | null): Promise<{ rows: Row[]; profiles: Map<string, string> }> {
   const { page } = ctx;
   const rows: Row[] = [];
   /**
    * The CPU profiles: of the slowest run of each interaction on the heavy chart without throttling, and of the slowest
-   * Bars change on every chart and throttle measured (named `<interaction>-<chart>-<throttle>x` for the others).
+   * Bars change on every chart and throttle measured, and of every interaction CHART_PERF_PROFILE asks for (named
+   * `<interaction>-<chart>-<throttle>x` for all but the heavy chart without throttling).
    */
   const profiles = new Map<string, string>();
   const wanted = (name: PerfInteraction) => only.interactions.includes(name);
@@ -285,7 +289,8 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
   let profile: Profile;
   let throttle = 1;
   const mainChart = () => profile.name === 'heavy' && throttle === 1;
-  const profiling = (name: PerfInteraction) => mainChart() || name === 'bars-1000-to-20000';
+  const asked = () => extra !== null && extra.profiles.includes(profile.name) && extra.throttles.includes(throttle);
+  const profiling = (name: PerfInteraction) => mainChart() || name === 'bars-1000-to-20000' || asked();
   const profileName = (name: PerfInteraction) => (mainChart() ? name : `${name}-${profile.name}-${throttle}x`);
   /** The run takes many minutes on the heavy chart: say where it is. */
   const progress = (what: string) => process.stderr.write(`chart-perf ${new Date().toISOString().slice(11, 19)} ${profile.name} ${throttle}x ${what}\n`);
@@ -626,9 +631,11 @@ export const chartPerf: Scenario = {
   async run(ctx) {
     const filter = process.env.CHART_PERF_ONLY;
     const only = parsePerfFilter(filter);
+    const asked = process.env.CHART_PERF_PROFILE;
+    const extra = parsePerfProfiling(asked);
     const cdp = await ctx.page.context().newCDPSession(ctx.page);
     const started = Date.now();
-    const { rows, profiles } = await measureChart(ctx, cdp, only);
+    const { rows, profiles } = await measureChart(ctx, cdp, only, extra);
     await ctx.writeText('timings', toTsv(COLUMNS, rows));
     const written: string[] = [];
     for (const [name, cpu] of profiles) written.push(await ctx.writeFile(name, 'cpuprofile', cpu));
@@ -646,6 +653,7 @@ export const chartPerf: Scenario = {
         `user agent ${await ctx.page.evaluate(() => navigator.userAgent)}`,
         `run took ${Math.round((Date.now() - started) / 1000)} s`,
         ...(filter ? [`filtered: CHART_PERF_ONLY=${filter}`] : []),
+        ...(asked ? [`also profiled: CHART_PERF_PROFILE=${asked}`] : []),
         'CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)',
       ];
       await ctx.writeText('attribution', `${header.join('\n')}\n\n${stdout}`);

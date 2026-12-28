@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FRAME_BUDGET_MS, PERF_INTERACTIONS, PERF_PROFILES, PERF_THROTTLES, SLOW_FRAME_MS, bucketOfSource, bucketProfile, countOver, max, median,
-  parsePerfFilter, percentile, toTsv,
+  parsePerfFilter, parsePerfProfiling, percentile, toTsv,
 } from './perf.ts';
 import type { CpuProfile } from './perf.ts';
 
@@ -95,5 +95,22 @@ describe('parsePerfFilter', () => {
     expect(() => parsePerfFilter(':2')).toThrow('unknown CPU throttle 2; valid: 1, 4');
     expect(() => parsePerfFilter('::pan,spin')).toThrow(/unknown interaction spin; valid: idle, .*bars-1000-to-20000/);
     expect(() => parsePerfFilter('heavy:1:pan:zoom')).toThrow('at most three parts');
+  });
+});
+
+describe('parsePerfProfiling', () => {
+  it('asks for no extra profile with no value', () => {
+    for (const value of [undefined, '']) expect(parsePerfProfiling(value)).toBeNull();
+  });
+  it('names charts and CPU speeds, an empty part meaning all', () => {
+    expect(parsePerfProfiling('light:4')).toEqual({ profiles: ['light'], throttles: [4] });
+    expect(parsePerfProfiling('light')).toEqual({ profiles: ['light'], throttles: [...PERF_THROTTLES] });
+    expect(parsePerfProfiling(':4')).toEqual({ profiles: [...PERF_PROFILES], throttles: [4] });
+    expect(parsePerfProfiling('heavy,light:4,1')).toEqual({ profiles: [...PERF_PROFILES], throttles: [...PERF_THROTTLES] });
+  });
+  it('refuses an unknown name and a third part', () => {
+    expect(() => parsePerfProfiling('huge:4')).toThrow('CHART_PERF_PROFILE: unknown profile huge; valid: light, heavy');
+    expect(() => parsePerfProfiling('light:2')).toThrow('unknown CPU throttle 2; valid: 1, 4');
+    expect(() => parsePerfProfiling('light:4:pan')).toThrow('at most two parts');
   });
 });
