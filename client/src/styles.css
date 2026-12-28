@@ -3632,9 +3632,8 @@ a:hover {
 .sound-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  /* Two rows, also on a short last page: the Default row does not move while paging. */
-  grid-template-rows: repeat(2, auto);
-  min-height: 170px;
+  /* The height of two rows, also on a short last page: the Default row does not move while paging. */
+  min-height: 165px;
   align-content: start;
   gap: 9px;
 }
@@ -3647,6 +3646,10 @@ a:hover {
   border: 0;
   border-radius: var(--radius-sm);
   text-align: left;
+}
+/* The hover rules of bare buttons would paint behind the label and over the dots, so these name the state too. */
+.sound-picker .sound-card:hover:not(:disabled) {
+  background: none;
 }
 .sound-card-face {
   position: relative;
@@ -3685,6 +3688,7 @@ a:hover {
   right: 4px;
 }
 .sound-card-label {
+  line-height: 16px;
   display: flex;
   justify-content: space-between;
   gap: 6px;
@@ -3704,7 +3708,8 @@ a:hover {
   justify-content: center;
   gap: 4px;
 }
-.sound-picker .sound-dot {
+.sound-picker .sound-dot,
+.sound-picker .sound-dot:hover:not(:disabled) {
   width: 14px;
   height: 14px;
   padding: 0;
@@ -3713,7 +3718,8 @@ a:hover {
   /* The button is larger than the dot it draws, to be easy to hit. */
   background: radial-gradient(circle, var(--border-3) 0 3.5px, transparent 4px);
 }
-.sound-picker .sound-dot[aria-pressed='true'] {
+.sound-picker .sound-dot[aria-pressed='true'],
+.sound-picker .sound-dot[aria-pressed='true']:hover:not(:disabled) {
   background: radial-gradient(circle, var(--text) 0 3.5px, transparent 4px);
 }
 .sound-picker .sound-default {
@@ -3722,11 +3728,14 @@ a:hover {
   gap: 6px;
   padding: 7px 8px 3px;
   border: 0;
+  /* Square, so the divider above it does not curl at its ends. */
+  border-radius: 0;
   border-top: 1px solid var(--border-2);
   text-align: left;
 }
-.sound-picker .sound-default:hover {
-  background-color: var(--hover);
+.sound-picker .sound-default:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--border-2);
 }
 .sound-default-mark {
   display: flex;
