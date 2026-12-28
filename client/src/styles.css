@@ -919,6 +919,10 @@ button.icon {
   letter-spacing: 0.2px;
 }
 
+.legend-row-note {
+  color: var(--muted);
+}
+
 .legend-row-params,
 .legend-row-na {
   font-family: var(--mono);
@@ -6134,6 +6138,13 @@ fieldset.settings-row + fieldset.settings-row {
   width: 100%;
   padding: 9px;
   font-weight: 600;
+}
+
+.options-show[aria-pressed='true'],
+.options-show[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--panel-3);
+  border-color: var(--primary-bg);
+  color: var(--text);
 }
 
 .options-caption {

@@ -23,6 +23,23 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart, such as the GEX profile and the expected move. **Show levels on chart** and the **+** buttons cannot be used yet. **Flow**, **Volatility** and **Chain** are coming.
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** beside each of the two adds one more of it. The other studies' **+** buttons cannot be used yet. **Flow**, **Volatility** and **Chain** are coming.
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
+
+## Studies on the chart
+
+GEX Profile and Expected Move are indicators: each has a row in the price legend with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel. They follow the chart's symbol and refresh every 30 seconds, also with the panel closed.
+
+- **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
+- **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
+
+Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile starts on all expiries. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move.
+
+![GEX Profile and Expected Move on a BTC chart](../evidence/options/options-studies-desktop.png)
+
+![Expected Move on all expiries, one step per expiry](../evidence/options/options-studies-cone-desktop.png)
+
+On a symbol without options the studies draw nothing and their legend rows say **No options data for this symbol**. If Deribit cannot be reached before any figures arrived, they say **Options data unavailable**.
+
+![The legend rows on a symbol without options](../evidence/options/options-studies-unavailable-desktop.png)

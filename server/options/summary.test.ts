@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expectedMove, gexByStrike, putCallRatio, riskReversal25, summarize, type ChainOption } from './summary.ts';
+import { expectedMove, expectedMoves, gexByStrike, putCallRatio, riskReversal25, summarize, type ChainOption } from './summary.ts';
 
 const NOW = 1_000_000;
 const NEAR = 2_000_000;
@@ -53,6 +53,40 @@ describe('expected move', () => {
   it('is null without a future expiry or without a call and put at the strike', () => {
     expect(expectedMove(chain, SPOT, FAR)).toBeNull();
     expect(expectedMove([option('call', 100, { mark: 3 })], SPOT, NOW)).toBeNull();
+  });
+});
+
+describe('per-expiry figures', () => {
+  const at = (expiry: number, forward: number, strike: number, price: number, extra: Partial<ChainOption> = {}) =>
+    (['call', 'put'] as const).map((type) => option(type, strike, { expiry, forward, bid: price, ask: price, ...extra }));
+
+  it('gives one expected move per future expiry, nearest first, each at the strike of its own forward, the lower on a tie', () => {
+    const chain = [...at(FAR, 110, 100, 30), ...at(FAR, 110, 110, 20), ...at(NEAR, 105, 100, 5), ...at(NEAR, 105, 110, 4), ...at(NOW, 100, 100, 70)];
+    expect(expectedMoves(chain, SPOT, NOW)).toEqual([
+      { expiry: NEAR, strike: 100, move: 10, percent: 10 },
+      { expiry: FAR, strike: 110, move: 40, percent: 40 },
+    ]);
+  });
+
+  it('skips an expiry whose strike is missing a side, keeping expectedMove the nearest expiry alone', () => {
+    const chain = [option('call', 100, { expiry: NEAR, mark: 3 }), ...at(FAR, 100, 100, 20)];
+    expect(summarize(chain, SPOT, NOW).expectedMoves).toEqual([{ expiry: FAR, strike: 100, move: 40, percent: 40 }]);
+    expect(summarize(chain, SPOT, NOW).expectedMove).toBeNull();
+    expect(summarize(chain, SPOT, FAR)).toMatchObject({ expectedMoves: [], gexNearest: [] });
+  });
+
+  it('takes the nearest expiry GEX from the nearest future expiry only', () => {
+    const chain = [
+      option('call', 90, { expiry: NOW, openInterest: 1000 }),
+      option('call', 100, { openInterest: 10 }),
+      option('put', 110, { openInterest: 20 }),
+      option('call', 100, { expiry: FAR, openInterest: 500 }),
+      option('call', 120, { expiry: FAR }),
+    ];
+    expect(summarize(chain, SPOT, NOW).gexNearest).toEqual([
+      { strike: 100, call: 10, put: 0, net: 10 },
+      { strike: 110, call: 0, put: -20, net: -20 },
+    ]);
   });
 });
 

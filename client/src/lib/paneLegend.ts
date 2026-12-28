@@ -2,6 +2,7 @@ import { fmtCompact, fmtPrice } from './format';
 import { escapeHtml } from './legend';
 import { INDICATOR_META, indicatorTitle, type IndicatorSpec } from './indicatorCompute';
 import { indicatorDrawn, indicatorShortName } from './indicatorSettings';
+import { isOptionsStudy } from './optionsStudies';
 import { pineIndicatorName } from './pine/title';
 import type { PineRunState } from '../state/chart';
 
@@ -53,6 +54,8 @@ export interface LegendRow {
   hidden: boolean;
   /** A Pine script with no result (running, or its run failed): the name only. */
   pending: boolean;
+  /** Why a shown study draws nothing. */
+  note?: string;
 }
 
 /** A Pine script's input values, in declaration order, as its legend shows them. */
@@ -80,6 +83,8 @@ export function priceLegendRows(
   indicators: readonly IndicatorSpec[],
   timeframe: string | null | undefined,
   pineRuns: Record<string, PineRunState>,
+  /** Why the chart's options studies have nothing to draw, or null. */
+  optionsNote: string | null = null,
 ): LegendRow[] {
   const rows: LegendRow[] = [];
   for (const spec of indicators) {
@@ -115,7 +120,8 @@ export function priceLegendRows(
     }
     // With the inputs off the row is named without them ("EMA", not "EMA 20").
     const name = spec.style?.inputsInStatusLine === false ? indicatorShortName(spec.kind, '') : indicatorTitle(spec);
-    rows.push({ id: spec.id, kind: 'builtin', name, params: [], hidden, pending: false });
+    const note = !hidden && optionsNote && isOptionsStudy(spec.kind) ? optionsNote : undefined;
+    rows.push({ id: spec.id, kind: 'builtin', name, params: [], hidden, pending: false, ...(note && { note }) });
   }
   return rows;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultIndicator } from './indicatorCompute';
+import { plotRowsBuiltin } from './plotStyle';
 import {
   applyTemplate,
   cleanIndicatorDefault,
@@ -203,5 +204,24 @@ describe('indicator templates', () => {
       'pine:Mine': [{ name: 'ok', params: {}, inputs: { Fast: 3 }, calculation: { timeframe: 'D' }, hideOn: [] }],
     });
     for (const bad of [undefined, null, 'x', 4, []]) expect(sanitizeIndicatorTemplates(bad)).toEqual({});
+  });
+});
+
+describe('options studies', () => {
+  it('starts GEX Profile on all expiries and Expected Move on the nearest', () => {
+    expect(defaultIndicator('gex-profile').params).toEqual({ expiry: 1 });
+    expect(defaultIndicator('expected-move').params).toEqual({ expiry: 0 });
+  });
+
+  it('drops a saved default whose choice is not one of the choices', () => {
+    const read = sanitizeIndicatorDefaults({ 'gex-profile': { params: { expiry: 7 }, hideOn: [] }, 'expected-move': { params: { expiry: 1 }, hideOn: [] } });
+    expect(read['gex-profile'].params).toEqual({ expiry: 1 });
+    expect(read['expected-move'].params).toEqual({ expiry: 1 });
+    expect(cleanIndicatorDefault('expected-move', { params: { expiry: 0.5 } })?.params).toEqual({ expiry: 0 });
+  });
+
+  it('lists its colour rows for the Style tab', () => {
+    expect(plotRowsBuiltin(defaultIndicator('gex-profile')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true], ['Top node', true]]);
+    expect(plotRowsBuiltin(defaultIndicator('expected-move')).map((r) => r.title)).toEqual(['Band']);
   });
 });

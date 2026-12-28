@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { IndicatorSpec } from '../lib/indicatorCompute';
+import { isOptionsStudy } from '../lib/optionsStudies';
+import { useAppearance } from '../lib/theme';
 import { buildPineChart } from '../lib/pine/chartSeries';
 import {
   PLOT_TYPES,
@@ -32,21 +34,24 @@ export function IndicatorStyleTab({
 }) {
   const style = spec.style;
   const [open, setOpen] = useState<{ key: string; what: 'color' | 'type' } | null>(null);
+  const appearance = useAppearance(); // an options study's default colours are the theme's
   const result = run?.result;
   const candles = run?.candles;
   const rows = useMemo(
     () => (spec.kind === 'pine' ? (result && candles ? plotRowsPine(buildPineChart(result, candles, spec.color).series) : []) : plotRowsBuiltin(spec)),
     // The plots of a built-in indicator follow its kind and params; a Pine script's follow its run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spec.kind, JSON.stringify(spec.params), spec.color, result, candles],
+    [spec.kind, JSON.stringify(spec.params), spec.color, result, candles, appearance],
   );
   const setPlot = (key: string, patch: Partial<PlotStyle>) => onStyle(withPlotStyle(style, key, patch));
   const setOpt = (patch: Partial<Omit<IndicatorStyle, 'plots'>>) => onStyle(withStyleOptions(style, patch));
   const toggle = (what: 'color' | 'type', key: string) => setOpen((o) => (o && o.key === key && o.what === what ? null : { key, what }));
 
   const shown = rows.filter((row) => match(row.title));
-  const output = { precision: match('Precision'), labelsOnScale: match('Labels on price scale'), valuesInStatusLine: match('Values in status line') };
-  const input = match('Inputs in status line');
+  // An options study has no values and no series, so none of these settings would do anything.
+  const series = !isOptionsStudy(spec.kind);
+  const output = { precision: series && match('Precision'), labelsOnScale: series && match('Labels on price scale'), valuesInStatusLine: series && match('Values in status line') };
+  const input = series && match('Inputs in status line');
   const anyOutput = Object.values(output).some(Boolean);
 
   return (
@@ -70,12 +75,12 @@ export function IndicatorStyleTab({
               <button type="button" className="ind-color" aria-label={`${row.title} colour`} aria-expanded={open?.key === row.key && open.what === 'color'} onClick={() => toggle('color', row.key)}>
                 <span className="dt-chip" style={{ background: r.color }} />
               </button>
-              {!row.hline && (
+              {!row.hline && !row.paintOnly && (
                 <button type="button" className="ind-type" aria-label={`${row.title} plot type`} aria-haspopup="listbox" aria-expanded={open?.key === row.key && open.what === 'type'} onClick={() => toggle('type', row.key)}>
                   {TYPE_LABEL[r.type]} ▾
                 </button>
               )}
-              {!row.hline && (
+              {!row.hline && !row.paintOnly && (
                 <span className="ind-priceline">
                   <label className="ind-switch">
                     <input type="checkbox" checked={r.priceLine} aria-label={`${row.title} price line`} onChange={(e) => setPlot(row.key, { priceLine: e.target.checked ? true : undefined })} />
@@ -92,6 +97,7 @@ export function IndicatorStyleTab({
                 opacity={r.opacity}
                 type={r.type}
                 hline={row.hline}
+                paintOnly={row.paintOnly}
                 width={r.width}
                 lineStyle={r.lineStyle}
                 onChange={(patch) => setPlot(row.key, patch)}

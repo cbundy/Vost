@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import type { OptionsSnapshot } from '../../../shared/options.ts';
 import { MODE_IDS } from '../../../shared/themes.ts';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
@@ -15,6 +16,27 @@ async function fits(page: Page, where: string): Promise<void> {
   if (l.scroll > 0 || l.wide.length > 0 || l.lines > 0) throw new Error(`${where}: ${JSON.stringify(l)}`);
 }
 
+/**
+ * The fake Deribit's spot is fixed and the fake candles are not, so the two disagree as real ones never do: answer the
+ * options with every price moved to the chart's last close, or the studies would lie off the price scale.
+ */
+async function pricedLikeTheChart(page: Page): Promise<void> {
+  await page.route('**/api/options?*', async (route) => {
+    // The first fetch may come before the candles: wait for the legend to show a close.
+    const legend = await page.locator('.chart-legend .legend-head', { hasText: /C\s*\d/ }).innerText();
+    const close = Number(/C\s*([\d,.]+)/.exec(legend)![1].replaceAll(',', ''));
+    const answer = await route.fetch();
+    const snapshot = (await answer.json()) as OptionsSnapshot;
+    const scale = close / snapshot.spot;
+    const { summary } = snapshot;
+    snapshot.spot *= scale;
+    for (const row of [...summary.gexByStrike, ...summary.gexNearest]) row.strike = Math.round(row.strike * scale);
+    for (const m of [summary.expectedMove, ...summary.expectedMoves]) if (m) m.move *= scale;
+    if (summary.topNode) summary.topNode.strike = Math.round(summary.topNode.strike * scale);
+    await route.fulfill({ response: answer, json: snapshot });
+  });
+}
+
 async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
   const { page } = ctx;
   await ctx.settings.put('prefs.v1', { ...PREFS, ...prefs });
@@ -28,7 +50,7 @@ async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -103,5 +125,47 @@ export const options: Scenario = {
       await panel.getByText('Options data is not available for DEMO.').waitFor();
     });
     await ctx.screenshot('unavailable');
+
+    await ctx.step('“Show levels on chart” puts both studies on the BTC chart', async () => {
+      // Leave the page before seeding: what it still has to save would overwrite the seed.
+      await page.goto('about:blank');
+      await pricedLikeTheChart(page);
+      await open(ctx, { sidePanel: 'options', timeframe: '1d' });
+      await figures.waitFor();
+      await panel.getByRole('button', { name: 'Show levels on chart' }).click();
+      await panel.getByRole('button', { name: 'Levels on chart', pressed: true }).waitFor();
+      for (const name of ['GEX Profile', 'Expected Move']) await page.locator('.legend-row', { hasText: name }).waitFor();
+      // The band lies ahead of the last bar and is wider than the bars' range: squeeze the price scale and scroll on.
+      const box = (await page.locator('.chart-container').boundingBox())!;
+      await page.mouse.move(box.x + box.width - 30, box.y + box.height * 0.15);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width - 30, box.y + box.height * 0.85, { steps: 20 });
+      await page.mouse.up();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(600, 0);
+      await page.mouse.move(box.x + box.width / 2, box.y - 20);
+    });
+    await ctx.screenshot('studies');
+
+    await ctx.step('the Expected Move settings, on all expiries', async () => {
+      await page.locator('.legend-row', { hasText: 'Expected Move' }).hover();
+      await page.getByRole('button', { name: 'Expected Move - Settings' }).click();
+      await page.getByRole('dialog').getByRole('combobox', { name: 'Expiry' }).selectOption({ label: 'All expiries' });
+    });
+    await ctx.screenshot('studies-settings');
+
+    await ctx.step('every expiry is a step of the cone', async () => {
+      await page.keyboard.press('Escape');
+      await page.mouse.move(0, 0);
+    });
+    await ctx.screenshot('studies-cone');
+
+    await ctx.step('a symbol without options notes it on the legend rows', async () => {
+      await page.getByLabel('Provider', { exact: true }).selectOption('demo');
+      await ctx.waitForChart();
+      await page.locator('.legend-row-note', { hasText: 'No options data for this symbol' }).nth(1).waitFor();
+    });
+    await ctx.screenshot('studies-unavailable');
+    await page.unroute('**/api/options?*');
   },
 };

@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { INDICATOR_META, type IndicatorKind } from '../lib/indicatorCompute';
+import { isOptionsStudy } from '../lib/optionsStudies';
+import { ParamSelect } from './ParamSelect';
 import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
 import { fmtNum, fmtTime } from '../lib/format';
 import { AssistantPanel } from './AssistantPanel';
@@ -219,16 +221,19 @@ export function Sidebar({
           return (
             <div className="indicator-item" key={spec.id}>
               <div className="indicator-head">
-                <button
-                  className="indicator-color"
-                  style={{ background: spec.color }}
-                  title="Change colour"
-                  onClick={() => {
-                    const palette = ['#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6', '#eab308', '#3b82f6'];
-                    const idx = palette.indexOf(spec.color);
-                    updateIndicator(spec.id, { color: palette[(idx + 1) % palette.length] });
-                  }}
-                />
+                {/* An options study takes its colours from its Style tab rows: the swatch would change nothing. */}
+                {!isOptionsStudy(spec.kind) && (
+                  <button
+                    className="indicator-color"
+                    style={{ background: spec.color }}
+                    title="Change colour"
+                    onClick={() => {
+                      const palette = ['#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6', '#eab308', '#3b82f6'];
+                      const idx = palette.indexOf(spec.color);
+                      updateIndicator(spec.id, { color: palette[(idx + 1) % palette.length] });
+                    }}
+                  />
+                )}
                 <span className="indicator-name" title={`${name} - ${meta.description}`}>
                   {name}
                 </span>
@@ -264,17 +269,21 @@ export function Sidebar({
                   {meta.params.map((p) => (
                     <label className="param-field" key={p.key}>
                       {p.label}
-                      <input
-                        type="number"
-                        value={spec.params[p.key] ?? p.default}
-                        min={p.min}
-                        max={p.max}
-                        step={p.step ?? (p.type === 'int' ? 1 : 0.1)}
-                        onChange={(ev) => {
-                          const v = Number(ev.target.value);
-                          if (Number.isFinite(v)) updateIndicator(spec.id, { params: { [p.key]: v } });
-                        }}
-                      />
+                      {p.choices ? (
+                        <ParamSelect param={p} value={spec.params[p.key]} onChange={(v) => updateIndicator(spec.id, { params: { [p.key]: v } })} />
+                      ) : (
+                        <input
+                          type="number"
+                          value={spec.params[p.key] ?? p.default}
+                          min={p.min}
+                          max={p.max}
+                          step={p.step ?? (p.type === 'int' ? 1 : 0.1)}
+                          onChange={(ev) => {
+                            const v = Number(ev.target.value);
+                            if (Number.isFinite(v)) updateIndicator(spec.id, { params: { [p.key]: v } });
+                          }}
+                        />
+                      )}
                     </label>
                   ))}
                 </div>

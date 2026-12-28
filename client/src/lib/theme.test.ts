@@ -316,7 +316,7 @@ describe('colour modes', () => {
     const src = fileURLToPath(new URL('..', import.meta.url));
     const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !/\.test\.|lib\/theme\.ts$/.test(f));
     const using = (hook: string): string[] => files.filter((f) => readFileSync(`${src}/${f}`, 'utf8').includes(`${hook}()`)).map((f) => f.split('/').pop()!).sort();
-    expect(using('useAppearance').length).toBe(11);
+    expect(using('useAppearance').length).toBe(12);
   });
 });
 

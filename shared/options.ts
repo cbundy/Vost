@@ -29,7 +29,7 @@ export interface OptionInstrument {
   gamma: number | null;
 }
 
-/** Gamma exposure of one strike over all expiries: USD of dealer delta per 1% move of spot. */
+/** Gamma exposure of one strike: USD of dealer delta per 1% move of spot. */
 export interface GexRow {
   strike: number;
   /** Zero or positive (dealers taken as long calls). */
@@ -39,11 +39,23 @@ export interface GexRow {
   net: number;
 }
 
+/** The price of the straddle at one expiry's at-the-money strike. */
+export interface ExpectedMove {
+  expiry: number;
+  strike: number;
+  move: number;
+  percent: number;
+}
+
 export interface OptionsSummary {
   /** The straddle of the nearest future expiry; null when there is none with a priced call and put at one strike. */
-  expectedMove: { expiry: number; strike: number; move: number; percent: number } | null;
-  /** Ascending by strike. */
+  expectedMove: ExpectedMove | null;
+  /** One entry per future expiry with a priced call and put at its at-the-money strike, nearest first. */
+  expectedMoves: ExpectedMove[];
+  /** Over all expiries, ascending by strike. */
   gexByStrike: GexRow[];
+  /** As `gexByStrike`, of the nearest future expiry alone. */
+  gexNearest: GexRow[];
   totalGex: number;
   regime: 'long-gamma' | 'short-gamma';
   /** Put open interest over call open interest; null without call open interest. */
