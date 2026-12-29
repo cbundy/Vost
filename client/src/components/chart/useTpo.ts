@@ -7,6 +7,7 @@ import { defaultMarketFeed, intervalEndMs } from '../../lib/pine/marketFeed';
 import { getProvider } from '../../lib/providers';
 import { chartTheme, downColor, theme, themeFont, upColor } from '../../lib/theme';
 import { sessionRule } from '../../lib/tpo';
+import { tpoShown } from '../../lib/tpoSettings';
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
@@ -76,6 +77,10 @@ export function useTpo(
   const activeDatasetId = useChart((s) => s.activeDatasetId);
   const active = useChart((s) => s.chartType === 'tpo');
   const settings = useChart((s) => s.tpoSettings);
+  /** The chart type is TPO, but not on this interval: plain candles stand in (see mainSeries). */
+  const hidden = active && !tpoShown(settings, timeframe);
+  /** Whether there are profiles to feed and draw. */
+  const drawn = active && !hidden;
   const blockSeconds = settings.blockMinutes * 60;
   const datasets = useStore((s) => s.datasets);
   const buildTimeframes = useStore((s) => s.buildTimeframes);
@@ -99,7 +104,7 @@ export function useTpo(
   const [fetched, setFetched] = useState<Fetched | null>(null);
   /** Counts the blocks that ended while waiting, each a reason to ask again. */
   const [round, setRound] = useState(0);
-  const wanted = active && from === 'fetch' && first !== undefined && end !== undefined;
+  const wanted = drawn && from === 'fetch' && first !== undefined && end !== undefined;
 
   useEffect(() => {
     if (!wanted) return;
@@ -126,22 +131,22 @@ export function useTpo(
   }, [wanted, key, first, end, round]);
 
   useEffect(() => {
-    if (!active || from !== 'fetch') return;
+    if (!drawn || from !== 'fetch') return;
     const block = sourceSeconds * 1000;
     const timer = setTimeout(() => setRound((n) => n + 1), block - ((Date.now() - PUBLISH_DELAY_MS) % block));
     return () => clearTimeout(timer);
-  }, [active, from, sourceSeconds, round]);
+  }, [drawn, from, sourceSeconds, round]);
 
   const held = fetched?.key === key ? fetched : null;
   /** A failed fetch with nothing held falls back to the chart's own bars. */
   const fallback = from === 'own' || (from === 'fetch' && held?.failed === true && held.bars.length === 0);
   const blocks = useMemo((): readonly Candle[] => {
-    if (!active) return [];
+    if (!drawn) return [];
     if (from === 'chart' || fallback) return candles;
     if (from === 'split') return provider.splitBars!(candles, interval!, sourceSeconds, MAX_BARS);
     if (first === undefined || end === undefined) return [];
     return (held?.bars ?? []).filter((c) => c.time >= first && c.time + sourceSeconds <= end);
-  }, [active, from, fallback, candles, provider, interval, held, first, end, sourceSeconds]);
+  }, [drawn, from, fallback, candles, provider, interval, held, first, end, sourceSeconds]);
   /** The time one letter stands for: the chart's own bar where nothing finer is had. */
   const letterSeconds = fallback ? chartSeconds : blockSeconds;
   const rule = useMemo(() => sessionRule(settings, info, letterSeconds), [settings, info, letterSeconds]);
@@ -151,7 +156,7 @@ export function useTpo(
   const primRef = useRef<TpoPrimitive | null>(null);
 
   useEffect(() => {
-    if (!chart || !series || !active) return;
+    if (!chart || !series || !drawn) return;
     const prim = new TpoPrimitive(() => ({
       ...drawing.current,
       colors: { text: theme.text, muted: chartTheme.text, background: chartTheme.background, up: upColor(), down: downColor() },
@@ -167,14 +172,27 @@ export function useTpo(
         /* the chart is already removed */
       }
     };
-  }, [chart, series, active]);
+  }, [chart, series, drawn]);
+
+  useEffect(() => {
+    if (!series || !hidden) return;
+    series.applyOptions({ tpoHidden: true });
+    return () => {
+      try {
+        series.applyOptions({ tpoHidden: false });
+      } catch {
+        /* the chart is already removed */
+      }
+    };
+  }, [series, hidden]);
 
   useEffect(() => {
     primRef.current?.update();
   }, [blocks, rule, settings]);
 
   let note: string | null = null;
-  if (from === 'fetch' && held?.failed) note = `${fetchInterval} bars could not be loaded${fallback ? `: blocks are ${lengthName(chartSeconds)} bars` : ''}`;
+  if (hidden) note = 'Hidden on this interval';
+  else if (from === 'fetch' && held?.failed) note = `${fetchInterval} bars could not be loaded${fallback ? `: blocks are ${lengthName(chartSeconds)} bars` : ''}`;
   else if (from === 'fetch' && !held) note = `Loading ${lengthName(blockSeconds)} blocks`;
   else if (from === 'own') note = `Blocks are ${lengthName(chartSeconds)} bars, the finest here`;
   const legend = useMemo(() => (active ? { note } : null), [active, note]);
