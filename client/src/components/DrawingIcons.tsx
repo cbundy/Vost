@@ -208,3 +208,17 @@ export const CheckIcon = () => (
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </Svg>
 );
+
+/** A target: scroll the chart to it. */
+export const LocateIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="7" />
+    <path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
+  </Svg>
+);
+
+export const ArrowLeftIcon = () => (
+  <Svg>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Svg>
+);

@@ -16,7 +16,7 @@ import { selectBars } from '../state/chart';
 import { SIDE_SECTIONS } from './sideSections';
 import { useDialogKeys } from '../lib/useDialogKeys';
 import { useChart } from '../state/chartContext';
-import { pineIndicatorName } from '../lib/pine/title';
+import { indicatorName } from './indicatorName';
 
 export function Sidebar({
   onImportCsv,
@@ -206,7 +206,7 @@ export function Sidebar({
         </section>
       )}
 
-      {section === 'objects' && <ObjectTree />}
+      {section === 'objects' && <ObjectTree onCloseDrawer={drawer?.onClose} />}
 
       {section === 'indicators' && (
       <section className="sidebar-section" style={{ borderBottom: 'none' }}>
@@ -216,10 +216,7 @@ export function Sidebar({
         </div>
         {indicators.map((spec) => {
           const meta = INDICATOR_META[spec.kind];
-          const name =
-            spec.kind === 'pine'
-              ? pineIndicatorName(spec.source ?? '', pineRuns[spec.id]?.result?.declaration.title)
-              : meta.name;
+          const name = indicatorName(spec, pineRuns[spec.id]?.result?.declaration.title);
           return (
             <div className="indicator-item" key={spec.id}>
               <div className="indicator-head">

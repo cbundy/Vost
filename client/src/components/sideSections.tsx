@@ -16,7 +16,7 @@ export const SIDE_SECTIONS: readonly SideSection[] = [
   { id: 'indicators', name: 'Indicators', icon: <IndicatorIcon /> },
   { id: 'options', name: 'Options', icon: <OptionsIcon /> },
   { id: 'orderbook', name: 'Orderbook', icon: <OrderbookIcon /> },
-  { id: 'objects', name: 'Object tree', icon: <LayersIcon /> },
+  { id: 'objects', name: 'Objects', icon: <LayersIcon /> },
   { id: 'alerts', name: 'Alerts', icon: <AlarmIcon /> },
   { id: 'assistant', name: 'Assistant', icon: <ChatIcon /> },
 ];
