@@ -7572,7 +7572,7 @@ fieldset.settings-row + fieldset.settings-row {
   background: var(--floating);
   border: 1px solid var(--floating-border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-floating);
+  box-shadow: var(--shadow-floating, 0 8px 24px rgba(0, 0, 0, 0.4));
 }
 
 .options-chain-table {
