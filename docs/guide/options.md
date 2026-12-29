@@ -31,7 +31,11 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 The **Volatility** tab asks whether volatility is cheap or expensive: how big a move option prices allow for. It lists seven studies: **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank**. The **+** of each adds [that study](#studies-on-the-chart) to the active chart.
 
+**Show volatility on chart**, above the list, adds [Implied Volatility and IV Rank](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Volatility on chart**. The line under it names the two studies.
+
 ![The Volatility tab](../evidence/options/options-volatility-desktop.png)
+
+![Implied Volatility in its pane and IV Rank's gauge on a BTC chart](../evidence/options/options-volatility-shown-desktop.png)
 
 ## The chain
 
@@ -81,7 +85,7 @@ Press a row to open its expiry in the **Chain** tab. An expiry that has passed i
 
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term Structure, IV Smile, DVOL, Volatility Surface, IV Rank, Implied Volatility, Risk Reversal Skew, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History, Implied Volatility, Risk Reversal Skew, Net Flow and DVOL in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), IV Term Structure, DVOL, IV Smile, Volatility Surface, IV Rank, Implied Volatility and Risk Reversal Skew from [**Volatility**](#volatility), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap, Exposure History, Implied Volatility, Risk Reversal Skew and IV Rank every 5 minutes, DVOL every minute, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term Structure, IV Smile, DVOL, Volatility Surface, IV Rank, Implied Volatility, Risk Reversal Skew, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History, Implied Volatility, Risk Reversal Skew, Net Flow and DVOL in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), IV Term Structure, DVOL, IV Smile, Volatility Surface, IV Rank, Implied Volatility and Risk Reversal Skew from [**Volatility**](#volatility) (Implied Volatility and IV Rank also with **Show volatility on chart**), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap, Exposure History, Implied Volatility, Risk Reversal Skew and IV Rank every 5 minutes, DVOL every minute, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
