@@ -61,14 +61,14 @@ describe('seen record', () => {
 
 describe('labels', () => {
   it('names the conditions', () => {
-    expect(conditionLabel('crosses-above')).toBe('Crossing up');
-    expect(conditionLabel('crosses-below')).toBe('Crossing down');
+    expect(conditionLabel('crosses-above')).toBe('Crosses above');
+    expect(conditionLabel('crosses-below')).toBe('Crosses below');
     expect(conditionLabel('crossing')).toBe('Crossing');
     expect(legacyConditionOf('crosses-below')).toBe('crossing-down');
     expect(legacyConditionOf('greater-than')).toBeUndefined();
   });
   it('sums up every family of condition', () => {
-    expect(conditionSummary({ kind: 'crosses-above', level: 65000 })).toBe('Crossing up 65,000');
+    expect(conditionSummary({ kind: 'crosses-above', level: 65000 })).toBe('Crosses above 65,000');
     expect(conditionSummary({ kind: 'inside-channel', lower: 100, upper: 1200 })).toBe('Inside channel 100 - 1,200');
     expect(conditionSummary({ kind: 'moving-down', percent: 5, bars: 10 })).toBe('Moving down 5% in 10 bars');
   });

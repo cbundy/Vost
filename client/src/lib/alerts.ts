@@ -29,8 +29,8 @@ export const SEEN_CAP = 500;
 export const NETWORK_ERROR = 'Could not reach the Vost server';
 
 export const CONDITION_LABEL: Record<AlertConditionKind, string> = {
-  'crosses-above': 'Crossing up',
-  'crosses-below': 'Crossing down',
+  'crosses-above': 'Crosses above',
+  'crosses-below': 'Crosses below',
   crossing: 'Crossing',
   'greater-than': 'Greater than',
   'less-than': 'Less than',
@@ -54,7 +54,7 @@ export function fmtLevel(n: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 8 });
 }
 
-/** "Crossing up 65,000", "Inside channel 100 - 120", "Moving up 5% in 10 bars" */
+/** "Crosses above 65,000", "Inside channel 100 - 120", "Moving up 5% in 10 bars" */
 export function conditionSummary(c: AlertCondition): string {
   if ('level' in c) return `${conditionLabel(c.kind)} ${fmtLevel(c.level)}`;
   if ('upper' in c) return `${conditionLabel(c.kind)} ${fmtLevel(c.lower)} - ${fmtLevel(c.upper)}`;

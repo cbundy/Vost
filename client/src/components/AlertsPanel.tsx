@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTopKeydown } from '../lib/useDialogKeys';
 import { alertCounts, createAlert, deleteAlerts, fmtLevel, nextRoundLevel, searchAlerts, tabAlerts, type AlertTab } from '../lib/alerts';
 import { providers } from '../lib/providers';
 import { useAlerts } from '../state/alerts';
@@ -7,7 +8,7 @@ import { useChart } from '../state/chartContext';
 import { useStore } from '../state/store';
 import { AlertRow, errorText } from './alerts/AlertRow';
 import { AddAlertMenu, AlertSettings, DeleteAll } from './alerts/AlertTools';
-import { CreateAlertForm } from './alerts/CreateAlert';
+import { CreateAlertView } from './alerts/CreateAlert';
 import { AlarmIcon, IndicatorIcon, SearchIcon } from './Icons';
 
 const TABS: ReadonlyArray<{ id: AlertTab; name: string; empty: string }> = [
@@ -57,10 +58,11 @@ function Suggestion({ provider, symbol, onError }: { provider: string; symbol: s
   );
 }
 
-/** The side panel's Alerts section: the list of alerts, or the view that creates one. */
+/** The side panel's Alerts section: the list of alerts, or the view that creates or edits one. */
 export function AlertsPanel() {
   const chartProvider = useChart((s) => s.providerId);
   const chartSymbol = useChart((s) => s.symbol);
+  const chartTimeframe = useChart((s) => s.timeframe);
   const datasetActive = useChart((s) => s.activeDatasetId != null);
   const timeZone = useStore((s) => s.timeZone);
   const alerts = useAlerts((s) => s.alerts);
@@ -68,6 +70,7 @@ export function AlertsPanel() {
   const tab = useAlerts((s) => s.tab);
   const draftLevel = useAlerts((s) => s.draftLevel);
   const draftSeq = useAlerts((s) => s.draftSeq);
+  const editId = useAlerts((s) => s.editId);
   const openCreate = useAlerts((s) => s.openCreate);
   const showList = useAlerts((s) => s.showList);
   const remove = useAlerts((s) => s.remove);
@@ -75,19 +78,50 @@ export function AlertsPanel() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const levelRef = useRef<HTMLInputElement>(null);
+  const targetRef = useRef<HTMLInputElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const whenRef = useRef<HTMLButtonElement>(null);
+  /** Set when the view was left by hand, so the list gives "Alert me when..." the focus. */
+  const leftView = useRef(false);
 
   const clientOnly = datasetActive || !providers.some((p) => !p.offline && p.id === chartProvider);
   const inTab = tabAlerts(alerts, tab);
   const shown = searchAlerts(inTab, query);
   const counts = alertCounts(alerts);
 
-  // Each request for the create view starts at its level, or at Back when there is no form.
+  const edited = editId === undefined ? undefined : alerts.find((a) => a.id === editId);
+  // The edited alert was deleted elsewhere: there is nothing left to edit.
+  const gone = view === 'create' && editId !== undefined && !edited;
+  useEffect(() => {
+    if (gone) showList();
+  }, [gone, showList]);
+
+  // Each request for the view starts at its target price, or at Back when there is no form.
   useEffect(() => {
     setError(null);
-    if (view === 'create') (levelRef.current ?? backRef.current)?.focus();
+    if (view === 'create') (targetRef.current ?? backRef.current)?.focus();
+    else if (leftView.current) whenRef.current?.focus();
+    leftView.current = false;
   }, [view, draftSeq]);
+
+  const back = (): void => {
+    leftView.current = true;
+    showList();
+  };
+
+  // Listens from the commit after the view opens, so that it is above the drawer that opened with it: Escape closes an
+  // open menu first (which listens above this), then the view, and only then the drawer.
+  const [listening, setListening] = useState(false);
+  useEffect(() => setListening(view === 'create'), [view]);
+  useTopKeydown(listening, (ev) => {
+    if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+    // On desktop the panel is part of the page: an Escape meant for something else leaves the view open.
+    const scope = sectionRef.current?.closest('.sidebar') ?? sectionRef.current;
+    if (document.activeElement !== document.body && !scope?.contains(document.activeElement)) return;
+    ev.preventDefault();
+    back();
+  }, true);
 
   const deleteTab = (): void => {
     // The button goes dim with nothing left to delete: the search field keeps the keyboard in the panel.
@@ -106,32 +140,39 @@ export function AlertsPanel() {
   );
 
   return (
-    <section className="alerts-panel" aria-label="Alerts">
+    <section ref={sectionRef} className="alerts-panel" aria-label="Alerts">
       {view === 'create' ? (
-        <div className="alerts-scroll">
-          <button ref={backRef} type="button" className="ghost alerts-back" onClick={() => showList()}>
-            <span aria-hidden="true">←</span> Back
-          </button>
-          {errorLine}
-          {clientOnly ? (
-            <div className="alerts-empty" data-testid="alerts-client-only">
-              {CLIENT_ONLY}
+        <>
+          <div className="alert-create-head">
+            <button ref={backRef} type="button" className="ghost alerts-back" onClick={back}>
+              <span aria-hidden="true">‹</span> Back
+            </button>
+            <h2>{editId === undefined ? 'Create alert' : 'Edit alert'}</h2>
+          </div>
+          {editId === undefined && clientOnly ? (
+            <div className="alerts-scroll">
+              <div className="alerts-empty" data-testid="alerts-client-only">
+                {CLIENT_ONLY}
+              </div>
             </div>
           ) : (
-            <CreateAlertForm
-              key={`${draftSeq}:${chartProvider}:${chartSymbol}`}
-              chartProvider={chartProvider}
-              chartSymbol={chartSymbol}
-              initialLevel={draftLevel}
-              levelRef={levelRef}
-              onError={setError}
-            />
+            !gone && (
+              <CreateAlertView
+                key={edited ? `${draftSeq}:${edited.id}` : `${draftSeq}:${chartProvider}:${chartSymbol}`}
+                alert={edited}
+                chartProvider={chartProvider}
+                chartSymbol={chartSymbol}
+                chartTimeframe={chartTimeframe}
+                initialLevel={draftLevel}
+                targetRef={targetRef}
+              />
+            )
           )}
-        </div>
+        </>
       ) : (
         <>
           <div className="alerts-top">
-            <button type="button" className="alerts-when" onClick={() => openCreate()}>
+            <button ref={whenRef} type="button" className="alerts-when" onClick={() => openCreate()}>
               <AlarmIcon />
               Alert me when...
             </button>
@@ -177,7 +218,8 @@ export function AlertsPanel() {
           </div>
         </>
       )}
-      <footer className="alerts-footer" data-testid="alerts-footer">
+      {/* The view has its own button at the bottom. */}
+      <footer className="alerts-footer" data-testid="alerts-footer" hidden={view === 'create'}>
         <span>
           Active <b>{counts.active}</b>
         </span>
