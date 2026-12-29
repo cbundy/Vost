@@ -10,6 +10,7 @@ import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
 import type { Candle } from '../../types';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
+import { studyNotes } from './studyPainters';
 import { useOptions, type OptionsState } from './useOptions';
 import type { MainSeriesApi } from '../chart/mainSeries';
 
@@ -26,8 +27,15 @@ export function studyFeed(studies: number, market: { symbol: string; providerId:
 /** The note of a failed fetch: only while there are no figures to draw. */
 export const fetchNote = ({ data, error }: OptionsState): string | null => (!data && error ? OPTIONS_UNAVAILABLE : null);
 
-/** Returns the note of the legend rows. `drawn` are the indicators shown on this timeframe. */
-export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi | null, drawn: readonly IndicatorSpec[], candles: readonly Candle[]): string | null {
+export interface StudyNotes {
+  /** Why no study draws anything; it wins over a study's own. */
+  shared: string | null;
+  /** By study id. */
+  own: Record<string, string>;
+}
+
+/** Returns the notes of the legend rows. `drawn` are the indicators shown on this timeframe. */
+export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi | null, drawn: readonly IndicatorSpec[], candles: readonly Candle[]): StudyNotes {
   const providerId = useChart((s) => s.providerId);
   const symbol = useChart((s) => s.symbol);
   const timeframe = useChart((s) => s.timeframe);
@@ -62,5 +70,7 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
     primRef.current?.update();
   }, [studies, options.data, times]);
 
-  return note ?? (currency ? fetchNote(options) : null);
+  const shared = note ?? (currency ? fetchNote(options) : null);
+  const own = useMemo(() => studyNotes(studies, options.data), [studies, options.data]);
+  return useMemo(() => ({ shared, own }), [shared, own]);
 }

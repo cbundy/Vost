@@ -13,7 +13,7 @@ import type { AdapterContext, BuiltHistoryRequest, HistoryRequest, ProviderAdapt
 import type { FetchFn } from './providers/upstream.ts';
 import type { CheckResult } from './status/registry.ts';
 import { createMarketListCache, type MarketListCache } from './marketLists/lists.ts';
-import { sendJson } from './respond.ts';
+import { sendApiError, sendJson } from './respond.ts';
 import type { CandleStore } from './candles/store.ts';
 import { createMarketInfoCache, type MarketInfoCache } from './providers/marketInfoCache.ts';
 import { createPerpStatsCache, type PerpStatsCache } from './providers/perpStatsCache.ts';
@@ -55,7 +55,7 @@ export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
   return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), quotes: createQuoteCache(), ...overrides };
 }
 
-const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/quotes', '/api/venues', '/api/live', '/api/orderflow', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
+const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/quotes', '/api/venues', '/api/live', '/api/orderflow', '/api/trades', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
 
 function provider(url: URL) {
   return providerById(url.searchParams.get('provider') ?? '');
@@ -259,15 +259,6 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, url: 
   try {
     sendJson(res, 200, await route(url, deps, controller.signal));
   } catch (err) {
-    if (controller.signal.aborted) return;
-    const where = `${url.pathname}${url.search}`;
-    if (err instanceof InputError) return sendJson(res, 400, { error: err.message } satisfies ApiError);
-    if (err instanceof NotFoundError) return sendJson(res, 404, { error: err.message } satisfies ApiError);
-    if (err instanceof UpstreamError) {
-      console.warn(`[api] 502 ${where}: ${err.message}`);
-      return sendJson(res, 502, { error: err.message } satisfies ApiError);
-    }
-    console.error(`[api] 500 ${where}:`, err);
-    return sendJson(res, 500, { error: 'Internal server error' } satisfies ApiError);
+    if (!controller.signal.aborted) sendApiError(res, url, err);
   }
 }

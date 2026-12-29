@@ -2,11 +2,8 @@
 import type { OptionsCurrency, OptionsSnapshot } from '../../shared/options.ts';
 import { deribitBook, deribitDvol, deribitIndexPrice, deribitInstruments, deribitTrades } from '../providers/deribit.ts';
 import type { UpstreamContext } from '../providers/upstream.ts';
-import { greeks } from './blackScholes.ts';
+import { greeks, YEAR_MS } from '../../shared/optionsMath.ts';
 import { summarize, type ChainOption } from './summary.ts';
-
-/** ACT/365. */
-const YEAR_MS = 365 * 86_400_000;
 
 export async function loadOptionsSnapshot(currency: OptionsCurrency, ctx: UpstreamContext): Promise<OptionsSnapshot> {
   const now = Date.now();
@@ -34,7 +31,7 @@ export async function loadOptionsSnapshot(currency: OptionsCurrency, ctx: Upstre
     asOf: now,
     spot,
     expiries: [...new Set(chain.map((o) => o.expiry))],
-    instruments: chain.map(({ contractSize: _contractSize, ...instrument }) => instrument),
+    instruments: chain,
     summary: summarize(chain, spot, now),
     trades,
     dvol,

@@ -461,9 +461,9 @@ export function ChartPanel({
     // The colour of the last-price label, which the chart type decides.
     return c ? { time: c.time, close: c.close, up: c.close >= c.open, color: itemAt(itemsRef.current, c.time)?.color ?? bc.get(c.time) } : null;
   }, timeframe, replayPhase);
-  const optionsNote = useOptionsStudies(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
+  const optionsNotes = useOptionsStudies(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
-  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNote, heatmap), [indicators, timeframe, pineRuns, optionsNote, heatmap]);
+  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own), [indicators, timeframe, pineRuns, optionsNotes, heatmap]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   /* Tape covers the chart, which stays mounted: what it shows is as it was when Tape goes off. */
   const tape = useChart((s) => s.tape);

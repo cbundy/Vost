@@ -20,6 +20,7 @@ const option = (type: 'call' | 'put', strike: number, extra: Partial<OptionInstr
   mark: 2700,
   forward: 100_000,
   openInterest: 10,
+  contractSize: 1,
   volume: 1,
   delta: null,
   gamma: null,

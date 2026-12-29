@@ -121,17 +121,17 @@ export type StudyId =
 export const OPTIONS_STUDIES: ReadonlyArray<{ id: StudyId; name: string; description: string }> = [
   { id: 'gex-profile', name: 'GEX Profile', description: 'Per-strike gamma exposure profile with Max Pain, the gamma flip and the walls.' },
   { id: 'expected-move', name: 'Expected Move', description: 'How far the options market thinks price can move, as lines on the chart.' },
-  { id: 'gex-curve', name: 'GEX Curve', description: 'Net gamma exposure as a curve over a strike or a hypothetical spot price.' },
+  { id: 'gex-curve', name: 'GEX Curve', description: 'Net gamma exposure as a curve over a strike or hypothetical spot price.' },
   { id: 'strike-lanes', name: 'Strike Lanes', description: 'Strike lanes on the price chart: traded volume on every strike over time.' },
   { id: 'greek-exposure', name: 'Greek Exposure', description: 'A snapshot of now: where dealers (options market makers) are exposed, by greek.' },
-  { id: 'options-heatmap', name: 'Options Heatmap', description: 'Strike-by-time map of options gamma exposure (GEX) behind the candles.' },
-  { id: 'exposure-history', name: 'Exposure History', description: 'How dealer exposure has changed over time.' },
-  { id: 'options-dashboard', name: 'Options Dashboard', description: 'The main options figures together in one table on the chart.' },
-  { id: 'odds-cloud', name: 'Options Odds Cloud', description: 'The price range the options market gives each probability, as a cloud.' },
-  { id: 'spot-exposures', name: 'Spot Exposures', description: 'Dealer exposure as it would be at other spot prices.' },
-  { id: 'strike-breakdown', name: 'Strike Breakdown', description: 'Calls, puts and open interest of each strike, side by side.' },
-  { id: 'strike-matrix', name: 'Strike Matrix', description: 'A table of exposure by strike and expiry.' },
+  { id: 'options-heatmap', name: 'Options Heatmap', description: 'Strike-by-time map of options gamma exposure (GEX) filling the chart behind the candles.' },
+  { id: 'exposure-history', name: 'Exposure History', description: 'One column per session shows how dealers (the market makers) were exposed over time.' },
+  { id: 'options-dashboard', name: 'Options Dashboard', description: 'Nine tiles sum up this symbol\'s options now, to judge if the day will be calm or wild.' },
+  { id: 'odds-cloud', name: 'Options Odds Cloud', description: 'Where options traders think price will end by an expiry, drawn as a cloud of odds.' },
+  { id: 'spot-exposures', name: 'Spot Exposures', description: 'Through the day, bar by bar: a heat map behind the candles of dealer exposure by price.' },
+  { id: 'strike-breakdown', name: 'Strike Breakdown', description: 'Open it before an expiry (the day the option ends) to spot the strikes that matter.' },
+  { id: 'strike-matrix', name: 'Strike Matrix', description: 'A price-axis board of how hard dealers (options market makers) must hedge each strike.' },
 ];
 
 /** The studies of the list that can be put on a chart, each with the indicator it adds. The others are yet to come. */
-export const STUDY_KINDS: Partial<Record<StudyId, OptionsStudyKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move' };
+export const STUDY_KINDS: Partial<Record<StudyId, OptionsStudyKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve' };

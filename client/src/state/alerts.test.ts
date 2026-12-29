@@ -65,7 +65,7 @@ function harness(opts: { playResult?: boolean; seen?: string[] } = {}) {
   return { deps, sources, timers, messages, played: () => played, seen: () => stored };
 }
 
-beforeEach(() => useAlerts.setState({ alerts: [], popups: [], sound: true, connected: false, telegramConfigured: null }));
+beforeEach(() => useAlerts.setState({ alerts: [], popups: [], sound: true, connected: false, telegramConfigured: null, emailConfigured: null, webhookAvailable: null }));
 afterEach(() => useAlerts.getState().stop());
 
 describe('alerts store', () => {
@@ -187,6 +187,17 @@ describe('alerts store', () => {
     expect(useAlerts.getState().tab).toBe('history');
   });
 
+  it('opens the view on an alert to edit, and every other way in drops it', () => {
+    useAlerts.getState().openCreate(65000);
+    useAlerts.getState().openEdit('a1');
+    expect(useAlerts.getState()).toMatchObject({ view: 'create', editId: 'a1', draftLevel: undefined });
+    useAlerts.getState().showList();
+    expect(useAlerts.getState()).toMatchObject({ view: 'list', editId: undefined });
+    useAlerts.getState().openEdit('a1');
+    useAlerts.getState().openCreate();
+    expect(useAlerts.getState()).toMatchObject({ view: 'create', editId: undefined });
+  });
+
   it('dismisses one popup', () => {
     const h = harness();
     useAlerts.getState().start(h.deps);
@@ -204,6 +215,8 @@ describe('alerts store', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(useAlerts.getState().telegramConfigured).toBe(true);
+    expect(useAlerts.getState().emailConfigured).toBe(false);
+    expect(useAlerts.getState().webhookAvailable).toBe(true);
     useAlerts.getState().upsert(alert({ id: 'n', status: 'active', triggeredAt: null }));
     expect(useAlerts.getState().alerts.map((a) => a.id)).toEqual(['a1', 'n']);
     useAlerts.getState().remove('a1');

@@ -40,6 +40,7 @@ export const SETTING_HELP = {
   'param.macd.signal': h('Signal', 'The span of the average of the MACD line. The histogram is the MACD line minus this signal line.', 'macd-periods'),
   'param.gex-profile.expiry': h('Expiry', 'Which options the bars count: every expiry together, or only the next one to expire.', 'options-study-expiry'),
   'param.expected-move.expiry': h('Expiry', 'Nearest expiry draws the move to the next expiry. All expiries draws one step for each expiry, a widening cone.', 'options-study-expiry'),
+  'param.gex-curve.expiry': h('Expiry', 'Which options the curve counts: every expiry together, or only the next one to expire.', 'options-study-expiry'),
 
   'calculation.timeframe': h('Timeframe', 'The timeframe whose bars the script runs on. Its values are shown on the chart’s own bars.', 'calculation-settings'),
   'calculation.gaps': h('Wait for timeframe closes', 'On: a value shows only where its higher bar closes. Off: the last value holds on every chart bar.', 'calculation-settings'),

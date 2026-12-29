@@ -12,7 +12,7 @@ import type { IndicatorStyle } from './plotStyle';
 import { EXPIRY_ALL, EXPIRY_NEAREST } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -222,6 +222,14 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [expiryParam(EXPIRY_NEAREST)],
     defaultColor: '#3b82f6',
     description: 'How far the options market thinks price can move (BTC and ETH)',
+  },
+  'gex-curve': {
+    kind: 'gex-curve',
+    name: 'GEX Curve',
+    pane: 'main',
+    params: [expiryParam(EXPIRY_ALL)],
+    defaultColor: '#a855f7',
+    description: 'Net gamma exposure over hypothetical spot prices, with the gamma flip (BTC and ETH)',
   },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',

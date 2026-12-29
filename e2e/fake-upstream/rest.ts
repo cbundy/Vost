@@ -9,6 +9,7 @@ import { binanceDepth } from './orderFlow.ts';
 import { gateDepth, krakenDecimals, mexcDepth, OKX_CONTRACT } from './orderFlowExchanges.ts';
 import { indicatorFacade, indicatorSearch, scriptPage } from './pine-indicators.ts';
 import { tradingViewFacade, tradingViewSearch } from './pine-libraries.ts';
+import { binanceAggTrades, coinbaseTrades } from './tradeHistory.ts';
 
 export interface RestReply {
   status?: number;
@@ -50,6 +51,9 @@ const binance: Handler = (url, nowSec) => {
   }
   if (url.pathname === '/api/v3/depth' || url.pathname === '/fapi/v1/depth') {
     return json(binanceDepth(url.searchParams.get('symbol') ?? ''));
+  }
+  if (url.pathname === '/api/v3/aggTrades' || url.pathname === '/fapi/v1/aggTrades') {
+    return binanceAggTrades(url, nowSec, COINS.some((c) => url.searchParams.get('symbol') === `${c}USDT`));
   }
   if (url.pathname === '/api/v3/klines' || url.pathname === '/fapi/v1/klines') {
     const step = BINANCE_STEPS[url.searchParams.get('interval') ?? ''];
@@ -95,6 +99,8 @@ const coinbase: Handler = (url, nowSec) => {
   if (url.pathname === '/products') {
     return json(COINS.map((c) => ({ id: `${c}-USD`, base_currency: c, quote_currency: 'USD', status: 'online', trading_disabled: false })));
   }
+  const trades = /^\/products\/([^/]+)\/trades$/.exec(url.pathname);
+  if (trades) return coinbaseTrades(url, nowSec, COINS.some((c) => trades[1] === `${c}-USD`));
   const m = /^\/products\/([^/]+)\/candles$/.exec(url.pathname);
   if (m) {
     const step = num(url.searchParams.get('granularity'));

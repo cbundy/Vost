@@ -112,6 +112,8 @@ STILLS=(
   1334-tpo-settings-volume-tab
   1354-legend-interval-list
   1420-options-levels
+  1424-options-levels-list
+  1427-options-levels-list
   1436-chart-slots-full-dialog
   1448-options-flow
   1454-options-chart-hint

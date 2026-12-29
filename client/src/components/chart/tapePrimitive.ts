@@ -1,6 +1,7 @@
 /**
- * The series primitive that draws every kept trade of the Tape view. However many trades arrive, `update` asks for one
- * repaint per animation frame; a paint lays out only the trades in the visible range.
+ * The series primitive that draws every kept trade of the Tape view, over its order book parts (`tapeBookDraw`). However
+ * many trades and books arrive, `update` asks for one repaint per animation frame; a paint lays out only the trades in the
+ * visible range.
  */
 import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, SeriesAttachedParameter, Time } from 'lightweight-charts';
 import type { OrderFlowTrade } from '../../../../shared/orderFlow.ts';
@@ -8,6 +9,7 @@ import { colorToHex } from '../../lib/plotStyle';
 import { layoutPrints, robustMax, type Print } from '../../lib/tapePrints';
 import type { TapeSettings } from '../../lib/tapeSettings';
 import { rgba } from '../../lib/theme';
+import { drawTapeBook, EDGE_WIDTH, hasEdge, type TapeBookData } from './tapeBookDraw';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -18,6 +20,8 @@ export interface TapeDrawing {
   firstSecond: number;
   /** Differs whenever `trades` does. */
   version: number;
+  /** The order book parts; absent, none is drawn. */
+  book?: TapeBookData;
   settings: TapeSettings;
   colors: { buy: string; sell: string; text: string; background: string };
   font: string;
@@ -148,9 +152,11 @@ export class TapePrimitive implements ISeriesPrimitive<Time> {
   private paint(ctx: CanvasRenderingContext2D, width: number, height: number): void {
     const drawing = this.get();
     const scale = this.chart?.timeScale();
-    const range = scale?.getVisibleLogicalRange();
     const series = this.series;
-    if (!drawing || !scale || !range || !series || drawing.trades.length === 0) return;
+    if (!drawing || !scale || !series) return;
+    if (drawing.book) drawTapeBook(ctx, width, height, (price) => series.priceToCoordinate(price), drawing.book, drawing.settings, drawing.colors);
+    const range = scale.getVisibleLogicalRange();
+    if (!range || drawing.trades.length === 0) return;
     const { trades, firstSecond } = drawing;
     // lightweight-charts places whole bar indexes only.
     const at = Math.floor(range.from);
@@ -178,7 +184,14 @@ export class TapePrimitive implements ISeriesPrimitive<Time> {
     ctx.globalAlpha = 1;
     ctx.fillStyle = drawing.colors.text;
     ctx.font = `600 10px ${drawing.font}`;
-    ctx.textAlign = 'left';
-    for (const p of seen) if (p.label !== undefined) ringedText(ctx, p.label, p.x + p.radius + 3, p.y, drawing.colors.background);
+    // A label that would reach into the edge columns goes to the left of its print.
+    const edge = drawing.book && hasEdge(drawing.settings) ? width - EDGE_WIDTH : Infinity;
+    for (const p of seen) {
+      if (p.label === undefined) continue;
+      const x = p.x + p.radius + 3;
+      const flip = edge !== Infinity && p.x < edge && x + ctx.measureText(p.label).width > edge;
+      ctx.textAlign = flip ? 'right' : 'left';
+      ringedText(ctx, p.label, flip ? p.x - p.radius - 3 : x, p.y, drawing.colors.background);
+    }
   }
 }

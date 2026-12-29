@@ -1,6 +1,6 @@
 /**
  * What the indicator browser offers, and the pure search, tab and favorites rules over it. Names and descriptions come
- * from `INDICATOR_META`; this adds what only the browser shows. Options studies (GEX Profile, Expected Move) are added
+ * from `INDICATOR_META`; this adds what only the browser shows. Options studies (GEX Profile, Expected Move, GEX Curve) are added
  * from the Options panel, so they are not entries.
  */
 import { INDICATOR_META, type IndicatorKind } from './indicatorCompute';

@@ -1990,7 +1990,7 @@ describe('replay', () => {
     for (const bad of ['x', 5, [], null, { ghost: { width: 3 }, trendLine: 'x', ray: { width: 'wide' }, rectangle: [] }]) {
       expect((await load({ drawingDefaults: bad })).getState().drawingDefaults).toEqual({});
     }
-  });
+  }, RELOADS_TIMEOUT);
 });
 
 

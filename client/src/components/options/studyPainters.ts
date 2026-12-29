@@ -1,0 +1,146 @@
+/**
+ * How each options study is drawn and what its legend row notes: one painter per kind, so a new study adds its own and
+ * touches no other.
+ */
+import type { OptionsSnapshot } from '../../../../shared/options.ts';
+import { formatStrike } from '../../lib/options';
+import { STUDY_PLOTS, type OptionsStudyKind, type OptionsStudySpec, type StudyPlot } from '../../lib/optionsStudies';
+import { resolveRow, withOpacity } from '../../lib/plotStyle';
+import { chartTheme } from '../../lib/theme';
+import { moveSteps, type MoveView } from './expectedMove';
+import { curveRuns, gexCurve, NO_GAMMA_FLIP } from './gexCurve';
+import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
+
+/** What a painter draws with: the pane, the study, the figures and the chart's coordinates. */
+export interface PaintArgs extends MoveView {
+  ctx: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  spec: OptionsStudySpec;
+  snapshot: OptionsSnapshot;
+}
+
+export interface Painter {
+  /** Areas, behind the candles. */
+  fills?: (args: PaintArgs) => void;
+  /** Lines, bars and labels, over the candles. The context comes with the label font and a middle baseline. */
+  marks?: (args: PaintArgs) => void;
+  /** Why the study leaves out something it would draw from these figures, for its legend row; null when nothing is. */
+  note?: (spec: OptionsStudySpec, snapshot: OptionsSnapshot) => string | null;
+}
+
+/** Opacities on top of the row's own, in percent: the candles stay readable through bars and fill. */
+const BAR_ALPHA = 60;
+const FILL_ALPHA = 14;
+const LABEL_PAD = 4;
+
+/** The plot's colour under the study's style, or null when its row is turned off. */
+function paintOf(spec: OptionsStudySpec, plot: StudyPlot): string | null {
+  const row = resolveRow({ key: plot.key, title: plot.title, hline: false, type: 'line', color: plot.color(), width: 1, lineStyle: 'solid' }, spec.style?.plots?.[plot.key]);
+  return row.visible ? row.color : null;
+}
+
+/** Text ending at `right`, with a halo of the chart's ground so it reads over candles and bars. */
+function label(ctx: CanvasRenderingContext2D, text: string, right: number, y: number, color: string): void {
+  ctx.textAlign = 'right';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = chartTheme.background;
+  ctx.strokeText(text, right, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, right, y);
+}
+
+const profile: Painter = {
+  marks({ ctx, width, spec, snapshot, priceToY }) {
+    const plots = STUDY_PLOTS['gex-profile'];
+    const colors = { positive: paintOf(spec, plots.positive), negative: paintOf(spec, plots.negative), top: paintOf(spec, plots.top) };
+    const bars = gexBars(gexRows(snapshot.summary, spec.params.expiry), width, priceToY);
+    const height = gexBarHeight(bars);
+    for (const bar of bars) {
+      const mark = bar.top ? colors.top : null;
+      const color = mark ?? colors[bar.row];
+      if (!color) continue;
+      ctx.fillStyle = withOpacity(color, BAR_ALPHA);
+      ctx.fillRect(bar.x, bar.y - height / 2, bar.width, height);
+      if (mark) label(ctx, bar.label, bar.x - LABEL_PAD, bar.y, mark);
+    }
+  },
+};
+
+const band: Painter = {
+  fills({ ctx, width, spec, snapshot, timeToX, priceToY }) {
+    const color = paintOf(spec, STUDY_PLOTS['expected-move'].band);
+    if (!color) return;
+    ctx.fillStyle = withOpacity(color, FILL_ALPHA);
+    for (const s of moveSteps(snapshot, spec.params.expiry, { timeToX, priceToY })) {
+      const from = Math.max(0, s.x0);
+      const to = Math.min(width, s.x1);
+      if (to > from) ctx.fillRect(from, s.yUpper, to - from, s.yLower - s.yUpper);
+    }
+  },
+  marks({ ctx, width, spec, snapshot, timeToX, priceToY }) {
+    const color = paintOf(spec, STUDY_PLOTS['expected-move'].band);
+    if (!color) return;
+    for (const s of moveSteps(snapshot, spec.params.expiry, { timeToX, priceToY })) {
+      const from = Math.max(0, s.x0);
+      const to = Math.min(width, s.x1);
+      if (to <= from) continue;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const y of [s.yUpper, s.yLower]) {
+        ctx.moveTo(from, y);
+        ctx.lineTo(to, y);
+      }
+      ctx.stroke();
+      // Ends where the visible part of the step does, so it stays on screen when the expiry lies past the edge.
+      label(ctx, s.label, to - LABEL_PAD, s.yUpper - 8, color);
+    }
+  },
+};
+
+const curve: Painter = {
+  marks({ ctx, width, height, spec, snapshot, priceToY }) {
+    const plots = STUDY_PLOTS['gex-curve'];
+    const colors = { positive: paintOf(spec, plots.positive), negative: paintOf(spec, plots.negative) };
+    const { points, flip } = gexCurve(snapshot, spec.params.expiry);
+    ctx.lineWidth = 2;
+    for (const run of curveRuns(points, width, height, priceToY)) {
+      const color = colors[run.row];
+      if (!color) continue;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      run.line.forEach(({ x, y }, i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.stroke();
+    }
+    const color = paintOf(spec, plots.flip);
+    const y = flip === null ? null : priceToY(flip);
+    if (flip === null || y === null || y < 0 || y > height || !color) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+    // Left of the strip the curve and the profile's longest bar take.
+    label(ctx, `Gamma flip ${formatStrike(Math.round(flip))}`, width * (1 - GEX_BAR_SHARE) - LABEL_PAD, y - 8, color);
+  },
+  note: (spec, snapshot) => (gexCurve(snapshot, spec.params.expiry).flip === null ? NO_GAMMA_FLIP : null),
+};
+
+export const PAINTERS: Record<OptionsStudyKind, Painter> = {
+  'gex-profile': profile,
+  'expected-move': band,
+  'gex-curve': curve,
+};
+
+/** The notes of the studies drawn from these figures, by study id. */
+export function studyNotes(studies: readonly OptionsStudySpec[], snapshot: OptionsSnapshot | null): Record<string, string> {
+  const notes: Record<string, string> = {};
+  if (!snapshot) return notes;
+  for (const spec of studies) {
+    const note = PAINTERS[spec.kind].note?.(spec, snapshot);
+    if (note) notes[spec.id] = note;
+  }
+  return notes;
+}

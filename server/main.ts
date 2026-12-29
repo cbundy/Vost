@@ -73,6 +73,8 @@ import { createRelay } from './live/relay.ts';
 import { handleLive } from './live/route.ts';
 import { createOrderFlowRelay } from './live/orderFlowRelay.ts';
 import { handleOrderFlow } from './live/orderFlowRoute.ts';
+import { createTradeHistory } from './live/tradeHistory.ts';
+import { handleTrades } from './live/tradeHistoryRoute.ts';
 import { describeRecord, readRecordConfig, recordedFilter } from './candles/recordConfig.ts';
 import { createRecorder } from './candles/recorder.ts';
 import { adapters } from './providers/index.ts';
@@ -220,6 +222,7 @@ const recordConfig = readRecordConfig(process.env, (line) => console.warn(line))
 const apiDeps = createApiDeps({ candles, coinMarketCapKey: process.env.VOST_COINMARKETCAP_API_KEY?.trim() || undefined, isRecorded: recordedFilter(recordConfig), onOutcome: (provider, feed, result) => status.registry.record(provider, feed, result, 'traffic') });
 
 const orderFlow = createOrderFlowRelay({ fetch: apiDeps.fetch });
+const tradeHistory = createTradeHistory({ fetch: apiDeps.fetch });
 
 const recorder = createRecorder({
   config: recordConfig,
@@ -348,6 +351,10 @@ const server = http.createServer(async (req, res) => {
     return handleOrderFlow(req, res, url, orderFlow);
   }
 
+  if (url.pathname === '/api/trades') {
+    return void handleTrades(req, res, url, tradeHistory);
+  }
+
   if (url.pathname === '/api/status') {
     return void handleStatus(req, res, url, status);
   }
@@ -366,6 +373,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  → market data: /api/providers, /api/history, /api/symbols, /api/search, /api/market-info, /api/status`);
   console.log(`  → live candles: /api/live`);
   console.log(`  → order flow (trades and order book): /api/orderflow`);
+  console.log(`  → trade history: /api/trades`);
   console.log(`  → MCP (AI apps): /api/mcp (actions ${mcpToken ? 'on' : 'off'})`);
   console.log(`  → assistant: /api/assistant (model ${llmConfig ? new URL(llmConfig.url).host : 'off'})`);
   console.log(`  → price alerts: /api/alerts (stored in ${DATA_DIR}; Telegram ${telegram.configured ? 'on' : 'off'})`);

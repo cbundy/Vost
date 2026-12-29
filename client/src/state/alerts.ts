@@ -1,6 +1,6 @@
 /**
  * Alerts store: one same-origin EventSource on `/api/alerts/events`, the list,
- * the Telegram flag, the sound preference, the popups and what the Alerts panel
+ * what the server can notify with, the sound preference, the popups and what the Alerts panel
  * shows. Every firing is announced once (inbox line, then popup and sound as
  * the alert asks) - also those that happened while Vost was closed, found
  * through the "seen" record. The event source, timers, sound player, storage
@@ -48,7 +48,7 @@ export interface AlertsDeps {
   loadSeen?: () => string[];
   saveSeen?: (keys: string[]) => void;
   pushMessage?: (source: string, severity: MessageSeverity, text: string) => void;
-  /** Reads the Telegram flag (once per connection). */
+  /** Reads what the server can notify with (once per connection). */
   fetchList?: typeof fetchAlerts;
 }
 
@@ -63,19 +63,26 @@ interface AlertsStore {
   alerts: Alert[];
   /** null until known. */
   telegramConfigured: boolean | null;
+  /** null until known. */
+  emailConfigured: boolean | null;
+  /** null until known. */
+  webhookAvailable: boolean | null;
   /** The stream is open. */
   connected: boolean;
   sound: boolean;
   /** Newest first. */
   popups: Popup[];
-  /** The Alerts panel: its list or its create view, and the list's open tab. */
+  /** The Alerts panel: its list or its create and edit view, and the list's open tab. */
   view: 'list' | 'create';
   tab: AlertTab;
   /** The level the create view opens with, from the chart's "Add alert at". */
   draftLevel?: number;
   /** Counts the times the create view was asked for, so each one starts a fresh form. */
   draftSeq: number;
+  /** The alert the view edits; absent when it creates one. */
+  editId?: string;
   openCreate(level?: number): void;
+  openEdit(id: string): void;
   showList(tab?: AlertTab): void;
   start(deps?: AlertsDeps): void;
   stop(): void;
@@ -92,6 +99,8 @@ let stopFn: (() => void) | null = null;
 export const useAlerts = create<AlertsStore>((set, get) => ({
   alerts: [],
   telegramConfigured: null,
+  emailConfigured: null,
+  webhookAvailable: null,
   connected: false,
   sound: loadSound(),
   popups: [],
@@ -100,11 +109,15 @@ export const useAlerts = create<AlertsStore>((set, get) => ({
   draftSeq: 0,
 
   openCreate(level) {
-    set((s) => ({ view: 'create', draftLevel: level, draftSeq: s.draftSeq + 1 }));
+    set((s) => ({ view: 'create', editId: undefined, draftLevel: level, draftSeq: s.draftSeq + 1 }));
+  },
+
+  openEdit(id) {
+    set((s) => ({ view: 'create', editId: id, draftLevel: undefined, draftSeq: s.draftSeq + 1 }));
   },
 
   showList(tab) {
-    set({ view: 'list', draftLevel: undefined, ...(tab && { tab }) });
+    set({ view: 'list', editId: undefined, draftLevel: undefined, ...(tab && { tab }) });
   },
 
   start(deps = {}) {
@@ -163,7 +176,7 @@ export const useAlerts = create<AlertsStore>((set, get) => ({
         set({ connected: true });
         readList()
           .then((res) => {
-            if (!stopped && source === src) set({ telegramConfigured: res.telegram.configured });
+            if (!stopped && source === src) set({ telegramConfigured: res.telegram.configured, emailConfigured: res.email.configured, webhookAvailable: res.webhook.available });
           })
           .catch(() => undefined);
       };

@@ -19,6 +19,9 @@ async function fits(page: Page, where: string): Promise<void> {
 /**
  * The fake Deribit's spot is fixed and the fake candles are not, so the two disagree as real ones never do: answer the
  * options with every price moved to the chart's last close, or the studies would lie off the price scale.
+ *
+ * The fake chain also holds more calls than puts at every strike, so its net gamma never turns negative and the GEX
+ * Curve would have no flip: the instruments get the put interest below spot that a real chain has.
  */
 async function pricedLikeTheChart(page: Page): Promise<void> {
   await page.route('**/api/options?*', async (route) => {
@@ -30,11 +33,26 @@ async function pricedLikeTheChart(page: Page): Promise<void> {
     const scale = close / snapshot.spot;
     const { summary } = snapshot;
     snapshot.spot *= scale;
+    for (const o of snapshot.instruments) {
+      o.strike = Math.round(o.strike * scale);
+      o.forward *= scale;
+      if (o.type === 'put' && o.strike < snapshot.spot) o.openInterest *= 1.6;
+    }
     for (const row of [...summary.gexByStrike, ...summary.gexNearest]) row.strike = Math.round(row.strike * scale);
     for (const m of [summary.expectedMove, ...summary.expectedMoves]) if (m) m.move *= scale;
     if (summary.topNode) summary.topNode.strike = Math.round(summary.topNode.strike * scale);
     await route.fulfill({ response: answer, json: snapshot });
   });
+}
+
+/** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
+async function squeezePriceScale(page: Page) {
+  const box = (await page.locator('.chart-container').boundingBox())!;
+  await page.mouse.move(box.x + box.width - 30, box.y + box.height * 0.15);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 30, box.y + box.height * 0.85, { steps: 20 });
+  await page.mouse.up();
+  return box;
 }
 
 async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
@@ -50,7 +68,7 @@ async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -135,6 +153,11 @@ export const options: Scenario = {
     });
     await ctx.screenshot('still');
 
+    await ctx.step('the end of the Levels list, as in the 14:27 still', async () => {
+      await panel.locator('.options-study').last().scrollIntoViewIfNeeded();
+    });
+    await ctx.screenshot('still-list');
+
     await ctx.step('the Chain tab at the width of the 17:50 still', openChain);
     await ctx.screenshot('chain');
 
@@ -191,21 +214,30 @@ export const options: Scenario = {
     });
     await ctx.screenshot('unavailable');
 
-    await ctx.step('“Show levels on chart” puts both studies on the BTC chart', async () => {
+    await ctx.step('the + of GEX Curve draws the curve and its flip on the BTC chart', async () => {
       // Leave the page before seeding: what it still has to save would overwrite the seed.
       await page.goto('about:blank');
       await pricedLikeTheChart(page);
       await open(ctx, { sidePanel: 'options', timeframe: '1d' });
       await figures.waitFor();
+      await panel.getByRole('button', { name: 'Add GEX Curve' }).click();
+      await page.locator('.legend-row', { hasText: 'GEX Curve' }).waitFor();
+      // The curve reaches past the bars' range: show more prices.
+      await squeezePriceScale(page);
+      await settle();
+      if ((await page.locator('.legend-row-note').count()) > 0) throw new Error('GEX Curve has a note: it found no flip');
+    });
+    await ctx.screenshot('studies-gex-curve');
+    await page.locator('.legend-row', { hasText: 'GEX Curve' }).hover();
+    await page.getByRole('button', { name: 'GEX Curve - Remove' }).click();
+    await page.locator('.legend-row', { hasText: 'GEX Curve' }).waitFor({ state: 'detached' });
+
+    await ctx.step('“Show levels on chart” puts both studies on the BTC chart', async () => {
       await panel.getByRole('button', { name: 'Show levels on chart' }).click();
       await panel.getByRole('button', { name: 'Levels on chart', pressed: true }).waitFor();
       for (const name of ['GEX Profile', 'Expected Move']) await page.locator('.legend-row', { hasText: name }).waitFor();
       // The band lies ahead of the last bar and is wider than the bars' range: squeeze the price scale and scroll on.
-      const box = (await page.locator('.chart-container').boundingBox())!;
-      await page.mouse.move(box.x + box.width - 30, box.y + box.height * 0.15);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width - 30, box.y + box.height * 0.85, { steps: 20 });
-      await page.mouse.up();
+      const box = await squeezePriceScale(page);
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(600, 0);
       await page.mouse.move(box.x + box.width / 2, box.y - 20);
