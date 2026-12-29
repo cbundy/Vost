@@ -54,7 +54,7 @@ function start(symbol = 'BTCUSDT', provider = 'binance') {
     onTrades: (t) => got.trades.push([...t]),
     onBook: (b) => got.books.push(b),
   });
-  return { ...got, stop: () => handle.stop() };
+  return { ...got, stop: () => handle.stop(), restart: () => handle.restart() };
 }
 
 const A = 'binance:AAA';
@@ -91,6 +91,42 @@ describe('shared order flow', () => {
 });
 
 describe('order flow store', () => {
+  it('restart reopens the stream make-before-break, and does nothing for a refused or stopped market', async () => {
+    const a = start('AAA');
+    await flush();
+    const first = last();
+    first.open();
+    a.restart();
+    await flush();
+    expect(FakeES.instances).toHaveLength(2);
+    expect(subs(last())).toEqual([A]);
+    expect(first.closed).toBe(false);
+    last().open();
+    expect(first.closed).toBe(true);
+    last().emit('book', book(A));
+    expect(a.books).toHaveLength(1);
+
+    // A replacement that hangs is replaced again.
+    a.restart();
+    await flush();
+    const hung = last();
+    a.restart();
+    await flush();
+    expect(hung.closed).toBe(true);
+    expect(FakeES.instances).toHaveLength(4);
+
+    const b = start('BBB');
+    await flush();
+    last().open();
+    last().emit('status', { status: 'error', detail: 'no', fatal: true, sub: B });
+    const count = FakeES.instances.length;
+    b.restart();
+    a.stop();
+    a.restart();
+    await flush();
+    expect(FakeES.instances.length).toBe(count);
+  });
+
   it('opens one stream for every market of the tab', async () => {
     start('aaa');
     start('BBB');

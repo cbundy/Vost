@@ -45,8 +45,14 @@ export interface OrderFlowMuxDeps {
   schedule?: (fn: () => void) => void;
 }
 
+export interface OrderFlowHandle {
+  stop(): void;
+  /** Opens the stream again, so the server sends this market's state afresh. */
+  restart(): void;
+}
+
 export interface OrderFlowMux {
-  subscribe(providerId: string, symbol: string, listener: OrderFlowListener): { stop(): void };
+  subscribe(providerId: string, symbol: string, listener: OrderFlowListener): OrderFlowHandle;
 }
 
 interface Stream {
@@ -90,6 +96,7 @@ export function createOrderFlowMux(deps: OrderFlowMuxDeps = {}): OrderFlowMux {
   let pending: Stream | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let scheduled = false;
+  let reopen = false;
 
   const listened = (): Array<[string, Market]> => [...markets].filter(([, m]) => m.listeners.size > 0 && !m.fatal);
   /** The keys the next stream should carry: the server takes only so many. */
@@ -126,6 +133,8 @@ export function createOrderFlowMux(deps: OrderFlowMuxDeps = {}): OrderFlowMux {
 
   const rebuild = (): void => {
     const want = wantedKeys();
+    const again = reopen;
+    reopen = false;
     for (const [key, market] of listened()) {
       if (!want.has(key) && market.status?.detail !== TOO_MANY) status(market, 'error', TOO_MANY);
     }
@@ -140,11 +149,11 @@ export function createOrderFlowMux(deps: OrderFlowMuxDeps = {}): OrderFlowMux {
     }
     const served = (s: Stream): Set<string> => new Set([...s.keys].filter((k) => !markets.get(k)?.fatal));
     if (pending) {
-      if (sameSet(served(pending), want)) return;
+      if (!again && sameSet(served(pending), want)) return;
       closeStream(pending);
       pending = null;
     }
-    if (!current || !sameSet(served(current), want)) {
+    if (again || !current || !sameSet(served(current), want)) {
       if (retryTimer) clearT(retryTimer);
       retryTimer = undefined;
       openStream(want);
@@ -267,6 +276,11 @@ export function createOrderFlowMux(deps: OrderFlowMuxDeps = {}): OrderFlowMux {
       requestRebuild();
       let stopped = false;
       return {
+        restart() {
+          if (stopped || market.fatal) return;
+          reopen = true;
+          requestRebuild();
+        },
         stop() {
           if (stopped) return;
           stopped = true;
@@ -282,6 +296,6 @@ export function createOrderFlowMux(deps: OrderFlowMuxDeps = {}): OrderFlowMux {
 const shared = createOrderFlowMux();
 
 /** Subscribes on the tab's one order flow stream. */
-export function subscribeOrderFlow(providerId: string, symbol: string, listener: OrderFlowListener): { stop(): void } {
+export function subscribeOrderFlow(providerId: string, symbol: string, listener: OrderFlowListener): OrderFlowHandle {
   return shared.subscribe(providerId, symbol, listener);
 }

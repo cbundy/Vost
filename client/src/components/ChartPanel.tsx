@@ -47,6 +47,7 @@ import { builtinParams, priceLegendRows } from '../lib/paneLegend';
 import { usePineSeries } from './usePineSeries';
 import { useBarCountdown } from './chart/useBarCountdown';
 import { useOptionsStudies } from './options/useOptionsStudies';
+import { useBookHeatmap } from './chart/useBookHeatmap';
 import { usePriceScale } from './chart/usePriceScale';
 import { PriceScaleButtons } from './PriceScaleButtons';
 import { useVisibleHighLow } from './chart/useVisibleHighLow';
@@ -449,7 +450,8 @@ export function ChartPanel({
     return c ? { time: c.time, close: c.close, up: c.close >= c.open, color: itemAt(itemsRef.current, c.time)?.color ?? bc.get(c.time) } : null;
   }, timeframe, replayPhase);
   const optionsNote = useOptionsStudies(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
-  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNote), [indicators, timeframe, pineRuns, optionsNote]);
+  const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
+  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNote, heatmap), [indicators, timeframe, pineRuns, optionsNote, heatmap]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   const drawings = useDrawings(chartApi, chartApi ? mainSeriesRef.current : null, containerRef, active);
 

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { IndicatorSpec } from '../lib/indicatorCompute';
-import { isOptionsStudy } from '../lib/optionsStudies';
+import { isPaintedStudy } from '../lib/paintedStudies';
 import { useAppearance } from '../lib/theme';
 import { buildPineChart } from '../lib/pine/chartSeries';
 import {
@@ -48,8 +48,8 @@ export function IndicatorStyleTab({
   const toggle = (what: 'color' | 'type', key: string) => setOpen((o) => (o && o.key === key && o.what === what ? null : { key, what }));
 
   const shown = rows.filter((row) => match(row.title));
-  // An options study has no values and no series, so none of these settings would do anything.
-  const series = !isOptionsStudy(spec.kind);
+  // A study the chart paints itself has no values and no series, so none of these settings would do anything.
+  const series = !isPaintedStudy(spec.kind);
   const output = { precision: series && match('Precision'), labelsOnScale: series && match('Labels on price scale'), valuesInStatusLine: series && match('Values in status line') };
   const input = series && match('Inputs in status line');
   const anyOutput = Object.values(output).some(Boolean);

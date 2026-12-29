@@ -159,6 +159,18 @@ describe('chart layouts in the app store', () => {
     ]);
   });
 
+  it('the order book heatmap survives a save and a load through layout.v1', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const id = chartOf(app).getState().addIndicator('order-book-heatmap');
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'order-book-heatmap', params: {}, visible: true }]);
+  });
+
   it('each chart keeps its own price scale mode through layout.v1, and a linear chart writes no key', async () => {
     vi.useFakeTimers();
     const app = await fresh();

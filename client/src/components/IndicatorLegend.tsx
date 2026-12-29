@@ -144,7 +144,12 @@ export function PriceLegendRows({
               {r.name}
             </span>{' '}
             {r.params.length > 0 && <span className="legend-row-params">{r.params.join(' ')}</span>}{' '}
-            {r.note && <span className="legend-row-note">{r.note}</span>}{' '}
+            {r.note && <span className={`legend-row-note${r.chip ? ' chip' : ''}`}>{r.note}</span>}{' '}
+            {r.action && (
+              <button type="button" className="legend-row-action" onPointerDown={(e) => e.stopPropagation()} onClick={r.action.onClick}>
+                {r.action.label}
+              </button>
+            )}{' '}
             {entries.map((e, i) => (
               <span key={i}>
                 <span className="legend-row-entry" style={{ color: e.color }}>

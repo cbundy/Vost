@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultIndicator } from './indicatorCompute';
+import { computeIndicator, defaultIndicator } from './indicatorCompute';
 import { plotRowsBuiltin } from './plotStyle';
 import {
   applyTemplate,
@@ -223,5 +223,17 @@ describe('options studies', () => {
   it('lists its colour rows for the Style tab', () => {
     expect(plotRowsBuiltin(defaultIndicator('gex-profile')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true], ['Top node', true]]);
     expect(plotRowsBuiltin(defaultIndicator('expected-move')).map((r) => r.title)).toEqual(['Band']);
+  });
+});
+
+describe('order book heatmap', () => {
+  it('survives sanitising with its Heat row, and has that one colour row', () => {
+    const style = { plots: { 'order-book-heatmap_Heat': { color: '#112233', visible: false } } };
+    const spec = { ...defaultIndicator('order-book-heatmap'), style };
+    expect(spec.params).toEqual({});
+    expect(sanitizeIndicatorSpecs([spec])[0]).toMatchObject({ kind: 'order-book-heatmap', style });
+    expect(sanitizeIndicatorDefaults({ 'order-book-heatmap': { params: {}, hideOn: [], style } })['order-book-heatmap']).toMatchObject({ style });
+    expect(plotRowsBuiltin(spec).map((r) => [r.title, r.paintOnly])).toEqual([['Heat', true]]);
+    expect(computeIndicator(spec, [])).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@ import type { IndicatorStyle } from './plotStyle';
 import { EXPIRY_ALL, EXPIRY_NEAREST } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -127,6 +127,14 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [expiryParam(EXPIRY_NEAREST)],
     defaultColor: '#3b82f6',
     description: 'How far the options market thinks price can move (BTC and ETH)',
+  },
+  'order-book-heatmap': {
+    kind: 'order-book-heatmap',
+    name: 'Order Book Heatmap',
+    pane: 'main',
+    params: [],
+    defaultColor: '#f59e0b',
+    description: 'Resting order book size over time, behind the candles',
   },
   pine: {
     kind: 'pine',

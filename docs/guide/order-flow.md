@@ -2,7 +2,7 @@
 
 Order flow is the trades of a market as they happen, each marked as a buy or a sell by whoever crossed the spread, and its order book: the resting buy and sell orders at each price. The Vost server reads both from the exchange and streams them to your browser. No key or setting is needed.
 
-The [Orderbook panel](#orderbook-and-dom) shows both as a price ladder, the DOM.
+The [Orderbook panel](#orderbook-and-dom) shows both as a price ladder, the DOM. The [Order Book Heatmap](#order-book-heatmap) draws the order book over time on the chart.
 
 ## Orderbook and DOM
 
@@ -65,6 +65,34 @@ The gear beside **DOM** opens the settings. They are saved and apply to every ma
 ### While there is nothing to show
 
 "Waiting for the order book" means the book has not arrived yet (see the slower exchanges below). If the connection drops, a line above the ladder says so and the last figures stay on screen.
+
+## Order Book Heatmap
+
+Open the indicators list (**Panels**, then **Indicators**) and choose **Order Book Heatmap** under **Add indicator…**. The chart then shows, behind the candles, how much size rested at each price, second by second. It only shows data.
+
+![The Order Book Heatmap behind the candles of a 1-minute BTC chart](../evidence/order-flow-heatmap/order-flow-heatmap-bands-desktop.png)
+
+**History starts when you add it and covers at most the last hour.** Nothing from before is filled in. The history is kept while the heatmap is on the chart: changing the timeframe keeps it, and so does hiding it with the eye, which goes on collecting. Changing the market, removing the heatmap or reloading the page starts again.
+
+Each column is one second, placed by its time, so on a long timeframe an hour takes up very little width: a 1-minute chart, zoomed in, shows it best. Because a bar is centred on its opening time, the latest seconds reach into the space to the right of the last bar. In replay, nothing after the replayed bar is drawn.
+
+### Reading the colours
+
+The stronger the colour, the more size rested there. Buy and sell orders are drawn alike; the price tells them apart. The full colour stands for the size that only the largest 2% of price rows in the history exceed, so one very large wall does not wash out everything else. A row is the market's smallest price step, or 2, 5, 10, 25, 50 or 100 times it when the book is too wide; very distant orders are left out. After the connection drops, the history stays, with a gap until the book returns.
+
+### Still loading and Retry
+
+Until the order book arrives, the heatmap's row in the chart legend shows **Still loading** with the seconds waited. **Retry** connects again and restarts the count. Some exchanges are [slower than others](#which-markets-have-order-flow).
+
+![The legend row while the order book is loading](../evidence/order-flow-heatmap/order-flow-heatmap-loading-desktop.png)
+
+On a market without order flow the row says "No order flow for this market".
+
+### Colour and opacity
+
+The heatmap's settings (the gear in its legend row) have one row, **Heat**, on the **Style** tab: its colour, its opacity, and a checkbox that stops drawing it.
+
+![The Heat row of the Style tab](../evidence/order-flow-heatmap/order-flow-heatmap-style-desktop.png)
 
 ## Which markets have order flow
 
