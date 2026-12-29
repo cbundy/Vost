@@ -13,6 +13,7 @@ import type { OptionsCache } from './cache.ts';
 import type { OptionsHistoryStore } from './historyStore.ts';
 import type { OptionsRecordConfig } from './recordConfig.ts';
 import { loadOptionsSnapshot } from './snapshot.ts';
+import type { TradeWindow } from './tradeWindow.ts';
 
 export const OPTIONS_RECORD_MS = 300_000;
 
@@ -21,9 +22,11 @@ export interface OptionsRecorderDeps {
   store: OptionsHistoryStore;
   /** The cache of `/api/options`. */
   options: OptionsCache;
+  /** The trade window of `/api/options`. */
+  tradeWindow: TradeWindow;
   /** The fetch of user traffic. */
   fetch?: FetchFn;
-  load?: (currency: OptionsCurrency, ctx: UpstreamContext) => Promise<OptionsSnapshot>;
+  load?: (currency: OptionsCurrency, ctx: UpstreamContext, tradeWindow: TradeWindow) => Promise<OptionsSnapshot>;
   timers?: Pick<Timers, 'setTimeout' | 'clearTimeout'>;
   now?: () => number;
   log?: (line: string) => void;
@@ -48,7 +51,7 @@ export function createOptionsRecorder(deps: OptionsRecorderDeps): OptionsRecorde
 
   async function record(currency: OptionsCurrency, time: number): Promise<void> {
     try {
-      const { spot, summary } = await options.get(currency, () => load(currency, { fetch: deps.fetch }));
+      const { spot, summary } = await options.get(currency, () => load(currency, { fetch: deps.fetch }, deps.tradeWindow));
       if (!running) return;
       store.upsert(currency, {
         time,

@@ -55,6 +55,38 @@ function summaryRow(o: FakeOption, spot: number) {
   };
 }
 
+/** One trade, or one group of trades, every two minutes: about 800 a day, so a day fits one page of 1000. */
+const TRADE_SLOT_MS = 120_000;
+
+/**
+ * The trades from `start` to `end`, oldest first. Each is fixed by its time slot, so asking twice answers the
+ * same ids. Every hour holds a two-leg combo, a sweep of three fills and a block of 25 contracts on the nearest
+ * expiry's lowest put, which over a day is more than its open interest.
+ */
+function trades(currency: string, nowSec: number, start: number, end: number): Array<Record<string, unknown>> {
+  const options = chain(currency, nowSec);
+  const spot = SPOT[currency];
+  const out: Array<Record<string, unknown>> = [];
+  for (let slot = Math.ceil(start / TRADE_SLOT_MS); slot * TRADE_SLOT_MS <= end; slot++) {
+    let fill = 0;
+    const add = (option: FakeOption, direction: 'buy' | 'sell', amount: number, extra: Record<string, unknown> = {}) => {
+      const row = summaryRow(option, spot);
+      out.push({ trade_id: `${currency}-${slot}-${fill++}`, timestamp: slot * TRADE_SLOT_MS, instrument_name: option.instrument_name, direction, amount, contracts: amount, price: Number(row.mark_price.toFixed(4)), iv: row.mark_iv, index_price: spot, ...extra });
+    };
+    const option = options[slot % options.length];
+    const side = slot % 2 ? 'sell' : 'buy';
+    const kind = slot % 30;
+    if (kind === 0) {
+      const combo = { combo_id: `${currency}-COMBO-${slot}` };
+      add(option, 'buy', 2, combo);
+      add(options[(slot + 2) % options.length], 'sell', 2, combo);
+    } else if (kind === 10) add(options[1], 'buy', 25, { block_trade_id: `${currency}-BLOCK-${slot}`, block_trade_leg_count: 1 });
+    else if (kind === 20) for (const amount of [3, 2, 1]) add(option, side, amount);
+    else add(option, side, 1 + (slot % 5));
+  }
+  return out;
+}
+
 export function deribit(url: URL, nowSec: number): RestReply {
   const method = url.pathname.replace('/api/v2/public/', '');
   const currency = method === 'get_index_price' ? (url.searchParams.get('index_name') ?? '').replace('_usd', '').toUpperCase() : (url.searchParams.get('currency') ?? '');
@@ -68,14 +100,13 @@ export function deribit(url: URL, nowSec: number): RestReply {
   }
   if (method === 'get_book_summary_by_currency') return result(chain(currency, nowSec).map((o) => summaryRow(o, spot)));
   if (method === 'get_index_price') return result({ index_price: spot, estimated_delivery_price: spot });
-  if (method === 'get_last_trades_by_currency') {
-    const options = chain(currency, nowSec);
-    const count = Math.min(Number(url.searchParams.get('count') ?? 10), options.length);
-    const trades = options.slice(0, count).map((o, i) => {
-      const row = summaryRow(o, spot);
-      return { timestamp: nowMs - i * 60_000, instrument_name: o.instrument_name, direction: i % 2 ? 'sell' : 'buy', amount: 1 + (i % 5), contracts: 1 + (i % 5), price: Number(row.mark_price.toFixed(4)), iv: row.mark_iv, index_price: spot };
-    });
-    return result({ trades, has_more: false });
+  if (method === 'get_last_trades_by_currency_and_time') {
+    const start = Number(url.searchParams.get('start_timestamp'));
+    const end = Math.min(Number(url.searchParams.get('end_timestamp')), nowMs);
+    const count = Number(url.searchParams.get('count') ?? 10);
+    const all = trades(currency, nowSec, start, end);
+    if (url.searchParams.get('sorting') !== 'asc') all.reverse();
+    return result({ trades: all.slice(0, count), has_more: all.length > count });
   }
   if (method === 'get_volatility_index_data') {
     const start = Number(url.searchParams.get('start_timestamp'));

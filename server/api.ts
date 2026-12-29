@@ -22,6 +22,7 @@ import { createOptionsCache, type OptionsCache } from './options/cache.ts';
 import { createQuoteCache, loadQuotes, parseQuoteItems, QUOTE_BARS, type QuoteCache } from './providers/quoteCache.ts';
 import { findVenues, parseBase } from './providers/venues.ts';
 import { loadOptionsSnapshot } from './options/snapshot.ts';
+import { createTradeWindow, type TradeWindow } from './options/tradeWindow.ts';
 import { optionsHistory } from './options/historyQuery.ts';
 import type { OptionsHistoryStore } from './options/historyStore.ts';
 import { OPTIONS_CURRENCIES, type OptionsCurrency } from '../shared/options.ts';
@@ -48,6 +49,8 @@ export interface ApiDeps {
   perpStats: PerpStatsCache;
   /** The Deribit options snapshot per currency for `/api/options`, shared by every client. */
   options: OptionsCache;
+  /** The last 24 hours of option trades per currency, which every options snapshot is loaded through. */
+  tradeWindow: TradeWindow;
   /** The recorded options history for `/api/options/history`; without it the answer holds no rows. */
   optionsHistory?: OptionsHistoryStore;
   /** The quote per `provider:symbol` for `/api/quotes`, shared by every client. */
@@ -57,7 +60,7 @@ export interface ApiDeps {
 }
 
 export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
-  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), quotes: createQuoteCache(), ...overrides };
+  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), tradeWindow: createTradeWindow(), quotes: createQuoteCache(), ...overrides };
 }
 
 const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/options/history', '/api/quotes', '/api/venues', '/api/live', '/api/orderflow', '/api/trades', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
@@ -238,7 +241,7 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
     case '/api/options': {
       const currency = parseCurrency(url);
       // No abort signal: the load is shared, as for perp stats.
-      return deps.options.get(currency, () => loadOptionsSnapshot(currency, { fetch: deps.fetch }));
+      return deps.options.get(currency, () => loadOptionsSnapshot(currency, { fetch: deps.fetch }, deps.tradeWindow));
     }
     case '/api/options/history':
       return optionsHistory(

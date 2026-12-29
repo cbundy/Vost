@@ -1,6 +1,7 @@
 /**
  * The options snapshot of each currency, kept for a short window: any number of
- * clients then cost Deribit one set of five calls per currency and window.
+ * clients then cost Deribit one set of five calls per currency and window
+ * (more only when the new trades do not fit one page, see `tradeWindow.ts`).
  * 20 seconds keeps the figures current for a panel read by eye (open interest
  * and mark IV move slowly) and stays well inside Deribit's public limits, the
  * tightest being one `get_instruments` a second.

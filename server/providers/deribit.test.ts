@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { deribitBook, deribitDvol, deribitIndexPrice, deribitInstruments, deribitTrades, DVOL_DAYS } from './deribit.ts';
+import { deribitBook, deribitDvol, deribitIndexPrice, deribitInstruments, deribitTradesSince, DVOL_DAYS } from './deribit.ts';
 import { UpstreamError } from './errors.ts';
 import { fakeFetch } from './testing.ts';
 
@@ -14,7 +14,7 @@ const BOOK = rpc([
   { instrument_name: 'BTC-25JUN27-65000-P', bid_price: null, ask_price: 0.3745, open_interest: 1090.7, mark_price: 0.36898871, interest_rate: 0.0, underlying_price: 49663.26, mark_iv: 54.16, volume: 0.0, quote_currency: 'BTC' },
 ]);
 const TRADES = rpc({
-  trades: [{ timestamp: 1798493029240, iv: 57.05, price: 0.104, direction: 'sell', index_price: 48788.62, instrument_name: 'BTC-26MAR27-50000-C', amount: 0.1, contracts: 0.1 }],
+  trades: [{ trade_id: '500328545', timestamp: 1798493029240, iv: 57.05, price: 0.104, direction: 'sell', index_price: 48788.62, instrument_name: 'BTC-26MAR27-50000-C', amount: 0.1, contracts: 0.1 }],
   has_more: true,
 });
 const INDEX = rpc({ estimated_delivery_price: 48766.09, index_price: 48766.09 });
@@ -50,10 +50,14 @@ describe('Deribit parser', () => {
 
   it('reads the trades, with the premium in USD at the index price', async () => {
     const f = serve(TRADES);
-    const [t] = await deribitTrades('BTC', { fetch: f.fetch });
-    expect(t).toMatchObject({ instrument: 'BTC-26MAR27-50000-C', side: 'sell', size: 0.1, iv: expect.closeTo(0.5705, 10), time: 1798493029240 });
+    const pages = [];
+    for await (const page of deribitTradesSince('BTC', 1798400000000, 1798500000000, { fetch: f.fetch }, 1)) pages.push(page);
+    // One page was allowed, and Deribit has more.
+    expect(pages).toEqual([{ trades: [expect.anything()], more: true }]);
+    const [t] = pages[0].trades;
+    expect(t).toMatchObject({ id: '500328545', combo: false, block: false, instrument: 'BTC-26MAR27-50000-C', side: 'sell', size: 0.1, iv: expect.closeTo(0.5705, 10), time: 1798493029240 });
     expect(t.premium).toBeCloseTo(0.104 * 0.1 * 48788.62, 8);
-    expect(f.urls[0]).toContain('currency=BTC&kind=option&count=100&sorting=desc');
+    expect(f.urls).toEqual(['https://www.deribit.com/api/v2/public/get_last_trades_by_currency_and_time?currency=BTC&kind=option&start_timestamp=1798400000000&end_timestamp=1798500000000&count=1000&sorting=asc']);
   });
 
   it('reads the index price and the hourly DVOL closes of the last 7 days', async () => {

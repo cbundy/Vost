@@ -1,5 +1,5 @@
 /**
- * Deribit's public options data (no key): the five calls behind `/api/options`,
+ * Deribit's public options data (no key): the calls behind `/api/options`,
  * parsed into plain rows. Deribit quotes option prices in the coin itself and IV
  * in percent; the rows carry USD and decimals. See docs/DATA-SOURCES.md.
  */
@@ -9,7 +9,8 @@ import { upstreamJson, type UpstreamContext } from './upstream.ts';
 
 const HOST = 'www.deribit.com';
 const BASE = `https://${HOST}/api/v2/public`;
-export const TRADE_COUNT = 100;
+/** The most trades Deribit answers at once. */
+const TRADE_PAGE = 1000;
 export const DVOL_DAYS = 7;
 
 /** The static facts of one option. */
@@ -107,21 +108,46 @@ export async function deribitBook(currency: OptionsCurrency, ctx: UpstreamContex
   });
 }
 
-export async function deribitTrades(currency: OptionsCurrency, ctx: UpstreamContext): Promise<OptionTrade[]> {
-  const result = await call('get_last_trades_by_currency', { currency, kind: 'option', count: TRADE_COUNT, sorting: 'desc' }, ctx);
-  return rows(isRow(result) ? result.trades : undefined).map((r) => {
-    const side = text(r, 'direction');
-    if (side !== 'buy' && side !== 'sell') throw bad(`unknown direction ${side}`);
-    const amount = need(r, 'amount');
-    return {
-      instrument: text(r, 'instrument_name'),
-      side,
-      size: num(r.contracts) ?? amount,
-      premium: need(r, 'price') * amount * need(r, 'index_price'),
-      iv: need(r, 'iv') / 100,
-      time: need(r, 'timestamp'),
-    };
-  });
+function trade(r: Row): OptionTrade {
+  const side = text(r, 'direction');
+  if (side !== 'buy' && side !== 'sell') throw bad(`unknown direction ${side}`);
+  const amount = need(r, 'amount');
+  return {
+    id: text(r, 'trade_id'),
+    instrument: text(r, 'instrument_name'),
+    side,
+    size: num(r.contracts) ?? amount,
+    premium: need(r, 'price') * amount * need(r, 'index_price'),
+    iv: need(r, 'iv') / 100,
+    time: need(r, 'timestamp'),
+    combo: Boolean(r.combo_id) || (num(r.block_trade_leg_count) ?? 0) > 1,
+    block: Boolean(r.block_trade_id),
+  };
+}
+
+export interface DeribitTradePage {
+  /** Oldest first. */
+  trades: OptionTrade[];
+  /** Deribit has newer trades in the asked range than this page's. */
+  more: boolean;
+}
+
+/**
+ * The option trades from `from` to `to`, oldest first, in at most `maxPages` pages. A page starts at the time
+ * of the one before's newest trade, so trades of that millisecond come again: the caller drops repeats by `id`.
+ */
+export async function* deribitTradesSince(currency: OptionsCurrency, from: number, to: number, ctx: UpstreamContext, maxPages: number): AsyncGenerator<DeribitTradePage> {
+  let start = from;
+  for (let page = 0; page < maxPages; page++) {
+    const result = await call('get_last_trades_by_currency_and_time', { currency, kind: 'option', start_timestamp: start, end_timestamp: to, count: TRADE_PAGE, sorting: 'asc' }, ctx);
+    if (!isRow(result) || typeof result.has_more !== 'boolean') throw bad('unexpected answer');
+    const trades = rows(result.trades).map(trade);
+    yield { trades, more: result.has_more };
+    if (!result.has_more) return;
+    // A whole page within one millisecond would be asked for again and again: step past it instead.
+    const newest = trades.at(-1)?.time ?? start;
+    start = newest > start ? newest : start + 1;
+  }
 }
 
 /** The index price: spot, in USD. */
