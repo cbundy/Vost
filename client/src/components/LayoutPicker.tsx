@@ -9,6 +9,7 @@ import {
   customArrangementId,
   getArrangement,
   type Arrangement,
+  type LayoutLook,
   type LayoutSync,
 } from '../lib/layouts';
 import { useTopKeydown } from '../lib/useDialogKeys';
@@ -21,6 +22,11 @@ const SYNC_ROWS: Array<{ key: keyof LayoutSync; label: string; info: string }> =
   { key: 'time', label: 'Time', info: 'Scrolling or zooming one chart moves every chart to the same time' },
   { key: 'priceScale', label: 'Price scale', info: 'The price scale mode follows on every chart, and its price range on charts of the same symbol' },
   { key: 'dateRange', label: 'Date range', info: 'Applying a date range to one chart applies it to every chart' },
+];
+
+const LOOKS: Array<{ id: LayoutLook; label: string }> = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'clean', label: 'Clean' },
 ];
 
 /** The space the menu keeps to the window's edges. */
@@ -46,6 +52,53 @@ export function ArrangementIcon({ arrangement: a }: { arrangement: Arrangement }
         <line key={i} x1={e[0]} y1={e[1]} x2={e[2]} y2={e[3]} />
       ))}
     </svg>
+  );
+}
+
+/** A chart in miniature: Standard with its legend lines and price scale, Clean with little but the price line. */
+function LookThumbnail({ look }: { look: LayoutLook }) {
+  return (
+    <svg width="100%" viewBox="0 0 108 50" fill="none" aria-hidden="true" focusable="false">
+      <path d="M8 9h20" stroke="currentColor" strokeWidth="2.5" />
+      {look === 'standard' && (
+        <g stroke="currentColor" opacity="0.45" strokeWidth="1.5">
+          <path d="M8 15h34M8 20h26" />
+          <path d="M87 4v42M92 9h9M92 16h9M92 39h9" />
+        </g>
+      )}
+      <path d={`M8 31l8-5 9 11 10-12 9 9 9-6 8 8 9-7 ${look === 'standard' ? '8 4 6-3' : '12 6 9-4'}`} stroke="currentColor" strokeWidth="1.2" />
+      {look === 'standard' ? <path d="M91 25h12M91 31h12" stroke="currentColor" strokeWidth="4" /> : <path d="M93 31h10" stroke="currentColor" strokeWidth="4" />}
+    </svg>
+  );
+}
+
+/** The Standard and Clean cards, a radio group: one tab stop, the arrow keys move the choice. */
+function LookCards() {
+  const look = useStore((s) => s.look);
+  const setLook = useStore((s) => s.setLook);
+  return (
+    <div
+      className="layout-looks"
+      role="radiogroup"
+      aria-labelledby="layout-look-heading"
+      onKeyDown={(e) => {
+        const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const next = (LOOKS.findIndex((l) => l.id === look) + step + LOOKS.length) % LOOKS.length;
+        setLook(LOOKS[next].id);
+        e.currentTarget.querySelectorAll('button')[next].focus();
+      }}
+    >
+      {LOOKS.map((l) => (
+        <button key={l.id} type="button" role="radio" className="layout-look-card" aria-checked={look === l.id} tabIndex={look === l.id ? 0 : -1} onClick={() => setLook(l.id)}>
+          <span className="layout-look-frame">
+            <LookThumbnail look={l.id} />
+          </span>
+          {l.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -113,6 +166,8 @@ export function LayoutPicker() {
   const setArrangement = useStore((s) => s.setArrangement);
   const sync = useStore((s) => s.sync);
   const setSync = useStore((s) => s.setSync);
+  const single = useStore((s) => s.chartOrder.length < 2);
+  const copyIndicators = useStore((s) => s.copyIndicatorsToOthers);
   const current = getArrangement(arrangementId) ?? getArrangement(DEFAULT_ARRANGEMENT_ID) ?? ARRANGEMENTS[0];
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -216,6 +271,13 @@ export function LayoutPicker() {
               </div>
             ))}
             <p className="layout-sync-hint">Sync takes effect once the layout has two or more charts.</p>
+          </Section>
+          <Section id="look" title="Look">
+            <LookCards />
+            <p className="layout-look-hint">Clean takes effect once the layout has two or more charts.</p>
+            <button type="button" className="layout-copy" disabled={single} onClick={() => copyIndicators()}>
+              Copy indicators to other splits
+            </button>
           </Section>
         </div>
       )}

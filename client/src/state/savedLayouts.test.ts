@@ -51,6 +51,13 @@ describe('named layouts in the app store', () => {
     expect(app.getState().sync).toEqual({ ...before, priceScale: false });
     expect(app.getState().layoutDirty).toBe(false);
     expect(layoutSnapshot(app.getState()).sync).toStrictEqual(before);
+    // saved before the Look choice existed: Standard, and no key appears
+    expect(app.getState().look).toBe('standard');
+    expect('look' in layoutSnapshot(app.getState())).toBe(false);
+    app.getState().setLook('clean');
+    expect(app.getState().layoutDirty).toBe(true);
+    app.getState().setLook('standard');
+    expect(app.getState().layoutDirty).toBe(false);
 
     app.getState().setSync('priceScale', true);
     expect(layoutSnapshot(app.getState()).sync).toStrictEqual({ ...before, priceScale: true });
