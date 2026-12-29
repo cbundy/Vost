@@ -74,6 +74,8 @@ export interface OptionsSummary {
 }
 
 export interface OptionTrade {
+  /** Deribit's `trade_id`. */
+  id: string;
   instrument: string;
   /** The taker's side. */
   side: 'buy' | 'sell';
@@ -82,6 +84,47 @@ export interface OptionTrade {
   premium: number;
   iv: number;
   time: number;
+  /** A leg of a multi-leg trade: Deribit names a combo, or a block of more than one leg. */
+  combo: boolean;
+  /** Agreed off the order book as a block trade. */
+  block: boolean;
+}
+
+/** What one contract traded in the flow window. Premiums are USD, by the taker's side (see `optionsFlow.ts`). */
+export interface FlowFigures {
+  /** Contracts traded. */
+  volume: number;
+  /** `bullish` plus `bearish`. */
+  premium: number;
+  bullish: number;
+  bearish: number;
+  /** Number of sweeps, and the premium of their fills. */
+  sweeps: number;
+  sweepPremium: number;
+}
+
+export interface FlowContract {
+  instrument: string;
+  strike: number;
+  expiry: number;
+  type: 'call' | 'put';
+  /** Over every trade of the contract. */
+  all: FlowFigures;
+  /** Over its trades that are not a leg of a multi-leg trade (all zero when it has none). */
+  singleLeg: FlowFigures;
+}
+
+/** The flow totals of the last 24 hours of option trades. */
+export interface OptionsFlow {
+  /** The window the figures are of. */
+  from: number;
+  to: number;
+  /** False while the server is still paging towards the newest trades of the window, so some are missing. */
+  complete: boolean;
+  /** One per instrument that traded in the window, by instrument name; an instrument expired since is kept. */
+  contracts: FlowContract[];
+  /** `[minute start, net of all trades, net of single leg trades]`, net = bullish - bearish, ascending; only minutes with trades. */
+  minutes: Array<[number, number, number]>;
 }
 
 export interface OptionsSnapshot {
@@ -96,6 +139,7 @@ export interface OptionsSnapshot {
   summary: OptionsSummary;
   /** The latest option trades, newest first. */
   trades: OptionTrade[];
+  flow: OptionsFlow;
   /** Hourly closes of Deribit's DVOL index over the last 7 days, oldest first: `[time, index points]` (55 is 55% a year). */
   dvol: Array<[number, number]>;
 }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OptionsCurrency, OptionsSnapshot } from '../../shared/options.ts';
 import { createOptionsCache, type OptionsCache } from './cache.ts';
+import { createTradeWindow } from './tradeWindow.ts';
 import { openOptionsHistoryStore, type OptionsHistoryStore } from './historyStore.ts';
 import { createOptionsRecorder, OPTIONS_RECORD_MS, type OptionsRecorder, type OptionsRecorderDeps } from './recorder.ts';
 
@@ -17,6 +18,7 @@ const snapshot = (currency: OptionsCurrency): OptionsSnapshot => ({
   expiries: [],
   instruments: [],
   trades: [],
+  flow: { from: 0, to: 0, complete: true, contracts: [], minutes: [] },
   dvol: [],
   summary: {
     expectedMove: null,
@@ -49,6 +51,7 @@ const make = (over: Partial<OptionsRecorderDeps> = {}): OptionsRecorder =>
     config: { on: true, days: 30 },
     store,
     options: cache,
+    tradeWindow: createTradeWindow(),
     load: (currency) => {
       loads.push(currency);
       return load(currency);

@@ -495,16 +495,18 @@ Not a price source: the server asks it only for the options figures of `GET /api
 - Endpoints, all `GET https://www.deribit.com/api/v2/public/<method>`, JSON-RPC answers (`result` or `error`):
   - `get_instruments?currency=BTC&kind=option`: strike, call or put, expiry, contract size (1 coin).
   - `get_book_summary_by_currency?currency=BTC&kind=option`: bid, ask, mark, mark IV (percent), open interest, 24h volume and the expiry's forward (`underlying_price`) of every option. It has no greeks, so the server computes them.
-  - `get_last_trades_by_currency?currency=BTC&kind=option&count=100&sorting=desc`: the latest 100 trades; `direction` is the taker's side.
+  - `get_last_trades_by_currency_and_time?currency=BTC&kind=option&start_timestamp=<ms>&end_timestamp=<now>&count=1000&sorting=asc`: the option trades of the range, oldest first, with `has_more` when the range holds more; `direction` is the taker's side, and `combo_id`, `block_trade_id` and `block_trade_leg_count` mark combo and block trades.
   - `get_index_price?index_name=btc_usd`: spot.
   - `get_volatility_index_data?currency=BTC&start_timestamp=<now - 7 days>&end_timestamp=<now>&resolution=3600`: DVOL candles; the hourly close is kept.
 - Prices are quoted in the coin, not USD: book prices are converted at the option's forward, trade premiums at the trade's index price. The snapshot carries each option's forward (`forward`), so the coin price can be read back exactly.
 - Rate limits: public requests without a key are limited per IP; `get_instruments` costs more than other methods (1 request per second sustained, burst 50), and an exceeded limit is `too_many_requests` (code 10028). [Docs](https://docs.deribit.com/articles/rate-limits).
-- Cache: one snapshot per currency for 20 seconds; concurrent misses share one load, so any number of clients cost five calls per currency and window. A failure is not cached; a failed call is a 502.
+- Trade window: the server keeps, in memory, every option trade of each currency from the last 24 hours, once per `trade_id`. A load asks only from the newest trade it keeps (24 hours back when it keeps none) and, while `has_more`, asks again from the newest time of the page it got, at most 10 pages of 1000 (a day of BTC is about 6). A load that stops at that cap answers with `flow.complete` false, and the next one carries on. A restart starts the window again from Deribit. The snapshot's `trades` are the newest 100 of the window.
+- Cache: one snapshot per currency for 20 seconds; concurrent misses share one load, so any number of clients cost five calls per currency and window, plus one for each further page of new trades. A failure is not cached; a failed call, or a failed trade page, is a 502, and the trades already kept stay.
 - Server hosts: `www.deribit.com` (browser CORS not checked; the server makes the calls).
 - Key: none.
 - ToS: [Terms of service](https://www.deribit.com/kb/terms-of-service). Not re-read for this entry.
-- Checked 2026-12-28: the five requests returned 200 for BTC (920 options, 169 DVOL hours).
+- Checked 2026-12-28: the instruments, book summary, index price and DVOL requests returned 200 for BTC (920 options, 169 DVOL hours).
+- Checked 2026-12-29: `get_last_trades_by_currency_and_time` over the last 24 hours with `count=1000&sorting=asc` returned 200 for BTC, 1000 trades oldest first with `has_more` true.
 
 ### Formulas
 
@@ -523,6 +525,15 @@ Units: money and strikes in USD, implied volatility as a decimal (0.55 is 55%), 
 - Top node: the strike with the largest absolute net GEX, with that value.
 - Above and below spot: the sum of net GEX of the strikes above, and of those below, spot. A strike equal to spot counts in neither.
 - Trade premium: price (in coin) x amount x index price.
+- Option flow (the snapshot's `flow`, over the trade window; rules in `shared/optionsFlow.ts`): by the taker's side, bullish premium is the premium of bought calls and sold puts, bearish premium that of bought puts and sold calls. A contract's volume is the sum of its trades' contracts and its premium is bullish plus bearish. Strike, expiry and type are read from the instrument name, so a contract that expired within the window is counted. Per minute, net premium is bullish less bearish.
+- Combo and Single leg: a trade is a combo leg when it has a `combo_id` or its `block_trade_leg_count` is above 1. Single leg figures count only the other trades (a block of one leg is one of them).
+- Sweep: two or more fills of one instrument with the same taker side and the same millisecond timestamp, none of them a combo leg or a block trade (a trade with a `block_trade_id`). Its premium is the sum of its fills.
+- Top contracts rankings (the 5 largest, ties by instrument name, a contract with nothing to show left out; each but OI over all trades or single legs):
+  - Volume: contracts traded in the window.
+  - Premium: USD premium traded in the window.
+  - OI: open interest, over every listed instrument; Single leg does not apply.
+  - Unusual: window volume / open interest, only for instruments with open interest of at least 1 contract and a ratio of at least 1 (more traded in 24 hours than is open).
+  - Sweeps: premium of the contract's sweeps, only contracts with a sweep.
 
 ## Link check
 
