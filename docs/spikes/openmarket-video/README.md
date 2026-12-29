@@ -194,7 +194,7 @@ Time 12:40-13:38. Child issue: [#565](https://github.com/cbundy/Vost/issues/565)
 
 ## Options
 
-Time 14:18-15:00 and 17:50. Child issue: [#566](https://github.com/cbundy/Vost/issues/566).
+Time 14:18-15:00 and 17:50, and 15:35-15:49 for the script editor's starter list where it names volatility studies. Child issues: [#566](https://github.com/cbundy/Vost/issues/566), [#632](https://github.com/cbundy/Vost/issues/632) (Volatility).
 
 - [1420-options-levels](stills/1420-options-levels.png): Options panel, Levels tab
 - [1424-options-levels-list](stills/1424-options-levels-list.png): the Levels list scrolled to its studies, from GEX Profile to Options Dashboard
@@ -204,8 +204,30 @@ Time 14:18-15:00 and 17:50. Child issue: [#566](https://github.com/cbundy/Vost/i
 - [1454-options-chart-hint](stills/1454-options-chart-hint.png): One-time hint popover on the chart
 - [1457-options-volatility](stills/1457-options-volatility.png): Volatility tab
 - [1750-options-chain](stills/1750-options-chain.png): Chain tab, loaded
+- [1535-script-editor-templates-options-huds](stills/1535-script-editor-templates-options-huds.png): script editor starters, HUDs group, with Risk Reversal Skew and Volatility Context
+- [1542-25-script-editor-templates-volatility](stills/1542-25-script-editor-templates-volatility.png): starters "Beyond the time axis", with Volatility Surface, Volatility Character and IV Rank
+- [1543-25-script-editor-skew-history-popover](stills/1543-25-script-editor-skew-history-popover.png): the whole description of the Skew History starter, in its hover popover
+- [1548-75-script-editor-templates-volatility-regime](stills/1548-75-script-editor-templates-volatility-regime.png): the same group further down, with Skew History and Volatility Regime
 
 The list shows the start of each study's description. The video never shows GEX Curve or a study listed after it drawn on the chart, so their form in Vost comes from their descriptions.
+
+### The Volatility studies
+
+The Volatility tab is on screen once, from 14:56.5 to 14:57.75 ([the 14:57 still](stills/1457-options-volatility.png)). Its list is never scrolled, no row is hovered and no `+` is pressed. So the video shows seven rows, the last cut off under its name, and **does not show** the end of the list, whether any study follows IV Rank, the caption of "Show volatility on chart", the whole description of any row, or any of these studies drawn on a chart. There are therefore no stills of those. Checked over the whole video, 4 frames a second for the tab.
+
+| Study, in the tab's order | What the tab shows of its description | Elsewhere in the video |
+| --- | --- | --- |
+| IV Term Structure | "ATM implied volatility and the 25Δ risk reversal (call mi..." | nothing |
+| Risk Reversal Skew | "Puts (bets on a fall) against calls (bets on a rise), right n..." | a starter of the same name, "Do traders pay more for puts or..." |
+| Implied Volatility | "Estimates future volatility of a specific asset based on ..." | nothing |
+| DVOL | "A measure of implied or historical price volatility for a s..." | nothing |
+| IV Smile | "Implied-volatility smile across strikes for the nearest ex..." | nothing |
+| Volatility Surface | "What this symbol's options cost at each strike (the opti..." | a starter, "What this symbol's options cost,..." |
+| IV Rank | nothing (below the fold) | a starter, "Are this symbol's options cheap ..." |
+
+The thumbnails are visible for all but IV Rank's, which shows only the top of a ring. The descriptions in Vost start with the text shown and are completed in our words.
+
+The starter list also names Volatility Context ("A start-of-day card: are options..."), Volatility Character ("Historical volatility by window a..."), Skew History ("How much more puts cost than calls, over time") and Volatility Regime ("How far option prices sit from n..."). The video does not show that the Volatility tab lists any of them, so Vost's tab does not.
 
 The video never opens **Full chain** or **Flow Tape** (checked frame by frame at 14:59-15:04 and 17:46-17:52; 15:00 shows the Chain tab loading), so their form in Vost comes from [#627](https://github.com/cbundy/Vost/issues/627), not from the video.
 

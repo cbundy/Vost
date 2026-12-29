@@ -8482,12 +8482,8 @@ fieldset.settings-row + fieldset.settings-row {
   margin: 10px 0 0;
 }
 
-.options-soon,
 .options-tagline {
   margin: 0 0 8px;
-}
-
-.options-tagline {
   color: var(--muted);
   font-size: 12px;
 }

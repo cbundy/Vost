@@ -385,13 +385,29 @@ async function flowTab(ctx: ScenarioContext): Promise<void> {
   await page.waitForTimeout(300);
   await ctx.screenshot('flow-chain');
 
-  await ctx.step('back on Flow, then Volatility is still coming', async () => {
+  await ctx.step('back on Flow, then the Volatility tab lists its studies, none to add yet', async () => {
     await panel.getByRole('tab', { name: 'Flow', exact: true }).click();
     await flow.getByRole('button', { name: 'Single leg', pressed: true }).waitFor();
     await panel.getByRole('tab', { name: 'Volatility' }).click();
-    await panel.getByText('Volatility is coming soon.').waitFor();
+    await panel.getByText('Is volatility cheap or expensive?').waitFor();
   });
+  await volatility(ctx);
+}
+
+/** The Volatility tab's list, from its top and from its end. */
+async function volatility(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const panel = page.locator('.options-panel');
+  const studies = panel.locator('.options-study');
+  if ((await studies.count()) !== 7) throw new Error(`the Volatility tab lists ${await studies.count()} studies`);
+  if ((await panel.locator('.options-add:enabled').count()) > 0) throw new Error('a + of the Volatility tab can be pressed');
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+  await fits(page, 'Volatility tab');
+  await panel.getByRole('tab', { name: 'Volatility' }).scrollIntoViewIfNeeded();
   await ctx.screenshot('volatility');
+  await studies.last().scrollIntoViewIfNeeded();
+  await ctx.screenshot('volatility-end');
 }
 
 /**
@@ -519,7 +535,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -614,6 +630,19 @@ export const options: Scenario = {
       await fits(page, '478px');
     });
     await ctx.screenshot('still');
+
+    await ctx.step('the Volatility tab at the width of the 14:57 still', async () => {
+      await open(ctx, { sidePanel: 'options', sidebarWidth: 478, palette: 'volt' });
+      await figures.waitFor();
+      await panel.getByRole('tab', { name: 'Volatility' }).click();
+      await panel.getByText('Is volatility cheap or expensive?').waitFor();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(300);
+      await fits(page, 'Volatility tab, 478px');
+    });
+    await ctx.screenshot('volatility-still');
+    await open(ctx, { sidePanel: 'options', sidebarWidth: 478 });
+    await figures.waitFor();
 
     await ctx.step('the end of the Levels list, as in the 14:27 still', async () => {
       await panel.locator('.options-study').last().scrollIntoViewIfNeeded();

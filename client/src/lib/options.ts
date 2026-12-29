@@ -121,10 +121,23 @@ export type StudyId =
   | 'odds-cloud'
   | 'spot-exposures'
   | 'strike-breakdown'
-  | 'strike-matrix';
+  | 'strike-matrix'
+  | 'iv-term-structure'
+  | 'risk-reversal-skew'
+  | 'implied-volatility'
+  | 'dvol'
+  | 'iv-smile'
+  | 'volatility-surface'
+  | 'iv-rank';
+
+export interface OptionsStudy {
+  id: StudyId;
+  name: string;
+  description: string;
+}
 
 /** The studies of the Levels tab, in the order it lists them. The thumbnails are drawn by id (`StudyThumb`). */
-export const OPTIONS_STUDIES: ReadonlyArray<{ id: StudyId; name: string; description: string }> = [
+export const OPTIONS_STUDIES: ReadonlyArray<OptionsStudy> = [
   { id: 'gex-profile', name: 'GEX Profile', description: 'Per-strike gamma exposure profile with Max Pain, the gamma flip and the walls.' },
   { id: 'expected-move', name: 'Expected Move', description: 'How far the options market thinks price can move, as lines on the chart.' },
   { id: 'gex-curve', name: 'GEX Curve', description: 'Net gamma exposure as a curve over a strike or hypothetical spot price.' },
@@ -139,5 +152,16 @@ export const OPTIONS_STUDIES: ReadonlyArray<{ id: StudyId; name: string; descrip
   { id: 'strike-matrix', name: 'Strike Matrix', description: 'A price-axis board of how hard dealers (options market makers) must hedge each strike.' },
 ];
 
-/** The studies of the list that can be put on a chart, each with the indicator it adds. The others are yet to come. */
+/** The studies of the Volatility tab, in the order the video lists them. */
+export const VOL_STUDIES: ReadonlyArray<OptionsStudy> = [
+  { id: 'iv-term-structure', name: 'IV Term Structure', description: 'ATM implied volatility and the 25Δ risk reversal (call minus put) of every expiry.' },
+  { id: 'risk-reversal-skew', name: 'Risk Reversal Skew', description: 'Puts (bets on a fall) against calls (bets on a rise), right now and over time.' },
+  { id: 'implied-volatility', name: 'Implied Volatility', description: 'Estimates future volatility of a specific asset based on the prices of its options.' },
+  { id: 'dvol', name: 'DVOL', description: 'A measure of implied or historical price volatility for a specific asset: Deribit\'s DVOL index.' },
+  { id: 'iv-smile', name: 'IV Smile', description: 'Implied-volatility smile across strikes for the nearest expiry.' },
+  { id: 'volatility-surface', name: 'Volatility Surface', description: 'What this symbol\'s options cost at each strike (the option\'s price level) and expiry.' },
+  { id: 'iv-rank', name: 'IV Rank', description: 'Are this symbol\'s options cheap or expensive next to the past year?' },
+];
+
+/** The studies of the lists that can be put on a chart, each with the indicator it adds. The others are yet to come. */
 export const STUDY_KINDS: Partial<Record<StudyId, IndicatorKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'greek-exposure': 'greek-exposure', 'options-heatmap': 'options-heatmap', 'exposure-history': 'exposure-history', 'options-dashboard': 'options-dashboard' };
