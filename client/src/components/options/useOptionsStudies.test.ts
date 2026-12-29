@@ -51,9 +51,9 @@ describe('the Options Heatmap’s feed', () => {
 
   it('puts each feed’s note on the studies it feeds alone', () => {
     const [map, profile] = both;
-    expect(ownNotes(both, failed, { data: { rows: [{}] } as never, error: null })).toEqual({ [profile.id]: OPTIONS_UNAVAILABLE });
-    expect(ownNotes(both, none, empty)).toEqual({ [map.id]: NO_OPTIONS_HISTORY });
-    const rows = priceLegendRows(both, '1h', {}, null, null, ownNotes(both, none, empty));
+    expect(ownNotes(both, failed, { data: { rows: [{}] } as never, error: null }, 'UTC')).toEqual({ [profile.id]: OPTIONS_UNAVAILABLE });
+    expect(ownNotes(both, none, empty, 'UTC')).toEqual({ [map.id]: NO_OPTIONS_HISTORY });
+    const rows = priceLegendRows(both, '1h', {}, null, null, ownNotes(both, none, empty, 'UTC'));
     expect(rows.map((r) => [r.name, r.note])).toEqual([['Options Heatmap', NO_OPTIONS_HISTORY], ['GEX Profile', undefined]]);
   });
 });
@@ -99,10 +99,20 @@ describe('the flow studies’ feed', () => {
 
   it('notes on Flow by Strike that trades are awaited: no snapshot, or no contract traded', () => {
     const studies = optionsStudies([strike]);
-    expect(ownNotes(studies, none, history)).toEqual({ [strike.id]: AWAITING_FLOW });
-    expect(ownNotes(studies, snapshot([], []), history)).toEqual({ [strike.id]: AWAITING_FLOW });
-    expect(ownNotes(studies, snapshot([{}], []), history)).toEqual({});
-    expect(ownNotes(studies, failed, history)).toEqual({ [strike.id]: OPTIONS_UNAVAILABLE });
+    expect(ownNotes(studies, none, history, 'UTC')).toEqual({ [strike.id]: AWAITING_FLOW });
+    expect(ownNotes(studies, snapshot([], []), history, 'UTC')).toEqual({ [strike.id]: AWAITING_FLOW });
+    expect(ownNotes(studies, snapshot([{}], []), history, 'UTC')).toEqual({});
+    expect(ownNotes(studies, failed, history, 'UTC')).toEqual({ [strike.id]: OPTIONS_UNAVAILABLE });
+  });
+
+  it('notes on Strike Lanes since when they are drawn, in the chart’s zone, or that trades are awaited', () => {
+    const lanes = defaultIndicator('strike-lanes');
+    const studies = optionsStudies([lanes]);
+    const traded = (strikeMinutes: unknown[]) => ({ data: { flow: { from: Date.UTC(2026, 11, 28, 10), strikeMinutes } } as never, error: null });
+    expect(ownNotes(studies, traded([[0, 90, 1, 0]]), history, 'Asia/Tokyo')).toEqual({ [lanes.id]: 'Lanes from 28 Dec 2026, 19:00' });
+    expect(ownNotes(studies, traded([]), history, 'UTC')).toEqual({ [lanes.id]: AWAITING_FLOW });
+    expect(ownNotes(studies, none, history, 'UTC')).toEqual({ [lanes.id]: AWAITING_FLOW });
+    expect(ownNotes(studies, failed, history, 'UTC')).toEqual({ [lanes.id]: OPTIONS_UNAVAILABLE });
   });
 
   it('notes the Net Flow pane likewise, the symbol and fetch notes first', () => {

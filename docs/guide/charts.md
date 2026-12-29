@@ -276,6 +276,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 
 [Strike Breakdown](options.md#studies-on-the-chart) shows one expiry, which its **Expiry** input counts from the nearest: **Nearest expiry** (the start), **2nd expiry** and so on to **8th expiry**. The choice keeps its place when an expiry passes: **2nd expiry** always means the one after the next. When fewer expiries lie ahead, nothing is drawn and the legend row says how many there are.
 
+#### IV Smile expiry
+
+[IV Smile](options.md#studies-on-the-chart) shows one expiry, which its **Expiry** input counts from the nearest: **Nearest expiry** (the start), **2nd expiry** and so on to **8th expiry**. When fewer expiries lie ahead, nothing is drawn and the legend row says how many there are.
+
 #### Greek Exposure greek
 
 [Greek Exposure](options.md#studies-on-the-chart) also has **Greek**: **Delta**, **Gamma**, **Vanna** or **Charm**, the dealer exposure its bars show at each strike.
@@ -284,6 +288,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 
 [Strike Matrix](options.md#studies-on-the-chart) has **Expiries** (4 at the start, 1 to 8): how many columns its board has, the nearest expiry first.
 
+#### Strike Lanes merge
+
+[Strike Lanes](options.md#studies-on-the-chart) has **Merge calls and puts**, off at the start. Off: at each strike, the calls traded stand above the strike's line and the puts hang below it. On: one band of their sum is centred on the line, in the **Total** colour.
+
 #### Flow by Strike side
 
 [Flow by Strike](options.md#studies-on-the-chart) has **Side**: **Right** (the start) or **Left**, the chart edge its bars grow from. **Move to left** and **Move to right** in the legend row's menu change the same setting.
@@ -291,6 +299,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 #### Options Dashboard position
 
 [Options Dashboard](options.md#studies-on-the-chart) has **Position**: **Top left**, **Top right**, **Bottom left** (the start) or **Bottom right**, the corner of the chart its table stands in.
+
+#### IV Term Structure position
+
+[IV Term Structure](options.md#studies-on-the-chart) has **Position**: **Top left**, **Top right** (the start), **Bottom left** or **Bottom right**, the corner of the chart its small chart stands in.
 
 #### Calculation settings
 

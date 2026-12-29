@@ -9,7 +9,7 @@ import { PAINTERS, studyNotes, type PaintArgs } from './studyPainters';
 
 const contract = (strike: number, type: 'call' | 'put', expiry: number, bullish: number, bearish: number) =>
   ({ instrument: `${expiry}-${strike}-${type}`, strike, type, expiry, all: { bullish, bearish }, singleLeg: { bullish: 0, bearish: 0 } }) as FlowContract;
-const flow = (contracts: FlowContract[]): OptionsFlow => ({ from: 0, to: 1, complete: true, contracts, minutes: [] });
+const flow = (contracts: FlowContract[]): OptionsFlow => ({ from: 0, to: 1, complete: true, contracts, minutes: [], strikeMinutes: [] });
 
 // 100: two expiries, a call and a put: (50 - 10) + (5 - 15) + (0 - 90) = -60 thousand. 110: +30 thousand. 90: balanced.
 const FLOW = flow([
@@ -53,7 +53,7 @@ describe('Flow by Strike', () => {
       fillText: (value: string, x: number) => calls.push(['text', value, x, ctx.textAlign, ctx.fillStyle]),
     };
     const spec = { ...defaultIndicator('flow-by-strike'), params: { side }, ...patch } as OptionsStudySpec;
-    PAINTERS['flow-by-strike'].marks!({ ctx: ctx as unknown as CanvasRenderingContext2D, width: 800, height: 600, spec, snapshot: { flow: FLOW } as OptionsSnapshot, priceToY, timeToX: () => null, logo: false } as PaintArgs);
+    PAINTERS['flow-by-strike'].marks!({ ctx: ctx as unknown as CanvasRenderingContext2D, width: 800, height: 600, spec, snapshot: { flow: FLOW } as OptionsSnapshot, times: [], priceToY, timeToX: () => null, logo: false } as PaintArgs);
     return calls;
   };
 

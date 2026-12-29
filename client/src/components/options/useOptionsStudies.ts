@@ -11,6 +11,7 @@ import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
 import type { Candle } from '../../types';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
+import { lanesNote } from './strikeLanes';
 import { studyNotes } from './studyPainters';
 import { useOptions, type OptionsState } from './useOptions';
 import { AWAITING_FLOW } from './flowByStrike';
@@ -46,10 +47,13 @@ export function splitStudies(studies: readonly OptionsStudySpec[]): { live: Opti
 }
 
 /** Each study's own note, by id: a failed or empty feed is noted on the studies it feeds alone. */
-export function ownNotes(studies: readonly OptionsStudySpec[], snapshot: OptionsState, history: HistoryState): Record<string, string> {
+export function ownNotes(studies: readonly OptionsStudySpec[], snapshot: OptionsState, history: HistoryState, timeZone: string): Record<string, string> {
   const { live, heatmaps } = splitStudies(studies);
   const notes = studyNotes(live, snapshot.data);
-  if (!snapshot.data) for (const spec of live) if (spec.kind === 'flow-by-strike') notes[spec.id] = AWAITING_FLOW;
+  for (const spec of live) {
+    if (spec.kind === 'strike-lanes') notes[spec.id] = snapshot.data ? lanesNote(snapshot.data.flow, timeZone) : AWAITING_FLOW;
+    else if (spec.kind === 'flow-by-strike' && !snapshot.data) notes[spec.id] = AWAITING_FLOW;
+  }
   for (const [fed, note] of [[live, fetchNote(snapshot)], [heatmaps, historyNote(history)]] as const) {
     if (note) for (const spec of fed) notes[spec.id] = note;
   }
@@ -97,6 +101,7 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   const timeframe = useChart((s) => s.timeframe);
   const activeDatasetId = useChart((s) => s.activeDatasetId);
   const datasets = useStore((s) => s.datasets);
+  const timeZone = useStore((s) => s.timeZone);
   const studies = useMemo(() => optionsStudies(drawn), [drawn]);
   const { live: liveStudies, heatmaps } = useMemo(() => splitStudies(studies), [studies]);
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
@@ -135,7 +140,7 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   }, [liveStudies, options.data, times]);
 
   const shared = snapshotFeed.note ?? historyFeed.note;
-  const own = useMemo(() => ownNotes(studies, options, history), [studies, options.data, options.error, history.data, history.error]); // eslint-disable-line react-hooks/exhaustive-deps
+  const own = useMemo(() => ownNotes(studies, options, history, timeZone), [studies, options.data, options.error, history.data, history.error, timeZone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = drawn.some((s) => s.kind === 'exposure-history') ? (history.data?.rows ?? NO_OPTIONS_INPUTS.optionsRows) : NO_OPTIONS_INPUTS.optionsRows;
   const step = historyStep(barSeconds);

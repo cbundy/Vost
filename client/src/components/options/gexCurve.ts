@@ -92,17 +92,18 @@ export interface CurveRun {
   line: Array<{ x: number; y: number }>;
 }
 
-interface ScreenPoint {
+/** A point of a curve against the price axis: its height on screen and the figure it stands for. */
+export interface CurveScreenPoint {
   y: number;
-  gex: number;
+  value: number;
 }
 
 /** The part of a segment within the pane's height, or null when none of it is. */
-function clip(a: ScreenPoint, b: ScreenPoint, height: number): [ScreenPoint, ScreenPoint] | null {
+export function clipSegment(a: CurveScreenPoint, b: CurveScreenPoint, height: number): [CurveScreenPoint, CurveScreenPoint] | null {
   if (Math.max(a.y, b.y) < 0 || Math.min(a.y, b.y) > height) return null;
-  const within = (p: ScreenPoint, other: ScreenPoint): ScreenPoint => {
+  const within = (p: CurveScreenPoint, other: CurveScreenPoint): CurveScreenPoint => {
     const y = Math.min(height, Math.max(0, p.y));
-    return y === p.y ? p : { y, gex: p.gex + ((other.gex - p.gex) * (y - p.y)) / (other.y - p.y) };
+    return y === p.y ? p : { y, value: p.value + ((other.value - p.value) * (y - p.y)) / (other.y - p.y) };
   };
   return [within(a, b), within(b, a)];
 }
@@ -112,28 +113,28 @@ function clip(a: ScreenPoint, b: ScreenPoint, height: number): [ScreenPoint, Scr
  * `GEX_BAR_SHARE` of the width. It is split where it changes sign, so each run has one colour.
  */
 export function curveRuns(points: readonly CurvePoint[], width: number, height: number, priceToY: (price: number) => number | null): CurveRun[] {
-  const screen: ScreenPoint[] = [];
+  const screen: CurveScreenPoint[] = [];
   for (const { price, gex } of points) {
     const y = priceToY(price);
     if (y === null) continue;
     const before = screen[screen.length - 1];
-    if (before && before.gex * gex < 0) screen.push({ y: before.y + ((y - before.y) * before.gex) / (before.gex - gex), gex: 0 });
-    screen.push({ y, gex });
+    if (before && before.value * gex < 0) screen.push({ y: before.y + ((y - before.y) * before.value) / (before.value - gex), value: 0 });
+    screen.push({ y, value: gex });
   }
   const segments = screen.slice(1).flatMap((b, i) => {
     const a = screen[i];
-    const sign = Math.sign(a.gex || b.gex);
-    const seen = sign === 0 ? null : clip(a, b, height);
+    const sign = Math.sign(a.value || b.value);
+    const seen = sign === 0 ? null : clipSegment(a, b, height);
     return seen ? [{ from: seen[0], to: seen[1], row: sign > 0 ? ('positive' as const) : ('negative' as const) }] : [];
   });
-  const largest = segments.reduce((max, s) => Math.max(max, Math.abs(s.from.gex), Math.abs(s.to.gex)), 0);
+  const largest = segments.reduce((max, s) => Math.max(max, Math.abs(s.from.value), Math.abs(s.to.value)), 0);
   if (largest === 0) return [];
-  const at = (p: ScreenPoint) => ({ x: width - (Math.abs(p.gex) / largest) * width * GEX_BAR_SHARE, y: p.y });
+  const at = (p: CurveScreenPoint) => ({ x: width - (Math.abs(p.value) / largest) * width * GEX_BAR_SHARE, y: p.y });
   const runs: CurveRun[] = [];
-  let end: ScreenPoint | null = null;
+  let end: CurveScreenPoint | null = null;
   for (const s of segments) {
     const run = runs[runs.length - 1];
-    if (run && run.row === s.row && end && end.y === s.from.y && end.gex === s.from.gex) run.line.push(at(s.to));
+    if (run && run.row === s.row && end && end.y === s.from.y && end.value === s.from.value) run.line.push(at(s.to));
     else runs.push({ row: s.row, line: [at(s.from), at(s.to)] });
     end = s.to;
   }

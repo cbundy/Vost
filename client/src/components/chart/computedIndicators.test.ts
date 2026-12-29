@@ -59,7 +59,7 @@ describe('computedIndicator with both server-fed kinds', () => {
   const exposure: IndicatorSpec = { id: 'e2', kind: 'exposure-history', params: {}, color: '#fff', visible: true };
   const net: IndicatorSpec = { id: 'n', kind: 'net-flow', params: {}, color: '#fff', visible: true };
   const rows = [{ time: 60, spot: 1, total: 1, above: 0, below: 0, strikes: [] }];
-  const flow = (amount: number) => ({ from: 0, to: 600_000, complete: true, contracts: [], minutes: [[60_000, amount, amount] as [number, number, number]] });
+  const flow = (amount: number) => ({ from: 0, to: 600_000, complete: true, contracts: [], minutes: [[60_000, amount, amount] as [number, number, number]], strikeMinutes: [] });
 
   it('computes each again for its own figures alone', () => {
     const first = { ...NO_OPTIONS_INPUTS, optionsRows: rows, flow: flow(5) };

@@ -81,6 +81,9 @@ export function formatVolPoints(v: number | null | undefined): string {
   return v > 0 ? `+${points}` : points;
 }
 
+/** An implied volatility (decimal) in percent: `55.0%`. */
+export const formatIv = (v: number | null | undefined): string => (finite(v) ? `${(v * 100).toFixed(1)}%` : NO_FIGURE);
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const two = (n: number): string => String(n).padStart(2, '0');
@@ -164,4 +167,4 @@ export const VOL_STUDIES: ReadonlyArray<OptionsStudy> = [
 ];
 
 /** The studies of the lists that can be put on a chart, each with the indicator it adds. The others are yet to come. */
-export const STUDY_KINDS: Partial<Record<StudyId, IndicatorKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'greek-exposure': 'greek-exposure', 'options-heatmap': 'options-heatmap', 'exposure-history': 'exposure-history', 'options-dashboard': 'options-dashboard', 'odds-cloud': 'odds-cloud', 'strike-breakdown': 'strike-breakdown', 'strike-matrix': 'strike-matrix' };
+export const STUDY_KINDS: Partial<Record<StudyId, IndicatorKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'greek-exposure': 'greek-exposure', 'options-heatmap': 'options-heatmap', 'exposure-history': 'exposure-history', 'options-dashboard': 'options-dashboard', 'odds-cloud': 'odds-cloud', 'strike-breakdown': 'strike-breakdown', 'strike-matrix': 'strike-matrix', 'strike-lanes': 'strike-lanes', 'iv-term-structure': 'iv-term-structure', 'iv-smile': 'iv-smile' };

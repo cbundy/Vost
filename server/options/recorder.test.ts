@@ -18,7 +18,7 @@ const snapshot = (currency: OptionsCurrency): OptionsSnapshot => ({
   expiries: [],
   instruments: [],
   trades: [],
-  flow: { from: 0, to: 0, complete: true, contracts: [], minutes: [] },
+  flow: { from: 0, to: 0, complete: true, contracts: [], minutes: [], strikeMinutes: [] },
   dvol: [],
   summary: {
     expectedMove: null,
