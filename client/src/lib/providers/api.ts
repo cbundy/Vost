@@ -4,6 +4,7 @@
  * upstream calls, so the browser never meets an upstream host or its CORS rules.
  */
 import type { OptionsCurrency, OptionsHistory, OptionsSnapshot } from '../../../../shared/options.ts';
+import type { TradeHistoryPage } from '../../../../shared/tradeHistory.ts';
 import type { ApiError, Candle, MarketInfo, PerpStats, ProviderInfo, QuoteKey, QuoteResult, SymbolSuggestion, VenuesResult } from '../../../../shared/market.ts';
 import type { HistoryRequest } from './http';
 
@@ -33,6 +34,13 @@ export function fetchHistoryApi(provider: string, req: HistoryRequest, signal?: 
   if (req.to != null) params.to = req.to;
   if (req.source === 'built') params.source = 'built';
   return getJson<Candle[]>('history', params, signal);
+}
+
+/** Where a page of past trades starts: before a moment (ms), or where a previous page's `next` points. */
+export type TradeHistoryStart = { before: number } | { cursor: string };
+
+export function fetchTradeHistoryApi(provider: string, symbol: string, start: TradeHistoryStart, signal?: AbortSignal): Promise<TradeHistoryPage> {
+  return getJson<TradeHistoryPage>('trades', { provider, symbol, ...start }, signal);
 }
 
 export function fetchMarketInfoApi(provider: string, symbol: string, signal?: AbortSignal): Promise<MarketInfo> {

@@ -237,3 +237,59 @@ describe('the automatic row size', () => {
     expect(autoRowSize(0.00001, 0.01)).toBe(0.01);
   });
 });
+
+describe('the footprint model with history', () => {
+  const past = TRADES.slice(0, 4);
+  const liveTrades = TRADES.slice(4);
+  const whole = (trades: readonly OrderFlowTrade[]) => {
+    const f = createFootprint(minute);
+    f.add(trades);
+    return [f.bar(HOUR, 0.5), f.bar(HOUR + 60, 0.5), f.times(), f.priceStep()];
+  };
+  const read = (f: ReturnType<typeof createFootprint>) => [f.bar(HOUR, 0.5), f.bar(HOUR + 60, 0.5), f.times(), f.priceStep()];
+
+  it('builds the bars from pages behind the live trades as from all of them at once', () => {
+    const f = createFootprint(minute);
+    f.add(liveTrades);
+    expect(f.addHistory(past.slice(2))).toBe(2);
+    expect(f.addHistory(past.slice(0, 2))).toBe(2);
+    expect(read(f)).toEqual(whole(TRADES));
+  });
+
+  it('keeps history the oldest under the trade cap: its oldest trades are left out, and live ones push it out first', () => {
+    const f = createFootprint(minute, { trades: 4, bars: 100 });
+    f.add(liveTrades);
+    // Room for two of the four: the newest two.
+    expect(f.addHistory(past)).toBe(2);
+    expect(read(f)).toEqual(whole(TRADES.slice(2)));
+    expect(f.addHistory(past.slice(0, 2))).toBe(0);
+    const newer = [trade(62, 102, 1), trade(63, 103, 1)];
+    f.add(newer);
+    // The cut after the pushes finds no history left to take, and refolding brings nothing back.
+    f.cutHistory(0);
+    f.setFilter({ minSize: 0.5, unit: 'coin' });
+    expect(read(f)).toEqual(whole([...liveTrades, ...newer]));
+  });
+
+  it('cuts only history trades at or after the time, and folds what is left again', () => {
+    const f = createFootprint(minute);
+    f.add(liveTrades);
+    f.addHistory(past);
+    f.cutHistory(past[2].time);
+    expect(read(f)).toEqual(whole([...past.slice(0, 2), ...liveTrades]));
+    // Live trades older than the cut stay.
+    f.cutHistory(0);
+    expect(read(f)).toEqual(whole(liveTrades));
+  });
+
+  it('keeps history through a change of filter and grid', () => {
+    const f = createFootprint(minute);
+    f.add(liveTrades);
+    f.addHistory(past);
+    f.setFilter({ minSize: 2, unit: 'coin' });
+    f.setFilter(null);
+    f.setGrid({ interval: '5m', anchor: null });
+    f.setGrid(minute);
+    expect(read(f)).toEqual(whole(TRADES));
+  });
+});

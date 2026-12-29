@@ -25,6 +25,14 @@ export const TEXT_HALF_PX = 30;
 const SLOT = 0.92;
 /** The opacity of a candle behind the rows. */
 const BEHIND_OPACITY = 22;
+/** The words on the bars that have no footprint, and how faint their hatching and boundary are. */
+export const NO_FOOTPRINT = 'No footprint';
+const HATCH_OPACITY = 9;
+const HATCH_GAP = 8;
+const BOUNDARY_OPACITY = 40;
+const LABEL_Y = 14;
+/** The words end at least this far from the pane's right edge: the chart's floating buttons are there. */
+const LABEL_CLEAR_RIGHT = 116;
 
 export interface FootprintCell {
   /** `neutral` for a figure of both sides together. */
@@ -171,6 +179,10 @@ export interface FootprintDrawing {
   /** Pine `barcolor()` of the bar at a time, which the thin candle takes as the plain one would. */
   barColor?: (time: number) => string | undefined;
   font: string;
+  /** Every trade from this time (ms) on is held; older bars are marked. Null marks none. */
+  coveredFrom: number | null;
+  /** The length of a bar in seconds, for where the last one ends. */
+  barSeconds: number;
 }
 
 export interface Inspected {
@@ -201,6 +213,16 @@ function firstFrom(candles: readonly Candle[], time: number): number {
   return low;
 }
 
+/** How many of the chart's bars, from the oldest, end at or before `coveredFrom`. */
+function barsBefore(candles: readonly Candle[], coveredFrom: number, barSeconds: number): number {
+  const index = firstFrom(candles, coveredFrom / 1000);
+  // The bar before the first one opening at or after it may reach past it.
+  const last = candles[index - 1];
+  if (!last) return 0;
+  const end = candles[index]?.time ?? last.time + barSeconds;
+  return end * 1000 <= coveredFrom ? index : index - 1;
+}
+
 /** What the pane's scales make of the drawing now, or null when nothing can be read at this size. */
 interface View {
   drawing: FootprintDrawing;
@@ -225,7 +247,7 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     private readonly afterUpdate: () => void = () => undefined,
     private readonly frames: FrameClock = browserFrames,
   ) {
-    const view = (zOrder: 'normal' | 'top', paint: (ctx: CanvasRenderingContext2D, width: number, height: number) => void): IPrimitivePaneView => {
+    const view = (zOrder: 'bottom' | 'normal' | 'top', paint: (ctx: CanvasRenderingContext2D, width: number, height: number) => void): IPrimitivePaneView => {
       const renderer: IPrimitivePaneRenderer = {
         draw: (target: RenderTarget) =>
           target.useMediaCoordinateSpace(({ context, mediaSize }) => {
@@ -237,7 +259,11 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       return { zOrder: () => zOrder, renderer: () => renderer };
     };
     // The strip goes over every series: the volume bars reach into it.
-    this.views = [view('normal', (ctx, width) => this.paint(ctx, width)), view('top', (ctx, width, height) => this.paintStrip(ctx, width, height))];
+    this.views = [
+      view('bottom', (ctx, width, height) => this.paintUncovered(ctx, width, height)),
+      view('normal', (ctx, width) => this.paint(ctx, width)),
+      view('top', (ctx, width, height) => this.paintStrip(ctx, width, height)),
+    ];
   }
 
   /** Keeps the autoscaled candles above the stats strip while it shows. */
@@ -367,6 +393,47 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     const start = Math.max(0, firstFrom(candles, range.from as number) - 1);
     const end = Math.min(candles.length, firstFrom(candles, (range.to as number) + 1) + 1);
     return candles.slice(start, end);
+  }
+
+  /** Hatches the bars older than the footprint reaches, at every zoom. */
+  private paintUncovered(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+    const { candles, coveredFrom, barSeconds, colors, font } = this.get();
+    const scale = this.chart?.timeScale();
+    const spacing = this.spacing();
+    if (!scale || spacing === null || coveredFrom === null) return;
+    const count = barsBefore(candles, coveredFrom, barSeconds);
+    if (count === 0) return;
+    const first = candles[count];
+    const x = scale.timeToCoordinate((first ?? candles[count - 1]).time as UTCTimestamp);
+    if (x === null) return;
+    const edge = x + (first ? -spacing / 2 : spacing / 2);
+    if (edge <= 0) return;
+    const right = Math.min(edge, width);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, right, height);
+    ctx.clip();
+    ctx.strokeStyle = withOpacity(colors.text, HATCH_OPACITY);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let at = -height; at < right; at += HATCH_GAP) {
+      ctx.moveTo(at, height);
+      ctx.lineTo(at + height, 0);
+    }
+    ctx.stroke();
+    ctx.restore();
+    if (edge <= width) {
+      ctx.fillStyle = withOpacity(colors.text, BOUNDARY_OPACITY);
+      ctx.fillRect(Math.round(edge) - 0.5, 0, 1, height);
+    }
+    ctx.font = `500 11px ${font}`;
+    // Beside the boundary, clear of the legend at the left, where the band is wide enough for it.
+    const end = Math.min(right - 6, width - LABEL_CLEAR_RIGHT);
+    if (end < ctx.measureText(NO_FOOTPRINT).width + 6) return;
+    ctx.fillStyle = colors.text;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(NO_FOOTPRINT, end, LABEL_Y);
   }
 
   private paint(ctx: CanvasRenderingContext2D, width: number): void {

@@ -19,6 +19,8 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     settings: DEFAULT_FOOTPRINT_SETTINGS,
     colors: { buy: '#00ff00', sell: '#ff0000', text: '#ffffff', background: '#000000', line: '#333333' },
     font: 'sans-serif',
+    coveredFrom: null,
+    barSeconds: 60,
   };
   const view = { from: 0, to: bars - 1, spacing, pxPerPrice };
   const y = (price: number) => 600 - (price - 80) * view.pxPerPrice;
@@ -44,11 +46,21 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
   const paint = () => {
     const rects: { fill: string; x: number; y: number; w: number }[] = [];
     const texts: { text: string; x: number; y: number; align: string }[] = [];
+    /** The widths of the areas clipped to, from the pane's left edge. */
+    const clips: number[] = [];
     const ctx = {
       fillStyle: '',
       textAlign: '',
       save: () => {},
       restore: () => {},
+      beginPath: () => {},
+      rect(_x: number, _y: number, w: number) {
+        clips.push(w);
+      },
+      clip: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      stroke: () => {},
       fillRect(x: number, y: number, w: number) {
         rects.push({ fill: this.fillStyle, x, y, w });
       },
@@ -59,7 +71,7 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     };
     const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 1000, height: 600 } }) };
     for (const v of prim.paneViews()) v.renderer()!.draw(target as never);
-    return { rects, texts };
+    return { rects, texts, clips };
   };
   return { drawing, model, prim, paint, view, x, y, frames, after, requestUpdate };
 }
@@ -134,7 +146,7 @@ describe('FootprintPrimitive', () => {
 
   it('draws nothing and owns nothing without a model', () => {
     const s = setup();
-    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: { buy: '', sell: '', text: '', background: '', line: '' }, font: '' }));
+    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: { buy: '', sell: '', text: '', background: '', line: '' }, font: '', coveredFrom: null, barSeconds: 60 }));
     expect(prim.owns(T)).toBe(false);
     expect(s.paint().rects).toEqual([]);
   });
@@ -157,6 +169,50 @@ describe('FootprintPrimitive', () => {
     expect(s.after).toHaveBeenCalledOnce();
     s.prim.update();
     expect(s.frames).toHaveLength(2);
+  });
+});
+
+describe('the bars without a footprint', () => {
+  // Bars 10 px apart, far below where rows are drawn; bar i is centred at i * 10 + 60.
+  const zoomedOut = () => setup({ spacing: 10, bars: 20 });
+
+  it('are hatched up to the left edge of the bar holding the coverage start, at any zoom', () => {
+    const s = zoomedOut();
+    // Partway through bar 5, which therefore is not wholly older.
+    s.drawing.coveredFrom = (T + 5 * 60 + 30) * 1000;
+    const { clips, texts, rects } = s.paint();
+    const edge = s.x(5) - 5;
+    expect(clips).toEqual([edge]);
+    expect(texts).toEqual([{ text: 'No footprint', x: edge - 6, y: 14, align: 'right' }]);
+    expect(rects.map((r) => [r.x, r.w])).toEqual([[edge - 0.5, 1]]);
+    // A coverage start on a bar's open leaves that bar out too.
+    s.drawing.coveredFrom = (T + 5 * 60) * 1000;
+    expect(s.paint().clips).toEqual([edge]);
+  });
+
+  it('reach past the last bar when all are older, and drop the words in a band too narrow for them', () => {
+    const s = zoomedOut();
+    s.drawing.coveredFrom = (T + 100 * 60) * 1000;
+    expect(s.paint().clips).toEqual([s.x(19) + 5]);
+    s.drawing.coveredFrom = (T + 60) * 1000;
+    const narrow = s.paint();
+    expect(narrow.clips).toEqual([s.x(1) - 5]);
+    expect(narrow.texts).toEqual([]);
+  });
+
+  it('keep the words clear of the floating buttons at the right of the pane', () => {
+    const s = setup({ spacing: 10, bars: 200 });
+    s.drawing.coveredFrom = (T + 199 * 60) * 1000;
+    // The fake pane is 1000 px wide, and the boundary is beyond it.
+    expect(s.paint().texts).toMatchObject([{ text: 'No footprint', x: 884 }]);
+  });
+
+  it('are none while the history loads, or when it covers every bar', () => {
+    const s = zoomedOut();
+    for (const coveredFrom of [null, T * 1000, (T - 3600) * 1000]) {
+      s.drawing.coveredFrom = coveredFrom;
+      expect(s.paint()).toEqual({ rects: [], texts: [], clips: [] });
+    }
   });
 });
 

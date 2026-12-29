@@ -200,6 +200,12 @@ describe('the Volume Footprint legend row', () => {
     expect(row).toEqual({ id: 'volume-footprint', kind: 'builtin', name: 'Volume Footprint', params: [], hidden: false, pending: false, chartType: true, settings: true, note: 'Waiting on network 3s', chip: true, wait });
   });
 
+  it('says where the history stands once live trades arrive, the wait coming first', () => {
+    const history = { chip: 'Since 2026-12-28 14:00', text: 'Footprint goes back.' };
+    expect(rows({ note: null, history })[1]).toMatchObject({ note: history.chip, chip: true, history });
+    expect(rows({ note: 'Waiting on network 3s', wait, history })[1]).toMatchObject({ note: 'Waiting on network 3s', wait, history });
+  });
+
   it('offers its settings, as no other chart type row does', () => {
     expect(rows({ note: null }).map((r) => r.settings)).toEqual([undefined, true]);
   });

@@ -147,7 +147,7 @@ export function PriceLegendRows({
               </span>
             )}{' '}
             {r.params.length > 0 && <span className="legend-row-params">{r.params.join(' ')}</span>}{' '}
-            {r.note && (r.wait ? <FootprintStatus note={r.note} wait={r.wait} /> : <span className={`legend-row-note${r.chip ? ' chip' : ''}`}>{r.note}</span>)}{' '}
+            {r.note && (r.wait || r.history ? <FootprintStatus note={r.note} wait={r.wait} history={r.history} /> : <span className={`legend-row-note${r.chip ? ' chip' : ''}`}>{r.note}</span>)}{' '}
             {r.action && (
               <button type="button" className="legend-row-action" onPointerDown={(e) => e.stopPropagation()} onClick={r.action.onClick}>
                 {r.action.label}

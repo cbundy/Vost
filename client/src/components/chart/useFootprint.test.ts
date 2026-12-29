@@ -5,7 +5,9 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_ORDER_FLOW } from '../../../../shared/orderFlow';
 import { TOO_MANY, type OrderFlowListener, type subscribeOrderFlow } from '../../lib/orderFlow';
-import { openFootprintFeed, useFootprint, type FootprintFeedStatus } from './useFootprint';
+import { ApiHttpError, type TradeHistoryStart } from '../../lib/providers/api';
+import { encodeTradeHistory, type TradeHistoryPage } from '../../../../shared/tradeHistory';
+import { HISTORY_WAIT_MS, openFootprintFeed, useFootprint, type FootprintFeedStatus } from './useFootprint';
 
 // There is no hook renderer here: a server render runs the hook, and the effects it asks for are kept to run by hand.
 const hook = vi.hoisted(() => ({
@@ -102,6 +104,151 @@ describe('the footprint feed', () => {
     const f = open();
     f.feed.stop();
     expect(f.handle.stop).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('the footprint feed’s history', () => {
+  /** The moment of subscribing: ten seconds into the bar at T. */
+  const S = T * 1000 + 10_000;
+  const at = (offset: number, size = 1) => ({ time: S + offset, price: 100, size, side: 'buy' as const });
+  const page = (trades: (typeof trade)[] | ReturnType<typeof at>[], next: string | null = null): TradeHistoryPage => ({
+    ...encodeTradeHistory(trades),
+    next,
+    depthMs: 86_400_000,
+  });
+  beforeEach(() => void vi.useFakeTimers({ now: S }));
+  afterEach(() => void vi.useRealTimers());
+
+  /**
+   * A feed whose history holds `past` and answers as the server does, with the trades before `before`; `known` are the
+   * trades the shared stream replays at subscribe.
+   */
+  function openWith(past: ReturnType<typeof at>[], { known = [] as ReturnType<typeof at>[], fail = null as Error | null } = {}) {
+    let listener!: OrderFlowListener;
+    const subscribe: typeof subscribeOrderFlow = (_p, _s, l) => {
+      listener = l;
+      if (known.length > 0) l.onTrades!(known);
+      return { stop: vi.fn(), restart: vi.fn() };
+    };
+    const failure = { error: fail };
+    const signals: AbortSignal[] = [];
+    const fetchPage = vi.fn(async (start: TradeHistoryStart, signal: AbortSignal) => {
+      signals.push(signal);
+      if (failure.error) throw failure.error;
+      return page(past.filter((t) => !('before' in start) || t.time < start.before));
+    });
+    const statuses: FootprintFeedStatus[] = [];
+    const onData = vi.fn();
+    const feed = openFootprintFeed('binance', 'BTCUSDT', { interval: '1m', anchor: null }, { onStatus: (s) => statuses.push(s), onData }, subscribe, fetchPage);
+    feed.setRangeStart((T - 3600) * 1000);
+    const volume = () => feed.model.bar(T, 1)?.volume ?? 0;
+    return { feed, fetchPage, signals, failure, onData, volume, live: (...t: ReturnType<typeof at>[]) => listener.onTrades!(t), status: () => statuses[statuses.length - 1] };
+  }
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+
+  it('asks for the history before the first live trade, so none between subscribing and it is lost or doubled', async () => {
+    // Sizes are powers of two: the volume says which trades were counted.
+    const f = openWith([at(-20, 1), at(300, 2), at(700, 4)]);
+    expect(f.fetchPage).not.toHaveBeenCalled();
+    f.live(at(700, 4));
+    await settle();
+    expect(f.fetchPage).toHaveBeenCalledExactlyOnceWith({ before: S + 700 }, expect.anything());
+    expect(f.volume()).toBe(7);
+    expect(f.feed.coveredFrom()).toBe(S - 86_400_000);
+    f.feed.stop();
+  });
+
+  it('counts the trades of the seam’s millisecond once', async () => {
+    const f = openWith([at(-5, 1), at(0, 2)], { known: [at(0, 2)] });
+    await settle();
+    expect(f.fetchPage).toHaveBeenCalledExactlyOnceWith({ before: S }, expect.anything());
+    expect(f.volume()).toBe(3);
+    f.feed.stop();
+  });
+
+  it('moves the seam back to a replayed trade older than subscribing', async () => {
+    const f = openWith([at(-900, 1), at(-500, 2), at(-100, 4)], { known: [at(-500, 2), at(-100, 4)] });
+    await settle();
+    expect(f.fetchPage).toHaveBeenCalledExactlyOnceWith({ before: S - 500 }, expect.anything());
+    expect(f.volume()).toBe(7);
+    f.feed.stop();
+  });
+
+  it('asks before the moment of subscribing when no trade comes in, and cuts that history for a late older one', async () => {
+    const f = openWith([at(-900, 1), at(-500, 2), at(-100, 4)]);
+    await vi.advanceTimersByTimeAsync(HISTORY_WAIT_MS);
+    expect(f.fetchPage).toHaveBeenCalledExactlyOnceWith({ before: S }, expect.anything());
+    expect(f.volume()).toBe(7);
+    // Live catches up from before the seam: its own trades replace the history from there on.
+    f.live(at(-500, 2), at(-100, 4), at(20, 8));
+    expect(f.volume()).toBe(15);
+    f.live(at(-900, 1));
+    expect(f.volume()).toBe(15);
+    f.feed.stop();
+  });
+
+  it('cuts again for each later, older live trade', async () => {
+    const f = openWith([at(-900, 1), at(-500, 2)], { known: [at(-100, 4)] });
+    await settle();
+    expect(f.volume()).toBe(7);
+    f.live(at(-500, 2));
+    expect(f.volume()).toBe(7);
+    f.live(at(-900, 1));
+    expect(f.volume()).toBe(7);
+    expect(f.feed.coveredFrom()).toBeLessThan(S - 900);
+    f.feed.stop();
+  });
+
+  it('counts no history at or after a seam that moved while its page was on the way', async () => {
+    const f = openWith([at(-900, 1), at(-500, 2), at(-100, 4)], { known: [at(0, 8)] });
+    // Still in flight: the live trade that arrives now is older than the page's two newest.
+    f.live(at(-500, 2));
+    await settle();
+    expect(f.volume()).toBe(11);
+    f.feed.stop();
+  });
+
+  it('keeps the live rows when the history fails, and offers to try again', async () => {
+    const f = openWith([at(-20, 1)], { fail: new ApiHttpError('Binance is rate limiting trade history; retry in 30 s', 502), known: [at(0, 2)] });
+    await settle();
+    expect(f.volume()).toBe(2);
+    expect(f.status().history).toMatchObject({ status: 'partial', reason: 'Binance is rate limiting trade history; retry in 30 s' });
+    expect(f.feed.coveredFrom()).toBe(S);
+    f.failure.error = null;
+    f.feed.retryHistory();
+    await settle();
+    expect(f.volume()).toBe(3);
+    expect(f.status()).toMatchObject({ note: null, history: { status: 'done' } });
+    f.feed.stop();
+  });
+
+  it('is live only on an exchange without history, covered from the seam', async () => {
+    const f = openWith([], { fail: new ApiHttpError('Trade history for Bybit is not available yet', 404), known: [at(-100, 4)] });
+    await settle();
+    expect(f.status().history).toEqual({ status: 'unavailable' });
+    expect(f.feed.coveredFrom()).toBe(S - 100);
+    f.feed.stop();
+  });
+
+  it('asks for no history on a refused market', async () => {
+    const f = openWith([at(-20, 1)]);
+    let listener!: OrderFlowListener;
+    const refused = openFootprintFeed('binance', 'NOPE', { interval: '1m', anchor: null }, { onStatus: () => undefined, onData: () => undefined }, (_p, _s, l) => ((listener = l), { stop: vi.fn(), restart: vi.fn() }), f.fetchPage);
+    f.feed.stop();
+    refused.setRangeStart(0);
+    listener.onStatus!('error', NO_ORDER_FLOW);
+    await vi.advanceTimersByTimeAsync(HISTORY_WAIT_MS);
+    expect(f.fetchPage).not.toHaveBeenCalled();
+    refused.stop();
+  });
+
+  it('aborts the history on stop, and adds nothing after it', async () => {
+    const f = openWith([at(-20, 1)], { known: [at(0, 2)] });
+    f.feed.stop();
+    await settle();
+    expect(f.signals[0].aborted).toBe(true);
+    expect(f.volume()).toBe(2);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

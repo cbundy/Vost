@@ -100,7 +100,29 @@ Press the chart type button in the chart toolbar (**More** first on a small phon
 
 ![Volume Footprint on a 1-minute BTC chart: rows of sell and buy volume beside each candle](../evidence/order-flow-footprint/order-flow-footprint-rows-desktop.png)
 
-**It fills from when you switch the chart to Volume Footprint**, together with the latest trades an open Orderbook panel or Tape has already received. Earlier bars stay plain candles. It keeps collecting through a change of timeframe; changing the market or the chart type, or reloading the page, starts again.
+**It fills the bars already on screen** from the exchange's recent trades, and then keeps collecting live ones. It keeps collecting through a change of timeframe; changing the market or the chart type, or reloading the page, starts again.
+
+### How far back it goes
+
+| Exchange | Trade history |
+| --- | --- |
+| Binance, Binance Perps, Coinbase | the last 24 hours |
+| Other markets with order flow | none yet: live trades only |
+
+The newest bars fill first. Bars older than the footprint reaches are shaded and labelled **No footprint**, at every zoom; the bar where it begins shows only the part it has.
+
+![Zoomed out: the bars older than the trade history are shaded and labelled No footprint](../evidence/order-flow-footprint/order-flow-footprint-candles-desktop.png)
+
+Once live trades arrive, the **Volume Footprint** row of the chart legend says where the history stands. Press it for the details.
+
+- **Loading history** - earlier bars are still being filled.
+- **Since** a date and time - the footprint goes back to then.
+- **History incomplete** - loading stopped short, because the exchange refused a request or because a great many trades had been loaded. The details give the reason and **Retry**, which goes on from where it stopped. Live trades are not affected.
+- **Live only** - the exchange has no trade history yet.
+
+![The History details of the legend row](../evidence/order-flow-footprint/order-flow-footprint-history-desktop.png)
+
+![History incomplete, with Retry](../evidence/order-flow-footprint/order-flow-footprint-history-incomplete-desktop.png)
 
 ### Reading the rows
 
@@ -150,7 +172,7 @@ Each chip turned on adds one row of numbers at the bottom of the price pane, und
 - **Volume**, **Buy**, **Sell** - the bar's traded volume, and each side of it.
 - **Mid**, **Range** - halfway between the candle's high and low, and the distance between them.
 - **Delta**, **Delta %** - buying minus selling, and that as a share of the volume.
-- **Cum delta** - the running total of delta from the first bar collected.
+- **Cum delta** - the running total of delta from the oldest footprint bar.
 - **Delta change** - delta minus the previous collected bar's.
 - **POC Price** - the price of the row with the most volume.
 - **Vol Above POC** - the volume of the rows above that one.
