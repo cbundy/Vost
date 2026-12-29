@@ -146,7 +146,7 @@ export function priceLegendRows(
       continue;
     }
     if (isSubPaneKind(spec.kind)) {
-      // A shown RSI, MACD or Exposure History has its own pane and legend there; only a hidden one is listed here.
+      // A shown RSI, MACD, Exposure History or Net Flow has its own pane and legend there; only a hidden one is listed here.
       if (!hidden) continue;
       rows.push({
         id: spec.id,

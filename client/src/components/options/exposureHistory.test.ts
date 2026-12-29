@@ -3,6 +3,7 @@ import type { OptionsHistoryRow } from '../../../../shared/options.ts';
 import { computeIndicator, defaultIndicator } from '../../lib/indicatorCompute';
 import { styledIndicator } from '../chart/computedIndicators';
 import { exposureSeries, includingZero } from './exposureHistory';
+import { NO_OPTIONS_INPUTS } from './optionsInputs';
 
 const row = (time: number, total: number): OptionsHistoryRow => ({ time, spot: 100, total, above: total + 1, below: total - 1, strikes: [] });
 const bars = (times: number[]) => times.map((time) => ({ time, open: 1, high: 1, low: 1, close: 1, volume: 1 }));
@@ -52,7 +53,7 @@ describe('exposureSeries', () => {
 
   it('is drawn with whitespace in a gap, the line broken before it, also with no style', () => {
     const rows = [row(300, 1), row(600, 2), row(2100, 3)];
-    const styled = styledIndicator(defaultIndicator('exposure-history'), bars(range(300, 2100, 300)), { optionsRows: rows, step: 300 });
+    const styled = styledIndicator(defaultIndicator('exposure-history'), bars(range(300, 2100, 300)), { ...NO_OPTIONS_INPUTS, optionsRows: rows });
     expect(styled[0].st.type).toBe('linebr');
     // 900 and 1200 still take the row of 600; 1500 and 1800 are more than two steps after it.
     expect(styled[0].st.data).toEqual([

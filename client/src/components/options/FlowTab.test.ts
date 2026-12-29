@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FlowContract, FlowFigures, OptionInstrument, OptionsFlow } from '../../../../shared/options.ts';
 import { topContracts, type TopView } from '../../../../shared/optionsFlow.ts';
 import { downColor, upColor } from '../../lib/theme';
-import { PremiumBar, TopList, emptyText, isBearish, premiumTotals, valueText } from './FlowTab';
+import { PremiumBar, ShowFlow, TopList, emptyText, isBearish, missingFlow, premiumTotals, valueText } from './FlowTab';
+import type { IndicatorKind } from '../../lib/indicatorCompute';
 import { tabTarget } from './tabKeys';
 
 const NOW = Date.UTC(2026, 11, 27, 9);
@@ -133,6 +134,31 @@ describe('Flow tab Top contracts', () => {
     const onOpen = vi.fn();
     list('volume', false, FLOW, INSTRUMENTS, onOpen).buttons.forEach((b) => b.props.onClick());
     expect(onOpen.mock.calls).toEqual([[JAN], [DEC]]);
+  });
+});
+
+describe('Show flow on chart', () => {
+  const on = (kinds: IndicatorKind[]) => kinds.map((kind) => ({ kind }));
+  const press = (indicators: Array<{ kind: IndicatorKind }>) => {
+    const tree = ShowFlow({ indicators, onAdd: (kind) => void indicators.push({ kind }) }) as ReactElement<{ children: ReactElement<{ onClick: () => void }>[] }>;
+    tree.props.children[0].props.onClick();
+  };
+  const markup = (kinds: IndicatorKind[]) => renderToStaticMarkup(createElement(ShowFlow, { indicators: on(kinds), onAdd: () => undefined }));
+
+  it('adds only the flow studies the chart lacks, and pressed twice leaves one of each', () => {
+    expect(missingFlow(on(['sma']))).toEqual(['flow-by-strike', 'net-flow']);
+    expect(missingFlow(on(['net-flow']))).toEqual(['flow-by-strike']);
+    const chart = on(['net-flow']);
+    press(chart);
+    press(chart);
+    expect(chart.map((i) => i.kind)).toEqual(['net-flow', 'flow-by-strike']);
+  });
+
+  it('reads and is pressed by whether both are there, its caption counting studies', () => {
+    expect(markup(['net-flow'])).toContain('aria-pressed="false">Show flow on chart<');
+    expect(markup(['net-flow', 'flow-by-strike'])).toContain('aria-pressed="true">Flow on chart<');
+    expect(text(markup([]))).toContain('Flow by Strike and Net Flow · 2 studies');
+    expect(markup([])).not.toMatch(/slot/i);
   });
 });
 

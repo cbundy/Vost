@@ -33,7 +33,9 @@ import { PerpStatsStrip } from './PerpStatsStrip';
 import { fmtTick } from '../lib/time';
 import { newPaneState, releasePanes, sizePanes, usePaneLegends, type OverlayReg, type PaneReg, type PaneState } from './usePaneLegends';
 import { INDICATOR_META, hexToRgba, isSubPaneKind, type ComputedSeries, type IndicatorSpec } from '../lib/indicatorCompute';
-import { includingZero, NO_OPTIONS_INPUTS } from './options/exposureHistory';
+import { includingZero } from './options/exposureHistory';
+import { NO_OPTIONS_INPUTS } from './options/optionsInputs';
+import { FlowHint } from './options/FlowHint';
 import { compactMoney } from '../lib/options';
 import { seriesFormat, withOpacity, type StyledBuiltin } from '../lib/plotStyle';
 import { breakColors, nameTitle } from '../lib/plotStyleOptions';
@@ -52,7 +54,7 @@ import { PaneLegendActions, PriceLegendRows } from './IndicatorLegend';
 import { builtinParams, priceLegendRows } from '../lib/paneLegend';
 import { usePineSeries } from './usePineSeries';
 import { useBarCountdown } from './chart/useBarCountdown';
-import { useOptionsStudies } from './options/useOptionsStudies';
+import { useOptionsStudies, type FedSeries } from './options/useOptionsStudies';
 import { useBookHeatmap } from './chart/useBookHeatmap';
 import { useFootprint } from './chart/useFootprint';
 import { FootprintInspector } from './FootprintInspector';
@@ -286,7 +288,7 @@ export function ChartPanel({
 
   /* What the server-fed studies are computed from, and why one of them draws nothing: set below, at each render. */
   const optionsInputsRef = useRef(NO_OPTIONS_INPUTS);
-  const exposureNoteRef = useRef<string | null>(null);
+  const fedNotesRef = useRef<FedSeries['notes']>({});
   const styledNow = (spec: IndicatorSpec, bars: Candle[]) => styledIndicator(spec, bars, optionsInputsRef.current);
 
   /* ---------------- rebuild indicator series ---------------- */
@@ -448,7 +450,8 @@ export function ChartPanel({
           params: builtinParams(spec),
           precision,
           ...(styled.some(({ cs }) => cs.money) && { money: true }),
-          ...(spec.kind === 'exposure-history' && { note: () => exposureNoteRef.current }),
+          // Read at each write of the legend; only the server-fed kinds ever have one.
+          note: () => fedNotesRef.current[spec.kind] ?? null,
           nameHidden: spec.style?.nameInLegend === false,
           // One plot: the name already says what it is.
           entries: shownLegend.length === 1 ? [{ ...shownLegend[0], title: '' }] : shownLegend,
@@ -481,9 +484,9 @@ export function ChartPanel({
     return c ? { time: c.time, close: c.close, up: c.close >= c.open, color: itemAt(itemsRef.current, c.time)?.color ?? bc.get(c.time) } : null;
   }, timeframe, replayPhase);
   const optionsNotes = useOptionsStudies(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
-  const { exposure } = optionsNotes;
-  optionsInputsRef.current = exposure.inputs;
-  exposureNoteRef.current = exposure.note;
+  const { fed } = optionsNotes;
+  optionsInputsRef.current = fed.inputs;
+  fedNotesRef.current = fed.notes;
   const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const footprint = useFootprint(chartApi, chartApi ? mainSeriesRef.current : null, candles, (time) => itemAt(itemsRef.current, time)?.barColor);
   const footprintUnit = useChart((s) => s.footprintSettings.unit);
@@ -785,15 +788,18 @@ export function ChartPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartApi, candles, dataKey, drawn]);
 
-  /* New recorded rows: the series they feed are sent again, no pane rebuilt and no other series touched. */
-  useEffect(() => {
-    const fed = drawn.filter((spec) => spec.kind === 'exposure-history');
-    if (!chartApi || candles.length === 0 || fed.length === 0) return;
-    switcher.flush(); // a queued step may already have sent the old rows
-    for (const spec of fed) sendIndicator(spec, candles);
-    // Only the rows: new bars and indicators are sent by the data effect above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exposure.inputs]);
+  /* New figures from the server: the series they feed are sent again, no pane rebuilt and no other series touched. */
+  function resendFed(kind: IndicatorSpec['kind']) {
+    const specs = drawn.filter((spec) => spec.kind === kind);
+    if (!chartApi || candles.length === 0 || specs.length === 0) return;
+    switcher.flush(); // a queued step may already have sent the old figures
+    for (const spec of specs) sendIndicator(spec, candles);
+  }
+  // Only the figures: new bars and indicators are sent by the data effect above.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => resendFed('exposure-history'), [fed.inputs.optionsRows, fed.inputs.step]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => resendFed('net-flow'), [fed.inputs.flow, fed.inputs.barSeconds]);
 
   /* The volume bars carry palette colours in their data: another appearance sends them again, the view kept. */
   useEffect(() => {
@@ -1137,7 +1143,7 @@ export function ChartPanel({
     onRemove: (kind) => performRemove(kind, removeTargets(), { confirm: (m) => window.confirm(m), removeDrawings: drawings.deleteAll, removeIndicators }),
   };
 
-  const paneLegends = usePaneLegends(chartApi, paneStateRef, paneLegendsRef, legendRowsRef, setSettingsId, [drawn, pineRuns, candles, replayCutoff, filled, exposure]);
+  const paneLegends = usePaneLegends(chartApi, paneStateRef, paneLegendsRef, legendRowsRef, setSettingsId, [drawn, pineRuns, candles, replayCutoff, filled, fed]);
   const paneLabels = new Map([...paneStateRef.current.panes].map(([id, p]) => [id, [p.name, ...p.params].join(' ')] as const));
   const pineIds = new Set(indicators.filter((i) => i.kind === 'pine').map((i) => i.id));
 
@@ -1169,6 +1175,7 @@ export function ChartPanel({
         />
       )}
       <div className="pane-legends" ref={paneLegendsRef} />
+      <FlowHint drawn={drawn} active={active && !tape} />
       <PaneLegendActions hosts={paneLegends.actionHosts} pineIds={pineIds} labels={paneLabels} onSettings={setSettingsId} />
       {settingsId && indicators.some((i) => i.id === settingsId) && <IndicatorSettingsDialog key={settingsId} id={settingsId} onClose={() => setSettingsId(null)} />}
       <div className={`chart-container${replayPhase === 'picking' ? ' picking' : ''}`} ref={containerRef} />

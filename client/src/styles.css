@@ -995,6 +995,9 @@ button.icon {
 }
 
 .legend-menu-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   text-align: left;
   padding: 6px 10px;
   border: 0;
@@ -1009,6 +1012,56 @@ button.icon {
 .legend-menu-item:focus-visible {
   background: var(--panel-2, rgba(var(--ink-rgb, 255, 255, 255), 0.08));
   outline: none;
+}
+
+/* The one-time tip about Flow by Strike's side, next to the profile it is about, clear of the price scale. */
+.flow-hint {
+  position: absolute;
+  top: 38%;
+  right: 112px;
+  z-index: 20;
+  width: min(260px, calc(100% - 136px));
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  border-radius: 10px;
+  box-shadow: var(--shadow-floating, 0 8px 24px rgba(0, 0, 0, 0.5));
+}
+
+.flow-hint.left {
+  right: auto;
+  left: 24px;
+}
+
+.flow-hint p {
+  margin: 0;
+}
+
+/* The arrow towards the profile. */
+.flow-hint::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  right: -6px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border-top: 1px solid var(--border-2);
+  border-right: 1px solid var(--border-2);
+  transform: rotate(45deg);
+}
+
+.flow-hint.left::after {
+  right: auto;
+  left: -6px;
+  transform: rotate(225deg);
 }
 
 /* Legend at the top-left of each indicator sub pane; the hook sets top, left and right from the pane's box.
@@ -8300,6 +8353,17 @@ fieldset.settings-row + fieldset.settings-row {
 
 .options-flow-legend strong {
   color: var(--text);
+}
+
+.options-flow-show {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.options-flow-show p {
+  margin: 0;
 }
 
 .options-flow-premium p {

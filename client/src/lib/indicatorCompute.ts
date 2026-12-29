@@ -9,11 +9,13 @@ import type { Candle } from '../types';
 import type { PineCalculation, PineInputValue } from './pine/types';
 import type { Interval } from '../../../shared/market.ts';
 import type { IndicatorStyle, PlotType } from './plotStyle';
-import { exposureSeries, NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/exposureHistory';
-import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, GREEK } from './optionsStudies';
+import { exposureSeries } from '../components/options/exposureHistory';
+import { netFlowSeries } from '../components/options/netFlow';
+import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/optionsInputs';
+import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'options-dashboard' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -270,6 +272,33 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     defaultColor: '#a855f7',
     description: 'Recorded total, above-spot and below-spot gamma exposure over time (BTC and ETH)',
   },
+  'flow-by-strike': {
+    kind: 'flow-by-strike',
+    name: 'Flow by Strike',
+    pane: 'main',
+    params: [
+      {
+        key: 'side',
+        label: 'Side',
+        type: 'int',
+        default: FLOW_SIDE.right,
+        choices: [
+          { value: FLOW_SIDE.right, label: 'Right' },
+          { value: FLOW_SIDE.left, label: 'Left' },
+        ],
+      },
+    ],
+    defaultColor: '#23d18b',
+    description: 'Net bullish minus bearish option premium per strike over the last 24 hours (BTC and ETH)',
+  },
+  'net-flow': {
+    kind: 'net-flow',
+    name: 'Net Flow',
+    pane: 'sub',
+    params: [],
+    defaultColor: '#3b82f6',
+    description: 'Running net option premium over the last 24 hours (BTC and ETH)',
+  },
   'options-dashboard': {
     kind: 'options-dashboard',
     name: 'Options Dashboard',
@@ -469,6 +498,8 @@ export function computeIndicator(spec: IndicatorSpec, candles: Candle[], inputs:
     }
     case 'exposure-history':
       return exposureSeries(inputs.optionsRows, candles, inputs.step);
+    case 'net-flow':
+      return netFlowSeries(inputs.flow, candles, inputs.barSeconds);
     case 'volume': {
       const data = candles
         .filter((c) => Number.isFinite(c.volume))
