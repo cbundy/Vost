@@ -5,7 +5,7 @@ import {
   STORAGE_KEY,
   LEGACY_KEY_V1,
   STORAGE_VERSION,
-  setStyle,
+  setStyle, setStyleFields,
   previewPatch,
   add,
   commit,
@@ -998,5 +998,28 @@ describe('image drawings', () => {
     expect(persistedImageKeys()).toBeNull();
     store.clear();
     expect(persistedImageKeys()).toEqual({ keys: new Set(), newer: false });
+  });
+});
+
+describe('setStyleFields', () => {
+  const start = () => emptyState([{ id: 'a', tool: 'trendLine', anchors: [{ time: 1, price: 1 }, { time: 2, price: 2 }], style: { color: '#111111', showDays: false } }]);
+
+  it('writes several keys as one undo step and keeps every other key', () => {
+    const s1 = setStyleFields(start(), 'a', { width: 3, color: '#222222' });
+    expect(s1.drawings[0].style).toEqual({ color: '#222222', showDays: false, width: 3 });
+    expect(s1.past).toHaveLength(1);
+    expect(undo(s1).drawings[0].style).toEqual({ color: '#111111', showDays: false });
+  });
+
+  it('removes a key given as undefined, and the style once it is empty', () => {
+    expect(setStyleFields(start(), 'a', { color: undefined }).drawings[0].style).toEqual({ showDays: false });
+    expect(setStyleFields(start(), 'a', { color: undefined, showDays: undefined }).drawings[0]).not.toHaveProperty('style');
+  });
+
+  it('is the same state when nothing changes or the drawing is unknown', () => {
+    const s0 = start();
+    expect(setStyleFields(s0, 'a', { color: '#111111' })).toBe(s0);
+    expect(setStyleFields(s0, 'a', { width: undefined })).toBe(s0);
+    expect(setStyleFields(s0, 'nope', { width: 3 })).toBe(s0);
   });
 });

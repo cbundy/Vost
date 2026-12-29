@@ -134,6 +134,21 @@ export function setStyle(s: DrawingsState, id: string, style: Record<string, unk
   return record(s, s.drawings, s.drawings.map((x) => (x.id === id ? withStyle(x, next) : x)));
 }
 
+/**
+ * Sets several style values of one drawing as one undoable step, every other key kept; an `undefined` value removes its
+ * key. The same state when nothing changes. The one style write of the floating toolbar and the Objects panel.
+ */
+export function setStyleFields(s: DrawingsState, id: string, partial: Readonly<Record<string, unknown>>): DrawingsState {
+  const d = s.drawings.find((x) => x.id === id);
+  if (!d) return s;
+  const next: Record<string, unknown> = { ...d.style };
+  for (const [key, value] of Object.entries(partial)) {
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+  }
+  return setStyle(s, id, next);
+}
+
 function withStyle(d: Drawing, style: Record<string, unknown> | undefined): Drawing {
   const { style: _old, ...rest } = d;
   return style ? { ...rest, style } : rest;

@@ -2,7 +2,7 @@ import { useMemo, type MutableRefObject, type RefObject } from 'react';
 import { prune } from '../../lib/drawingSelection';
 import { MOUSE_HIT } from '../../lib/drawingGeometry';
 import { copyDrawings, isClipboardEmpty, readDrawings } from '../../lib/drawingClipboard';
-import { cloneMany, paste, removeAll, removeMany, moveTo, redo, rename, reorderMany, setCells, setHidden, setLocked, undo, type Drawing, type DrawingsState, type ReorderTo } from '../../lib/drawings';
+import { cloneMany, paste, removeAll, removeMany, moveTo, redo, rename, reorderMany, setCells, setHidden, setLocked, setStyleFields, undo, type Drawing, type DrawingsState, type ReorderTo } from '../../lib/drawings';
 import type { DrawingPrimitive } from './drawingPrimitive';
 import { TABLE_MAX, deleteColumn, deleteRow, insertColumn, insertRow, tableSize } from '../../lib/geometry/table';
 import { cellUnder } from './tableEditing';
@@ -41,6 +41,8 @@ type Deps = {
   sync(): void;
   /** Opens the drawing's settings dialog, or the note input for a note. */
   edit(id: string): void;
+  /** Scrolls the chart so the drawing's time span is in view. */
+  locate(id: string): void;
   deleteAll(): void;
 };
 
@@ -48,7 +50,7 @@ type Deps = {
  * What the user can do to the selected drawing and to the chart's drawings: the keyboard shortcuts and the
  * right-click menu both go through these. Each edit is one undo step.
  */
-export function useDrawingActions({ getState, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, deleteAll }: Deps) {
+export function useDrawingActions({ getState, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, locate, deleteAll }: Deps) {
   return useMemo(() => {
     const select = (ids: string[]) => {
       selectedRef.current = ids;
@@ -106,6 +108,9 @@ export function useDrawingActions({ getState, setState, selectedRef, primRef, co
         apply(setCells(getState(), id, next));
       },
       edit,
+      locate,
+      /** Writes style values of a drawing as one undo step (an `undefined` value removes its key). */
+      setStyleFields: (id: string, partial: Readonly<Record<string, unknown>>) => apply(setStyleFields(getState(), id, partial)),
       rename: (id: string, name: string) => apply(rename(getState(), id, name)),
       /** Locks them all, or unlocks them when every one is locked already. */
       toggleLock(ids: readonly string[]) {
@@ -120,7 +125,7 @@ export function useDrawingActions({ getState, setState, selectedRef, primRef, co
       },
       /** Moves a drawing to a paint-order index (0 is the bottom) as one undo step. */
       moveTo: (id: string, index: number) => apply(moveTo(getState(), id, index)),
-      /** Selects exactly these drawings (the object tree's click). */
+      /** Selects exactly these drawings (the Objects panel's click). */
       selectIds(ids: readonly string[]) {
         const live = new Set(getState().drawings.filter((d) => d.hidden !== true).map((d) => d.id));
         select(ids.filter((id) => live.has(id)));
@@ -174,7 +179,7 @@ export function useDrawingActions({ getState, setState, selectedRef, primRef, co
       canRemoveAll: () => removeAll(getState()) !== getState(),
       removeAll: deleteAll,
     };
-  }, [getState, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, deleteAll]);
+  }, [getState, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, locate, deleteAll]);
 }
 
 export type DrawingActions = ReturnType<typeof useDrawingActions>;

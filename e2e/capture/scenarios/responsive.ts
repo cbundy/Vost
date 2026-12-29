@@ -219,11 +219,11 @@ export const responsive: Scenario = {
       await drawer.waitFor({ state: 'detached' });
     });
 
-    await ctx.step('the Layers opener opens the drawer on the Object tree', async () => {
+    await ctx.step('the Layers opener opens the drawer on the Objects panel', async () => {
       await page.setViewportSize({ width: 360, height: 740 });
-      await opener('Layers: Object tree').click();
+      await opener('Layers: Objects').click();
       await drawer.waitFor({ state: 'visible' });
-      expect((await drawer.getByRole('button', { name: 'Object tree', exact: true }).getAttribute('aria-pressed')) === 'true', 'Object tree not pressed in the drawer');
+      expect((await drawer.getByRole('button', { name: 'Objects', exact: true }).getAttribute('aria-pressed')) === 'true', 'Objects panel not pressed in the drawer');
       await drawer.getByRole('button', { name: 'Watchlist', exact: true }).click();
       await page.keyboard.press('Escape');
       await drawer.waitFor({ state: 'detached' });
@@ -378,7 +378,7 @@ export const responsive: Scenario = {
     await ctx.step('the openers switch sections and the active one collapses the panel', async () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.waitForTimeout(250);
-      const names = ['Watchlist', 'Layers: Object tree'];
+      const names = ['Watchlist', 'Layers: Objects'];
       const pressed = async (name: string) => (await opener(name).getAttribute('aria-pressed')) === 'true';
       // the drawer opened on Data and library left the stored section on it: the desktop panel shows the same one
       await page.locator('#sidebar').getByRole('button', { name: 'Import CSV' }).waitFor();
@@ -388,9 +388,9 @@ export const responsive: Scenario = {
       await indicatorBrowser(page).waitFor();
       await page.keyboard.press('Escape');
       await indicatorBrowser(page).waitFor({ state: 'detached' });
-      await opener('Layers: Object tree').click();
-      expect((await pressed('Layers: Object tree')) && !(await pressed('Watchlist')), 'only Layers should be pressed');
-      await opener('Layers: Object tree').click();
+      await opener('Layers: Objects').click();
+      expect((await pressed('Layers: Objects')) && !(await pressed('Watchlist')), 'only Layers should be pressed');
+      await opener('Layers: Objects').click();
       await page.locator('#sidebar').waitFor({ state: 'detached' });
       expect((await page.locator('[aria-label="Resize sidebar"]').count()) === 0, 'splitter shown while collapsed');
       for (const name of names) expect(!(await pressed(name)), `${name} still pressed while collapsed`);

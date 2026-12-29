@@ -1,123 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { MAX_LEVELS, VISIBILITY_FIELDS, addLevel, colorHex, cleanLevels, pickValid, removeLevel, resolveStyle, setLevelValue, validateValue, type FibLevel, type SettingField } from '../lib/drawingStyle';
-import { LINE_STYLES } from '../lib/drawingStyle';
+import { useState } from 'react';
+import { VISIBILITY_FIELDS, cleanLevels, pickValid, resolveStyle, validateValue } from '../lib/drawingStyle';
 import { TABLE_MAX, resizeCells, tableSize } from '../lib/geometry/table';
 import { cellsOf } from './chart/tools/table';
 import { TEXT_MAX, cleanText, type Anchor, type DrawingPatch } from '../lib/drawings';
 import type { DrawingSettingsModel } from './chart/useDrawingSettings';
 import { Modal } from './Modal';
 import { NumField } from './NumField';
+import { FieldRow } from './DrawingSettingFields';
+import { toPercent, utcText } from '../lib/objectProperties';
 
 type Tab = 'style' | 'inputs' | 'text' | 'coordinates' | 'visibility';
 const TAB_LABEL: Record<Tab, string> = { style: 'Style', inputs: 'Inputs', text: 'Text', coordinates: 'Coordinates', visibility: 'Visibility' };
-
-function LevelsEditor({ levels, onChange }: { levels: FibLevel[]; onChange(l: FibLevel[]): void }) {
-  const [adding, setAdding] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const add = () => {
-    const n = adding.trim() === '' ? NaN : Number(adding);
-    const next = addLevel(levels, n);
-    if (!next) {
-      setError(!Number.isFinite(n) ? 'Enter a finite number.' : levels.length >= MAX_LEVELS ? `At most ${MAX_LEVELS} levels.` : levels.some((l) => l.value === n) ? 'That level exists.' : 'Level out of range.');
-      return;
-    }
-    setError(null);
-    setAdding('');
-    onChange(next);
-  };
-  return (
-    <div className="ds-levels">
-      {levels.map((l, i) => (
-        <div className="ds-level" key={i}>
-          <input type="checkbox" checked={l.on} aria-label={`Level ${l.value} on`} onChange={(e) => onChange(levels.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} />
-          <NumField label={`Level ${i + 1} value`} value={l.value} step={0.001} onCommit={(n) => { const next = setLevelValue(levels, i, n); if (next) onChange(next); }} />
-          <input type="color" value={colorHex(l.color) ?? '#3b82f6'} aria-label={`Level ${l.value} colour`} onChange={(e) => onChange(levels.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)))} />
-          <button type="button" className="ghost icon" aria-label={`Remove level ${l.value}`} title="Remove level" onClick={() => onChange(removeLevel(levels, i))}>
-            ✕
-          </button>
-        </div>
-      ))}
-      <div className="ds-level">
-        <input type="number" step="any" value={adding} placeholder="New level" aria-label="New level value" onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
-        <button type="button" onClick={add}>
-          Add level
-        </button>
-        {error && (
-          <span className="ds-error" role="alert">
-            {error}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function FieldRow({ field, value, onChange }: { field: SettingField; value: unknown; onChange(v: unknown): void }): ReactNode {
-  let control: ReactNode;
-  switch (field.kind) {
-    case 'color':
-      control = <input type="color" value={colorHex(value) ?? '#3b82f6'} aria-label={field.label} onChange={(e) => onChange(e.target.value)} />;
-      break;
-    case 'opacity':
-      control = (
-        <>
-          <input type="range" min={field.min ?? 0} max={field.max ?? 1} step={field.step ?? 0.05} value={value as number} aria-label={field.label} onChange={(e) => onChange(Number(e.target.value))} />
-          <span className="ds-readout">{Math.round((value as number) * 100)}%</span>
-        </>
-      );
-      break;
-    case 'width':
-    case 'number':
-      control = <NumField label={field.label} value={value as number} min={field.min} max={field.max} step={field.step} onCommit={onChange} />;
-      break;
-    case 'lineStyle':
-      control = (
-        <select value={value as string} aria-label={field.label} onChange={(e) => onChange(e.target.value)}>
-          {LINE_STYLES.map((s) => (
-            <option key={s} value={s}>
-              {s[0].toUpperCase() + s.slice(1)}
-            </option>
-          ))}
-        </select>
-      );
-      break;
-    case 'choice':
-      control = (
-        <select value={value as string} aria-label={field.label} onChange={(e) => onChange(e.target.value)}>
-          {(field.options ?? []).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      );
-      break;
-    case 'boolean':
-      control = <input type="checkbox" checked={value === true} aria-label={field.label} onChange={(e) => onChange(e.target.checked)} />;
-      break;
-    case 'levels':
-      return (
-        <div className="ds-row ds-wide" key={field.key}>
-          <div className="ds-label">{field.label}</div>
-          <LevelsEditor levels={value as FibLevel[]} onChange={onChange} />
-        </div>
-      );
-  }
-  return (
-    <div className="ds-row" key={field.key}>
-      <span className="ds-label">{field.label}</span>
-      <span className="ds-control">{control}</span>
-    </div>
-  );
-}
-
-/** A pane fraction as a percentage with one decimal. */
-const toPercent = (f: number) => Math.round(f * 1000) / 10;
-
-const utc = (t: number) => {
-  const d = new Date(t * 1000);
-  return Number.isNaN(d.getTime()) ? '' : d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-};
 
 /**
  * The drawing settings dialog. Its tabs and controls come from the tool's settings descriptor; every edit shows on the
@@ -241,7 +134,7 @@ export function DrawingSettingsDialog({ model }: { model: DrawingSettingsModel }
                 <label>
                   Time (unix seconds)
                   <NumField label={`Point ${i + 1} time`} value={a.time} onCommit={(n) => { const next = editAnchors(i, { ...a, time: n }); if (next === anchors) return false; setAnchors(next); preview({ anchors: next }); }} />
-                  <span className="ds-readout">{utc(a.time)}</span>
+                  <span className="ds-readout">{utcText(a.time)}</span>
                 </label>
               </div>
             ),

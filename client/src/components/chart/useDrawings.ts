@@ -1,7 +1,8 @@
 import type { IChartApi } from 'lightweight-charts';
 import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { MOUSE_HIT, TOUCH_HIT, WEAK_MAGNET_PX, snapToBar, type Pt } from '../../lib/drawingGeometry';
+import { MOUSE_HIT, TOUCH_HIT, WEAK_MAGNET_PX, snapToBar, type Pt, timeToLogical } from '../../lib/drawingGeometry';
+import { locateRange } from '../../lib/objectProperties';
 import { flushStorage } from '../../lib/storage';
 import {
   add,
@@ -479,7 +480,18 @@ export function useDrawings(
     },
     [getState, openEditor, openSettings],
   );
-  const actions = useDrawingActions({ getState, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, deleteAll });
+  const locate = useCallback(
+    (id: string) => {
+      const d = getState().drawings.find((x) => x.id === id);
+      const view = chart?.timeScale().getVisibleLogicalRange();
+      if (!chart || !d || !view || getTool(d.tool)?.paneAnchored) return;
+      const times = chartStore.getState().candles.map((c) => c.time);
+      const range = locateRange(view, d.anchors.map((a) => timeToLogical(times, a.time)), times.length);
+      if (range) chart.timeScale().setVisibleLogicalRange(range);
+    },
+    [chart, chartStore, getState],
+  );
+  const actions = useDrawingActions({ getState, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, locate, deleteAll });
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
   publishRef.current = usePublishDrawings({ active, sourceKey: key, getState, selectedRef, primRef, hiddenRef, actions });
@@ -492,6 +504,7 @@ export function useDrawings(
     containerRef,
     hiddenRef,
     toolRef,
+    writeStyle: actions.setStyleFields,
     isDragging: () => dragRef.current != null,
     isEditing: () => editTargetRef.current != null || settingsOpenRef.current != null,
   });

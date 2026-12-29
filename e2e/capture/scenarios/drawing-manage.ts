@@ -15,7 +15,7 @@ const RECT2 = [{ x: 0.7, y: 0.45 }, { x: 0.95, y: 0.7 }];
 export const drawingManage: Scenario = {
   name: 'drawing-manage',
   keepPrefs: true,
-  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Shift+drag box) to move, lock, order, copy, paste and delete them together, the rail Remove menu (live counts; tools, off-chart indicators, everything), and the Object tree side panel (select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
+  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Shift+drag box) to move, lock, order, copy, paste and delete them together, the rail Remove menu (live counts; tools, off-chart indicators, everything), and the Objects side panel (sources, the selection bar, a drawing\'s properties, Show on, locate, select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -78,11 +78,294 @@ export const drawingManage: Scenario = {
       const park = await at({ x: 0.05, y: 0.95 });
       await page.mouse.move(park.x, park.y);
       await page.waitForTimeout(200);
+      // Without the price axis, whose bar countdown ticks every second.
       return cell().screenshot();
     };
 
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
+
+    // The Objects panel runs first, on drawings of its own. The trend line is level, so its middle stays on it however
+    // the anchors snap to bars.
+    const LEVEL = [{ x: 0.2, y: 0.35 }, { x: 0.6, y: 0.35 }];
+    await ctx.step('draw a level trend line and two rectangles for the Objects panel', async () => {
+      // A fixed price scale: the demo's live bar would otherwise rescale it and move the drawings off these points.
+      await rightClick(await at({ x: 0.1, y: 0.92 }));
+      await menu.getByRole('menuitemcheckbox', { name: /^Auto/ }).or(menu.getByRole('menuitemradio', { name: /^Auto/ })).click();
+      await draw('Lines', 'Trend line', LEVEL);
+      await draw('Shapes', 'Rectangle', RECT1);
+      await draw('Shapes', 'Rectangle', RECT2);
+      check('three drawings', (await stored()).length === 3);
+    });
+
+    await ctx.step('Objects panel: the chart\'s drawings top-most first, with select, hide, lock, rename, reorder and delete', async () => {
+      const dlg = page.getByRole('dialog', { name: 'Sidebar' });
+      const back = page.getByRole('button', { name: 'Back to the list' });
+      const openTree = async () => {
+        await showSideSection(page, 'Objects', narrow);
+        // A drawing picked on the chart may have opened its properties.
+        if ((await back.count()) > 0) await back.click();
+        await page.locator('.object-tree').waitFor();
+      };
+      const closeTree = async () => {
+        if (narrow && (await dlg.count()) > 0) {
+          await dlg.getByRole('button', { name: 'Close sidebar' }).click();
+          await dlg.waitFor({ state: 'detached' });
+        }
+      };
+      const rowIds = () => page.locator('.object-row').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.rowId ?? ''));
+      const row = (id: string) => page.locator(`.object-row[data-row-id="${id}"]`);
+      const btn = (id: string, verb: string) => row(id).locator(`button[aria-label^="${verb} "]`);
+      /** The row's buttons show on hover. */
+      const press = async (id: string, verb: string) => {
+        await row(id).hover();
+        await btn(id, verb).click();
+      };
+
+      await openTree();
+      const list = await stored();
+      const [trendId, rect1Id, rect2Id] = list.map((d) => d.id);
+      await page.waitForFunction((n) => document.querySelectorAll('.object-row').length === n, 3);
+      check('the list follows the active chart: three rows, top-most first', (await rowIds()).join() === [rect2Id, rect1Id, trendId].join());
+      check('a row shows its name, else its tool label', (await row(trendId).locator('.object-name').textContent()) === (list[0].name ?? 'Trend line'));
+      check('an unnamed row shows the tool label', (await row(rect1Id).locator('.object-name').textContent()) === (list[1].name ?? 'Rectangle'), String(list[1].name));
+
+      await row(trendId).locator('.object-name').click();
+      check('a click selects it', (await row(trendId).getAttribute('aria-selected')) === 'true');
+      await back.waitFor();
+      check('and opens its properties', (await page.locator('.object-props-name').textContent()) === (list[0].name ?? 'Trend line'));
+      await back.click();
+      check('back keeps the selection', (await row(trendId).getAttribute('aria-selected')) === 'true');
+      await row(trendId).hover();
+      await ctx.screenshot('tree');
+
+      await press(rect2Id, 'Hide');
+      check('the eye hides it', (await stored()).find((d) => d.id === rect2Id)?.hidden === true);
+      check('the row is dimmed', ((await row(rect2Id).getAttribute('class')) ?? '').includes('dim'));
+      await ctx.screenshot('tree-hidden');
+      await page.keyboard.press('Control+z');
+      check('one undo shows it again', (await stored()).find((d) => d.id === rect2Id)?.hidden === undefined);
+
+      await closeTree();
+      const body2 = mid(await at(LEVEL[0]), await at(LEVEL[1]));
+      await rightClick(body2);
+      await item('Hide').click();
+      check('right-click Hide hides it', (await stored()).find((d) => d.id === trendId)?.hidden === true);
+      await page.keyboard.press('Control+z');
+      check('and one undo shows it', (await stored()).find((d) => d.id === trendId)?.hidden === undefined);
+
+      await openTree();
+      await press(trendId, 'Lock');
+      check('the lock toggle locks it', (await stored()).find((d) => d.id === trendId)?.locked === true);
+      await closeTree();
+      const anchorsBefore = JSON.stringify((await stored())[0].anchors);
+      await drag(body2, { x: body2.x + 60, y: body2.y + 50 });
+      check('a drag is refused', JSON.stringify((await stored())[0].anchors) === anchorsBefore);
+      await openTree();
+      await press(trendId, 'Unlock');
+      check('unlocked from the row', (await stored())[0].locked === undefined);
+
+      await row(trendId).locator('.object-name').dblclick();
+      const input = row(trendId).getByRole('textbox', { name: 'Name' });
+      await input.fill('Support');
+      await input.press('Enter');
+      await page.waitForTimeout(100);
+      check('inline rename keeps the name', (await stored())[0].name === 'Support');
+      check('the row shows it', (await row(trendId).locator('.object-name').textContent()) === 'Support');
+      await row(rect1Id).locator('.object-name').dblclick();
+      const cancel = row(rect1Id).getByRole('textbox', { name: 'Name' });
+      await cancel.fill('Nope');
+      await cancel.press('Escape');
+      check('Escape cancels a rename', (await stored())[1].name === undefined);
+      await closeTree();
+      await rightClick(body2);
+      check('the menu header shows the name', (await menu.getAttribute('aria-label')) === 'Support');
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
+      await openTree();
+
+      const before = (await stored()).map((d) => d.id);
+      const top = await row(rect2Id).boundingBox();
+      const bottom = await row(trendId).boundingBox();
+      if (!top || !bottom) throw new Error('rows have no box');
+      // By the name: on a hovered row the buttons take the right side.
+      await page.mouse.move(top.x + 50, top.y + top.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(bottom.x + 50, bottom.y + bottom.height * 0.9, { steps: 10 });
+      await ctx.screenshot('tree-drag');
+      await page.mouse.up();
+      const after = (await stored()).map((d) => d.id);
+      check('dragging the top row below the bottom one paints it at the bottom', after.join() === [rect2Id, trendId, rect1Id].join(), after.join());
+      await page.keyboard.press('Control+z');
+      check('one undo restores the paint order', (await stored()).map((d) => d.id).join() === before.join());
+
+      await press(rect1Id, 'Delete');
+      check('the delete button removes it', (await stored()).length === 2);
+      await ctx.screenshot('tree-deleted');
+      await page.keyboard.press('Control+z');
+      check('one undo brings it back', (await stored()).length === 3);
+      await closeTree();
+    });
+
+    await ctx.step('Objects panel: sources, the selection bar, a drawing\'s properties, Show on and locate', async () => {
+      const before = await stored();
+      const [trendId, rect1Id] = before.map((d) => d.id);
+      const dlg = page.getByRole('dialog', { name: 'Sidebar' });
+      const back = page.getByRole('button', { name: 'Back to the list' });
+      const props = page.getByRole('region', { name: 'Properties' });
+      const row = (id: string) => page.locator(`.object-row[data-row-id="${id}"]`);
+      const openPanel = async () => {
+        await showSideSection(page, 'Objects', narrow);
+        if ((await back.count()) > 0) await back.click();
+        await page.locator('.object-tree').waitFor();
+      };
+      const closePanel = async () => {
+        if (narrow && (await dlg.count()) > 0) {
+          await dlg.getByRole('button', { name: 'Close sidebar' }).click();
+          await dlg.waitFor({ state: 'detached' });
+        }
+      };
+      const styleOf = async (id: string) => ((await stored()).find((d) => d.id === id) as Stored & { style?: Record<string, unknown> }).style ?? {};
+      /** Ctrl+Z goes to the chart only when no panel field holds the focus. */
+      const undo = async () => {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await page.keyboard.press('Control+z');
+      };
+
+      await openPanel();
+      const sourceRows = page.getByRole('list', { name: 'Sources' }).getByRole('listitem');
+      check('Sources lists the symbol and its indicators', (await sourceRows.count()) > 1 && (await sourceRows.first().textContent())!.includes('DEMO'));
+      const eye = sourceRows.nth(1).getByRole('button', { name: /^Hide / });
+      const indicator = (await sourceRows.nth(1).locator('.object-name').textContent())!;
+      await eye.click();
+      check('the eye hides the indicator and dims its row', ((await sourceRows.nth(1).getAttribute('class')) ?? '').includes('dim'));
+      await ctx.screenshot('objects-indicator-hidden');
+      await sourceRows.nth(1).getByRole('button', { name: `Show ${indicator}`, exact: true }).click();
+      check('and shows it again', !((await sourceRows.nth(1).getAttribute('class')) ?? '').includes('dim'));
+
+      await row(trendId).locator('.object-name').click();
+      await back.waitFor();
+      await back.click();
+      await row(rect1Id).locator('.object-name').click({ modifiers: ['Shift'] });
+      const bar = page.getByRole('toolbar', { name: 'Selection' });
+      await bar.waitFor();
+      check('two selected show the selection bar', (await bar.textContent())!.includes('2 selected'));
+      await row(rect1Id).hover();
+      await ctx.screenshot('objects-selection');
+      await bar.getByRole('button', { name: 'Lock selection' }).click();
+      check('the bar locks both', (await stored()).filter((d) => d.locked).length === 2);
+      await page.keyboard.press('Control+z');
+      await bar.getByRole('button', { name: 'Clear selection' }).click();
+      check('the close button clears the selection', (await page.locator('.object-row.selected').count()) === 0);
+      await closePanel();
+
+      await pickTool('Shapes', 'Path');
+      const points = [{ x: 0.15, y: 0.75 }, { x: 0.35, y: 0.45 }, { x: 0.5, y: 0.7 }, { x: 0.65, y: 0.4 }];
+      for (const f of points) {
+        const p = await at(f);
+        await page.mouse.click(p.x, p.y);
+        await page.waitForTimeout(450);
+      }
+      await page.keyboard.press('Enter');
+      const path = (await stored()).find((d) => d.tool === 'path')!;
+      check('a path is drawn', path?.anchors.length === 4);
+      await showSideSection(page, 'Objects', narrow);
+      // On desktop the panel was open, so the new, selected path opened its properties; the phone's drawer lists it.
+      if ((await back.count()) === 0) await row(path.id).locator('.object-name').click();
+      await props.waitFor();
+      check('the properties name the drawing', (await props.locator('.object-props-name').textContent()) === 'Path');
+      check('and count its points', (await props.textContent())!.includes('4 anchor points'));
+      await ctx.screenshot('objects-properties');
+
+      const plain = await styleOf(path.id);
+      const width = props.getByRole('spinbutton', { name: 'Width', exact: true });
+      await width.fill('8');
+      await width.press('Enter');
+      await page.waitForTimeout(150);
+      check('a width edit is saved', (await styleOf(path.id)).width === 8);
+      const hex = props.getByRole('textbox', { name: 'Colour', exact: true });
+      await hex.fill('E0506C');
+      await hex.press('Enter');
+      check('a colour edit is saved', (await styleOf(path.id)).color === '#e0506c');
+      await props.getByRole('button', { name: 'Dashed', exact: true }).click();
+      check('the style control dashes it', (await styleOf(path.id)).lineStyle === 'dashed');
+      await ctx.screenshot('objects-properties-edited');
+      await undo();
+      check('one undo takes back the line style', (await styleOf(path.id)).lineStyle === undefined);
+      await undo();
+      check('the next the colour', (await styleOf(path.id)).color === plain.color && (await styleOf(path.id)).width === 8);
+      await undo();
+      check('the next the width', JSON.stringify(await styleOf(path.id)) === JSON.stringify(plain));
+      check('the field shows it', (await width.inputValue()) !== '8');
+
+      const presets = props.getByRole('group', { name: 'Show on' });
+      await presets.getByRole('button', { name: 'This and above', exact: true }).click();
+      check('a preset is saved and shown pressed', (await styleOf(path.id)).showMinutes === false && (await presets.getByRole('button', { name: 'This and above', exact: true }).getAttribute('aria-pressed')) === 'true');
+      // The demo chart is daily: switching Days off takes the drawing off this timeframe.
+      await presets.getByRole('button', { name: 'Days', exact: true }).click();
+      await ctx.screenshot('objects-show-on');
+      await back.click();
+      check('a drawing off this timeframe is dimmed', ((await row(path.id).getAttribute('class')) ?? '').includes('dim'));
+      await ctx.screenshot('objects-off-timeframe');
+      await undo();
+      await undo();
+      check('undone, it shows again', !((await row(path.id).getAttribute('class')) ?? '').includes('dim'));
+
+      await closePanel();
+      // Pan into the past until the drawings leave the view, then locate one.
+      const start = await shot();
+      for (let i = 0; i < 4; i++) await drag(await at({ x: 0.1, y: 0.15 }), await at({ x: 1.2, y: 0.15 }));
+      await page.waitForTimeout(300);
+      const panned = await shot();
+      check('panned away', !panned.equals(start));
+      await openPanel();
+      await row(path.id).hover();
+      await row(path.id).getByRole('button', { name: 'Locate Path', exact: true }).click();
+      await page.waitForTimeout(400);
+      await closePanel();
+      const located = await shot();
+      check('locate moves the chart', !located.equals(panned));
+      // The span is kept and the drawing centred, so a path four points wide crosses the middle of the plot.
+      const box = (await cell().boundingBox())!;
+      const plot = await page.locator('.chart-container canvas').first().boundingBox();
+      if (!plot) throw new Error('the chart has no plot');
+      // Deselect first: the floating toolbar would take a right-click.
+      await page.mouse.click(box.x + box.width * 0.05, box.y + box.height * 0.95);
+      const onScreen = await (async () => {
+        for (let y = box.y + 60; y < box.y + box.height - 40; y += 6) {
+          await page.mouse.click(plot.x + plot.width / 2, y, { button: 'right' });
+          await menu.waitFor();
+          const name = await menu.getAttribute('aria-label');
+          await page.keyboard.press('Escape');
+          await menu.waitFor({ state: 'detached' });
+          if (name === 'Path') return true;
+        }
+        return false;
+      })();
+      check('the located drawing is in the middle of the chart', onScreen);
+      if ((await back.count()) > 0) await openPanel();
+      await page.mouse.click(box.x + box.width * 0.05, box.y + box.height * 0.95);
+      await ctx.screenshot('objects-located');
+
+      await openPanel();
+      await row(path.id).hover();
+      await row(path.id).getByRole('button', { name: 'Delete Path', exact: true }).click();
+      check('the path is removed', JSON.stringify(await stored()) === JSON.stringify(before));
+      await closePanel();
+    });
+
+    await ctx.step('remove the panel steps\' drawings and start over', async () => {
+      page.once('dialog', (d) => void d.accept());
+      await rightClick(await at({ x: 0.1, y: 0.92 }));
+      await item('Remove drawings').click();
+      check('the panel\'s drawings are removed', (await stored()).length === 0);
+      await rightClick(await at({ x: 0.1, y: 0.92 }));
+      await menu.getByRole('menuitemcheckbox', { name: /^Auto/ }).or(menu.getByRole('menuitemradio', { name: /^Auto/ })).click();
+      // The reload also drops the panel steps' undo history.
+      await page.waitForTimeout(700);
+      await page.reload();
+      await ctx.waitForChart();
+    });
 
     await ctx.step('the Remove menu counts and removes tools, off-chart indicators and everything', async () => {
       await draw('Lines', 'Trend line', TREND);
@@ -185,21 +468,12 @@ export const drawingManage: Scenario = {
       check('Escape closes it', true);
     });
 
-    /** The top bar's Undo or Redo button (on the phone it sits in the More menu, which is left open). */
-    const topBtn = async (name: 'Undo' | 'Redo') => {
-      const pop = page.getByRole('dialog', { name: 'More', exact: true });
-      if (narrow && !(await pop.isVisible())) await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click();
-      return (narrow ? pop : page.locator('.topbar')).getByRole('button', { name, exact: true });
-    };
-    const closeMore = async () => {
-      const pop = page.getByRole('dialog', { name: 'More', exact: true });
-      if (narrow && (await pop.isVisible())) await page.locator('.topbar').getByRole('button', { name: 'More', exact: true }).click();
-    };
+    /** The footer's Undo or Redo button. */
+    const historyBtn = (name: 'Undo' | 'Redo') => page.getByRole('contentinfo').getByRole('button', { name, exact: true });
 
-    await ctx.step('top bar Undo and Redo are disabled on a fresh source', async () => {
-      check('Undo disabled', await (await topBtn('Undo')).isDisabled());
-      check('Redo disabled', await (await topBtn('Redo')).isDisabled());
-      await closeMore();
+    await ctx.step('footer Undo and Redo are disabled on a fresh source', async () => {
+      check('Undo disabled', await historyBtn('Undo').isDisabled());
+      check('Redo disabled', await historyBtn('Redo').isDisabled());
     });
 
     const [ta, tb] = await Promise.all(TREND.map(at));
@@ -218,17 +492,16 @@ export const drawingManage: Scenario = {
     await ctx.step('top bar Undo and Redo step the drawing back and forward', async () => {
       await page.keyboard.press('Escape'); // the drawing's menu from the step above
       await menu.waitFor({ state: 'detached' });
-      check('Undo enabled after drawing', await (await topBtn('Undo')).isEnabled());
-      check('Redo disabled', await (await topBtn('Redo')).isDisabled());
+      check('Undo enabled after drawing', await historyBtn('Undo').isEnabled());
+      check('Redo disabled', await historyBtn('Redo').isDisabled());
       await ctx.screenshot('topbar-undo');
-      await (await topBtn('Undo')).click();
+      await historyBtn('Undo').click();
       check('the line is gone', await countIs(0));
-      check('Undo disabled again', await (await topBtn('Undo')).isDisabled());
-      check('Redo enabled', await (await topBtn('Redo')).isEnabled());
-      await (await topBtn('Redo')).click();
+      check('Undo disabled again', await historyBtn('Undo').isDisabled());
+      check('Redo enabled', await historyBtn('Redo').isEnabled());
+      await historyBtn('Redo').click();
       check('the line is back', await countIs(1));
-      check('Redo disabled', await (await topBtn('Redo')).isDisabled());
-      await closeMore();
+      check('Redo disabled', await historyBtn('Redo').isDisabled());
       await rightClick(body); // the next step uses the drawing's menu
     });
 
@@ -625,101 +898,6 @@ export const drawingManage: Scenario = {
       check('the originals are left', (await stored()).map((d) => d.id).join() === list.map((d) => d.id).join());
     });
 
-    await ctx.step('Object tree: the chart\'s drawings top-most first, with select, hide, lock, rename, reorder and delete', async () => {
-      const dlg = page.getByRole('dialog', { name: 'Sidebar' });
-      const openTree = async () => {
-        await showSideSection(page, 'Object tree', narrow);
-        await page.locator('.object-tree').waitFor();
-      };
-      const closeTree = async () => {
-        if (narrow && (await dlg.count()) > 0) {
-          await dlg.getByRole('button', { name: 'Close sidebar' }).click();
-          await dlg.waitFor({ state: 'detached' });
-        }
-      };
-      const rowIds = () => page.locator('.object-row').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.rowId ?? ''));
-      const row = (id: string) => page.locator(`.object-row[data-row-id="${id}"]`);
-      const btn = (id: string, verb: string) => row(id).locator(`button[aria-label^="${verb} "]`);
-
-      await openTree();
-      const list = await stored();
-      const [trendId, rect1Id, rect2Id] = list.map((d) => d.id);
-      await page.waitForFunction((n) => document.querySelectorAll('.object-row').length === n, 3);
-      check('the list follows the active chart: three rows, top-most first', (await rowIds()).join() === [rect2Id, rect1Id, trendId].join());
-      check('a row shows its name, else its tool label', (await row(trendId).locator('.object-name').textContent()) === (list[0].name ?? 'Trend line'));
-      check('an unnamed row shows the tool label', (await row(rect1Id).locator('.object-name').textContent()) === (list[1].name ?? 'Rectangle'), String(list[1].name));
-
-      await row(trendId).locator('.object-name').click();
-      check('a click selects it', (await row(trendId).getAttribute('aria-selected')) === 'true');
-      await ctx.screenshot('tree');
-
-      await btn(rect2Id, 'Hide').click();
-      check('the eye hides it', (await stored()).find((d) => d.id === rect2Id)?.hidden === true);
-      check('the row is dimmed', ((await row(rect2Id).getAttribute('class')) ?? '').includes('dim'));
-      await ctx.screenshot('tree-hidden');
-      await page.keyboard.press('Control+z');
-      check('one undo shows it again', (await stored()).find((d) => d.id === rect2Id)?.hidden === undefined);
-
-      await closeTree();
-      const body2 = body;
-      await rightClick(body2);
-      await item('Hide').click();
-      check('right-click Hide hides it', (await stored()).find((d) => d.id === trendId)?.hidden === true);
-      await page.keyboard.press('Control+z');
-      check('and one undo shows it', (await stored()).find((d) => d.id === trendId)?.hidden === undefined);
-
-      await openTree();
-      await btn(trendId, 'Lock').click();
-      check('the lock toggle locks it', (await stored()).find((d) => d.id === trendId)?.locked === true);
-      await closeTree();
-      const anchorsBefore = JSON.stringify((await stored())[0].anchors);
-      await drag(body2, { x: body2.x + 60, y: body2.y + 50 });
-      check('a drag is refused', JSON.stringify((await stored())[0].anchors) === anchorsBefore);
-      await openTree();
-      await btn(trendId, 'Unlock').click();
-      check('unlocked from the row', (await stored())[0].locked === undefined);
-
-      await row(trendId).locator('.object-name').dblclick();
-      const input = row(trendId).getByRole('textbox', { name: 'Name' });
-      await input.fill('Support');
-      await input.press('Enter');
-      await page.waitForTimeout(100);
-      check('inline rename keeps the name', (await stored())[0].name === 'Support');
-      check('the row shows it', (await row(trendId).locator('.object-name').textContent()) === 'Support');
-      await row(rect1Id).locator('.object-name').dblclick();
-      const cancel = row(rect1Id).getByRole('textbox', { name: 'Name' });
-      await cancel.fill('Nope');
-      await cancel.press('Escape');
-      check('Escape cancels a rename', (await stored())[1].name === undefined);
-      await closeTree();
-      await rightClick(body2);
-      check('the menu header shows the name', (await menu.getAttribute('aria-label')) === 'Support');
-      await page.keyboard.press('Escape');
-      await menu.waitFor({ state: 'detached' });
-      await openTree();
-
-      const before = (await stored()).map((d) => d.id);
-      const top = await row(rect2Id).boundingBox();
-      const bottom = await row(trendId).boundingBox();
-      if (!top || !bottom) throw new Error('rows have no box');
-      await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(bottom.x + bottom.width / 2, bottom.y + bottom.height * 0.9, { steps: 10 });
-      await ctx.screenshot('tree-drag');
-      await page.mouse.up();
-      const after = (await stored()).map((d) => d.id);
-      check('dragging the top row below the bottom one paints it at the bottom', after.join() === [rect2Id, trendId, rect1Id].join(), after.join());
-      await page.keyboard.press('Control+z');
-      check('one undo restores the paint order', (await stored()).map((d) => d.id).join() === before.join());
-
-      await btn(rect1Id, 'Delete').click();
-      check('the delete button removes it', (await stored()).length === 2);
-      await ctx.screenshot('tree-deleted');
-      await page.keyboard.press('Control+z');
-      check('one undo brings it back', (await stored()).length === 3);
-      await closeTree();
-    });
-
     await ctx.step('copy on one chart, paste onto a second chart showing another symbol', async () => {
       await page.mouse.click(body.x, body.y);
       await page.keyboard.press('Control+c');
@@ -754,10 +932,10 @@ export const drawingManage: Scenario = {
     });
 
 
-    await ctx.step('Object tree follows the active chart', async () => {
+    await ctx.step('Objects panel follows the active chart', async () => {
       const dlg = page.getByRole('dialog', { name: 'Sidebar' });
       const rowIds = () => page.locator('.object-row').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.rowId ?? ''));
-      await showSideSection(page, 'Object tree', narrow);
+      await showSideSection(page, 'Objects', narrow);
       await page.locator('.object-tree').waitFor();
       check('the other chart lists its one pasted drawing', (await rowIds()).length === 1);
       await ctx.screenshot('tree-other-chart');
@@ -771,19 +949,18 @@ export const drawingManage: Scenario = {
         await page.mouse.click(b.x + b.width * 0.1, b.y + b.height * 0.1);
       }
       await page.locator('.chart-cell.active .legend-title', { hasText: 'DEMO' }).waitFor();
-      await showSideSection(page, 'Object tree', narrow);
+      await showSideSection(page, 'Objects', narrow);
       await page.waitForFunction((n) => document.querySelectorAll('.object-row').length === n, 3);
       check('switching the active chart lists its three drawings', (await rowIds()).length === 3);
     });
 
-    await ctx.step('the top bar buttons follow the active chart', async () => {
+    await ctx.step('the Undo and Redo buttons follow the active chart', async () => {
       if (narrow) {
         const dlg = page.getByRole('dialog', { name: 'Sidebar' });
         await dlg.getByRole('button', { name: 'Close sidebar' }).click();
         await dlg.waitFor({ state: 'detached' });
       }
-      check('first chart: Undo enabled', await (await topBtn('Undo')).isEnabled());
-      await closeMore();
+      check('first chart: Undo enabled', await historyBtn('Undo').isEnabled());
       if (narrow) await page.getByRole('button', { name: 'Next chart' }).click();
       else {
         const b = await page.locator('.chart-cell').nth(1).boundingBox();
@@ -791,12 +968,11 @@ export const drawingManage: Scenario = {
         await page.mouse.click(b.x + b.width * 0.1, b.y + b.height * 0.1);
       }
       await page.locator('.chart-cell.active .legend-title', { hasText: 'DEMO-BEAR' }).waitFor();
-      check('second chart: Undo enabled (the paste)', await (await topBtn('Undo')).isEnabled());
-      await (await topBtn('Undo')).click();
+      check('second chart: Undo enabled (the paste)', await historyBtn('Undo').isEnabled());
+      await historyBtn('Undo').click();
       check('the paste is undone', (await stored('DEMO-BEAR')).length === 0);
-      check('second chart: Undo disabled', await (await topBtn('Undo')).isDisabled());
-      check('second chart: Redo enabled', await (await topBtn('Redo')).isEnabled());
-      await closeMore();
+      check('second chart: Undo disabled', await historyBtn('Undo').isDisabled());
+      check('second chart: Redo enabled', await historyBtn('Redo').isEnabled());
       if (narrow) await page.getByRole('button', { name: 'Previous chart' }).click();
       else {
         const b = await page.locator('.chart-cell').nth(0).boundingBox();
@@ -804,9 +980,8 @@ export const drawingManage: Scenario = {
         await page.mouse.click(b.x + b.width * 0.1, b.y + b.height * 0.1);
       }
       await page.locator('.chart-cell.active .legend-title', { hasNotText: 'DEMO-BEAR' }).waitFor();
-      check('back on the first chart: Undo enabled', await (await topBtn('Undo')).isEnabled());
-      check('back on the first chart: Redo disabled', await (await topBtn('Redo')).isDisabled());
-      await closeMore();
+      check('back on the first chart: Undo enabled', await historyBtn('Undo').isEnabled());
+      check('back on the first chart: Redo disabled', await historyBtn('Redo').isDisabled());
     });
 
     await ctx.writeText('checks', checks.join('\n') + '\n');
