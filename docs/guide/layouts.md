@@ -47,17 +47,36 @@ Six switches at the bottom of the layout picker: **Symbol**, **Interval**, **Cro
 
 ## Named layouts
 
-The layout's name sits in the top row, beside the logo, and opens a menu:
+The layout's name sits in the top row, beside the logo, and opens a menu. From the top:
 
+- **Search layouts**: type part of a name to list the matching layouts at the bottom of the menu; Enter opens the first.
+- **Open layout**: the layout on screen, with the active chart's market and timeframe.
+- **New layout**: one chart on the active chart's market, under a name you give.
+- **Save as template**: keeps the layout on screen as a [template](#layout-templates).
+- **Open layout...**, also the `.` key (outside a text field): a searchable list where you can also delete layouts.
+- **Templates**: the [Templates dialog](#layout-templates).
 - **Save layout**: Ctrl+S, or Cmd+S on a Mac (the browser's save dialog does not open).
 - **Autosave**: on by default. With it off, a dot after the name marks unsaved changes, and switching layouts asks **Save**, **Don't save** or **Cancel**.
-- **Make a copy**, **Rename** and **Create new layout**.
+- **Make a copy**, **Rename** and **Download chart data**.
 - Up to 5 **Recently used** layouts.
-- **Open layout**, also the `.` key (outside a text field): a searchable list where you can also delete layouts.
 
 ![The layout menu](../evidence/layouts/layouts-menu-desktop.png)
 
 ![The Open layout dialog](../evidence/layouts/layouts-open-dialog-desktop.png)
+
+## Layout templates
+
+A template is a layout you start new layouts from: its arrangement, each chart's market, timeframe and indicators, the sizes and the sync switches. Drawings are not part of it. **Save as template** in the layout menu asks for a name and keeps the layout as it is on screen.
+
+**Templates** in the same menu opens the dialog:
+
+- **My layouts**: your saved layouts, each with **Open**.
+- **Favorite templates**: the templates you starred.
+- **Made by you**: every template. Star, rename or delete one from its row (delete asks first).
+
+The search field filters the section shown. **Use** on a template creates a new layout named after the template and switches to it; your other layouts and the template stay as they were. Later changes to the new layout do not change the template.
+
+![The Templates dialog](../evidence/layouts/layouts-templates-desktop.png)
 
 ## Download chart data
 
@@ -65,4 +84,4 @@ From the layout menu, download the active chart's bars or every chart's as `<sym
 
 ## Where layouts are saved
 
-On the server: the working layout and the named layouts are saved in its data folder, so another browser or device sees them and clearing site data does not remove them. Layouts have no export yet; use Download chart data if you need the bars.
+On the server: the working layout and the named layouts are saved in its data folder, so another browser or device sees them and clearing site data does not remove them. Templates are saved there too. Layouts have no export yet; use Download chart data if you need the bars.

@@ -41,6 +41,7 @@ import {
 } from '../lib/layouts';
 import type { HistoryLoading } from '../lib/historyPaging';
 import * as sl from '../lib/savedLayouts';
+import * as lt from '../lib/layoutTemplates';
 import { DEFAULT_SHOWN_TABS, sanitizeShownTabs, type DockTab, type OptionalDockTab } from '../lib/dockTabs';
 import { createChartStore, defaultChartInitial, type ChartEnv, type ChartInitial, type ChartStore } from './chart';
 import type { IndicatorDefault, IndicatorKind, IndicatorSpec } from '../lib/indicatorCompute';
@@ -205,20 +206,20 @@ function chartInitialFrom(p: Partial<Prefs>, custom: readonly Interval[]): Chart
 }
 
 /**
- * The named layouts with their indicators read as the charts read them, so a layout saved in an older shape does not
- * count as changed against the chart that was opened from it.
+ * A kept layout's indicators read as the charts read them, so a layout saved in an older shape does not count as
+ * changed against the chart that was opened from it.
  */
+function sanitizeLayoutIndicators(layout: LayoutRecord, custom: readonly Interval[]): LayoutRecord {
+  return { ...layout, charts: layout.charts.map((c) => (Array.isArray(c.indicators) ? { ...c, indicators: sanitizeIndicatorSpecs(c.indicators, custom) } : c)) };
+}
+
 function sanitizeSavedIndicators(saved: sl.SavedLayoutsState, custom: readonly Interval[]): sl.SavedLayoutsState {
-  return {
-    ...saved,
-    layouts: saved.layouts.map((entry) => ({
-      ...entry,
-      layout: {
-        ...entry.layout,
-        charts: entry.layout.charts.map((c) => (Array.isArray(c.indicators) ? { ...c, indicators: sanitizeIndicatorSpecs(c.indicators, custom) } : c)),
-      },
-    })),
-  };
+  return { ...saved, layouts: saved.layouts.map((entry) => ({ ...entry, layout: sanitizeLayoutIndicators(entry.layout, custom) })) };
+}
+
+/** The stored layout templates, their indicators read the same way. */
+function readTemplates(custom: readonly Interval[]): lt.LayoutTemplate[] {
+  return lt.loadLayoutTemplates().map((t) => ({ ...t, layout: sanitizeLayoutIndicators(t.layout, custom) }));
 }
 
 /** The id of the one chart the app opens with. */
@@ -335,6 +336,8 @@ export interface AppState {
   layoutGen: number;
   /** The named layouts kept in the browser (lib/savedLayouts). */
   savedLayouts: sl.SavedLayoutsState;
+  /** The layout templates (lib/layoutTemplates). */
+  layoutTemplates: lt.LayoutTemplate[];
   /** The working layout differs from the current named layout's saved snapshot. */
   layoutDirty: boolean;
 
@@ -383,6 +386,13 @@ export interface AppState {
   openLayout(id: string): boolean;
   /** Deletes a named layout; the current one is refused (false). */
   deleteLayout(id: string): boolean;
+  /** Keeps the current layout as a template; false for an empty name. */
+  saveAsTemplate(name: string): boolean;
+  renameTemplate(id: string, name: string): boolean;
+  deleteTemplate(id: string): boolean;
+  setTemplateFavorite(id: string, favorite: boolean): boolean;
+  /** Opens a template as a new saved layout named after it, which becomes current. */
+  useTemplate(id: string): boolean;
   /** Run any pending debounced saves (prefs, watchlists, datasets) now. */
   flushPersist(): void;
   /** Shows this arrangement: new charts copy the active chart's market, dropped ones (from the end) are stopped and removed. */
@@ -554,6 +564,16 @@ export const useStore = create<AppState>()((set, get) => {
 
   let stopOutageWatch: (() => void) | undefined;
   let stopWatchlistWatch: (() => void) | undefined;
+  let stopTemplateWatch: (() => void) | undefined;
+
+  /** Changes the layout templates and stores them at once; false when nothing changed. */
+  function commitTemplates(fn: (list: lt.LayoutTemplate[]) => lt.LayoutTemplate[]): boolean {
+    const next = fn(get().layoutTemplates);
+    if (next === get().layoutTemplates) return false;
+    set({ layoutTemplates: next });
+    lt.saveLayoutTemplates(next);
+    return true;
+  }
 
   const persistWatchlists = debounce(() => {
     wl.saveWatchlists(get().watchlists);
@@ -753,6 +773,7 @@ export const useStore = create<AppState>()((set, get) => {
       }),
     ),
     layoutDirty: false,
+    layoutTemplates: [],
     datasets: [],
     toasts: [],
     messages: [],
@@ -865,6 +886,10 @@ export const useStore = create<AppState>()((set, get) => {
       const saved = stored && sanitizeSavedIndicators(stored, customTimeframes);
       if (saved) set({ savedLayouts: saved, layoutDirty: sl.isDirty(sl.currentEntry(saved), layoutSnapshot(get())) });
       else commitSaved(sl.seedFrom(layoutSnapshot(get())));
+      // Templates are only read here: nothing is written until one is made.
+      set({ layoutTemplates: readTemplates(customTimeframes) });
+      stopTemplateWatch?.();
+      stopTemplateWatch = onSettingChanged(lt.LAYOUT_TEMPLATES_KEY, () => set({ layoutTemplates: readTemplates(get().customTimeframes) }));
       // Another tab or an AI app changed the watchlists. An edit still waiting to be saved here is kept: its save wins.
       stopWatchlistWatch?.();
       stopWatchlistWatch = onSettingChanged(wl.WATCHLISTS_KEY, () => {
@@ -951,6 +976,24 @@ export const useStore = create<AppState>()((set, get) => {
       const next = sl.deleteLayout(get().savedLayouts, id);
       if (next === get().savedLayouts) return false;
       commitSaved(next);
+      return true;
+    },
+
+    saveAsTemplate(name) {
+      return commitTemplates((list) => lt.addTemplate(list, name, layoutSnapshot(get())));
+    },
+
+    renameTemplate: (id, name) => commitTemplates((list) => lt.renameTemplate(list, id, name)),
+    deleteTemplate: (id) => commitTemplates((list) => lt.deleteTemplate(list, id)),
+    setTemplateFavorite: (id, favorite) => commitTemplates((list) => lt.setFavorite(list, id, favorite)),
+
+    useTemplate(id) {
+      const template = get().layoutTemplates.find((t) => t.id === id);
+      if (!template) return false;
+      // As with "New layout": a pending autosave reaches the layout being left first.
+      if (get().savedLayouts.autosave) writeLayout.flush();
+      applyLayoutRecord(template.layout);
+      commitSaved(sl.createLayout(get().savedLayouts, template.name, layoutSnapshot(get())));
       return true;
     },
 

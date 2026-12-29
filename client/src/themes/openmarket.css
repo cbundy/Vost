@@ -247,6 +247,35 @@
   background: rgba(var(--ink-rgb), 0.1);
 }
 
+/* layout menu and templates: search field, current row, key chip and the chosen section */
+:root[data-theme='openmarket'] .lm-search {
+  background: var(--input-bg);
+  border-color: var(--input-border);
+  border-radius: var(--radius-sm);
+}
+
+:root[data-theme='openmarket'] .lm-search:focus-within {
+  border-color: var(--focus);
+}
+
+:root[data-theme='openmarket'] .lm-menu .lm-item:hover,
+:root[data-theme='openmarket'] .lm-menu .lm-item:focus-visible,
+:root[data-theme='openmarket'] .lm-menu .lm-current,
+:root[data-theme='openmarket'] .tpl-row:hover,
+:root[data-theme='openmarket'] .tpl-row:focus-within {
+  background: var(--hover);
+}
+
+:root[data-theme='openmarket'] .lm-key {
+  background: rgba(var(--ink-rgb), 0.1);
+  border-radius: var(--radius-sm);
+}
+
+:root[data-theme='openmarket'] .tpl-nav .tpl-section[aria-current='true'] {
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+}
+
 /* tooltip */
 :root[data-theme='openmarket'] .metric-tip {
   background: var(--tooltip-bg);
