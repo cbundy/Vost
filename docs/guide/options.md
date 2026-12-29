@@ -23,9 +23,29 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** beside each of the two adds one more of it. The other studies' **+** buttons cannot be used yet. **Flow**, **Volatility** and **Chain** are coming.
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** beside each of the two adds one more of it. The other studies' **+** buttons cannot be used yet. **Chain** shows the [option chain](#the-chain). **Flow** and **Volatility** are coming.
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
+
+## The chain
+
+The **Chain** tab lists what calls and puts cost at each strike around the current price.
+
+- The strip at the top holds every expiry with its days to expiry (DTE; a started day counts whole). The nearest is picked first; the arrows scroll to the rest.
+- **Calls**, **Puts** or **Calls and puts** picks the sides shown.
+- Each side shows **bid × ask**, quoted in the coin (0.0260 is 0.026 BTC); `-` means nobody is bidding or asking. The number and bar under it are the open interest, the bar measured against the largest of that side among the strikes shown.
+- The strike sits in the middle with its distance from the current price. The row naming the price marks where the price is now. Shaded cells are in the money: calls below the price, puts above it.
+- The settings button at the right picks how many strikes are shown around the price (4, 6, 10, 20 or all) and whether the bar shows open interest or the volume of the last 24 hours.
+
+![The Chain tab on a BTC chart](../evidence/options/options-chain-desktop.png)
+
+**Full chain** opens every strike of the expiry in a larger window, with each side's mark implied volatility (IV).
+
+![The full chain](../evidence/options/options-chain-full-desktop.png)
+
+**Flow Tape** lists the latest option trades, newest first: time in UTC, instrument, whether the taker bought or sold, size in contracts, the premium paid and the IV. Both windows refresh with the panel.
+
+![The flow tape](../evidence/options/options-chain-flow-tape-desktop.png)
 
 ## Studies on the chart
 

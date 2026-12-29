@@ -480,7 +480,7 @@ Not a price source: the server asks it only for the options figures of `GET /api
   - `get_last_trades_by_currency?currency=BTC&kind=option&count=100&sorting=desc`: the latest 100 trades; `direction` is the taker's side.
   - `get_index_price?index_name=btc_usd`: spot.
   - `get_volatility_index_data?currency=BTC&start_timestamp=<now - 7 days>&end_timestamp=<now>&resolution=3600`: DVOL candles; the hourly close is kept.
-- Prices are quoted in the coin, not USD: book prices are converted at the option's forward, trade premiums at the trade's index price.
+- Prices are quoted in the coin, not USD: book prices are converted at the option's forward, trade premiums at the trade's index price. The snapshot carries each option's forward (`forward`), so the coin price can be read back exactly.
 - Rate limits: public requests without a key are limited per IP; `get_instruments` costs more than other methods (1 request per second sustained, burst 50), and an exceeded limit is `too_many_requests` (code 10028). [Docs](https://docs.deribit.com/articles/rate-limits).
 - Cache: one snapshot per currency for 20 seconds; concurrent misses share one load, so any number of clients cost five calls per currency and window. A failure is not cached; a failed call is a 502.
 - Server hosts: `www.deribit.com` (browser CORS not checked; the server makes the calls).

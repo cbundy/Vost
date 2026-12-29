@@ -50,7 +50,7 @@ async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -76,7 +76,51 @@ export const options: Scenario = {
     });
     await ctx.screenshot('levels');
 
-    if (narrow) return;
+    // Off the buttons, and past their colour transition, so no screenshot catches a half-switched one.
+    const settle = async () => {
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(300);
+    };
+    const chain = panel.locator('.options-chain');
+    const openChain = async () => {
+      await panel.getByRole('tab', { name: 'Chain' }).click();
+      await chain.locator('.options-chain-spot').waitFor();
+      await settle();
+      await fits(page, 'Chain tab');
+      const wide = await chain.evaluate((el) => Array.from(el.querySelectorAll('.options-chain-price, .options-chain-table')).filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).map((e) => e.textContent));
+      if (wide.length > 0) throw new Error(`Chain tab overflows: ${JSON.stringify(wide)}`);
+    };
+    const dialog = page.locator('.options-chain-dialog');
+    const chainViews = async () => {
+      await ctx.step('Full chain lists every strike', async () => {
+        await chain.getByRole('button', { name: 'Full chain' }).click();
+        const rows = dialog.locator('.options-chain-row');
+        await rows.first().waitFor();
+        if ((await rows.count()) !== 7) throw new Error(`Full chain has ${await rows.count()} strikes`);
+      });
+      await ctx.screenshot('chain-full');
+      await ctx.step('Esc closes Full chain alone; Flow Tape opens and its close button closes it', async () => {
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
+        // The panel (a drawer on a narrow screen) stays.
+        await chain.waitFor();
+        await chain.getByRole('button', { name: 'Flow Tape' }).click();
+        await dialog.locator('.options-tape tbody tr').first().waitFor();
+        const over = await dialog.locator('.options-chain-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
+        if (over > 0) throw new Error(`Flow Tape scrolls sideways by ${over}px`);
+      });
+      await ctx.screenshot('chain-flow-tape');
+      await dialog.getByTitle('Close (Esc)').click();
+      await dialog.waitFor({ state: 'detached' });
+    };
+
+    if (narrow) {
+      await ctx.step('the Chain tab in the sheet', openChain);
+      await chain.scrollIntoViewIfNeeded();
+      await ctx.screenshot('chain');
+      await chainViews();
+      return;
+    }
 
     await ctx.step('the opener is pressed', async () => {
       const pressed = await page.locator('.tb-opener-options').getAttribute('aria-pressed');
@@ -90,6 +134,27 @@ export const options: Scenario = {
       await fits(page, '478px');
     });
     await ctx.screenshot('still');
+
+    await ctx.step('the Chain tab at the width of the 17:50 still', openChain);
+    await ctx.screenshot('chain');
+
+    await ctx.step('puts alone', async () => {
+      await chain.getByRole('button', { name: 'Puts', exact: true }).click();
+      await chain.locator('.options-chain-quote.call').first().waitFor({ state: 'detached' });
+      await settle();
+    });
+    await ctx.screenshot('chain-puts');
+
+    await ctx.step('the settings menu', async () => {
+      await chain.getByRole('button', { name: 'Calls and puts' }).click();
+      await chain.getByRole('button', { name: 'Chain settings' }).click();
+      await chain.locator('.options-chain-menu').waitFor();
+      await settle();
+    });
+    await ctx.screenshot('chain-settings');
+    await page.keyboard.press('Escape');
+    await chain.locator('.options-chain-menu').waitFor({ state: 'detached' });
+    await chainViews();
 
     for (const mode of MODE_IDS) {
       await ctx.step(`${mode} mode`, async () => {

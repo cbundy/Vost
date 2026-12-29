@@ -27,7 +27,8 @@ function chain(currency: string, nowSec: number): FakeOption[] {
     const code = `${date.getUTCDate()}${MONTHS[date.getUTCMonth()]}${String(date.getUTCFullYear()).slice(2)}`;
     return STRIKES.flatMap((share) =>
       (['call', 'put'] as const).map((type) => {
-        const strike = SPOT[currency] * share;
+        // Whole dollars, as Deribit lists them: 100000 * 1.1 alone is 110000.00000000001.
+        const strike = Math.round(SPOT[currency] * share);
         return { instrument_name: `${currency}-${code}-${strike}-${type === 'call' ? 'C' : 'P'}`, strike, option_type: type, expiration_timestamp: expiry, days };
       }),
     );
