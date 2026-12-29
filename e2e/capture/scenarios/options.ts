@@ -34,6 +34,7 @@ async function pricedLikeTheChart(page: Page): Promise<void> {
     for (const o of snapshot.instruments) {
       o.strike = Math.round(o.strike * scale);
       o.forward *= scale;
+      if (o.gamma !== null) o.gamma /= scale;
       if (o.type === 'put' && o.strike < snapshot.spot) o.openInterest *= 1.6;
     }
     for (const row of [...summary.gexByStrike, ...summary.gexNearest]) row.strike = Math.round(row.strike * scale);
@@ -173,7 +174,7 @@ async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Options Heatmap over a seeded history with its Style rows and empty note, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Heatmap over a seeded history with its Style rows and empty note, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -337,6 +338,29 @@ export const options: Scenario = {
     await page.locator('.legend-row', { hasText: 'GEX Curve' }).hover();
     await page.getByRole('button', { name: 'GEX Curve - Remove' }).click();
     await page.locator('.legend-row', { hasText: 'GEX Curve' }).waitFor({ state: 'detached' });
+
+    await ctx.step('the + of Greek Exposure draws its delta bars on the BTC chart', async () => {
+      await panel.getByRole('button', { name: 'Add Greek Exposure' }).click();
+      await page.locator('.legend-row', { hasText: 'Greek Exposure' }).waitFor();
+      await settle();
+    });
+    await ctx.screenshot('studies-greek-delta');
+    for (const greek of ['Gamma', 'Vanna', 'Charm']) {
+      await ctx.step(`Greek Exposure switched to ${greek}`, async () => {
+        await page.locator('.legend-row', { hasText: 'Greek Exposure' }).hover();
+        await page.getByRole('button', { name: /^Greek Exposure .* - Settings$/ }).click();
+        await page.getByRole('dialog').getByRole('combobox', { name: 'Greek' }).click();
+        await page.getByRole('listbox', { name: 'Greek' }).getByRole('option', { name: greek }).click();
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({ state: 'detached' });
+        await page.locator('.legend-row', { hasText: greek }).waitFor();
+        await settle();
+      });
+      await ctx.screenshot(`studies-greek-${greek.toLowerCase()}`);
+    }
+    await page.locator('.legend-row', { hasText: 'Greek Exposure' }).hover();
+    await page.getByRole('button', { name: /^Greek Exposure .* - Remove$/ }).click();
+    await page.locator('.legend-row', { hasText: 'Greek Exposure' }).waitFor({ state: 'detached' });
 
     await ctx.step('“Show levels on chart” puts both studies on the BTC chart', async () => {
       await panel.getByRole('button', { name: 'Show levels on chart' }).click();

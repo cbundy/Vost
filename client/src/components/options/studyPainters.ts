@@ -2,11 +2,12 @@
  * How each options study is drawn and what its legend row notes: one painter per kind, so a new study adds its own and
  * touches no other.
  */
-import type { OptionsSnapshot } from '../../../../shared/options.ts';
+import type { GexRow, OptionsSnapshot } from '../../../../shared/options.ts';
 import { formatStrike } from '../../lib/options';
 import { STUDY_PLOTS, type OptionsStudyKind, type OptionsStudySpec, type StudyPlot } from '../../lib/optionsStudies';
 import { resolveRow, withOpacity } from '../../lib/plotStyle';
 import { chartTheme } from '../../lib/theme';
+import { greekRows } from './greekExposure';
 import { moveSteps, type MoveView } from './expectedMove';
 import { curveRuns, gexCurve, NO_GAMMA_FLIP } from './gexCurve';
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
@@ -50,21 +51,27 @@ function label(ctx: CanvasRenderingContext2D, text: string, right: number, y: nu
   ctx.fillText(text, right, y);
 }
 
+/** One bar per strike from the right edge, coloured by sign, the largest starred: the GEX Profile and Greek Exposure. */
+function strikeBars({ ctx, width, spec, priceToY }: PaintArgs, rows: readonly GexRow[], plots: Record<'positive' | 'negative' | 'top', StudyPlot>): void {
+  const colors = { positive: paintOf(spec, plots.positive), negative: paintOf(spec, plots.negative), top: paintOf(spec, plots.top) };
+  const bars = gexBars(rows, width, priceToY);
+  const height = gexBarHeight(bars);
+  for (const bar of bars) {
+    const mark = bar.top ? colors.top : null;
+    const color = mark ?? colors[bar.row];
+    if (!color) continue;
+    ctx.fillStyle = withOpacity(color, BAR_ALPHA);
+    ctx.fillRect(bar.x, bar.y - height / 2, bar.width, height);
+    if (mark) label(ctx, bar.label, bar.x - LABEL_PAD, bar.y, mark);
+  }
+}
+
 const profile: Painter = {
-  marks({ ctx, width, spec, snapshot, priceToY }) {
-    const plots = STUDY_PLOTS['gex-profile'];
-    const colors = { positive: paintOf(spec, plots.positive), negative: paintOf(spec, plots.negative), top: paintOf(spec, plots.top) };
-    const bars = gexBars(gexRows(snapshot.summary, spec.params.expiry), width, priceToY);
-    const height = gexBarHeight(bars);
-    for (const bar of bars) {
-      const mark = bar.top ? colors.top : null;
-      const color = mark ?? colors[bar.row];
-      if (!color) continue;
-      ctx.fillStyle = withOpacity(color, BAR_ALPHA);
-      ctx.fillRect(bar.x, bar.y - height / 2, bar.width, height);
-      if (mark) label(ctx, bar.label, bar.x - LABEL_PAD, bar.y, mark);
-    }
-  },
+  marks: (args) => strikeBars(args, gexRows(args.snapshot.summary, args.spec.params.expiry), STUDY_PLOTS['gex-profile']),
+};
+
+const greekExposure: Painter = {
+  marks: (args) => strikeBars(args, greekRows(args.snapshot, args.spec.params.expiry, args.spec.params.greek), STUDY_PLOTS['greek-exposure']),
 };
 
 const band: Painter = {
@@ -132,6 +139,7 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'gex-profile': profile,
   'expected-move': band,
   'gex-curve': curve,
+  'greek-exposure': greekExposure,
   // Painted from the recorded history, not the snapshot: optionsHeatmapPrimitive.
   'options-heatmap': {},
 };

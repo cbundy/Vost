@@ -181,7 +181,11 @@ The MACD line is the **Fast** average minus the **Slow** one; **Signal** is the 
 
 The [Order Book Heatmap](order-flow.md#order-book-heatmap) has no inputs.
 
-The [GEX Profile, Expected Move and GEX Curve](options.md#studies-on-the-chart) have one input, **Expiry**: **Nearest expiry** or **All expiries**.
+The [GEX Profile, Expected Move, GEX Curve and Greek Exposure](options.md#studies-on-the-chart) have an **Expiry** input: **Nearest expiry** or **All expiries**.
+
+#### Greek Exposure greek
+
+[Greek Exposure](options.md#studies-on-the-chart) also has **Greek**: **Delta**, **Gamma**, **Vanna** or **Charm**, the dealer exposure its bars show at each strike.
 
 #### Calculation settings
 

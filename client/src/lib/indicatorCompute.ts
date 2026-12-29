@@ -9,10 +9,10 @@ import type { Candle } from '../types';
 import type { PineCalculation, PineInputValue } from './pine/types';
 import type { Interval } from '../../../shared/market.ts';
 import type { IndicatorStyle } from './plotStyle';
-import { EXPIRY_ALL, EXPIRY_NEAREST } from './optionsStudies';
+import { EXPIRY_ALL, EXPIRY_NEAREST, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'options-heatmap' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -231,6 +231,28 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     defaultColor: '#a855f7',
     description: 'Net gamma exposure over hypothetical spot prices, with the gamma flip (BTC and ETH)',
   },
+  'greek-exposure': {
+    kind: 'greek-exposure',
+    name: 'Greek Exposure',
+    pane: 'main',
+    params: [
+      {
+        key: 'greek',
+        label: 'Greek',
+        type: 'int',
+        default: GREEK.delta,
+        choices: [
+          { value: GREEK.delta, label: 'Delta' },
+          { value: GREEK.gamma, label: 'Gamma' },
+          { value: GREEK.vanna, label: 'Vanna' },
+          { value: GREEK.charm, label: 'Charm' },
+        ],
+      },
+      expiryParam(EXPIRY_ALL),
+    ],
+    defaultColor: '#23d18b',
+    description: 'Dealer delta, gamma, vanna or charm exposure per options strike (BTC and ETH)',
+  },
   'options-heatmap': {
     kind: 'options-heatmap',
     name: 'Options Heatmap',
@@ -318,6 +340,8 @@ export function indicatorTitle(spec: IndicatorSpec): string {
       return `BB ${spec.params.length}, ${spec.params.mult}`;
     case 'vwap':
       return ['VWAP', ...legendParams(spec.kind, spec.params)].join(' ');
+    case 'greek-exposure':
+      return [meta.name, ...legendParams(spec.kind, spec.params)].join(' ');
     case 'rsi':
       return `RSI ${spec.params.length}`;
     case 'macd':
