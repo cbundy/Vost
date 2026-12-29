@@ -1,7 +1,7 @@
 /**
  * The tool registry: every tool Vost offers to an AI, defined once with its name, description, input schema and
  * handler. Transport-free (no HTTP, no JSON-RPC), so the MCP server and anything else in the server can call
- * the same tools. A tool with `readOnly: false` changes something (`actions.ts`, `watchlists.ts`): the transport decides who may
+ * the same tools. A tool with `readOnly: false` changes something (`actions.ts`, `watchlists.ts`, `trading.ts`): the transport decides who may
  * run it.
  */
 import { MAX_BARS, type Candle } from '../../shared/market.ts';
@@ -13,11 +13,13 @@ import type { Jobs } from '../jobs/jobs.ts';
 import { InputError, NotFoundError, UpstreamError } from '../providers/errors.ts';
 import type { SettingsChanges } from '../settings/changes.ts';
 import type { DocStore } from '../settings/store.ts';
+import type { TradingService } from '../trading/index.ts';
 import { ACTION_TOOLS, logAction, oneLine, startAction, type ActionNote } from './actions.ts';
 import { ActionError, integer, isRecord, PREFIXED_SYMBOL, providerArg, string, symbolProviderArg, text } from './args.ts';
 import { boundResult } from './result.ts';
 import { STRATEGY_CATALOG } from './strategies.ts';
 import { resolvePrefixed } from './symbols.ts';
+import { TRADING_TOOLS } from './trading.ts';
 import { WATCHLIST_TOOLS } from './watchlists.ts';
 
 export { boundResult };
@@ -34,6 +36,7 @@ export interface ToolDeps {
   settingsChanges: Pick<SettingsChanges, 'emit'>;
   status: { response(): StatusResponse };
   jobs: Pick<Jobs, 'list' | 'get' | 'create' | 'subscribe'>;
+  trading: Pick<TradingService, 'state' | 'writable' | 'agentLimit' | 'place' | 'modify' | 'cancel' | 'flatten'>;
 }
 
 export type Args = Record<string, unknown>;
@@ -170,6 +173,7 @@ export const TOOLS: readonly Tool[] = [
   },
   ...ACTION_TOOLS,
   ...WATCHLIST_TOOLS,
+  ...TRADING_TOOLS,
 ];
 
 export interface ToolOutcome {

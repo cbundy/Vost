@@ -1,4 +1,4 @@
-import type { Scenario } from '../scenario.ts';
+import { CAPTURE_MCP_TOKEN, type Scenario } from '../scenario.ts';
 
 interface Snapshot {
   account: { cash: number; startingBalance: number };
@@ -9,7 +9,7 @@ interface Snapshot {
 export const tradingDock: Scenario = {
   name: 'trading-dock',
   description:
-    "The Paper account tabs of the bottom dock against the real server and the fake feed: the Demo notice, every tab with real paper orders (one filled by the feed's price, one rejected), the Show tabs and Paper menus, an in-place edit with its confirmation and a refused one, cancel, cancel all, reverse, close, flatten all, reset and the unreachable server",
+    "The Paper account tabs of the bottom dock against the real server and the fake feed: the Demo notice, every tab with real paper orders (one filled by the feed's price, one rejected, one placed by an AI app through MCP and tagged Agent), the Show tabs and Paper menus, an in-place edit with its confirmation and a refused one, cancel, cancel all, reverse, close, flatten all, reset and the unreachable server",
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -108,6 +108,28 @@ export const tradingDock: Scenario = {
       if ((await tab('open-orders').locator('.badge').innerText()) !== '4') throw new Error('open orders badge');
     });
 
+    await ctx.step('an order an AI app places through MCP is tagged Agent', async () => {
+      const res = await page.request.post('/api/mcp', {
+        headers: { authorization: `Bearer ${CAPTURE_MCP_TOKEN}` },
+        data: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'place_paper_order', arguments: { provider: 'binance', symbol: 'BTCUSDT', side: 'buy', type: 'limit', quantity: 0.01, price: Math.round(open * 0.85) } },
+        },
+      });
+      const reply = (await res.json()) as { result?: { isError: boolean; content: Array<{ text: string }> } };
+      if (!reply.result || reply.result.isError) throw new Error(`place_paper_order failed: ${JSON.stringify(reply)}`);
+      const placed = (JSON.parse(reply.result.content[0]!.text) as { order: { status: string; placedBy?: string } }).order;
+      if (placed.status !== 'open' || placed.placedBy !== 'agent') throw new Error(`agent order: ${JSON.stringify(placed)}`);
+      await tab('open-orders').click();
+      await expectRows('order-row', 5);
+      await rows('order-row').filter({ hasText: 'Agent' }).waitFor();
+      checks.push(`agent order through MCP: ${placed.status}, tagged on ${await rows('order-row').filter({ hasText: 'Agent' }).count()} of 5 open orders`);
+      await page.waitForTimeout(400);
+    });
+    await ctx.screenshot('agent-order');
+
     await ctx.step('Show tabs: turn Funding history on', async () => {
       await page.getByRole('button', { name: 'Show tabs' }).click();
       await page.getByRole('checkbox', { name: 'Funding history' }).check();
@@ -162,9 +184,9 @@ export const tradingDock: Scenario = {
 
     await ctx.step('cancel one order (cancels do not ask by default), then all', async () => {
       await rows('order-row').first().getByRole('button', { name: 'Cancel' }).click();
-      await expectRows('order-row', 3);
+      await expectRows('order-row', 4);
       await panel.getByRole('button', { name: 'Cancel all' }).click();
-      await page.getByText('3 orders cancelled').waitFor();
+      await page.getByText('4 orders cancelled').waitFor();
       await panel.getByText('No open orders.').waitFor();
     });
     await ctx.screenshot('cancel-all');

@@ -12,6 +12,7 @@ import {
   ORDER_SIDES,
   ORDER_TYPES,
   THROUGH_LIMIT_PCT,
+  type OrderOrigin,
   type OrderSide,
   type OrderType,
   type PaperOrder,
@@ -65,6 +66,8 @@ export interface Env {
 export interface OrderEnv extends Env {
   /** The latest price of the order's market, however old; null when none. */
   quote: Quote | null;
+  /** Set when an agent asks: the order is marked and counts against the daily agent limit. */
+  origin?: OrderOrigin;
 }
 
 export function newState(startingBalance = DEFAULT_STARTING_BALANCE, feeRate = 0, settings: TradeSettings = DEFAULT_TRADE_SETTINGS): TradingState {
@@ -192,7 +195,24 @@ export function parseStartingBalance(body: unknown): number {
 /* --------------------------------- state --------------------------------- */
 
 /** A copy whose lists can be changed; the objects in them are replaced, never mutated. */
-const draftOf = (s: TradingState): TradingState => ({ account: { ...s.account }, orders: [...s.orders], fills: [...s.fills], positions: [...s.positions], settings: s.settings });
+const draftOf = (s: TradingState): TradingState => ({ ...s, account: { ...s.account }, orders: [...s.orders], fills: [...s.fills], positions: [...s.positions] });
+
+/* ------------------------------ agent limit ------------------------------ */
+
+const utcDay = (now: number): string => new Date(now).toISOString().slice(0, 10);
+
+/** What agent orders have used of the daily agent limit on the UTC day of `now`. */
+export const agentUsed = (state: TradingState, now: number): number => (state.agentUsage?.day === utcDay(now) ? state.agentUsage.value : 0);
+
+export function agentLimit(state: TradingState, now: number): { limit: number; usedToday: number; left: number; day: string } {
+  const limit = state.settings.dailyAgentLimit;
+  const usedToday = agentUsed(state, now);
+  return { limit, usedToday, left: Math.max(0, money(limit - usedToday)), day: utcDay(now) };
+}
+
+function countAgentUse(draft: TradingState, value: number, now: number): void {
+  if (value > 0) draft.agentUsage = { day: utcDay(now), value: money(agentUsed(draft, now) + value) };
+}
 
 type Market = { provider: string; symbol: string };
 const same = (a: Market, b: Market): boolean => a.provider === b.provider && a.symbol === b.symbol;
@@ -320,6 +340,7 @@ function attachExits(draft: TradingState, entry: PaperOrder, quantity: number, e
       ...(type === 'limit' ? { price: at } : { stopPrice: at }),
       reduceOnly: true,
       parentId: entry.id,
+      ...(entry.placedBy ? { placedBy: entry.placedBy } : {}),
       ...(ocoId ? { ocoId } : {}),
       status: 'open',
       createdAt: env.now,
@@ -411,11 +432,35 @@ interface Guarded {
   confirmed?: boolean;
 }
 
+/** The price an order is expected to fill at. A market order needs `last`. */
+const expectedPrice = (o: Pick<Guarded, 'type' | 'price' | 'stopPrice'>, last: number | null): number => (o.type === 'market' ? last! : o.type === 'stop' ? o.stopPrice! : o.price!);
+
+const orderValue = (o: Pick<Guarded, 'type' | 'quantity' | 'price' | 'stopPrice'>, last: number | null): number => money(o.quantity * expectedPrice(o, last));
+
+/** How much of the daily agent limit an order takes: its value, or for a changed order (`was`) the rise in it. */
+const agentCost = (o: Guarded, last: number | null, was?: PaperOrder): number => (was ? Math.max(0, money(orderValue(o, last) - orderValue(was, last))) : orderValue(o, last));
+
+/**
+ * Whether an order can only make the position smaller, counting the other resting orders that could fill
+ * before it: without that, several "closing" orders over one position would open the other way past the
+ * daily agent limit.
+ */
+function onlyCloses(state: TradingState, market: Market, o: Guarded, was?: PaperOrder): boolean {
+  const resting =
+    o.type === 'market'
+      ? 0
+      : state.orders
+          .filter((r) => r.status === 'open' && r.id !== was?.id && !r.reduceOnly && r.side === o.side && same(r, market))
+          .reduce((sum, r) => money(sum + r.quantity), 0);
+  return closes(positionOf(state, market), o.side, money(o.quantity + resting), o.reduceOnly);
+}
+
 /**
  * Why the settings or the account forbid this order, or null. `flatten` closes
- * a whole position, so the size limits never stand in its way.
+ * a whole position, so the size limits never stand in its way. `was` is the
+ * order being changed.
  */
-function refusal(state: TradingState, market: Market, o: Guarded, env: OrderEnv, flatten = false): string | null {
+function refusal(state: TradingState, market: Market, o: Guarded, env: OrderEnv, flatten = false, was?: PaperOrder): string | null {
   const { settings } = state;
   const position = positionOf(state, market);
   const last = fresh(env);
@@ -428,8 +473,7 @@ function refusal(state: TradingState, market: Market, o: Guarded, env: OrderEnv,
     return `limit is more than ${THROUGH_LIMIT_PCT}% through the ${o.type === 'limit' ? 'market' : 'stop price'}: confirmation needed`;
   }
 
-  // The price the order is expected to fill at.
-  const at = o.type === 'market' ? last! : o.type === 'stop' ? o.stopPrice! : o.price!;
+  const at = expectedPrice(o, last);
   const sign = o.side === 'buy' ? 1 : -1;
   if (o.takeProfit !== undefined && (o.takeProfit - at) * sign <= 0) return `take-profit must be ${sign > 0 ? 'above' : 'below'} the entry price`;
   if (o.stopLoss !== undefined && (at - o.stopLoss) * sign <= 0) return `stop-loss must be ${sign > 0 ? 'below' : 'above'} the entry price`;
@@ -437,6 +481,13 @@ function refusal(state: TradingState, market: Market, o: Guarded, env: OrderEnv,
   const closing = flatten || closes(position, o.side, o.quantity, o.reduceOnly);
   if (!closing && settings.maxOrderValue !== null && money(o.quantity * at) > settings.maxOrderValue) {
     return `order value is above the max order value ($${settings.maxOrderValue})`;
+  }
+  if (env.origin === 'agent' && !flatten && !onlyCloses(state, market, o, was)) {
+    const cost = agentCost(o, last, was);
+    const used = agentUsed(state, env.now);
+    if (cost > 0 && money(used + cost) > settings.dailyAgentLimit) {
+      return `${was ? 'the added order value' : 'order value'} $${cost} is above what is left of the daily agent limit: $${used} of $${settings.dailyAgentLimit} is used today`;
+    }
   }
   if (o.type === 'market' && o.referencePrice !== undefined) {
     const cap = closing ? CLOSE_SLIPPAGE_CAP_PCT : settings.slippageCapPct;
@@ -469,6 +520,7 @@ function submit(state: TradingState, market: Market, input: Guarded, reason: str
     ...(reason ? { rejectReason: reason } : {}),
     createdAt: env.now,
     updatedAt: env.now,
+    ...(env.origin ? { placedBy: env.origin } : {}),
   };
   draft.orders.push(order);
   const last = fresh(env);
@@ -477,6 +529,7 @@ function submit(state: TradingState, market: Market, input: Guarded, reason: str
     match(draft, market, last, env);
   }
   const done = draft.orders.find((o) => o.id === id)!;
+  if (env.origin === 'agent' && done.status !== 'rejected') countAgentUse(draft, agentCost(input, last), env.now);
   return { state: trim(draft), order: done };
 }
 
@@ -514,9 +567,11 @@ export function modifyOrder(state: TradingState, id: string, edit: PaperOrderEdi
   // A stop-limit that already triggered is a resting limit. Exits keep their prices as set.
   const type: OrderType = next.type === 'stop-limit' && next.triggeredAt !== undefined ? 'limit' : next.type;
   const exits = next.takeProfit !== undefined || next.stopLoss !== undefined;
-  const reason = refusal(state, order, { ...next, type, confirmed: edit.confirmed, ...(exits ? {} : { takeProfit: undefined, stopLoss: undefined }) }, env);
+  const wanted: Guarded = { ...next, type, confirmed: edit.confirmed, ...(exits ? {} : { takeProfit: undefined, stopLoss: undefined }) };
+  const reason = refusal(state, order, wanted, env, false, { ...order, type });
   if (reason) throw new RefusedError(reason);
   const draft = draftOf(state);
+  if (env.origin === 'agent') countAgentUse(draft, agentCost(wanted, fresh(env), { ...order, type }), env.now);
   patchOrder(draft, id, changes, env);
   followPosition(draft, order, env);
   const last = fresh(env);
@@ -562,7 +617,8 @@ export function reverse(state: TradingState, market: Market & { referencePrice?:
   return submit(state, market, order, refusal(state, market, order, env), env);
 }
 
-/** A fresh account: orders, positions and history go; the fee rate and settings stay. */
+/** A fresh account: orders, positions and history go; the fee rate, settings and agent total stay. */
 export function reset(state: TradingState, startingBalance: number): TradingState {
-  return newState(startingBalance, state.account.feeRate, state.settings);
+  // The day's agent total stays: a reset must not give an agent the limit a second time.
+  return { ...newState(startingBalance, state.account.feeRate, state.settings), ...(state.agentUsage ? { agentUsage: state.agentUsage } : {}) };
 }

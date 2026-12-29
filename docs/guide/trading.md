@@ -40,10 +40,10 @@ The account's tabs come first in the bottom panel, before Backtest, Optimizer an
 |---|---|
 | Balances | Cash, equity (cash plus what the open positions are worth now) and available cash, in USD |
 | Positions | Each open position: symbol, provider, Long or Short, size, average entry, latest price and unrealized profit or loss |
-| Open orders | The orders still waiting: side, type, size, price or stop price, reduce-only and when they were placed |
+| Open orders | The orders still waiting: side, type, size, price or stop price, reduce-only and when they were placed. An order placed by an AI app or the Assistant is tagged **Agent** |
 | Algos | Paper has no algo orders yet |
 | Trade history | Every fill, newest first, with its value, fee and realized profit or loss |
-| Order history | Filled, cancelled and rejected orders, newest first, with the reason when the server refused or cancelled one |
+| Order history | Filled, cancelled and rejected orders, newest first, with the reason when the server refused or cancelled one. Agent orders are tagged here too |
 | Funding history | Paper has no funding payments. Hidden until you turn it on |
 | Portfolio | Equity, cash, realized (after fees) and unrealized profit or loss, the return on the starting balance and an equity line |
 
@@ -58,6 +58,8 @@ The count beside Balances, Positions and Open orders is the number of rows in ea
 Which of these ask you to confirm first is set in [Trade settings](#trade-settings).
 
 ![The Open orders tab](../evidence/trading-dock/trading-dock-open-orders-desktop.png)
+
+![The Open orders tab with an order an agent placed, tagged Agent](../evidence/trading-dock/trading-dock-agent-order-desktop.png)
 
 ![The Portfolio tab with its equity line](../evidence/trading-dock/trading-dock-portfolio-desktop.png)
 
@@ -76,7 +78,7 @@ Open them from the menu beside **Trade**. Each change is saved at once, on the s
 | | Max contracts per order, Micro contracts | Kept for micro futures; Paper has no futures yet |
 | | Attached exits follow the position | Exits shrink when the position they protect shrinks |
 | | Max order value | Blocks bigger orders, except ones that close what you hold. Empty means no limit |
-| | Daily agent limit | Kept for orders placed by agents |
+| | Daily agent limit | What the orders of [AI apps and the Assistant](mcp.md#paper-orders-and-the-daily-agent-limit) may add up to per day (UTC). Above it they can only close positions |
 | | Market slippage cap | An opening market order is refused when its price has moved further than this from the price you saw; closes allow 5% |
 | Sound | Sound on fill | A sound (Pluck, Ping, Siren, Ringtone, Techno or Pop) and its volume, played when an order fills while Vost is open. The triangle plays it now, even with the sound off |
 | Session | Keep the trading key on this browser, Pause one-click after | How long [one-click trading](#one-click-trading-session-rules) stays on |

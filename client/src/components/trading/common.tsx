@@ -32,6 +32,14 @@ export const sideText = (side: OrderSide) => <span className={side === 'buy' ? '
 
 export const TYPE_LABEL: Record<PaperOrder['type'], string> = { market: 'Market', limit: 'Limit', stop: 'Stop', 'stop-limit': 'Stop limit' };
 
+/** The order type, with a tag on the orders an agent placed. */
+export const typeText = (order: PaperOrder) => (
+  <>
+    {TYPE_LABEL[order.type]}
+    {order.placedBy === 'agent' && <span className="trade-sub"> Agent</span>}
+  </>
+);
+
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="trade-empty">{children}</div>;
 }

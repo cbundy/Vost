@@ -20,12 +20,13 @@ async function run(name: string, args: Record<string, unknown> = {}, deps: ToolD
   return { ...out, data: out.isError ? undefined : JSON.parse(out.text) };
 }
 
-it('offers the read tools, each only reading, and the seven actions', () => {
+it('offers the read tools, each only reading, and the eleven actions', () => {
   const reading = ['list_providers', 'search_symbols', 'get_history', 'get_market_lists', 'list_alerts', 'list_watchlists', 'get_status', 'list_jobs', 'get_job', 'list_strategies'];
+  const trading = ['place_paper_order', 'modify_paper_order', 'cancel_paper_order', 'flatten_paper_position'];
   const acting = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert', 'create_watchlist', 'add_to_watchlist', 'remove_from_watchlist'];
-  expect(TOOLS.map((t) => t.name)).toEqual([...reading, ...acting]);
-  expect(TOOLS.filter((t) => t.readOnly).map((t) => t.name)).toEqual(reading);
-  expect(TOOLS.filter((t) => t.destructive).map((t) => t.name)).toEqual(['delete_alert', 'remove_from_watchlist']);
+  expect(TOOLS.map((t) => t.name)).toEqual([...reading, ...acting, 'get_paper_account', ...trading]);
+  expect(TOOLS.filter((t) => t.readOnly).map((t) => t.name)).toEqual([...reading, 'get_paper_account']);
+  expect(TOOLS.filter((t) => t.destructive).map((t) => t.name)).toEqual(['delete_alert', 'remove_from_watchlist', 'cancel_paper_order', 'flatten_paper_position']);
   expect(TOOLS.every((t) => t.description && t.inputSchema.type === 'object')).toBe(true);
 });
 

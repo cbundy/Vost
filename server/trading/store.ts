@@ -1,11 +1,11 @@
 /**
  * The Paper account file: `paper.json` = `{ version: 1, account, orders, fills,
- * positions, settings }` under the data dir. Saves are serialized and atomic
+ * positions, settings, agentUsage? }` under the data dir. Saves are serialized and atomic
  * (temp file, then rename). A bad file is moved aside, never overwritten.
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DEFAULT_TRADE_SETTINGS, type TradingState } from '../../shared/trading.ts';
+import { DEFAULT_TRADE_SETTINGS, type AgentUsage, type TradingState } from '../../shared/trading.ts';
 import { canWrite } from '../fsutil.ts';
 import { newState, parseSettings } from './model.ts';
 
@@ -31,6 +31,12 @@ export interface TradingStoreDeps {
   log?: (line: string) => void;
 }
 
+/** A missing or bad value means nothing was used. */
+function parseAgentUsage(v: unknown): AgentUsage | undefined {
+  const { day, value } = (v ?? {}) as Partial<AgentUsage>;
+  return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) && typeof value === 'number' && Number.isFinite(value) && value >= 0 ? { day, value } : undefined;
+}
+
 function parseFile(text: string): TradingState {
   const data = JSON.parse(text) as Partial<TradingState> & { version?: unknown };
   const { account, orders, fills, positions } = data ?? {};
@@ -44,7 +50,15 @@ function parseFile(text: string): TradingState {
     Array.isArray(positions);
   if (!ok) throw new Error('unexpected version or shape');
   // A setting added by a later build takes its default.
-  return { account: account!, orders: orders!, fills: fills!, positions: positions!, settings: parseSettings(data.settings ?? {}, DEFAULT_TRADE_SETTINGS) };
+  const agentUsage = parseAgentUsage(data.agentUsage);
+  return {
+    account: account!,
+    orders: orders!,
+    fills: fills!,
+    positions: positions!,
+    settings: parseSettings(data.settings ?? {}, DEFAULT_TRADE_SETTINGS),
+    ...(agentUsage ? { agentUsage } : {}),
+  };
 }
 
 export function createTradingStore(deps: TradingStoreDeps): TradingStore {

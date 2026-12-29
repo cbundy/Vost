@@ -1,10 +1,10 @@
 # AI apps (MCP)
 
-Vost has a built-in [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI app that speaks MCP, such as LM Studio or Claude Desktop, can look up symbols and price history and see your alerts, watchlists and server jobs. If you set an [access token](#actions), it can also run backtests, create, edit and delete price alerts, and edit your watchlists. Without the token it can only read.
+Vost has a built-in [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. An AI app that speaks MCP, such as LM Studio or Claude Desktop, can look up symbols and price history and see your alerts, watchlists, server jobs and [Paper account](trading.md). If you set an [access token](#actions), it can also run backtests, create, edit and delete price alerts, edit your watchlists, and place paper orders. Without the token it can only read.
 
 To chat with a local model inside Vost itself, without another app, use the [Assistant](assistant.md). It has the same tools.
 
-**Anyone who can reach your Vost server can read through it.** The read tools have no sign-in or token, just as with the rest of Vost's API, and Vost listens on every network address unless you set `HOST`. Requests made by other websites in a browser are refused. The access token guards the MCP actions only: Vost's own web API still accepts the same changes from any client on the network that is not a browser. Run Vost only on a network you trust (see [deployment](../DEPLOYMENT.md)). The app you connect sends what it reads to whatever model it uses, so with a cloud model your alerts and watchlists leave your machine.
+**Anyone who can reach your Vost server can read through it.** The read tools have no sign-in or token, just as with the rest of Vost's API, and Vost listens on every network address unless you set `HOST`. Requests made by other websites in a browser are refused. The access token guards the MCP actions only: Vost's own web API still accepts the same changes from any client on the network that is not a browser. Run Vost only on a network you trust (see [deployment](../DEPLOYMENT.md)). The app you connect sends what it reads to whatever model it uses, so with a cloud model your alerts, watchlists and Paper account leave your machine.
 
 ## The tools
 
@@ -20,6 +20,7 @@ To chat with a local model inside Vost itself, without another app, use the [Ass
 | `list_jobs` | The [server jobs](../DEPLOYMENT.md#running-user-code-on-the-server) and their state |
 | `get_job` | One job with its result: the metrics, with long trade lists and tables cut short and per-bar series left out |
 | `list_strategies` | The built-in strategies the server can backtest, with their parameters |
+| `get_paper_account` | The Paper account: cash, open orders, the newest 50 closed orders and fills, positions, and how much of the [daily agent limit](#paper-orders-and-the-daily-agent-limit) is left |
 
 A tool that takes `provider` and `symbol` also takes a [prefixed symbol](data.md#symbol-prefixes), such as `XETR:SAP` or `BINANCE:BTCUSDT`, with `provider` left out. This goes for `get_history` and for the actions below. A `provider` that disagrees with the prefix is an error. Results name the provider and its own symbol. Only `search_symbols` needs a `provider`.
 
@@ -38,8 +39,18 @@ These tools change something, so they are off until you set an access token.
 | `create_watchlist` | Creates an empty watchlist (`name`). The list you are looking at stays the active one |
 | `add_to_watchlist` | Adds a symbol (`provider`, `symbol`, `label`) to a watchlist: the active list and its first section, or the `list` and `section` named (by id or name). The symbol is not checked with the provider; `search_symbols` finds the right spelling |
 | `remove_from_watchlist` | Removes a symbol (`provider`, `symbol`) from the active list or the `list` named, with its note and tags |
+| `place_paper_order` | Places a paper order (`provider`, `symbol`, `side`, `type`, `quantity`; `price` and `stopPrice` as the type needs; optionally `reduceOnly`, `takeProfit`, `stopLoss`, `referencePrice`, `confirmed`) |
+| `modify_paper_order` | Changes the `price`, `stopPrice` or `quantity` of an open paper order (`id`) |
+| `cancel_paper_order` | Cancels an open paper order (`id`) |
+| `flatten_paper_position` | Closes the whole paper position of one market (`provider`, `symbol`, optionally `referencePrice`) with a market order |
 
 An open Vost page shows a watchlist change at once. The last save wins: if you edit your watchlists in the page in the same moment, your edit replaces the app's change.
+
+### Paper orders and the daily agent limit
+
+Paper orders are paper money only: nothing is sent to any exchange. They follow the same rules as your own [orders](trading.md), and one a rule refuses is kept as rejected, with the reason. The Open orders and Order history tabs tag them **Agent**.
+
+The **Daily agent limit** in [Trade settings](trading.md#trade-settings) is how much the orders of AI apps and the Assistant may add up to in one day (UTC), in USD. An order counts its quantity times the price it is expected to fill at, and a change counts the value it adds. Once an order would go above the limit, orders that open a position are refused. Orders that only close one (reduce-only, shrinking what is held, or closing the position) always go through, and still count. A resting order that is not reduce-only counts as closing only as far as the position also covers the other resting orders on its side. Cancelling an order or resetting the account gives nothing back. A limit of 0 lets an agent open nothing. Your own orders are never checked against it.
 
 The server log has one `[mcp]` line for every action, run or refused.
 
@@ -47,7 +58,7 @@ The server log has one `[mcp]` line for every action, run or refused.
 
 1. Make a long random value, for example with `openssl rand -hex 24`. It must be at least 16 characters.
 2. Start Vost with it as `VOST_MCP_TOKEN` (in `.env` with Docker Compose; see [deployment](../DEPLOYMENT.md#environment-variables)). The startup log then says `actions on`.
-3. Give the same value to your AI app, as shown below. Keep it secret: whoever has it can change your alerts and watchlists and start backtests.
+3. Give the same value to your AI app, as shown below. Keep it secret: whoever has it can change your alerts and watchlists, start backtests and trade the Paper account.
 
 Some apps ask you before each tool call. Keep that on for the actions.
 

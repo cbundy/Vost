@@ -281,7 +281,7 @@ const strategyMaker = createDocStore({ dir: strategyMakerDir, log: (line) => con
 const strategyMakerDeps = { store: strategyMaker, archiveDir: DATA_DIR, log: (line: string) => console.log(line) };
 const strategyMakerCount = Object.keys(await strategyMaker.list()).filter((name) => name.startsWith('set-')).length;
 const mcpToken = readMcpToken(process.env, (line) => console.warn(line));
-const mcpDeps = { version, token: mcpToken, tools: { api: apiDeps, alerts: alerts.service, settings, settingsChanges, status, jobs }, log: (line: string) => console.log(line) };
+const mcpDeps = { version, token: mcpToken, tools: { api: apiDeps, alerts: alerts.service, settings, settingsChanges, status, jobs, trading: trading.service }, log: (line: string) => console.log(line) };
 const llmConfig = readLlmConfig(process.env, (line) => console.warn(line));
 // The plain fetch: the market-data test hook does not apply to the model server.
 const assistantDeps = createAssistant({ config: llmConfig, tools: mcpDeps.tools, fetch: globalThis.fetch, log: (line) => console.log(line) });

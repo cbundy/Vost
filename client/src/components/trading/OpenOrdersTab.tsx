@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PaperOrder, PaperOrderEdit, TradeSettings, TradingSnapshot } from '../../../../shared/trading.ts';
 import { cancelAllOrders, cancelOrder, editOrder, fmtSize, latestPrice, openOrders } from '../../lib/trading';
 import { useStore } from '../../state/store';
-import { Empty, message, providerName, sideText, TradeTable, TYPE_LABEL, useBusy, useCanTrade, useTimeText } from './common';
+import { Empty, message, providerName, sideText, TradeTable, TYPE_LABEL, typeText, useBusy, useCanTrade, useTimeText } from './common';
 import { confirmOrder, confirmTrade } from './confirmTrade';
 
 type Field = 'price' | 'stopPrice' | 'quantity';
@@ -85,7 +85,7 @@ function OrderRow({ order, settings, canTrade }: { order: PaperOrder; settings: 
           {order.symbol} <span className="trade-sub">{providerName(order.provider)}</span>
         </td>
         <td>{sideText(order.side)}</td>
-        <td>{TYPE_LABEL[order.type]}</td>
+        <td>{typeText(order)}</td>
         <td>{value('quantity', order.quantity)}</td>
         <td>
           {order.price !== undefined && value('price', order.price)}
