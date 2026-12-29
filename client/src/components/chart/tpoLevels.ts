@@ -3,6 +3,7 @@ import { lineDash } from '../../lib/drawingStyle';
 import { withOpacity } from '../../lib/plotStyle';
 import type { TpoProfile } from '../../lib/tpo';
 import type { TpoLevel, TpoSettings } from '../../lib/tpoSettings';
+import { pocPrice } from './tpoVolume';
 
 const LINE_OPACITY = 80;
 /** Price labels are at least this far apart. */
@@ -59,7 +60,7 @@ export function levelDrawing(input: LevelInput): { lines: LevelLine[]; labels: L
   const { profile, rowSize, left, cellWidth, settings, colors, y } = input;
   const price = (value: number) => Number(value.toPrecision(12));
   const prices: Record<TpoLevel, number> = {
-    poc: price(profile.rows[profile.poc].price + rowSize / 2),
+    poc: pocPrice(profile, rowSize),
     vah: price(profile.rows[profile.vaHigh].price + rowSize),
     val: profile.rows[profile.vaLow].price,
   };

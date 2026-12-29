@@ -51,7 +51,8 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
     const texts: { text: string; x: number; y: number; fill: string; font: string }[] = [];
     const outlines: { stroke: string; x: number; y: number; w: number; h: number }[] = [];
     const dashes: number[][] = [];
-    const strokes: { from: number; to: number }[] = [];
+    const strokes: { from: number; to: number; y: number; color: string; dash: number[] }[] = [];
+    const halos: { text: string; stroke: string }[] = [];
     let from = 0;
     const ctx = {
       fillStyle: '',
@@ -63,9 +64,13 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
       moveTo: (x: number) => {
         from = x;
       },
-      lineTo: (x: number) => strokes.push({ from, to: x }),
+      lineTo(x: number, y: number) {
+        strokes.push({ from, to: x, y, color: this.strokeStyle, dash: dashes.at(-1) ?? [] });
+      },
       stroke: () => {},
-      strokeText: () => {},
+      strokeText(text: string) {
+        halos.push({ text, stroke: this.strokeStyle });
+      },
       setLineDash: (dash: number[]) => dashes.push(dash),
       strokeRect(x: number, y: number, w: number, h: number) {
         outlines.push({ stroke: this.strokeStyle, x, y, w, h });
@@ -78,10 +83,12 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
       },
     };
     const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 1000, height: 600 } }) };
-    for (const v of prim.paneViews()) v.renderer()!.draw(target as never);
+    // As the chart does: every view under the series, then those on top.
+    const views = prim.paneViews();
+    for (const v of [...views.filter((v) => v.zOrder!() === 'bottom'), ...views.filter((v) => v.zOrder!() === 'top')]) v.renderer()!.draw(target as never);
     const letters = texts.filter((t) => t.text.length === 1);
     const labels = texts.filter((t) => t.text.length > 1);
-    return { rects, letters, labels, outlines, dashes, strokes };
+    return { rects, letters, labels, outlines, dashes, strokes, halos };
   };
   return { drawing, prim, paint, view, y, requestUpdate };
 }
@@ -368,5 +375,101 @@ describe('TpoPrimitive with the Profile tab\'s settings', () => {
     expect(poc({ valueAreaPct: 75 })).toEqual(['POC 101.50', 'VAH 102.00', 'VAL 100.00']);
     expect(poc({ valueAreaPct: 100, valueAreaMethod: 'one' })[1]).toBe('VAH 106.00');
     expect(poc({ valueAreaPct: 100 })[1]).toBe('VAH 106.00');
+  });
+});
+
+describe('TpoPrimitive with the Volume and Style tabs\' settings', () => {
+  const make = (patch: Partial<TpoSettings> = {}, options: Parameters<typeof setup>[0] = {}) => {
+    const t = setup(options);
+    if (options.candles) t.drawing.blocks = options.candles;
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, ...patch };
+    return t;
+  };
+  /** Three days that climb all day, so that no row holds more than a few blocks and there is room beside each profile. */
+  const TREND = [0, 1, 2].flatMap((day) =>
+    Array.from({ length: 48 }, (_, i) => ({ ...bar(DAY0 + day * 86_400 + i * 1800, 100 + day * 100 + i * 4, 104 + day * 100 + i * 4), volume: 1 + (i % 20) })),
+  );
+  const beside = (patch: Partial<TpoSettings> = {}, from = 0) => make(patch, { candles: TREND, from });
+  const BAR_FILLS = ['rgba(255,255,255,0.8)', 'rgba(153,153,153,0.5)'];
+  const barsOf = (out: ReturnType<ReturnType<typeof setup>['paint']>) => out.rects.filter((r) => BAR_FILLS.includes(r.fill));
+  /** The newest session's POC as its profile's own label writes it on a chart showing that day. */
+  const newestPoc = Number(setup({ from: 96 }).paint().labels[0].text.split(' ')[1]);
+
+  it('draws volume bars beside the profiles only when the volume profile is on', () => {
+    expect(barsOf(beside().paint())).toEqual([]);
+    const off = beside().paint().rects;
+    const on = beside({ volumeProfile: true }).paint();
+    expect(barsOf(on).length).toBeGreaterThan(0);
+    // The cells are as before.
+    expect(on.rects.filter((r) => !BAR_FILLS.includes(r.fill))).toEqual(off);
+    // Right of each profile's cells, short of the next session.
+    const day = (r: { x: number }) => r.x < 48 * 12 - 6;
+    const cellsEnd = Math.max(...off.filter(day).map((r) => r.x + r.w));
+    for (const r of barsOf(on).filter(day)) {
+      expect(r.x).toBeGreaterThanOrEqual(cellsEnd + 4);
+      expect(r.x + r.w).toBeLessThanOrEqual(48 * 12 - 6 - 8);
+    }
+  });
+
+  it('gives the newest profile the room up to the pane\'s right edge', () => {
+    // From bar 60 day three starts at 426 px and no session follows it.
+    const out = barsOf(beside({ volumeProfile: true }, 60).paint()).filter((r) => r.x > 36 * 12 - 6);
+    expect(Math.max(...out.map((r) => r.w))).toBe(60);
+  });
+
+  it('draws no bar for a row under the threshold', () => {
+    const count = (volumeThreshold: number) => barsOf(beside({ volumeProfile: true, volumeThreshold }).paint()).length;
+    expect(count(30)).toBeGreaterThan(0);
+    expect(count(30)).toBeLessThan(count(0));
+    expect(count(1e9)).toBe(0);
+  });
+
+  it('labels the newest POC on the price scale, in the POC colour, unless switched off', () => {
+    const t = make();
+    const views = t.prim.priceAxisViews();
+    expect(views).toHaveLength(1);
+    const price = newestPoc;
+    expect(price).toBeGreaterThanOrEqual(300);
+    expect(views[0].text()).toBe(price.toFixed(2));
+    expect(views[0].coordinate()).toBeCloseTo(t.y(price), 6);
+    expect([views[0].textColor(), views[0].backColor()]).toEqual(['#000000', '#ffffff']);
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, pocColor: '#ff00ff', pocOn: false };
+    expect(t.prim.priceAxisViews()[0].backColor()).toBe('#ff00ff');
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, pocAxisLabel: false };
+    expect(t.prim.priceAxisViews()).toEqual([]);
+  });
+
+  it('labels the newest POC even while its profile is out of view, and nothing before there is one', () => {
+    // Only day one is in view.
+    const t = make({}, { from: -40, spacing: 24 });
+    expect(Number(t.prim.priceAxisViews()[0].text())).toBeGreaterThanOrEqual(300);
+    t.drawing.blocks = [];
+    expect(t.prim.priceAxisViews()).toEqual([]);
+    t.drawing.blocks = BARS;
+    t.prim.detached();
+    expect(t.prim.priceAxisViews()).toEqual([]);
+  });
+
+  it('writes the POC\'s name at the right edge only with both labels on', () => {
+    const name = (patch: Partial<TpoSettings>) => make(patch).paint().labels.filter((l) => l.text === 'POC');
+    expect(name({})).toEqual([]);
+    expect(name({ pocNameLabel: true, pocAxisLabel: false })).toEqual([]);
+    const t = make({ pocNameLabel: true, pocColor: '#ff00ff' });
+    const out = t.paint();
+    const [label, ...more] = out.labels.filter((l) => l.text === 'POC');
+    expect(more).toEqual([]);
+    expect(label).toMatchObject({ x: 994, fill: '#ff00ff' });
+    expect(label.y).toBeCloseTo(t.y(newestPoc), 6);
+    expect(out.halos).toContainEqual({ text: 'POC', stroke: '#000000' });
+  });
+
+  it('draws a dotted line across the pane at the newest POC only with the price line on', () => {
+    const across = (out: ReturnType<ReturnType<typeof setup>['paint']>) => out.strokes.filter((s) => s.from === 0 && s.to === 1000);
+    expect(across(make().paint())).toEqual([]);
+    // It does not need the axis label.
+    const t = make({ pocPriceLine: true, pocAxisLabel: false });
+    const lines = across(t.paint());
+    expect(lines).toEqual([{ from: 0, to: 1000, y: Math.round(t.y(newestPoc)) + 0.5, color: '#ffffff', dash: [1.5, 3] }]);
+    expect(t.paint().labels.filter((l) => l.text === 'POC')).toEqual([]);
   });
 });
