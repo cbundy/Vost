@@ -27,7 +27,7 @@ import { OptionListbox } from './OptionListbox';
 const TABS = ['General', 'Color', 'Profile', 'Volume', 'Style', 'Visibility'] as const;
 type Tab = (typeof TABS)[number];
 /** The tabs with settings; the rest are shown disabled. */
-const READY: readonly Tab[] = ['General', 'Color', 'Profile'];
+const READY: readonly Tab[] = ['General', 'Color', 'Profile', 'Volume', 'Style'];
 /** How often the automatic row size is asked for: the chart under the dialog moves with its trades. */
 const TICKS_MS = 500;
 
@@ -329,6 +329,31 @@ export function TpoSettingsDialog({ autoTicks, onClose }: { autoTicks(): number 
             </Row>
             <Row help="singlePrints">
               <Switch label="Single prints" on={settings.singlePrints} onToggle={() => set({ singlePrints: !settings.singlePrints })} />
+            </Row>
+          </>
+        )}
+        {tab === 'Volume' && (
+          <>
+            <Row help="volumeProfile">
+              <Switch label="Volume profile" on={settings.volumeProfile} onToggle={() => set({ volumeProfile: !settings.volumeProfile })} />
+            </Row>
+            <h3 className="ds-section">Filters</h3>
+            <Row help="volumeThreshold">
+              <NumField label="Volume threshold" value={settings.volumeThreshold} min={0} disabled={!settings.volumeProfile} onCommit={(volumeThreshold) => set({ volumeThreshold })} />
+            </Row>
+          </>
+        )}
+        {tab === 'Style' && (
+          <>
+            <h3 className="ds-section">Price marker</h3>
+            <Row help="pocAxisLabel">
+              <Switch label="Axis label" on={settings.pocAxisLabel} onToggle={() => set({ pocAxisLabel: !settings.pocAxisLabel })} />
+            </Row>
+            <Row help="pocNameLabel">
+              <Switch label="Name label" on={settings.pocNameLabel} disabled={!settings.pocAxisLabel} onToggle={() => set({ pocNameLabel: !settings.pocNameLabel })} />
+            </Row>
+            <Row help="pocPriceLine">
+              <Switch label="Price line" on={settings.pocPriceLine} onToggle={() => set({ pocPriceLine: !settings.pocPriceLine })} />
             </Row>
           </>
         )}

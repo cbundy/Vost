@@ -2,8 +2,9 @@
  * The series primitive of the Time Price Opportunity chart type: for each session in view, its profile of letters from
  * the session's first bar, with the point of control and the value area marked. The main series draws no bars then.
  */
-import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
+import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
 import type { Calendar } from '../../../../shared/timeframes.ts';
+import { lineDash } from '../../lib/drawingStyle';
 import { autoRowSize } from '../../lib/footprint';
 import { inferTick } from '../../lib/geometry/volume';
 import { withOpacity } from '../../lib/plotStyle';
@@ -13,6 +14,7 @@ import type { TpoFont, TpoFontWeight, TpoSettings } from '../../lib/tpoSettings'
 import type { Candle } from '../../types';
 import type { MainSeriesApi } from './mainSeries';
 import { levelDrawing, type LevelLabel, type LevelLine } from './tpoLevels';
+import { pocPrice, volumeBars } from './tpoVolume';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -25,6 +27,8 @@ const FAMILIES: Record<Exclude<TpoFont, 'default'>, string> = { sans: 'sans-seri
 const WEIGHTS: Record<TpoFontWeight, number> = { default: 600, normal: 400, bold: 700 };
 /** A session closer than this to its neighbour has no room for price labels beside its profile. */
 export const LABEL_MIN_PITCH_PX = 96;
+/** The POC's name label stands this far in from the pane's right edge. */
+const NAME_INSET_PX = 6;
 /** A fixed row size is widened where a profile would hold more rows than this: each is far below a pixel by then. */
 export const MAX_PROFILE_ROWS = 1000;
 
@@ -123,6 +127,21 @@ function strokeLines(ctx: CanvasRenderingContext2D, lines: readonly LevelLine[])
   ctx.setLineDash([]);
 }
 
+/** Writes labels ending at their `x`, each with an outline of the ground. */
+function writeLabels(ctx: CanvasRenderingContext2D, font: string, ground: string, labels: readonly LevelLabel[]): void {
+  ctx.font = `600 11px ${font}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = ground;
+  for (const label of labels) {
+    ctx.strokeText(label.text, label.x, label.y);
+    ctx.fillStyle = label.color;
+    ctx.fillText(label.text, label.x, label.y);
+  }
+}
+
 export class TpoPrimitive implements ISeriesPrimitive<Time> {
   private chart: IChartApiBase<Time> | null = null;
   private series: MainSeriesApi | null = null;
@@ -130,18 +149,30 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
   private readonly views: IPrimitivePaneView[];
   private split: { blocks: readonly Candle[]; rule: Calendar | SessionRule; key: string; sessions: TpoSession[]; tick: number; span: { first: number; count: number } } | null = null;
   private readonly profiles = new WeakMap<TpoSession, { key: string; rowSize: number; profile: TpoProfile | null }>();
+  private readonly pocView: ISeriesPrimitiveAxisView;
+  /** The newest profile's POC price as of the last time the price scale asked. */
+  private scalePoc = 0;
 
   constructor(private readonly get: () => TpoDrawing) {
-    const renderer: IPrimitivePaneRenderer = {
-      draw: (target: RenderTarget) =>
-        target.useMediaCoordinateSpace(({ context, mediaSize }) => {
-          context.save();
-          this.paint(context, mediaSize.width);
-          context.restore();
-        }),
+    const view = (zOrder: 'bottom' | 'top', paint: (ctx: CanvasRenderingContext2D, width: number) => void): IPrimitivePaneView => {
+      const renderer: IPrimitivePaneRenderer = {
+        draw: (target: RenderTarget) =>
+          target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+            context.save();
+            paint(context, mediaSize.width);
+            context.restore();
+          }),
+      };
+      return { zOrder: () => zOrder, renderer: () => renderer };
     };
-    // Under the drawings and the other primitives: the main series draws nothing there.
-    this.views = [{ zOrder: () => 'bottom', renderer: () => renderer }];
+    // The profiles lie under the drawings and the other primitives: the main series draws nothing there.
+    this.views = [view('bottom', (ctx, width) => this.paint(ctx, width)), view('top', (ctx, width) => this.paintMarker(ctx, width))];
+    this.pocView = {
+      coordinate: () => this.series?.priceToCoordinate(this.scalePoc) ?? 0,
+      text: () => this.series?.priceFormatter().format(this.scalePoc) ?? '',
+      textColor: () => this.get().colors.background,
+      backColor: () => this.pocColor(),
+    };
   }
 
   attached(p: SeriesAttachedParameter<Time>): void {
@@ -158,6 +189,48 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
 
   paneViews(): readonly IPrimitivePaneView[] {
     return this.views;
+  }
+
+  /** The price scale's label of the newest profile's POC, unless it is switched off. */
+  priceAxisViews(): readonly ISeriesPrimitiveAxisView[] {
+    const price = this.get().settings.pocAxisLabel ? this.newestPoc() : null;
+    if (price === null) return [];
+    this.scalePoc = price;
+    return [this.pocView];
+  }
+
+  private pocColor(): string {
+    const { settings, colors } = this.get();
+    return settings.pocColor ?? colors.text;
+  }
+
+  /** The POC price of the last session's profile, in view or not; null before there is one. */
+  private newestPoc(): number | null {
+    const perPixel = this.pricePerPixel();
+    if (perPixel === null || this.get().candles.length === 0) return null;
+    const { sessions, tick } = this.sessions();
+    const newest = sessions.at(-1);
+    if (!newest) return null;
+    const { rowSize, profile } = this.profile(newest, this.wantedRowSize(perPixel, tick));
+    return profile && pocPrice(profile, rowSize);
+  }
+
+  private wantedRowSize(perPixel: number, tick: number): number {
+    const { rowTicks } = this.get().settings;
+    return rowTicks === null ? autoRowSize(perPixel, tick) : Number((rowTicks * tick).toPrecision(12));
+  }
+
+  /** The newest POC's price line and name, over every series. */
+  private paintMarker(ctx: CanvasRenderingContext2D, paneWidth: number): void {
+    const { settings, colors, font } = this.get();
+    const named = settings.pocNameLabel && settings.pocAxisLabel;
+    if (!named && !settings.pocPriceLine) return;
+    const price = this.newestPoc();
+    const y = price === null ? null : (this.series?.priceToCoordinate(price) ?? null);
+    if (y === null) return;
+    const color = this.pocColor();
+    if (settings.pocPriceLine) strokeLines(ctx, [{ y: Math.round(y) + 0.5, from: 0, to: paneWidth, color, width: 1, dash: lineDash('dotted') }]);
+    if (named) writeLabels(ctx, font, colors.background, [{ text: 'POC', x: paneWidth - NAME_INSET_PX, y, color }]);
   }
 
   /** The data changed: repaint. */
@@ -230,7 +303,7 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
     if (x0 === null || x1 === null || perPixel === null) return;
     const spacing = x1 - x0;
     const { sessions, tick, span } = this.sessions();
-    const wanted = settings.rowTicks === null ? autoRowSize(perPixel, tick) : Number((settings.rowTicks * tick).toPrecision(12));
+    const wanted = this.wantedRowSize(perPixel, tick);
     const cellWidth = (spacing * blockSeconds) / barSeconds;
     const y = (price: number) => series.priceToCoordinate(price) ?? 0;
 
@@ -297,22 +370,20 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
           ctx.fillRect(mark.x, mark.y, mark.width, mark.height);
         }
       }
+      if (cellsShow && settings.volumeProfile) {
+        const next = sessions[n + 1];
+        const end = (next && leftOf(next.time)) ?? paneWidth;
+        for (const bar of volumeBars({ profile, rowSize, left, layoutWidth: layout.width, end, threshold: settings.volumeThreshold, colors, y })) {
+          ctx.fillStyle = bar.color;
+          ctx.fillRect(bar.x, bar.y, bar.width, bar.height);
+        }
+      }
       strokeLines(ctx, level.lines);
       labels.push(...level.labels);
     }
 
-    // Over every profile, each with an outline of the ground: a label may reach into the profile before.
-    ctx.font = `600 11px ${font}`;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = colors.background;
-    for (const label of labels) {
-      ctx.strokeText(label.text, label.x, label.y);
-      ctx.fillStyle = label.color;
-      ctx.fillText(label.text, label.x, label.y);
-    }
+    // Over every profile: a label may reach into the profile before.
+    writeLabels(ctx, font, colors.background, labels);
   }
 
   private drawCells(ctx: CanvasRenderingContext2D, cells: readonly TpoCell[], fits: boolean, schemeColor: (cell: TpoCell) => string): void {

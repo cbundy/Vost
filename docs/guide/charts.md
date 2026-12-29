@@ -59,7 +59,7 @@ By default a day is a UTC day on a market that trades around the clock, and the 
 
 ### TPO settings
 
-Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. The **General**, [**Color**](#tpo-colors) and [**Profile**](#tpo-profile) tabs are available; the others are coming.
+Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. The **General**, [**Color**](#tpo-colors), [**Profile**](#tpo-profile), [**Volume**](#tpo-volume) and [**Style**](#tpo-style) tabs are available; **Visibility** is coming.
 
 ![The General tab of the TPO settings](../evidence/tpo/tpo-settings-general-desktop.png)
 
@@ -120,6 +120,29 @@ The **Profile** tab: how the value area is found and how its levels are drawn.
 - **Single prints**: a mark beside each row only one block traded.
 
 ![Lines extended to the right edge, the midpoint, a thick coloured POC and the initial balance](../evidence/tpo/tpo-profile-levels-desktop.png)
+
+#### TPO volume
+
+The **Volume** tab: a volume profile beside each TPO profile.
+
+![The Volume tab of the TPO settings](../evidence/tpo/tpo-settings-volume-desktop.png)
+
+- **Volume profile**: a bar beside every row that traded volume, right of the profile. Each profile's bars are scaled to its row with the most volume, which is drawn brighter than the rest. A profile without volume has none, and neither does one too close to the next to fit them.
+- **Volume threshold** (under **Filters**): rows with less volume than this draw no bar. 0 shows every row that has volume.
+
+#### TPO style
+
+The **Style** tab: the price marker of the newest profile's point of control (POC).
+
+![The Style tab of the TPO settings](../evidence/tpo/tpo-settings-style-desktop.png)
+
+- **Axis label** (on by default): the POC's price on the price scale, in the POC colour.
+- **Name label**: writes **POC** at the right edge of the chart, level with the axis label. It needs the axis label.
+- **Price line**: a dotted line across the chart at the POC.
+
+The marker follows the newest profile, whether or not it is in view.
+
+![The volume profile, the name label and the price line](../evidence/tpo/tpo-volume-marker-desktop.png)
 
 ## In the OpenMarket theme
 

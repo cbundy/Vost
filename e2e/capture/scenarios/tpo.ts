@@ -5,7 +5,7 @@ export const tpo: Scenario = {
   name: 'tpo',
   touch: ['narrow'],
   description:
-    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks, the Color tab with its scheme list, another scheme with blocks only, solid lines and highlights, the Profile tab with a value area out of range refused, lines extended to the right edge with the midpoint, a thick coloured POC, the initial balance and single prints, and the settings kept after a reload',
+    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks, the Color tab with its scheme list, another scheme with blocks only, solid lines and highlights, the Profile tab with a value area out of range refused, lines extended to the right edge with the midpoint, a thick coloured POC, the initial balance and single prints, the Volume tab with a negative threshold refused, the Style tab, the chart with the volume profile, the name label and the price line, and the settings kept after a reload',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -126,7 +126,8 @@ export const tpo: Scenario = {
       await openSettings();
       const tabs = await dialog.getByRole('tab').allTextContents();
       check('six tabs in order', tabs.join() === 'General,Color,Profile,Volume,Style,Visibility', tabs.join());
-      check('General, Color and Profile are enabled', (await dialog.getByRole('tab', { disabled: true }).count()) === 3);
+      const off = await dialog.getByRole('tab', { disabled: true }).allTextContents();
+      check('only Visibility is disabled', off.join() === 'Visibility', off.join());
       check('day / evening waits for custom sessions', await dialog.getByRole('switch', { name: /Day \/ evening/ }).isDisabled());
       check('times wait for custom hours', (await field('Start time').isDisabled()) && (await field('End time').isDisabled()));
       const size = dialog.getByRole('combobox', { name: 'Row size', exact: true });
@@ -239,11 +240,68 @@ export const tpo: Scenario = {
       await ctx.screenshot('profile-levels');
     });
 
+    await ctx.step('the Volume tab', async () => {
+      await openSettings();
+      await dialog.getByRole('tab', { name: 'Volume', exact: true }).click();
+      check('the volume profile is off', (await dialog.getByRole('switch', { name: 'Volume profile', exact: true }).getAttribute('aria-checked')) === 'false');
+      check('the threshold is 0', (await field('Volume threshold').inputValue()) === '0');
+      check('the threshold waits for the profile', await field('Volume threshold').isDisabled());
+      await ctx.screenshot('settings-volume');
+      await toggle('Volume profile');
+      await field('Volume threshold').fill('-1');
+      check('a negative threshold is refused', (await dialog.getByRole('alert').count()) === 1);
+      await field('Volume threshold').fill('0');
+      check('0 is taken', (await dialog.getByRole('alert').count()) === 0);
+      await toggle('Volume profile');
+    });
+
+    await ctx.step('the Style tab', async () => {
+      await dialog.getByRole('tab', { name: 'Style', exact: true }).click();
+      const state = async (name: string) => dialog.getByRole('switch', { name, exact: true }).getAttribute('aria-checked');
+      check('axis label on, the others off', (await state('Axis label')) === 'true' && (await state('Name label')) === 'false' && (await state('Price line')) === 'false');
+      await ctx.screenshot('settings-style');
+      await toggle('Axis label');
+      check('the name label needs the axis label', await dialog.getByRole('switch', { name: 'Name label', exact: true }).isDisabled());
+      await toggle('Axis label');
+    });
+
+    await ctx.step('the volume profile, the name label and the price line', async () => {
+      await close();
+      await settle();
+      const before = await painted();
+      await openSettings();
+      await dialog.getByRole('tab', { name: 'Volume', exact: true }).click();
+      await toggle('Volume profile');
+      await close();
+      await settle();
+      const bars = await painted();
+      check('the chart redrew with volume bars', !before.equals(bars));
+      await openSettings();
+      await dialog.getByRole('tab', { name: 'Style', exact: true }).click();
+      for (const name of ['Name label', 'Price line']) await toggle(name);
+      await close();
+      await settle();
+      check('the chart redrew with the price marker', !bars.equals(await painted()));
+      // The lines of the step before would cross the whole shot: set them aside for it.
+      const levelLines = async (extend: string) => {
+        await openSettings();
+        await dialog.getByRole('tab', { name: 'Profile', exact: true }).click();
+        await choose('Extend lines', extend);
+        await toggle('Midpoint');
+        await close();
+        await settle();
+      };
+      await levelLines('Profile');
+      await ctx.screenshot('volume-marker');
+      await levelLines('To right edge');
+    });
+
     await ctx.step('the settings are kept after a reload', async () => {
       await page.waitForTimeout(1000);
       const saved = ((await ctx.settings.get('prefs.v1')) as { tpoSettings?: Record<string, unknown> }).tpoSettings;
       check('saved', saved?.blockMinutes === 60 && saved.customSessions === true && saved.startMinutes === 570 && saved.endMinutes === 960, JSON.stringify(saved));
       check('colours saved', saved?.colorScheme === 'scheme-3' && saved.blockDisplay === 'blocks' && saved.levelLineStyle === 'solid' && saved.highlightOpen === true && saved.customColorsOn === false, JSON.stringify(saved));
+      check('volume and marker saved', saved?.volumeProfile === true && saved.volumeThreshold === 0 && saved.pocAxisLabel === true && saved.pocNameLabel === true && saved.pocPriceLine === true, JSON.stringify(saved));
       check('levels saved', saved?.extendLines === 'right' && saved.midpoint === true && saved.pocColor === '#e0409a' && saved.pocThickness === 3 && saved.initialBalance === true && saved.singlePrints === true, JSON.stringify(saved));
       await page.reload();
       await ctx.waitForChart();

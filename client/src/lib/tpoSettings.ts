@@ -139,6 +139,13 @@ export interface TpoSettings {
   valLabel: boolean;
   initialBalance: boolean;
   singlePrints: boolean;
+  /** A volume profile beside each profile; rows under `volumeThreshold` are left out. */
+  volumeProfile: boolean;
+  volumeThreshold: number;
+  /** The newest profile's POC: a label on the price scale, its name in the pane (needs the label) and a line. */
+  pocAxisLabel: boolean;
+  pocNameLabel: boolean;
+  pocPriceLine: boolean;
 }
 
 export const DEFAULT_TPO_SETTINGS: Readonly<TpoSettings> = {
@@ -186,6 +193,11 @@ export const DEFAULT_TPO_SETTINGS: Readonly<TpoSettings> = {
   valLabel: true,
   initialBalance: false,
   singlePrints: false,
+  volumeProfile: false,
+  volumeThreshold: 0,
+  pocAxisLabel: true,
+  pocNameLabel: false,
+  pocPriceLine: false,
 };
 
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -242,6 +254,11 @@ export function sanitizeTpoSettings(raw: unknown): TpoSettings {
     valLabel: flag(r.valLabel, d.valLabel),
     initialBalance: flag(r.initialBalance, d.initialBalance),
     singlePrints: flag(r.singlePrints, d.singlePrints),
+    volumeProfile: flag(r.volumeProfile, d.volumeProfile),
+    volumeThreshold: typeof r.volumeThreshold === 'number' && Number.isFinite(r.volumeThreshold) && r.volumeThreshold >= 0 ? r.volumeThreshold : d.volumeThreshold,
+    pocAxisLabel: flag(r.pocAxisLabel, d.pocAxisLabel),
+    pocNameLabel: flag(r.pocNameLabel, d.pocNameLabel),
+    pocPriceLine: flag(r.pocPriceLine, d.pocPriceLine),
   };
 }
 

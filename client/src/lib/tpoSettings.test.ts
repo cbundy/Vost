@@ -48,6 +48,11 @@ describe('tpo settings', () => {
       valLabel: true,
       initialBalance: false,
       singlePrints: false,
+      volumeProfile: false,
+      volumeThreshold: 0,
+      pocAxisLabel: true,
+      pocNameLabel: false,
+      pocPriceLine: false,
     });
     for (const raw of [undefined, null, 'x', [], {}]) expect(sanitizeTpoSettings(raw)).toEqual(DEFAULT_TPO_SETTINGS);
   });
@@ -98,6 +103,11 @@ describe('tpo settings', () => {
       valLabel: false,
       initialBalance: true,
       singlePrints: true,
+      volumeProfile: true,
+      volumeThreshold: 12.5,
+      pocAxisLabel: false,
+      pocNameLabel: true,
+      pocPriceLine: true,
     };
     expect(sanitizeTpoSettings(good)).toEqual(good);
   });
@@ -155,6 +165,14 @@ describe('tpo settings', () => {
     ['valLabel', 'no'],
     ['initialBalance', 'yes'],
     ['singlePrints', 1],
+    ['volumeProfile', 'on'],
+    ['volumeThreshold', -1],
+    ['volumeThreshold', NaN],
+    ['volumeThreshold', Infinity],
+    ['volumeThreshold', '5'],
+    ['pocAxisLabel', 0],
+    ['pocNameLabel', 'yes'],
+    ['pocPriceLine', 1],
   ])('reads a bad %s (%s) as its default, alone', (field, value) => {
     const kept = { ...DEFAULT_TPO_SETTINGS, session: 'monthly', blockMinutes: 60 };
     const out = sanitizeTpoSettings({ ...kept, [field]: value });
@@ -171,6 +189,13 @@ describe('tpo settings', () => {
   it('reads a save made before the Profile tab as the default chart', () => {
     const old = Object.fromEntries(Object.entries(DEFAULT_TPO_SETTINGS).slice(0, 26));
     expect(Object.keys(old).at(-1)).toBe('levelLineStyle');
+    expect(sanitizeTpoSettings(old)).toEqual(DEFAULT_TPO_SETTINGS);
+    expect(isDefaultTpoSettings(old as never)).toBe(true);
+  });
+
+  it('reads a save made before the Volume and Style tabs as the default chart', () => {
+    const old = Object.fromEntries(Object.entries(DEFAULT_TPO_SETTINGS).slice(0, -5));
+    expect(Object.keys(old).at(-1)).toBe('singlePrints');
     expect(sanitizeTpoSettings(old)).toEqual(DEFAULT_TPO_SETTINGS);
     expect(isDefaultTpoSettings(old as never)).toBe(true);
   });
