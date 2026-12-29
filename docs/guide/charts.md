@@ -202,7 +202,11 @@ The MACD line is the **Fast** average minus the **Slow** one; **Signal** is the 
 
 The [Order Book Heatmap](order-flow.md#order-book-heatmap) has no inputs.
 
-The [GEX Profile, Expected Move, GEX Curve and Greek Exposure](options.md#studies-on-the-chart) have an **Expiry** input: **Nearest expiry** or **All expiries**.
+The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Cloud](options.md#studies-on-the-chart) have an **Expiry** input: **Nearest expiry** or **All expiries**.
+
+#### Options Odds Cloud bands
+
+[Options Odds Cloud](options.md#studies-on-the-chart) has **Inner band %** (50 at the start), **Middle band %** (68) and **Outer band %** (95): the chance, by the options market, of price ending inside each band at an expiry. Each takes 1 to 99. They are drawn widest first, whichever input holds the widest, and equal ones once.
 
 #### Greek Exposure greek
 

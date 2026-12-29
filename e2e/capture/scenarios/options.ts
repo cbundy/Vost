@@ -309,6 +309,75 @@ async function dashboard(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options?*');
 }
 
+/** The texts the next repaint of the chart writes. */
+async function paintedTexts(page: Page, box: { x: number; y: number; width: number; height: number }): Promise<string[]> {
+  await page.evaluate(() => {
+    const proto = CanvasRenderingContext2D.prototype;
+    const real = proto.fillText;
+    const painted = new Set<string>();
+    proto.fillText = function (text, x, y, maxWidth) {
+      painted.add(text);
+      real.call(this, text, x, y, maxWidth);
+    };
+    Object.assign(window, {
+      textsRead: () => {
+        proto.fillText = real;
+        return [...painted];
+      },
+    });
+  });
+  // The crosshair repaints the pane.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2 + 5, box.y + box.height / 2);
+  await page.waitForTimeout(300);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+  return page.evaluate(() => (window as unknown as { textsRead(): string[] }).textsRead());
+}
+
+/** Options Odds Cloud on the daily BTC chart, where the fake chain's 2, 9 and 30 day expiries fit on screen. */
+async function oddsCloud(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = page.locator('.legend-row', { hasText: 'Options Odds Cloud' });
+
+  await ctx.step('the + of Options Odds Cloud draws the bands widening to each expiry', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await pricedLikeTheChart(page);
+    await open(ctx, { sidePanel: 'options', timeframe: '1d' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.locator('.options-move-value', { hasText: '±' }).waitFor();
+    await panel.getByRole('button', { name: 'Add Options Odds Cloud' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await row.waitFor();
+    const box = (await page.locator('.chart-container').boundingBox())!;
+    // Zoom out in time and scroll left, so the 30 days past the last bar are on screen.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < (narrow ? 5 : 3); i++) await page.mouse.wheel(0, 100);
+    await page.waitForTimeout(300);
+    await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * (narrow ? 0.1 : 0.2), box.y + box.height / 2, { steps: 10 });
+    await page.mouse.up();
+    // The options' odds reach far past the range of the bars: show more prices.
+    for (let i = 0; i < 3; i++) await squeezePriceScale(page);
+    const texts = await paintedTexts(page, box);
+    const absent = ['50%', '68%', '95%'].filter((band) => !texts.includes(band));
+    if (absent.length > 0 || texts.some((t) => t.includes('NaN'))) throw new Error(`the chart reads ${texts.join(' | ')}`);
+    if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('Options Odds Cloud has a note');
+  });
+  await ctx.screenshot('odds-cloud');
+  await row.hover();
+  await page.getByRole('button', { name: 'Options Odds Cloud - Remove' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options?*');
+}
+
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
 async function squeezePriceScale(page: Page) {
   const box = (await page.locator('.chart-container').boundingBox())!;
@@ -519,7 +588,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -597,6 +666,7 @@ export const options: Scenario = {
       await flowOnChart(ctx);
       await page.unroute('**/api/options?*');
       await dashboard(ctx);
+      await oddsCloud(ctx);
       await heatmap(ctx);
       await exposureHistory(ctx);
       return;
@@ -783,6 +853,7 @@ export const options: Scenario = {
 
     await page.setViewportSize(VIEWPORTS.desktop);
     await dashboard(ctx);
+    await oddsCloud(ctx);
     await heatmap(ctx);
     await exposureHistory(ctx);
   },

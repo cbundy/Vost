@@ -44,6 +44,10 @@ export const SETTING_HELP = {
   'param.greek-exposure.greek': h('Greek', 'Which dealer exposure the bars show at each strike: delta, gamma, vanna or charm.', 'greek-exposure-greek'),
   'param.greek-exposure.expiry': h('Expiry', 'Which options the bars count: every expiry together, or only the next one to expire.', 'options-study-expiry'),
   'param.options-dashboard.position': h('Position', 'The corner of the chart the table of figures stands in.', 'options-dashboard-position'),
+  'param.odds-cloud.expiry': h('Expiry', 'Nearest expiry draws the cloud to the next expiry. All expiries draws it through each expiry, to the last.', 'options-study-expiry'),
+  'param.odds-cloud.inner': h('Inner band %', 'The chance, by the options market, of price ending inside this band at each expiry.', 'options-odds-cloud-bands'),
+  'param.odds-cloud.middle': h('Middle band %', 'The chance of price ending inside this band. 68% is about one standard deviation.', 'options-odds-cloud-bands'),
+  'param.odds-cloud.outer': h('Outer band %', 'The chance of price ending inside this band. A higher chance makes a wider band.', 'options-odds-cloud-bands'),
 
   'param.flow-by-strike.side': h('Side', 'Which edge of the chart the bars grow from. Move to in the legend row’s menu changes it too.', 'flow-by-strike-side'),
 
