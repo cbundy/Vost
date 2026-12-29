@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import type { IChartApi, ISeriesApi } from 'lightweight-charts';
+import type { IChartApi } from 'lightweight-charts';
 import { downColor, upColor } from '../../lib/theme';
 import { useStore } from '../../state/store';
 import { CountdownPrimitive, type CountdownBar } from './countdownPrimitive';
+import type { MainSeriesApi } from './mainSeries';
 
 export interface CountdownTimerDeps {
   doc?: { readonly hidden: boolean };
@@ -22,10 +23,10 @@ export function startCountdownTimer(on: boolean, tick: () => void, deps: Countdo
   return () => clearTick(timer);
 }
 
-/** Attaches the countdown label to the candle series and keeps it counting while it is switched on. Not shown in replay. */
+/** Attaches the countdown label to the main series and keeps it counting while it is switched on. Not shown in replay. */
 export function useBarCountdown(
   chart: IChartApi | null,
-  series: ISeriesApi<'Candlestick'> | null,
+  series: MainSeriesApi | null,
   getBar: () => CountdownBar | null,
   timeframe: string,
   replayPhase: string | null,

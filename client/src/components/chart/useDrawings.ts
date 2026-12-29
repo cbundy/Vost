@@ -1,4 +1,4 @@
-import type { IChartApi, ISeriesApi } from 'lightweight-charts';
+import type { IChartApi } from 'lightweight-charts';
 import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { MOUSE_HIT, TOUCH_HIT, WEAK_MAGNET_PX, snapToBar, type Pt } from '../../lib/drawingGeometry';
@@ -51,6 +51,7 @@ import { useDrawingSettings } from './useDrawingSettings';
 import type { DragMods } from './tools/types';
 import { ANCHOR_COUNTS, CAPTION_TOOLS, CELL_TOOLS, GLYPH_TOOLS, PANE_TOOLS, TEXT_TOOLS, TRANSIENT_TOOLS, VALIDATORS, getTool, type DrawingTool } from './tools';
 import { useChart, useChartStore } from '../../state/chartContext';
+import type { MainSeriesApi } from './mainSeries';
 
 export { CURSOR, ERASER };
 
@@ -140,7 +141,7 @@ function isEditable(t: EventTarget | null): boolean {
  */
 export function useDrawings(
   chart: IChartApi | null,
-  series: ISeriesApi<'Candlestick'> | null,
+  series: MainSeriesApi | null,
   containerRef: RefObject<HTMLDivElement | null>,
   /** Whether this chart is the active one: only then do the keyboard shortcuts act on it. */
   active = true,
@@ -510,7 +511,7 @@ export function useDrawings(
     };
   }, [chart, containerRef, editorPlace]);
 
-  /* Primitive on the candle series. */
+  /* Primitive on the main series. */
   useEffect(() => {
     if (!chart || !series) return;
     let cachedFor: unknown = null;

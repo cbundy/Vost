@@ -1,6 +1,6 @@
 /** Feeds and draws the options studies of one chart, and says why they draw nothing when they cannot. */
 import { useEffect, useMemo, useRef } from 'react';
-import type { IChartApi, ISeriesApi } from 'lightweight-charts';
+import type { IChartApi } from 'lightweight-charts';
 import type { OptionsCurrency } from '../../../../shared/options.ts';
 import type { IndicatorSpec } from '../../lib/indicatorCompute';
 import { optionsCurrency } from '../../lib/options';
@@ -11,6 +11,7 @@ import { useStore } from '../../state/store';
 import type { Candle } from '../../types';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
 import { useOptions, type OptionsState } from './useOptions';
+import type { MainSeriesApi } from '../chart/mainSeries';
 
 export const NO_OPTIONS_FOR_SYMBOL = 'No options data for this symbol';
 export const OPTIONS_UNAVAILABLE = 'Options data unavailable';
@@ -26,7 +27,7 @@ export function studyFeed(studies: number, market: { symbol: string; providerId:
 export const fetchNote = ({ data, error }: OptionsState): string | null => (!data && error ? OPTIONS_UNAVAILABLE : null);
 
 /** Returns the note of the legend rows. `drawn` are the indicators shown on this timeframe. */
-export function useOptionsStudies(chart: IChartApi | null, series: ISeriesApi<'Candlestick'> | null, drawn: readonly IndicatorSpec[], candles: readonly Candle[]): string | null {
+export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi | null, drawn: readonly IndicatorSpec[], candles: readonly Candle[]): string | null {
   const providerId = useChart((s) => s.providerId);
   const symbol = useChart((s) => s.symbol);
   const timeframe = useChart((s) => s.timeframe);

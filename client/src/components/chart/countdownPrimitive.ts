@@ -1,5 +1,6 @@
-import type { ISeriesApi, ISeriesPrimitive, ISeriesPrimitiveAxisView, SeriesAttachedParameter, Time } from 'lightweight-charts';
+import type { ISeriesPrimitive, ISeriesPrimitiveAxisView, SeriesAttachedParameter, Time } from 'lightweight-charts';
 import { barCountdownSeconds, fmtCountdown } from '../../lib/barCountdown';
+import type { MainSeriesApi } from './mainSeries';
 
 export type CountdownBar = { time: number; close: number; up: boolean; color?: string };
 
@@ -17,7 +18,7 @@ function textOn(color: string): string {
 
 /** A price-scale label under the last price: the time left in the last bar. */
 export class CountdownPrimitive implements ISeriesPrimitive<Time> {
-  private series: ISeriesApi<'Candlestick'> | null = null;
+  private series: MainSeriesApi | null = null;
   private requestUpdate: (() => void) | null = null;
   /** The label as of the last repaint `tick` asked for. */
   private asked: string | null = null;
@@ -41,7 +42,7 @@ export class CountdownPrimitive implements ISeriesPrimitive<Time> {
   }
 
   attached(p: SeriesAttachedParameter<Time>): void {
-    this.series = p.series as ISeriesApi<'Candlestick'>;
+    this.series = p.series as unknown as MainSeriesApi;
     this.requestUpdate = p.requestUpdate;
   }
 

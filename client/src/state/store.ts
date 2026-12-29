@@ -21,6 +21,7 @@ import type { SyncChange } from '../lib/layoutSync';
 import { sanitizeTimeRange } from '../lib/timeRange';
 import * as wl from '../lib/watchlist';
 import { sanitizePriceScaleMode } from '../lib/priceScaleMode';
+import { sanitizeChartType } from '../lib/chartTypes';
 import { DOCK_DEFAULT, PINE_DEFAULT, SIDEBAR_DEFAULT, sanitizeStoredSize } from '../lib/paneSizes';
 import {
   DEFAULT_ARRANGEMENT_ID,
@@ -84,6 +85,7 @@ interface Prefs {
   timeZone?: string;
   btRange?: TimeRange;
   priceScaleMode?: unknown;
+  chartType?: unknown;
   sidebarWidth?: number;
   pineWidth?: number;
   dockHeight?: number;
@@ -184,6 +186,7 @@ function chartInitialFrom(p: Partial<Prefs>): ChartInitial {
     showTrades: p.showTrades ?? true,
     btRange: sanitizeTimeRange(p.btRange),
     priceScaleMode: sanitizePriceScaleMode(p.priceScaleMode),
+    chartType: sanitizeChartType(p.chartType),
   };
 }
 
@@ -209,6 +212,7 @@ export function layoutSnapshot(s: Pick<AppState, 'arrangementId' | 'activeChartI
         showTrades: c.showTrades,
         btRange: c.btRange,
         ...(c.priceScaleMode === 'linear' ? {} : { priceScaleMode: c.priceScaleMode }),
+        ...(c.chartType === 'candle' ? {} : { chartType: c.chartType }),
       };
     }),
     sizes: s.layoutSizes,
@@ -430,6 +434,7 @@ export const useStore = create<AppState>()((set, get) => {
       timeZone: s.timeZone,
       btRange: c.btRange,
       priceScaleMode: c.priceScaleMode,
+      ...(c.chartType === 'candle' ? {} : { chartType: c.chartType }),
       sidebarWidth: s.sidebarWidth,
       pineWidth: s.pineWidth,
       dockHeight: s.dockHeight,

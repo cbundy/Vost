@@ -135,6 +135,20 @@ describe('named layouts in the app store', () => {
     expect(app.getState().layoutDirty).toBe(false);
   });
 
+  it('a named layout stored without a chart type is not modified after opening, and another type makes it so', async () => {
+    const app = await fresh();
+    app.getState().init();
+    expect(app.getState().copyLayout('Old')).toBe(true);
+    const old = stored('savedLayouts.v1').layouts.find((l: { name: string }) => l.name === 'Old');
+    expect('chartType' in old.layout.charts[0]).toBe(false);
+    expect(app.getState().openLayout(old.id)).toBe(true);
+    expect(app.getState().layoutDirty).toBe(false);
+    chartOf(app).getState().setChartType('line');
+    expect(app.getState().layoutDirty).toBe(true);
+    chartOf(app).getState().setChartType('candle');
+    expect(app.getState().layoutDirty).toBe(false);
+  });
+
   it('opening with autosave on first saves the pending change into the layout being left', async () => {
     const app = await fresh();
     app.getState().init();

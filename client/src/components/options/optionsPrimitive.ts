@@ -1,5 +1,5 @@
 /** One series primitive that draws every options study of a chart. */
-import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, SeriesAttachedParameter, Time } from 'lightweight-charts';
+import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time } from 'lightweight-charts';
 import type { OptionsSnapshot } from '../../../../shared/options.ts';
 import { timeToLogical } from '../../lib/drawingGeometry';
 import { STUDY_PLOTS, type OptionsStudySpec, type StudyPlot } from '../../lib/optionsStudies';
@@ -7,6 +7,7 @@ import { resolveRow, withOpacity } from '../../lib/plotStyle';
 import { chartTheme, themeFont } from '../../lib/theme';
 import { moveSteps, type MoveStep } from './expectedMove';
 import { gexBarHeight, gexBars, gexRows } from './gexProfile';
+import type { MainSeriesApi } from '../chart/mainSeries';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -40,7 +41,7 @@ function label(ctx: CanvasRenderingContext2D, text: string, right: number, y: nu
 
 export class OptionsPrimitive implements ISeriesPrimitive<Time> {
   private chart: IChartApiBase<Time> | null = null;
-  private series: ISeriesApi<'Candlestick'> | null = null;
+  private series: MainSeriesApi | null = null;
   private requestUpdate: (() => void) | null = null;
   private readonly views: IPrimitivePaneView[];
 
@@ -61,7 +62,7 @@ export class OptionsPrimitive implements ISeriesPrimitive<Time> {
 
   attached(p: SeriesAttachedParameter<Time>): void {
     this.chart = p.chart;
-    this.series = p.series as ISeriesApi<'Candlestick'>;
+    this.series = p.series as unknown as MainSeriesApi;
     this.requestUpdate = p.requestUpdate;
   }
 

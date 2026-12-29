@@ -803,6 +803,7 @@ describe('chart registry and flat prefs', () => {
     timeZone: 'Asia/Tehran',
     btRange: { from: 100, to: 200 },
     priceScaleMode: 'log',
+    chartType: 'hlc-area',
     sidebarWidth: 333,
     pineWidth: 444,
     dockHeight: 255,
@@ -854,6 +855,7 @@ describe('chart registry and flat prefs', () => {
     expect(c.showTrades).toBe(false);
     expect(c.btRange).toEqual({ from: 100, to: 200 });
     expect(c.priceScaleMode).toBe('log');
+    expect(c.chartType).toBe('hlc-area');
     expect(app.timeZone).toBe('Asia/Tehran');
     expect([app.sidebarWidth, app.pineWidth, app.dockHeight]).toEqual([333, 444, 255]);
     expect([app.drawingMagnetStrength, app.drawingsLocked, app.drawingStayMode]).toEqual(['strong', true, true]);
@@ -868,6 +870,17 @@ describe('chart registry and flat prefs', () => {
       track(useStore);
       useStore.getState().init();
       expect(getActiveChart().getState().priceScaleMode).toBe('linear');
+    }
+  });
+
+  it('loads a missing or bad saved chart type as Candle', async () => {
+    for (const bad of [undefined, 'volume-footprint', 7]) {
+      vi.resetModules();
+      seedRaw('prefs.v1', JSON.stringify({ ...seed(), chartType: bad }));
+      const { useStore, getActiveChart } = await import('./store');
+      track(useStore);
+      useStore.getState().init();
+      expect(getActiveChart().getState().chartType).toBe('candle');
     }
   });
 

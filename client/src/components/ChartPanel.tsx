@@ -1,7 +1,6 @@
-import { borderDownColor, borderUpColor, chartTheme, downColor, theme, themeFont, upColor, useAppearance, wickDownColor, wickUpColor } from '../lib/theme';
+import { chartTheme, downColor, theme, themeFont, upColor, useAppearance } from '../lib/theme';
 import {
   AreaSeries,
-  CandlestickSeries,
   ColorType,
   CrosshairMode,
   HistogramSeries,
@@ -53,6 +52,8 @@ import { PriceScaleButtons } from './PriceScaleButtons';
 import { useVisibleHighLow } from './chart/useVisibleHighLow';
 import { mergeBarColors, sameBarColors } from '../lib/pine/barColors';
 import { useDrawings } from './chart/useDrawings';
+import { itemAt, mainItems, tickItems, type MainItem } from '../lib/chartTypes';
+import { MainSeriesView, mainSeriesColors, type MainSeriesApi } from './chart/mainSeries';
 import { DrawingTextEditor } from './DrawingTextEditor';
 import { DrawingToolbar } from './DrawingToolbar';
 import { DrawingSettingsDialog } from './DrawingSettingsDialog';
@@ -77,18 +78,6 @@ type IndEntry = {
 
 const RIGHT_OFFSET = 3;
 const LINE_STYLE = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted } as const;
-
-function toCandleData(c: { time: number; open: number; high: number; low: number; close: number }, barColors?: Map<number, string>) {
-  const color = barColors?.get(c.time);
-  return {
-    time: c.time as UTCTimestamp,
-    open: c.open,
-    high: c.high,
-    low: c.low,
-    close: c.close,
-    ...(color && { color, wickColor: color, borderColor: color }),
-  };
-}
 
 function mapIndicatorPoint(st: StyledBuiltin, point: { time: number; value?: number; color?: string }) {
   const time = point.time as UTCTimestamp;
@@ -117,6 +106,7 @@ export function ChartPanel({
   const btResult = useChart((s) => s.btResult);
   const showTrades = useChart((s) => s.showTrades);
   const setShowTrades = useChart((s) => s.setShowTrades);
+  const chartType = useChart((s) => s.chartType);
   const priceScaleMode = useChart((s) => s.priceScaleMode);
   const setPriceScaleMode = useChart((s) => s.setPriceScaleMode);
   const loadState = useChart((s) => s.loadState);
@@ -139,7 +129,9 @@ export function ChartPanel({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const mainSeriesRef = useRef<MainSeriesApi | null>(null);
+  /** The items the main series holds: what the legend and the countdown read the drawn values and colour from. */
+  const itemsRef = useRef<MainItem[]>([]);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const indMapRef = useRef(new Map<string, IndEntry>());
   const lastDataKeyRef = useRef('');
@@ -162,7 +154,7 @@ export function ChartPanel({
       if (!busy) setFilled((n) => n + 1);
     },
   }));
-  /** The bars the candle series was last sent in full, which after a cancelled switch are not the last ones seen. */
+  /** The bars the main series was last sent in full, which after a cancelled switch are not the last ones seen. */
   const shownCandlesRef = useRef<Candle[] | null>(null);
   const paneStateRef = useRef<PaneState>(newPaneState());
   const paneLegendsRef = useRef<HTMLDivElement | null>(null);
@@ -217,27 +209,23 @@ export function ChartPanel({
       },
     });
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: upColor(),
-      downColor: downColor(),
-      borderVisible: true,
-      borderUpColor: borderUpColor(),
-      borderDownColor: borderDownColor(),
-      wickUpColor: wickUpColor(),
-      wickDownColor: wickDownColor(),
+    const mainSeries: MainSeriesApi = chart.addCustomSeries(new MainSeriesView(), {
+      chartType: chartStore.getState().chartType,
+      ...mainSeriesColors(),
       priceLineWidth: 1,
       priceLineStyle: LineStyle.Dotted,
     });
 
     chart.panes()[0]?.setStretchFactor(1); // the price pane is 1; a new sub pane is DEFAULT_SUB_FACTOR of it
     chartRef.current = chart;
-    candleSeriesRef.current = candleSeries;
-    markersRef.current = createSeriesMarkers(candleSeries, []);
+    mainSeriesRef.current = mainSeries;
+    markersRef.current = createSeriesMarkers(mainSeries, []);
     setChartApi(chart);
 
     return () => {
       markersRef.current = null;
-      candleSeriesRef.current = null;
+      mainSeriesRef.current = null;
+      itemsRef.current = [];
       chartRef.current = null;
       indMapRef.current.clear();
       switcher.cancel();
@@ -248,7 +236,7 @@ export function ChartPanel({
     };
   }, []);
 
-  /* ---------------- theme change: repaint the chart and its candles in place ---------------- */
+  /* ---------------- theme change: repaint the chart in place (the main series follows in its own effect) ---------------- */
   const appearance = useAppearance();
   useEffect(() => {
     const repaint = () => chartRef.current?.applyOptions({
@@ -263,14 +251,6 @@ export function ChartPanel({
       timeScale: { borderColor: chartTheme.scaleBorder },
     });
     repaint();
-    candleSeriesRef.current?.applyOptions({
-      upColor: upColor(),
-      downColor: downColor(),
-      borderUpColor: borderUpColor(),
-      borderDownColor: borderDownColor(),
-      wickUpColor: wickUpColor(),
-      wickDownColor: wickDownColor(),
-    });
     // A bundled face may still be downloading: once it is ready, apply the options again so the axis text does
     // not stay on the fallback font.
     let live = true;
@@ -285,7 +265,7 @@ export function ChartPanel({
 
   /* ---------------- price precision ---------------- */
   useEffect(() => {
-    const series = candleSeriesRef.current;
+    const series = mainSeriesRef.current;
     if (!series) return;
     series.applyOptions({
       priceFormat: { type: 'price', precision, minMove: Number(`1e-${precision}`) },
@@ -451,7 +431,7 @@ export function ChartPanel({
   const barColorsRef = useRef(mergedBarColors);
   if (!sameBarColors(barColorsRef.current, mergedBarColors)) barColorsRef.current = mergedBarColors;
   const barColors = barColorsRef.current;
-  /** The colors the candle series was last sent. */
+  /** The colors the main series was last sent. */
   const sentBarColorsRef = useRef<Map<number, string>>(barColors);
   const narrow = useMediaQuery('(max-width: 600px)');
   /* The crosshair lines follow the cursor kind (the price and time labels stay in every kind). */
@@ -462,15 +442,16 @@ export function ChartPanel({
   }, [chartApi, cursorKind]);
   const lastBarRef = useRef({ candles, barColors });
   lastBarRef.current = { candles, barColors };
-  useBarCountdown(chartApi, chartApi ? candleSeriesRef.current : null, () => {
+  useBarCountdown(chartApi, chartApi ? mainSeriesRef.current : null, () => {
     const { candles: cs, barColors: bc } = lastBarRef.current;
     const c = cs[cs.length - 1];
-    return c ? { time: c.time, close: c.close, up: c.close >= c.open, color: bc.get(c.time) } : null;
+    // The colour of the last-price label, which the chart type decides.
+    return c ? { time: c.time, close: c.close, up: c.close >= c.open, color: itemAt(itemsRef.current, c.time)?.color ?? bc.get(c.time) } : null;
   }, timeframe, replayPhase);
-  const optionsNote = useOptionsStudies(chartApi, chartApi ? candleSeriesRef.current : null, drawn, candles);
+  const optionsNote = useOptionsStudies(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNote), [indicators, timeframe, pineRuns, optionsNote]);
-  useVisibleHighLow(chartApi, chartApi ? candleSeriesRef.current : null);
-  const drawings = useDrawings(chartApi, chartApi ? candleSeriesRef.current : null, containerRef, active);
+  useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
+  const drawings = useDrawings(chartApi, chartApi ? mainSeriesRef.current : null, containerRef, active);
 
   /* Entering replay: remember the view before the data effect cuts the bars. Exit restores it (below). */
   useEffect(() => {
@@ -551,16 +532,26 @@ export function ChartPanel({
 
   /* ---------------- push data (full or incremental) ---------------- */
 
+  /* The bars as the chart type draws them, in the theme's colours. */
+  function buildItems(candles: readonly Candle[], colors: Map<number, string>): MainItem[] {
+    return mainItems(candles, colors, chartStore.getState().chartType, { up: upColor(), down: downColor() });
+  }
+
+  function sendItems(series: MainSeriesApi, items: MainItem[]) {
+    itemsRef.current = items;
+    series.setData(items);
+  }
+
   /* A new series: the bars and the view. Read what the chart shows now, which the new view may carry over. */
   function showSwitchedBars(
     candles: Candle[],
-    { data, colors }: { data: ReturnType<typeof toCandleData>[]; colors: Map<number, string> },
+    { data, colors }: { data: MainItem[]; colors: Map<number, string> },
     series: SeriesIdentity,
     dataKey: string,
   ) {
     const chart = chartRef.current;
-    const candleSeries = candleSeriesRef.current;
-    if (!chart || !candleSeries) return;
+    const mainSeries = mainSeriesRef.current;
+    if (!chart || !mainSeries) return;
     const ts = chart.timeScale();
     const oldLogical = ts.getVisibleLogicalRange();
     const prev = shownCandlesRef.current;
@@ -572,8 +563,8 @@ export function ChartPanel({
     sentBarColorsRef.current = colors;
     // Emptied first. The other series are empty by now, and lightweight-charts (5.2.1) given the same bar times again
     // for its only series with data keeps the old time points, so later pushes and clears work on the wrong ones.
-    candleSeries.setData([]);
-    candleSeries.setData(data);
+    mainSeries.setData([]);
+    sendItems(mainSeries, data);
     shownCandlesRef.current = candles;
     lastLeftEdgeRef.current = null; // the fit below is not a scroll back: do not page for it
     carryingRef.current = false;
@@ -614,8 +605,8 @@ export function ChartPanel({
 
   useEffect(() => {
     const chart = chartApi;
-    const candleSeries = candleSeriesRef.current;
-    if (!chart || !candleSeries || candles.length === 0) return;
+    const mainSeries = mainSeriesRef.current;
+    if (!chart || !mainSeries || candles.length === 0) return;
 
     const dataChanged = lastDataKeyRef.current !== dataKey;
     // The rest of this effect changes series in place, so they have to be filled.
@@ -660,7 +651,7 @@ export function ChartPanel({
         ...builtin.map(({ entry }) => () => entry.series.setData([])),
         ...clearPineSteps(dataKey),
         ...fillSteps(
-          () => ({ data: candles.map((c) => toCandleData(c, barColorsRef.current)), colors: barColorsRef.current }),
+          () => ({ data: buildItems(candles, barColorsRef.current), colors: barColorsRef.current }),
           (bars) => showSwitchedBars(candles, bars, series, dataKey),
         ),
         // Computing and styling each indicator are steps of their own, and so is making each series' points.
@@ -684,11 +675,17 @@ export function ChartPanel({
       return;
     }
 
-    if (incremental && sentBarColorsRef.current === barColors) {
-      candleSeries.update(toCandleData(candles[candles.length - 1], barColors));
+    const last = candles[candles.length - 1];
+    const ticked =
+      incremental && sentBarColorsRef.current === barColors
+        ? tickItems(itemsRef.current, candles, barColors.get(last.time), chartStore.getState().chartType, { up: upColor(), down: downColor() })
+        : null;
+    if (ticked) {
+      itemsRef.current = ticked;
+      mainSeries.update(ticked[ticked.length - 1]);
     } else {
       // Also when only the bar colors changed since the last send: the update path would recolor one bar.
-      candleSeries.setData(candles.map((c) => toCandleData(c, barColors)));
+      sendItems(mainSeries, buildItems(candles, barColors));
     }
     shownCandlesRef.current = candles;
 
@@ -760,16 +757,32 @@ export function ChartPanel({
 
   /* Only the bar colors changed (new run, script hidden or removed, replay cutoff): re-send the bars, keep the view. */
   useEffect(() => {
-    const candleSeries = candleSeriesRef.current;
-    if (!chartApi || !candleSeries || candles.length === 0) return;
+    const mainSeries = mainSeriesRef.current;
+    if (!chartApi || !mainSeries || candles.length === 0) return;
     const send = () => {
       if (sentBarColorsRef.current === barColorsRef.current) return;
       sentBarColorsRef.current = barColorsRef.current;
-      candleSeries.setData(lastBarRef.current.candles.map((c) => toCandleData(c, barColorsRef.current)));
+      sendItems(mainSeries, buildItems(lastBarRef.current.candles, barColorsRef.current));
     };
     afterSwitch(send);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartApi, barColors]);
+
+  /* Another chart type, or another appearance (the items carry the last-price label's colour): the same series takes
+     the new options and the bars built again, the view kept. */
+  useEffect(() => {
+    const mainSeries = mainSeriesRef.current;
+    if (!chartApi || !mainSeries) return;
+    mainSeries.applyOptions({ chartType, ...mainSeriesColors() });
+    if (candles.length === 0) return;
+    afterSwitch(() => {
+      sentBarColorsRef.current = barColorsRef.current;
+      sendItems(mainSeries, buildItems(lastBarRef.current.candles, barColorsRef.current));
+      updateLegend(legendBarRef.current);
+    });
+    // Only the type and the appearance: new bars are sent by the data effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chartApi, chartType, appearance]);
 
   /* Scrolling or zooming back to within a page's reach of the first loaded bar asks for the next older page. */
   useEffect(() => {
@@ -822,7 +835,10 @@ export function ChartPanel({
     cancelAnimationFrame(legendRaf.current);
     legendRaf.current = requestAnimationFrame(() => {
       const adjustment = legendAdjustment({ providerId, symbol: chartSymbol, dataLabel, activeDatasetId });
-      writeLegend(el, legendHtml(c, dataLabel, useStore.getState().timeZone, marketRef.current, adjustment));
+      // The values drawn (Heikin Ashi ones on Heikin Ashi), not the real bar's.
+      const item = itemAt(itemsRef.current, c.time);
+      const shown = item ? { time: c.time, ...item.drawn, volume: item.volume } : c;
+      writeLegend(el, legendHtml(shown, dataLabel, useStore.getState().timeZone, marketRef.current, adjustment));
     });
   }
 
@@ -834,12 +850,10 @@ export function ChartPanel({
 
   useEffect(() => {
     const chart = chartApi;
-    const candleSeries = candleSeriesRef.current;
-    if (!chart || !candleSeries) return;
+    const mainSeries = mainSeriesRef.current;
+    if (!chart || !mainSeries) return;
     const handler = (param: MouseEventParams<Time>) => {
-      const data = param.seriesData.get(candleSeries) as
-        | { open: number; high: number; low: number; close: number }
-        | undefined;
+      const data = param.seriesData.get(mainSeries) as MainItem | undefined;
       const state = chartStore.getState();
       const last = state.candles[state.candles.length - 1];
       if (!data || !param.time) {
@@ -848,7 +862,7 @@ export function ChartPanel({
       }
       const time = param.time as number;
       const bar = state.candles.find((c) => c.time === time);
-      updateLegend({ time, ...data, volume: bar?.volume ?? 0 });
+      updateLegend({ time, ...data.drawn, volume: bar?.volume ?? 0 });
     };
     chart.subscribeCrosshairMove(handler);
     return () => chart.unsubscribeCrosshairMove(handler);
@@ -860,9 +874,9 @@ export function ChartPanel({
   activeRef.current = active;
   useEffect(() => {
     const chart = chartApi;
-    const candleSeries = candleSeriesRef.current;
+    const mainSeries = mainSeriesRef.current;
     const el = containerRef.current;
-    if (!chart || !candleSeries || !el) return;
+    if (!chart || !mainSeries || !el) return;
     const id = chartStore.getState().id;
     let publishingCrosshair = false;
     let applyingCrosshair = false;
@@ -874,7 +888,7 @@ export function ChartPanel({
       if (applyingCrosshair || !useStore.getState().sync.crosshair) return;
       if (param.point && param.time != null) {
         if (!param.sourceEvent) return; // a programmatic move (a sync landing here), not the person
-        const price = candleSeries.coordinateToPrice(param.point.y);
+        const price = mainSeries.coordinateToPrice(param.point.y);
         if (price == null) return;
         const s = chartStore.getState();
         publishingCrosshair = true;
@@ -914,7 +928,7 @@ export function ChartPanel({
           }
           const bar = s.candles.find((c) => c.time === t);
           const same = pos.providerId === s.providerId && pos.symbol === s.symbol;
-          chart.setCrosshairPosition(same ? pos.price : (bar?.close ?? pos.price), t as UTCTimestamp, candleSeries);
+          chart.setCrosshairPosition(same ? pos.price : (bar?.close ?? pos.price), t as UTCTimestamp, mainSeries);
         } finally {
           applyingCrosshair = false;
         }
@@ -1076,7 +1090,7 @@ export function ChartPanel({
       {drawings.settings && <DrawingSettingsDialog key={drawings.settings.drawing.id} model={drawings.settings} />}
       {active && favorites.length > 0 && <FavoritesBar {...drawingControls} />}
       <ChartRangeBar chartApi={chartApi} />
-      <ChartContextMenu containerRef={containerRef} seriesRef={candleSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} />
+      <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} />
       <PriceScaleButtons control={priceScale} mode={priceScaleMode} onMode={setPriceScaleMode} disabled={candles.length === 0} />
       <div className="chart-toolbar">
         {narrow && <DrawingMenu {...drawingControls} />}

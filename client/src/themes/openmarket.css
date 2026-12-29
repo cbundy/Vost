@@ -642,6 +642,89 @@
   border-radius: 6px;
 }
 
+/* The chart type button and its menu (still 0756). The menu is fixed, so the scroll box does not clip it. */
+:root[data-theme='openmarket'] .topbar-om .chart-type-btn {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .chart-type-pop {
+  width: 232px;
+  padding: 4px;
+  gap: 0;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-scroll .chart-type-pop {
+  top: 84px;
+  max-height: calc(100vh - 92px);
+  max-height: calc(100dvh - 92px);
+}
+
+:root[data-theme='openmarket'] .chart-type-list {
+  display: flex;
+  flex-direction: column;
+}
+
+:root[data-theme='openmarket'] .chart-type-group {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--floating-border, var(--border));
+}
+
+:root[data-theme='openmarket'] .chart-type-group:last-child {
+  border-bottom: 0;
+}
+
+:root[data-theme='openmarket'] .topbar-om .chart-type-pop .chart-type-group > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 30px;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+
+:root[data-theme='openmarket'] .topbar-om .chart-type-pop .chart-type-group > button:hover:not([aria-disabled='true']),
+:root[data-theme='openmarket'] .topbar-om .chart-type-pop .chart-type-group > button:focus-visible,
+:root[data-theme='openmarket'] .topbar-om .chart-type-pop .chart-type-group > button[aria-checked='true'] {
+  background: var(--hover, rgba(127, 127, 127, 0.12));
+}
+
+:root[data-theme='openmarket'] .topbar-om .chart-type-pop .chart-type-group > button[aria-disabled='true'] {
+  color: var(--muted-2);
+  cursor: default;
+}
+
+:root[data-theme='openmarket'] .chart-type-list .chart-type-icon {
+  flex: none;
+  width: 18px;
+}
+
+:root[data-theme='openmarket'] .chart-type-label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+:root[data-theme='openmarket'] .chart-type-sub {
+  font-size: 11px;
+  color: var(--muted-2);
+}
+
 /* Pop-ups of the scrolling part leave it: fixed, at their place in the flow, so the scroll box does not clip them. */
 :root[data-theme='openmarket'] .topbar-om .topbar-scroll .layout-menu,
 :root[data-theme='openmarket'] .topbar-om .topbar-scroll .symbol-suggestions {
@@ -729,6 +812,12 @@
 
   :root[data-theme='openmarket'] .topbar-om .topbar-pinned .topbar-more-pop {
     top: 106px;
+  }
+
+  /* A phone has it in More. */
+  :root[data-theme='openmarket'] .topbar-om .topbar-pinned .chart-type-pop {
+    max-height: calc(100vh - 114px);
+    max-height: calc(100dvh - 114px);
   }
 
   :root[data-theme='openmarket'] .topbar-om .topbar-scroll .layout-menu {

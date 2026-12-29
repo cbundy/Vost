@@ -12,6 +12,7 @@ import { useStore } from '../state/store';
 import { HelpIcon, RedoIcon, ReplayIcon, StarIcon, UndoIcon, UploadIcon } from './Icons';
 import type { Interval } from '../types';
 import { useActiveDrawings } from './chart/activeDrawings';
+import { ChartTypeMenu } from './ChartTypeMenu';
 import { useChart, useChartStore } from '../state/chartContext';
 
 export const ADD_INTERVAL = '__add-interval';
@@ -140,6 +141,7 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
       </select>
     </div>
   );
+  const chartTypeMenu = (after?: () => void) => <ChartTypeMenu onPicked={after} />;
   const liveInfo = liveIndicator(liveStatus, liveDetail);
   const liveButton: ReactNode = provider.supportsLive && (
     <button
@@ -193,6 +195,7 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
     pickerEntries,
     providerSelect,
     timeframeSelect,
+    chartTypeMenu,
     liveButton,
     replayButton,
     importButton,

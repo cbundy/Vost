@@ -6,6 +6,38 @@
 
 A candlestick chart with a volume pane, drawn with TradingView's open-source lightweight-charts. Drag to pan and use the wheel or pinch to zoom. Right-click the chart for its menu, which has "Add alert at" the price you clicked ([Alerts](alerts.md)).
 
+## Chart types
+
+The button beside the timeframe in the toolbar shows the chart type in use and opens the menu of them (on a phone it is in the **More** menu). Each chart of a layout keeps its own type, saved with the layout.
+
+![The chart type menu](../evidence/chart-types/chart-types-menu-desktop.png)
+
+| Type | What it draws |
+| --- | --- |
+| **Candle** | A candle per bar, coloured by whether it closed above its open. |
+| **Hollow Candle** | A hollow body when the bar closed at or above its open, filled otherwise; coloured by the close against the previous close. |
+| **Heikin Ashi** | Averaged candles that smooth out noise. The legend shows the Heikin Ashi values; the price label stays at the real close. |
+| **Bars** | A line from low to high with the open on its left and the close on its right. |
+| **Volume Bars** | Candles whose width follows the bar's volume, against the largest volume on screen. |
+| **Columns** | A column from the bottom of the chart up to the close, coloured by the close against the previous close. |
+| **High-Low** | A bar from the low to the high. |
+| **Line**, **Line with Markers**, **Step Line** | The closes as a line, with a dot on each, or as steps. |
+| **HLC Area** | The high, low and close as lines, with the space above the close in the up colour and below it in the down colour. |
+| **Area** | The close line, filled down to the bottom of the chart. |
+| **Baseline** | The close line, in the up colour above the middle of the prices on screen and in the down colour below it. |
+
+Changing the type redraws the same bars: drawings, indicators, backtest trades, alerts and the price scale stay as they are. A Pine script's `barcolor` colours the candle and bar types, not the lines and areas. **Volume Footprint**, **Time Price Opportunity** and **Hide bars** are listed but not available yet; they come with order flow.
+
+![Hollow candles](../evidence/chart-types/chart-types-hollow-candle-desktop.png)
+
+![Heikin Ashi candles with their values in the legend](../evidence/chart-types/chart-types-heikin-ashi-desktop.png)
+
+![Volume Bars](../evidence/chart-types/chart-types-volume-bars-desktop.png)
+
+![HLC Area](../evidence/chart-types/chart-types-hlc-area-desktop.png)
+
+![Baseline](../evidence/chart-types/chart-types-baseline-desktop.png)
+
 ## In the OpenMarket theme
 
 The chart takes the colours of the **Mode** picked in [Settings](getting-started.md#the-settings-popup) (Dark, Gray, Light or Cream): its ground, grid, scales, crosshair, candles, High and Low labels and drawing labels. A change repaints it at once, drawings included. The legend is set in Barlow Semi Condensed (smaller on a phone).

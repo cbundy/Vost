@@ -8,6 +8,7 @@
  */
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { DEFAULT_PRICE_SCALE_MODE, type PriceScaleModeId } from '../lib/priceScaleMode';
+import { DEFAULT_CHART_TYPE, type ChartTypeId } from '../lib/chartTypes';
 import { applyKline, mergeCandles } from '../lib/applyKline';
 import { MAX_BARS, intervalSeconds, parseInterval } from '../../../shared/market.ts';
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
@@ -126,6 +127,7 @@ export interface ChartInitial {
   showTrades: boolean;
   btRange: TimeRange;
   priceScaleMode: PriceScaleModeId;
+  chartType: ChartTypeId;
 }
 
 export function defaultChartInitial(): ChartInitial {
@@ -142,6 +144,7 @@ export function defaultChartInitial(): ChartInitial {
     showTrades: true,
     btRange: { from: null, to: null },
     priceScaleMode: DEFAULT_PRICE_SCALE_MODE,
+    chartType: DEFAULT_CHART_TYPE,
   };
 }
 
@@ -183,6 +186,8 @@ export interface ChartState {
   showTrades: boolean;
   /** How the main pane's price scale maps prices (persisted per chart). */
   priceScaleMode: PriceScaleModeId;
+  /** How the main price series is drawn (persisted per chart). */
+  chartType: ChartTypeId;
   /** Pine run state by indicator id (not persisted). */
   pineRuns: Record<string, PineRunState>;
   selectedPineId: string | null;
@@ -299,6 +304,7 @@ export interface ChartState {
   rerunPine(): void;
   setShowTrades(v: boolean): void;
   setPriceScaleMode(mode: PriceScaleModeId): void;
+  setChartType(type: ChartTypeId): void;
   setBtConfig(patch: Partial<BacktestConfig>): void;
   setBtRange(range: TimeRange): void;
   /**
@@ -1133,6 +1139,11 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
 
     setPriceScaleMode(mode) {
       set({ priceScaleMode: mode });
+      env.onPrefsChange();
+    },
+
+    setChartType(type) {
+      set({ chartType: type });
       env.onPrefsChange();
     },
 

@@ -4,6 +4,7 @@ import { subscribeClipboard } from '../lib/drawingClipboard';
 import { drawingMenuItems } from './chart/drawingMenuItems';
 import { PRICE_SCALE_MODES, type PriceScaleModeId } from '../lib/priceScaleMode';
 import type { DrawingActions, DrawingInfo } from './chart/useDrawingActions';
+import type { MainSeriesApi } from './chart/mainSeries';
 
 interface Menu {
   x: number;
@@ -32,7 +33,7 @@ export function ChartContextMenu({
   onAutoScale,
 }: {
   containerRef: RefObject<HTMLDivElement | null>;
-  seriesRef: RefObject<ISeriesApi<'Candlestick'> | null>;
+  seriesRef: RefObject<MainSeriesApi | null>;
   precision: number;
   enabled: boolean;
   onAddAlert: (level: number) => void;
