@@ -197,7 +197,7 @@ export function priceLegendRows(
     });
   }
   if (tpo) {
-    rows.push({ id: 'tpo', kind: 'builtin', name: 'Time Price Opportunity', params: [], hidden: false, pending: false, chartType: true, ...(tpo.note && { note: tpo.note, chip: true }) });
+    rows.push({ id: 'tpo', kind: 'builtin', name: 'Time Price Opportunity', params: [], hidden: false, pending: false, chartType: true, settings: true, ...(tpo.note && { note: tpo.note, chip: true }) });
   }
   return rows;
 }

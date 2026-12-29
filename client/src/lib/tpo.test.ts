@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { UTC_CALENDAR } from '../../../shared/timeframes';
 import type { Candle } from '../types';
-import { profileSession, splitSessions, tpoCalendar, tpoLetter, type TpoSession } from './tpo';
+import { compositeSessions, cutProfiles, profileSession, sessionRule, splitSessions, tpoCalendar, tpoLetter, type TpoSession } from './tpo';
+import { DEFAULT_TPO_SETTINGS, type TpoSettings } from './tpoSettings';
 
 const HALF = 1800;
 /** 2023-11-14 00:00:00 UTC. */
@@ -125,7 +126,165 @@ describe('profileSession', () => {
   });
 
   it('is null for a session without blocks or a row size', () => {
-    expect(profileSession({ time: 0, blocks: [] }, 1, 70)).toBeNull();
+    expect(profileSession({ time: 0, open: 0, blocks: [] }, 1, 70)).toBeNull();
     expect(profileSession(session([[1, 2]]), 0, 70)).toBeNull();
+  });
+});
+
+const ZONE = 'America/New_York';
+const utc = (month: number, day: number, hour = 0, minute = 0) => Date.UTC(2024, month - 1, day, hour, minute) / 1000;
+/** A New York wall time in January 2024, five hours behind UTC. */
+const ny = (day: number, hour: number, minute = 0) => utc(1, day, hour + 5, minute);
+const CRYPTO = { timeZone: 'Etc/UTC', sessionStart: null, sessionEnd: null };
+const STOCK = { timeZone: ZONE, sessionStart: ny(8, 9, 30), sessionEnd: ny(8, 16) };
+const at = (...times: number[]) => times.map((t) => bar(t, 1, 2));
+const cut = (patch: Partial<TpoSettings>, times: number[], info: typeof CRYPTO | typeof STOCK = CRYPTO, blockSeconds = HALF) =>
+  splitSessions(at(...times), blockSeconds, sessionRule({ ...DEFAULT_TPO_SETTINGS, ...patch }, info, blockSeconds, 'Asia/Tokyo'));
+/** Each session's first candle and letters. */
+const shape = (sessions: TpoSession[]) => sessions.map((s) => [s.time, s.blocks.map((b) => tpoLetter(b.index)).join('')]);
+const HOURS = { customSessions: true, tradingHour: 'custom', startMinutes: 9.5 * 60, endMinutes: 16 * 60, timeZone: 'exchange' } as const;
+
+describe('sessionRule', () => {
+  it('cuts the default sessions exactly as the market\'s calendar does', () => {
+    const times = Array.from({ length: 400 }, (_, i) => utc(3, 7) + i * HALF);
+    for (const info of [CRYPTO, STOCK, null]) {
+      const rule = sessionRule(DEFAULT_TPO_SETTINGS, info, HALF);
+      expect(splitSessions(at(...times), HALF, rule)).toEqual(splitSessions(at(...times), HALF, tpoCalendar(info)));
+    }
+  });
+
+  it('starts weeks on Monday and months on the 1st, in UTC for a market that never closes', () => {
+    // Sunday 7 and Monday 8 January 2024.
+    expect(shape(cut({ session: 'weekly' }, [utc(1, 7, 23, 30), utc(1, 8), utc(1, 14, 23, 30)], CRYPTO, 3600))).toEqual([
+      [utc(1, 7, 23, 30), expect.any(String)],
+      [utc(1, 8), expect.any(String)],
+    ]);
+    expect(cut({ session: 'weekly' }, [utc(1, 8), utc(1, 9, 1)]).map((s) => [s.open, s.blocks.map((b) => b.index)])).toEqual([[utc(1, 8), [0, 50]]]);
+    expect(cut({ session: 'monthly' }, [utc(1, 31, 23, 30), utc(2, 1), utc(2, 29)]).map((s) => s.open)).toEqual([utc(1, 1), utc(2, 1)]);
+  });
+
+  it('starts weeks and months at midnight of the exchange zone on an exchange market', () => {
+    // 00:00 in New York is 05:00 UTC.
+    expect(cut({ session: 'weekly' }, [ny(7, 23, 30), ny(8, 0)], STOCK).map((s) => s.open)).toEqual([ny(1, 0), ny(8, 0)]);
+    expect(cut({ session: 'monthly' }, [utc(2, 1, 4), utc(2, 1, 5)], STOCK).map((s) => s.open)).toEqual([utc(1, 1, 5), utc(2, 1, 5)]);
+  });
+
+  it('keeps only the custom hours, counted from their start', () => {
+    expect(shape(cut(HOURS, [ny(8, 9), ny(8, 9, 30), ny(8, 15, 30), ny(8, 16), ny(9, 10)], STOCK))).toEqual([
+      [ny(8, 9, 30), 'AM'],
+      [ny(9, 10), 'B'],
+    ]);
+  });
+
+  it('reads the custom hours in the chosen zone', () => {
+    const times = [utc(1, 8, 0, 30), utc(1, 8, 9, 30), utc(1, 8, 14, 30)];
+    const first = (timeZone: TpoSettings['timeZone']) => cut({ ...HOURS, timeZone }, times, STOCK).map((s) => s.time);
+    expect(first('utc')).toEqual([utc(1, 8, 9, 30)]);
+    expect(first('exchange')).toEqual([utc(1, 8, 14, 30)]);
+    // 09:30 in Tokyo is 00:30 UTC.
+    expect(first('browser')).toEqual([utc(1, 8, 0, 30)]);
+  });
+
+  it('takes an end equal to the start as a full day, from that time', () => {
+    const out = cut({ ...HOURS, startMinutes: 600, endMinutes: 600, timeZone: 'utc' }, [utc(1, 8, 9, 30), utc(1, 8, 10), utc(1, 9, 9, 30), utc(1, 9, 10)]);
+    expect(out.map((s) => [s.open, s.blocks.map((b) => b.index)])).toEqual([
+      [utc(1, 7, 10), [47]],
+      [utc(1, 8, 10), [0, 47]],
+      [utc(1, 9, 10), [0]],
+    ]);
+  });
+
+  it('runs a window that ends before it starts past midnight', () => {
+    const night = { ...HOURS, startMinutes: 22 * 60, endMinutes: 2 * 60, timeZone: 'utc' } as const;
+    expect(shape(cut(night, [utc(1, 8, 21, 30), utc(1, 8, 22), utc(1, 9, 1, 30), utc(1, 9, 2), utc(1, 9, 22)]))).toEqual([
+      [utc(1, 8, 22), 'AH'],
+      [utc(1, 9, 22), 'A'],
+    ]);
+  });
+
+  it('makes the time outside the window an evening session of its own', () => {
+    const times = [ny(8, 9, 30), ny(8, 15, 30), ny(8, 16), ny(9, 9), ny(9, 9, 30)];
+    const out = cut({ ...HOURS, dayEvening: true }, times, STOCK);
+    expect(out.map((s) => [s.time, s.open, s.blocks.length])).toEqual([
+      [ny(8, 9, 30), ny(8, 9, 30), 2],
+      [ny(8, 16), ny(8, 16), 2],
+      [ny(9, 9, 30), ny(9, 9, 30), 1],
+    ]);
+    // Without custom sessions the switch does nothing.
+    expect(cut({ ...HOURS, customSessions: false, dayEvening: true }, times, STOCK)).toHaveLength(2);
+  });
+
+  it('only filters the candles of a week or a month by the window', () => {
+    const out = cut({ ...HOURS, session: 'weekly', dayEvening: true }, [ny(8, 9), ny(8, 10), ny(9, 17), ny(10, 10), ny(15, 10)], STOCK);
+    expect(out.map((s) => [s.time, s.open, s.blocks.length])).toEqual([
+      [ny(8, 10), ny(8, 0), 2],
+      [ny(15, 10), ny(15, 0), 1],
+    ]);
+  });
+
+  it('takes the exchange\'s regular hours for the chart session, and the UTC day where there are none', () => {
+    const chart = { customSessions: true, tradingHour: 'chart', startMinutes: 60, endMinutes: 120 } as const;
+    // Across the daylight saving change of 10 March: 09:30 is 14:30 UTC before it and 13:30 after.
+    expect(shape(cut(chart, [utc(3, 8, 14), utc(3, 8, 14, 30), utc(3, 8, 21), utc(3, 11, 13, 30), utc(3, 11, 20)], STOCK))).toEqual([
+      [utc(3, 8, 14, 30), 'A'],
+      [utc(3, 11, 13, 30), 'A'],
+    ]);
+    expect(shape(cut({ ...chart, dayEvening: true }, [utc(1, 8), utc(1, 8, 23, 30), utc(1, 9)]))).toEqual([
+      [utc(1, 8), 'Av'],
+      [utc(1, 9), 'A'],
+    ]);
+  });
+
+  it('applies no window to bars of a day or longer', () => {
+    expect(cut(HOURS, [utc(1, 8), utc(1, 9)], CRYPTO, 86_400)).toHaveLength(2);
+    expect(cut({ session: 'weekly' }, [utc(1, 8), utc(1, 9), utc(1, 12)], CRYPTO, 86_400)[0].blocks.map((b) => b.index)).toEqual([0, 1, 4]);
+  });
+
+  it('cuts blocks of the size asked for', () => {
+    const times = Array.from({ length: 24 }, (_, i) => utc(1, 8) + i * 300);
+    expect(shape(cut({}, times, CRYPTO, 3600))).toEqual([[utc(1, 8), 'AB']]);
+    expect(shape(cut({}, times, CRYPTO, 300))).toEqual([[utc(1, 8), 'ABCDEFGHIJKLMNOPQRSTUVWX']]);
+  });
+});
+
+describe('cutProfiles', () => {
+  const day = (first: number) => Array.from({ length: 10 }, (_, i) => first + i * HALF);
+
+  it('cuts each session into profiles of so many blocks from its open, each starting at its first block', () => {
+    const sessions = cut({}, [...day(DAY0), ...day(DAY0 + 86_400)]);
+    expect(shape(cutProfiles(sessions, 4, HALF))).toEqual(
+      [DAY0, DAY0 + 86_400].flatMap((d) => [
+        [d, 'ABCD'],
+        [d + 4 * HALF, 'EFGH'],
+        [d + 8 * HALF, 'IJ'],
+      ]),
+    );
+    expect(cutProfiles(sessions, 0, HALF)).toBe(sessions);
+  });
+
+  it('counts from the open where the session\'s first candle comes later', () => {
+    expect(shape(cutProfiles(cut({}, [DAY0 + 3 * HALF, DAY0 + 4 * HALF]), 4, HALF))).toEqual([
+      [DAY0 + 3 * HALF, 'D'],
+      [DAY0 + 4 * HALF, 'E'],
+    ]);
+  });
+});
+
+describe('compositeSessions', () => {
+  const sessions = cut({}, Array.from({ length: 7 }, (_, d) => [DAY0 + d * 86_400, DAY0 + d * 86_400 + HALF]).flat());
+
+  it('merges profiles back from the newest, keeping each block\'s own letter', () => {
+    expect(shape(compositeSessions(sessions, 3))).toEqual([
+      [DAY0, 'AB'],
+      [DAY0 + 86_400, 'ABABAB'],
+      [DAY0 + 4 * 86_400, 'ABABAB'],
+    ]);
+    const newest = profileSession(compositeSessions(sessions, 3).at(-1)!, 1, 70)!;
+    expect(letters(newest.rows[0].blocks)).toBe('ABABAB');
+  });
+
+  it('is off at 0', () => {
+    expect(compositeSessions(sessions, 0)).toBe(sessions);
+    expect(shape(compositeSessions(sessions, 1))).toEqual(shape(sessions));
   });
 });

@@ -91,7 +91,7 @@ export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
   stats: [],
 };
 
-function oneOf<T>(options: readonly Option<T>[], value: unknown, fallback: T): T {
+export function oneOf<T>(options: readonly Option<T>[], value: unknown, fallback: T): T {
   return options.some((o) => o.value === value) ? (value as T) : fallback;
 }
 

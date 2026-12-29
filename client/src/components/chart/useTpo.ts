@@ -1,13 +1,12 @@
 /** Feeds and draws the Time Price Opportunity chart type of one chart, and says what its legend row shows. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IChartApi } from 'lightweight-charts';
 import { MAX_BARS, intervalSeconds, type Interval, type MarketInfo } from '../../../../shared/market.ts';
 import { barSeconds } from '../../lib/backtest/higherTimeframe';
 import { defaultMarketFeed, intervalEndMs } from '../../lib/pine/marketFeed';
 import { getProvider } from '../../lib/providers';
 import { chartTheme, theme, themeFont } from '../../lib/theme';
-import { tpoCalendar } from '../../lib/tpo';
-import { DEFAULT_TPO_SETTINGS } from '../../lib/tpoSettings';
+import { sessionRule } from '../../lib/tpo';
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
@@ -15,24 +14,34 @@ import type { Candle } from '../../types';
 import type { MainSeriesApi } from './mainSeries';
 import { TpoPrimitive, type TpoDrawing } from './tpoPrimitive';
 
-const SETTINGS = DEFAULT_TPO_SETTINGS;
-const BLOCK_SECONDS = SETTINGS.blockMinutes * 60;
-const BLOCK_INTERVAL = `${SETTINGS.blockMinutes}m` as Interval;
 /** How long after a block ends its bar is asked for: the exchange takes a moment to publish it. */
 export const PUBLISH_DELAY_MS = 5000;
 
 /**
  * Where a chart's blocks come from: `chart` its own bars, `split` its bars cut finer by the provider, `fetch` the
- * provider's block-sized bars, `own` its own longer bars, there being nothing finer.
+ * provider's bars of a block or a part of one, `own` its own longer bars, there being nothing finer.
  */
 export type BlockSource = 'chart' | 'split' | 'fetch' | 'own';
 
-export function blockSource(chartSeconds: number, dataset: boolean, provider: { timeframes: readonly string[]; splitBars?: unknown }): BlockSource {
-  if (chartSeconds <= BLOCK_SECONDS && BLOCK_SECONDS % chartSeconds === 0) return 'chart';
+/** The provider's longest interval that divides a block, or null when it has none. */
+export function blockInterval(blockSeconds: number, provider: { timeframes: readonly string[] }): Interval | null {
+  let best: Interval | null = null;
+  for (const tf of provider.timeframes as readonly Interval[]) {
+    const seconds = intervalSeconds(tf);
+    if (blockSeconds % seconds === 0 && (best === null || seconds > intervalSeconds(best))) best = tf;
+  }
+  return best;
+}
+
+export function blockSource(chartSeconds: number, blockSeconds: number, dataset: boolean, provider: { timeframes: readonly string[]; splitBars?: unknown }): BlockSource {
+  if (chartSeconds <= blockSeconds && blockSeconds % chartSeconds === 0) return 'chart';
   if (dataset) return 'own';
   if (provider.splitBars) return 'split';
-  return provider.timeframes.includes(BLOCK_INTERVAL) ? 'fetch' : 'own';
+  return blockInterval(blockSeconds, provider) ? 'fetch' : 'own';
 }
+
+/** The longest bar that divides both a chart's bar and a block: what a bar is cut into. */
+const commonSeconds = (a: number, b: number): number => (b === 0 ? a : commonSeconds(b, a % b));
 
 /** A number of seconds as a bar length: `1h`, `45m`, `1d`. */
 function lengthName(seconds: number): string {
@@ -45,6 +54,8 @@ function lengthName(seconds: number): string {
 export interface Tpoing {
   /** The legend row while the chart type is Time Price Opportunity, else null. */
   legend: { note: string | null } | null;
+  /** The automatic row size in ticks at the chart's present scale, or null before a price step is known. */
+  autoTicks(): number | null;
 }
 
 interface Fetched {
@@ -57,13 +68,15 @@ export function useTpo(
   chart: IChartApi | null,
   series: MainSeriesApi | null,
   candles: readonly Candle[],
-  info: Pick<MarketInfo, 'timeZone' | 'sessionStart'> | null,
+  info: Pick<MarketInfo, 'timeZone' | 'sessionStart' | 'sessionEnd'> | null,
 ): Tpoing {
   const providerId = useChart((s) => s.providerId);
   const symbol = useChart((s) => s.symbol);
   const timeframe = useChart((s) => s.timeframe);
   const activeDatasetId = useChart((s) => s.activeDatasetId);
   const active = useChart((s) => s.chartType === 'tpo');
+  const settings = useChart((s) => s.tpoSettings);
+  const blockSeconds = settings.blockMinutes * 60;
   const datasets = useStore((s) => s.datasets);
   const buildTimeframes = useStore((s) => s.buildTimeframes);
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
@@ -71,9 +84,12 @@ export function useTpo(
   // `marketOf` names only intervals that parse.
   const interval = market.interval as Interval | undefined;
   const chartSeconds = interval ? intervalSeconds(interval) : (market.barSeconds ?? barSeconds(candles as Candle[]));
-  const from = blockSource(chartSeconds, market.dataset === true, provider);
+  const from = blockSource(chartSeconds, blockSeconds, market.dataset === true, provider);
+  const fetchInterval = from === 'fetch' ? blockInterval(blockSeconds, provider)! : null;
+  /** The length of the bars the blocks are made of, where they are not the chart's own. */
+  const sourceSeconds = fetchInterval ? intervalSeconds(fetchInterval) : from === 'split' ? commonSeconds(chartSeconds, blockSeconds) : blockSeconds;
   const built = buildTimeframes && !provider.offline;
-  const key = `${market.providerId}|${market.symbol}|${built ? 'built' : ''}`;
+  const key = `${market.providerId}|${market.symbol}|${built ? 'built' : ''}|${fetchInterval}`;
 
   const first = candles[0]?.time;
   const last = candles.at(-1)?.time;
@@ -89,16 +105,16 @@ export function useTpo(
     if (!wanted) return;
     let stale = false;
     const toMs = Math.min(Date.now(), end * 1000 - 1);
-    const fromMs = Math.max(first, Math.floor(toMs / 1000) - (MAX_BARS - 1) * BLOCK_SECONDS) * 1000;
+    const fromMs = Math.max(first, Math.floor(toMs / 1000) - (MAX_BARS - 1) * sourceSeconds) * 1000;
     defaultMarketFeed()
-      .bars({ providerId: market.providerId, symbol: market.symbol, interval: BLOCK_INTERVAL, ...(built && { source: 'built' as const }), fromMs, toMs })
+      .bars({ providerId: market.providerId, symbol: market.symbol, interval: fetchInterval!, ...(built && { source: 'built' as const }), fromMs, toMs })
       .then(
         (bars) => {
           if (!stale) setFetched({ key, bars, failed: false });
         },
         (err: unknown) => {
           if (stale) return;
-          console.warn(`The ${BLOCK_INTERVAL} bars of ${key} could not be loaded:`, err);
+          console.warn(`The ${fetchInterval} bars of ${key} could not be loaded:`, err);
           setFetched((held) => ({ key, bars: held?.key === key ? held.bars : [], failed: true }));
         },
       );
@@ -111,10 +127,10 @@ export function useTpo(
 
   useEffect(() => {
     if (!active || from !== 'fetch') return;
-    const block = BLOCK_SECONDS * 1000;
+    const block = sourceSeconds * 1000;
     const timer = setTimeout(() => setRound((n) => n + 1), block - ((Date.now() - PUBLISH_DELAY_MS) % block));
     return () => clearTimeout(timer);
-  }, [active, from, round]);
+  }, [active, from, sourceSeconds, round]);
 
   const held = fetched?.key === key ? fetched : null;
   /** A failed fetch with nothing held falls back to the chart's own bars. */
@@ -122,14 +138,16 @@ export function useTpo(
   const blocks = useMemo((): readonly Candle[] => {
     if (!active) return [];
     if (from === 'chart' || fallback) return candles;
-    if (from === 'split') return provider.splitBars!(candles, interval!, BLOCK_SECONDS, MAX_BARS);
+    if (from === 'split') return provider.splitBars!(candles, interval!, sourceSeconds, MAX_BARS);
     if (first === undefined || end === undefined) return [];
-    return (held?.bars ?? []).filter((c) => c.time >= first && c.time + BLOCK_SECONDS <= end);
-  }, [active, from, fallback, candles, provider, interval, held, first, end]);
-  const calendar = useMemo(() => tpoCalendar(info), [info]);
+    return (held?.bars ?? []).filter((c) => c.time >= first && c.time + sourceSeconds <= end);
+  }, [active, from, fallback, candles, provider, interval, held, first, end, sourceSeconds]);
+  /** The time one letter stands for: the chart's own bar where nothing finer is had. */
+  const letterSeconds = fallback ? chartSeconds : blockSeconds;
+  const rule = useMemo(() => sessionRule(settings, info, letterSeconds), [settings, info, letterSeconds]);
 
   const drawing = useRef<Omit<TpoDrawing, 'colors' | 'font'>>(null!);
-  drawing.current = { blocks, blockSeconds: fallback ? chartSeconds : BLOCK_SECONDS, calendar, candles, barSeconds: chartSeconds, settings: SETTINGS };
+  drawing.current = { blocks, blockSeconds: letterSeconds, rule, candles, barSeconds: chartSeconds, settings };
   const primRef = useRef<TpoPrimitive | null>(null);
 
   useEffect(() => {
@@ -153,12 +171,13 @@ export function useTpo(
 
   useEffect(() => {
     primRef.current?.update();
-  }, [blocks, calendar]);
+  }, [blocks, rule, settings]);
 
   let note: string | null = null;
-  if (from === 'fetch' && held?.failed) note = `${BLOCK_INTERVAL} bars could not be loaded${fallback ? `: blocks are ${lengthName(chartSeconds)} bars` : ''}`;
-  else if (from === 'fetch' && !held) note = `Loading ${BLOCK_INTERVAL} blocks`;
+  if (from === 'fetch' && held?.failed) note = `${fetchInterval} bars could not be loaded${fallback ? `: blocks are ${lengthName(chartSeconds)} bars` : ''}`;
+  else if (from === 'fetch' && !held) note = `Loading ${lengthName(blockSeconds)} blocks`;
   else if (from === 'own') note = `Blocks are ${lengthName(chartSeconds)} bars, the finest here`;
   const legend = useMemo(() => (active ? { note } : null), [active, note]);
-  return { legend };
+  const autoTicks = useCallback(() => primRef.current?.autoTicks() ?? null, []);
+  return { legend, autoTicks };
 }

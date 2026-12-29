@@ -60,6 +60,7 @@ import { useFootprint } from './chart/useFootprint';
 import { useTpo } from './chart/useTpo';
 import { FootprintInspector } from './FootprintInspector';
 import { FootprintSettingsDialog } from './FootprintSettingsDialog';
+import { TpoSettingsDialog } from './TpoSettingsDialog';
 import { useTradingLines } from './chart/useTradingLines';
 import { chartPaint } from './chart/chartPaint';
 import { useTapeMarket } from './chart/useTapeMarket';
@@ -495,8 +496,8 @@ export function ChartPanel({
   const tpo = useTpo(chartApi, chartApi ? mainSeriesRef.current : null, candles, marketInfo);
   // Leaving the chart type closes its dialog for good.
   useEffect(() => {
-    if (!footprint.legend && settingsId === 'volume-footprint') setSettingsId(null);
-  }, [footprint.legend, settingsId, setSettingsId]);
+    if ((!footprint.legend && settingsId === 'volume-footprint') || (!tpo.legend && settingsId === 'tpo')) setSettingsId(null);
+  }, [footprint.legend, tpo.legend, settingsId, setSettingsId]);
   const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own, footprint.legend, tpo.legend), [indicators, timeframe, pineRuns, optionsNotes, heatmap, footprint.legend, tpo.legend]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   /* Tape covers the chart, which stays mounted: what it shows is as it was when Tape goes off. */
@@ -1202,6 +1203,7 @@ export function ChartPanel({
       {active && favorites.length > 0 && <FavoritesBar {...drawingControls} />}
       {footprint.inspected && <FootprintInspector {...footprint.inspected} unit={footprintUnit} container={containerRef} />}
       {settingsId === 'volume-footprint' && footprint.legend && <FootprintSettingsDialog autoTicks={footprint.autoTicks} onClose={() => setSettingsId(null)} />}
+      {settingsId === 'tpo' && tpo.legend && <TpoSettingsDialog autoTicks={tpo.autoTicks} onClose={() => setSettingsId(null)} />}
       <ChartRangeBar chartApi={chartApi} />
       <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} trading={trading.menu} />
       <PriceScaleButtons control={priceScale} mode={priceScaleMode} onMode={setPriceScaleMode} disabled={candles.length === 0} />

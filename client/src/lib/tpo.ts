@@ -5,6 +5,7 @@
 import type { MarketInfo } from '../../../shared/market.ts';
 import { localDay, UTC_CALENDAR, zonedTime, type Calendar } from '../../../shared/timeframes.ts';
 import type { Candle } from '../types';
+import type { TpoSettings } from './tpoSettings';
 
 const DAY = 86400;
 const NOON = DAY / 2;
@@ -24,6 +25,93 @@ export function tpoCalendar(info: Pick<MarketInfo, 'timeZone' | 'sessionStart'> 
   return { kind: 'session', timeZone, openSeconds: sessionStart - noon + NOON };
 }
 
+/** Where a moment lies among the sessions. */
+export interface SessionSpan {
+  /** The open its session's blocks are counted from, naming the session; null for a moment outside every session. */
+  open: number | null;
+  /** The first moment after it that may answer otherwise. */
+  until: number;
+}
+
+export type SessionRule = (time: number) => SessionSpan;
+
+/** One day of `calendar` a session. */
+function calendarRule(calendar: Calendar): SessionRule {
+  return (time) => {
+    if (calendar.kind === 'utc') {
+      const open = Math.floor(time / DAY) * DAY;
+      return { open, until: open + DAY };
+    }
+    const day = localDay(time, calendar.timeZone);
+    return { open: zonedTime(day, calendar.openSeconds, calendar.timeZone), until: zonedTime(day + 1, 0, calendar.timeZone) };
+  };
+}
+
+/** The first civil date (days since 1970-01-01) of the week (from Monday) or month holding `day`. */
+function periodStart(day: number, session: 'weekly' | 'monthly'): number {
+  // 1970-01-01 was a Thursday.
+  if (session === 'weekly') return day - ((((day + 3) % 7) + 7) % 7);
+  const date = new Date(day * DAY * 1000);
+  return day - (date.getUTCDate() - 1);
+}
+
+/** The zone's wall clock at unix time `t`, in seconds after midnight. */
+function timeOfDay(t: number, timeZone: string): number {
+  const noon = zonedTime(localDay(t, timeZone), NOON, timeZone);
+  return t - noon + NOON;
+}
+
+type SessionMarket = Pick<MarketInfo, 'timeZone' | 'sessionStart' | 'sessionEnd'>;
+
+/**
+ * The session rule of the settings on a market. `blockSeconds` is the length of the candles' blocks: bars of a day or
+ * longer cannot be cut by the time of day, so no window applies to them.
+ */
+export function sessionRule(
+  settings: Readonly<TpoSettings>,
+  info: SessionMarket | null,
+  blockSeconds: number,
+  browserZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+): SessionRule {
+  const { session, tradingHour } = settings;
+  const windowed = settings.customSessions && blockSeconds < DAY;
+  if (session === 'daily' && !windowed) return calendarRule(tpoCalendar(info));
+
+  const exchange = info && info.sessionStart !== null ? info : null;
+  let zone = exchange ? exchange.timeZone : 'UTC';
+  /** The window in seconds after the zone's midnight. */
+  let from = 0;
+  let to = 0;
+  if (windowed && tradingHour === 'custom') {
+    zone = settings.timeZone === 'browser' ? browserZone : settings.timeZone === 'exchange' ? (info?.timeZone ?? 'UTC') : 'UTC';
+    from = settings.startMinutes * 60;
+    to = settings.endMinutes * 60;
+  } else if (windowed && exchange && exchange.sessionEnd !== null) {
+    from = timeOfDay(exchange.sessionStart!, zone);
+    to = timeOfDay(exchange.sessionEnd, zone);
+  }
+
+  if (!windowed) {
+    return (time) => {
+      const day = localDay(time, zone);
+      return { open: zonedTime(periodStart(day, session as 'weekly' | 'monthly'), 0, zone), until: zonedTime(day + 1, 0, zone) };
+    };
+  }
+
+  const startOf = (day: number) => zonedTime(day, from, zone);
+  return (time) => {
+    // The newest window to have opened: each belongs to the date it opens on.
+    let day = localDay(time, zone);
+    if (time < startOf(day)) day -= 1;
+    const start = startOf(day);
+    const end = zonedTime(to <= from ? day + 1 : day, to, zone);
+    const inside = time < end;
+    const until = inside ? end : startOf(day + 1);
+    if (session !== 'daily') return { open: inside ? zonedTime(periodStart(day, session), 0, zone) : null, until };
+    return { open: inside ? start : settings.dayEvening ? end : null, until };
+  };
+}
+
 export interface TpoBlock {
   /** Blocks since the session's open; the letter. */
   index: number;
@@ -34,33 +122,27 @@ export interface TpoBlock {
 export interface TpoSession {
   /** The time of the session's first candle. */
   time: number;
-  /** Ascending by index; a block with no candle is absent. */
+  /** What the blocks are counted from. */
+  open: number;
+  /** Ascending by index within a session; a block with no candle is absent. A composite holds each session's in turn. */
   blocks: TpoBlock[];
 }
 
 /** The candles cut into sessions and their time blocks. `candles` ascend and none is longer than a block. */
-export function splitSessions(candles: readonly Candle[], blockSeconds: number, calendar: Calendar = UTC_CALENDAR): TpoSession[] {
+export function splitSessions(candles: readonly Candle[], blockSeconds: number, rule: Calendar | SessionRule = UTC_CALENDAR): TpoSession[] {
+  const spanAt = typeof rule === 'function' ? rule : calendarRule(rule);
   const sessions: TpoSession[] = [];
-  let open = 0;
-  /** The first moment after the current session's day. */
-  let dayEnd = -Infinity;
+  let span: SessionSpan = { open: null, until: -Infinity };
   for (const c of candles) {
     if (!Number.isFinite(c.high) || !Number.isFinite(c.low)) continue;
-    if (c.time >= dayEnd) {
-      if (calendar.kind === 'utc') {
-        const day = Math.floor(c.time / DAY);
-        open = day * DAY;
-        dayEnd = open + DAY;
-      } else {
-        const day = localDay(c.time, calendar.timeZone);
-        open = zonedTime(day, calendar.openSeconds, calendar.timeZone);
-        dayEnd = zonedTime(day + 1, 0, calendar.timeZone);
-      }
-      sessions.push({ time: c.time, blocks: [] });
-    }
-    const { blocks } = sessions[sessions.length - 1];
-    // A block of a day or more (the chart's own daily or weekly bars) is its session's only one.
-    const index = blockSeconds >= DAY ? 0 : Math.floor((c.time - open) / blockSeconds);
+    if (c.time >= span.until) span = spanAt(c.time);
+    const { open } = span;
+    if (open === null) continue;
+    let session = sessions[sessions.length - 1];
+    if (session?.open !== open) sessions.push((session = { time: c.time, open, blocks: [] }));
+    const { blocks } = session;
+    // A bar of a day or more may be stamped before the open, or an hour short of it across a daylight saving change.
+    const index = blockSeconds >= DAY ? Math.max(0, Math.floor((c.time - open + DAY / 12) / blockSeconds)) : Math.floor((c.time - open) / blockSeconds);
     const last = blocks[blocks.length - 1];
     if (last && last.index === index) {
       last.low = Math.min(last.low, c.low);
@@ -70,10 +152,39 @@ export function splitSessions(candles: readonly Candle[], blockSeconds: number, 
   return sessions;
 }
 
+/** Cuts each session into profiles of `length` blocks, counted from its open; 0 leaves them whole. */
+export function cutProfiles(sessions: TpoSession[], length: number, blockSeconds: number): TpoSession[] {
+  if (!(length > 0)) return sessions;
+  return sessions.flatMap((session) => {
+    const out: TpoSession[] = [];
+    let part = NaN;
+    for (const block of session.blocks) {
+      const n = Math.floor(block.index / length);
+      if (n !== part) {
+        part = n;
+        out.push({ time: Math.max(session.time, session.open + n * length * blockSeconds), open: session.open, blocks: [] });
+      }
+      out[out.length - 1].blocks.push(block);
+    }
+    return out;
+  });
+}
+
+/** Merges each `count` consecutive profiles into one, counted back from the newest, whose group is so always full. */
+export function compositeSessions(profiles: TpoSession[], count: number): TpoSession[] {
+  if (!(count > 1)) return profiles;
+  const out: TpoSession[] = [];
+  for (let end = profiles.length; end > 0; end -= count) {
+    const group = profiles.slice(Math.max(0, end - count), end);
+    out.push({ time: group[0].time, open: group[0].open, blocks: group.flatMap((p) => p.blocks) });
+  }
+  return out.reverse();
+}
+
 export interface TpoRow {
   /** The row holds prices from `price` up to `price + rowSize`. */
   price: number;
-  /** The indices of the blocks that traded there, ascending. */
+  /** The indices of the blocks that traded there, in the order of the profile's blocks. */
   blocks: number[];
 }
 
