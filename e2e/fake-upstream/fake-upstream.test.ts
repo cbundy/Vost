@@ -17,6 +17,7 @@ import { adapters } from '../../server/providers/index.ts';
 import { createSymbolCache } from '../../server/providers/symbolCache.ts';
 import { setTestUpstream } from '../../server/testUpstream.ts';
 import { createOrderFlowRelay } from '../../server/live/orderFlowRelay.ts';
+import { liveSymbols } from '../../server/providers/hyperliquid.ts';
 import { createTradeHistory } from '../../server/live/tradeHistory.ts';
 import { handleTrades } from '../../server/live/tradeHistoryRoute.ts';
 import { decodeTradeHistory, type TradeHistoryPage } from '../../shared/tradeHistory.ts';
@@ -597,10 +598,77 @@ describe('GET /api/trades against the fake upstream', () => {
     });
   }
 
+  const ask = async (provider: string, symbol: string, query: string) => {
+    const res = await fetch(`${base}?provider=${provider}&symbol=${encodeURIComponent(symbol)}&${query}`);
+    expect(res.status).toBe(200);
+    return (await res.json()) as TradeHistoryPage;
+  };
+
+  for (const [provider, symbol, host, path, perSecond] of [
+    ['okx', 'BTC-USDT', 'www.okx.com', '/api/v5/market/history-trades', [3, 1]],
+    ['okx-perps', 'BTC-USDT-SWAP', 'www.okx.com', '/api/v5/', [3, 1]],
+    ['kraken', 'XBTUSD', 'api.kraken.com', '/0/public/Trades', [3, 1]],
+    ['gate', 'BTC_USDT', 'api.gateio.ws', '/api/v4/spot/trades', [3, 1]],
+    // Whole seconds only.
+    ['mexc', 'BTCUSDT', 'api.mexc.com', '/api/v3/aggTrades', [4]],
+  ] as const) {
+    it(`${provider}: two pages that meet without overlap, from the exchange's trade endpoint`, async () => {
+      const before = fake.requests.length;
+      const now = Date.now();
+      const newest = await ask(provider, symbol, `before=${now}`);
+      const older = await ask(provider, symbol, `cursor=${newest.next}`);
+      expect(older.t.length).toBeGreaterThan(0);
+      expect(older.next).not.toBeNull();
+      const trades = [...decodeTradeHistory(older), ...decodeTradeHistory(newest)];
+      expect(new Set(trades.map((t) => t.side))).toEqual(new Set(['buy', 'sell']));
+      expect(trades.every((t) => t.time < now)).toBe(true);
+      expect(trades.every((t, i) => i === 0 || t.time >= trades[i - 1].time)).toBe(true);
+      // Every moment inside the two pages holds all of its trades, none twice.
+      const perTime = new Map<number, number>();
+      for (const t of trades) perTime.set(t.time, (perTime.get(t.time) ?? 0) + 1);
+      const inner = [...perTime.entries()].slice(1, -1);
+      expect(inner.length).toBeGreaterThan(50);
+      expect(inner.every(([time, n]) => n === (perSecond.length === 1 || time % 1000 === 0 ? perSecond[0] : perSecond[1]))).toBe(true);
+      // A swap's contracts come out as coins.
+      if (provider === 'okx-perps') expect(trades.every((t) => t.size <= 0.07)).toBe(true);
+
+      const asked = fake.requests.slice(before);
+      expect(asked.every((r) => r.host === host && r.path.startsWith(path))).toBe(true);
+    });
+  }
+
+  for (const [provider, symbol, host, path, count] of [
+    ['bybit', 'BTCUSDT', 'api.bybit.com', '/v5/market/recent-trade', 60],
+    ['bybit-perps', 'BTCUSDT', 'api.bybit.com', '/v5/market/recent-trade', 1000],
+    ['hyperliquid-perps', 'BTC', 'api.hyperliquid.xyz', '/info', 10],
+    ['hyperliquid-spot', 'HYPE/USDC', 'api.hyperliquid.xyz', '/info', 10],
+  ] as const) {
+    it(`${provider}: one page of the latest trades, with its depth and no next`, async () => {
+      liveSymbols.clear();
+      const before = fake.requests.length;
+      const page = await ask(provider, symbol, `before=${Date.now() + 1000}`);
+      expect(page.t).toHaveLength(count);
+      expect(page.next).toBeNull();
+      expect(page.depthMs).toBeGreaterThanOrEqual(Date.now() - page.t[0] - 1000);
+      expect(new Set(decodeTradeHistory(page).map((t) => t.side))).toEqual(new Set(['buy', 'sell']));
+      const asked = fake.requests.slice(before);
+      expect(asked.length).toBeGreaterThan(0);
+      expect(asked.every((r) => r.host === host && r.path.startsWith(path))).toBe(true);
+    });
+  }
+
   it('answers an unknown symbol with a 404', async () => {
     for (const [provider, symbol] of [
       ['binance', 'NOPEUSDT'],
       ['coinbase', 'NOPE-USD'],
+      ['bybit', 'NOPEUSDT'],
+      ['bybit-perps', 'NOPEUSDT'],
+      ['okx', 'NOPE-USDT'],
+      ['okx-perps', 'NOPE-USDT-SWAP'],
+      ['kraken', 'NOPEUSD'],
+      ['gate', 'NOPE_USDT'],
+      ['mexc', 'NOPEUSDT'],
+      ['hyperliquid-perps', 'NOPE'],
     ]) {
       const res = await fetch(`${base}?provider=${provider}&symbol=${symbol}&before=${Date.now()}`);
       expect(res.status).toBe(404);

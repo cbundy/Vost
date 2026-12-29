@@ -3,7 +3,7 @@
  * pages to older trades. It has no way to jump to a moment, so a page before a
  * past one walks back to it from the newest trade.
  */
-import { historyTrades, type TradeBatch, type TradeCalls, type TradeSource } from './tradeSource.ts';
+import { historyTrades, type TradeBatch, type PagedTradeSource, type TradeCalls } from './tradeSource.ts';
 
 const LIMIT = 1000;
 
@@ -26,7 +26,7 @@ export function parseCoinbaseTrades(label: string, url: string, body: unknown): 
   }));
 }
 
-export function coinbaseTradeSource(label: string, depthMs: number): TradeSource {
+export function coinbaseTradeSource(label: string, depthMs: number): PagedTradeSource {
   async function page(calls: TradeCalls, symbol: string, upper?: number): Promise<TradeBatch> {
     const url = `https://api.exchange.coinbase.com/products/${encodeURIComponent(symbol)}/trades?limit=${LIMIT}${upper === undefined ? '' : `&after=${upper}`}`;
     const { trades, oldest } = parseCoinbaseTrades(label, url, await calls.get(url));

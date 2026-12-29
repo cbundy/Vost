@@ -1,0 +1,15 @@
+{
+  "code": "0",
+  "data": [
+    {
+      "instId": "BTC-USD-SWAP",
+      "instType": "SWAP",
+      "ctVal": "100",
+      "ctMult": "1",
+      "ctValCcy": "USD",
+      "ctType": "inverse",
+      "state": "live"
+    }
+  ],
+  "msg": ""
+}
