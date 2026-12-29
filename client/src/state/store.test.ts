@@ -526,10 +526,16 @@ describe('barCountdown setting', () => {
     return useStore;
   }
 
-  it('defaults to on; false loads off; invalid values load on', async () => {
-    expect((await fresh()).getState().barCountdown).toBe(true);
-    expect((await fresh(false)).getState().barCountdown).toBe(false);
-    for (const bad of ['x', 1, null]) expect((await fresh(bad)).getState().barCountdown).toBe(true);
+  // One case per test: each fresh() loads the whole store module graph anew, and several in one test outlast the
+  // timeout on a loaded machine.
+  it.each([
+    [undefined, true],
+    [false, false],
+    ['x', true],
+    [1, true],
+    [null, true],
+  ])('loads a saved value of %j as %j', async (saved, want) => {
+    expect((await fresh(saved)).getState().barCountdown).toBe(want);
   });
 
   it('setBarCountdown saves to prefs.v1', async () => {
@@ -663,10 +669,16 @@ describe('highLowLabels setting', () => {
     return useStore;
   }
 
-  it('defaults to on; false loads off; invalid values load on', async () => {
-    expect((await fresh()).getState().highLowLabels).toBe(true);
-    expect((await fresh(false)).getState().highLowLabels).toBe(false);
-    for (const bad of ['x', 1, null]) expect((await fresh(bad)).getState().highLowLabels).toBe(true);
+  // One case per test: each fresh() loads the whole store module graph anew, and several in one test outlast the
+  // timeout on a loaded machine.
+  it.each([
+    [undefined, true],
+    [false, false],
+    ['x', true],
+    [1, true],
+    [null, true],
+  ])('loads a saved value of %j as %j', async (saved, want) => {
+    expect((await fresh(saved)).getState().highLowLabels).toBe(want);
   });
 
   it('setHighLowLabels saves to prefs.v1', async () => {
@@ -691,10 +703,17 @@ describe('historyLoading setting', () => {
     return useStore;
   }
 
-  it('defaults to scroll; a missing or bad saved value reads as scroll', async () => {
-    expect((await fresh()).getState().historyLoading).toBe('scroll');
-    for (const bad of ['everything', 1, null, true]) expect((await fresh(bad)).getState().historyLoading).toBe('scroll');
-    expect((await fresh('all')).getState().historyLoading).toBe('all');
+  // One case per test: each fresh() loads the whole store module graph anew, and several in one test outlast the
+  // timeout on a loaded machine.
+  it.each([
+    [undefined, 'scroll'],
+    ['everything', 'scroll'],
+    [1, 'scroll'],
+    [null, 'scroll'],
+    [true, 'scroll'],
+    ['all', 'all'],
+  ])('loads a saved value of %j as %j', async (saved, want) => {
+    expect((await fresh(saved)).getState().historyLoading).toBe(want);
   });
 
   it('round-trips through prefs.v1, and the chart env follows setHistoryLoading', async () => {
@@ -736,11 +755,18 @@ describe('jobPlace setting', () => {
     return useStore;
   }
 
-  it('defaults to browser; a missing or bad saved value reads as browser', async () => {
-    expect((await fresh()).getState().jobPlace).toBe('browser');
-    for (const bad of ['x', 1, null, true]) expect((await fresh(bad)).getState().jobPlace).toBe('browser');
-    expect((await fresh('server')).getState().jobPlace).toBe('server');
-    expect((await fresh('auto')).getState().jobPlace).toBe('auto');
+  // One case per test: each fresh() loads the whole store module graph anew, and several in one test outlast the
+  // timeout on a loaded machine.
+  it.each([
+    [undefined, 'browser'],
+    ['x', 'browser'],
+    [1, 'browser'],
+    [null, 'browser'],
+    [true, 'browser'],
+    ['server', 'server'],
+    ['auto', 'auto'],
+  ])('loads a saved value of %j as %j', async (saved, want) => {
+    expect((await fresh(saved)).getState().jobPlace).toBe(want);
   });
 
   it('saves auto, reads it back after a reload, and reads an unknown value as browser', async () => {
@@ -778,10 +804,17 @@ describe('pineHigherBars setting', () => {
     return useStore;
   }
 
-  it('defaults to forming; a missing or bad saved value reads as forming', async () => {
-    expect((await fresh()).getState().pineHigherBars).toBe('forming');
-    for (const bad of ['x', 1, null, true]) expect((await fresh(bad)).getState().pineHigherBars).toBe('forming');
-    expect((await fresh('finished')).getState().pineHigherBars).toBe('finished');
+  // One case per test: each fresh() loads the whole store module graph anew, and several in one test outlast the
+  // timeout on a loaded machine.
+  it.each([
+    [undefined, 'forming'],
+    ['x', 'forming'],
+    [1, 'forming'],
+    [null, 'forming'],
+    [true, 'forming'],
+    ['finished', 'finished'],
+  ])('loads a saved value of %j as %j', async (saved, want) => {
+    expect((await fresh(saved)).getState().pineHigherBars).toBe(want);
   });
 
   it('persists, and a change re-runs Pine once on each chart; the same value does nothing', async () => {
