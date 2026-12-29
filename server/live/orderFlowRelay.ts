@@ -205,13 +205,10 @@ export function createOrderFlowRelay(deps: OrderFlowRelayDeps = {}): OrderFlowRe
         entry = created;
         entries.set(key, created);
         sub.onStatus(created.status);
-        const opened = CHANNELS.flatMap((channel) => {
+        for (const channel of CHANNELS) {
           const feed = feeds[channel];
-          return feed ? [{ channel, feed }] : [];
-        });
-        // Every socket counts from the start: one going live says nothing about the others.
-        for (const { channel } of opened) created.channels[channel] = { status: 'connecting' };
-        for (const { channel, feed } of opened) {
+          if (!feed) continue;
+          // Opening reports `connecting` at once, so every socket counts in the status from the start.
           created.sockets.push(
             openUpstream<OrderFlowItem>({
               feed,
