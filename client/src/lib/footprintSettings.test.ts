@@ -33,6 +33,9 @@ const changed: FootprintSettings = {
   vahNaked: true,
   val: false,
   valNaked: true,
+  unfinishedAuctions: false,
+  auctionColor: '#abcdef',
+  highlightRows: 'both',
 };
 
 describe('footprint settings', () => {
@@ -62,6 +65,9 @@ describe('footprint settings', () => {
       vahNaked: false,
       val: true,
       valNaked: false,
+      unfinishedAuctions: true,
+      auctionColor: '#f7931a',
+      highlightRows: 'off',
     });
     expect(DISPLAY_MODE_OPTIONS.map((o) => o.label)).toEqual(['Split', 'Delta', 'Total', 'Cluster']);
   });
@@ -105,6 +111,14 @@ describe('footprint settings', () => {
     expect(sanitizeFootprintSettings({ showValue: 'no', poc: 0, valNaked: 'yes' })).toEqual(DEFAULT_FOOTPRINT_SETTINGS);
   });
 
+  it('takes the auction colour only as #rrggbb, in lower case, and the highlight only from its list', () => {
+    expect(sanitizeFootprintSettings({ auctionColor: '#ABCDEF' }).auctionColor).toBe('#abcdef');
+    for (const auctionColor of ['orange', '#fff', '#abcdef0', 'text', 0xf7931a, null]) expect(sanitizeFootprintSettings({ auctionColor }).auctionColor).toBe('#f7931a');
+    for (const highlightRows of ['off', 'largest', 'smallest', 'both'] as const) expect(sanitizeFootprintSettings({ highlightRows }).highlightRows).toBe(highlightRows);
+    expect(sanitizeFootprintSettings({ highlightRows: 'huge' }).highlightRows).toBe('off');
+    expect(sanitizeFootprintSettings({ unfinishedAuctions: 'no' }).unfinishedAuctions).toBe(true);
+  });
+
   it('knows the defaults from anything else', () => {
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS })).toBe(true);
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS, inspector: false })).toBe(false);
@@ -127,6 +141,9 @@ describe('footprint settings', () => {
       vahNaked: true,
       val: false,
       valNaked: true,
+      unfinishedAuctions: false,
+      auctionColor: '#abcdef',
+      highlightRows: 'both',
 
       unit: 'usd',
       bigTrades: true,

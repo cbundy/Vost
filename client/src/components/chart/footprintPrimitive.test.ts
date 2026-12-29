@@ -508,3 +508,63 @@ describe('the footprint levels', () => {
     expect(s.prim.priceAxisViews()).toEqual([]);
   });
 });
+
+describe('the unfinished auctions and highlighted rows', () => {
+  const AUCTION = '#f7931a';
+  const FILL = 'rgba(255,255,255,0.16)';
+  const INK = '#ffffff';
+  /** Bar 1: rows 100 (5), 101 (9) and 102 (1), with both sides at its high only; no levels, so only these marks draw. */
+  const marked = (patch: Partial<FootprintSettings> = {}, trades = [trade(1, 100, 5, 'sell'), trade(1, 101, 9, 'buy'), trade(1, 102, 0.5, 'buy'), trade(1, 102, 0.5, 'sell')]) => {
+    const s = setup();
+    s.model.add(trades);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, poc: false, vah: false, val: false, showValue: false, ...patch };
+    const { rowsLeft, rowsRight } = layoutBar(s.model.bar(T + 60, 1)!, candle(1), s.x(1), 120, 1, s.y);
+    const of = (fill: string) => s.paint().rects.filter((r) => r.fill === fill).map(({ x, y, w, h }) => ({ x, y, w, h }));
+    const across = (y: number, h: number) => ({ x: rowsLeft, y, w: rowsRight - rowsLeft, h });
+    return { ...s, of, across, rowsLeft, rowsRight };
+  };
+
+  it('marks an unfinished end along the outer edge of its row, in the chosen colour', () => {
+    const high = marked();
+    expect(high.of(AUCTION)).toEqual([high.across(high.y(103), 2)]);
+    const low = marked({ auctionColor: '#123456' }, [trade(1, 100, 1, 'sell'), trade(1, 100, 1, 'buy'), trade(1, 102, 1, 'buy')]);
+    expect(low.of('#123456')).toEqual([low.across(low.y(100) - 2, 2)]);
+    expect(low.of(AUCTION)).toEqual([]);
+  });
+
+  it('marks a one-row bar once, and nothing with the switch off', () => {
+    const one = marked({}, [trade(1, 100, 1, 'sell'), trade(1, 100, 1, 'buy')]);
+    expect(one.of(AUCTION)).toEqual([one.across(one.y(101), 2)]);
+    expect(marked({ unfinishedAuctions: false }).of(AUCTION)).toEqual([]);
+  });
+
+  it('fills the largest row and outlines the smallest, as Highlight says', () => {
+    const outline = (s: ReturnType<typeof marked>) => {
+      const [top, height] = [s.y(103), s.y(102) - s.y(103)];
+      return [s.across(top, 1), s.across(top + height - 1, 1), { x: s.rowsLeft, y: top, w: 1, h: height }, { x: s.rowsRight - 1, y: top, w: 1, h: height }];
+    };
+    const fill = (s: ReturnType<typeof marked>) => [s.across(s.y(102), s.y(101) - s.y(102))];
+    const off = marked();
+    expect([off.of(FILL), off.of(INK)]).toEqual([[], []]);
+    const largest = marked({ highlightRows: 'largest' });
+    expect([largest.of(FILL), largest.of(INK)]).toEqual([fill(largest), []]);
+    const smallest = marked({ highlightRows: 'smallest' });
+    expect([smallest.of(FILL), smallest.of(INK)]).toEqual([[], outline(smallest)]);
+    const both = marked({ highlightRows: 'both' });
+    expect([both.of(FILL), both.of(INK)]).toEqual([fill(both), outline(both)]);
+  });
+
+  it('gives a row that is both the largest and the smallest the largest’s look', () => {
+    const one = [trade(1, 100, 1, 'sell')];
+    const both = marked({ highlightRows: 'both' }, one);
+    expect([both.of(FILL).length, both.of(INK).length]).toEqual([1, 0]);
+    expect(marked({ highlightRows: 'smallest' }, one).of(INK)).toHaveLength(4);
+  });
+
+  it('draws the highlights under the levels and the auction marks over them', () => {
+    const s = marked({ highlightRows: 'largest', poc: true });
+    const fills = s.paint().rects.map((r) => r.fill);
+    expect(fills.indexOf(FILL)).toBeLessThan(fills.indexOf('#ffaa00'));
+    expect(fills.lastIndexOf('#ffaa00')).toBeLessThan(fills.indexOf(AUCTION));
+  });
+});
