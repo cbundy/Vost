@@ -150,6 +150,30 @@ export const indicatorLegend: Scenario = {
       await dlg.waitFor({ state: 'detached' });
     });
 
+    await ctx.step('Show indicator name in legend off keeps the row, its values and buttons without the name', async () => {
+      await rowOf('SMA 20').locator('.legend-row-name').hover();
+      await btn('SMA 20 - Settings').click();
+      const dlg = page.getByRole('dialog');
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      await dlg.getByRole('switch', { name: 'Show indicator name in legend', exact: true }).click();
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({ state: 'detached' });
+      const row = page.getByRole('group', { name: 'SMA 20', exact: true });
+      const text = ((await row.textContent()) ?? '').trim();
+      log.push(`row without its name: "${text}"`);
+      check('the row shows its value alone', (await rows.count()) === 2 && /\d/.test(text) && !text.includes('SMA'), text);
+      await row.hover();
+      await page.waitForTimeout(200);
+      check('its buttons still show', (await row.locator('.legend-actions').evaluate((el) => getComputedStyle(el).opacity)) === '1');
+      await ctx.screenshot('name-off');
+      await btn('SMA 20 - Settings').click();
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      await dlg.getByRole('switch', { name: 'Show indicator name in legend', exact: true }).click();
+      await page.keyboard.press('Escape');
+      await dlg.waitFor({ state: 'detached' });
+      check('the name is back', (await rowOf('SMA 20').count()) === 1);
+    });
+
     await ctx.step('a drag started just below the rows still pans', async () => {
       const box = (await page.locator('.chart-container').boundingBox())!;
       const last = (await rows.last().boundingBox())!;

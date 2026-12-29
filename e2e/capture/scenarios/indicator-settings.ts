@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
@@ -32,6 +32,42 @@ async function count(page: Page, emaColor: string): Promise<Counts> {
     const legendTexts = [...document.querySelectorAll('.pane-legend')].map((l) => (l.textContent ?? '').replace(/\s+/g, ' ').trim());
     return { panes: rows.length, legends: legendTexts.length, emaPixels, legendTexts };
   }, emaColor);
+}
+
+/** The colour of an indicator's swatch in the sidebar, as `#rrggbb`. */
+const swatchColor = (item: Locator) =>
+  item.locator('.indicator-color').evaluate((el) => {
+    const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(getComputedStyle(el).backgroundColor)!;
+    return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+  });
+
+/** The pixels of `hex` on the price pane: how many, where (a hash), the widest run of empty columns and the fullest row. */
+async function lineShape(page: Page, hex: string): Promise<{ count: number; hash: number; gap: number; longestRow: number }> {
+  return page.evaluate((h) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const canvases = [...document.querySelectorAll<HTMLCanvasElement>('.chart-container canvas')].filter((c) => c.width > 0 && c.height > 0);
+    const widest = Math.max(...canvases.map((c) => c.width));
+    const columns = new Set<number>();
+    let count = 0;
+    let hash = 0;
+    let longestRow = 0;
+    for (const c of canvases.filter((x) => x.width === widest)) {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      const rows = new Map<number, number>();
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] !== rgb[0] || d[i + 1] !== rgb[1] || d[i + 2] !== rgb[2] || d[i + 3] <= 200) continue;
+        const [x, y] = [(i / 4) % c.width, Math.floor(i / 4 / c.width)];
+        count++;
+        hash = (hash * 31 + i) | 0;
+        columns.add(x);
+        rows.set(y, (rows.get(y) ?? 0) + 1);
+      }
+      longestRow = Math.max(longestRow, ...rows.values());
+    }
+    const xs = [...columns].sort((a, b) => a - b);
+    const gap = xs.reduce((most, x, i) => (i === 0 ? 0 : Math.max(most, x - xs[i - 1] - 1)), 0);
+    return { count, hash, gap, longestRow };
+  }, hex);
 }
 
 export const indicatorSettings: Scenario = {
@@ -106,6 +142,7 @@ export const indicatorSettings: Scenario = {
         await page.keyboard.press('Escape');
         await pop.waitFor({ state: 'detached' });
         await dlg.getByRole('tab', { name: 'Style' }).click();
+        await page.waitForTimeout(400);
         await ctx.screenshot('style');
         await dlg.getByRole('button', { name: 'EMA colour' }).click();
         check('the colour popover fits 360 px', await dlg.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
@@ -146,10 +183,7 @@ export const indicatorSettings: Scenario = {
     await ctx.step('add an EMA, an RSI and a Pine script with a sub pane', async () => {
       await showSideSection(page, 'Indicators', false);
       for (const kind of ['ema', 'rsi']) await page.locator('#add-indicator-select').selectOption(kind);
-      emaColor = await row('Exponential moving average').locator('.indicator-color').evaluate((el) => {
-        const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(getComputedStyle(el).backgroundColor)!;
-        return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
-      });
+      emaColor = await swatchColor(row('Exponential moving average'));
       await page.locator('#add-indicator-select').selectOption('pine');
       await closeEditor();
       await page.locator('.pane-legend').nth(1).waitFor();
@@ -229,13 +263,13 @@ export const indicatorSettings: Scenario = {
       check('Length stays, whatever the case', (await dlg.getByLabel('Length', { exact: true }).count()) === 1);
       await dlg.getByRole('tab', { name: 'Style' }).click();
       check('no Style row matches', (await dlg.getByText('No settings on this tab match the search.').count()) === 1);
-      await field.fill('status');
-      check('the two status line rows', (await dlg.locator('.ds-panel .ds-row').count()) === 2);
+      await field.fill('in legend');
+      check('the two legend rows', (await dlg.locator('.ds-panel .ds-row').count()) === 2);
       await ctx.screenshot('search');
       await field.press('Escape');
       await field.waitFor({ state: 'detached' });
       check('Escape closed the search alone', await dlg.isVisible());
-      check('all rows are back', (await dlg.locator('.ds-panel .ds-row').count()) === 5);
+      check('all rows are back', (await dlg.locator('.ds-panel .ds-row').count()) === 11);
       await dlg.getByRole('tab', { name: 'Source' }).click();
     });
 
@@ -338,7 +372,7 @@ export const indicatorSettings: Scenario = {
       log.push(`legend row at precision 4: ${precise}`);
       check('the legend value has four decimals', /\d\.\d{4}(?!\d)/.test(precise.replace(/^EMA \d+/, '')), precise);
       await ctx.screenshot('style-precision');
-      await dlg.getByLabel('Values in status line', { exact: true }).uncheck();
+      await dlg.getByRole('switch', { name: 'Show indicator values in legend', exact: true }).click();
       await page.waitForTimeout(400);
       const noValues = emaRow(await legendRows());
       log.push(`legend row without values: ${noValues}`);
@@ -497,6 +531,110 @@ export const indicatorSettings: Scenario = {
       await menuItem('Reset to original settings');
       await page.waitForTimeout(500);
       check('Reset put the colour back', (await pineColor()) === before);
+      await closeDialog();
+    });
+
+    const toggle = (name: string) => dlg.getByRole('switch', { name, exact: true });
+    const smoothing = (name: 'Smooth' | 'Raw') => dlg.getByRole('radio', { name, exact: true });
+    let vwapColor = '';
+    const drawn = async () => {
+      await page.waitForTimeout(600);
+      return lineShape(page, vwapColor);
+    };
+    await ctx.step('the Style tab of VWAP on 1h: Line, Plot settings and Price marker', async () => {
+      // A clean chart: the VWAP alone, a month of hours so that several weekends are in view.
+      for (let n = await page.locator('.indicator-item').count(); n > 0; n--) await page.locator('.indicator-item').first().getByTitle('Remove').click();
+      await timeframe('1h');
+      await page.locator('#add-indicator-select').selectOption('vwap');
+      vwapColor = await swatchColor(row('VWAP'));
+      await page.getByRole('button', { name: '1M', exact: true }).click();
+      await page.getByRole('button', { name: 'Settings VWAP' }).click();
+      await dlg.waitFor();
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      const heads = await dlg.locator('.ds-panel .ds-section').allTextContents();
+      check('sections in order', heads.join(',') === 'Line,Plots,Plot settings,Price marker,Output values,Input values', heads.join(','));
+      check('Width 2 and Raw', (await dlg.getByLabel('Width', { exact: true }).inputValue()) === '2' && (await smoothing('Raw').getAttribute('aria-checked')) === 'true');
+      check('the defaults', (await toggle('Hide weekends').getAttribute('aria-checked')) === 'false' && (await toggle('Show indicator name in legend').getAttribute('aria-checked')) === 'true' && (await toggle('Axis label').getAttribute('aria-checked')) === 'true' && (await toggle('Name label').getAttribute('aria-checked')) === 'false');
+      await page.waitForTimeout(400); // the tab underline slides into place
+      await ctx.screenshot('style-vwap');
+    });
+
+    await ctx.step('Width sets the line, Smooth changes the drawn pixels and Reset brings both back', async () => {
+      const raw = await drawn();
+      await smoothing('Smooth').click();
+      const smooth = await drawn();
+      check('Smooth draws other pixels', smooth.hash !== raw.hash, `${raw.hash} -> ${smooth.hash}`);
+      await dlg.getByLabel('Width', { exact: true }).fill('4');
+      const wide = await drawn();
+      check('Width 4 draws a thicker line', wide.count > smooth.count * 1.3, `${smooth.count} -> ${wide.count}`);
+      await dlg.getByRole('button', { name: 'Reset Line' }).click();
+      const back = await drawn();
+      check('Reset: Raw, width 2, the first pixels', back.hash === raw.hash && (await dlg.getByLabel('Width', { exact: true }).inputValue()) === '2', `${raw.hash} -> ${back.hash}`);
+    });
+
+    await ctx.step('Hide weekends leaves the line with gaps, smoothed or not', async () => {
+      const before = await drawn();
+      check('the line is unbroken before', before.gap < 6, String(before.gap));
+      await toggle('Hide weekends').click();
+      const raw = await drawn();
+      check('gaps over the weekends', raw.gap > 20, `${before.gap} -> ${raw.gap}`);
+      await smoothing('Smooth').click();
+      const smooth = await drawn();
+      check('the smoothed line has them too', smooth.gap > 20, String(smooth.gap));
+      await smoothing('Raw').click();
+      await closeDialog();
+      await ctx.screenshot('hide-weekends');
+      await page.getByRole('button', { name: 'Settings VWAP' }).click();
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      // An area draws its edge with other options than a line: it breaks too.
+      await dlg.getByRole('button', { name: 'VWAP plot type' }).click();
+      await dlg.getByRole('option', { name: 'Area' }).click();
+      const area = await drawn();
+      check('an area plot has the gaps', area.gap > 20, String(area.gap));
+      await dlg.getByRole('button', { name: 'VWAP plot type' }).click();
+      await dlg.getByRole('option', { name: 'Line', exact: true }).click();
+      await toggle('Hide weekends').click();
+      check('off again: unbroken', (await drawn()).gap < 6);
+    });
+
+    await ctx.step('Name label and the section Price line add to the price scale; Name label needs the Axis label', async () => {
+      const before = await drawn();
+      await toggle('Name label').click();
+      const named = await drawn();
+      check('the name is drawn beside the value', named.count > before.count + 200, `${before.count} -> ${named.count}`);
+      await toggle('Price line').click();
+      const lined = await drawn();
+      check('a price line runs across the pane', lined.longestRow > named.longestRow + 100, `${named.longestRow} -> ${lined.longestRow}`);
+      check('the plot row switch follows', await dlg.getByLabel('VWAP price line', { exact: true }).isChecked());
+      await closeDialog();
+      await ctx.screenshot('price-marker');
+      await page.getByRole('button', { name: 'Settings VWAP' }).click();
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      await toggle('Axis label').click();
+      check('Name label is disabled without the Axis label', await toggle('Name label').isDisabled());
+      await toggle('Axis label').click();
+      await closeDialog();
+    });
+
+    await ctx.step('Hide weekends breaks a Pine plot too', async () => {
+      await row('VWAP').getByTitle('Remove').click();
+      await page.locator('#add-indicator-select').selectOption('pine');
+      await page.getByRole('button', { name: 'Close Pine editor' }).click();
+      await page.getByRole('region', { name: 'Pine editor' }).waitFor({ state: 'detached' });
+      const value = page.locator('.legend-row-entry').first();
+      await value.waitFor();
+      vwapColor = await value.evaluate((el) => {
+        const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(getComputedStyle(el).color)!;
+        return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+      });
+      await page.locator('.legend-row-name').first().dblclick();
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      // The script's lines are 1 px: too thin to leave a solid pixel in every column.
+      await dlg.getByLabel('Width', { exact: true }).fill('3');
+      const before = await drawn();
+      await toggle('Hide weekends').click();
+      const after = await drawn();
+      check('the Pine line has gaps over the weekends', before.gap < 20 && after.gap > 40, `${before.gap} -> ${after.gap}`);
       await closeDialog();
     });
 

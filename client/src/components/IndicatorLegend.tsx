@@ -139,10 +139,12 @@ export function PriceLegendRows({
         const entries = r.hidden || r.pending ? [] : (overlays.get(r.id)?.entries ?? []);
         const label = [r.name, ...r.params].join(' ');
         return (
-          <div key={r.id} className={`legend-row${r.hidden ? ' is-hidden' : ''}`} data-ind-id={r.id}>
-            <span className="legend-row-name" onDoubleClick={() => onSettings(r.id)}>
-              {r.name}
-            </span>{' '}
+          <div key={r.id} className={`legend-row${r.hidden ? ' is-hidden' : ''}`} data-ind-id={r.id} {...(r.nameHidden && { role: 'group', 'aria-label': label })}>
+            {!r.nameHidden && (
+              <span className="legend-row-name" onDoubleClick={() => onSettings(r.id)}>
+                {r.name}
+              </span>
+            )}{' '}
             {r.params.length > 0 && <span className="legend-row-params">{r.params.join(' ')}</span>}{' '}
             {r.note && <span className={`legend-row-note${r.chip ? ' chip' : ''}`}>{r.note}</span>}{' '}
             {r.action && (

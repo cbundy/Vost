@@ -131,9 +131,15 @@ The [GEX Profile and Expected Move](options.md#studies-on-the-chart) have one in
 
 A Pine script that declares a timeframe also has **Timeframe** (the bars it runs on) and **Wait for timeframe closes** (on: a value shows only where its higher bar closes; off: the last value holds on every chart bar).
 
+#### Line
+
+The **Style** tab opens with **Line**. **Width** (1 to 4) sets the width of every line of the indicator at once; it is blank when the plots differ. **Smoothing effect** draws lines and areas as a curve (**Smooth**) or with straight segments (**Raw**, the default); step lines, circles, histograms and horizontal lines are not curved. The section's **Reset** goes back to Raw and each plot's own width.
+
+![The Style tab of VWAP: Line, its plot, Plot settings and Price marker](../evidence/indicator-settings/indicator-settings-style-vwap-desktop.png)
+
 #### Plot rows
 
-The **Style** tab has one row per plot of the indicator (a Pine script's `plot()` lines and `hline`s, once it has run; candle and bar plots, `bgcolor` bands, fills, markers and drawings have no row). Each row has a checkbox that turns the plot off (a hidden Pine plot still lets a `fill` between plots draw), a colour button, a plot type (Line, Line with breaks, Step line, Histogram, Area or Circles) and a **Price line** switch, which draws a line across the pane at the plot's last value. A style never reruns a Pine script.
+Under **Plots** the tab has one row per plot of the indicator (a Pine script's `plot()` lines and `hline`s, once it has run; candle and bar plots, `bgcolor` bands, fills, markers and drawings have no row). Each row has a checkbox that turns the plot off (a hidden Pine plot still lets a `fill` between plots draw), a colour button, a plot type (Line, Line with breaks, Step line, Histogram, Area or Circles) and a **Price line** switch, which draws a line across the pane at the plot's last value. A style never reruns a Pine script.
 
 ![The plot type list of the EMA](../evidence/indicator-settings/indicator-settings-style-types-desktop.png)
 
@@ -149,9 +155,23 @@ The colour button opens swatches, a custom colour, **Opacity**, and for line-dra
 
 ![A Pine plot restyled to a red, thick, dashed line](../evidence/indicator-settings/indicator-settings-style-pine-desktop.png)
 
+#### Plot settings
+
+**Hide weekends** leaves the indicator out on Saturday and Sunday bars (UTC): its lines stop and no histogram bar is drawn there, while the candles stay. **Show indicator name in legend** and **Show indicator values in legend** choose what the indicator's legend row shows; its buttons stay either way.
+
+![A VWAP with the weekends hidden on a 1h chart](../evidence/indicator-settings/indicator-settings-hide-weekends-desktop.png)
+
+![A legend row without its name](../evidence/indicator-legend/indicator-legend-name-off-desktop.png)
+
+#### Price marker
+
+**Axis label** shows each plot's last value on the price scale. **Name label** adds the indicator's short name beside it (only while Axis label is on). **Price line** draws a line at the last value of every plot; each plot row has its own switch too.
+
+![The indicator's name beside its value on the price scale, with its price line](../evidence/indicator-settings/indicator-settings-price-marker-desktop.png)
+
 #### Output and input values
 
-**Output values** sets the **Precision** (Default, or 0 to 8 decimals, on the price scale and in the legend), whether the plots' **Labels on price scale** show and whether the **Values in status line** show. **Input values** sets whether the **Inputs in status line** show (off, an EMA's row reads "EMA" instead of "EMA 20").
+**Output values** sets the **Precision** (Default, or 0 to 8 decimals, on the price scale and in the legend). **Input values** sets whether the **Inputs in status line** show (off, an EMA's row reads "EMA" instead of "EMA 20").
 
 #### Visibility by timeframe
 

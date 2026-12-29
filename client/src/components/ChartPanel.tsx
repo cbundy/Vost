@@ -34,6 +34,9 @@ import { fmtTick } from '../lib/time';
 import { newPaneState, releasePanes, sizePanes, usePaneLegends, type OverlayReg, type PaneReg, type PaneState } from './usePaneLegends';
 import { INDICATOR_META, hexToRgba, type ComputedSeries, type IndicatorSpec } from '../lib/indicatorCompute';
 import { seriesFormat, withOpacity, type StyledBuiltin } from '../lib/plotStyle';
+import { breakColors, nameTitle } from '../lib/plotStyleOptions';
+import { isWeekend } from '../lib/weekendGaps';
+import { indicatorShortName } from '../lib/indicatorSettings';
 import { indicatorDrawn } from '../lib/indicatorSettings';
 import { drawnSignature } from '../lib/drawnIndicators';
 import { computedIndicator, styledIndicator } from './chart/computedIndicators';
@@ -88,10 +91,11 @@ type IndEntry = {
 const RIGHT_OFFSET = 3;
 const LINE_STYLE = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted } as const;
 
-function mapIndicatorPoint(st: StyledBuiltin, point: { time: number; value?: number; color?: string }) {
+function mapIndicatorPoint(st: StyledBuiltin, point: { time: number; value?: number; color?: string; breakAfter?: true }) {
   const time = point.time as UTCTimestamp;
   if (point.value === undefined) return { time };
   if (st.type === 'histogram') return { time, value: point.value, color: point.color ?? st.color };
+  if (point.breakAfter && st.type !== 'circles') return { time, value: point.value, ...breakColors(st.type === 'area' ? 'area' : 'line', st.color) };
   return { time, value: point.value };
 }
 
@@ -323,6 +327,7 @@ export function ChartPanel({
       for (const { cs, st } of styled) {
         if (!st.visible) continue;
         const fmt = seriesFormat(spec.style, cs.pane !== 'volume');
+        const title = nameTitle(spec.style, fmt.lastValueVisible, indicatorShortName(spec.kind, ''));
         const priceLine = { priceLineVisible: st.priceLine, ...(st.priceLine && { priceLineColor: st.color }) };
         let series: IndEntry['series'];
         if (st.type === 'histogram') {
@@ -333,6 +338,7 @@ export function ChartPanel({
               priceFormat: fmt.priceFormat ?? { type: cs.pane === 'volume' ? 'volume' : 'price' },
               priceScaleId: cs.pane === 'volume' ? 'volume' : 'right',
               lastValueVisible: fmt.lastValueVisible,
+              ...title,
               ...priceLine,
             },
             paneIndex,
@@ -349,6 +355,8 @@ export function ChartPanel({
               bottomColor: withOpacity(st.color, 0),
               lineWidth: st.width as LineWidth,
               lineStyle: LINE_STYLE[st.lineStyle],
+              ...(st.curved && { lineType: LineType.Curved }),
+              ...title,
               ...(fmt.priceFormat && { priceFormat: fmt.priceFormat }),
               lastValueVisible: fmt.lastValueVisible,
               crosshairMarkerVisible: false,
@@ -368,6 +376,8 @@ export function ChartPanel({
               lineWidth: st.width as LineWidth,
               lineStyle: LINE_STYLE[st.lineStyle],
               ...(st.type === 'step' && { lineType: LineType.WithSteps }),
+              ...(st.curved && { lineType: LineType.Curved }),
+              ...title,
               ...(st.type === 'circles' && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: st.width + 1 }),
               ...(fmt.priceFormat && { priceFormat: fmt.priceFormat }),
               lastValueVisible: fmt.lastValueVisible,
@@ -418,6 +428,7 @@ export function ChartPanel({
           name: INDICATOR_META[spec.kind].name,
           params: builtinParams(spec),
           precision,
+          nameHidden: spec.style?.nameInLegend === false,
           // One plot: the name already says what it is.
           entries: shownLegend.length === 1 ? [{ ...shownLegend[0], title: '' }] : shownLegend,
         });
@@ -709,8 +720,14 @@ export function ChartPanel({
         for (const { cs, st } of styledIndicator(spec, candles)) {
           const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
           if (!entry || st.data.length === 0) continue;
-          const point = mapIndicatorPoint(st, st.data[st.data.length - 1]);
-          (entry.series as ISeriesApi<'Line'>).update(point as never);
+          // The first bar after a hidden weekend also changes the point before the gap, which `update` cannot reach.
+          const previous = st.data[st.data.length - 2];
+          if (spec.style?.hideWeekends && previous && isWeekend(previous.time)) {
+            (entry.series as ISeriesApi<'Line'>).setData(st.data.map((p) => mapIndicatorPoint(st, p)) as never);
+          } else {
+            const point = mapIndicatorPoint(st, st.data[st.data.length - 1]);
+            (entry.series as ISeriesApi<'Line'>).update(point as never);
+          }
         }
       }
     }

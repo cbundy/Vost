@@ -21,6 +21,8 @@ import { pineIndicatorName } from '../lib/pine/title';
 import { newPaneState, releasePanes, sizePanes, type OverlayReg, type PaneReg, type PaneState } from './usePaneLegends';
 import { pineInputParams } from '../lib/paneLegend';
 import { seriesFormat, styledPine, type IndicatorStyle } from '../lib/plotStyle';
+import { breakColors, nameTitle } from '../lib/plotStyleOptions';
+import { isWeekend } from '../lib/weekendGaps';
 import { buildPineChart, fadedColor, type PineChartModel, type PineSeriesDesc } from '../lib/pine/chartSeries';
 import { PineFillPrimitive } from './pineFillPrimitive';
 import { PineCharPrimitive } from './pineCharPrimitive';
@@ -84,7 +86,12 @@ const toData = (d: PineSeriesDesc) =>
           }
         : d.type === 'histogram'
         ? { time: p.time as UTCTimestamp, value: p.value, color: p.color ?? d.color }
-        : { time: p.time as UTCTimestamp, value: p.value, ...(p.color && { color: p.color }) },
+        : {
+            time: p.time as UTCTimestamp,
+            value: p.value,
+            ...(p.color && { color: p.color }),
+            ...(p.breakAfter && !d.pointsOnly && breakColors(d.type === 'area' ? 'baseline' : 'line', p.color ?? d.color)),
+          },
   );
 
 /** Whether the script's legend shows plot values (the status line setting of its style). */
@@ -217,7 +224,18 @@ export function usePineSeries(
         it.model.fills.map((f) => [f.key1, f.key2, f.pane, f.color]),
         [it.drawings.price !== null, it.drawings.separate !== null],
         // Only a styled script adds to the signature: an unstyled one rebuilds exactly when it always did.
-        ...(it.style ? [[it.flags.map((f) => [f.visible, f.priceLine, f.lastValue]), it.style.precision ?? null, it.style.valuesInStatusLine ?? null]] : []),
+        ...(it.style
+          ? [[
+              it.flags.map((f) => [f.visible, f.priceLine, f.lastValue]),
+              it.style.precision ?? null,
+              it.style.valuesInStatusLine ?? null,
+              it.style.smoothing ?? null,
+              it.style.nameInLegend ?? null,
+              it.style.hideWeekends ?? null,
+              // The label carries the script's name, so a renamed script rebuilds it.
+              it.style.nameLabel ? it.name : null,
+            ]]
+          : []),
       ]),
     );
 
@@ -287,7 +305,9 @@ export function usePineSeries(
     const fillData = (it: (typeof items)[number], index: number) => {
       const f = it.model.fills[index];
       const values = (key: string) => it.model.series.find((d) => d.key === key)!.data.map((p) => p.value ?? null);
-      return { times: it.times, v1: values(f.key1), v2: values(f.key2), color: f.color, colors: f.colors };
+      // A fill is part of what the indicator draws: it stops over a hidden weekend as the plots it joins do.
+      const shown = (vs: Array<number | null>) => (it.style?.hideWeekends ? vs.map((v, i) => (isWeekend(it.times[i]) ? null : v)) : vs);
+      return { times: it.times, v1: shown(values(f.key1)), v2: shown(values(f.key2)), color: f.color, colors: f.colors };
     };
 
     if (sig === st.sig && st.epoch === epochRef.current) {
@@ -359,6 +379,8 @@ export function usePineSeries(
           ...(!fl.visible && { visible: false }),
           ...(fmt.priceFormat && { priceFormat: fmt.priceFormat }),
         };
+        const title = (lastValueVisible: boolean) => nameTitle(it.style, lastValueVisible, it.name);
+        const curve = d.lineType === 'curved' ? { lineType: LineType.Curved } : {};
         let paneIndex = 0;
         if (d.pane === 'separate') {
           if (sepPane < 0) {
@@ -381,6 +403,7 @@ export function usePineSeries(
               color: d.color,
               base: d.base ?? 0,
               lastValueVisible: d.band ? false : (fl.lastValue ?? d.pane === 'separate'),
+              ...title(!d.band && (fl.lastValue ?? d.pane === 'separate')),
               priceScaleId: scaleId,
               ...(d.band ? { priceLineVisible: false } : styleOpts),
               ...(d.band && { autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 1 } }) }),
@@ -407,6 +430,8 @@ export function usePineSeries(
               bottomFillColor1: fade,
               bottomFillColor2: fade,
               lastValueVisible: fl.lastValue ?? d.pane === 'separate',
+              ...title(fl.lastValue ?? d.pane === 'separate'),
+              ...curve,
               crosshairMarkerVisible: false,
               priceScaleId: 'right',
               ...styleOpts,
@@ -420,8 +445,10 @@ export function usePineSeries(
               color: d.color,
               lineWidth: d.lineWidth as LineWidth,
               lineStyle: d.lineStyle === 'dotted' ? LineStyle.Dotted : d.lineStyle === 'dashed' ? LineStyle.Dashed : LineStyle.Solid,
-              lineType: d.lineType === 'steps' ? LineType.WithSteps : LineType.Simple,
+              lineType: d.lineType === 'steps' ? LineType.WithSteps : d.lineType === 'curved' ? LineType.Curved : LineType.Simple,
               lastValueVisible: fl.lastValue ?? (d.pane === 'separate' || !d.hline),
+              // The name belongs to the script's plots, not to each of its fixed levels.
+              ...(!d.hline && title(fl.lastValue ?? true)),
               crosshairMarkerVisible: false,
               lineVisible: !d.pointsOnly,
               pointMarkersVisible: Boolean(d.pointsOnly),
@@ -502,7 +529,7 @@ export function usePineSeries(
             entries.push({ title: d.title, color: d.color, series: mine[k].series as ValueSeries });
           }
         });
-        paneState.current.panes.set(it.id, { id: it.id, source: 'pine', paneIndex: sepPane, name: it.name, params: it.params, entries, precision: it.style?.precision });
+        paneState.current.panes.set(it.id, { id: it.id, source: 'pine', paneIndex: sepPane, name: it.name, params: it.params, entries, precision: it.style?.precision, nameHidden: it.style?.nameInLegend === false });
       }
       // The plots drawn on the price pane, for the value spans of the script's row there.
       const priceEntries: OverlayReg['entries'] = [];

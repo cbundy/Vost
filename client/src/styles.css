@@ -4513,7 +4513,9 @@ a:hover {
 .layout-menu .layout-cell:focus-visible,
 .layout-menu .layout-pill:focus-visible,
 .lm-menu .switch:focus-visible,
-.ind-settings .switch:focus-visible {
+.ind-settings .switch:focus-visible,
+.ind-settings .ind-segment:focus-visible,
+.ind-settings .ind-section-reset:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -6157,6 +6159,57 @@ fieldset.settings-row + fieldset.settings-row {
 }
 .ind-settings .pine-calculation {
   margin-top: 6px;
+}
+
+/* the Style tab's section heads, segmented control and disabled switches */
+.ind-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ind-settings .ds-panel > .ind-section-head:first-child .ds-section {
+  margin-top: 0;
+}
+.ind-settings .ind-section-reset {
+  min-height: 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ind-settings .ind-section-reset:hover {
+  color: var(--text);
+}
+.ind-segments {
+  display: flex;
+  gap: 2px;
+  width: 160px;
+  max-width: 60%;
+  padding: 2px;
+  background: var(--panel-2);
+  border-radius: 8px;
+}
+.ind-settings .ind-segment {
+  flex: 1;
+  min-height: 0;
+  height: 24px;
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ind-settings .ind-segment[aria-checked='true'] {
+  background: var(--panel-3);
+  color: var(--text);
+  font-weight: 600;
+}
+.ind-settings .ind-segment:disabled,
+.ind-settings .switch:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* the Visibility tab: the count button and its checklist */

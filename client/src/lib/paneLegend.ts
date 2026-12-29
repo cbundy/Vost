@@ -28,6 +28,8 @@ export interface PaneLegendModel {
   entries: PaneLegendEntry[];
   /** Decimals of every value; absent = the default format. */
   precision?: number;
+  /** Show indicator name in legend is off. */
+  nameHidden?: boolean;
 }
 
 /** Markup for the legend of one indicator sub pane: its name and parameters, then each plot's value in its colour. */
@@ -40,7 +42,8 @@ export function paneLegendHtml(m: PaneLegendModel): string {
       return `<span class="pane-legend-entry" style="color:${escapeHtml(e.color)}">${title}<b>${escapeHtml(value)}</b></span>`;
     })
     .join(' ');
-  return `<span class="pane-legend-title">${escapeHtml(m.name)}</span>${params} ${entries}`;
+  const title = m.nameHidden ? '' : `<span class="pane-legend-title">${escapeHtml(m.name)}</span>`;
+  return `${title}${params} ${entries}`;
 }
 
 /** One indicator's row in the price pane's legend. Its plots and values are filled in from the series now built. */
@@ -50,6 +53,8 @@ export interface LegendRow {
   name: string;
   /** Parameter or input values, shown after the name. */
   params: string[];
+  /** Show indicator name in legend is off. */
+  nameHidden?: boolean;
   /** Turned off with the eye: the row is dimmed and shows no values. */
   hidden: boolean;
   /** A Pine script with no result (running, or its run failed): the name only. */
@@ -96,6 +101,7 @@ export function priceLegendRows(
   for (const spec of indicators) {
     if (!indicatorDrawn({ ...spec, visible: true }, timeframe)) continue; // off for this kind: no row, hidden or not
     const hidden = !spec.visible;
+    const named = spec.style?.nameInLegend === false ? { nameHidden: true } : {};
     if (spec.kind === 'pine') {
       const run = pineRuns[spec.id];
       const plots = run?.result?.plots ?? [];
@@ -108,6 +114,7 @@ export function priceLegendRows(
         params: pineInputParams(spec, run),
         hidden,
         pending: !run?.result,
+        ...named,
       });
       continue;
     }
@@ -121,6 +128,7 @@ export function priceLegendRows(
         params: builtinParams(spec),
         hidden,
         pending: false,
+        ...named,
       });
       continue;
     }
@@ -135,6 +143,7 @@ export function priceLegendRows(
       params: [],
       hidden,
       pending: false,
+      ...named,
       ...(note && { note }),
       ...(status && { note: status.note!, chip: true }),
       ...(status?.retry && { action: { label: 'Retry', onClick: status.retry } }),
