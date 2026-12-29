@@ -1065,6 +1065,10 @@ button.icon {
   font-weight: 600;
 }
 
+.pane-legend .pane-legend-note {
+  color: var(--muted);
+}
+
 .chart-range-bar {
   flex: none;
   height: 28px;

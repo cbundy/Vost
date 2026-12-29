@@ -8,11 +8,12 @@ import type { PineFillData } from '../components/pineFillPrimitive';
 import type { Candle } from '../types';
 import type { PineCalculation, PineInputValue } from './pine/types';
 import type { Interval } from '../../../shared/market.ts';
-import type { IndicatorStyle } from './plotStyle';
+import type { IndicatorStyle, PlotType } from './plotStyle';
+import { exposureSeries, NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/exposureHistory';
 import { EXPIRY_ALL, EXPIRY_NEAREST, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -261,6 +262,14 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     defaultColor: '#23d18b',
     description: 'Recorded gamma exposure per strike over time, behind the candles (BTC and ETH)',
   },
+  'exposure-history': {
+    kind: 'exposure-history',
+    name: 'Exposure History',
+    pane: 'sub',
+    params: [],
+    defaultColor: '#a855f7',
+    description: 'Recorded total, above-spot and below-spot gamma exposure over time (BTC and ETH)',
+  },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',
     name: 'Order Book Heatmap',
@@ -286,6 +295,9 @@ slow = input.int(21, "Slow")
 plot(ta.ema(close, fast), "Fast", color.orange)
 plot(ta.ema(close, slow), "Slow", color.blue)
 `;
+
+/** Whether an indicator of this kind draws in a pane of its own under the price pane. */
+export const isSubPaneKind = (kind: IndicatorKind): boolean => INDICATOR_META[kind].pane === 'sub';
 
 export interface IndicatorSpec {
   id: string;
@@ -365,6 +377,10 @@ export interface ComputedSeries {
   priceLines?: Array<{ value: number; color: string; dashed?: boolean }>;
   /** The points' own colours are the line's colour (VWAP's Color by direction): the Style tab's colour does not apply. */
   pointColors?: true;
+  /** The plot type with no style choosing another; absent = the one of `kind`. */
+  plotType?: PlotType;
+  /** The values are USD: shown in compact money, on a scale that always holds zero. */
+  money?: true;
   /** A band shaded between this series and a second set of values. */
   fill?: PineFillData;
 }
@@ -378,8 +394,8 @@ function toPoints(candles: Candle[], values: Series): Array<{ time: number; valu
   return out;
 }
 
-/** Compute the drawable series for one indicator spec. */
-export function computeIndicator(spec: IndicatorSpec, candles: Candle[]): ComputedSeries[] {
+/** Compute the drawable series for one indicator spec. `inputs` feed the studies that candles cannot. */
+export function computeIndicator(spec: IndicatorSpec, candles: Candle[], inputs: OptionsInputs = NO_OPTIONS_INPUTS): ComputedSeries[] {
   const closes = candles.map((c) => c.close);
   switch (spec.kind) {
     case 'sma':
@@ -428,6 +444,8 @@ export function computeIndicator(spec: IndicatorSpec, candles: Candle[]): Comput
         { ...line(spec, 'Signal', toPoints(candles, m.signal), { width: 1 }), pane: 'sub', color: '#f97316' },
       ];
     }
+    case 'exposure-history':
+      return exposureSeries(inputs.optionsRows, candles, inputs.step);
     case 'volume': {
       const data = candles
         .filter((c) => Number.isFinite(c.volume))

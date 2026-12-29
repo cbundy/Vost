@@ -8,7 +8,7 @@ import type { ComputedSeries, IndicatorSpec } from './indicatorCompute';
 import { computeIndicator } from './indicatorCompute';
 import type { PineSeriesDesc } from './pine/chartSeries';
 import { isPaintedStudy, paintedPlots } from './paintedStudies';
-import { hideWeekendPoints, isWeekend } from './weekendGaps';
+import { gapPoints, hideWeekendPoints, isWeekend } from './weekendGaps';
 
 export type PlotType = 'line' | 'linebr' | 'step' | 'histogram' | 'area' | 'circles';
 
@@ -217,12 +217,21 @@ export interface StyledBuiltin {
   fill?: ComputedSeries['fill'];
 }
 
+/** A line with breaks: a point at every bar time, whitespace where there is no value, the line broken there. */
+function withBreaks(data: ComputedSeries['data'], candleTimes: readonly number[]): StyledBuiltin['data'] {
+  const at = new Map(data.map((p) => [p.time, p]));
+  return gapPoints<{ time: number; value?: number; color?: string }>(
+    candleTimes.map((t) => at.get(t) ?? { time: t }),
+    (p) => p.value === undefined,
+  );
+}
+
 /** What one computed series of a built-in indicator is drawn as under `style`. `candleTimes` fills the gaps of a line with breaks. */
 export function styledBuiltin(cs: ComputedSeries, style: IndicatorStyle | undefined, candleTimes: readonly number[]): StyledBuiltin {
   const ps = style?.plots?.[cs.key];
   const plain: StyledBuiltin = {
     visible: true,
-    type: cs.kind === 'histogram' ? 'histogram' : 'line',
+    type: cs.plotType ?? (cs.kind === 'histogram' ? 'histogram' : 'line'),
     color: cs.color,
     width: cs.lineWidth ?? 2,
     lineStyle: cs.dashed ? 'dashed' : 'solid',
@@ -231,19 +240,16 @@ export function styledBuiltin(cs: ComputedSeries, style: IndicatorStyle | undefi
     data: cs.data,
     ...(cs.fill && { fill: cs.fill }),
   };
-  if (!ps && !style?.smoothing && !style?.hideWeekends) return plain;
+  if (!ps && !style?.smoothing && !style?.hideWeekends) return plain.type === 'linebr' ? { ...plain, data: withBreaks(cs.data, candleTimes) } : plain;
   const type = ps?.plotType ?? plain.type;
   const color = paint(cs.color, cs.pointColors ? { ...ps, color: undefined } : ps);
-  let data: StyledBuiltin['data'] = cs.data;
+  let points = cs.data;
   if (ps && !cs.pointColors && (ps.color || type !== 'histogram')) {
-    data = cs.data.map((p) => ({ time: p.time, value: p.value }));
+    points = cs.data.map((p) => ({ time: p.time, value: p.value }));
   } else if (ps?.opacity !== undefined && ps.opacity !== 100) {
-    data = cs.data.map((p) => (p.color ? { ...p, color: withOpacity(p.color, ps.opacity!) } : p));
+    points = cs.data.map((p) => (p.color ? { ...p, color: withOpacity(p.color, ps.opacity!) } : p));
   }
-  if (type === 'linebr') {
-    const at = new Map(data.map((p) => [p.time, p]));
-    data = candleTimes.map((t) => at.get(t) ?? { time: t });
-  }
+  let data: StyledBuiltin['data'] = type === 'linebr' ? withBreaks(points, candleTimes) : points;
   if (style?.hideWeekends) data = hideWeekendPoints<{ time: number; value?: number; color?: string }>(data);
   return {
     visible: ps?.visible !== false,

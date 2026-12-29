@@ -60,13 +60,14 @@ async function lastClose(page: Page): Promise<number> {
 /**
  * A day of 5-minute recordings up to `to`, priced like the chart, of which the last of each `step` is answered, as the
  * server does (its recorder is off here). The walls change every four hours and pulse within them, so a column out of
- * line with its candle would show.
+ * line with its candle would show. With `outage`, nothing was recorded for four hours, so the history's lines break.
  */
-function seededRows(close: number, to: number, step: number): OptionsHistoryRow[] {
+function seededRows(close: number, to: number, step: number, outage: boolean): OptionsHistoryRow[] {
   const gap = Math.round(close * 0.004);
   const strikes = Array.from({ length: 15 }, (_, i) => Math.round(close) + (i - 7) * gap);
   const rows = new Map<number, OptionsHistoryRow>();
   for (let time = Math.ceil((to - 86_400) / 300) * 300; time <= to; time += 300) {
+    if (outage && time > to - 11 * 3600 && time <= to - 7 * 3600) continue;
     const block = Math.floor(time / 14_400);
     const pulse = 0.7 + 0.3 * Math.sin(time / 2700);
     const call = 9 + (block % 3);
@@ -75,18 +76,21 @@ function seededRows(close: number, to: number, step: number): OptionsHistoryRow[
       const size = (at: number) => Math.exp(-((i - at) ** 2) / 3);
       return [strike, Math.round(1e7 * pulse * (size(call) - 0.8 * size(put) + (i < 7 ? -0.05 : 0.05)))];
     });
-    rows.set(Math.floor(time / step), { time, spot: close, total: 0, above: 0, below: 0, strikes: nets });
+    const sum = (of: Array<[number, number]>) => of.reduce((all, [, net]) => all + net, 0);
+    const above = sum(nets.filter(([strike]) => strike > close));
+    const below = sum(nets.filter(([strike]) => strike <= close));
+    rows.set(Math.floor(time / step), { time, spot: close, total: above + below, above, below, strikes: nets });
   }
   return [...rows.values()];
 }
 
 /** Answers the options history with the seeded day, or with nothing recorded. */
-async function seededHistory(page: Page, recorded: boolean): Promise<void> {
+async function seededHistory(page: Page, recorded: boolean, outage = false): Promise<void> {
   await page.unroute('**/api/options/history?*');
   await page.route('**/api/options/history?*', async (route) => {
     const query = new URL(route.request().url()).searchParams;
     const [from, to, step] = ['from', 'to', 'step'].map((name) => Number(query.get(name)));
-    const rows = recorded ? seededRows(await lastClose(page), to, step) : [];
+    const rows = recorded ? seededRows(await lastClose(page), to, step, outage) : [];
     const json: OptionsHistory = { currency: 'BTC', interval: 300, from, to, since: rows[0]?.time ?? null, rows };
     await route.fulfill({ json });
   });
@@ -155,6 +159,65 @@ async function heatmap(ctx: ScenarioContext): Promise<void> {
   await row.hover();
   await page.getByRole('button', { name: 'Options Heatmap - Remove' }).click();
   await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options/history?*');
+}
+
+/** Exposure History in its own pane under the BTC 1h chart, with Options Heatmap, and its note while nothing is recorded. */
+async function exposureHistory(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const legend = page.locator('.pane-legend', { hasText: 'Exposure History' });
+  const settle = async () => {
+    await page.waitForTimeout(300);
+  };
+
+  await ctx.step('the + of Exposure History draws its three lines under the chart, with Options Heatmap', async () => {
+    // Leave the page before seeding: what it still has to save would overwrite the seed.
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await seededHistory(page, true, true);
+    await open(ctx, { sidePanel: 'options' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    let requests = 0;
+    const count = (request: { url(): string }) => void (requests += request.url().includes('/api/options/history?') ? 1 : 0);
+    page.on('request', count);
+    const answered = page.waitForResponse('**/api/options/history?*');
+    await panel.getByRole('button', { name: 'Add Options Heatmap' }).click();
+    await answered;
+    await panel.getByRole('button', { name: 'Add Exposure History' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await legend.waitFor();
+    const box = (await page.locator('.chart-container').boundingBox())!;
+    await page.mouse.move(box.x + box.width - 110, box.y + box.height / 3);
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -100);
+    // The crosshair on a recorded bar: the legend reads the three values there.
+    await page.mouse.move(box.x + box.width * (narrow ? 0.65 : 0.66), box.y + box.height / 3);
+    await legend.locator('.pane-legend-entry b', { hasText: '$' }).nth(2).waitFor();
+    await settle();
+    if ((await legend.locator('.pane-legend-note').count()) > 0) throw new Error('Exposure History has a note over seeded rows');
+    page.off('request', count);
+    if (requests !== 1) throw new Error(`the heatmap and Exposure History made ${requests} history requests`);
+    const values = await legend.locator('.pane-legend-entry b').allInnerTexts();
+    if (!values.every((v) => /^([+-]?\$[\d.]+[KMBT]?)$/.test(v))) throw new Error(`the legend reads ${values.join(' ')}`);
+  });
+  await ctx.screenshot('exposure-history');
+
+  if (!narrow) {
+    await ctx.step('nothing recorded yet is noted on the pane’s legend', async () => {
+      await page.goto('about:blank');
+      await seededHistory(page, false);
+      // The studies were saved with the layout: the reload brings them back.
+      await open(ctx, { sidePanel: 'options' });
+      await legend.locator('.pane-legend-note', { hasText: 'No options history yet' }).waitFor();
+      await page.mouse.move(0, 0);
+      await settle();
+    });
+    await ctx.screenshot('exposure-history-empty');
+  }
   await page.unroute('**/api/options/history?*');
 }
 
@@ -246,7 +309,7 @@ async function flowTab(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Heatmap over a seeded history with its Style rows and empty note, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -323,6 +386,7 @@ export const options: Scenario = {
       await flowTab(ctx);
       await page.unroute('**/api/options?*');
       await heatmap(ctx);
+      await exposureHistory(ctx);
       return;
     }
 
@@ -506,5 +570,6 @@ export const options: Scenario = {
 
     await page.setViewportSize(VIEWPORTS.desktop);
     await heatmap(ctx);
+    await exposureHistory(ctx);
   },
 };

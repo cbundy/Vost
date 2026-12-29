@@ -1,6 +1,6 @@
 /** What the Options side panel reads out of a chart symbol and an options snapshot: the currency, the figures as text and the study list. */
 import type { OptionsCurrency } from '../../../shared/options.ts';
-import type { OptionsStudyKind } from './optionsStudies';
+import type { IndicatorKind } from './indicatorCompute';
 import { fromPrefixed } from '../../../shared/symbolPrefixes.ts';
 
 /** Quote assets and contract words that may follow the base of a pair. */
@@ -131,7 +131,7 @@ export const OPTIONS_STUDIES: ReadonlyArray<{ id: StudyId; name: string; descrip
   { id: 'strike-lanes', name: 'Strike Lanes', description: 'Strike lanes on the price chart: traded volume on every strike over time.' },
   { id: 'greek-exposure', name: 'Greek Exposure', description: 'A snapshot of now: where dealers (options market makers) are exposed, by greek.' },
   { id: 'options-heatmap', name: 'Options Heatmap', description: 'Strike-by-time map of options gamma exposure (GEX) filling the chart behind the candles.' },
-  { id: 'exposure-history', name: 'Exposure History', description: 'One column per session shows how dealers (the market makers) were exposed over time.' },
+  { id: 'exposure-history', name: 'Exposure History', description: 'Lines under the chart: total, above-spot and below-spot gamma exposure over time.' },
   { id: 'options-dashboard', name: 'Options Dashboard', description: 'Nine tiles sum up this symbol\'s options now, to judge if the day will be calm or wild.' },
   { id: 'odds-cloud', name: 'Options Odds Cloud', description: 'Where options traders think price will end by an expiry, drawn as a cloud of odds.' },
   { id: 'spot-exposures', name: 'Spot Exposures', description: 'Through the day, bar by bar: a heat map behind the candles of dealer exposure by price.' },
@@ -140,4 +140,4 @@ export const OPTIONS_STUDIES: ReadonlyArray<{ id: StudyId; name: string; descrip
 ];
 
 /** The studies of the list that can be put on a chart, each with the indicator it adds. The others are yet to come. */
-export const STUDY_KINDS: Partial<Record<StudyId, OptionsStudyKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'greek-exposure': 'greek-exposure', 'options-heatmap': 'options-heatmap' };
+export const STUDY_KINDS: Partial<Record<StudyId, IndicatorKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'greek-exposure': 'greek-exposure', 'options-heatmap': 'options-heatmap', 'exposure-history': 'exposure-history' };

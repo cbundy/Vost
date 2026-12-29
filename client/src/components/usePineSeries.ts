@@ -16,7 +16,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
-import type { IndicatorSpec } from '../lib/indicatorCompute';
+import { isSubPaneKind, type IndicatorSpec } from '../lib/indicatorCompute';
 import { pineIndicatorName } from '../lib/pine/title';
 import { newPaneState, releasePanes, sizePanes, type OverlayReg, type PaneReg, type PaneState } from './usePaneLegends';
 import { pineInputParams } from '../lib/paneLegend';
@@ -357,7 +357,7 @@ export function usePineSeries(
     st.built = [];
     st.fills = []; // detached with their series
     st.objects = [];
-    const base = 1 + indicators.filter((s) => s.visible && (s.kind === 'rsi' || s.kind === 'macd')).length;
+    const base = 1 + indicators.filter((s) => s.visible && isSubPaneKind(s.kind)).length;
     for (let i = chart.panes().length - 1; i >= base; i--) {
       try {
         chart.removePane(i);

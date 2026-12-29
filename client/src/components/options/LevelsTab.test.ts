@@ -45,14 +45,14 @@ describe('Levels tab', () => {
     expect([studiesLabel(1), studiesLabel(3)]).toEqual(['1 study', '3 studies']);
   });
 
-  it('each + of the five studies adds one more, and the other seven stay disabled', () => {
+  it('each + of the six studies adds one more, and the other six stay disabled', () => {
     const onAdd = vi.fn();
     const adds = buttons([{ kind: 'gex-profile' }], onAdd).filter((b) => b.props.className === 'options-add');
     const open = adds.filter((b) => !b.props.disabled);
-    expect(open.map((b) => b.props['aria-label'])).toEqual(['Add GEX Profile', 'Add Expected Move', 'Add GEX Curve', 'Add Greek Exposure', 'Add Options Heatmap']);
+    expect(open.map((b) => b.props['aria-label'])).toEqual(['Add GEX Profile', 'Add Expected Move', 'Add GEX Curve', 'Add Greek Exposure', 'Add Options Heatmap', 'Add Exposure History']);
     open.forEach((b) => b.props.onClick!());
-    expect(onAdd.mock.calls).toEqual([['gex-profile'], ['expected-move'], ['gex-curve'], ['greek-exposure'], ['options-heatmap']]);
-    expect(adds.filter((b) => b.props.disabled)).toHaveLength(7);
-    expect(renderToStaticMarkup(createElement(LevelsList, { indicators: [], onAdd })).match(/title="Coming soon"/g)).toHaveLength(7);
+    expect(onAdd.mock.calls).toEqual([['gex-profile'], ['expected-move'], ['gex-curve'], ['greek-exposure'], ['options-heatmap'], ['exposure-history']]);
+    expect(adds.filter((b) => b.props.disabled)).toHaveLength(6);
+    expect(renderToStaticMarkup(createElement(LevelsList, { indicators: [], onAdd })).match(/title="Coming soon"/g)).toHaveLength(6);
   });
 });

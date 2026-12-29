@@ -1,23 +1,21 @@
-/** Feeds and draws the Options Heatmap studies of one chart from the recorded history. */
+/** Draws the Options Heatmap studies of one chart from the recorded history. */
 import { useEffect, useMemo, useRef } from 'react';
 import type { IChartApi } from 'lightweight-charts';
-import type { OptionsCurrency } from '../../../../shared/options.ts';
 import type { OptionsStudySpec } from '../../lib/optionsStudies';
 import type { Candle } from '../../types';
 import type { MainSeriesApi } from '../chart/mainSeries';
 import { OptionsHeatmapPrimitive, type OptionsHeatmapDrawing } from './optionsHeatmapPrimitive';
-import { historyStep, useOptionsHistory, type HistoryState } from './useOptionsHistory';
+import { historyStep, type HistoryState } from './useOptionsHistory';
 
-/** `studies` are the heatmap studies shown; with none nothing is fetched. Returns what the fetch answered. */
+/** `studies` are the heatmap studies shown, `history` what the fetch of the recorded rows answered. */
 export function useOptionsHeatmap(
   chart: IChartApi | null,
   series: MainSeriesApi | null,
   studies: readonly OptionsStudySpec[],
-  currency: OptionsCurrency | null,
+  history: HistoryState,
   candles: readonly Candle[],
   barSeconds: number,
-): HistoryState {
-  const history = useOptionsHistory(studies.length > 0 ? currency : null, barSeconds, candles[0]?.time ?? null);
+): void {
   const times = useMemo(() => (studies.length > 0 ? candles.map((c) => c.time) : []), [studies.length, candles]);
   const drawing: OptionsHeatmapDrawing = { studies, rows: history.data?.rows ?? [], step: historyStep(barSeconds), times, barSeconds };
 
@@ -43,6 +41,4 @@ export function useOptionsHeatmap(
   useEffect(() => {
     primRef.current?.update();
   }, [studies, history.data, times]);
-
-  return history;
 }

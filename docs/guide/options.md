@@ -73,7 +73,7 @@ Press a row to open its expiry in the **Chain** tab. An expiry that has passed i
 
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Heatmap are indicators: each has a row in the price legend with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap every 5 minutes, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap and Exposure History are indicators: each has a row in the price legend (Exposure History in the legend of its own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
@@ -91,6 +91,12 @@ GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Heatmap are in
 
 ![Options Heatmap behind the candles of a BTC chart](../evidence/options/options-heatmap-desktop.png)
 
+**Exposure History** draws how the gamma exposure of all strikes together has changed over time, as three lines in a pane of its own under the chart: **Total**, **Above spot** (the strikes above the price at the time) and **Below spot** (the others). The values are dollars, and the dashed line marks zero. It uses the same [options history](../DEPLOYMENT.md#options-history) as the heatmap, recorded by your own Vost server, so it has nothing for the candles before the server first recorded. Where nothing was recorded for more than two steps (the bar length, at least 5 minutes), the lines break. Move the crosshair to read the three values of a bar. Under **Style**, set the colour, width, line style and type of each line. While nothing is recorded yet, the pane's legend says **No options history yet**; it also says **No options data for this symbol** or **Options data unavailable** when that is so.
+
+![Exposure History in its pane under a BTC chart](../evidence/options/options-exposure-history-desktop.png)
+
+![Exposure History on a narrow screen](../evidence/options/options-exposure-history-narrow.png)
+
 Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile, GEX Curve and Greek Exposure start on all expiries. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move, **Positive**, **Negative** and **Flip** for the curve, **Positive**, **Negative** and **Top node** for Greek Exposure.
 
 ![GEX Profile and Expected Move on a BTC chart](../evidence/options/options-studies-desktop.png)
@@ -101,6 +107,6 @@ Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX P
 
 ![Expected Move on all expiries, one step per expiry](../evidence/options/options-studies-cone-desktop.png)
 
-On a symbol without options the studies draw nothing and their legend rows say **No options data for this symbol**. If Deribit cannot be reached before any figures arrived, they say **Options data unavailable**; the Options Heatmap says the same when your server cannot give it the history.
+On a symbol without options the studies draw nothing and their legend rows say **No options data for this symbol**. If Deribit cannot be reached before any figures arrived, they say **Options data unavailable**; the Options Heatmap and Exposure History say the same when your server cannot give them the history.
 
 ![The legend rows on a symbol without options](../evidence/options/options-studies-unavailable-desktop.png)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultIndicator } from '../../lib/indicatorCompute';
 import { optionsStudies } from '../../lib/optionsStudies';
 import { priceLegendRows } from '../../lib/paneLegend';
-import { fetchNote, historyNote, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, splitStudies, studyFeed } from './useOptionsStudies';
+import { exposureNote, fetchNote, historyNote, historyReaders, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, splitStudies, studyFeed } from './useOptionsStudies';
 
 const btc = { providerId: 'binance', symbol: 'BTCUSDT' };
 const demo = { providerId: 'demo', symbol: 'DEMO' };
@@ -54,6 +54,29 @@ describe('the Options Heatmap’s feed', () => {
     expect(ownNotes(both, none, empty)).toEqual({ [map.id]: NO_OPTIONS_HISTORY });
     const rows = priceLegendRows(both, '1h', {}, null, null, ownNotes(both, none, empty));
     expect(rows.map((r) => [r.name, r.note])).toEqual([['Options Heatmap', NO_OPTIONS_HISTORY], ['GEX Profile', undefined]]);
+  });
+});
+
+describe('Exposure History’s feed', () => {
+  const exposure = defaultIndicator('exposure-history');
+  const heatmap = defaultIndicator('options-heatmap');
+  const none = { data: null, error: null };
+  const empty = { data: { rows: [] } as never, error: null };
+
+  it('reads the history with the heatmap: one feed for both', () => {
+    expect(historyReaders([exposure])).toBe(1);
+    expect(historyReaders([exposure, heatmap, defaultIndicator('gex-profile')])).toBe(2);
+    expect(historyReaders([defaultIndicator('rsi')])).toBe(0);
+    expect(studyFeed(historyReaders([exposure]), btc).currency).toBe('BTC');
+    expect(splitStudies(optionsStudies([exposure]))).toEqual({ live: [], heatmaps: [] });
+  });
+
+  it('notes its pane as the heatmap is noted, and only while it is drawn', () => {
+    expect(exposureNote([exposure], null, none)).toBeNull();
+    expect(exposureNote([exposure], null, empty)).toBe(NO_OPTIONS_HISTORY);
+    expect(exposureNote([exposure], null, { data: null, error: 'HTTP 500' })).toBe(OPTIONS_UNAVAILABLE);
+    expect(exposureNote([exposure], NO_OPTIONS_FOR_SYMBOL, none)).toBe(NO_OPTIONS_FOR_SYMBOL);
+    expect(exposureNote([heatmap], null, empty)).toBeNull();
   });
 });
 
