@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { IndicatorKind } from '../../lib/indicatorCompute';
 import { defaultIndicator } from '../../lib/indicatorCompute';
-import { LevelsList, missingLevels } from './LevelsTab';
+import { LevelsList, missingLevels, studiesLabel } from './LevelsTab';
 
 type Button = ReactElement<{ onClick?: () => void; disabled?: boolean; className?: string; 'aria-label'?: string; 'aria-pressed'?: boolean; children?: unknown }>;
 
@@ -36,6 +36,13 @@ describe('Levels tab', () => {
     expect([off['aria-pressed'], off.children]).toEqual([false, 'Show levels on chart']);
     const on = buttons([{ kind: 'gex-profile' }, { kind: 'expected-move' }])[0].props;
     expect([on['aria-pressed'], on.children]).toEqual([true, 'Levels on chart']);
+  });
+
+  it('the caption counts the levels studies, with no slot wording', () => {
+    const html = renderToStaticMarkup(createElement(LevelsList, { indicators: [], onAdd: () => undefined }));
+    expect(html).toContain('GEX Profile and Expected Move · 2 studies');
+    expect(html).not.toContain('slot');
+    expect([studiesLabel(1), studiesLabel(3)]).toEqual(['1 study', '3 studies']);
   });
 
   it('each + of the five studies adds one more, and the other seven stay disabled', () => {

@@ -3871,6 +3871,34 @@ a:hover {
   padding: 0 5px;
 }
 
+/* The study count on the Indicators button: a muted segment behind a thin divider, or a small badge when icon-only. */
+.tb-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-count::before {
+  content: '';
+  width: 1px;
+  height: 13px;
+  background: var(--border-2);
+}
+
+/* Sized to sit beside the icon inside a 32px button (docs/spikes/openmarket-theme/tokens.md, "Indicators button"). */
+.topbar .tb-opener .badge {
+  height: 14px;
+  min-width: 14px;
+  padding: 0 1px;
+  justify-content: center;
+  border-radius: 7px;
+  font-size: 9px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 .pine-toggle.active {
   background: color-mix(in srgb, var(--accent) 20%, transparent);
   border-color: var(--accent);

@@ -368,8 +368,8 @@ export const alerts: Scenario = {
       await option('Expiration', '7 days').click();
       await panel.getByRole('button', { name: 'On candle close' }).click();
       await panel.getByText('Checks the finished candle only').waitFor();
-      if (!(await panel.getByRole('switch', { name: 'Email' }).isDisabled())) throw new Error('Email can be switched on without a mail server');
-      await panel.getByText('Email is not set up on this server.').waitFor();
+      if (!(await panel.getByRole('switch', { name: 'Email' }).isDisabled())) throw new Error('Email can be switched on, but email alerts are not available');
+      await panel.getByText('Email alerts are not available yet.').waitFor();
       await panel.getByRole('button', { name: 'Webhook' }).click();
       await panel.getByLabel('Webhook URL').fill('not an address');
       await panel.getByText('Enter an http or https address.').first().waitFor();

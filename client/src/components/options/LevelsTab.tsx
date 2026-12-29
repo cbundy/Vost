@@ -12,6 +12,8 @@ const LEVELS: IndicatorKind[] = ['gex-profile', 'expected-move'];
 export const missingLevels = (indicators: ReadonlyArray<Pick<IndicatorSpec, 'kind'>>): IndicatorKind[] =>
   LEVELS.filter((kind) => !indicators.some((i) => i.kind === kind));
 
+export const studiesLabel = (count: number): string => `${count} ${count === 1 ? 'study' : 'studies'}`;
+
 export function LevelsTab() {
   const indicators = useChart((s) => s.indicators);
   const addIndicator = useChart((s) => s.addIndicator);
@@ -27,7 +29,7 @@ export function LevelsList({ indicators, onAdd }: { indicators: ReadonlyArray<Pi
       <button type="button" className="options-show" aria-pressed={on} onClick={() => missing.forEach(onAdd)}>
         {on ? 'Levels on chart' : 'Show levels on chart'}
       </button>
-      <p className="options-caption">GEX Profile and Expected Move · 2 slots</p>
+      <p className="options-caption">GEX Profile and Expected Move · {studiesLabel(LEVELS.length)}</p>
       <ul className="options-studies">
         {OPTIONS_STUDIES.map((study) => {
           const kind = STUDY_KINDS[study.id];
