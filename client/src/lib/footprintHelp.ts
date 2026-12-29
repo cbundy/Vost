@@ -24,12 +24,25 @@ export const FOOTPRINT_HELP = {
   inspector: h('Show hover inspector', 'Shows the figures of the row under the pointer in a card.', 'footprint-display'),
   candle: h('Candle', 'How the candle beside each footprint draws: as on the chart, thin, or not at all.', 'footprint-display'),
   candlePosition: h('Candle Position', 'Where the candle stands: left or right of the rows, or faintly behind them.', 'footprint-display'),
-  preset: h('Classic Presets', 'Puts display mode, rows, candle and stats rows back to the classic footprint. Unit, big trades and the inspector stay.', 'footprint-display'),
+  preset: h('Classic Presets', 'Puts display mode, rows, candle and stats rows back to the classic footprint. Unit, big trades, the inspector and the Profile tab stay.', 'footprint-display'),
   stats: h(
     'Stats rows',
     'Adds a strip of numbers to every bar, one row per chip you turn on, such as Volume, Delta (buying minus selling) and Cum Delta (its running total). All are off by default.',
     'footprint-stats-rows',
   ),
+  showValue: h('Show Value', 'Writes the volume numbers in the cells. Off, the cells keep their shade without numbers.', 'footprint-profile'),
+  totalProfile: h('Show total profile', 'Draws one volume profile of all the bars on screen at the right edge of the chart, with its point of control marked.', 'footprint-profile'),
+  background: h('Background', 'Shades the column of each footprint bar over the prices it traded at.', 'footprint-profile'),
+  valueArea: h('Value Area', 'The share of a bar’s volume, in percent, that its value area holds, gathered around the point of control. 1 to 100.', 'footprint-profile'),
+  levelsOnScale: h('Show levels on price scale', 'Labels the latest bar’s point of control, value area high and value area low on the price scale.', 'footprint-profile'),
+  poc: h('Point of Control (POC)', 'Marks the price row of each bar with the most volume.', 'footprint-profile'),
+  pocThickness: h('Thickness', 'The width of the point of control line, 1 to 4 pixels.', 'footprint-profile'),
+  pocOutline: h('Outline', 'On, frames the point of control’s row. Off, draws a line through it.', 'footprint-profile'),
+  pocNaked: h('Naked extension', 'Extends a point of control to the right until a later bar trades in its row.', 'footprint-profile'),
+  vah: h('Value Area High (VAH)', 'Draws a line at the top of each bar’s value area.', 'footprint-profile'),
+  vahNaked: h('Naked extension', 'Extends a value area high to the right until a later bar trades at it.', 'footprint-profile'),
+  val: h('Value Area Low (VAL)', 'Draws a line at the bottom of each bar’s value area.', 'footprint-profile'),
+  valNaked: h('Naked extension', 'Extends a value area low to the right until a later bar trades at it.', 'footprint-profile'),
 } satisfies Record<string, FootprintHelp>;
 
 export type FootprintHelpId = keyof typeof FOOTPRINT_HELP;

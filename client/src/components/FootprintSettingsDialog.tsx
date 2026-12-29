@@ -6,10 +6,13 @@ import {
   classicPreset,
   DISPLAY_MODE_OPTIONS,
   FOOTPRINT_STAT_ROWS,
+  MAX_POC_THICKNESS,
+  MAX_VALUE_AREA_PCT,
   ROW_SPLIT_OPTIONS,
   ROW_TICKS,
   THRESHOLD_UNIT_OPTIONS,
   UNIT_OPTIONS,
+  type FootprintSettings,
   type RowSplit,
   type StatId,
 } from '../lib/footprintSettings';
@@ -20,6 +23,9 @@ import { NumField } from './NumField';
 import { OptionListbox } from './OptionListbox';
 
 const TABS = ['General', 'Profile', 'Imbalance', 'Filters', 'Colors'] as const;
+type Tab = (typeof TABS)[number];
+/** The tabs with settings; the rest are shown disabled. */
+const READY: readonly Tab[] = ['General', 'Profile'];
 /** How often the automatic row size is asked for: the chart under the dialog moves with its trades. */
 const TICKS_MS = 500;
 
@@ -40,11 +46,68 @@ function Row({ help, children }: { help: FootprintHelpId; children: ReactNode })
   );
 }
 
-function Switch({ label, on, onToggle }: { label: string; on: boolean; onToggle(): void }) {
+function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean; disabled?: boolean; onToggle(): void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} className="dom-switch" onClick={onToggle}>
+    <button type="button" role="switch" aria-checked={on} aria-label={label} className="dom-switch" disabled={disabled} onClick={onToggle}>
       <span aria-hidden="true">{on ? 'ON' : 'OFF'}</span>
     </button>
+  );
+}
+
+function WholeField({ label, value, max, disabled, onCommit }: { label: string; value: number; max: number; disabled?: boolean; onCommit(n: number): void }) {
+  return (
+    <NumField
+      label={label}
+      value={value}
+      min={1}
+      max={max}
+      step={1}
+      disabled={disabled}
+      refusal="Enter a whole number."
+      onCommit={(n) => {
+        if (!Number.isInteger(n)) return false;
+        onCommit(n);
+      }}
+    />
+  );
+}
+
+/** The settings that are on or off, by their key. */
+type Flag = { [K in keyof FootprintSettings]: FootprintSettings[K] extends boolean ? K : never }[keyof FootprintSettings];
+
+function ProfileTab() {
+  const settings = useChart((s) => s.footprintSettings);
+  const set = useChart((s) => s.setFootprintSettings);
+  /** `label` names the switch where the row's title is not enough to tell it from another. */
+  const toggle = (key: Flag, label: string, disabled = false) => <Switch label={label} on={settings[key]} disabled={disabled} onToggle={() => set({ [key]: !settings[key] })} />;
+  return (
+    <>
+      <h3 className="ds-section">Display</h3>
+      <Row help="showValue">{toggle('showValue', 'Show Value')}</Row>
+      <Row help="totalProfile">{toggle('totalProfile', 'Show total profile')}</Row>
+      <Row help="background">{toggle('background', 'Background')}</Row>
+      <h3 className="ds-section">Levels</h3>
+      <Row help="valueArea">
+        <WholeField label="Value Area" value={settings.valueAreaPct} max={MAX_VALUE_AREA_PCT} onCommit={(valueAreaPct) => set({ valueAreaPct })} />
+      </Row>
+      <Row help="levelsOnScale">{toggle('levelsOnScale', 'Show levels on price scale')}</Row>
+      <div className="fp-group" role="group" aria-label="Point of Control">
+        <Row help="poc">{toggle('poc', 'Point of Control (POC)')}</Row>
+        <Row help="pocThickness">
+          <WholeField label="Thickness" value={settings.pocThickness} max={MAX_POC_THICKNESS} disabled={!settings.poc} onCommit={(pocThickness) => set({ pocThickness })} />
+        </Row>
+        <Row help="pocOutline">{toggle('pocOutline', 'Outline', !settings.poc)}</Row>
+        <Row help="pocNaked">{toggle('pocNaked', 'POC naked extension', !settings.poc)}</Row>
+      </div>
+      <div className="fp-group" role="group" aria-label="Value Area High">
+        <Row help="vah">{toggle('vah', 'Value Area High (VAH)')}</Row>
+        <Row help="vahNaked">{toggle('vahNaked', 'VAH naked extension', !settings.vah)}</Row>
+      </div>
+      <div className="fp-group" role="group" aria-label="Value Area Low">
+        <Row help="val">{toggle('val', 'Value Area Low (VAL)')}</Row>
+        <Row help="valNaked">{toggle('valNaked', 'VAL naked extension', !settings.val)}</Row>
+      </div>
+    </>
   );
 }
 
@@ -71,6 +134,7 @@ function SplitPicture({ split }: { split: RowSplit }) {
 export function FootprintSettingsDialog({ autoTicks, onClose }: { autoTicks(): number | null; onClose(): void }) {
   const settings = useChart((s) => s.footprintSettings);
   const set = useChart((s) => s.setFootprintSettings);
+  const [tab, setTab] = useState<Tab>('General');
   const [ticks, setTicks] = useState(autoTicks);
   useEffect(() => {
     const timer = setInterval(() => setTicks(autoTicks()), TICKS_MS);
@@ -84,88 +148,93 @@ export function FootprintSettingsDialog({ autoTicks, onClose }: { autoTicks(): n
     <Modal title="Volume Footprint" onClose={onClose} width={420} className="ind-settings fp-settings">
       <div className="ds-tabs" role="tablist" aria-label="Settings sections">
         {TABS.map((t) => {
-          const general = t === 'General';
+          const ready = READY.includes(t);
           return (
-            <button key={t} type="button" role="tab" aria-selected={general} className={`ds-tab${general ? ' active' : ''}`} disabled={!general} title={general ? undefined : 'Coming soon'}>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} className={`ds-tab${tab === t ? ' active' : ''}`} disabled={!ready} title={ready ? undefined : 'Coming soon'} onClick={() => setTab(t)}>
               {t}
             </button>
           );
         })}
       </div>
-      <div className="ds-panel" role="tabpanel" aria-label="General">
-        <h3 className="ds-section">Data</h3>
-        <Row help="unit">
-          <OptionListbox label="Unit" options={UNIT_OPTIONS} value={settings.unit} onChange={(unit) => set({ unit })} />
-        </Row>
-        <Row help="bigTrades">
-          <Switch label="Big trades only" on={settings.bigTrades} onToggle={() => set({ bigTrades: !settings.bigTrades })} />
-        </Row>
-        {settings.bigTrades && (
+      <div className="ds-panel" role="tabpanel" aria-label={tab} key={tab}>
+        {tab === 'Profile' && <ProfileTab />}
+        {tab === 'General' && (
           <>
-            <Row help="minVolume">
-              <NumField label="Min cell volume" value={settings.minVolume} min={0} onCommit={(minVolume) => set({ minVolume })} />
+            <h3 className="ds-section">Data</h3>
+            <Row help="unit">
+              <OptionListbox label="Unit" options={UNIT_OPTIONS} value={settings.unit} onChange={(unit) => set({ unit })} />
             </Row>
-            <Row help="thresholdUnit">
-              <OptionListbox label="Threshold unit" options={THRESHOLD_UNIT_OPTIONS} value={settings.thresholdUnit} onChange={(thresholdUnit) => set({ thresholdUnit })} />
+            <Row help="bigTrades">
+              <Switch label="Big trades only" on={settings.bigTrades} onToggle={() => set({ bigTrades: !settings.bigTrades })} />
             </Row>
+            {settings.bigTrades && (
+              <>
+                <Row help="minVolume">
+                  <NumField label="Min cell volume" value={settings.minVolume} min={0} onCommit={(minVolume) => set({ minVolume })} />
+                </Row>
+                <Row help="thresholdUnit">
+                  <OptionListbox label="Threshold unit" options={THRESHOLD_UNIT_OPTIONS} value={settings.thresholdUnit} onChange={(thresholdUnit) => set({ thresholdUnit })} />
+                </Row>
+              </>
+            )}
+            <h3 className="ds-section">Display</h3>
+            <Row help="display">
+              <OptionListbox label="Display mode" options={DISPLAY_MODE_OPTIONS} value={settings.display} onChange={(display) => set({ display })} />
+            </Row>
+            <Row help="splitRows">
+              <span className="fp-pictures" role="radiogroup" aria-label="Split rows by">
+                {ROW_SPLIT_OPTIONS.map((o) => (
+                  <label key={o.value} className="fp-picture">
+                    <button type="button" role="radio" aria-checked={settings.splitRows === o.value} aria-label={o.label} onClick={() => set({ splitRows: o.value })}>
+                      <SplitPicture split={o.value} />
+                    </button>
+                    <span aria-hidden="true">{o.label}</span>
+                  </label>
+                ))}
+              </span>
+            </Row>
+            <Row help="rowSize">
+              <OptionListbox
+                label="Row size"
+                options={rowSizes}
+                value={settings.rowTicks}
+                shown={settings.rowTicks === null && ticks !== null ? `Auto (${ticks} ${ticks === 1 ? 'tick' : 'ticks'})` : undefined}
+                onChange={(rowTicks) => set({ rowTicks })}
+              />
+            </Row>
+            <Row help="inspector">
+              <Switch label="Show hover inspector" on={settings.inspector} onToggle={() => set({ inspector: !settings.inspector })} />
+            </Row>
+            <Row help="candle">
+              <OptionListbox label="Candle" options={CANDLE_OPTIONS} value={settings.candle} onChange={(candle) => set({ candle })} />
+            </Row>
+            <Row help="candlePosition">
+              <OptionListbox
+                label="Candle Position"
+                options={CANDLE_POSITION_OPTIONS}
+                value={settings.candlePosition}
+                disabled={settings.candle === 'none'}
+                onChange={(candlePosition) => set({ candlePosition })}
+              />
+            </Row>
+            <Row help="preset">
+              <button type="button" onClick={() => set(classicPreset(settings))}>
+                Apply
+              </button>
+            </Row>
+            <h3 className="ds-section">
+              {FOOTPRINT_HELP.stats.title}
+              <Help id="stats" />
+            </h3>
+            <div className="fp-chips" role="group" aria-label="Stats rows">
+              {FOOTPRINT_STAT_ROWS.map((r) => (
+                <button key={r.id} type="button" className="fp-chip" aria-pressed={settings.stats.includes(r.id)} onClick={() => toggleStat(r.id)}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </>
         )}
-        <h3 className="ds-section">Display</h3>
-        <Row help="display">
-          <OptionListbox label="Display mode" options={DISPLAY_MODE_OPTIONS} value={settings.display} onChange={(display) => set({ display })} />
-        </Row>
-        <Row help="splitRows">
-          <span className="fp-pictures" role="radiogroup" aria-label="Split rows by">
-            {ROW_SPLIT_OPTIONS.map((o) => (
-              <label key={o.value} className="fp-picture">
-                <button type="button" role="radio" aria-checked={settings.splitRows === o.value} aria-label={o.label} onClick={() => set({ splitRows: o.value })}>
-                  <SplitPicture split={o.value} />
-                </button>
-                <span aria-hidden="true">{o.label}</span>
-              </label>
-            ))}
-          </span>
-        </Row>
-        <Row help="rowSize">
-          <OptionListbox
-            label="Row size"
-            options={rowSizes}
-            value={settings.rowTicks}
-            shown={settings.rowTicks === null && ticks !== null ? `Auto (${ticks} ${ticks === 1 ? 'tick' : 'ticks'})` : undefined}
-            onChange={(rowTicks) => set({ rowTicks })}
-          />
-        </Row>
-        <Row help="inspector">
-          <Switch label="Show hover inspector" on={settings.inspector} onToggle={() => set({ inspector: !settings.inspector })} />
-        </Row>
-        <Row help="candle">
-          <OptionListbox label="Candle" options={CANDLE_OPTIONS} value={settings.candle} onChange={(candle) => set({ candle })} />
-        </Row>
-        <Row help="candlePosition">
-          <OptionListbox
-            label="Candle Position"
-            options={CANDLE_POSITION_OPTIONS}
-            value={settings.candlePosition}
-            disabled={settings.candle === 'none'}
-            onChange={(candlePosition) => set({ candlePosition })}
-          />
-        </Row>
-        <Row help="preset">
-          <button type="button" onClick={() => set(classicPreset(settings))}>
-            Apply
-          </button>
-        </Row>
-        <h3 className="ds-section">
-          {FOOTPRINT_HELP.stats.title}
-          <Help id="stats" />
-        </h3>
-        <div className="fp-chips" role="group" aria-label="Stats rows">
-          {FOOTPRINT_STAT_ROWS.map((r) => (
-            <button key={r.id} type="button" className="fp-chip" aria-pressed={settings.stats.includes(r.id)} onClick={() => toggleStat(r.id)}>
-              {r.label}
-            </button>
-          ))}
-        </div>
       </div>
     </Modal>
   );

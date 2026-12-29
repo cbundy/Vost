@@ -11,7 +11,7 @@ describe('footprint help table', () => {
   it('has text for every setting the dialog shows, and no other', () => {
     // The rows name their help by key, and the stats section its mark.
     const used = [...dialog.matchAll(/<(?:Row help|Help id)="(\w+)"/g)].map((m) => m[1]);
-    expect([...new Set(used)].sort()).toEqual(['bigTrades', 'candle', 'candlePosition', 'display', 'inspector', 'minVolume', 'preset', 'rowSize', 'splitRows', 'stats', 'thresholdUnit', 'unit']);
+    expect([...new Set(used)].sort()).toEqual(['background', 'bigTrades', 'candle', 'candlePosition', 'display', 'inspector', 'levelsOnScale', 'minVolume', 'poc', 'pocNaked', 'pocOutline', 'pocThickness', 'preset', 'rowSize', 'showValue', 'splitRows', 'stats', 'thresholdUnit', 'totalProfile', 'unit', 'vah', 'vahNaked', 'val', 'valNaked', 'valueArea']);
     expect(Object.keys(table).sort()).toEqual([...new Set(used)].sort());
     for (const [id, e] of Object.entries(table)) expect([id, e.title.length > 0, e.text.length > 0]).toEqual([id, true, true]);
   });

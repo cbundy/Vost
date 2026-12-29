@@ -1,6 +1,7 @@
 /** Pure maths of the volume-based tools: anchored VWAP with deviation bands and the volume profile. No chart imports. */
 import type { OhlcBar } from '../drawingGeometry';
 import { sourceValue } from './channels';
+import { valueAreaRows } from './valueArea';
 
 /** A bar's volume: zero when it is missing, not finite or negative. */
 export function barVolume(bar: OhlcBar): number {
@@ -212,23 +213,7 @@ export function volumeProfileRaw(candles: readonly OhlcBar[], t0: number, t1: nu
   });
   let vaLowRow = -1;
   let vaHighRow = -1;
-  if (poc >= 0) {
-    vaLowRow = vaHighRow = poc;
-    if (opts.valueAreaPct >= 100) {
-      vaLowRow = 0;
-      vaHighRow = n - 1;
-    } else {
-      const target = (total * opts.valueAreaPct) / 100;
-      let acc = rows[poc].total;
-      while (acc < target - total * 1e-12 && (vaLowRow > 0 || vaHighRow < n - 1)) {
-        const above = vaHighRow < n - 1 ? rows[vaHighRow + 1].total : -1;
-        const below = vaLowRow > 0 ? rows[vaLowRow - 1].total : -1;
-        // The larger neighbour joins; on a tie the lower one, as the point of control does.
-        if (below >= above) acc += rows[--vaLowRow].total;
-        else acc += rows[++vaHighRow].total;
-      }
-    }
-  }
+  if (poc >= 0) ({ low: vaLowRow, high: vaHighRow } = valueAreaRows(rows.map((r) => r.total), poc, opts.valueAreaPct));
   return {
     low,
     high,
