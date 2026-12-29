@@ -178,6 +178,25 @@ describe('chart layouts in the app store', () => {
     expect(modes).toEqual(['linear', 'percent', 'log']);
   });
 
+  it('each chart keeps its own chart type through layout.v1, and a Candle chart writes no key', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    app.getState().setArrangement('stacks-1-2');
+    const [a, b, c] = app.getState().chartOrder;
+    app.getState().charts[b].getState().setChartType('heikin-ashi');
+    app.getState().charts[c].getState().setChartType('baseline');
+    vi.advanceTimersByTime(1000);
+    const layout = stored('layout.v1');
+    expect('chartType' in layout.charts[0]).toBe(false);
+    expect(layout.charts.map((x: { chartType?: string }) => x.chartType)).toEqual([undefined, 'heikin-ashi', 'baseline']);
+
+    const again = await fresh();
+    again.getState().init();
+    const types = [a, b, c].map((id) => again.getState().charts[id].getState().chartType);
+    expect(types).toEqual(['candle', 'heikin-ashi', 'baseline']);
+  });
+
   it('a saved layout wins over prefs.v1 for the charts; the app-wide prefs still come from prefs.v1', async () => {
     seedRaw('prefs.v1', JSON.stringify({ ...base, symbol: 'DEMO-BEAR', sidebarWidth: 333 }));
     seedRaw('layout.v1',

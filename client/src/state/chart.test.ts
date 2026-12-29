@@ -2054,6 +2054,15 @@ describe('two chart stores stay apart', () => {
     expect(e.prefsChanges()).toBe(1);
   });
 
+  it('starts as candles; setChartType sets it and reports one prefs change', () => {
+    const e = stubEnv();
+    const c = make('a', 'AAA', e.env);
+    expect(c.getState().chartType).toBe('candle');
+    c.getState().setChartType('heikin-ashi');
+    expect(c.getState().chartType).toBe('heikin-ashi');
+    expect(e.prefsChanges()).toBe(1);
+  });
+
   it('loads different symbols into separate candles', async () => {
     const p = fakeProvider();
     p.history.set('AAA', async () => series(30, 100));

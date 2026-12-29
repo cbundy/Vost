@@ -10,6 +10,7 @@ import { useAlerts } from '../state/alerts';
 import { useStore } from '../state/store';
 import { HelpIcon, RedoIcon, ReplayIcon, StarIcon, UndoIcon, UploadIcon } from './Icons';
 import { useActiveDrawings } from './chart/activeDrawings';
+import { ChartTypeMenu } from './ChartTypeMenu';
 import { useChart, useChartStore } from '../state/chartContext';
 
 export const HELP_TITLE = 'Help: the Vost manual, built in and working offline (F1)';
@@ -111,6 +112,7 @@ export function useTopBarControls({ onImportCsv, onOpenInbox }: TopBarControlsPr
       </select>
     </div>
   );
+  const chartTypeMenu = (after?: () => void) => <ChartTypeMenu onPicked={after} />;
   const liveInfo = liveIndicator(liveStatus, liveDetail);
   const liveButton: ReactNode = provider.supportsLive && (
     <button
@@ -161,6 +163,7 @@ export function useTopBarControls({ onImportCsv, onOpenInbox }: TopBarControlsPr
     tier,
     provider,
     providerSelect,
+    chartTypeMenu,
     liveButton,
     replayButton,
     importButton,

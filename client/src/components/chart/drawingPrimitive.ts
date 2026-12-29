@@ -2,7 +2,6 @@ import type {
   IChartApiBase,
   IPrimitivePaneRenderer,
   IPrimitivePaneView,
-  ISeriesApi,
   ISeriesPrimitive,
   ISeriesPrimitiveAxisView,
   PrimitiveHoveredItem,
@@ -20,6 +19,7 @@ import { fractionToPoint, pointToFraction } from './paneAnchor';
 import { getTool } from './tools';
 import type { DrawingTool, ToolView } from './tools/types';
 import { overlaps, viewWindow, type TimeSpan } from './viewWindow';
+import type { MainSeriesApi } from './mainSeries';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -42,7 +42,7 @@ function paintHandle(ctx: CanvasRenderingContext2D, p: Pt): void {
 /** One series primitive that draws every drawing of the current source, the selection handles and the draft. */
 export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   private chart: IChartApiBase<Time> | null = null;
-  private series: ISeriesApi<'Candlestick'> | null = null;
+  private series: MainSeriesApi | null = null;
   private requestUpdate: (() => void) | null = null;
   /** Unsubscribes from the glyph sets and images finishing to load (a glyph drawn as a placeholder is painted again). */
   private stopGlyphs: (() => void) | null = null;
@@ -80,7 +80,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   }
 
   /** The series the drawings sit on (for price to pixel conversion), or null when detached. */
-  priceSeries(): ISeriesApi<'Candlestick'> | null {
+  priceSeries(): MainSeriesApi | null {
     return this.series;
   }
 
@@ -93,7 +93,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
 
   attached(p: SeriesAttachedParameter<Time>): void {
     this.chart = p.chart;
-    this.series = p.series as ISeriesApi<'Candlestick'>;
+    this.series = p.series as unknown as MainSeriesApi;
     this.requestUpdate = p.requestUpdate;
     this.stopGlyphs = onGlyphLoaded(() => this.requestUpdate?.());
     this.rebuildAxisViews();

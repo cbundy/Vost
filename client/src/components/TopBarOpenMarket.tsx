@@ -84,6 +84,7 @@ export function TopBarOpenMarket({
             {toolbar.provider && c.providerSelect}
           </div>
           <IntervalPicker />
+          {toolbar.chartType && c.chartTypeMenu()}
           <div className="topbar-chart-controls">
             <LayoutPicker />
           </div>
@@ -127,6 +128,12 @@ export function TopBarOpenMarket({
                     <div className="more-row">
                       <span className="more-label">Provider</span>
                       {c.providerSelect}
+                    </div>
+                  )}
+                  {more.chartType && (
+                    <div className="more-row">
+                      <span className="more-label">Chart type</span>
+                      {c.chartTypeMenu(close)}
                     </div>
                   )}
                   {more.live && c.liveButton && (

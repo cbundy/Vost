@@ -7,7 +7,7 @@ describe('topBarOmSlots', () => {
   it('shows everything in the rows down to 1161px, with no More menu', () => {
     for (const w of [1700, 1600, 1440, 1161]) {
       const s = topBarOmSlots(w);
-      expect(s.toolbar).toEqual({ provider: true, live: true, replay: true });
+      expect(s.toolbar).toEqual({ provider: true, chartType: true, live: true, replay: true });
       expect(rows(w)).toEqual([]);
       expect(s.showMore).toBe(false);
     }
@@ -15,15 +15,16 @@ describe('topBarOmSlots', () => {
 
   it('folds Provider, Live and Replay into More at 1160px', () => {
     const s = topBarOmSlots(1160);
-    expect(s.toolbar).toEqual({ provider: false, live: false, replay: false });
+    expect(s.toolbar).toEqual({ provider: false, chartType: true, live: false, replay: false });
     expect(rows(1160)).toEqual(['provider', 'live', 'replay']);
     expect(s.showMore).toBe(true);
     expect(rows(768)).toEqual(['provider', 'live', 'replay']);
   });
 
-  it('adds the version row at 600px and below', () => {
+  it('adds the version and chart type rows at 600px and below', () => {
     expect(rows(601)).toEqual(['provider', 'live', 'replay']);
-    expect(rows(600)).toEqual(['version', 'provider', 'live', 'replay']);
+    expect(rows(600)).toEqual(['version', 'provider', 'chartType', 'live', 'replay']);
+    expect(topBarOmSlots(600).toolbar.chartType).toBe(false);
     expect(rows(390)).toEqual(rows(600));
   });
 
