@@ -5,7 +5,7 @@ export const tpo: Scenario = {
   name: 'tpo',
   touch: ['narrow'],
   description:
-    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks and the settings kept after a reload',
+    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks, the Color tab with its scheme list, another scheme with blocks only, solid lines and highlights, and the settings kept after a reload',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -126,7 +126,7 @@ export const tpo: Scenario = {
       await openSettings();
       const tabs = await dialog.getByRole('tab').allTextContents();
       check('six tabs in order', tabs.join() === 'General,Color,Profile,Volume,Style,Visibility', tabs.join());
-      check('only General is enabled', (await dialog.getByRole('tab', { disabled: true }).count()) === 5);
+      check('General and Color are enabled', (await dialog.getByRole('tab', { disabled: true }).count()) === 4);
       check('day / evening waits for custom sessions', await dialog.getByRole('switch', { name: /Day \/ evening/ }).isDisabled());
       check('times wait for custom hours', (await field('Start time').isDisabled()) && (await field('End time').isDisabled()));
       const size = dialog.getByRole('combobox', { name: 'Row size', exact: true });
@@ -160,10 +160,61 @@ export const tpo: Scenario = {
       await ctx.screenshot('block-1h');
     });
 
+    const toggle = (name: string) => dialog.getByRole('switch', { name, exact: true }).click();
+    const colorTab = () => dialog.getByRole('tab', { name: 'Color', exact: true }).click();
+
+    await ctx.step('the Color tab', async () => {
+      await openSettings();
+      await colorTab();
+      for (const name of ['Color scheme', 'Block display', 'Font', 'Font weight', 'Color mode', 'Line style']) await dialog.getByRole('combobox', { name, exact: true }).waitFor();
+      check('the grey is the outside colour', /^#[0-9a-f]{6}$/.test(await field('Outside VA color').inputValue()));
+      await ctx.screenshot('settings-color');
+    });
+
+    await ctx.step('the scheme list', async () => {
+      await dialog.getByRole('combobox', { name: 'Color scheme', exact: true }).click();
+      const list = page.getByRole('listbox', { name: 'Color scheme' });
+      await list.waitFor();
+      check('24 schemes', (await list.getByRole('option').count()) === 24);
+      check('the default is chosen', (await list.getByRole('option', { name: 'Scheme 2', exact: true }).getAttribute('aria-selected')) === 'true');
+      await ctx.screenshot('settings-schemes');
+      await page.keyboard.press('Escape');
+      await list.waitFor({ state: 'detached' });
+    });
+
+    await ctx.step('custom colours start as the scheme', async () => {
+      await toggle('Custom colors');
+      check('seeded', (await field('Custom color 1').inputValue()) === '#c65d10');
+      await ctx.screenshot('settings-custom-colors');
+      await toggle('Custom colors');
+    });
+
+    await ctx.step('highlights and level lines', async () => {
+      await dialog.getByRole('combobox', { name: 'Line style', exact: true }).scrollIntoViewIfNeeded();
+      await ctx.screenshot('settings-level-lines');
+    });
+
+    await ctx.step('another scheme, blocks only, solid lines and highlights', async () => {
+      await close();
+      await settle();
+      const before = await painted();
+      await openSettings();
+      await colorTab();
+      await choose('Color scheme', 'Scheme 3');
+      await choose('Block display', 'Blocks');
+      for (const name of ['Highlight start/end', 'Highlight open', 'Highlight close']) await toggle(name);
+      await choose('Line style', 'Solid');
+      await close();
+      await settle();
+      check('the chart redrew in the new colours', !before.equals(await painted()));
+      await ctx.screenshot('colors-blocks');
+    });
+
     await ctx.step('the settings are kept after a reload', async () => {
       await page.waitForTimeout(1000);
       const saved = ((await ctx.settings.get('prefs.v1')) as { tpoSettings?: Record<string, unknown> }).tpoSettings;
       check('saved', saved?.blockMinutes === 60 && saved.customSessions === true && saved.startMinutes === 570 && saved.endMinutes === 960, JSON.stringify(saved));
+      check('colours saved', saved?.colorScheme === 'scheme-3' && saved.blockDisplay === 'blocks' && saved.levelLineStyle === 'solid' && saved.highlightOpen === true && saved.customColorsOn === false, JSON.stringify(saved));
       await page.reload();
       await ctx.waitForChart();
       await row.waitFor();

@@ -48,7 +48,7 @@ Pick **Time Price Opportunity** in the chart type menu to see each session as a 
 How to read a profile:
 
 - **POC** (point of control), the light row: the price range with the most letters.
-- **Value area**, the coloured rows from **VAL** to **VAH**: the rows around the POC holding 70% of the day's letters. Orange letters are earlier in the day, gold ones later. Rows outside the value area are grey.
+- **Value area**, the coloured rows from **VAL** to **VAH**: the rows around the POC holding 70% of the day's letters. With the default colors, orange blocks are earlier in the day, gold ones later. Rows outside the value area are grey.
 - The three dashed lines carry their prices at the left of the profile. They are left out when the days are too close together to read them.
 
 Zoom in (drag the time scale) to read the letters; zoomed out, the cells are plain blocks. By default the row size follows the price scale.
@@ -59,7 +59,7 @@ By default a day is a UTC day on a market that trades around the clock, and the 
 
 ### TPO settings
 
-Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. Only the **General** tab is available so far.
+Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. The **General** and [**Color**](#tpo-colors) tabs are available; the others are coming.
 
 ![The General tab of the TPO settings](../evidence/tpo/tpo-settings-general-desktop.png)
 
@@ -81,6 +81,28 @@ Press the gear on the **Time Price Opportunity** row of the legend. Every edit s
 - **Rolling composite sessions**: merges this many profiles in a row into one, counted back from the newest, so the latest one is always full. Each block keeps the letter of its own session. 0 is off.
 
 ![One-hour blocks](../evidence/tpo/tpo-block-1h-desktop.png)
+
+#### TPO colors
+
+The **Color** tab.
+
+![The Color tab of the TPO settings](../evidence/tpo/tpo-settings-color-desktop.png)
+
+- **Color scheme**: four colours, picked from the swatches.
+- **Custom colors**: uses four colours of your own instead. They start as the chosen scheme's; press a swatch under **Colors** to change one.
+- **Block display**: **Blocks + Letters**, **Letters** (no fill, each letter in its block's colour) or **Blocks** (no letters). Cells too small to hold a letter are drawn as blocks whatever is chosen.
+- **Font** and **Font weight**: how the letters are written.
+- **Color mode**: **Period** divides the session's blocks evenly over the four colours, first to last. **Gradient** colours a row by its distance from the POC, the first colour beside it and the last at the top and bottom of the profile. The POC row stays light in both.
+- **Color each session differently**: starts each profile one colour further along the scheme.
+- **Outside VA colors** and its **Color**: the rows outside the value area take this colour, dimmed; grey unless you pick another. Off, they are coloured like the rest.
+- **Highlight start/end**: outlines the cells of each profile's first and last block.
+- **Highlight open** and **Highlight close**: fill the first block's cell at the opening price in the up colour, and the last block's cell at the closing price in the down colour.
+
+![Another scheme, blocks only, solid lines and the highlights on](../evidence/tpo/tpo-colors-blocks-desktop.png)
+
+#### TPO level lines
+
+- **Line style**: draws the POC, VAH and VAL lines **Solid**, **Dashed** or **Dotted**.
 
 ## In the OpenMarket theme
 

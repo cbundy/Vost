@@ -10249,8 +10249,39 @@ fieldset.settings-row + fieldset.settings-row {
 .tpo-settings .ds-tab {
   padding: 6px 4px;
 }
-.tpo-settings .ds-control:has(.dom-switch) {
+.tpo-settings .ds-control:has(.dom-switch),
+.tpo-settings .ds-control:has(input[type='color']) {
   flex: none;
+}
+.tpo-settings input[type='color']:disabled {
+  opacity: 0.4;
+}
+.tpo-swatches {
+  display: inline-flex;
+  gap: 3px;
+}
+.tpo-swatches > span {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+}
+/* the colour schemes: two to a row, the chosen one outlined */
+.ind-choice-list.tpo-schemes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 2px;
+  width: 190px;
+  /* All twelve rows where the window has the room. */
+  max-height: min(370px, calc(100vh - 16px));
+}
+.ind-choice-list.tpo-schemes .ind-option {
+  justify-content: center;
+  min-height: 26px;
+  border: 1px solid transparent;
+}
+.ind-choice-list.tpo-schemes .ind-option[aria-selected='true'] {
+  border-color: var(--border-3);
 }
 .fp-group {
   margin-top: 16px;

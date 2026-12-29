@@ -5,10 +5,12 @@
 import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
 import type { Calendar } from '../../../../shared/timeframes.ts';
 import { autoRowSize } from '../../lib/footprint';
+import { lineDash } from '../../lib/drawingStyle';
 import { inferTick } from '../../lib/geometry/volume';
 import { withOpacity } from '../../lib/plotStyle';
 import { compositeSessions, cutProfiles, profileSession, splitSessions, tpoLetter, type SessionRule, type TpoProfile, type TpoSession } from '../../lib/tpo';
-import type { TpoSettings } from '../../lib/tpoSettings';
+import { blockPosition, cellColor, letterInk, paletteOf, sessionSpan } from '../../lib/tpoColors';
+import type { TpoFont, TpoFontWeight, TpoSettings } from '../../lib/tpoSettings';
 import type { Candle } from '../../types';
 import type { MainSeriesApi } from './mainSeries';
 
@@ -17,15 +19,11 @@ type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 /** Cells at least this large, in CSS pixels, carry their letter; smaller ones are filled blocks. */
 export const LETTER_WIDTH_PX = 7;
 export const LETTER_HEIGHT_PX = 8;
-/** Value area cells are coloured by the period of their block: orange early in the day, gold later. */
-const PERIODS = [
-  { from: 40, color: '#d0a215' },
-  { from: 25, color: '#ab8011' },
-  { from: -Infinity, color: '#c65d10' },
-] as const;
-const LETTER_INK = '#14141a';
 const OUTSIDE_OPACITY = 55;
 const LINE_OPACITY = 80;
+/** The letters' families and weights; `default` is the theme's font and the weight the profiles always had. */
+const FAMILIES: Record<Exclude<TpoFont, 'default'>, string> = { sans: 'sans-serif', serif: 'serif', mono: 'monospace' };
+const WEIGHTS: Record<TpoFontWeight, number> = { default: 600, normal: 400, bold: 700 };
 /** A session closer than this to its neighbour has no room for price labels beside its profile. */
 export const LABEL_MIN_PITCH_PX = 96;
 /** Price labels are at least this far apart. */
@@ -44,7 +42,7 @@ export interface TpoDrawing {
   candles: readonly Candle[];
   barSeconds: number;
   settings: Readonly<TpoSettings>;
-  colors: { text: string; muted: string; background: string };
+  colors: { text: string; muted: string; background: string; up: string; down: string };
   font: string;
 }
 
@@ -55,7 +53,12 @@ export interface TpoCell {
   height: number;
   letter: string;
   block: number;
+  row: number;
   tone: 'poc' | 'value' | 'outside';
+  /** A cell of the profile's first or last block. */
+  edge: boolean;
+  /** The cell of the opening price in the first block, or of the closing price in the last; the close wins. */
+  mark: 'open' | 'close' | null;
 }
 
 /** One profile's cells in pane pixels, packed from `left`; `rowSize` rows, each block `cellWidth` wide. */
@@ -69,7 +72,12 @@ export function layoutProfile(profile: TpoProfile, rowSize: number, left: number
     letters = cellWidth >= LETTER_WIDTH_PX && rowPx >= LETTER_HEIGHT_PX;
     longest = Math.max(longest, row.blocks.length);
     const tone = i === profile.poc ? 'poc' : i >= profile.vaLow && i <= profile.vaHigh ? 'value' : 'outside';
+    // Each row lists its blocks in the profile's order: the first block can only lead it, the last only end it.
+    const [firstLow, firstHigh] = profile.firstRows;
+    const [lastLow, lastHigh] = profile.lastRows;
     row.blocks.forEach((block, n) => {
+      const first = n === 0 && i >= firstLow && i <= firstHigh;
+      const last = n === row.blocks.length - 1 && i >= lastLow && i <= lastHigh;
       cells.push({
         x: left + n * cellWidth,
         y: top,
@@ -77,7 +85,10 @@ export function layoutProfile(profile: TpoProfile, rowSize: number, left: number
         height: rowPx >= 3 ? rowPx - 1 : Math.max(1, rowPx),
         letter: tpoLetter(block),
         block,
+        row: i,
         tone,
+        edge: first || last,
+        mark: last && i === profile.closeRow ? 'close' : first && i === profile.openRow ? 'open' : null,
       });
     });
   });
@@ -101,7 +112,7 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
   private series: MainSeriesApi | null = null;
   private requestUpdate: (() => void) | null = null;
   private readonly views: IPrimitivePaneView[];
-  private split: { blocks: readonly Candle[]; rule: Calendar | SessionRule; key: string; sessions: TpoSession[]; tick: number } | null = null;
+  private split: { blocks: readonly Candle[]; rule: Calendar | SessionRule; key: string; sessions: TpoSession[]; tick: number; span: { first: number; count: number } } | null = null;
   private readonly profiles = new WeakMap<TpoSession, { key: string; rowSize: number; profile: TpoProfile | null }>();
 
   constructor(private readonly get: () => TpoDrawing) {
@@ -155,13 +166,13 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
   }
 
   /** The profiles to draw: the sessions cut and merged as the settings say. */
-  private sessions(): { sessions: TpoSession[]; tick: number } {
+  private sessions(): { sessions: TpoSession[]; tick: number; span: { first: number; count: number } } {
     const { blocks, blockSeconds, rule, settings } = this.get();
     const key = `${blockSeconds}|${settings.profileLength}|${settings.compositeSessions}`;
     let split = this.split;
     if (!split || split.blocks !== blocks || split.rule !== rule || split.key !== key) {
       const sessions = compositeSessions(cutProfiles(splitSessions(blocks, blockSeconds, rule), settings.profileLength, blockSeconds), settings.compositeSessions);
-      split = this.split = { blocks, rule, key, sessions, tick: inferTick(blocks) };
+      split = this.split = { blocks, rule, key, sessions, tick: inferTick(blocks), span: sessionSpan(sessions, settings.profileLength) };
     }
     return split;
   }
@@ -202,7 +213,7 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
     const perPixel = this.pricePerPixel();
     if (x0 === null || x1 === null || perPixel === null) return;
     const spacing = x1 - x0;
-    const { sessions, tick } = this.sessions();
+    const { sessions, tick, span } = this.sessions();
     const wanted = settings.rowTicks === null ? autoRowSize(perPixel, tick) : Number((settings.rowTicks * tick).toPrecision(12));
     const cellWidth = (spacing * blockSeconds) / barSeconds;
     const y = (price: number) => series.priceToCoordinate(price) ?? 0;
@@ -226,14 +237,26 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
       const { rowSize, profile } = this.profile(session, wanted);
       if (!profile) continue;
       const layout = layoutProfile(profile, rowSize, left, cellWidth, y);
-      this.drawCells(ctx, layout.cells, layout.letters, colors, font);
+      this.drawCells(ctx, layout.cells, layout.letters, (cell) =>
+        cellColor({
+          mode: settings.colorMode,
+          colors: paletteOf(settings),
+          block: blockPosition(cell.block, settings.profileLength) - span.first,
+          sessionBlocks: span.count,
+          row: cell.row,
+          poc: profile.poc,
+          rowCount: profile.rows.length,
+          sessionIndex: n,
+          perSession: settings.colorPerSession,
+        }),
+      );
 
       const poc = y(profile.rows[profile.poc].price + rowSize / 2);
       const vah = y(profile.rows[profile.vaHigh].price + rowSize);
       const val = y(profile.rows[profile.vaLow].price);
       ctx.strokeStyle = withOpacity(colors.text, LINE_OPACITY);
       ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
+      ctx.setLineDash(lineDash(settings.levelLineStyle));
       ctx.beginPath();
       // The POC's line would cross its own row's letters: it runs on from the row.
       const pocFrom = left + profile.rows[profile.poc].blocks.length * cellWidth;
@@ -271,18 +294,46 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
     }
   }
 
-  private drawCells(ctx: CanvasRenderingContext2D, cells: readonly TpoCell[], letters: boolean, colors: TpoDrawing['colors'], font: string): void {
-    const outside = withOpacity(colors.muted, OUTSIDE_OPACITY);
-    for (const cell of cells) {
-      ctx.fillStyle = cell.tone === 'poc' ? colors.text : cell.tone === 'outside' ? outside : PERIODS.find((p) => cell.block >= p.from)!.color;
+  private drawCells(ctx: CanvasRenderingContext2D, cells: readonly TpoCell[], fits: boolean, schemeColor: (cell: TpoCell) => string): void {
+    const { settings, colors, font } = this.get();
+    // Cells too small for a letter are filled even where only letters are asked for, or the profile would vanish.
+    const letters = fits && settings.blockDisplay !== 'blocks';
+    const filled = settings.blockDisplay !== 'letters' || !letters;
+    const grey = settings.outsideColor ?? colors.muted;
+    const paints = cells.map((cell) => {
+      const marked = cell.mark === 'open' && settings.highlightOpen ? colors.up : cell.mark === 'close' && settings.highlightClose ? colors.down : null;
+      if (marked) return { cell, fill: marked, ink: letterInk(marked) };
+      const outside = cell.tone === 'outside' && settings.outsideVa;
+      const solid = cell.tone === 'poc' ? colors.text : outside ? grey : schemeColor(cell);
+      if (!filled) return { cell, fill: null, ink: solid };
+      const fill = outside ? withOpacity(grey, OUTSIDE_OPACITY) : solid;
+      return { cell, fill, ink: cell.tone === 'poc' ? colors.background : outside ? colors.text : letterInk(solid) };
+    });
+    for (const { cell, fill } of paints) {
+      if (fill === null) continue;
+      ctx.fillStyle = fill;
       ctx.fillRect(cell.x, cell.y, cell.width, cell.height);
+    }
+    if (settings.highlightStartEnd) {
+      ctx.lineWidth = 1;
+      for (const { cell, fill } of paints) {
+        if (!cell.edge) continue;
+        ctx.strokeStyle = colors.text;
+        ctx.strokeRect(cell.x + 0.5, cell.y + 0.5, cell.width - 1, cell.height - 1);
+        // A cell filled in the text colour itself shows the outline by a ring of the ground inside it.
+        if (fill === colors.text && cell.width > 3 && cell.height > 3) {
+          ctx.strokeStyle = colors.background;
+          ctx.strokeRect(cell.x + 1.5, cell.y + 1.5, cell.width - 3, cell.height - 3);
+        }
+      }
     }
     if (!letters) return;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const cell of cells) {
-      ctx.font = `600 ${Math.min(10, Math.floor(cell.height))}px ${font}`;
-      ctx.fillStyle = cell.tone === 'poc' ? colors.background : cell.tone === 'outside' ? colors.text : LETTER_INK;
+    const family = settings.font === 'default' ? font : FAMILIES[settings.font];
+    for (const { cell, ink } of paints) {
+      ctx.font = `${WEIGHTS[settings.fontWeight]} ${Math.min(10, Math.floor(cell.height))}px ${family}`;
+      ctx.fillStyle = ink;
       ctx.fillText(cell.letter, cell.x + cell.width / 2, cell.y + cell.height / 2 + 0.5);
     }
   }
