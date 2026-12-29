@@ -1,14 +1,14 @@
-baseline on 1d: panes=4 legends=2 emaPixels=1584 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
+baseline on 1d: panes=4 legends=2 emaPixels=1602 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
 ok   baseline: RSI and Pine legends, the EMA drawn
 ok   gear title is Settings
 ok   titled EMA
 ok   tabs Source, Style, Visibility - Source,Style,Visibility
 ok   no template
 ok   no OK or Cancel
-before length edit: panes=4 legends=2 emaPixels=1584 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
+before length edit: panes=4 legends=2 emaPixels=1602 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
 ok   the row follows the dialog - 20
-after length 20: panes=4 legends=2 emaPixels=1569 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
-ok   the chart redrew the EMA - 1584 -> 1569
+after length 20: panes=4 legends=2 emaPixels=1539 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
+ok   the chart redrew the EMA - 1602 -> 1539
 ok   0 is refused in place - Enter a number from 1 to 2000.
 ok   the row keeps 20
 ok   the close button kept 77 - 77
@@ -33,16 +33,29 @@ ok   kept inside the window - {"x":1020,"y":0,"width":420,"height":260}
 ok   the chart takes the pointer
 ok   the panel stays open while the chart is dragged
 ok   back to a dialog
-ok   one Rolling bars field
+ok   the four sections - Calculation,Display,Bands
+ok   no Momentum length in Line style with direction off
+ok   no band multipliers with Bands off
+ok   a new VWAP reads Session Typical - VWAP Session Typical 56.55
+ok   Calculation, Display, Colors, Bands - Calculation,Display,Colors,Bands
+ok   Momentum length 9
+ok   five sources
+ok   Typical is described and ticked
+ok   Escape closed the list alone
+ok   ten anchor periods
+ok   the list is inside the window - {"x":721,"y":380,"width":230,"height":280}
+ok   the note
+ok   no colour button
+ok   band multipliers 1, 2, 0
 ok   one row for the EMA plot
-EMA before styling: panes=4 legends=2 emaPixels=1729 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
+EMA before styling: panes=4 legends=2 emaPixels=1539 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
 legend row before: EMA 20 59.09
 ok   the popover has swatches, Opacity, Thickness and Line style
 ok   six plot types
-EMA as a step line: panes=4 legends=2 emaPixels=1956 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
-ok   the step line is drawn - 1729 -> 1956
-EMA as circles: panes=4 legends=2 emaPixels=1533 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
-ok   circles are drawn - 1956 -> 1533
+EMA as a step line: panes=4 legends=2 emaPixels=1980 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
+ok   the step line is drawn - 1539 -> 1980
+EMA as circles: panes=4 legends=2 emaPixels=1397 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
+ok   circles are drawn - 1980 -> 1397
 legend row at precision 4: EMA 20 59.0890
 ok   the legend value has four decimals - EMA 20 59.0890
 legend row without values: EMA 20
@@ -51,8 +64,8 @@ legend row without inputs: EMA
 ok   the row is named EMA, without its length - EMA
 EMA plot turned off: panes=4 legends=2 emaPixels=0 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
 ok   a plot turned off draws nothing - 0
-after Reset: panes=4 legends=2 emaPixels=1699 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
-ok   Reset brought the original EMA back - 1729 -> 1699
+after Reset: panes=4 legends=2 emaPixels=1602 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
+ok   Reset brought the original EMA back - 1539 -> 1602
 ok   All intervals is on
 ok   no Intervals row while it is on
 ok   off
@@ -66,11 +79,11 @@ ok   a click outside closed it
 ok   search keeps All intervals alone
 ok   2 selected
 ok   only 1h is ticked
-EMA on 1h only, on 1d: panes=4 legends=2 emaPixels=0 [RSI 14 33.90 | Momentum pair 10 Fast -0.7235 Slow -0.3316]
+EMA on 1h only, on 1d: panes=4 legends=2 emaPixels=0 [RSI 14 37.47 | Momentum pair 10 Fast -0.6709 Slow -0.3023]
 ok   the EMA is gone on 1d at once
 EMA on 1h only, on 1m: panes=4 legends=2 emaPixels=0 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
 ok   the EMA is gone on 1m
-EMA on 1h: panes=4 legends=2 emaPixels=1742 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
+EMA on 1h: panes=4 legends=2 emaPixels=1691 [RSI 14 44.00 | Momentum pair 10 Fast -0.3448 Slow -0.1783]
 ok   the EMA is drawn on 1h
 RSI on 1d only, on 1d: panes=4 legends=2 emaPixels=0 [RSI 14 37.47 | Momentum pair 10 Fast -0.6709 Slow -0.3023]
 ok   on 1d: all panes, 2 legends
@@ -96,16 +109,16 @@ ok   Reset put the colour back
 ok   sections in order - Line,Plots,Plot settings,Price marker,Output values,Input values
 ok   Width 2 and Raw
 ok   the defaults
-ok   Smooth draws other pixels - 1292619216 -> 266118264
-ok   Width 4 draws a thicker line - 1032 -> 3457
-ok   Reset: Raw, width 2, the first pixels - 1292619216 -> 1292619216
+ok   Smooth draws other pixels - 687070744 -> 866162028
+ok   Width 4 draws a thicker line - 1071 -> 3578
+ok   Reset: Raw, width 2, the first pixels - 687070744 -> 687070744
 ok   the line is unbroken before - 5
-ok   gaps over the weekends - 5 -> 78
-ok   the smoothed line has them too - 76
-ok   an area plot has the gaps - 78
+ok   gaps over the weekends - 5 -> 76
+ok   the smoothed line has them too - 75
+ok   an area plot has the gaps - 76
 ok   off again: unbroken
-ok   the name is drawn beside the value - 975 -> 2097
-ok   a price line runs across the pane - 43 -> 551
+ok   the name is drawn beside the value - 1016 -> 2141
+ok   a price line runs across the pane - 43 -> 549
 ok   the plot row switch follows
 ok   Name label is disabled without the Axis label
 ok   the Pine line has gaps over the weekends - 9 -> 73

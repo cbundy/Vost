@@ -2,7 +2,9 @@
  * Indicator metadata shown in the sidebar, and defaults for new indicators.
  */
 import type { Series } from '../types';
-import { bollinger, ema, macd, rsi, sma, vwap, type MacdResult } from './indicators';
+import { bollinger, ema, macd, rsi, sma, type MacdResult } from './indicators';
+import { anchoredVwapSeries, VWAP_ANCHOR, VWAP_ANCHOR_CHOICES, VWAP_DISPLAY, VWAP_SOURCE, VWAP_SOURCE_CHOICES, vwapRising } from './vwap';
+import type { PineFillData } from '../components/pineFillPrimitive';
 import type { Candle } from '../types';
 import type { PineCalculation, PineInputValue } from './pine/types';
 import type { Interval } from '../../../shared/market.ts';
@@ -15,13 +17,22 @@ export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | '
 export interface IndicatorParamSpec {
   key: string;
   label: string;
-  type: 'int' | 'float';
+  /** A bool is stored as 0 or 1, a color as an integer from 0x000000 to 0xFFFFFF. */
+  type: 'int' | 'float' | 'bool' | 'color';
   default: number;
   min?: number;
   max?: number;
   step?: number;
   /** The only values the param takes; the settings show them as a list. */
-  choices?: Array<{ value: number; label: string }>;
+  choices?: Array<{ value: number; label: string; description?: string }>;
+  /** The settings heading it is listed under; absent = "Inputs". */
+  section?: string;
+  /** Whether the row applies, given every param's value; absent = always. */
+  showWhen?: (params: Record<string, number>) => boolean;
+  /** Whether a row that applies is also listed in the legend; absent = yes. */
+  legendWhen?: (params: Record<string, number>) => boolean;
+  /** The value of a saved spec that lacks the key, when it is not the default of a new one. */
+  absent?: number;
 }
 
 export interface IndicatorMeta {
@@ -47,6 +58,90 @@ function expiryParam(value: number): IndicatorParamSpec {
     ],
   };
 }
+
+function vwapParams(): IndicatorParamSpec[] {
+  const extreme = [VWAP_ANCHOR.highestHigh, VWAP_ANCHOR.lowestLow, VWAP_ANCHOR.highestVolume] as number[];
+  const momentumFill = (v: Record<string, number>) => v.display === VWAP_DISPLAY.momentumFill;
+  const directional = (v: Record<string, number>) => momentumFill(v) || v.byDirection === 1;
+  const bool = (key: string, label: string, section: string): IndicatorParamSpec => ({ key, label, section, type: 'bool', default: 0, min: 0, max: 1 });
+  const color = (key: string, label: string, value: number): IndicatorParamSpec => ({ key, label, section: 'Colors', type: 'color', default: value, min: 0, max: 0xffffff, showWhen: directional });
+  const band = (k: number, value: number): IndicatorParamSpec => ({
+    key: `band${k}`,
+    label: `Band ${k}`,
+    section: 'Bands',
+    type: 'float',
+    default: value,
+    min: 0,
+    max: 6,
+    step: 0.1,
+    showWhen: (v) => v.bands === 1,
+  });
+  return [
+    { key: 'anchor', label: 'Anchor period', section: 'Calculation', type: 'int', default: VWAP_ANCHOR.session, absent: VWAP_ANCHOR.auto, choices: VWAP_ANCHOR_CHOICES },
+    {
+      key: 'source',
+      label: 'Source',
+      section: 'Calculation',
+      type: 'int',
+      default: VWAP_SOURCE.typical,
+      choices: VWAP_SOURCE_CHOICES,
+      // A VWAP from before it had settings reads "VWAP Auto 20".
+      legendWhen: (v) => v.anchor !== VWAP_ANCHOR.auto || v.source !== VWAP_SOURCE.typical,
+    },
+    { key: 'rolling', label: 'Bars', section: 'Calculation', type: 'int', default: 20, min: 2, max: 2000, showWhen: (v) => v.anchor === VWAP_ANCHOR.auto || v.anchor === VWAP_ANCHOR.custom },
+    { key: 'lookback', label: 'Lookback', section: 'Calculation', type: 'int', default: 50, min: 2, max: 2000, showWhen: (v) => extreme.includes(v.anchor) },
+    {
+      key: 'display',
+      label: 'Style',
+      section: 'Display',
+      type: 'int',
+      default: VWAP_DISPLAY.line,
+      choices: [
+        { value: VWAP_DISPLAY.line, label: 'Line' },
+        { value: VWAP_DISPLAY.momentumFill, label: 'Momentum fill' },
+      ],
+      legendWhen: () => false,
+    },
+    { key: 'momentum', label: 'Momentum length', section: 'Display', type: 'int', default: 9, min: 1, max: 500, showWhen: directional },
+    bool('byDirection', 'Color by direction', 'Display'),
+    color('rising', 'Rising', 0x22c55e),
+    color('falling', 'Falling', 0xef4444),
+    bool('bands', 'Show bands', 'Bands'),
+    band(1, 1),
+    band(2, 2),
+    band(3, 0),
+  ];
+}
+
+/** A param's value in a saved set: its own, else what a set saved without it means. */
+export const paramValue = (p: IndicatorParamSpec, params: Record<string, number>): number => params[p.key] ?? p.absent ?? p.default;
+
+/** `params` with every param of the kind filled in. */
+export function resolvedParams(kind: IndicatorKind, params: Record<string, number>): Record<string, number> {
+  return { ...params, ...Object.fromEntries(INDICATOR_META[kind].params.map((p) => [p.key, paramValue(p, params)])) };
+}
+
+/** The params of a new (or reset) indicator: a saved default's own, else the built-in ones. */
+export function startingParams(kind: IndicatorKind, saved?: { params: Record<string, number> } | null): Record<string, number> {
+  return saved ? resolvedParams(kind, saved.params) : Object.fromEntries(INDICATOR_META[kind].params.map((p) => [p.key, p.default]));
+}
+
+/** The params whose rows apply to these values. */
+export function shownParams(kind: IndicatorKind, params: Record<string, number>): IndicatorParamSpec[] {
+  const values = resolvedParams(kind, params);
+  return INDICATOR_META[kind].params.filter((p) => p.showWhen?.(values) !== false);
+}
+
+/** The param values a legend lists: a choice by its label; bools, colours and hidden params are left out. */
+export function legendParams(kind: IndicatorKind, params: Record<string, number>): string[] {
+  const values = resolvedParams(kind, params);
+  return shownParams(kind, params)
+    .filter((p) => p.type !== 'bool' && p.type !== 'color' && p.legendWhen?.(values) !== false)
+    .map((p) => p.choices?.find((c) => c.value === values[p.key])?.label ?? String(values[p.key]));
+}
+
+/** `#rrggbb` of a color param's stored integer. */
+export const colorParamHex = (value: number): string => `#${Math.round(value).toString(16).padStart(6, '0').slice(-6)}`;
 
 export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
   sma: {
@@ -80,9 +175,9 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     kind: 'vwap',
     name: 'VWAP',
     pane: 'main',
-    params: [{ key: 'rolling', label: 'Rolling bars*', type: 'int', default: 20, min: 2, max: 2000 }],
+    params: vwapParams(),
     defaultColor: '#ec4899',
-    description: 'Volume weighted average price (*rolling window for daily+ charts)',
+    description: 'Volume weighted average price from an anchor you choose',
   },
   volume: {
     kind: 'volume',
@@ -184,11 +279,10 @@ export interface IndicatorDefault {
 }
 
 export function defaultIndicator(kind: IndicatorKind, saved?: IndicatorDefault | null): IndicatorSpec {
-  const meta = INDICATOR_META[kind];
   return {
     id: `ind_${Date.now().toString(36)}_${(indicatorCounter++).toString(36)}`,
     kind,
-    params: { ...Object.fromEntries(meta.params.map((p) => [p.key, p.default])), ...(saved?.params ?? {}) },
+    params: startingParams(kind, saved),
     ...(saved?.showOn && { showOn: [...saved.showOn] }),
     ...(saved?.style && { style: structuredClone(saved.style) }),
     color: PALETTE[indicatorCounter % PALETTE.length],
@@ -207,7 +301,7 @@ export function indicatorTitle(spec: IndicatorSpec): string {
     case 'bb':
       return `BB ${spec.params.length}, ${spec.params.mult}`;
     case 'vwap':
-      return 'VWAP';
+      return ['VWAP', ...legendParams(spec.kind, spec.params)].join(' ');
     case 'rsi':
       return `RSI ${spec.params.length}`;
     case 'macd':
@@ -229,6 +323,10 @@ export interface ComputedSeries {
   pane: 'main' | 'sub' | 'volume';
   data: Array<{ time: number; value: number; color?: string }>;
   priceLines?: Array<{ value: number; color: string; dashed?: boolean }>;
+  /** The points' own colours are the line's colour (VWAP's Color by direction): the Style tab's colour does not apply. */
+  pointColors?: true;
+  /** A band shaded between this series and a second set of values. */
+  fill?: PineFillData;
 }
 
 function toPoints(candles: Candle[], values: Series): Array<{ time: number; value: number }> {
@@ -243,7 +341,6 @@ function toPoints(candles: Candle[], values: Series): Array<{ time: number; valu
 /** Compute the drawable series for one indicator spec. */
 export function computeIndicator(spec: IndicatorSpec, candles: Candle[]): ComputedSeries[] {
   const closes = candles.map((c) => c.close);
-  const intraday = candles.length > 1 ? candles[1].time - candles[0].time < 86400 : false;
   switch (spec.kind) {
     case 'sma':
       return [line(spec, 'SMA', toPoints(candles, sma(closes, Math.max(1, spec.params.length))))];
@@ -258,11 +355,7 @@ export function computeIndicator(spec: IndicatorSpec, candles: Candle[]): Comput
       ];
     }
     case 'vwap':
-      return [
-        line(spec, 'VWAP', toPoints(candles, vwap(candles, intraday, Math.max(2, spec.params.rolling ?? 20))), {
-          dashed: true,
-        }),
-      ];
+      return vwapSeries(spec, candles);
     case 'rsi': {
       const values = rsi(closes, Math.max(2, spec.params.length));
       return [
@@ -317,6 +410,49 @@ export function computeIndicator(spec: IndicatorSpec, candles: Candle[]): Comput
     default:
       return [];
   }
+}
+
+const FILL_ALPHA = 0.25;
+
+/** The VWAP line, then its Momentum fill (Momentum fill style) or its deviation bands (Line style). */
+function vwapSeries(spec: IndicatorSpec, candles: Candle[]): ComputedSeries[] {
+  const params = resolvedParams('vwap', spec.params);
+  const { vwap, sigma } = anchoredVwapSeries(candles, { anchor: params.anchor, source: params.source, rolling: params.rolling, lookback: params.lookback });
+  const main = line(spec, 'VWAP', toPoints(candles, vwap), { dashed: true });
+  const filled = params.display === VWAP_DISPLAY.momentumFill;
+  const byDirection = params.byDirection === 1;
+  if (filled || byDirection) {
+    const rising = colorParamHex(params.rising);
+    const falling = colorParamHex(params.falling);
+    const up = vwapRising(vwap, params.momentum);
+    if (byDirection) {
+      const colorAt = new Map(candles.map((c, i) => [c.time, up[i] === null ? undefined : up[i] ? rising : falling]));
+      main.pointColors = true;
+      main.data = main.data.map((p) => {
+        const color = colorAt.get(p.time);
+        return color ? { ...p, color } : p;
+      });
+    }
+    if (filled) {
+      const length = Math.max(1, Math.round(params.momentum));
+      main.fill = {
+        times: candles.map((c) => c.time),
+        v1: vwap,
+        v2: vwap.map((_v, i) => (i >= length ? vwap[i - length] : null)),
+        color: hexToRgba(rising, FILL_ALPHA),
+        colors: up.map((u) => (u === null ? null : hexToRgba(u ? rising : falling, FILL_ALPHA))),
+      };
+    }
+  }
+  if (filled || params.bands !== 1) return [main];
+  const bands = [1, 2, 3].flatMap((k) => {
+    const m = params[`band${k}`];
+    if (!(m > 0)) return [];
+    const at = (sign: 1 | -1) => vwap.map((v, i) => (v == null || sigma[i] == null ? null : v + sign * m * sigma[i]!));
+    const opts = { alpha: 0.55, width: 1 };
+    return [line(spec, `Upper ${k}`, toPoints(candles, at(1)), opts), line(spec, `Lower ${k}`, toPoints(candles, at(-1)), opts)];
+  });
+  return [main, ...bands];
 }
 
 function line(

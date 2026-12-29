@@ -20,7 +20,20 @@ export const SETTING_HELP = {
   'param.ema.length': h('Length', 'The span of the average in bars. Recent bars weigh more; a longer span is smoother and follows price more slowly.', 'moving-average-length'),
   'param.bb.length': h('Length', 'How many bars make the middle average and the standard deviation around it.', 'bollinger-bands-inputs'),
   'param.bb.mult': h('Std dev', 'How many standard deviations the upper and lower bands sit from the middle. Higher means wider bands.', 'bollinger-bands-inputs'),
-  'param.vwap.rolling': h('Rolling bars', 'On daily and longer charts the average runs over this many bars. Intraday charts ignore it and restart each UTC day.', 'vwap-rolling-bars'),
+  'param.vwap.anchor': h('Anchor period', 'Where the average starts again. Every period is in UTC.', 'vwap-anchor-period'),
+  'param.vwap.source': h('Source', 'The price of each bar that is averaged, weighted by the bar’s volume.', 'vwap-source'),
+  'param.vwap.rolling': h('Bars', 'Custom: the average restarts every this many candles. Auto: on daily and longer charts it runs over this many bars.', 'vwap-anchor-period'),
+  'param.vwap.lookback': h('Lookback', 'How many bars back to look for the bar the average starts from.', 'vwap-anchor-period'),
+  'param.vwap.display': h('Style', 'Line draws the VWAP alone. Momentum fill also shades the area between it and its value a momentum length earlier.', 'vwap-momentum-and-direction'),
+  'param.vwap.momentum': h('Momentum length', 'How many bars back the VWAP is compared with to say whether it is rising or falling.', 'vwap-momentum-and-direction'),
+  'param.vwap.byDirection': h('Color by direction', 'Draws the line in the Rising colour where the VWAP is at or above its earlier value, else in the Falling colour.', 'vwap-momentum-and-direction'),
+  'param.vwap.rising': h('Rising', 'The colour where the VWAP is at or above its value a momentum length earlier.', 'vwap-momentum-and-direction'),
+  'param.vwap.falling': h('Falling', 'The colour where the VWAP is below its value a momentum length earlier.', 'vwap-momentum-and-direction'),
+  'param.vwap.bands': h('Show bands', 'Turns the standard deviation bands on. Only the Line style draws them.', 'vwap-bands'),
+  'param.vwap.band1': h('Band 1', 'How many standard deviations the first pair of bands sits from the VWAP. 0 draws none.', 'vwap-bands'),
+  'param.vwap.band2': h('Band 2', 'How many standard deviations the second pair of bands sits from the VWAP. 0 draws none.', 'vwap-bands'),
+  'param.vwap.band3': h('Band 3', 'How many standard deviations the third pair of bands sits from the VWAP. 0 draws none.', 'vwap-bands'),
+  'section.vwap.bands': h('Bands', 'Lines at a set distance above and below the VWAP, showing how far price has stretched from its average. Only the Line style draws them.', 'vwap-bands'),
   'param.rsi.length': h('Length', 'How many bars the gains and losses are smoothed over. Shorter swings more; longer stays nearer 50.', 'rsi-length'),
   'param.macd.fast': h('Fast', 'The span of the quicker moving average. The MACD line is the fast average minus the slow one.', 'macd-periods'),
   'param.macd.slow': h('Slow', 'The span of the slower moving average that is taken from the fast one.', 'macd-periods'),
@@ -56,6 +69,12 @@ export type SettingId = keyof typeof SETTING_HELP;
 /** The id of a built-in parameter's help, or undefined when the table has none. */
 export function paramHelpId(kind: IndicatorKind, key: string): SettingId | undefined {
   const id = `param.${kind}.${key}`;
+  return Object.prototype.hasOwnProperty.call(SETTING_HELP, id) ? (id as SettingId) : undefined;
+}
+
+/** The id of a settings section's help for a built-in kind, or undefined when the table has none. */
+export function sectionHelpId(kind: IndicatorKind, section: string): SettingId | undefined {
+  const id = `section.${kind}.${section.toLowerCase()}`;
   return Object.prototype.hasOwnProperty.call(SETTING_HELP, id) ? (id as SettingId) : undefined;
 }
 

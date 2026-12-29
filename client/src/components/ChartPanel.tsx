@@ -40,6 +40,7 @@ import { indicatorShortName } from '../lib/indicatorSettings';
 import { indicatorDrawn } from '../lib/indicatorSettings';
 import { drawnSignature } from '../lib/drawnIndicators';
 import { computedIndicator, styledIndicator } from './chart/computedIndicators';
+import { syncFill } from './chart/indicatorFills';
 import { createSwitchScheduler, fillSteps } from './chart/switchScheduler';
 import { getProvider } from '../lib/providers';
 import { LARGE_DATA_BARS } from '../lib/afterPaint';
@@ -96,6 +97,7 @@ function mapIndicatorPoint(st: StyledBuiltin, point: { time: number; value?: num
   if (point.value === undefined) return { time };
   if (st.type === 'histogram') return { time, value: point.value, color: point.color ?? st.color };
   if (point.breakAfter && st.type !== 'circles') return { time, value: point.value, ...breakColors(st.type === 'area' ? 'area' : 'line', st.color) };
+  if (point.color) return { time, value: point.value, ...(st.type === 'area' ? { lineColor: point.color } : { color: point.color }) };
   return { time, value: point.value };
 }
 
@@ -664,7 +666,10 @@ export function ChartPanel({
       );
       switcher.add(
         dataKey,
-        ...builtin.map(({ entry }) => () => entry.series.setData([])),
+        ...builtin.map(({ entry }) => () => {
+          entry.series.setData([]);
+          syncFill(entry.series);
+        }),
         ...clearPineSteps(dataKey),
         ...fillSteps(
           () => ({ data: buildItems(candles, barColorsRef.current), colors: barColorsRef.current }),
@@ -681,6 +686,7 @@ export function ChartPanel({
             },
             (points) => {
               if (points) (entry.series as ISeriesApi<'Line'>).setData(points as never);
+              syncFill(entry.series, styledIndicator(spec, candles).find(({ cs }) => `${spec.id}|${cs.key}` === id)?.st.fill);
             },
           ),
         ),
@@ -712,6 +718,7 @@ export function ChartPanel({
           if (!entry) continue;
           const data = st.data.map((p) => mapIndicatorPoint(st, p));
           (entry.series as ISeriesApi<'Line'>).setData(data as never);
+          syncFill(entry.series, st.fill);
         }
       }
       lastIndicatorsRef.current = drawn;
@@ -720,6 +727,7 @@ export function ChartPanel({
         for (const { cs, st } of styledIndicator(spec, candles)) {
           const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
           if (!entry || st.data.length === 0) continue;
+          syncFill(entry.series, st.fill);
           // The first bar after a hidden weekend also changes the point before the gap, which `update` cannot reach.
           const previous = st.data[st.data.length - 2];
           if (spec.style?.hideWeekends && previous && isWeekend(previous.time)) {

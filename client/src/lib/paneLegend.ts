@@ -1,6 +1,6 @@
 import { fmtCompact, fmtPrice } from './format';
 import { escapeHtml } from './legend';
-import { INDICATOR_META, indicatorTitle, type IndicatorSpec } from './indicatorCompute';
+import { INDICATOR_META, indicatorTitle, legendParams, type IndicatorSpec } from './indicatorCompute';
 import { indicatorDrawn, indicatorShortName } from './indicatorSettings';
 import { isOptionsStudy } from './optionsStudies';
 import { pineIndicatorName } from './pine/title';
@@ -78,7 +78,7 @@ export function pineInputParams(spec: Pick<IndicatorSpec, 'inputs' | 'style'>, r
 
 /** A built-in indicator's parameter values as its legend shows them: none when its inputs are off in the status line. */
 export function builtinParams(spec: IndicatorSpec): string[] {
-  return spec.style?.inputsInStatusLine === false ? [] : INDICATOR_META[spec.kind].params.map((p) => String(spec.params[p.key]));
+  return spec.style?.inputsInStatusLine === false ? [] : legendParams(spec.kind, spec.params);
 }
 
 const isSubKind = (spec: IndicatorSpec) => spec.kind === 'rsi' || spec.kind === 'macd';

@@ -270,3 +270,35 @@ describe('styledPine', () => {
     expect(styledPine(desc(), { labelsOnScale: false }).lastValueVisible).toBe(false);
   });
 });
+
+describe('a VWAP coloured by direction', () => {
+  const candles = [1, 2, 3, 2].map((c, i) => ({ time: (i + 2) * 86400, open: c, high: c, low: c, close: c, volume: 1 }));
+  const vwapSpec = spec('vwap', { params: { anchor: 0, rolling: 2, momentum: 1, byDirection: 1, display: 1 } });
+  const [cs] = computeIndicator(vwapSpec, candles);
+  const times = candles.map((c) => c.time);
+  const colours = (data: ReadonlyArray<object>) => data.map((p) => (p as { color?: string }).color);
+
+  it('keeps its point colours under a plot style, whose own colour does not apply', () => {
+    const st = styledBuiltin(cs, { plots: { vwap_VWAP: { color: '#000000', width: 4 } } }, times);
+    expect([st.color, st.width, colours(st.data)]).toEqual([vwapSpec.color, 4, colours(cs.data)]);
+    expect(colours(st.data).filter(Boolean)).toHaveLength(3);
+  });
+
+  it('fades the points and the fill with the opacity', () => {
+    const st = styledBuiltin(cs, { plots: { vwap_VWAP: { opacity: 50 } } }, times);
+    expect(colours(st.data)[1]).toBe('rgba(34,197,94,0.5)');
+    expect(st.fill?.colors?.[1]).toBe('rgba(34,197,94,0.125)');
+  });
+
+  it('leaves the fill out on weekends with the line', () => {
+    // 1970-01-03 and 04 are a Saturday and a Sunday.
+    const st = styledBuiltin(cs, { hideWeekends: true }, times);
+    expect([st.fill?.v1.slice(0, 2), st.fill?.v2.slice(0, 2)]).toEqual([[null, null], [null, null]]);
+    expect(st.fill?.v1[2]).toBe(cs.fill?.v1[2]);
+  });
+
+  it('marks its Style tab row so that no colour is offered', () => {
+    expect(plotRowsBuiltin(vwapSpec)[0].followsDirection).toBe(true);
+    expect(plotRowsBuiltin(spec('vwap'))[0].followsDirection).toBeUndefined();
+  });
+});

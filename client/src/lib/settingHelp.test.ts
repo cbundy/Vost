@@ -16,6 +16,7 @@ const others = [
   'calculation.timeframe',
   'calculation.gaps',
   'template',
+  'section.vwap.bands',
 ];
 
 describe('setting help table', () => {

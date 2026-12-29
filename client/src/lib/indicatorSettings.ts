@@ -4,7 +4,7 @@
  * also turn the old hidden timeframe kinds (`hideOn`) into the intervals to show on (`showOn`); they take the saved
  * custom intervals for that.
  */
-import { INDICATOR_META, type IndicatorDefault, type IndicatorKind, type IndicatorSpec } from './indicatorCompute';
+import { INDICATOR_META, resolvedParams, startingParams, type IndicatorDefault, type IndicatorKind, type IndicatorSpec } from './indicatorCompute';
 import type { PineCalculation, PineInputValue } from './pine/types';
 import { sanitizeIndicatorStyle, type IndicatorStyle } from './plotStyle';
 import { TIMEFRAME_KINDS, timeframeKind } from './drawingStyle';
@@ -61,10 +61,10 @@ function sanitizeOne(kind: IndicatorKind, raw: unknown, custom: readonly Interva
   for (const p of INDICATOR_META[kind].params) {
     const v = given[p.key];
     if (typeof v !== 'number' || !Number.isFinite(v) || (p.choices && !p.choices.some((c) => c.value === v))) {
-      params[p.key] = p.default;
+      params[p.key] = p.absent ?? p.default;
       continue;
     }
-    params[p.key] = Math.min(p.max ?? Infinity, Math.max(p.min ?? -Infinity, p.type === 'int' ? Math.round(v) : v));
+    params[p.key] = Math.min(p.max ?? Infinity, Math.max(p.min ?? -Infinity, p.type === 'float' ? v : Math.round(v)));
   }
   const style = sanitizeIndicatorStyle(r.style);
   const showOn = savedShowOn(r, custom);
@@ -180,7 +180,7 @@ export function applyTemplate(spec: IndicatorSpec, t: IndicatorTemplate): Indica
     ...rest,
     ...(spec.kind === 'pine'
       ? { inputs: { ...t.inputs }, ...(t.calculation && { calculation: { ...t.calculation } }) }
-      : { params: { ...Object.fromEntries(INDICATOR_META[spec.kind].params.map((p) => [p.key, p.default])), ...t.params } }),
+      : { params: resolvedParams(spec.kind, t.params) }),
     ...(t.showOn && { showOn: [...t.showOn] }),
     ...(t.style && { style: structuredClone(t.style) }),
   };
@@ -192,7 +192,9 @@ const stable = (v: unknown): string =>
 
 /** Whether applying the template would leave the indicator's settings as they are. */
 export function matchesTemplate(spec: IndicatorSpec, t: IndicatorTemplate): boolean {
-  return stable(templateOf(applyTemplate(spec, t), '')) === stable(templateOf(spec, ''));
+  // A param the spec lacks means what a set saved without it means, so it counts as that value.
+  const full = spec.kind === 'pine' ? spec : { ...spec, params: resolvedParams(spec.kind, spec.params) };
+  return stable(templateOf(applyTemplate(spec, t), '')) === stable(templateOf(full, ''));
 }
 
 /** Whether the indicator is drawn on a chart at `timeframe`: shown, and on all intervals or on a list that holds this one. */
@@ -211,7 +213,7 @@ export function resetIndicator(spec: IndicatorSpec, saved: IndicatorDefault | nu
   void _c;
   void _s;
   if (spec.kind === 'pine') return { ...rest, inputs: {} };
-  const params = { ...Object.fromEntries(INDICATOR_META[spec.kind].params.map((p) => [p.key, p.default])), ...(saved?.params ?? {}) };
+  const params = startingParams(spec.kind, saved);
   return { ...rest, params, ...(saved?.showOn && { showOn: [...saved.showOn] }), ...(saved?.style && { style: structuredClone(saved.style) }) };
 }
 

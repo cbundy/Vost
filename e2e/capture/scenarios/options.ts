@@ -150,7 +150,8 @@ export const options: Scenario = {
     await ctx.step('the Expected Move settings, on all expiries', async () => {
       await page.locator('.legend-row', { hasText: 'Expected Move' }).hover();
       await page.getByRole('button', { name: 'Expected Move - Settings' }).click();
-      await page.getByRole('dialog').getByRole('combobox', { name: 'Expiry' }).selectOption({ label: 'All expiries' });
+      await page.getByRole('dialog').getByRole('combobox', { name: 'Expiry' }).click();
+      await page.getByRole('listbox', { name: 'Expiry' }).getByRole('option', { name: 'All expiries' }).click();
     });
     await ctx.screenshot('studies-settings');
 
