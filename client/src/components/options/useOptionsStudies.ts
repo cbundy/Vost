@@ -1,4 +1,4 @@
-/** Feeds and draws the options studies of one chart, and says why they draw nothing when they cannot. */
+/** Feeds the options studies of one chart, draws the painted ones, and says why they draw nothing when they cannot. */
 import { useEffect, useMemo, useRef } from 'react';
 import type { IChartApi } from 'lightweight-charts';
 import type { OptionsCurrency } from '../../../../shared/options.ts';
@@ -13,8 +13,9 @@ import type { Candle } from '../../types';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
 import { studyNotes } from './studyPainters';
 import { useOptions, type OptionsState } from './useOptions';
+import { NO_OPTIONS_INPUTS, type OptionsInputs } from './exposureHistory';
 import { useOptionsHeatmap } from './useOptionsHeatmap';
-import type { HistoryState } from './useOptionsHistory';
+import { historyStep, useOptionsHistory, type HistoryState } from './useOptionsHistory';
 import type { MainSeriesApi } from '../chart/mainSeries';
 
 export const NO_OPTIONS_FOR_SYMBOL = 'No options data for this symbol';
@@ -31,7 +32,7 @@ export function studyFeed(studies: number, market: { symbol: string; providerId:
 /** The note of a failed fetch: only while there are no figures to draw. */
 export const fetchNote = ({ data, error }: OptionsState): string | null => (!data && error ? OPTIONS_UNAVAILABLE : null);
 
-/** The heatmap's note: the fetch failed or the server recorded nothing, and there are no rows to draw. */
+/** The note of a study of the recorded history (Options Heatmap, Exposure History): the fetch failed or the server recorded nothing, and there are no rows to draw. */
 export function historyNote({ data, error }: HistoryState): string | null {
   if (data && data.rows.length > 0) return null;
   if (error) return OPTIONS_UNAVAILABLE;
@@ -53,11 +54,23 @@ export function ownNotes(studies: readonly OptionsStudySpec[], snapshot: Options
   return notes;
 }
 
+/** How many of the drawn indicators read the recorded history: with any, one fetch serves them all. */
+export const historyReaders = (drawn: readonly IndicatorSpec[]): number =>
+  drawn.filter((s) => s.kind === 'options-heatmap' || s.kind === 'exposure-history').length;
+
+/** Why a drawn Exposure History has no lines, or null. */
+export function exposureNote(drawn: readonly IndicatorSpec[], feedNote: string | null, history: HistoryState): string | null {
+  if (!drawn.some((s) => s.kind === 'exposure-history')) return null;
+  return feedNote ?? historyNote(history);
+}
+
 export interface StudyNotes {
   /** Why no study draws anything; it wins over a study's own. */
   shared: string | null;
   /** By study id. */
   own: Record<string, string>;
+  /** Exposure History builds series, not paint: what the chart computes them from, and the note of its pane. */
+  exposure: { inputs: OptionsInputs; note: string | null };
 }
 
 /** Returns the notes of the legend rows. `drawn` are the indicators shown on this timeframe. */
@@ -71,12 +84,13 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   const { live: liveStudies, heatmaps } = useMemo(() => splitStudies(studies), [studies]);
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
   const snapshotFeed = studyFeed(liveStudies.length, market);
-  const historyFeed = studyFeed(heatmaps.length, market);
+  const historyFeed = studyFeed(historyReaders(drawn), market);
   const options = useOptions(snapshotFeed.currency);
   // A dataset has bars of its own, whatever the chart's timeframe says.
   const barSeconds = market.interval ? intervalSeconds(market.interval as Interval) : (market.barSeconds ?? intervalSeconds(timeframe));
+  const history = useOptionsHistory(historyFeed.currency, barSeconds, candles[0]?.time ?? null);
   // Called before the effect below, so the heatmap lies under the other studies' fills.
-  const history = useOptionsHeatmap(chart, series, heatmaps, historyFeed.currency, candles, barSeconds);
+  useOptionsHeatmap(chart, series, heatmaps, history, candles, barSeconds);
   const times = useMemo(() => (liveStudies.length > 0 ? candles.map((c) => c.time) : []), [liveStudies.length, candles]);
 
   const live = useRef<OptionsDrawing>({ studies: liveStudies, snapshot: options.data, times });
@@ -105,5 +119,11 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
 
   const shared = snapshotFeed.note ?? historyFeed.note;
   const own = useMemo(() => ownNotes(studies, options, history), [studies, options.data, options.error, history.data, history.error]); // eslint-disable-line react-hooks/exhaustive-deps
-  return useMemo(() => ({ shared, own }), [shared, own]);
+
+  const rows = drawn.some((s) => s.kind === 'exposure-history') ? (history.data?.rows ?? NO_OPTIONS_INPUTS.optionsRows) : NO_OPTIONS_INPUTS.optionsRows;
+  const step = historyStep(barSeconds);
+  const inputs = useMemo(() => ({ optionsRows: rows, step }), [rows, step]);
+  const note = exposureNote(drawn, historyFeed.note, history);
+  const exposure = useMemo(() => ({ inputs, note }), [inputs, note]);
+  return useMemo(() => ({ shared, own, exposure }), [shared, own, exposure]);
 }

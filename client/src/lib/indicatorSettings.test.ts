@@ -293,6 +293,15 @@ describe('options studies', () => {
     expect(defaultIndicator('options-heatmap').params).toEqual({});
     expect(plotRowsBuiltin(defaultIndicator('options-heatmap')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true]]);
   });
+
+  it('gives Exposure History three line rows, broken at gaps, and no inputs', () => {
+    expect(defaultIndicator('exposure-history').params).toEqual({});
+    expect(plotRowsBuiltin(defaultIndicator('exposure-history')).map((r) => [r.title, r.type, r.paintOnly])).toEqual([
+      ['Total', 'linebr', undefined],
+      ['Above spot', 'linebr', undefined],
+      ['Below spot', 'linebr', undefined],
+    ]);
+  });
 });
 
 describe('order book heatmap', () => {

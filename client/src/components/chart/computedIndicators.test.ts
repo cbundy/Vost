@@ -37,6 +37,23 @@ describe('computedIndicator', () => {
   });
 });
 
+describe('computedIndicator with options inputs', () => {
+  const exposure: IndicatorSpec = { id: 'e', kind: 'exposure-history', params: {}, color: '#fff', visible: true };
+  const rsi: IndicatorSpec = { id: 'r', kind: 'rsi', params: { length: 2 }, color: '#fff', visible: true };
+  const inputs = (total: number) => ({ optionsRows: [{ time: 60, spot: 1, total, above: 0, below: 0, strikes: [] }], step: 300 });
+
+  it('computes an Exposure History again for new rows, and nothing else', () => {
+    const first = inputs(1);
+    const before = computedIndicator(exposure, candles, first);
+    const other = computedIndicator(rsi, candles, first);
+    expect(computedIndicator(exposure, candles, first)).toBe(before);
+    const after = computedIndicator(exposure, candles, inputs(2));
+    expect(after).not.toBe(before);
+    expect(after[0].data[0].value).toBe(2);
+    expect(computedIndicator(rsi, candles, inputs(2))).toBe(other);
+  });
+});
+
 describe('candleTimes', () => {
   it('lists the times once per set of bars', () => {
     expect(candleTimes(candles)).toEqual([60, 120, 180, 240]);

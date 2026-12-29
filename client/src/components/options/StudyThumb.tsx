@@ -14,7 +14,7 @@ const SKETCHES: Record<StudyId, ReactNode> = {
   'strike-lanes': [bar('up', 6, 8, 30), bar('warn', 18, 15, 34), bar('down', 4, 22, 22), bar('up', 30, 29, 20)],
   'greek-exposure': [bar('up', 28, 6, 18, 5), bar('up', 28, 13, 8, 5), bar('down', 14, 20, 14, 5), bar('down', 6, 27, 22, 5)],
   'options-heatmap': grid(['down', 'down', 'warn', 'up', 'up', 'down', 'warn', 'up', 'up', 'warn', 'warn', 'up', 'down', 'down', 'warn'], 5),
-  'exposure-history': [bar('up', 8, 16, 5, 6), bar('up', 17, 10, 5, 12), bar('up', 26, 14, 5, 8), bar('down', 35, 22, 5, 7), bar('down', 44, 22, 5, 12), line('ink', 'M4 22 L52 22')],
+  'exposure-history': [line('ink', 'M4 22 L52 22'), line('accent', 'M4 16 L14 10 L24 15 L36 7 L52 12'), line('up', 'M4 19 L14 16 L24 19 L36 13 L52 17'), line('down', 'M4 29 L14 33 L24 27 L36 31 L52 26')],
   'options-dashboard': grid(['ink', 'ink', 'up', 'ink', 'ink', 'down', 'ink', 'ink', 'warn'], 3),
   'odds-cloud': [line('accent', 'M4 20 C24 18 36 4 52 4'), line('accent', 'M4 20 C24 19 36 12 52 12'), line('ink', 'M4 20 L52 20'), line('accent', 'M4 20 C24 21 36 28 52 28'), line('accent', 'M4 20 C24 22 36 36 52 36')],
   'spot-exposures': [line('ink', 'M28 4 L28 36'), line('warn', 'M4 32 C18 32 20 8 30 8 C40 8 42 26 52 28')],

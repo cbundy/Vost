@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { legendValueText, paneLegendHtml, priceLegendRows } from './paneLegend';
-import { defaultIndicator, type IndicatorSpec } from './indicatorCompute';
+import { defaultIndicator, INDICATOR_META, isSubPaneKind, type IndicatorKind, type IndicatorSpec } from './indicatorCompute';
 import type { PineRunState } from '../state/chart';
 
 describe('paneLegendHtml', () => {
@@ -135,6 +135,17 @@ describe('priceLegendRows', () => {
     ]);
   });
 
+  it('lists a hidden Exposure History on the price pane, and leaves a shown one to its own pane', () => {
+    const shown = spec('exposure-history');
+    const hidden = spec('exposure-history', { visible: false });
+    const rows = priceLegendRows([shown, hidden], '1d', {});
+    expect(rows.map((r) => [r.id, r.name, r.params, r.hidden])).toEqual([[hidden.id, 'Exposure History', [], true]]);
+  });
+
+  it('counts RSI, MACD and Exposure History alone as sub-pane kinds', () => {
+    expect(Object.keys(INDICATOR_META).filter((k) => isSubPaneKind(k as IndicatorKind))).toEqual(['rsi', 'macd', 'exposure-history']);
+  });
+
   it('gives an interval that is not listed no row, hidden or not', () => {
     const off = spec('ema', { showOn: ['1d'] });
     const keep = spec('sma');
@@ -212,5 +223,21 @@ describe('the Volume Footprint legend row', () => {
 
   it('is absent while the chart type is another', () => {
     expect(rows(null).map((r) => r.name)).toEqual(['EMA 200']);
+  });
+});
+
+describe('the pane legend of a money study', () => {
+  const entries = [{ title: 'Total', color: '#a855f7', value: 54_400_000 }, { title: 'Below spot', color: '#f59e0b', value: -30_700_000 }, { title: 'Above spot', color: '#06b6d4', value: null }];
+  const values = (html: string) => [...html.matchAll(/<b>(.*?)<\/b>/g)].map((m) => m[1]);
+
+  it('writes compact money, unless decimals are asked for', () => {
+    expect(values(paneLegendHtml({ name: 'Exposure History', params: [], entries, money: true }))).toEqual(['+$54.4M', '-$30.7M', '-']);
+    expect(values(paneLegendHtml({ name: 'Exposure History', params: [], entries, money: true, precision: 0 }))[0]).toBe('54,400,000');
+  });
+
+  it('puts the note after the values, escaped, and nothing without one', () => {
+    const html = paneLegendHtml({ name: 'Exposure History', params: [], entries, money: true, note: 'No <options> history' });
+    expect(html.endsWith('<span class="pane-legend-note">No &lt;options&gt; history</span>')).toBe(true);
+    expect(paneLegendHtml({ name: 'Exposure History', params: [], entries, note: null })).not.toContain('pane-legend-note');
   });
 });

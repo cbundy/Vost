@@ -32,10 +32,11 @@ import { ChartRangeBar } from './ChartRangeBar';
 import { PerpStatsStrip } from './PerpStatsStrip';
 import { fmtTick } from '../lib/time';
 import { newPaneState, releasePanes, sizePanes, usePaneLegends, type OverlayReg, type PaneReg, type PaneState } from './usePaneLegends';
-import { INDICATOR_META, hexToRgba, type ComputedSeries, type IndicatorSpec } from '../lib/indicatorCompute';
+import { INDICATOR_META, hexToRgba, isSubPaneKind, type ComputedSeries, type IndicatorSpec } from '../lib/indicatorCompute';
+import { includingZero, NO_OPTIONS_INPUTS } from './options/exposureHistory';
+import { compactMoney } from '../lib/options';
 import { seriesFormat, withOpacity, type StyledBuiltin } from '../lib/plotStyle';
 import { breakColors, nameTitle } from '../lib/plotStyleOptions';
-import { isWeekend } from '../lib/weekendGaps';
 import { indicatorShortName } from '../lib/indicatorSettings';
 import { indicatorDrawn } from '../lib/indicatorSettings';
 import { drawnSignature } from '../lib/drawnIndicators';
@@ -93,6 +94,8 @@ type IndEntry = {
 };
 
 const RIGHT_OFFSET = 3;
+/** The price scale of a money pane labels its values as the Options panel does. */
+const MONEY_FORMAT = { type: 'custom' as const, formatter: compactMoney, minMove: 1 };
 const LINE_STYLE = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted } as const;
 
 function mapIndicatorPoint(st: StyledBuiltin, point: { time: number; value?: number; color?: string; breakAfter?: true }) {
@@ -281,6 +284,11 @@ export function ChartPanel({
     });
   }, [precision]);
 
+  /* What the server-fed studies are computed from, and why one of them draws nothing: set below, at each render. */
+  const optionsInputsRef = useRef(NO_OPTIONS_INPUTS);
+  const exposureNoteRef = useRef<string | null>(null);
+  const styledNow = (spec: IndicatorSpec, bars: Candle[]) => styledIndicator(spec, bars, optionsInputsRef.current);
+
   /* ---------------- rebuild indicator series ---------------- */
   useEffect(() => {
     const chart = chartApi;
@@ -310,17 +318,17 @@ export function ChartPanel({
     }
 
     const visible = drawn;
-    const subCount = visible.filter((s) => s.kind === 'rsi' || s.kind === 'macd').length;
-    for (let i = 0; i < subCount; i++) chart.addPane();
+    const subPaned = visible.filter((s) => isSubPaneKind(s.kind));
+    for (let i = 0; i < subPaned.length; i++) chart.addPane();
     sizePanes(
       chart,
       paneStateRef.current,
-      visible.filter((s) => s.kind === 'rsi' || s.kind === 'macd').map((s, i) => ({ id: s.id, paneIndex: 1 + i })),
+      subPaned.map((s, i) => ({ id: s.id, paneIndex: 1 + i })),
     );
 
     let subIdx = 0;
     for (const spec of visible) {
-      const styled = styledIndicator(spec, chartStore.getState().candles);
+      const styled = styledNow(spec, chartStore.getState().candles);
       if (styled.length === 0) continue;
       let paneIndex = 0;
       if (styled[0].cs.pane === 'sub') {
@@ -334,13 +342,16 @@ export function ChartPanel({
         const fmt = seriesFormat(spec.style, cs.pane !== 'volume');
         const title = nameTitle(spec.style, fmt.lastValueVisible, indicatorShortName(spec.kind, ''));
         const priceLine = { priceLineVisible: st.priceLine, ...(st.priceLine && { priceLineColor: st.color }) };
+        const priceFormat = fmt.priceFormat ?? (cs.money ? MONEY_FORMAT : undefined);
+        const zero = cs.money && { autoscaleInfoProvider: includingZero };
         let series: IndEntry['series'];
         if (st.type === 'histogram') {
           series = chart.addSeries(
             HistogramSeries,
             {
               color: st.color,
-              priceFormat: fmt.priceFormat ?? { type: cs.pane === 'volume' ? 'volume' : 'price' },
+              priceFormat: priceFormat ?? { type: cs.pane === 'volume' ? 'volume' : 'price' },
+              ...zero,
               priceScaleId: cs.pane === 'volume' ? 'volume' : 'right',
               lastValueVisible: fmt.lastValueVisible,
               ...title,
@@ -362,7 +373,8 @@ export function ChartPanel({
               lineStyle: LINE_STYLE[st.lineStyle],
               ...(st.curved && { lineType: LineType.Curved }),
               ...title,
-              ...(fmt.priceFormat && { priceFormat: fmt.priceFormat }),
+              ...(priceFormat && { priceFormat }),
+              ...zero,
               lastValueVisible: fmt.lastValueVisible,
               crosshairMarkerVisible: false,
               priceScaleId: cs.pane === 'volume' ? 'volume' : 'right',
@@ -384,7 +396,8 @@ export function ChartPanel({
               ...(st.curved && { lineType: LineType.Curved }),
               ...title,
               ...(st.type === 'circles' && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: st.width + 1 }),
-              ...(fmt.priceFormat && { priceFormat: fmt.priceFormat }),
+              ...(priceFormat && { priceFormat }),
+              ...zero,
               lastValueVisible: fmt.lastValueVisible,
               crosshairMarkerVisible: false,
               priceScaleId: cs.pane === 'volume' ? 'volume' : 'right',
@@ -434,6 +447,8 @@ export function ChartPanel({
           name: INDICATOR_META[spec.kind].name,
           params: builtinParams(spec),
           precision,
+          ...(styled.some(({ cs }) => cs.money) && { money: true }),
+          ...(spec.kind === 'exposure-history' && { note: () => exposureNoteRef.current }),
           nameHidden: spec.style?.nameInLegend === false,
           // One plot: the name already says what it is.
           entries: shownLegend.length === 1 ? [{ ...shownLegend[0], title: '' }] : shownLegend,
@@ -466,6 +481,9 @@ export function ChartPanel({
     return c ? { time: c.time, close: c.close, up: c.close >= c.open, color: itemAt(itemsRef.current, c.time)?.color ?? bc.get(c.time) } : null;
   }, timeframe, replayPhase);
   const optionsNotes = useOptionsStudies(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
+  const { exposure } = optionsNotes;
+  optionsInputsRef.current = exposure.inputs;
+  exposureNoteRef.current = exposure.note;
   const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const footprint = useFootprint(chartApi, chartApi ? mainSeriesRef.current : null, candles, (time) => itemAt(itemsRef.current, time)?.barColor);
   const footprintUnit = useChart((s) => s.footprintSettings.unit);
@@ -625,6 +643,16 @@ export function ChartPanel({
     updateLegend(candles[candles.length - 1]);
   }
 
+  /* Every series of one indicator, in full. */
+  function sendIndicator(spec: IndicatorSpec, bars: Candle[]) {
+    for (const { cs, st } of styledNow(spec, bars)) {
+      const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
+      if (!entry) continue;
+      (entry.series as ISeriesApi<'Line'>).setData(st.data.map((p) => mapIndicatorPoint(st, p)) as never);
+      syncFill(entry.series, st.fill);
+    }
+  }
+
   /* While a switch is under way the bars may not be set yet: what works on them takes a place in its queue. */
   function afterSwitch(step: () => void) {
     if (switcher.pending()) switcher.add(chartStore.getState().dataKey, step);
@@ -686,17 +714,17 @@ export function ChartPanel({
           (bars) => showSwitchedBars(candles, bars, series, dataKey),
         ),
         // Computing and styling each indicator are steps of their own, and so is making each series' points.
-        ...drawn.map((spec) => () => void computedIndicator(spec, candles)),
-        ...drawn.map((spec) => () => void styledIndicator(spec, candles)),
+        ...drawn.map((spec) => () => void computedIndicator(spec, candles, optionsInputsRef.current)),
+        ...drawn.map((spec) => () => void styledNow(spec, candles)),
         ...builtin.flatMap(({ spec, id, entry }) =>
           fillSteps(
             () => {
-              const found = styledIndicator(spec, candles).find(({ cs }) => `${spec.id}|${cs.key}` === id);
+              const found = styledNow(spec, candles).find(({ cs }) => `${spec.id}|${cs.key}` === id);
               return found?.st.data.map((p) => mapIndicatorPoint(found.st, p));
             },
             (points) => {
               if (points) (entry.series as ISeriesApi<'Line'>).setData(points as never);
-              syncFill(entry.series, styledIndicator(spec, candles).find(({ cs }) => `${spec.id}|${cs.key}` === id)?.st.fill);
+              syncFill(entry.series, styledNow(spec, candles).find(({ cs }) => `${spec.id}|${cs.key}` === id)?.st.fill);
             },
           ),
         ),
@@ -723,27 +751,23 @@ export function ChartPanel({
 
     if (indChanged || !incremental) {
       for (const spec of drawn) {
-        for (const { cs, st } of styledIndicator(spec, candles)) {
-          const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
-          if (!entry) continue;
-          const data = st.data.map((p) => mapIndicatorPoint(st, p));
-          (entry.series as ISeriesApi<'Line'>).setData(data as never);
-          syncFill(entry.series, st.fill);
-        }
+        sendIndicator(spec, candles);
       }
       lastIndicatorsRef.current = drawn;
     } else {
       for (const spec of drawn) {
-        for (const { cs, st } of styledIndicator(spec, candles)) {
+        for (const { cs, st } of styledNow(spec, candles)) {
           const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
           if (!entry || st.data.length === 0) continue;
           syncFill(entry.series, st.fill);
-          // The first bar after a hidden weekend also changes the point before the gap, which `update` cannot reach.
+          // The first value after a gap (a hidden weekend, a line with breaks) also changes the point before the gap,
+          // which `update` cannot reach.
           const previous = st.data[st.data.length - 2];
-          if (spec.style?.hideWeekends && previous && isWeekend(previous.time)) {
+          const newest = st.data[st.data.length - 1];
+          if (previous && previous.value === undefined && newest.value !== undefined) {
             (entry.series as ISeriesApi<'Line'>).setData(st.data.map((p) => mapIndicatorPoint(st, p)) as never);
           } else {
-            const point = mapIndicatorPoint(st, st.data[st.data.length - 1]);
+            const point = mapIndicatorPoint(st, newest);
             (entry.series as ISeriesApi<'Line'>).update(point as never);
           }
         }
@@ -761,16 +785,22 @@ export function ChartPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartApi, candles, dataKey, drawn]);
 
+  /* New recorded rows: the series they feed are sent again, no pane rebuilt and no other series touched. */
+  useEffect(() => {
+    const fed = drawn.filter((spec) => spec.kind === 'exposure-history');
+    if (!chartApi || candles.length === 0 || fed.length === 0) return;
+    switcher.flush(); // a queued step may already have sent the old rows
+    for (const spec of fed) sendIndicator(spec, candles);
+    // Only the rows: new bars and indicators are sent by the data effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exposure.inputs]);
+
   /* The volume bars carry palette colours in their data: another appearance sends them again, the view kept. */
   useEffect(() => {
     if (!chartApi || candles.length === 0) return;
     switcher.flush(); // a queued step may already have sent the old colours
     for (const spec of drawn) {
-      if (spec.kind !== 'volume') continue;
-      for (const { cs, st } of styledIndicator(spec, candles)) {
-        const entry = indMapRef.current.get(`${spec.id}|${cs.key}`);
-        if (entry) (entry.series as ISeriesApi<'Line'>).setData(st.data.map((p) => mapIndicatorPoint(st, p)) as never);
-      }
+      if (spec.kind === 'volume') sendIndicator(spec, candles);
     }
     // Only the appearance: new bars and indicators are sent by the data effect above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1107,7 +1137,7 @@ export function ChartPanel({
     onRemove: (kind) => performRemove(kind, removeTargets(), { confirm: (m) => window.confirm(m), removeDrawings: drawings.deleteAll, removeIndicators }),
   };
 
-  const paneLegends = usePaneLegends(chartApi, paneStateRef, paneLegendsRef, legendRowsRef, setSettingsId, [drawn, pineRuns, candles, replayCutoff, filled]);
+  const paneLegends = usePaneLegends(chartApi, paneStateRef, paneLegendsRef, legendRowsRef, setSettingsId, [drawn, pineRuns, candles, replayCutoff, filled, exposure]);
   const paneLabels = new Map([...paneStateRef.current.panes].map(([id, p]) => [id, [p.name, ...p.params].join(' ')] as const));
   const pineIds = new Set(indicators.filter((i) => i.kind === 'pine').map((i) => i.id));
 

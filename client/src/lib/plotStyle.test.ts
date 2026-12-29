@@ -73,6 +73,10 @@ describe('styledBuiltin with a style', () => {
     expect(br.data.filter((p) => p.value === undefined).length).toBe(times.length - cs.data.length);
     expect(br.data.filter((p) => p.value === undefined).length).toBeGreaterThan(0);
   });
+  it('line with breaks leaves the segment into a gap undrawn', () => {
+    const gapped = { ...cs, data: [{ time: 1, value: 1 }, { time: 3, value: 2 }] };
+    expect(styledBuiltin(gapped, style({ a: { plotType: 'linebr' } }), [1, 2, 3]).data).toEqual([{ time: 1, value: 1, breakAfter: true }, { time: 2 }, { time: 3, value: 2 }]);
+  });
   it('visible, width, line style and price line', () => {
     const st = styledBuiltin(cs, style({ a: { visible: false, width: 4, lineStyle: 'dotted', priceLine: true } }), times);
     expect(st).toMatchObject({ visible: false, width: 4, lineStyle: 'dotted', priceLine: true });
