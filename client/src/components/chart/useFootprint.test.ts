@@ -1,7 +1,26 @@
+import { createElement, type EffectCallback } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_ORDER_FLOW } from '../../../../shared/orderFlow';
 import { TOO_MANY, type OrderFlowListener, type subscribeOrderFlow } from '../../lib/orderFlow';
-import { openFootprintFeed, type FootprintFeedStatus } from './useFootprint';
+import { openFootprintFeed, useFootprint, type FootprintFeedStatus } from './useFootprint';
+
+// There is no hook renderer here: a server render runs the hook, and the effects it asks for are kept to run by hand.
+const hook = vi.hoisted(() => ({
+  effects: [] as EffectCallback[],
+  chart: {} as Record<string, unknown>,
+  subscribe: vi.fn(),
+}));
+vi.mock('react', async (original) => ({
+  ...(await original<typeof import('react')>()),
+  useEffect: (effect: EffectCallback) => void hook.effects.push(effect),
+}));
+vi.mock('../../state/chartContext', () => ({ useChart: (select: (s: unknown) => unknown) => select(hook.chart) }));
+vi.mock('../../state/store', () => ({ useStore: (select: (s: unknown) => unknown) => select({ datasets: [] }) }));
+vi.mock('../../lib/orderFlow', async (original) => ({
+  ...(await original<typeof import('../../lib/orderFlow')>()),
+  subscribeOrderFlow: hook.subscribe,
+}));
 
 const T = 1_699_999_200;
 
@@ -71,5 +90,40 @@ describe('the footprint feed', () => {
     f.feed.stop();
     expect(f.handle.stop).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('useFootprint', () => {
+  const handle = { stop: vi.fn(), restart: vi.fn() };
+  beforeEach(() => {
+    hook.effects.length = 0;
+    handle.stop.mockReset();
+    hook.subscribe.mockReset().mockReturnValue(handle);
+  });
+
+  /** Mounts the hook on a chart of this type and market, and gives what unmounts it. */
+  function mount(chartType: string, providerId = 'binance'): () => void {
+    hook.chart = { providerId, symbol: 'BTCUSDT', timeframe: '1m', activeDatasetId: null, chartType, setChartType: vi.fn() };
+    const Probe = () => (useFootprint(null, null, [], () => undefined), null);
+    renderToString(createElement(Probe));
+    const cleanups = hook.effects.map((effect) => effect());
+    return () => cleanups.forEach((cleanup) => cleanup?.());
+  }
+
+  it('subscribes to no order flow while the type is not Volume Footprint', () => {
+    for (const type of ['candle', 'line', 'order-book-heatmap', 'tpo']) mount(type)();
+    expect(hook.subscribe).not.toHaveBeenCalled();
+  });
+
+  it('subscribes while the type is Volume Footprint, and stops on the way out', () => {
+    const unmount = mount('volume-footprint');
+    expect(hook.subscribe).toHaveBeenCalledExactlyOnceWith('binance', 'BTCUSDT', expect.anything());
+    unmount();
+    expect(handle.stop).toHaveBeenCalledOnce();
+  });
+
+  it('subscribes to no order flow on a market without it', () => {
+    mount('volume-footprint', 'demo')();
+    expect(hook.subscribe).not.toHaveBeenCalled();
   });
 });
