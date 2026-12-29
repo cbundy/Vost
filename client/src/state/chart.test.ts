@@ -1324,6 +1324,12 @@ describe('chartRange fetched from the provider', () => {
 });
 
 
+/**
+ * For a test that reloads the app store several times over (`vi.resetModules`, then a fresh import of its whole module
+ * graph). About 2s alone; 5 to 17s, past the 5s default, on a 4-CPU machine with about six runnable tasks per CPU.
+ */
+const RELOADS_TIMEOUT = 30_000;
+
 describe('replay', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -1803,7 +1809,7 @@ describe('replay', () => {
 
     const bad = await load({ drawingMagnetStrength: 'medium', drawingsLocked: 'yes', drawingStayMode: 1 });
     expect([bad.getState().drawingMagnetStrength, bad.getState().drawingsLocked, bad.getState().drawingStayMode]).toEqual(['weak', false, false]);
-  });
+  }, RELOADS_TIMEOUT);
 
   it('indicator defaults: persisted per built-in kind, bad entries load as nothing, a new indicator starts from one', async () => {
     const load = async (prefs: Record<string, unknown>) => {
@@ -1839,7 +1845,7 @@ describe('replay', () => {
       const d = (await load({ indicatorDefaults: bad })).getState().indicatorDefaults;
       expect(Object.keys(d).filter((k) => k !== 'rsi'), JSON.stringify(bad)).toEqual([]);
     }
-  });
+  }, RELOADS_TIMEOUT);
 
   it('indicators read from prefs: a bad showOn is cleaned, an old hideOn is migrated, a spec without one loads as before', async () => {
     vi.resetModules();
