@@ -97,6 +97,17 @@ export const tradeHistory = (fills: readonly PaperFill[]): PaperFill[] => [...fi
 export const orderHistory = (orders: readonly PaperOrder[]): PaperOrder[] =>
   orders.filter((o) => o.status !== 'open').reverse().sort((a, b) => b.updatedAt - a.updatedAt);
 
+/* ------------------------------ names ------------------------------ */
+
+export const TYPE_LABEL: Record<PaperOrder['type'], string> = { market: 'Market', limit: 'Limit', stop: 'Stop', 'stop-limit': 'Stop limit' };
+
+/** The fields of an open order that can be changed. */
+export type OrderField = 'price' | 'stopPrice' | 'quantity';
+export const FIELD_LABEL: Record<OrderField, string> = { price: 'price', stopPrice: 'stop price', quantity: 'size' };
+
+/** An order as the questions about it name it. */
+export const describeOrder = (o: PaperOrder): string => `${TYPE_LABEL[o.type].toLowerCase()} ${o.side} of ${fmtSize(o.quantity)} ${o.symbol}`;
+
 /* ------------------------------ formatting ------------------------------ */
 
 const number = (n: number, minimumFractionDigits: number): string =>

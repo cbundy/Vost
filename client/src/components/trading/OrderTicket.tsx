@@ -5,9 +5,9 @@ import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
 import { useTrading } from '../../state/trading';
 import { Modal } from '../Modal';
-import { CLIENT_ONLY_NOTICE, message, providerName, TYPE_LABEL, useCanTrade, useClientOnly } from './common';
+import { CLIENT_ONLY_NOTICE, message, providerName, useCanTrade, useClientOnly } from './common';
 import { confirmOrder } from './confirmTrade';
-import { buildOrder, EMPTY_TICKET, expectedPrice, ticketQuantity, type SizeMode, type TicketForm, type TicketType } from './ticket';
+import { buildOrder, EMPTY_TICKET, expectedPrice, orderQuestion, orderToast, ticketQuantity, type SizeMode, type TicketForm, type TicketType } from './ticket';
 import { TradingNotice } from './TradingNotice';
 import { useTradingNotices } from './useTradingNotices';
 
@@ -86,19 +86,12 @@ export function OrderTicket({ onClose }: { onClose: () => void }) {
     setError(null);
     setBusy(true);
     try {
-      const where = input.type === 'market' ? 'at the market price' : input.type === 'limit' ? `at ${fmtSize(input.price!)} or better` : `once the price reaches ${fmtSize(input.stopPrice!)}`;
-      const exits = [input.takeProfit !== undefined ? ` Take-profit ${fmtSize(input.takeProfit)}.` : '', input.stopLoss !== undefined ? ` Stop-loss ${fmtSize(input.stopLoss)}.` : ''].join('');
-      const question = {
-        title: `${verb} ${symbol}?`,
-        text: `${TYPE_LABEL[input.type]} ${input.side} of ${fmtSize(input.quantity)} ${symbol} on ${providerName(provider)} ${where}.${exits}`,
-        confirmLabel: `${verb} ${symbol}`,
-        cancelLabel: "Don't send",
-      };
+      const question = orderQuestion(input, providerName(provider));
       const answer = await confirmOrder('new', settings, question, { side: input.side, type: input.type, price: input.price, stopPrice: input.stopPrice, last });
       if (!answer) return;
       const order = await placeOrder(answer.confirmed ? { ...input, confirmed: true } : input);
       if (order.status === 'rejected') return setError(`Order rejected: ${order.rejectReason ?? 'no reason given'}`);
-      useStore.getState().pushToast('success', `${verb} ${fmtSize(order.quantity)} ${symbol}: ${order.status === 'filled' ? `filled at ${fmtSize(order.fillPrice!)}` : 'order placed'}`);
+      useStore.getState().pushToast('success', orderToast(order));
       onClose();
     } catch (err) {
       setError(message(err));

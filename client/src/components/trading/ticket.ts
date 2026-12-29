@@ -1,5 +1,7 @@
 /** The order ticket's form and the order it builds. Pure. */
-import type { OrderSide, PaperOrderInput } from '../../../../shared/trading.ts';
+import type { OrderSide, PaperOrder, PaperOrderInput } from '../../../../shared/trading.ts';
+import { fmtSize, TYPE_LABEL } from '../../lib/trading';
+import type { TradeQuestion } from './confirmTrade';
 
 export type TicketType = 'market' | 'limit' | 'stop';
 export type SizeMode = 'usd' | 'quantity';
@@ -68,3 +70,22 @@ export function buildOrder(form: TicketForm, market: { provider: string; symbol:
   if (form.type === 'market') input.referencePrice = last!;
   return { input };
 }
+
+const verbOf = (side: OrderSide) => (side === 'buy' ? 'Buy' : 'Sell');
+
+/** The question asked before a new order is sent; `where` is the provider's name. */
+export function orderQuestion(input: PaperOrderInput, where: string): TradeQuestion {
+  const at = input.type === 'market' ? 'at the market price' : input.type === 'limit' ? `at ${fmtSize(input.price!)} or better` : `once the price reaches ${fmtSize(input.stopPrice!)}`;
+  const exits = [input.takeProfit !== undefined ? ` Take-profit ${fmtSize(input.takeProfit)}.` : '', input.stopLoss !== undefined ? ` Stop-loss ${fmtSize(input.stopLoss)}.` : ''].join('');
+  const title = `${verbOf(input.side)} ${input.symbol}`;
+  return {
+    title: `${title}?`,
+    text: `${TYPE_LABEL[input.type]} ${input.side} of ${fmtSize(input.quantity)} ${input.symbol} on ${where} ${at}.${exits}`,
+    confirmLabel: title,
+    cancelLabel: "Don't send",
+  };
+}
+
+/** What an accepted order is announced with. */
+export const orderToast = (order: PaperOrder): string =>
+  `${verbOf(order.side)} ${fmtSize(order.quantity)} ${order.symbol}: ${order.status === 'filled' ? `filled at ${fmtSize(order.fillPrice!)}` : 'order placed'}`;

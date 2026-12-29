@@ -49,6 +49,8 @@ import { usePineSeries } from './usePineSeries';
 import { useBarCountdown } from './chart/useBarCountdown';
 import { useOptionsStudies } from './options/useOptionsStudies';
 import { useBookHeatmap } from './chart/useBookHeatmap';
+import { useTradingLines } from './chart/useTradingLines';
+import { QuickTradePill } from './trading/QuickTradePill';
 import { usePriceScale } from './chart/usePriceScale';
 import { PriceScaleButtons } from './PriceScaleButtons';
 import { useVisibleHighLow } from './chart/useVisibleHighLow';
@@ -455,6 +457,7 @@ export function ChartPanel({
   const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNote, heatmap), [indicators, timeframe, pineRuns, optionsNote, heatmap]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   const drawings = useDrawings(chartApi, chartApi ? mainSeriesRef.current : null, containerRef, active);
+  const trading = useTradingLines(chartApi, chartApi ? mainSeriesRef.current : null, containerRef, candles, precision);
 
   /* Entering replay: remember the view before the data effect cuts the bars. Exit restores it (below). */
   useEffect(() => {
@@ -1079,6 +1082,7 @@ export function ChartPanel({
         />
         <PerpStatsStrip />
         <PriceLegendRows rows={legendRows} overlays={paneStateRef.current.overlays} onSettings={setSettingsId} rowsRef={legendRowsRef} />
+        {trading.pill && <QuickTradePill {...trading.pill} />}
       </div>
       {intervalChip && (
         <IntervalList
@@ -1113,7 +1117,7 @@ export function ChartPanel({
       {drawings.settings && <DrawingSettingsDialog key={drawings.settings.drawing.id} model={drawings.settings} />}
       {active && favorites.length > 0 && <FavoritesBar {...drawingControls} />}
       <ChartRangeBar chartApi={chartApi} />
-      <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} />
+      <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} trading={trading.menu} />
       <PriceScaleButtons control={priceScale} mode={priceScaleMode} onMode={setPriceScaleMode} disabled={candles.length === 0} />
       <div className="chart-toolbar">
         {narrow && <DrawingMenu {...drawingControls} />}
