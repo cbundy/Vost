@@ -3,8 +3,6 @@ import type { IndicatorKind } from '../../lib/indicatorCompute';
 import { STUDY_KINDS, type OptionsStudy } from '../../lib/options';
 import { StudyThumb } from './StudyThumb';
 
-const SOON = 'Coming soon';
-
 /** A plain function and not a component, so what calls it returns the buttons themselves. */
 export function studyRows(studies: ReadonlyArray<OptionsStudy>, onAdd: (kind: IndicatorKind) => void) {
   return (
@@ -23,10 +21,9 @@ export function studyRows(studies: ReadonlyArray<OptionsStudy>, onAdd: (kind: In
             <button
               type="button"
               className="options-add"
-              disabled={!kind}
               aria-label={`Add ${study.name}`}
-              title={kind ? `Add ${study.name} to the chart` : SOON}
-              onClick={kind && (() => onAdd(kind))}
+              title={`Add ${study.name} to the chart`}
+              onClick={() => onAdd(kind)}
             >
               +
             </button>

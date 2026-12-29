@@ -24,13 +24,13 @@ const snapshot = {
 /** What a paint of both layers filled, stroked and wrote. */
 function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot, params?: Record<string, number>, panes = 1, rank: OptionsDrawing['rank'] = null) {
   const spec = defaultIndicator(kind);
-  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...spec, params: { ...spec.params, ...params }, ...(style && { style }) }]), snapshot: held, times: [0, 100, 200], pointer: null, rank };
+  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...spec, params: { ...spec.params, ...params }, ...(style && { style }) }]), snapshot: held, times: [0, 100, 200], closes: [90, 100, 110], pointer: null, rank };
   const prim = new OptionsPrimitive(() => drawing);
   const requestUpdate = vi.fn();
   prim.attached({
     // As lightweight-charts 5.2.1: a bar index that is not whole answers 0.
     chart: { panes: () => Array.from({ length: panes }), timeScale: () => ({ logicalToCoordinate: (i: number) => (Number.isInteger(i) ? i * 10 : 0) }) },
-    series: { priceToCoordinate: (price: number) => 500 - price },
+    series: { priceToCoordinate: (price: number) => 500 - price, coordinateToPrice: (y: number) => 500 - y },
     requestUpdate,
   } as never);
   const fills: [string, ...number[]][] = [];
@@ -69,6 +69,7 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
     moveTo: (x: number, y: number) => void path.push([x, y]),
     lineTo: (x: number, y: number) => void path.push([x, y]),
     closePath: () => undefined,
+    rect: (x: number, y: number, width: number, height: number) => void path.push([x, y], [x + width, y + height]),
     arc: (x: number, y: number) => void dots.push([x, y]),
     setLineDash: (next: number[]) => void (dash = next),
     fill() {
@@ -232,7 +233,7 @@ describe('OptionsPrimitive', () => {
   });
 
   it('paints the dashboard over every other study, whatever order they were added in', () => {
-    const drawing: OptionsDrawing = { studies: optionsStudies([defaultIndicator('options-dashboard'), defaultIndicator('gex-profile')]), snapshot: figures, times: [], pointer: null };
+    const drawing: OptionsDrawing = { studies: optionsStudies([defaultIndicator('options-dashboard'), defaultIndicator('gex-profile')]), snapshot: figures, times: [], closes: [], pointer: null };
     const prim = new OptionsPrimitive(() => drawing);
     prim.attached({ chart: { panes: () => [0] }, series: { priceToCoordinate: (price: number) => 500 - price }, requestUpdate: () => undefined } as never);
     const texts: string[] = [];
@@ -477,8 +478,64 @@ describe('OptionsPrimitive', () => {
     expect(paint('iv-rank', undefined, null).texts).toEqual([]);
   });
 
+  it('paints Spot Exposures as cells by sign in the fills layer, each column’s close outlined', () => {
+    const plots = STUDY_PLOTS['spot-exposures'];
+    const { areas, paths, fills, texts } = paint('spot-exposures', undefined, chain);
+    // Calls at 110, puts at 90: positive above, negative below.
+    const sign = (hex: string) => areas.filter((a) => a.color.startsWith(`rgba(${rgb(hex)},`));
+    expect(sign(theme.green).length).toBeGreaterThan(0);
+    expect(sign(theme.red).length).toBeGreaterThan(0);
+    expect(sign(theme.green).length + sign(theme.red).length).toBe(areas.length);
+    // The strongest cells are 70% opaque, the weakest no fainter than 4%.
+    const alphas = areas.map((a) => Number(/,([\d.]+)\)$/.exec(a.color)![1]));
+    expect([Math.max(...alphas), Math.min(...alphas) >= 0.04]).toEqual([0.7, true]);
+    expect([fills, texts]).toEqual([[], []]);
+    // One outline, of three columns: each a pair of corners per cell.
+    expect(paths.map((p) => p.color)).toEqual([theme.amber]);
+    expect(paths[0].points).toHaveLength(6);
+  });
+
+  it('paints nothing of Spot Exposures in the marks layer, over the candles', () => {
+    const spec = optionsStudies([defaultIndicator('spot-exposures')]);
+    const prim = new OptionsPrimitive(() => ({ studies: spec, snapshot: chain, times: [0, 100, 200], closes: [90, 100, 110], pointer: null }));
+    prim.attached({
+      chart: { panes: () => [0], timeScale: () => ({ logicalToCoordinate: (i: number) => i * 10 }) },
+      series: { priceToCoordinate: (price: number) => 500 - price, coordinateToPrice: (y: number) => 500 - y },
+      requestUpdate: () => undefined,
+    } as never);
+    const drawn = [0, 1].map((layer) => {
+      const calls: string[] = [];
+      const ctx = new Proxy({} as Record<string, unknown>, { get: (target, key: string) => target[key] ?? (() => void calls.push(key)) });
+      prim.paneViews()[layer].renderer()!.draw({ useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 400, height: 500 } }) } as never);
+      return calls.filter((c) => c === 'rect' || c === 'fill' || c === 'stroke').length;
+    });
+    expect([drawn[0] > 0, drawn[1]]).toEqual([true, 0]);
+  });
+
+  it('applies Spot Exposures’ rows: a sign turned off hides its cells, Spot the outline', () => {
+    const plots = STUDY_PLOTS['spot-exposures'];
+    const noPositive = paint('spot-exposures', { plots: { [plots.positive.key]: { visible: false } } }, chain);
+    expect(noPositive.areas.length).toBeGreaterThan(0);
+    expect(noPositive.areas.every((a) => a.color.startsWith(`rgba(${rgb(theme.red)},`))).toBe(true);
+    expect(noPositive.paths.map((p) => p.color)).toEqual([theme.amber]);
+    const noSpot = paint('spot-exposures', { plots: { [plots.spot.key]: { visible: false }, [plots.negative.key]: { color: '#0000ff' } } }, chain);
+    expect(noSpot.paths).toEqual([]);
+    expect(noSpot.areas.some((a) => a.color.startsWith('rgba(0,0,255,'))).toBe(true);
+    const none = paint('spot-exposures', { plots: Object.fromEntries(Object.values(plots).map((p) => [p.key, { visible: false }])) }, chain);
+    expect([none.areas, none.paths]).toEqual([[], []]);
+  });
+
+  it('notes Spot Exposures with nothing counted, and draws nothing of it', () => {
+    const empty = { ...chain, instruments: [{ ...option('call', 110), openInterest: 0 }] } as unknown as OptionsSnapshot;
+    const [study] = optionsStudies([{ ...defaultIndicator('spot-exposures'), id: 'x' }]);
+    expect(studyNotes([study], empty).x).toBe('No gamma exposure to draw');
+    expect(studyNotes([study], chain).x).toBeUndefined();
+    const none = paint('spot-exposures', undefined, empty);
+    expect([none.areas, none.paths]).toEqual([[], []]);
+  });
+
   it('paints nothing without figures', () => {
-    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud', 'strike-breakdown', 'strike-matrix', 'iv-term-structure', 'iv-smile'] as const) {
+    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud', 'strike-breakdown', 'strike-matrix', 'iv-term-structure', 'iv-smile', 'spot-exposures'] as const) {
       const none = paint(kind, undefined, null);
       expect([none.fills, none.areas, none.texts, none.strokes]).toEqual([[], [], [], 0]);
     }

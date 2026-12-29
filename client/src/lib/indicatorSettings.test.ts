@@ -322,6 +322,17 @@ describe('options studies', () => {
     expect(cleanIndicatorDefault('strike-breakdown', { params: { expiry: 9 } }, [])?.params).toEqual({ expiry: 0 });
   });
 
+  it('starts Spot Exposures on all expiries with paint-only Positive, Negative and Spot rows', () => {
+    const spec = defaultIndicator('spot-exposures');
+    expect(spec.params).toEqual({ expiry: 1 });
+    expect(indicatorTitle(spec)).toContain('Spot Exposures');
+    expect(plotRowsBuiltin(spec).map((r) => [r.key, r.title, r.paintOnly])).toEqual([
+      ['spot-exposures_Positive', 'Positive', true],
+      ['spot-exposures_Negative', 'Negative', true],
+      ['spot-exposures_Spot', 'Spot', true],
+    ]);
+  });
+
   it('starts Strike Matrix on four expiries with paint-only Positive and Negative rows', () => {
     const spec = defaultIndicator('strike-matrix');
     expect(spec.params).toEqual({ expiries: 4 });
