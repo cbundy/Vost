@@ -20,6 +20,8 @@ export interface TradeBatch {
   at?: number;
   /** The exchange has nothing older. */
   done: boolean;
+  /** Ask no more for this page, though calls are left: the next page goes on. */
+  endPage?: boolean;
 }
 
 /** The calls of one page: counted, bounded by its deadline, and stopped by the rate limit cool-down. */
@@ -32,6 +34,8 @@ export interface TradeCalls {
    * abort signal: bounded and cooled down like `get`, but not counted.
    */
   bounded<T>(url: string, work: (ctx: UpstreamContext) => Promise<T>): Promise<T>;
+  /** How long until the page's deadline, in ms. */
+  timeLeft(): number;
   /** How many more calls the page may make. */
   left(): number;
   /** Clock in ms. */

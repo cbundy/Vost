@@ -1,7 +1,8 @@
 /**
  * Gate spot: `/api/v4/spot/trades`, newest first, 1000 rows. `from`/`to` (s)
  * gives the latest trades of a range, `last_id=<id>&reverse=true` the ones below
- * an id.
+ * an id. A call of 1000 rows takes from under one to several seconds, so a page
+ * ends before the call that would run past its deadline.
  */
 import { historyTrades, NO_UPPER_ID, type PagedTradeSource, type TradeBatch, type TradeCalls } from './tradeSource.ts';
 
@@ -33,12 +34,24 @@ export function parseGateTradeHistory(label: string, url: string, body: unknown)
  * (`depthMs`) are all there.
  */
 export function gateTradeSource(label: string, depthMs: number): PagedTradeSource {
+  /** The longest call of each page so far, in ms. */
+  const slowest = new WeakMap<TradeCalls, number>();
+
   async function rows(calls: TradeCalls, symbol: string, query: string): Promise<ReturnType<typeof historyTrades>> {
     const url = `https://api.gateio.ws/api/v4/spot/trades?currency_pair=${encodeURIComponent(symbol)}&limit=${LIMIT}&${query}`;
-    return parseGateTradeHistory(label, url, await calls.get(url));
+    const asked = calls.now();
+    const body = await calls.get(url);
+    slowest.set(calls, Math.max(slowest.get(calls) ?? 0, calls.now() - asked));
+    return parseGateTradeHistory(label, url, body);
   }
 
-  const batch = ({ trades, oldest }: ReturnType<typeof historyTrades>): TradeBatch => ({ trades, upper: oldest?.id ?? 0, at: oldest?.time, done: !oldest || oldest.id <= 1 });
+  const batch = (calls: TradeCalls, { trades, oldest }: ReturnType<typeof historyTrades>): TradeBatch => ({
+    trades,
+    upper: oldest?.id ?? 0,
+    at: oldest?.time,
+    done: !oldest || oldest.id <= 1,
+    endPage: (slowest.get(calls) ?? 0) >= calls.timeLeft(),
+  });
 
   /** The latest trades of the hour ending at `before`, or of the nearest earlier hour that has any. */
   async function first(calls: TradeCalls, symbol: string, before: number): Promise<TradeBatch> {
@@ -46,7 +59,7 @@ export function gateTradeSource(label: string, depthMs: number): PagedTradeSourc
     for (;;) {
       const from = to - HOUR_S;
       const found = await rows(calls, symbol, `from=${from}&to=${to}`);
-      if (found.oldest) return batch(found);
+      if (found.oldest) return batch(calls, found);
       to = from;
       if (to * 1000 <= calls.now() - depthMs) return { trades: [], upper: NO_UPPER_ID, at: to * 1000, done: true };
       // Out of calls: the next page goes on from this moment.
@@ -58,7 +71,7 @@ export function gateTradeSource(label: string, depthMs: number): PagedTradeSourc
     label,
     depthMs,
     first,
-    older: async (calls, symbol, upper, at) => (upper === NO_UPPER_ID ? first(calls, symbol, at) : batch(await rows(calls, symbol, `last_id=${upper}&reverse=true`))),
+    older: async (calls, symbol, upper, at) => (upper === NO_UPPER_ID ? first(calls, symbol, at) : batch(calls, await rows(calls, symbol, `last_id=${upper}&reverse=true`))),
     unknownSymbol: (err) => err.status === 400 && err.body.includes('INVALID_CURRENCY_PAIR'),
   };
 }

@@ -13,8 +13,8 @@ const LIMIT = 1000;
 const RECENT_MS = 60_000;
 /** How far below the target the first guess of a symbol's `since` lies. */
 const FIRST_SPAN_MS = 300_000;
-/** A guess aims a reply at this many trades below the target, leaving room for the pace to vary. */
-const AIM = 900;
+/** A guess aims a reply at this many trades below the target: the rest of its 1000 is room for the pace to vary. */
+const AIM = 800;
 
 /** `[price, volume, time (s), "b"|"s", type, misc, trade_id]` */
 type Row = unknown[];
@@ -49,10 +49,12 @@ export function krakenTradeSource(label: string, depthMs: number): PagedTradeSou
   }
 
   /**
-   * The trades just below `upper`, none of which is later than `at`. A reply is
-   * used only once it reaches `upper`: one that stops short would leave a hole
-   * above it. A guess that lands above them all lowers `at`, which the cursor
-   * carries, so a long quiet stretch is crossed even over several pages.
+   * The trades just below `upper`, none of which is later than `at`. Trades are
+   * handed on only once the replies reach `upper`: stopping short would leave a
+   * hole above them. A reply that stops a little short is kept and continued
+   * from; one that stops far short is dropped for a later guess. A guess that
+   * lands above them all lowers `at`, which the cursor carries, so a long quiet
+   * stretch is crossed even over several pages.
    */
   async function below(calls: TradeCalls, symbol: string, upper: number, at: number, latest: boolean): Promise<TradeBatch> {
     // Just under the oldest moment served, as `since` leaves its own moment out.
@@ -61,6 +63,8 @@ export function krakenTradeSource(label: string, depthMs: number): PagedTradeSou
     let early: number | undefined;
     /** A jump from `early` landed above everything, so the replies are walked through one by one. */
     let walk = false;
+    /** Replies that stopped short, each continuing the one before. */
+    let held: HistoryTrade[] = [];
     let span = spans.get(symbol) ?? FIRST_SPAN_MS;
     let since = latest ? undefined : Math.max(0, horizon, at - span);
     for (;;) {
@@ -71,7 +75,9 @@ export function krakenTradeSource(label: string, depthMs: number): PagedTradeSou
       // Without `since` the reply ends at the newest trade, so it reaches anything.
       const reached = since === undefined || rows < LIMIT || !last || last.id >= upper - 1 || last.time > at;
       if (reached) {
-        const found = trades.filter((trade) => trade.id < upper && trade.time <= at);
+        // A reply that continues another one repeats the trades of that one's last moment.
+        const all = [...new Map([...held, ...trades].map((trade) => [trade.id, trade])).values()];
+        const found = all.filter((trade) => trade.id < upper && trade.time <= at);
         if (width > 0) spans.set(symbol, Math.max(1, Math.ceil((width * AIM) / rows)));
         if (found.length > 0) return { trades: found, upper: found[0].id, at: found[0].time, done: false };
         if (since !== undefined) {
@@ -90,8 +96,10 @@ export function krakenTradeSource(label: string, depthMs: number): PagedTradeSou
         }
       } else {
         early = Math.max(since! + 1, last.time - 1);
-        // Too early: jump to where the reply's own pace puts the target.
-        since = walk ? early : Math.max(early, at - Math.floor(width * 0.9));
+        // More than another reply's worth short: jump to where this one's pace puts the target.
+        const jump = !walk && at - last.time > width;
+        held = jump ? [] : [...held, ...trades];
+        since = jump ? Math.max(early, at - Math.floor(width * 0.9)) : early;
         spans.set(symbol, Math.max(1, at - since));
       }
       if (calls.left() === 0) return { trades: [], upper, at, done: false };

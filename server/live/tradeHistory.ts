@@ -164,6 +164,7 @@ function pageCalls(history: TradeHistory, provider: string, source: TradeSource,
   return {
     now: history.now,
     left: () => MAX_HISTORY_CALLS - made,
+    timeLeft: () => deadline - history.now(),
     get: (url) => call(url, {}),
     post: (url, body) => call(url, { method: 'POST', body }),
     bounded: (url, work) =>
@@ -199,7 +200,7 @@ async function pagedPage(history: TradeHistory, source: PagedTradeSource, calls:
       else if (trade.time < before) found.push(trade);
     }
     at = batch.at ?? at;
-    if (reached || batch.done || found.length >= MAX_HISTORY_TRADES || calls.left() === 0) break;
+    if (reached || batch.done || batch.endPage || found.length >= MAX_HISTORY_TRADES || calls.left() === 0) break;
     batch = await source.older(calls, symbol, batch.upper, at);
   }
 

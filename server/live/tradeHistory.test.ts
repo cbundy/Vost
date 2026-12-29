@@ -258,6 +258,39 @@ describe('paging', () => {
     expect(fetch).toHaveBeenCalledTimes(2 * MAX_HISTORY_CALLS);
   });
 
+  it('gate: slow calls end the page early instead of timing it out', async () => {
+    const trades = series(13_000);
+    const fake = fakeExchange(trades);
+    const clock = { now: NOW };
+    const slow: typeof globalThis.fetch = async (input) => {
+      clock.now += 3000;
+      return fake.fetch(input);
+    };
+    const history = createTradeHistory({ fetch: slow, now: () => clock.now });
+    const page = await loadTradeHistory(history, 'gate', 'BTC', { before: NOW });
+    // The fourth call would have ended after the deadline.
+    expect(fake.calls).toHaveLength(3);
+    expect(decodeTradeHistory(page)).toEqual(expected(trades, NOW).slice(-3000));
+    expect(page.next).not.toBeNull();
+  });
+
+  it('kraken: a reply that stops a little short is continued, not asked for again', async () => {
+    // 1050 trades in the first guess of five minutes: one reply ends just below `before`.
+    const trades = series(4000, { stepMs: 285 });
+    const before = trades[3500].time;
+    const { history, calls } = setup(trades);
+    const page = await loadTradeHistory(history, 'kraken', 'PACE', { before });
+    const since = calls.map((url) => Number(url.searchParams.get('since')!.slice(0, -6)));
+    const firstReply = trades.filter((t) => t.time > since[0]).slice(0, 1000);
+    expect(since[0]).toBe(before - 300_000);
+    expect(since[1]).toBe(firstReply.at(-1)!.time - 1);
+    // Both replies are in the page, without the repeated trades.
+    const got = decodeTradeHistory(page);
+    expect(got).toEqual(expected(trades, before).slice(-got.length));
+    // The next step goes below the first reply: its trades were kept.
+    expect(since[2]).toBeLessThan(since[0]);
+  });
+
   it('gate: an hour without trades before `before` is stepped back over', async () => {
     const early = series(1500, { end: NOW - 8 * HOUR });
     const before = NOW - 5 * HOUR;
