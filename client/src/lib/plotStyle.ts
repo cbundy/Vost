@@ -8,6 +8,7 @@ import type { ComputedSeries, IndicatorSpec } from './indicatorCompute';
 import { computeIndicator } from './indicatorCompute';
 import type { PineSeriesDesc } from './pine/chartSeries';
 import { isPaintedStudy, paintedPlots } from './paintedStudies';
+import { hideWeekendPoints } from './weekendGaps';
 
 export type PlotType = 'line' | 'linebr' | 'step' | 'histogram' | 'area' | 'circles';
 
@@ -44,6 +45,14 @@ export interface IndicatorStyle {
   /** Absent = shown. */
   valuesInStatusLine?: boolean;
   inputsInStatusLine?: boolean;
+  /** Smoothing effect Smooth: line and area plots are curved. Absent = Raw. */
+  smoothing?: 'smooth';
+  /** Saturday and Sunday (UTC) values are gaps. */
+  hideWeekends?: true;
+  /** Absent = shown. */
+  nameInLegend?: false;
+  /** The indicator's name beside its last-value label. */
+  nameLabel?: true;
 }
 
 /* ------------------------------- colours -------------------------------- */
@@ -146,6 +155,10 @@ export function sanitizeIndicatorStyle(raw: unknown): IndicatorStyle | undefined
   if (typeof r.labelsOnScale === 'boolean') out.labelsOnScale = r.labelsOnScale;
   if (typeof r.valuesInStatusLine === 'boolean') out.valuesInStatusLine = r.valuesInStatusLine;
   if (typeof r.inputsInStatusLine === 'boolean') out.inputsInStatusLine = r.inputsInStatusLine;
+  if (r.smoothing === 'smooth') out.smoothing = 'smooth';
+  if (r.hideWeekends === true) out.hideWeekends = true;
+  if (r.nameInLegend === false) out.nameInLegend = false;
+  if (r.nameLabel === true) out.nameLabel = true;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -197,7 +210,9 @@ export interface StyledBuiltin {
   width: number;
   lineStyle: LineStyle;
   priceLine: boolean;
-  data: ComputedSeries['data'] | Array<{ time: number; value?: number; color?: string }>;
+  /** Drawn with a smoothed curve. */
+  curved: boolean;
+  data: ComputedSeries['data'] | Array<{ time: number; value?: number; color?: string; breakAfter?: true }>;
 }
 
 /** What one computed series of a built-in indicator is drawn as under `style`. `candleTimes` fills the gaps of a line with breaks. */
@@ -210,28 +225,31 @@ export function styledBuiltin(cs: ComputedSeries, style: IndicatorStyle | undefi
     width: cs.lineWidth ?? 2,
     lineStyle: cs.dashed ? 'dashed' : 'solid',
     priceLine: false,
+    curved: false,
     data: cs.data,
   };
-  if (!ps) return plain;
-  const type = ps.plotType ?? plain.type;
+  if (!ps && !style?.smoothing && !style?.hideWeekends) return plain;
+  const type = ps?.plotType ?? plain.type;
   const color = paint(cs.color, ps);
   let data: StyledBuiltin['data'] = cs.data;
-  if (ps.color || type !== 'histogram') {
+  if (ps && (ps.color || type !== 'histogram')) {
     data = cs.data.map((p) => ({ time: p.time, value: p.value }));
-  } else if (ps.opacity !== undefined && ps.opacity !== 100) {
+  } else if (ps?.opacity !== undefined && ps.opacity !== 100) {
     data = cs.data.map((p) => (p.color ? { ...p, color: withOpacity(p.color, ps.opacity!) } : p));
   }
   if (type === 'linebr') {
     const at = new Map(data.map((p) => [p.time, p]));
     data = candleTimes.map((t) => at.get(t) ?? { time: t });
   }
+  if (style?.hideWeekends) data = hideWeekendPoints<{ time: number; value?: number; color?: string }>(data);
   return {
-    visible: ps.visible !== false,
+    visible: ps?.visible !== false,
     type,
     color,
-    width: ps.width ?? plain.width,
-    lineStyle: ps.lineStyle ?? plain.lineStyle,
-    priceLine: ps.priceLine === true,
+    width: ps?.width ?? plain.width,
+    lineStyle: ps?.lineStyle ?? plain.lineStyle,
+    priceLine: ps?.priceLine === true,
+    curved: style?.smoothing === 'smooth' && (type === 'line' || type === 'linebr' || type === 'area'),
     data,
   };
 }
@@ -248,6 +266,17 @@ export interface StyledPine {
 
 /** One Pine series description under `style`; without a style it is the description itself. */
 export function styledPine(d: PineSeriesDesc, style: IndicatorStyle | undefined): StyledPine {
+  // An hline is a level and a bgcolor band a backdrop: neither is a value of a bar. Gaps come first, so that a plot type
+  // that drops its whitespace keeps the break before a weekend.
+  const gapped = style?.hideWeekends && !d.hline && !d.band ? { ...d, data: hideWeekendPoints(d.data) } : d;
+  const out = styledPinePlot(gapped, style);
+  const { desc } = out;
+  const smoothable = !desc.hline && !desc.pointsOnly && (desc.type === 'area' || (desc.type === 'line' && desc.lineType !== 'steps'));
+  return style?.smoothing === 'smooth' && smoothable ? { ...out, desc: { ...desc, lineType: 'curved' } } : out;
+}
+
+/** The plot's own style of one Pine series. */
+function styledPinePlot(d: PineSeriesDesc, style: IndicatorStyle | undefined): StyledPine {
   const unstyleable = d.type === 'candle' || d.type === 'bar' || d.band;
   const ps = unstyleable ? undefined : style?.plots?.[d.key];
   const lastValueVisible = unstyleable ? undefined : style?.labelsOnScale;

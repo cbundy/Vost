@@ -17,6 +17,7 @@ export interface PaneReg {
   entries: Array<{ title: string; color: string; series: ValueSeries }>;
   /** Decimals of every value; absent = the default format. */
   precision?: number;
+  nameHidden?: boolean;
 }
 
 /**
@@ -117,8 +118,17 @@ export function usePaneLegends(
           name: reg.name,
           params: reg.params,
           precision: reg.precision,
+          nameHidden: reg.nameHidden,
           entries: reg.entries.map((e) => ({ title: e.title, color: e.color, value: valueAt(e.series, param) })),
         });
+        // With the name not shown, the legend's box still says whose it is.
+        if (reg.nameHidden) {
+          div.setAttribute('role', 'group');
+          div.setAttribute('aria-label', [reg.name, ...reg.params].join(' '));
+        } else {
+          div.removeAttribute('role');
+          div.removeAttribute('aria-label');
+        }
         if (html.get(reg.id) !== next) {
           html.set(reg.id, next);
           const text = texts.get(reg.id);

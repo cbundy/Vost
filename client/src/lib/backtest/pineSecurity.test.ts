@@ -24,10 +24,16 @@ const base = candles15(96 * 60);
 const chart = hourlyOf(base);
 const shape = (r: Awaited<ReturnType<typeof runPineBacktest>>) => r.trades.map((t) => [t.side, t.entryTime, t.entryPrice, t.exitTime, t.exitPrice]);
 
+/*
+ * The tests that run a grid or walk-forward windows are pure computation (dozens of script runs over 1,440 bars, no
+ * timers or I/O): about 1 s alone, and several times that while the whole suite shares the CPU, past the 5 s default.
+ */
+const HEAVY = { timeout: 30_000 };
+
 afterEach(() => setDefaultMarketFeed(null));
 
 describe('a strategy on a daily value of the same symbol', () => {
-  it('makes the same trades in a backtest, an optimizer combination and a window of the data', async () => {
+  it('makes the same trades in a backtest, an optimizer combination and a window of the data', HEAVY, async () => {
     const server = fakeServer(base);
     setDefaultMarketFeed(server.feed);
     const full = await runPineBacktest(chart, cfg());
@@ -50,7 +56,7 @@ describe('a strategy on a daily value of the same symbol', () => {
     expect(shape(win).filter((t) => (t[1] as number) >= warm).length).toBeGreaterThan(0);
   });
 
-  it('runs walk-forward windows on it', async () => {
+  it('runs walk-forward windows on it', HEAVY, async () => {
     setDefaultMarketFeed(fakeServer(base).feed);
     const c = cfg();
     const out = await runValidatedOptimize(chart, c, {
@@ -87,7 +93,7 @@ if ta.crossunder(d, ta.sma(d, len))
   const markets = { 'binance|BTCUSDT': base, 'bybit|BTCUSDT': bybit };
   const scfg = (patch: Partial<BacktestConfig> = {}): BacktestConfig => ({ ...cfg(patch), pineCode: spread, params: { Len: 5 } });
 
-  it('makes the same trades in a backtest, an optimizer combination and the any-strategy runner, from Bybit data', async () => {
+  it('makes the same trades in a backtest, an optimizer combination and the any-strategy runner, from Bybit data', HEAVY, async () => {
     const server = fakeServer(base, { markets });
     setDefaultMarketFeed(server.feed);
     const full = await runPineBacktest(chart, scfg());

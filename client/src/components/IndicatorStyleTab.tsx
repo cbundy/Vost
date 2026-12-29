@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { IndicatorSpec } from '../lib/indicatorCompute';
 import { isPaintedStudy } from '../lib/paintedStudies';
 import { useAppearance } from '../lib/theme';
@@ -14,13 +14,33 @@ import {
   type PlotStyle,
   type PlotType,
 } from '../lib/plotStyle';
+import { allPriceLines, commonWidth, lineRows, priceLineRows, resetLine, withPriceLines, withWidth, type LineWidthChoice } from '../lib/plotStyleOptions';
 import type { PineRunState } from '../state/chart';
+import type { SettingId } from '../lib/settingHelp';
 import { SettingHelpButton } from './HelpPopover';
+import { NumField } from './NumField';
 import { PlotStylePopover } from './PlotStylePopover';
 
 const TYPE_LABEL = Object.fromEntries(PLOT_TYPES.map((t) => [t.value, t.label])) as Record<PlotType, string>;
 
-/** The Style tab: one row per plot, then the output and input values sections; `match` is the settings search. Every edit goes out whole through `onStyle`. */
+/** A labelled row of the dialog with its help button. */
+function Row({ label, help, children }: { label: string; help: SettingId; children: ReactNode }) {
+  return (
+    <div className="ds-row">
+      <span className="ds-label">
+        {label}
+        <SettingHelpButton id={help} />
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return <button type="button" role="switch" className="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} />;
+}
+
+/** The Style tab: the Line section, one row per plot, then the plot settings, price marker, output and input values sections; `match` is the settings search. Every edit goes out whole through `onStyle`. */
 export function IndicatorStyleTab({
   spec,
   run,
@@ -50,13 +70,60 @@ export function IndicatorStyleTab({
   const shown = rows.filter((row) => match(row.title));
   // A study the chart paints itself has no values and no series, so none of these settings would do anything.
   const series = !isPaintedStudy(spec.kind);
-  const output = { precision: series && match('Precision'), labelsOnScale: series && match('Labels on price scale'), valuesInStatusLine: series && match('Values in status line') };
+  const line = { width: series && match('Width'), smoothing: series && match('Smoothing effect') };
+  const plot = {
+    hideWeekends: series && match('Hide weekends'),
+    // A painted study has a legend row too.
+    nameInLegend: match('Show indicator name in legend'),
+    values: series && match('Show indicator values in legend'),
+  };
+  const marker = { axisLabel: series && match('Axis label'), nameLabel: series && match('Name label'), priceLine: series && match('Price line') };
+  const precision = series && match('Precision');
   const input = series && match('Inputs in status line');
-  const anyOutput = Object.values(output).some(Boolean);
+  const any = (section: Record<string, boolean>) => Object.values(section).some(Boolean);
+  const hasLines = lineRows(rows, style).length > 0;
+  const axisLabel = style?.labelsOnScale ?? spec.kind !== 'volume';
+  const nothing = shown.length === 0 && !any(line) && !any(plot) && !any(marker) && !precision && !input;
 
   return (
     <>
-      {shown.length === 0 && !anyOutput && !input && <p className="muted-2 ds-hint">No settings on this tab match the search.</p>}
+      {nothing && <p className="muted-2 ds-hint">No settings on this tab match the search.</p>}
+      {any(line) && (
+        <div className="ind-section-head">
+          <h3 className="ds-section">Line</h3>
+          <button type="button" className="ind-section-reset" aria-label="Reset Line" onClick={() => onStyle(resetLine(style))}>
+            Reset
+          </button>
+        </div>
+      )}
+      {line.width && (
+        <Row label="Width" help="style.width">
+          <NumField
+            label="Width"
+            value={commonWidth(rows, style)}
+            min={1}
+            max={4}
+            step={1}
+            disabled={!hasLines}
+            refusal="Enter a whole number from 1 to 4."
+            onCommit={(n) => {
+              if (!Number.isInteger(n)) return false;
+              onStyle(withWidth(style, rows, n as LineWidthChoice));
+            }}
+          />
+        </Row>
+      )}
+      {line.smoothing && (
+        <Row label="Smoothing effect" help="style.smoothing">
+          <span className="ind-segments" role="radiogroup" aria-label="Smoothing effect">
+            {([['Smooth', 'smooth'], ['Raw', undefined]] as const).map(([text, value]) => (
+              <button key={text} type="button" role="radio" className="ind-segment" aria-checked={style?.smoothing === value} disabled={!hasLines} onClick={() => setOpt({ smoothing: value })}>
+                {text}
+              </button>
+            ))}
+          </span>
+        </Row>
+      )}
       {spec.kind === 'pine' && !result && <p className="muted-2 ds-hint">The plots appear after the script runs.</p>}
       {spec.kind === 'pine' && result && rows.length === 0 && <p className="muted-2 ds-hint">This script has no plots to style.</p>}
       {shown.length > 0 && <h3 className="ds-section">Plots</h3>}
@@ -124,13 +191,41 @@ export function IndicatorStyleTab({
           </div>
         );
       })}
-      {anyOutput && <h3 className="ds-section">Output values</h3>}
-      {output.precision && (
-        <div className="ds-row">
-          <span className="ds-label">
-            Precision
-            <SettingHelpButton id="style.precision" />
-          </span>
+      {any(plot) && <h3 className="ds-section">Plot settings</h3>}
+      {plot.hideWeekends && (
+        <Row label="Hide weekends" help="style.hideWeekends">
+          <Switch label="Hide weekends" checked={style?.hideWeekends === true} onChange={(on) => setOpt({ hideWeekends: on ? true : undefined })} />
+        </Row>
+      )}
+      {plot.nameInLegend && (
+        <Row label="Show indicator name in legend" help="style.nameInLegend">
+          <Switch label="Show indicator name in legend" checked={style?.nameInLegend !== false} onChange={(on) => setOpt({ nameInLegend: on ? undefined : false })} />
+        </Row>
+      )}
+      {plot.values && (
+        <Row label="Show indicator values in legend" help="style.valuesInStatusLine">
+          <Switch label="Show indicator values in legend" checked={style?.valuesInStatusLine !== false} onChange={(on) => setOpt({ valuesInStatusLine: on ? undefined : false })} />
+        </Row>
+      )}
+      {any(marker) && <h3 className="ds-section">Price marker</h3>}
+      {marker.axisLabel && (
+        <Row label="Axis label" help="style.labelsOnScale">
+          <Switch label="Axis label" checked={axisLabel} onChange={(on) => setOpt({ labelsOnScale: on })} />
+        </Row>
+      )}
+      {marker.nameLabel && (
+        <Row label="Name label" help="style.nameLabel">
+          <Switch label="Name label" checked={style?.nameLabel === true} disabled={!axisLabel} onChange={(on) => setOpt({ nameLabel: on ? true : undefined })} />
+        </Row>
+      )}
+      {marker.priceLine && (
+        <Row label="Price line" help="style.priceLines">
+          <Switch label="Price line" checked={allPriceLines(rows, style)} disabled={priceLineRows(rows).length === 0} onChange={(on) => onStyle(withPriceLines(style, rows, on))} />
+        </Row>
+      )}
+      {precision && <h3 className="ds-section">Output values</h3>}
+      {precision && (
+        <Row label="Precision" help="style.precision">
           <select aria-label="Precision" value={style?.precision === undefined ? 'default' : String(style.precision)} onChange={(e) => setOpt({ precision: e.target.value === 'default' ? undefined : Number(e.target.value) })}>
             <option value="default">Default</option>
             {Array.from({ length: 9 }, (_, i) => (
@@ -139,25 +234,7 @@ export function IndicatorStyleTab({
               </option>
             ))}
           </select>
-        </div>
-      )}
-      {output.labelsOnScale && (
-        <div className="ds-row">
-          <span className="ds-label">
-            Labels on price scale
-            <SettingHelpButton id="style.labelsOnScale" />
-          </span>
-          <input type="checkbox" aria-label="Labels on price scale" checked={style?.labelsOnScale ?? spec.kind !== 'volume'} onChange={(e) => setOpt({ labelsOnScale: e.target.checked })} />
-        </div>
-      )}
-      {output.valuesInStatusLine && (
-        <div className="ds-row">
-          <span className="ds-label">
-            Values in status line
-            <SettingHelpButton id="style.valuesInStatusLine" />
-          </span>
-          <input type="checkbox" aria-label="Values in status line" checked={style?.valuesInStatusLine !== false} onChange={(e) => setOpt({ valuesInStatusLine: e.target.checked ? undefined : false })} />
-        </div>
+        </Row>
       )}
       {input && (
         <>

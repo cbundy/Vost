@@ -10,7 +10,7 @@ const table: Record<string, SettingHelp> = SETTING_HELP;
 const params = Object.values(INDICATOR_META).flatMap((m) => m.params.map((p) => `param.${m.kind}.${p.key}`));
 // The Style tab's settings (the plot row's colour popover included), Visibility, Pine Calculation and Template.
 const others = [
-  ...['plot', 'priceLine', 'opacity', 'thickness', 'lineStyle', 'precision', 'labelsOnScale', 'valuesInStatusLine', 'inputsInStatusLine'].map((s) => `style.${s}`),
+  ...['width', 'smoothing', 'plot', 'priceLine', 'opacity', 'thickness', 'lineStyle', 'precision', 'hideWeekends', 'nameInLegend', 'labelsOnScale', 'nameLabel', 'priceLines', 'valuesInStatusLine', 'inputsInStatusLine'].map((s) => `style.${s}`),
   'visibility.allIntervals',
   'visibility.intervals',
   'calculation.timeframe',

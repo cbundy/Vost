@@ -49,6 +49,27 @@ const pineSource = (title: string) => `//@version=6\nindicator("${title}", overl
 const okRun = (plots: Array<{ pane: 'price' | 'separate' }>, inputs: Array<{ name: string; defval: unknown }> = []) =>
   ({ running: false, result: { ok: true, declaration: { title: 'Run title' }, inputs, plots } }) as unknown as PineRunState;
 
+describe('Show indicator name in legend off', () => {
+  it('leaves the title span out of a pane legend and keeps params and values', () => {
+    const html = paneLegendHtml({ name: 'RSI', params: ['14'], nameHidden: true, entries: [{ title: '', color: 'red', value: 70 }] });
+    expect(html).not.toContain('pane-legend-title');
+    expect(html).not.toContain('RSI');
+    expect(html).toContain('<span class="pane-legend-params">14</span>');
+    expect(html).toContain('<b>70.00</b>');
+  });
+
+  it('marks the price pane row of a built-in, a Pine script and a hidden sub-pane indicator', () => {
+    const off = { nameInLegend: false as const };
+    const specs: IndicatorSpec[] = [
+      { ...defaultIndicator('ema'), style: off },
+      { ...defaultIndicator('pine'), style: off },
+      { ...defaultIndicator('rsi'), visible: false, style: off },
+      defaultIndicator('sma'),
+    ];
+    expect(priceLegendRows(specs, '1d', {}).map((r) => r.nameHidden)).toEqual([true, true, true, undefined]);
+  });
+});
+
 describe('legendValueText', () => {
   it('shows na as a plain dash and volumes compactly', () => {
     expect(legendValueText(null)).toBe('-');

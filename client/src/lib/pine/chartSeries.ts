@@ -11,6 +11,8 @@ export interface PineSeriesPoint {
   /** Absent for na: a whitespace point (gap), never a zero. */
   value?: number;
   color?: string;
+  /** The segment leaving this point is not drawn (the Style tab's Hide weekends). */
+  breakAfter?: true;
   /** candle/bar series: [open, high, low, close]; `value` is then the close. */
   ohlc?: [number, number, number, number];
   /** candle series: wick and border colors (CSS), defaulting to the body color. */
@@ -26,8 +28,8 @@ export interface PineSeriesDesc {
   color: string;
   lineWidth: number;
   lineStyle?: 'solid' | 'dashed' | 'dotted';
-  /** Line series: `steps` draws step lines (stepline styles). */
-  lineType?: 'simple' | 'steps';
+  /** Line series: `steps` draws step lines (stepline styles); `curved` the Style tab's Smooth (area series too). */
+  lineType?: 'simple' | 'steps' | 'curved';
   /** area and histogram series: the value the fill/columns start from (`histbase`, default 0). */
   base?: number;
   /** hline(): a fixed level (its value is the level), not a plotted series. */
