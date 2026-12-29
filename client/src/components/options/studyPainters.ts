@@ -35,7 +35,7 @@ const FILL_ALPHA = 14;
 const LABEL_PAD = 4;
 
 /** The plot's colour under the study's style, or null when its row is turned off. */
-function paintOf(spec: OptionsStudySpec, plot: StudyPlot): string | null {
+export function paintOf(spec: OptionsStudySpec, plot: StudyPlot): string | null {
   const row = resolveRow({ key: plot.key, title: plot.title, hline: false, type: 'line', color: plot.color(), width: 1, lineStyle: 'solid' }, spec.style?.plots?.[plot.key]);
   return row.visible ? row.color : null;
 }
@@ -132,6 +132,8 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'gex-profile': profile,
   'expected-move': band,
   'gex-curve': curve,
+  // Painted from the recorded history, not the snapshot: optionsHeatmapPrimitive.
+  'options-heatmap': {},
 };
 
 /** The notes of the studies drawn from these figures, by study id. */

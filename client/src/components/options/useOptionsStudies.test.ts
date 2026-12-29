@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { defaultIndicator } from '../../lib/indicatorCompute';
+import { optionsStudies } from '../../lib/optionsStudies';
 import { priceLegendRows } from '../../lib/paneLegend';
-import { fetchNote, NO_OPTIONS_FOR_SYMBOL, OPTIONS_UNAVAILABLE, studyFeed } from './useOptionsStudies';
+import { fetchNote, historyNote, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, splitStudies, studyFeed } from './useOptionsStudies';
 
 const btc = { providerId: 'binance', symbol: 'BTCUSDT' };
 const demo = { providerId: 'demo', symbol: 'DEMO' };
@@ -21,6 +22,38 @@ describe('what an options study is fed', () => {
     expect(fetchNote({ data: null, error: 'Deribit answered 503' })).toBe(OPTIONS_UNAVAILABLE);
     expect(fetchNote({ data: null, error: null })).toBeNull();
     expect(fetchNote({ data: {} as never, error: null })).toBeNull();
+  });
+});
+
+describe('the Options Heatmap’s feed', () => {
+  const heatmap = optionsStudies([defaultIndicator('options-heatmap')]);
+  const both = optionsStudies([defaultIndicator('options-heatmap'), defaultIndicator('gex-profile')]);
+  const none = { data: null, error: null };
+  const empty = { data: { rows: [] } as never, error: null };
+  const failed = { data: null, error: 'HTTP 500' };
+
+  it('polls no snapshot on a chart with only the heatmap, and no history with only snapshot studies', () => {
+    expect(studyFeed(splitStudies(heatmap).live.length, btc).currency).toBeNull();
+    expect(studyFeed(splitStudies(heatmap).heatmaps.length, btc).currency).toBe('BTC');
+    const profile = splitStudies(optionsStudies([defaultIndicator('gex-profile')]));
+    expect(studyFeed(profile.heatmaps.length, btc).currency).toBeNull();
+    expect(studyFeed(splitStudies(heatmap).heatmaps.length, demo)).toEqual({ currency: null, note: NO_OPTIONS_FOR_SYMBOL });
+  });
+
+  it('notes a failed fetch and an empty history only while there are no rows', () => {
+    expect(historyNote(none)).toBeNull();
+    expect(historyNote(empty)).toBe(NO_OPTIONS_HISTORY);
+    expect(historyNote(failed)).toBe(OPTIONS_UNAVAILABLE);
+    expect(historyNote({ ...empty, error: 'HTTP 500' })).toBe(OPTIONS_UNAVAILABLE);
+    expect(historyNote({ data: { rows: [{}] } as never, error: 'HTTP 500' })).toBeNull();
+  });
+
+  it('puts each feed’s note on the studies it feeds alone', () => {
+    const [map, profile] = both;
+    expect(ownNotes(both, failed, { data: { rows: [{}] } as never, error: null })).toEqual({ [profile.id]: OPTIONS_UNAVAILABLE });
+    expect(ownNotes(both, none, empty)).toEqual({ [map.id]: NO_OPTIONS_HISTORY });
+    const rows = priceLegendRows(both, '1h', {}, null, null, ownNotes(both, none, empty));
+    expect(rows.map((r) => [r.name, r.note])).toEqual([['Options Heatmap', NO_OPTIONS_HISTORY], ['GEX Profile', undefined]]);
   });
 });
 

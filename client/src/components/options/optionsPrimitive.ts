@@ -1,11 +1,11 @@
 /** One series primitive that draws every options study of a chart, each with the painter of its kind. */
 import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time } from 'lightweight-charts';
 import type { OptionsSnapshot } from '../../../../shared/options.ts';
-import { timeToLogical } from '../../lib/drawingGeometry';
 import type { OptionsStudySpec } from '../../lib/optionsStudies';
 import { themeFont } from '../../lib/theme';
 import { PAINTERS } from './studyPainters';
 import type { MainSeriesApi } from '../chart/mainSeries';
+import { timeToX } from '../chart/timeToX';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -60,24 +60,13 @@ export class OptionsPrimitive implements ISeriesPrimitive<Time> {
 
   private priceToY = (price: number): number | null => this.series?.priceToCoordinate(price) ?? null;
 
-  // lightweight-charts answers 0 for a bar index that is not whole, so a time between two bars is placed between theirs.
-  private timeToX(times: readonly number[], t: number): number | null {
-    if (times.length === 0) return null;
-    const scale = this.chart?.timeScale();
-    const logical = timeToLogical(times, t);
-    const at = Math.floor(logical);
-    const left = scale?.logicalToCoordinate(at as never) ?? null;
-    const right = scale?.logicalToCoordinate((at + 1) as never) ?? null;
-    return left === null || right === null ? null : left + (logical - at) * (right - left);
-  }
-
   private paint(layer: 'fills' | 'marks', ctx: CanvasRenderingContext2D, { width, height }: { width: number; height: number }): void {
     const { studies, snapshot, times } = this.get();
     if (!snapshot) return;
     ctx.font = `11px ${themeFont().ui}`;
     ctx.textBaseline = 'middle';
     for (const spec of studies) {
-      PAINTERS[spec.kind][layer]?.({ ctx, width, height, spec, snapshot, priceToY: this.priceToY, timeToX: (t) => this.timeToX(times, t) });
+      PAINTERS[spec.kind][layer]?.({ ctx, width, height, spec, snapshot, priceToY: this.priceToY, timeToX: (t) => timeToX(this.chart, times, t) });
     }
   }
 }
