@@ -142,8 +142,8 @@ describe('priceLegendRows', () => {
     expect(rows.map((r) => [r.id, r.name, r.params, r.hidden])).toEqual([[hidden.id, 'Exposure History', [], true]]);
   });
 
-  it('counts RSI, MACD, Exposure History and Net Flow alone as sub-pane kinds', () => {
-    expect(Object.keys(INDICATOR_META).filter((k) => isSubPaneKind(k as IndicatorKind))).toEqual(['rsi', 'macd', 'exposure-history', 'net-flow']);
+  it('counts RSI, MACD, the history studies and Net Flow alone as sub-pane kinds', () => {
+    expect(Object.keys(INDICATOR_META).filter((k) => isSubPaneKind(k as IndicatorKind))).toEqual(['rsi', 'macd', 'exposure-history', 'implied-volatility', 'risk-reversal-skew', 'net-flow']);
   });
 
   it('notes on the Flow by Strike row that its trade data is awaited, unless a shared note wins', () => {

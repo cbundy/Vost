@@ -29,12 +29,12 @@ describe('Volatility tab', () => {
     expect(html.match(/<svg class="options-thumb"[^>]*><[a-z]/g)).toHaveLength(7);
   });
 
-  it('the + of IV Term Structure, IV Smile and Volatility Surface adds it, the others read “Coming soon”, and there is no show button', () => {
+  it('the + of the five drawn studies adds each, the others read “Coming soon”, and there is no show button', () => {
     const buttons = html.match(/<button[^>]*>/g)!;
     expect(buttons).toHaveLength(7);
     for (const button of buttons) expect(button).toContain('class="options-add"');
     const enabled = buttons.filter((b) => !b.includes('disabled=""'));
-    expect(enabled.map((b) => /title="([^"]*)"/.exec(b)![1])).toEqual(['Add IV Term Structure to the chart', 'Add IV Smile to the chart', 'Add Volatility Surface to the chart']);
-    expect(buttons.filter((b) => b.includes('disabled=""') && b.includes('title="Coming soon"'))).toHaveLength(4);
+    expect(enabled.map((b) => /title="([^"]*)"/.exec(b)![1])).toEqual(['Add IV Term Structure to the chart', 'Add Risk Reversal Skew to the chart', 'Add Implied Volatility to the chart', 'Add IV Smile to the chart', 'Add Volatility Surface to the chart']);
+    expect(buttons.filter((b) => b.includes('disabled=""') && b.includes('title="Coming soon"'))).toHaveLength(2);
   });
 });

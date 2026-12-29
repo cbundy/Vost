@@ -16,11 +16,10 @@ const PLOTS = [
 export const ZERO_LINE = 'rgba(148,163,184,0.7)';
 
 /**
- * Three lines in a pane of their own. Each candle takes the newest row at or before its time; it has no point before the
- * first row, nor when that row is more than two steps older than the candle. They are there with no rows or candles too,
- * empty, so the pane and the Style tab's rows always exist.
+ * The row each candle of a history study shows: the newest at or before its time. A candle before the first row has
+ * none, nor one whose newest row is more than two steps older than it.
  */
-export function exposureSeries(rows: readonly OptionsHistoryRow[], candles: readonly Candle[], step: number): ComputedSeries[] {
+export function rowsAtCandles(rows: readonly OptionsHistoryRow[], candles: readonly Candle[], step: number): Array<{ time: number; row: OptionsHistoryRow }> {
   const taken: Array<{ time: number; row: OptionsHistoryRow }> = [];
   let next = 0;
   for (const { time } of candles) {
@@ -28,6 +27,15 @@ export function exposureSeries(rows: readonly OptionsHistoryRow[], candles: read
     const row = rows[next - 1];
     if (row && time - row.time <= 2 * step) taken.push({ time, row });
   }
+  return taken;
+}
+
+/**
+ * Three lines in a pane of their own, each candle's figures those of `rowsAtCandles`. They are there with no rows or
+ * candles too, empty, so the pane and the Style tab's rows always exist.
+ */
+export function exposureSeries(rows: readonly OptionsHistoryRow[], candles: readonly Candle[], step: number): ComputedSeries[] {
+  const taken = rowsAtCandles(rows, candles, step);
   return PLOTS.map(({ title, field, color }) => ({
     key: `exposure-history_${title}`,
     title,

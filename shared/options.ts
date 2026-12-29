@@ -161,6 +161,12 @@ export interface OptionsHistoryRow {
   below: number;
   /** `[strike, net GEX]` over all expiries, ascending by strike. */
   strikes: Array<[number, number]>;
+  /**
+   * The 30-day constant-maturity ATM IV (`atmIv30`) and 25 delta risk reversal (`riskReversal30`), decimals (0.55 is
+   * 55%). Null when the chain gave none, and on rows recorded before these were.
+   */
+  atmIv: number | null;
+  rr25: number | null;
 }
 
 /**

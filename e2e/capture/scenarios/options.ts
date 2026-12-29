@@ -60,16 +60,17 @@ async function lastClose(page: Page): Promise<number> {
 }
 
 /**
- * A day of 5-minute recordings up to `to`, priced like the chart, of which the last of each `step` is answered, as the
- * server does (its recorder is off here). The walls change every four hours and pulse within them, so a column out of
- * line with its candle would show. With `outage`, nothing was recorded for four hours, so the history's lines break.
+ * `span` seconds of 5-minute recordings up to `to`, priced like the chart, of which the last of each `step` is answered,
+ * as the server does (its recorder is off here). The walls change every four hours and pulse within them, so a column out
+ * of line with its candle would show. With `outage`, nothing was recorded for a sixth of the span, so the history's lines
+ * break. The oldest quarter lacks the volatility figures, as rows recorded before the server kept them do.
  */
-function seededRows(close: number, to: number, step: number, outage: boolean): OptionsHistoryRow[] {
+function seededRows(close: number, to: number, step: number, outage: boolean, span: number): OptionsHistoryRow[] {
   const gap = Math.round(close * 0.004);
   const strikes = Array.from({ length: 15 }, (_, i) => Math.round(close) + (i - 7) * gap);
   const rows = new Map<number, OptionsHistoryRow>();
-  for (let time = Math.ceil((to - 86_400) / 300) * 300; time <= to; time += 300) {
-    if (outage && time > to - 11 * 3600 && time <= to - 7 * 3600) continue;
+  for (let time = Math.ceil((to - span) / 300) * 300; time <= to; time += 300) {
+    if (outage && time > to - (span * 11) / 24 && time <= to - (span * 7) / 24) continue;
     const block = Math.floor(time / 14_400);
     const pulse = 0.7 + 0.3 * Math.sin(time / 2700);
     const call = 9 + (block % 3);
@@ -81,18 +82,22 @@ function seededRows(close: number, to: number, step: number, outage: boolean): O
     const sum = (of: Array<[number, number]>) => of.reduce((all, [, net]) => all + net, 0);
     const above = sum(nets.filter(([strike]) => strike > close));
     const below = sum(nets.filter(([strike]) => strike <= close));
-    rows.set(Math.floor(time / step), { time, spot: close, total: above + below, above, below, strikes: nets });
+    const old = time < to - (span * 3) / 4;
+    const wave = (periods: number) => Math.sin(((time - to) / span) * 2 * Math.PI * periods);
+    const atmIv = old ? null : 0.52 + 0.07 * wave(2) + 0.02 * wave(9);
+    const rr25 = old ? null : -0.02 + 0.035 * wave(1.5) + 0.008 * wave(11);
+    rows.set(Math.floor(time / step), { time, spot: close, total: above + below, above, below, strikes: nets, atmIv, rr25 });
   }
   return [...rows.values()];
 }
 
-/** Answers the options history with the seeded day, or with nothing recorded. */
-async function seededHistory(page: Page, recorded: boolean, outage = false): Promise<void> {
+/** Answers the options history with the seeded recordings, a day of them unless `span` says, or with nothing recorded. */
+async function seededHistory(page: Page, recorded: boolean, outage = false, span = 86_400): Promise<void> {
   await page.unroute('**/api/options/history?*');
   await page.route('**/api/options/history?*', async (route) => {
     const query = new URL(route.request().url()).searchParams;
     const [from, to, step] = ['from', 'to', 'step'].map((name) => Number(query.get(name)));
-    const rows = recorded ? seededRows(await lastClose(page), to, step, outage) : [];
+    const rows = recorded ? seededRows(await lastClose(page), to, step, outage, span) : [];
     const json: OptionsHistory = { currency: 'BTC', interval: 300, from, to, since: rows[0]?.time ?? null, rows };
     await route.fulfill({ json });
   });
@@ -220,6 +225,78 @@ async function exposureHistory(ctx: ScenarioContext): Promise<void> {
     });
     await ctx.screenshot('exposure-history-empty');
   }
+  await page.unroute('**/api/options/history?*');
+}
+
+/** Implied Volatility and Risk Reversal Skew, added from the Volatility tab to the daily BTC chart over 60 seeded days. */
+async function volatilityHistory(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const names = ['Implied Volatility', 'Risk Reversal Skew'];
+  const legend = (name: string) => page.locator('.pane-legend', { hasText: name });
+  const settle = async () => {
+    await page.waitForTimeout(300);
+  };
+  const chartBox = async () => (await page.locator('.chart-container').boundingBox())!;
+
+  await ctx.step('the + of each volatility study draws it in its own pane, over seeded days with an outage', async () => {
+    // Leave the page before seeding: what it still has to save would overwrite the seed.
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await seededHistory(page, true, true, 60 * 86_400);
+    await open(ctx, { sidePanel: 'options', timeframe: '1d' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.getByRole('tab', { name: 'Volatility' }).click();
+    const answered = page.waitForResponse('**/api/options/history?*');
+    for (const name of names) await panel.getByRole('button', { name: `Add ${name}`, exact: true }).click();
+    await answered;
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    for (const name of names) await legend(name).waitFor();
+    const box = await chartBox();
+    await page.mouse.move(box.x + box.width - 110, box.y + box.height / 4);
+    // Zoomed out on a wide screen, so the recordings before the outage are in view.
+    for (let i = 0; i < (narrow ? 0 : 3); i++) await page.mouse.wheel(0, 100);
+    // The crosshair on a recorded bar: each legend reads its value there.
+    await page.mouse.move(box.x + box.width * (narrow ? 0.62 : 0.75), box.y + box.height / 4);
+    for (const name of names) {
+      await legend(name).locator('.pane-legend-entry b', { hasText: /^-?\d+\.\d\d$/ }).waitFor();
+      if ((await legend(name).locator('.pane-legend-note').count()) > 0) throw new Error(`${name} has a note over seeded rows`);
+    }
+    await settle();
+  });
+  await ctx.screenshot('volatility-history');
+
+  if (!narrow) {
+    await ctx.step('the Style rows of Risk Reversal Skew, its zero line among them', async () => {
+      await legend('Risk Reversal Skew').hover();
+      await page.getByRole('button', { name: 'Risk Reversal Skew - Settings' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('tab', { name: 'Style' }).click();
+      await dialog.getByRole('checkbox', { name: 'Zero line', exact: true }).waitFor();
+      await page.mouse.move(0, 0);
+      await settle();
+    });
+    await ctx.screenshot('volatility-history-settings');
+    await page.keyboard.press('Escape');
+  }
+
+  await ctx.step('nothing recorded yet is noted on both panes’ legends', async () => {
+    await page.goto('about:blank');
+    await seededHistory(page, false);
+    // The studies were saved with the layout: the reload brings them back.
+    await open(ctx, { sidePanel: narrow ? null : 'options', timeframe: '1d' });
+    for (const name of names) await legend(name).locator('.pane-legend-note', { hasText: 'No options history yet' }).waitFor();
+    await page.mouse.move(0, 0);
+    await settle();
+  });
+  await ctx.screenshot('volatility-history-empty');
+  // The steps after start from a chart without them.
+  await page.goto('about:blank');
+  await ctx.settings.put('layout.v1', {});
   await page.unroute('**/api/options/history?*');
 }
 
@@ -848,7 +925,7 @@ async function flowTab(ctx: ScenarioContext): Promise<void> {
   await page.waitForTimeout(300);
   await ctx.screenshot('flow-chain');
 
-  await ctx.step('back on Flow, then the Volatility tab lists its studies, two of them to add', async () => {
+  await ctx.step('back on Flow, then the Volatility tab lists its studies, five of them to add', async () => {
     await panel.getByRole('tab', { name: 'Flow', exact: true }).click();
     await flow.getByRole('button', { name: 'Single leg', pressed: true }).waitFor();
     await panel.getByRole('tab', { name: 'Volatility' }).click();
@@ -864,7 +941,7 @@ async function volatility(ctx: ScenarioContext): Promise<void> {
   const studies = panel.locator('.options-study');
   if ((await studies.count()) !== 7) throw new Error(`the Volatility tab lists ${await studies.count()} studies`);
   const addable = await panel.locator('.options-add:enabled').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('title')));
-  if (addable.join() !== 'Add IV Term Structure to the chart,Add IV Smile to the chart,Add Volatility Surface to the chart') throw new Error(`the Volatility tab can add ${addable.join()}`);
+  if (addable.join() !== 'Add IV Term Structure to the chart,Add Risk Reversal Skew to the chart,Add Implied Volatility to the chart,Add IV Smile to the chart,Add Volatility Surface to the chart') throw new Error(`the Volatility tab can add ${addable.join()}`);
   await page.mouse.move(0, 0);
   await page.waitForTimeout(300);
   await fits(page, 'Volatility tab');
@@ -999,7 +1076,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Strike Lanes on the hourly chart, split and merged, IV Term Structure and IV Smile added from the Volatility tab with the smile’s 2nd expiry and their note on a symbol without options, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Strike Lanes on the hourly chart, split and merged, IV Term Structure and IV Smile added from the Volatility tab with the smile’s 2nd expiry and their note on a symbol without options, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, Implied Volatility and Risk Reversal Skew added from the Volatility tab to the daily chart over seeded days, with their Style rows and empty notes, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -1085,6 +1162,7 @@ export const options: Scenario = {
       await volatilityStudies(ctx);
       await heatmap(ctx);
       await exposureHistory(ctx);
+      await volatilityHistory(ctx);
       return;
     }
 
@@ -1290,5 +1368,6 @@ export const options: Scenario = {
     await volatilityStudies(ctx);
     await heatmap(ctx);
     await exposureHistory(ctx);
+    await volatilityHistory(ctx);
   },
 };

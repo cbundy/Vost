@@ -10,12 +10,13 @@ import type { PineCalculation, PineInputValue } from './pine/types';
 import type { Interval } from '../../../shared/market.ts';
 import type { IndicatorStyle, PlotType } from './plotStyle';
 import { exposureSeries } from '../components/options/exposureHistory';
+import { volHistorySeries } from '../components/options/volHistory';
 import { netFlowSeries } from '../components/options/netFlow';
 import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/optionsInputs';
 import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'volatility-surface' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'implied-volatility' | 'risk-reversal-skew' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'volatility-surface' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -306,6 +307,22 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     defaultColor: '#a855f7',
     description: 'Recorded total, above-spot and below-spot gamma exposure over time (BTC and ETH)',
   },
+  'implied-volatility': {
+    kind: 'implied-volatility',
+    name: 'Implied Volatility',
+    pane: 'sub',
+    params: [],
+    defaultColor: '#a855f7',
+    description: 'Recorded 30-day at-the-money implied volatility over time, in percent (BTC and ETH)',
+  },
+  'risk-reversal-skew': {
+    kind: 'risk-reversal-skew',
+    name: 'Risk Reversal Skew',
+    pane: 'sub',
+    params: [],
+    defaultColor: '#06b6d4',
+    description: 'Recorded 30-day 25 delta risk reversal (call minus put) over time, in volatility points (BTC and ETH)',
+  },
   'flow-by-strike': {
     kind: 'flow-by-strike',
     name: 'Flow by Strike',
@@ -501,13 +518,18 @@ export interface ComputedSeries {
   dashed?: boolean;
   pane: 'main' | 'sub' | 'volume';
   data: Array<{ time: number; value: number; color?: string }>;
-  priceLines?: Array<{ value: number; color: string; dashed?: boolean }>;
+  /** Levels across the pane. One with a key and title has a Style row of its own. */
+  priceLines?: Array<{ value: number; color: string; dashed?: boolean; key?: string; title?: string }>;
   /** The points' own colours are the line's colour (VWAP's Color by direction): the Style tab's colour does not apply. */
   pointColors?: true;
   /** The plot type with no style choosing another; absent = the one of `kind`. */
   plotType?: PlotType;
   /** The values are USD: shown in compact money, on a scale that always holds zero. */
   money?: true;
+  /** A scale that always holds zero, for values that are not money. */
+  zeroScale?: true;
+  /** Decimals of the values with no style choosing another; absent = the default format. */
+  precision?: number;
   /** A band shaded between this series and a second set of values. */
   fill?: PineFillData;
 }
@@ -573,6 +595,9 @@ export function computeIndicator(spec: IndicatorSpec, candles: Candle[], inputs:
     }
     case 'exposure-history':
       return exposureSeries(inputs.optionsRows, candles, inputs.step);
+    case 'implied-volatility':
+    case 'risk-reversal-skew':
+      return volHistorySeries(spec.kind, inputs.optionsRows, candles, inputs.step);
     case 'net-flow':
       return netFlowSeries(inputs.flow, candles, inputs.barSeconds);
     case 'volume': {

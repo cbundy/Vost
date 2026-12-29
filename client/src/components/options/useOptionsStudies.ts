@@ -13,6 +13,7 @@ import type { Candle } from '../../types';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
 import { lanesNote } from './strikeLanes';
 import { PAINTERS, studyNotes } from './studyPainters';
+import { VOL_HISTORY_FIELD, type VolHistoryKind } from './volHistory';
 import { useOptions, type OptionsState } from './useOptions';
 import { AWAITING_FLOW } from './flowByStrike';
 import { NO_OPTIONS_INPUTS, type OptionsInputs } from './optionsInputs';
@@ -34,7 +35,7 @@ export function studyFeed(studies: number, market: { symbol: string; providerId:
 /** The note of a failed fetch: only while there are no figures to draw. */
 export const fetchNote = ({ data, error }: OptionsState): string | null => (!data && error ? OPTIONS_UNAVAILABLE : null);
 
-/** The note of a study of the recorded history (Options Heatmap, Exposure History): the fetch failed or the server recorded nothing, and there are no rows to draw. */
+/** The note of a study of the recorded history (Options Heatmap, Exposure History, the volatility lines): the fetch failed or the server recorded nothing, and there are no rows to draw. */
 export function historyNote({ data, error }: HistoryState): string | null {
   if (data && data.rows.length > 0) return null;
   if (error) return OPTIONS_UNAVAILABLE;
@@ -64,14 +65,24 @@ export function ownNotes(studies: readonly OptionsStudySpec[], snapshot: Options
 export const snapshotReaders = (drawn: readonly IndicatorSpec[]): number =>
   splitStudies(optionsStudies(drawn)).live.length + drawn.filter((s) => s.kind === 'net-flow').length;
 
+/** Whether an indicator is a study that draws lines from the recorded history. */
+const drawsHistoryLines = ({ kind }: IndicatorSpec): boolean => kind === 'exposure-history' || kind in VOL_HISTORY_FIELD;
+
 /** How many of the drawn indicators read the recorded history: with any, one fetch serves them all. */
 export const historyReaders = (drawn: readonly IndicatorSpec[]): number =>
-  drawn.filter((s) => s.kind === 'options-heatmap' || s.kind === 'exposure-history').length;
+  drawn.filter((s) => s.kind === 'options-heatmap' || drawsHistoryLines(s)).length;
 
 /** Why a drawn Exposure History has no lines, or null. */
 export function exposureNote(drawn: readonly IndicatorSpec[], feedNote: string | null, history: HistoryState): string | null {
   if (!drawn.some((s) => s.kind === 'exposure-history')) return null;
   return feedNote ?? historyNote(history);
+}
+
+/** Why a drawn volatility history study has no line, or null: also when no recorded row carries its figure. */
+export function volHistoryNote(kind: VolHistoryKind, drawn: readonly IndicatorSpec[], feedNote: string | null, history: HistoryState): string | null {
+  if (!drawn.some((s) => s.kind === kind)) return null;
+  const rows = history.data?.rows;
+  return feedNote ?? historyNote(history) ?? (rows && !rows.some((row) => row[VOL_HISTORY_FIELD[kind]] != null) ? NO_OPTIONS_HISTORY : null);
 }
 
 /** Why a drawn Net Flow has no line, or null. */
@@ -176,12 +187,17 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   const shared = snapshotFeed.note ?? historyFeed.note;
   const own = useMemo(() => ownNotes(studies, options, history, timeZone), [studies, options.data, options.error, history.data, history.error, timeZone]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rows = drawn.some((s) => s.kind === 'exposure-history') ? (history.data?.rows ?? NO_OPTIONS_INPUTS.optionsRows) : NO_OPTIONS_INPUTS.optionsRows;
+  const rows = drawn.some(drawsHistoryLines) ? (history.data?.rows ?? NO_OPTIONS_INPUTS.optionsRows) : NO_OPTIONS_INPUTS.optionsRows;
   const step = historyStep(barSeconds);
   const flow = drawn.some((s) => s.kind === 'net-flow') ? (options.data?.flow ?? null) : null;
   const inputs = useMemo(() => ({ optionsRows: rows, step, flow, barSeconds }), [rows, step, flow, barSeconds]);
   const exposure = exposureNote(drawn, historyFeed.note, history);
+  const implied = volHistoryNote('implied-volatility', drawn, historyFeed.note, history);
+  const skew = volHistoryNote('risk-reversal-skew', drawn, historyFeed.note, history);
   const net = netFlowNote(drawn, snapshotFeed.note, options);
-  const fed = useMemo(() => ({ inputs, notes: { 'exposure-history': exposure, 'net-flow': net } }), [inputs, exposure, net]);
+  const fed = useMemo(
+    () => ({ inputs, notes: { 'exposure-history': exposure, 'implied-volatility': implied, 'risk-reversal-skew': skew, 'net-flow': net } }),
+    [inputs, exposure, implied, skew, net],
+  );
   return useMemo(() => ({ shared, own, fed }), [shared, own, fed]);
 }

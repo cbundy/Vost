@@ -380,6 +380,19 @@ describe('options studies', () => {
   });
 });
 
+describe('volatility history studies', () => {
+  it('give one line broken at gaps and no inputs, the risk reversal with a row for its zero line', () => {
+    const rows = (kind: 'implied-volatility' | 'risk-reversal-skew') => plotRowsBuiltin(defaultIndicator(kind)).map((r) => [r.title, r.type, r.hline, r.width, r.lineStyle]);
+    expect(defaultIndicator('implied-volatility').params).toEqual({});
+    expect(defaultIndicator('risk-reversal-skew').params).toEqual({});
+    expect(rows('implied-volatility')).toEqual([['ATM IV', 'linebr', false, 2, 'solid']]);
+    expect(rows('risk-reversal-skew')).toEqual([
+      ['25Δ RR', 'linebr', false, 2, 'solid'],
+      ['Zero line', 'line', true, 1, 'dashed'],
+    ]);
+  });
+});
+
 describe('options flow studies', () => {
   it('starts Flow by Strike on the right, with a Bullish and a Bearish colour row', () => {
     expect(defaultIndicator('flow-by-strike').params).toEqual({ side: 0 });

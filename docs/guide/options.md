@@ -29,7 +29,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## Volatility
 
-The **Volatility** tab asks whether volatility is cheap or expensive: how big a move option prices allow for. It lists seven studies: **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank**. The **+** of **IV Term Structure**, of **IV Smile** and of **Volatility Surface** adds [that study](#studies-on-the-chart) to the active chart. The other four are on the way; their **+** buttons cannot be used yet.
+The **Volatility** tab asks whether volatility is cheap or expensive: how big a move option prices allow for. It lists seven studies: **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank**. The **+** of **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **IV Smile** and **Volatility Surface** adds [that study](#studies-on-the-chart) to the active chart. The other two are on the way; their **+** buttons cannot be used yet.
 
 ![The Volatility tab](../evidence/options/options-volatility-desktop.png)
 
@@ -81,7 +81,7 @@ Press a row to open its expiry in the **Chain** tab. An expiry that has passed i
 
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term Structure, IV Smile, Volatility Surface, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), IV Term Structure, IV Smile and Volatility Surface from [**Volatility**](#volatility), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term Structure, IV Smile, Volatility Surface, Implied Volatility, Risk Reversal Skew, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History, Implied Volatility, Risk Reversal Skew and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), IV Term Structure, IV Smile, Volatility Surface, Implied Volatility and Risk Reversal Skew from [**Volatility**](#volatility), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap, Exposure History, Implied Volatility and Risk Reversal Skew every 5 minutes, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
@@ -104,6 +104,17 @@ GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure
 ![Exposure History in its pane under a BTC chart](../evidence/options/options-exposure-history-desktop.png)
 
 ![Exposure History on a narrow screen](../evidence/options/options-exposure-history-narrow.png)
+
+**Implied Volatility** and **Risk Reversal Skew** each draw one line in a pane of its own under the chart, showing how the options market's view has changed over time:
+
+- **Implied Volatility** (**ATM IV**) is how big a yearly move option prices allow for, in percent: the implied volatility at the money (at the current price), at 30 days to expiry.
+- **Risk Reversal Skew** (**25Δ RR**) is which side costs more: the implied volatility of the 25 delta call less that of the 25 delta put, at 30 days to expiry, in volatility points. Below the dashed zero line puts (bets on a fall) cost more, above it calls do.
+
+[Data sources](../DATA-SOURCES.md#deribit-options-data) says how the 30 day figures are worked out. Both use the same [options history](../DEPLOYMENT.md#options-history) as the heatmap, recorded by your own Vost server every 5 minutes, so they start when your server first recorded them: after an upgrade, the history recorded before has the gamma exposure but not these figures. Where a figure is missing for more than two steps (the bar length, at least 5 minutes), the line breaks. Move the crosshair to read the value of a bar. Under **Style**, set the colour, width, line style and type of the line, and for Risk Reversal Skew the colour, width and line style of its **Zero line**. While nothing is recorded yet, the pane's legend says **No options history yet**; it also says **No options data for this symbol** or **Options data unavailable** when that is so.
+
+![Implied Volatility and Risk Reversal Skew in their panes under a daily BTC chart](../evidence/options/options-volatility-history-desktop.png)
+
+![Both studies on a narrow screen](../evidence/options/options-volatility-history-narrow.png)
 
 **Flow by Strike** shows where the last 24 hours of option trades leaned. At each strike it takes the bullish premium minus the bearish premium ([as the Flow tab judges them](#the-flow)) over every contract of that strike, calls and puts of all expiries, and draws one bar at the strike's price: longer for a larger amount, in the chart's up color when bullish has it and the down color when bearish does. A strike where the two are equal has no bar. The largest bar is labelled with its amount. Under **Style**, set the colour and opacity of **Bullish** and **Bearish** or turn either off.
 
@@ -184,7 +195,7 @@ Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX P
 
 ![Expected Move on all expiries, one step per expiry](../evidence/options/options-studies-cone-desktop.png)
 
-On a symbol without options the studies draw nothing and their legend rows say **No options data for this symbol**. If Deribit cannot be reached before any figures arrived, they say **Options data unavailable**; the Options Heatmap and Exposure History say the same when your server cannot give them the history.
+On a symbol without options the studies draw nothing and their legend rows say **No options data for this symbol**. If Deribit cannot be reached before any figures arrived, they say **Options data unavailable**; the studies of the recorded history (Options Heatmap, Exposure History, Implied Volatility and Risk Reversal Skew) say the same when your server cannot give them the history.
 
 ![The legend rows on a symbol without options](../evidence/options/options-studies-unavailable-desktop.png)
 

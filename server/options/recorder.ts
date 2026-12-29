@@ -1,12 +1,13 @@
 /**
  * The options recorder: on every 5-minute boundary it writes each currency's
- * gamma exposure by strike to the options history store, and prunes what is
+ * gamma exposure by strike, 30-day ATM IV and 25 delta risk reversal to the options history store, and prunes what is
  * too old. It reads through the cache `/api/options` answers from, so a tick
  * and a panel's poll share one set of Deribit calls. Deribit has no history:
  * a time the server was down or a tick failed stays a gap. Nothing here
  * throws into the server.
  */
 import { OPTIONS_CURRENCIES, type OptionsCurrency, type OptionsSnapshot } from '../../shared/options.ts';
+import { atmIv30, riskReversal30 } from '../../shared/optionsVol.ts';
 import { realTimers, type Timers } from '../live/socket.ts';
 import type { FetchFn, UpstreamContext } from '../providers/upstream.ts';
 import type { OptionsCache } from './cache.ts';
@@ -51,7 +52,7 @@ export function createOptionsRecorder(deps: OptionsRecorderDeps): OptionsRecorde
 
   async function record(currency: OptionsCurrency, time: number): Promise<void> {
     try {
-      const { spot, summary } = await options.get(currency, () => load(currency, { fetch: deps.fetch }, deps.tradeWindow));
+      const { spot, summary, instruments, asOf } = await options.get(currency, () => load(currency, { fetch: deps.fetch }, deps.tradeWindow));
       if (!running) return;
       store.upsert(currency, {
         time,
@@ -60,6 +61,8 @@ export function createOptionsRecorder(deps: OptionsRecorderDeps): OptionsRecorde
         above: summary.aboveSpot,
         below: summary.belowSpot,
         strikes: summary.gexByStrike.map((r): [number, number] => [r.strike, r.net]),
+        atmIv: atmIv30(instruments, asOf),
+        rr25: riskReversal30(instruments, asOf),
       });
     } catch (err) {
       log(`[options-recorder] ${currency} skipped: ${reason(err)}`);

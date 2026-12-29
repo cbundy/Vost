@@ -8,7 +8,7 @@ const cache = new WeakMap<readonly Candle[], WeakMap<IndicatorSpec, { appearance
 
 /** The inputs a kind is computed from: a change of any other leaves its series alone. */
 function fedBy(kind: IndicatorSpec['kind'], inputs: OptionsInputs): readonly unknown[] {
-  if (kind === 'exposure-history') return [inputs.optionsRows, inputs.step];
+  if (kind === 'exposure-history' || kind === 'implied-volatility' || kind === 'risk-reversal-skew') return [inputs.optionsRows, inputs.step];
   if (kind === 'net-flow') return [inputs.flow, inputs.barSeconds];
   return [];
 }
