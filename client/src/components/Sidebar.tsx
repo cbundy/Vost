@@ -7,6 +7,7 @@ import { fmtNum, fmtTime } from '../lib/format';
 import { AssistantPanel } from './AssistantPanel';
 import { ObjectTree } from './ObjectTree';
 import { OptionsPanel } from './options/OptionsPanel';
+import { OrderbookPanel } from './orderbook/OrderbookPanel';
 import { SymbolCard } from './SymbolCard';
 import { Watchlist } from './Watchlist';
 import { useStore } from '../state/store';
@@ -305,6 +306,8 @@ export function Sidebar({
       )}
 
       {section === 'options' && <OptionsPanel />}
+
+      {section === 'orderbook' && <OrderbookPanel />}
 
       {section === 'assistant' && <AssistantPanel onOpenEditor={drawer?.onClose} />}
       </div>

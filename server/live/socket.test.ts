@@ -32,6 +32,35 @@ function setup(provider = 'binance', symbol = 'BTCUSDT', tf = '1m') {
 beforeEach(() => FakeWS.reset());
 
 describe('openUpstream', () => {
+  it('gives onOpen a send that writes to its own socket only', () => {
+    const timers = fakeTimers();
+    const sends: Array<(data: string) => void> = [];
+    const sock = openUpstream({
+      feed: { url: 'wss://example.test', parse: () => [], onOpen: (ctx) => sends.push(ctx.send) },
+      WebSocket: FakeWebSocket,
+      timers,
+      label: 'test',
+      onStatus: () => undefined,
+      onItem: () => undefined,
+      onLog: () => undefined,
+    });
+    const first = FakeWS.last;
+    first.open();
+    sends[0]('a');
+    expect(first.sent).toEqual(['a']);
+    first.drop();
+    sends[0]('b'); // closed
+    timers.advance(backoffMs(1));
+    const second = FakeWS.last;
+    second.open();
+    sends[0]('c'); // replaced
+    sends[1]('d');
+    expect([first.sent, second.sent]).toEqual([['a'], ['d']]);
+    sock.close();
+    sends[1]('e');
+    expect(second.sent).toEqual(['d']);
+  });
+
   it('reports connecting, then live on open', () => {
     const { statuses } = setup();
     FakeWS.last.open();

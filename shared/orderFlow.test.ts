@@ -13,8 +13,11 @@ describe('order flow keys', () => {
     expect(parseOrderFlowKey(key)).toBeNull();
   });
 
-  it('serves exactly Binance, Binance Perps and Coinbase', () => {
-    expect(PROVIDER_CATALOG.map((p) => p.id).filter(orderFlowSupport)).toEqual(['binance', 'coinbase', 'binance-perps']);
-    expect(orderFlowSupport('nope')).toBe(false);
+  it('serves every crypto exchange, and not the stock sources', () => {
+    const ids = PROVIDER_CATALOG.map((p) => p.id);
+    expect(ids.filter(orderFlowSupport).sort()).toEqual(
+      ['binance', 'binance-perps', 'bybit', 'bybit-perps', 'coinbase', 'gate', 'hyperliquid-perps', 'hyperliquid-spot', 'kraken', 'mexc', 'okx', 'okx-perps'],
+    );
+    for (const id of ['yahoo', 'cn-hk', 'nope']) expect(orderFlowSupport(id)).toBe(false);
   });
 });

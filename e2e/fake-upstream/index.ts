@@ -17,6 +17,7 @@ import { binanceSubscription, coinbaseSubscription, bybitSubscription, gateSubsc
 import { HYPERLIQUID_HOST, hyperliquidAck, hyperliquidInfo, hyperliquidSubscription } from './hyperliquid.ts';
 import { MODEL_HOST, modelReply } from './model.ts';
 import { binanceOrderFlowSubscription } from './orderFlow.ts';
+import { bybitOrderFlowSubscription, gateOrderFlowSubscription, krakenOrderFlowSubscription, mexcOrderFlowSubscription, okxOrderFlowSubscription } from './orderFlowExchanges.ts';
 import { REST_HOSTS } from './rest.ts';
 
 /** How often every live socket gets a new frame. The brief wants one at least every second. */
@@ -64,7 +65,8 @@ function push(ws: WebSocket, sub: Subscription, nowSec: number): void {
 
 const hostName = (host: string): string => host.replace(/:\d+$/, '');
 
-function newSubscription(host: string, path: string, msg: unknown): Subscription | null {
+/** `again` when the socket already had a subscription: an order book subscribed anew loses no update. */
+function newSubscription(host: string, path: string, msg: unknown, again = false): Subscription | null {
   switch (hostName(host)) {
     case 'stream.binance.com':
     case 'data-stream.binance.vision':
@@ -73,15 +75,15 @@ function newSubscription(host: string, path: string, msg: unknown): Subscription
       // Like the real futures host: klines and trades stream under /market only, the book under /public only.
       return (path.startsWith('/market/') ? binanceSubscription(path) : null) ?? binanceOrderFlowSubscription(path, true);
     case 'ws.kraken.com':
-      return krakenSubscription(msg);
+      return krakenSubscription(msg) ?? krakenOrderFlowSubscription(msg, again);
     case 'stream.bybit.com':
-      return bybitSubscription(msg);
+      return bybitSubscription(msg) ?? bybitOrderFlowSubscription(msg, again);
     case 'ws.okx.com':
-      return okxSubscription(msg);
+      return okxSubscription(msg) ?? okxOrderFlowSubscription(msg, again);
     case 'wbs-api.mexc.com':
-      return mexcSubscription(msg);
+      return mexcSubscription(msg) ?? mexcOrderFlowSubscription(msg);
     case 'api.gateio.ws':
-      return gateSubscription(msg);
+      return gateSubscription(msg) ?? gateOrderFlowSubscription(msg);
     case 'ws-feed.exchange.coinbase.com':
       return coinbaseSubscription(msg);
     case HYPERLIQUID_HOST:
@@ -173,7 +175,7 @@ export async function startFakeUpstream(): Promise<FakeUpstream> {
         if ((msg as { op?: string }).op === 'ping') return ws.send(JSON.stringify({ success: true, ret_msg: 'pong', op: 'ping' })); // Bybit
         if ((msg as { method?: string }).method === 'PING') return ws.send(JSON.stringify({ id: 0, code: 0, msg: 'PONG' })); // MEXC
         if ((msg as { channel?: string }).channel === 'spot.ping') return ws.send(JSON.stringify({ channel: 'spot.pong', event: '', result: null })); // Gate
-        const sub = newSubscription(parts.host, parts.path, msg);
+        const sub = newSubscription(parts.host, parts.path, msg, subs.has(ws));
         if (!sub) return;
         subs.set(ws, sub);
         const ack = hostName(parts.host) === HYPERLIQUID_HOST ? hyperliquidAck(msg) : subscribeAck(hostName(parts.host), msg);

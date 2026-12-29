@@ -82,20 +82,20 @@ describe('GET /api/orderflow', () => {
   });
 
   it('gives an unsupported and a malformed key one fatal status each while the others keep streaming', async () => {
-    const res = await fetch(q('kraken:XBTUSD', 'garbage', 'binance:BTCUSDT'));
+    const res = await fetch(q('yahoo:AAPL', 'garbage', 'binance:BTCUSDT'));
     await waitFor(() => FakeWS.instances.length === 2);
     FakeWS.instances[0].open();
     FakeWS.instances[1].open();
     const evs = events(await readUntil(res, (t) => t.includes('"live"')));
     expect(evs.filter((e) => e.data.fatal).map((e) => e.data)).toEqual([
-      { status: 'error', detail: 'No order flow for this market', fatal: true, sub: 'kraken:XBTUSD' },
+      { status: 'error', detail: 'No order flow for this market', fatal: true, sub: 'yahoo:AAPL' },
       { status: 'error', detail: 'Malformed order flow subscription', fatal: true, sub: 'garbage' },
     ]);
     expect(evs).toContainEqual({ event: 'status', data: { status: 'live', sub: 'binance:BTCUSDT' } });
   });
 
   it('ends the response when every key failed', async () => {
-    const res = await fetch(q('yahoo:AAPL', 'bybit:BTCUSDT'));
+    const res = await fetch(q('yahoo:AAPL', 'cn-hk:SSE:600519'));
     const evs = events(await res.text()); // resolves only because the server ends the stream
     expect(evs.map((e) => e.data.detail)).toEqual(['No order flow for this market', 'No order flow for this market']);
     expect(FakeWS.instances).toEqual([]);

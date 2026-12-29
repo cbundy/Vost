@@ -381,13 +381,25 @@ describe('fake upstream order flow', () => {
     expect(sides.slice(2)).toEqual(sides.slice(0, 2));
   });
 
+  // `books`: one per sync. An exchange that sends its own snapshots or diffs loses or corrupts one update
+  // once, so it syncs twice; Coinbase has no sequence and Hyperliquid sends the whole book every time.
   it.each([
-    ['binance', 'BTCUSDT', 2],
-    ['binance-perps', 'BTCUSDT', 2],
-    ['coinbase', 'BTC-USD', 1],
-  ])('%s: the real relay gets trades and a book that survives the gap', async (provider, symbol, books) => {
+    ['binance', 'BTCUSDT', 2, BOOK_LEVELS],
+    ['binance-perps', 'BTCUSDT', 2, BOOK_LEVELS],
+    ['coinbase', 'BTC-USD', 1, BOOK_LEVELS],
+    ['bybit', 'BTCUSDT', 2, BOOK_LEVELS],
+    ['bybit-perps', 'BTCUSDT', 2, BOOK_LEVELS],
+    ['okx', 'BTC-USDT', 2, BOOK_LEVELS],
+    ['okx-perps', 'BTC-USDT-SWAP', 2, BOOK_LEVELS],
+    ['kraken', 'XBTUSD', 2, BOOK_LEVELS],
+    ['gate', 'BTC_USDT', 2, BOOK_LEVELS],
+    ['mexc', 'BTCUSDT', 2, BOOK_LEVELS],
+    ['hyperliquid-perps', 'BTC', 1, 20],
+    ['hyperliquid-spot', 'HYPE/USDC', 1, 20],
+  ])('%s: the real relay gets trades and a book that survives the gap', async (provider, symbol, books, levels) => {
     const got = { books: [] as OrderFlowBook[], deltas: [] as OrderFlowBookDelta[], trades: [] as OrderFlowTrade[] };
-    const relay = createOrderFlowRelay({ log: () => undefined });
+    const warnings: string[] = [];
+    const relay = createOrderFlowRelay({ log: (line) => warnings.push(line) });
     try {
       relay.subscribe(provider, symbol, {
         onStatus: () => undefined,
@@ -399,8 +411,13 @@ describe('fake upstream order flow', () => {
       await expect
         .poll(() => got.books.length >= books && got.deltas.some((d) => d.seq === got.books.at(-1)!.seq) && new Set(got.trades.map((t) => t.side)).size, { timeout: 15_000, interval: 100 })
         .toBe(2);
-      expect(got.books).toHaveLength(books); // one per sync: Binance loses a diff once, Coinbase nothing
-      expect(got.books[0].bids).toHaveLength(BOOK_LEVELS);
+      expect(got.books, warnings.join('\n')).toHaveLength(books);
+      expect(warnings, warnings.join('\n')).toHaveLength(books - 1);
+      expect(got.books[0].bids).toHaveLength(levels);
+      // A buy trades above the mid and a sell below it, so a swapped side would show.
+      // (The fake Coinbase matches trade at the candle's close, not around the book.)
+      const mid = (got.books[0].bids[0][0] + got.books[0].asks[0][0]) / 2;
+      if (provider !== 'coinbase') expect(got.trades.every((t) => (t.side === 'buy' ? t.price > mid : t.price < mid))).toBe(true);
     } finally {
       relay.closeAll();
     }

@@ -1,6 +1,6 @@
 # Alerts
 
-A price alert fires once when the price crosses a level. The Vost server stores alerts and watches prices around the clock, so an alert fires even with every browser tab closed.
+A price alert fires when the price crosses a level, by default once. The Vost server stores alerts and watches prices around the clock, so an alert fires even with every browser tab closed.
 
 ![The Alerts dialog with a triggered alert](../evidence/alerts-109/alerts-triggered-desktop.png)
 
@@ -18,6 +18,12 @@ Alerts need a provider that the server fetches (an exchange or Yahoo); the Demo 
 ## Managing alerts
 
 The list shows newest first, with the symbol, provider, condition, level, an **Active** or **Triggered** badge and the note. Edit an alert's condition, level or note and save it, or delete it. The dialog has a **Sound** switch for the chime.
+
+## Conditions, triggers, expiry and pause
+
+An alert can hold up to five conditions that must all hold on the same candle: crossing, above or below a level; entering, leaving, inside or outside a price channel; or moving up or down by a percentage over a number of bars. It can be checked on every price update or only on closed candles, and fire once, once per bar, once per bar close or every time its conditions start to hold. It can also expire at a set time and be paused and resumed. Until the new create view ships, these are set through the [API](../DEPLOYMENT.md#health-checks--updates) or [MCP](mcp.md); the Alerts dialog adds and edits a single-level alert as before.
+
+The list shows a **Paused** or **Expired** badge for such alerts, and an alert that fires more than once and stays active shows its latest firing. An alert whose first condition is not a single price level has no **Edit** button.
 
 ## When one fires
 

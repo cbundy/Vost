@@ -235,7 +235,7 @@ describe('order flow relay', () => {
   });
 
   it('answers an unsupported market or an empty symbol without opening a socket', () => {
-    expect(relay.subscribe('kraken', 'XBTUSD', listener().sub)).toEqual({ error: 'No order flow for this market' });
+    expect(relay.subscribe('yahoo', 'AAPL', listener().sub)).toEqual({ error: 'No order flow for this market' });
     expect(relay.subscribe('binance', '  ', listener().sub)).toEqual({ error: 'Missing symbol' });
     expect(FakeWS.instances).toEqual([]);
   });

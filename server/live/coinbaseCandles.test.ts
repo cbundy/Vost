@@ -31,6 +31,7 @@ function setup(granularity = 60, nowSec = B0 + 10, rest: Rest = () => []) {
       log: (sev, text) => logs.push(`${sev}: ${text}`),
       timers,
       onClose: (fn) => closers.push(fn),
+      send: () => undefined,
     };
     feed.onOpen(ctx);
   };
@@ -273,7 +274,7 @@ describe('seeding from the REST candle', () => {
     }) as unknown as typeof globalThis.fetch;
     const feed = coinbaseCandleFeed(SYMBOL, 60, { fetch, now: () => (B0 + 10) * 1000 });
     const emitted: ParsedKline[] = [];
-    const ctx = (): FeedOpenContext => ({ emit: (i) => emitted.push(...i), log: () => undefined, timers, onClose: () => undefined });
+    const ctx = (): FeedOpenContext => ({ emit: (i) => emitted.push(...i), log: () => undefined, timers, onClose: () => undefined, send: () => undefined });
     feed.onOpen!(ctx());
     feed.onOpen!(ctx());
     await flush();

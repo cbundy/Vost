@@ -11,6 +11,9 @@ export const MAX_ORDER_FLOW_SUBS = 8;
 /** Most levels per side a `book` event carries (the ones nearest the touch). */
 export const MAX_BOOK_LEVELS = 1000;
 
+/** What a market without a trade and order book feed is told, by the server and by the panels. */
+export const NO_ORDER_FLOW = 'No order flow for this market';
+
 export type OrderFlowSide = 'buy' | 'sell';
 
 export interface OrderFlowTrade {
@@ -66,7 +69,20 @@ export function parseOrderFlowKey(key: string): { provider: string; symbol: stri
   return { provider: key.slice(0, at), symbol: key.slice(at + 1) };
 }
 
-const SUPPORTED = new Set(['binance', 'binance-perps', 'coinbase']);
+const SUPPORTED = new Set([
+  'binance',
+  'binance-perps',
+  'coinbase',
+  'bybit',
+  'bybit-perps',
+  'okx',
+  'okx-perps',
+  'kraken',
+  'gate',
+  'mexc',
+  'hyperliquid-perps',
+  'hyperliquid-spot',
+]);
 
 /** Whether this provider's markets have live trades and an order book. */
 export function orderFlowSupport(provider: string): boolean {

@@ -59,6 +59,8 @@ import { toolSettings } from '../components/chart/tools';
 import { canonicalInterval } from '../../../shared/market.ts';
 import type { TimeRange } from '../lib/timeRange';
 import { sanitizeJobSetting, type JobSetting } from '../lib/benchmark';
+import type { Grouping } from '../lib/domLadder';
+import { DEFAULT_DOM_SETTINGS, sanitizeDomGroupings, sanitizeDomSettings, withDomGrouping, type DomGroupings, type DomSettings } from '../lib/domSettings';
 
 
 export interface Toast {
@@ -109,6 +111,10 @@ interface Prefs {
   indicatorTemplates?: IndicatorTemplates;
   drawingFavorites?: string[];
   intervalFavorites?: Interval[];
+  /** The DOM ladder's columns, marks and theme (see lib/domSettings). */
+  domSettings?: DomSettings;
+  /** The DOM ladder's grouping per market. */
+  domGrouping?: DomGroupings;
   drawingLastTool?: Record<string, string>;
   glyphArmed?: Record<string, string>;
   glyphRecent?: Record<string, string[]>;
@@ -128,8 +134,8 @@ interface Prefs {
 }
 
 /** The sections of the right-hand side panel; one shows at a time. */
-export type SidePanelSection = 'watchlist' | 'data' | 'indicators' | 'options' | 'objects' | 'assistant';
-const SIDE_PANEL_SECTIONS: readonly SidePanelSection[] = ['watchlist', 'data', 'indicators', 'options', 'objects', 'assistant'];
+export type SidePanelSection = 'watchlist' | 'data' | 'indicators' | 'options' | 'orderbook' | 'objects' | 'assistant';
+const SIDE_PANEL_SECTIONS: readonly SidePanelSection[] = ['watchlist', 'data', 'indicators', 'options', 'orderbook', 'objects', 'assistant'];
 
 
 const PREFS_KEY = 'prefs.v1';
@@ -257,6 +263,8 @@ export interface AppState {
   drawingFavorites: string[];
   /** Favourite intervals, each a button on the toolbar. */
   intervalFavorites: Interval[];
+  domSettings: DomSettings;
+  domGrouping: DomGroupings;
   /** The last entry used from each rail family, shown on the family's button. */
   drawingLastTool: Record<string, string>;
   /** The icon, emoji or sticker each glyph tool places next (the entry id), by tool id. */
@@ -380,6 +388,9 @@ export interface AppState {
   setPineWidth(px: number): void;
   setSidePanel(section: SidePanelSection): void;
   setSidePanelCollapsed(collapsed: boolean): void;
+  setDomSettings(patch: Partial<DomSettings>): void;
+  resetDomSettings(): void;
+  setDomGrouping(market: string, grouping: Grouping): void;
   setAssistantModel(model: string): void;
   /** Sets the expanded dock height; the collapsed state is untouched. */
   setDockHeight(px: number): void;
@@ -457,6 +468,8 @@ export const useStore = create<AppState>()((set, get) => {
       indicatorTemplates: s.indicatorTemplates,
       drawingFavorites: s.drawingFavorites,
       intervalFavorites: s.intervalFavorites,
+      domSettings: s.domSettings,
+      domGrouping: s.domGrouping,
       drawingLastTool: s.drawingLastTool,
       glyphArmed: s.glyphArmed,
       glyphRecent: s.glyphRecent,
@@ -667,6 +680,8 @@ export const useStore = create<AppState>()((set, get) => {
     indicatorTemplates: {},
     drawingFavorites: [],
     intervalFavorites: [...DEFAULT_INTERVAL_FAVORITES],
+    domSettings: { ...DEFAULT_DOM_SETTINGS },
+    domGrouping: {},
     drawingLastTool: {},
     glyphArmed: {},
     glyphRecent: {},
@@ -784,6 +799,8 @@ export const useStore = create<AppState>()((set, get) => {
         indicatorTemplates: sanitizeIndicatorTemplates(prefs.indicatorTemplates),
         drawingFavorites: sanitizeFavorites(prefs.drawingFavorites),
         intervalFavorites: sanitizeIntervalFavorites(prefs.intervalFavorites),
+        domSettings: sanitizeDomSettings(prefs.domSettings),
+        domGrouping: sanitizeDomGroupings(prefs.domGrouping),
         drawingLastTool: sanitizeLastTool(prefs.drawingLastTool),
         glyphArmed: sanitizeArmed(prefs.glyphArmed),
         glyphRecent: sanitizeRecent(prefs.glyphRecent),
@@ -1117,6 +1134,21 @@ export const useStore = create<AppState>()((set, get) => {
 
     setSidePanelCollapsed(collapsed) {
       set({ sidePanelCollapsed: collapsed === true });
+      persistPrefs();
+    },
+
+    setDomSettings(patch) {
+      set({ domSettings: sanitizeDomSettings({ ...get().domSettings, ...patch }) });
+      persistPrefs();
+    },
+
+    resetDomSettings() {
+      set({ domSettings: { ...DEFAULT_DOM_SETTINGS } });
+      persistPrefs();
+    },
+
+    setDomGrouping(market, grouping) {
+      set({ domGrouping: withDomGrouping(get().domGrouping, market, grouping) });
       persistPrefs();
     },
 

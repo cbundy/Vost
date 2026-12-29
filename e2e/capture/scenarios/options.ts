@@ -68,7 +68,7 @@ export const options: Scenario = {
       else await page.locator('.topbar-toolbar').getByRole('button', { name: 'Options', exact: true }).click();
       await figures.waitFor();
       await fits(page, 'default width');
-      // Six section buttons still sit beside the title: the header stays one 44px row.
+      // Seven section buttons still sit beside the title: the header stays one 44px row.
       if (!narrow) {
         const height = await page.locator('#sidebar .drawer-head').evaluate((e) => e.getBoundingClientRect().height);
         if (Math.abs(height - 44) > 1) throw new Error(`the panel header is ${height}px tall`);

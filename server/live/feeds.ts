@@ -28,6 +28,8 @@ export interface FeedOpenContext<T = ParsedKline> {
   timers: Timers;
   /** Registers `fn` to run once when this connection ends (closed, dropped or replaced). */
   onClose(fn: () => void): void;
+  /** Sends a message on this connection's socket; a no-op once it closed or a newer one opened. */
+  send(data: string): void;
 }
 
 /** One upstream stream; `T` is what its frames turn into (candles unless said otherwise). */
@@ -113,7 +115,7 @@ export const KRAKEN_INTERVALS: Record<string, number> = {
 
 /** Websocket v2 symbol (`BTC/USD`) for a REST pair name (`XBTUSD`). */
 export function krakenWsSymbol(pair: string): string {
-  const p = pair.replace(/^XBT/, 'BTC').replace(/XBT$/, 'BTC');
+  const p = pair.replace(/^XBT/, 'BTC').replace(/XBT$/, 'BTC').replace(/^XDG/, 'DOGE');
   const m = /^(.+?)(USDT|USDC|USD|EUR|GBP|CAD|AUD|JPY|CHF|BTC|ETH)$/.exec(p);
   return m ? `${m[1]}/${m[2]}` : p;
 }

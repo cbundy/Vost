@@ -211,6 +211,14 @@ export function openUpstream<T = ParsedKline>(opts: SocketOptions<T>): UpstreamS
             log,
             timers,
             onClose: (fn) => connClosers.push(fn),
+            send: (data) => {
+              if (ws !== sock || stopped) return;
+              try {
+                sock.send(data);
+              } catch {
+                /* onclose handles it */
+              }
+            },
           });
         } catch {
           /* a broken hook must not drop the connection */
