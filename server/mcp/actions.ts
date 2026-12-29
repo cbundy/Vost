@@ -183,7 +183,7 @@ const alertFields = {
     description: 'Notification settings; what is left out stays',
     properties: {
       toast: { type: 'boolean' },
-      email: { type: 'boolean' },
+      email: { type: 'boolean', description: 'Stored only: Vost sends no email yet' },
       webhook: { type: ['string', 'null'], description: 'http or https URL, without a user or password; it gets one POST with the message when the alert fires' },
       sound: string('Sound name'),
     },

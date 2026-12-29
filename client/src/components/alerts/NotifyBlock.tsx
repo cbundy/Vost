@@ -81,7 +81,7 @@ export function NotifyBlock({
           {/* An alert that already asks for email can still be switched off. */}
           <Switch label="Email" on={draft.email} disabled={emailConfigured !== true && !draft.email} onChange={(email) => onChange({ email })} />
         </div>
-        {emailConfigured === false && <div className="alert-create-why">Email is not set up on this server.</div>}
+        {emailConfigured === false && <div className="alert-create-why">Email alerts are not available yet.</div>}
         {webhookAvailable === false ? (
           <>
             <div className="alert-create-line">

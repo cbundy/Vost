@@ -25,7 +25,7 @@ The view holds, from the top:
 - **Check**: **Instantly**, on every price update, or **On candle close**, on finished candles only.
 - **Trigger**: Once only, Once per bar, Once per bar close or Every time.
 - **Expiration**: 1 hour to 60 days (the default), or Never.
-- **Notify via**: **Toast** (the popup), **Email** (off until the server has email set up) and **Webhook** with its address.
+- **Notify via**: **Toast** (the popup), **Email** (not available yet) and **Webhook** with its address.
 - **Sound**: the sound the alert plays.
 - **Notes (optional)**: the default message, or a **Custom message** of up to 2000 characters. **Insert** puts in a ready-made Discord, Telegram or JSON format, or a [placeholder](#placeholders-and-webhooks) where the cursor is.
 
