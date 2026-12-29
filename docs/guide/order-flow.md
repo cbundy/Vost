@@ -2,7 +2,7 @@
 
 Order flow is the trades of a market as they happen, each marked as a buy or a sell by whoever crossed the spread, and its order book: the resting buy and sell orders at each price. The Vost server reads both from the exchange and streams them to your browser. No key or setting is needed.
 
-The [Orderbook panel](#orderbook-and-dom) shows both as a price ladder, the DOM. The [Order Book Heatmap](#order-book-heatmap) draws the order book over time on the chart. [Tape](#tape) draws each trade on a live one-second chart.
+The [Orderbook panel](#orderbook-and-dom) shows both as a price ladder, the DOM. The [Order Book Heatmap](#order-book-heatmap) draws the order book over time on the chart. The [Volume Footprint](#volume-footprint) chart type splits each candle into the volume bought and sold at each price. [Tape](#tape) draws each trade on a live one-second chart.
 
 ## Orderbook and DOM
 
@@ -93,6 +93,33 @@ On a market without order flow the row says "No order flow for this market".
 The heatmap's settings (the gear in its legend row) have one row, **Heat**, on the **Style** tab: its colour, its opacity, and a checkbox that stops drawing it.
 
 ![The Heat row of the Style tab](../evidence/order-flow-heatmap/order-flow-heatmap-style-desktop.png)
+
+## Volume Footprint
+
+Press the chart type button in the chart toolbar (**More** first on a small phone) and choose **Volume Footprint**, below the other types. Each candle then becomes a column of price rows: the volume **sold** in each row left of the bar's centre and the volume **bought** right of it, with a thin candle at the left. Buy and sell go by whoever crossed the spread. It only shows data.
+
+![Volume Footprint on a 1-minute BTC chart: rows of sell and buy volume beside each candle](../evidence/order-flow-footprint/order-flow-footprint-rows-desktop.png)
+
+**It fills from when you switch the chart to Volume Footprint**, together with the latest trades an open Orderbook panel or Tape has already received. Earlier bars stay plain candles. It keeps collecting through a change of timeframe; changing the market or the chart type, or reloading the page, starts again.
+
+### Reading the rows
+
+- The stronger the shade, the more traded there, against the bar's largest figure. Buys take the chart's up colour and sells its down colour.
+- The height of a row follows the price scale: zoom in on prices and each row covers a narrower range.
+- When rows or bars are too small for figures, they become bars whose length is the volume. Zoomed out further, the chart shows plain candles; zoom in on time to get the rows back.
+- Point at a row (press and hold on a touchscreen) for its price range, buy and sell volume, delta (buy minus sell) and number of trades.
+
+![The details of a hovered row](../evidence/order-flow-footprint/order-flow-footprint-inspector-desktop.png)
+
+Volumes are in the base coin.
+
+### While it is waiting
+
+Until a trade arrives, the **Volume Footprint** row of the chart legend shows **Waiting on network** with the seconds waited. Press it for the details, **Retry** (connects again) and **Switch to Candle**.
+
+![The footprint waiting for its first trade](../evidence/order-flow-footprint/order-flow-footprint-waiting-desktop.png)
+
+On a [market without order flow](#which-markets-have-order-flow) the row says "No order flow for this market" and the chart shows plain candles.
 
 ## Tape
 

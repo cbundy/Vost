@@ -27,23 +27,28 @@ export const CHART_TYPE_GROUPS = [
   ],
 ] as const;
 
-export type ChartTypeId = (typeof CHART_TYPE_GROUPS)[number][number]['id'];
-
-/** Listed in the menu but not selectable until order flow data exists. */
+/** The order flow group, after the others. */
 export const ORDER_FLOW_TYPES = [
   { id: 'volume-footprint', label: 'Volume Footprint' },
   { id: 'tpo', label: 'Time Price Opportunity' },
 ] as const;
 
+export type ChartTypeId = (typeof CHART_TYPE_GROUPS)[number][number]['id'] | (typeof ORDER_FLOW_TYPES)[0]['id'];
+
 export type ChartTypeIconId = ChartTypeId | (typeof ORDER_FLOW_TYPES)[number]['id'];
 
-export const CHART_TYPES: readonly { id: ChartTypeId; label: string }[] = CHART_TYPE_GROUPS.flat();
+/** The selectable types. Time Price Opportunity is listed in the menu but not selectable yet. */
+export const CHART_TYPES: readonly { id: ChartTypeId; label: string }[] = [...CHART_TYPE_GROUPS.flat(), ORDER_FLOW_TYPES[0]];
 
 export const DEFAULT_CHART_TYPE: ChartTypeId = 'candle';
 
+export function isChartType(v: unknown): v is ChartTypeId {
+  return CHART_TYPES.some((t) => t.id === v);
+}
+
 /** A saved value as a chart type; anything unknown is Candle. */
 export function sanitizeChartType(v: unknown): ChartTypeId {
-  return CHART_TYPES.some((t) => t.id === v) ? (v as ChartTypeId) : DEFAULT_CHART_TYPE;
+  return isChartType(v) ? v : DEFAULT_CHART_TYPE;
 }
 
 /** The types drawn from closes (and, for HLC Area, the highs and lows) as lines; Pine `barcolor` does not reach them. */
@@ -68,6 +73,8 @@ export function heikinAshi(bar: Ohlc, prev?: Ohlc | null): Ohlc {
 /** One data item of the main series: the real bar (what markers, labels and the price scale read) and what is drawn. */
 export interface MainItem {
   time: UTCTimestamp;
+  /** `time` again: lightweight-charts hands a custom series' renderer its items without theirs. */
+  openTime: number;
   type: ChartTypeId;
   open: number;
   high: number;
@@ -100,6 +107,7 @@ export function mainItem(candle: Candle, prev: MainItem | null, type: ChartTypeI
   const lineColored = type === 'line' || type === 'line-markers' || type === 'step-line' || type === 'area';
   return {
     time: candle.time as UTCTimestamp,
+    openTime: candle.time,
     type,
     open,
     high,

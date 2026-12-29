@@ -53,6 +53,8 @@ import { usePineSeries } from './usePineSeries';
 import { useBarCountdown } from './chart/useBarCountdown';
 import { useOptionsStudies } from './options/useOptionsStudies';
 import { useBookHeatmap } from './chart/useBookHeatmap';
+import { useFootprint } from './chart/useFootprint';
+import { FootprintInspector } from './FootprintInspector';
 import { useTradingLines } from './chart/useTradingLines';
 import { chartPaint } from './chart/chartPaint';
 import { useTapeMarket } from './chart/useTapeMarket';
@@ -463,7 +465,8 @@ export function ChartPanel({
   }, timeframe, replayPhase);
   const optionsNotes = useOptionsStudies(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
-  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own), [indicators, timeframe, pineRuns, optionsNotes, heatmap]);
+  const footprint = useFootprint(chartApi, chartApi ? mainSeriesRef.current : null, candles, (time) => itemAt(itemsRef.current, time)?.barColor);
+  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own, footprint.legend), [indicators, timeframe, pineRuns, optionsNotes, heatmap, footprint.legend]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   /* Tape covers the chart, which stays mounted: what it shows is as it was when Tape goes off. */
   const tape = useChart((s) => s.tape);
@@ -1151,6 +1154,7 @@ export function ChartPanel({
       {drawings.picker && isGlyphKind(drawings.picker) && <IconPicker key={drawings.picker} kind={drawings.picker} onPick={drawings.choosePick} onClose={drawings.closePicker} />}
       {drawings.settings && <DrawingSettingsDialog key={drawings.settings.drawing.id} model={drawings.settings} />}
       {active && favorites.length > 0 && <FavoritesBar {...drawingControls} />}
+      {footprint.inspected && <FootprintInspector {...footprint.inspected} container={containerRef} />}
       <ChartRangeBar chartApi={chartApi} />
       <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} trading={trading.menu} />
       <PriceScaleButtons control={priceScale} mode={priceScaleMode} onMode={setPriceScaleMode} disabled={candles.length === 0} />
