@@ -6,13 +6,14 @@ import { liquidationSupport, NO_ORDER_FLOW, orderFlowSupport } from '../../../..
 import { catalogEntry } from '../../../../shared/providerCatalog.ts';
 import { inferTick } from '../../lib/domLadder';
 import { createFootprint, type Footprint, type FootprintGrid, type TradeFilter } from '../../lib/footprint';
+import { footprintColors, footprintThemeColors, type FootprintColors } from '../../lib/footprintColors';
 import { createFootprintLiquidations, type FootprintLiquidations } from '../../lib/footprintLiquidations';
 import type { FootprintSettings } from '../../lib/footprintSettings';
 import { subscribeOrderFlow, TOO_MANY } from '../../lib/orderFlow';
 import type { FootprintWait } from '../../lib/paneLegend';
 import { fetchTradeHistoryApi } from '../../lib/providers/api';
 import { createTradeHistoryPager, describeHistory, type FootprintHistoryNote, type TradeHistoryPagerOptions, type TradeHistoryState } from '../../lib/tradeHistory';
-import { chartTheme, downColor, theme, themeFont, upColor } from '../../lib/theme';
+import { themeFont } from '../../lib/theme';
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
@@ -203,6 +204,8 @@ export interface Footprinting {
   legend: { note: string | null; wait?: FootprintWait; history?: FootprintHistoryNote } | null;
   /** The row under the pointer, with the pointer's place in the price pane; null with the hover inspector off. */
   inspected: (Inspected & { x: number; y: number }) | null;
+  /** The colours the footprint draws in, for the hover card. */
+  colors: FootprintColors;
   /** The automatic row size in ticks at the chart's present scale, or null before a price step is known. */
   autoTicks(): number | null;
   /** Whether the chart's market has liquidations to mark. */
@@ -262,7 +265,7 @@ export function useFootprint(
       candles: live.current.candles,
       tick: feedRef.current?.tick() ?? null,
       settings: live.current.settings,
-      colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, line: chartTheme.scaleBorder, poc: theme.amber, valueArea: theme.text },
+      colors: footprintColors(footprintThemeColors(), live.current.settings),
       coveredFrom: feedRef.current?.coveredFrom() ?? null,
       liquidations: feedRef.current?.liquidations.bar ?? null,
       barSeconds: intervalSeconds(live.current.grid.interval),
@@ -344,5 +347,7 @@ export function useFootprint(
     };
   }, [active, supported, status, key, setChartType, market.providerId, timeZone]);
 
-  return { legend, inspected: settings.inspector ? inspected : null, autoTicks, liquidationsSupported, stripRoom };
+  const colors = footprintColors(footprintThemeColors(), settings);
+
+  return { legend, inspected: settings.inspector ? inspected : null, colors, autoTicks, liquidationsSupported, stripRoom };
 }

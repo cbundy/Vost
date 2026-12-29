@@ -130,7 +130,7 @@ Once live trades arrive, the **Volume Footprint** row of the chart legend says w
 
 ### Reading the rows
 
-- The stronger the shade, the more traded there, against the bar's largest figure. Buys take the chart's up colour and sells its down colour.
+- The stronger the shade, the more traded there, against the bar's largest figure. Buys take the chart's up colour and sells its down colour, unless the [Colors tab](#footprint-colors) sets others.
 - The height of a row follows the price scale: zoom in on prices and each row covers a narrower range.
 - When rows or bars are too small for figures, they become bars whose length is the volume. Zoomed out further, the chart shows plain candles; zoom in on time to get the rows back.
 - Point at a row (press and hold on a touchscreen) for its price range, buy and sell volume, delta (buy minus sell) and number of trades.
@@ -141,7 +141,7 @@ Volumes are in the base coin, or in USD with **Unit** set to USD.
 
 ### Footprint settings
 
-Press the gear on the **Volume Footprint** row of the chart legend. Every change shows on the chart at once, is saved with the chart and its layouts, and each setting has a **?** that explains it. The **General**, **Profile** and **Imbalance** tabs hold the settings below; the Filters and Colors tabs are not available yet.
+Press the gear on the **Volume Footprint** row of the chart legend. Every change shows on the chart at once, is saved with the chart and its layouts, and each setting has a **?** that explains it. The **General**, **Profile**, **Imbalance**, **Filters** and **Colors** tabs hold the settings below.
 
 ![The General tab of the footprint settings](../evidence/order-flow-footprint/order-flow-footprint-settings-desktop.png)
 
@@ -154,12 +154,12 @@ Press the gear on the **Volume Footprint** row of the chart legend. Every change
 
 #### Footprint display
 
-- **Display mode** - **Split** (the default) puts selling and buying side by side. **Delta** draws one bar per price, buying minus selling: right in the up colour when positive, left in the down colour when negative. **Total** draws one bar per price for buying and selling together. **Cluster** prints that total in a grid of shaded cells.
+- **Display mode** - **Split** (the default) puts selling and buying side by side. **Delta** draws one bar per price, buying minus selling: right in the buy colour when positive, left in the sell colour when negative. **Total** draws one bar per price for buying and selling together. **Cluster** prints that total in a grid of shaded cells.
 - **Split rows by** - **Time** divides each row into four parts, left to right, by when in the bar the trades happened. Numbers are left out; point at a row for its figures.
 - **Row size** - **Auto** follows the zoom; or fix it at 1 to 1000 ticks. When the rows of a fixed size get too low to read, the chart shows plain candles.
 - **Show hover inspector** - turns the card of a hovered row on or off.
 - **Candle** and **Candle Position** - the chart's candle, a thin one or none; at the left, at the right, or faintly behind the rows.
-- **Classic Presets** - **Apply** sets Split, no time split, automatic rows, the chart candle at the left and no stats rows. Unit, big trades, the inspector and the Profile and Imbalance tabs stay.
+- **Classic Presets** - **Apply** sets Split, no time split, automatic rows, the chart candle at the left and no stats rows. Unit, big trades, the inspector and the Profile, Imbalance, Filters and Colors tabs stay.
 
 ![Delta mode: one bar per price](../evidence/order-flow-footprint/order-flow-footprint-delta-desktop.png)
 
@@ -209,7 +209,7 @@ The **Profile** tab marks where each bar traded most. A bar's **point of control
 
 Levels and marks follow the row size, so zooming on prices can move them by a row.
 
-- **Liquidation markers**, under **Liquidations** - off by default. On, each position the exchange closes by force is a dot at its price in its bar: in the down colour, at the left, for a long closed (a forced sell), and in the up colour, at the right, for a short closed (a forced buy). The larger its value in USD, the larger the dot, compared with the largest on screen. **Big trades only** does not filter them.
+- **Liquidation markers**, under **Liquidations** - off by default. On, each position the exchange closes by force is a dot at its price in its bar: in the sell colour, at the left, for a long closed (a forced sell), and in the buy colour, at the right, for a short closed (a forced buy). The larger its value in USD, the larger the dot, compared with the largest on screen. **Big trades only** does not filter them.
 
 Liquidations are on [Binance Perps, Bybit Perps and OKX Perps](#which-markets-have-order-flow); on any other market the switch is greyed out and says "Not available for this market". Only liquidations from the moment you open the chart are shown: earlier bars have none, even where the footprint is filled from the trade history. Binance sends at most one liquidation per second per market (the largest of that second), so a burst shows fewer dots than there were liquidations. Bybit and OKX give the bankruptcy price of the position, which can lie beyond the prices that traded.
 
@@ -221,7 +221,7 @@ Liquidations are on [Binance Perps, Bybit Perps and OKX Perps](#which-markets-ha
 
 #### Footprint imbalance
 
-An **imbalance** is buying or selling at a price that far outweighs the other side. A strip marks it: in the up colour at the right edge of the row for buying, in the down colour at the left edge for selling. In **Split** mode the imbalanced side's cell also takes its strongest shade.
+An **imbalance** is buying or selling at a price that far outweighs the other side. A strip marks it: in the imbalance buy colour at the right edge of the row for buying, in the imbalance sell colour at the left edge for selling. Until you [set others](#footprint-colors), these are the buy and sell colours. In **Split** mode the imbalanced side's cell also takes its strongest shade.
 
 ![A footprint with imbalance strips and stacked imbalance zones](../evidence/order-flow-footprint/order-flow-footprint-imbalance-desktop.png)
 
@@ -229,7 +229,7 @@ An **imbalance** is buying or selling at a price that far outweighs the other si
 
 - **Imbalance** - on by default. Off, none of it is drawn.
 - **Stacked imbalances** - where at least this many rows next to each other in price are imbalanced on the same side, a faint zone in that side's colour covers them. 0 (the default) draws none; up to 20.
-- **Color text** - writes the numbers of imbalanced cells in the buy or sell colour. Outside Split mode a row has one number, which keeps the text colour when both sides are imbalanced.
+- **Color text** - writes the numbers of imbalanced cells in the imbalance buy or sell colour. Outside Split mode a row has one number, which keeps the text colour when both sides are imbalanced.
 - **Naked extension** - extends each stacked zone to the right until a later bar returns to any of its prices, and otherwise to the newest bar. It needs **Stacked imbalances** above 0.
 - **Ratio** - how many times larger one side must be; 3 by default, above 1 and up to 100.
 - **Skip zero values** - on by default: a price with nothing on the other side is never imbalanced. Off, any volume over nothing counts.
@@ -239,9 +239,37 @@ An **imbalance** is buying or selling at a price that far outweighs the other si
 
 Rows split by time are judged by the whole row's figures.
 
-![Color text on: the numbers of imbalanced cells in the buy and sell colours](../evidence/order-flow-footprint/order-flow-footprint-imbalance-text-desktop.png)
+![Color text on: the numbers of imbalanced cells in the imbalance colours](../evidence/order-flow-footprint/order-flow-footprint-imbalance-text-desktop.png)
 
 ![Naked extension on: stacked zones carried to the right until price returns](../evidence/order-flow-footprint/order-flow-footprint-imbalance-naked-desktop.png)
+
+#### Footprint filters
+
+The **Filters** tab clears small figures off the chart. It changes only what is drawn: every trade still counts towards the totals, the shading, the point of control and value area, the imbalances, the stats rows, the total profile and the hover card. Both thresholds are in the **Unit** of the General tab (coin or USD), and changing the unit does not convert them.
+
+- **Hide cells below** - leaves out each cell whose figure is under this volume: each side by itself in **Split** mode, the difference in **Delta**, the total in **Total** and **Cluster**. Rows split by time are judged part by part. 0 (the default) hides none.
+- **Hide values below** - keeps the cell and its shade but writes no number when its figure is under this volume. 0 (the default) hides none.
+
+![The Filters tab of the footprint settings](../evidence/order-flow-footprint/order-flow-footprint-filters-tab-desktop.png)
+
+![A footprint with small cells and small numbers hidden](../evidence/order-flow-footprint/order-flow-footprint-filters-desktop.png)
+
+#### Footprint colors
+
+The **Colors** tab sets the colours of the footprint. A colour you have not set follows the chart's theme.
+
+- **Buy** and **Sell** - the cells, the stats rows, the liquidation dots and the buy, sell and delta figures of the hover card. The candle beside each footprint keeps the chart's candle colours.
+- **POC** - the point of control, its naked extension, its price scale label and its row in the total profile.
+- **Value area** - the VAH and VAL lines, their naked extensions and price scale labels.
+- **Imbalance buy** and **Imbalance sell** - imbalance strips, stacked zones, their naked extensions and the numbers written with **Color text**. Until set, they follow **Buy** and **Sell**.
+- **Text** - the numbers written in the cells.
+- **Reset colors** - puts all seven back to following the theme.
+
+![The Colors tab of the footprint settings](../evidence/order-flow-footprint/order-flow-footprint-colors-tab-desktop.png)
+
+![A footprint with its own buy, sell and point of control colours](../evidence/order-flow-footprint/order-flow-footprint-colors-desktop.png)
+
+![The footprint after Reset colors, in the theme's colours again](../evidence/order-flow-footprint/order-flow-footprint-colors-reset-desktop.png)
 
 ### While it is waiting
 

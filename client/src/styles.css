@@ -10218,10 +10218,6 @@ fieldset.settings-row + fieldset.settings-row {
 }
 
 /* the footprint's settings dialog: the indicator settings dialog's rows, with picture buttons and stats chips */
-.fp-settings .ds-tab:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
 .fp-settings .ds-section {
   display: flex;
   align-items: center;

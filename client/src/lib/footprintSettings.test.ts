@@ -45,6 +45,15 @@ const changed: FootprintSettings = {
   imbalanceMethod: 'horizontal',
   imbalanceMinVolume: 12.5,
   liquidations: true,
+  minCellShown: 1.5,
+  minValueShown: 4,
+  buyColor: '#111111',
+  sellColor: '#222222',
+  pocColor: '#333333',
+  valueAreaColor: '#444444',
+  imbalanceBuyColor: '#555555',
+  imbalanceSellColor: '#666666',
+  textColor: '#777777',
 };
 
 describe('footprint settings', () => {
@@ -86,6 +95,15 @@ describe('footprint settings', () => {
       imbalanceMethod: 'diagonal',
       imbalanceMinVolume: 0,
       liquidations: false,
+      minCellShown: 0,
+      minValueShown: 0,
+      buyColor: null,
+      sellColor: null,
+      pocColor: null,
+      valueAreaColor: null,
+      imbalanceBuyColor: null,
+      imbalanceSellColor: null,
+      textColor: null,
     });
     expect(DISPLAY_MODE_OPTIONS.map((o) => o.label)).toEqual(['Split', 'Delta', 'Total', 'Cluster']);
   });
@@ -153,6 +171,27 @@ describe('footprint settings', () => {
     for (const liquidations of ['yes', 1, null]) expect(sanitizeFootprintSettings({ liquidations }).liquidations).toBe(false);
   });
 
+  it('takes each Filters threshold as any volume from 0, and hides nothing otherwise', () => {
+    for (const key of ['minCellShown', 'minValueShown'] as const) {
+      for (const value of [0, 0.001, 250000]) expect(sanitizeFootprintSettings({ [key]: value })[key]).toBe(value);
+      for (const value of [-1, NaN, Infinity, '5', null]) expect(sanitizeFootprintSettings({ [key]: value })[key]).toBe(0);
+    }
+  });
+
+  it('takes each colour only as #rrggbb, in lower case, else follows the theme', () => {
+    for (const key of ['buyColor', 'sellColor', 'pocColor', 'valueAreaColor', 'imbalanceBuyColor', 'imbalanceSellColor', 'textColor'] as const) {
+      expect(sanitizeFootprintSettings({ [key]: '#ABCDEF' })[key]).toBe('#abcdef');
+      for (const value of ['orange', '#fff', '#abcdef0', 'rgb(1,2,3)', 0xf7931a, null]) expect(sanitizeFootprintSettings({ [key]: value })[key]).toBeNull();
+    }
+  });
+
+  it('loads a record saved before the Filters and Colors tabs with their defaults, still the default footprint', () => {
+    const { minCellShown, minValueShown, buyColor, sellColor, pocColor, valueAreaColor, imbalanceBuyColor, imbalanceSellColor, textColor, ...old } = DEFAULT_FOOTPRINT_SETTINGS;
+    expect(sanitizeFootprintSettings(old)).toEqual(DEFAULT_FOOTPRINT_SETTINGS);
+    expect(isDefaultFootprintSettings(old as FootprintSettings)).toBe(true);
+    expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS, textColor: '#000000' })).toBe(false);
+  });
+
   it('keeps its keys in one order, however the record was written', () => {
     const shuffled = Object.fromEntries(Object.entries(changed).reverse());
     expect(Object.keys(sanitizeFootprintSettings(shuffled))).toEqual(Object.keys(DEFAULT_FOOTPRINT_SETTINGS));
@@ -164,7 +203,7 @@ describe('footprint settings', () => {
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS, stats: ['buy'] })).toBe(false);
   });
 
-  it('Classic Presets resets how it draws and keeps the unit, big trades, the inspector and the Profile and Imbalance options', () => {
+  it('Classic Presets resets how it draws and keeps the unit, big trades, the inspector and the Profile, Imbalance, Filters and Colors options', () => {
     expect(classicPreset(changed)).toEqual({
       ...DEFAULT_FOOTPRINT_SETTINGS,
       showValue: false,
@@ -192,6 +231,15 @@ describe('footprint settings', () => {
       imbalanceMethod: 'horizontal',
       imbalanceMinVolume: 12.5,
       liquidations: true,
+      minCellShown: 1.5,
+      minValueShown: 4,
+      buyColor: '#111111',
+      sellColor: '#222222',
+      pocColor: '#333333',
+      valueAreaColor: '#444444',
+      imbalanceBuyColor: '#555555',
+      imbalanceSellColor: '#666666',
+      textColor: '#777777',
 
       unit: 'usd',
       bigTrades: true,
