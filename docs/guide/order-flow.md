@@ -10,8 +10,24 @@ No screen shows this data yet: the views that draw it are being added, and each 
 |---|---|
 | Binance | yes |
 | Binance Perps | yes |
+| Bybit | yes |
+| Bybit Perps | yes |
 | Coinbase | yes |
-| Every other provider, CSV datasets and the demo data | no |
+| OKX | yes |
+| OKX Perps | yes |
+| Kraken | yes |
+| Gate | yes |
+| MEXC | yes |
+| Hyperliquid Perps | yes, 20 price levels a side |
+| Hyperliquid Spot | yes, 20 price levels a side |
+| Yahoo Finance, China and Hong Kong, CSV datasets and the demo data | no |
+
+Trade and order sizes are in the base coin, on OKX Perps too (the exchange counts contracts; Vost converts them).
+
+Two exchanges are slower than the rest:
+
+- **Gate** hands out its full order book from a copy up to about a minute old, so the book can take that long to appear, and to come back after an interruption. Trades stream straight away.
+- **Hyperliquid** sends its 20-level book only every few seconds, sometimes every 20 seconds, so the book lags behind its trades.
 
 ## "No order flow for this market"
 

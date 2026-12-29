@@ -5,6 +5,7 @@
  */
 import { bars, barAt, TIMEFRAME_SECONDS } from './data.ts';
 import type { Subscription } from './live.ts';
+import { hyperliquidBook, hyperliquidTrades } from './orderFlowExchanges.ts';
 
 export const HYPERLIQUID_HOST = 'api.hyperliquid.xyz';
 
@@ -61,10 +62,12 @@ export function hyperliquidInfo(rawBody: string, nowSec: number): { status: numb
   return { status: 422, body: null };
 }
 
-/** `{method:'subscribe', subscription:{type:'candle', coin, interval}}`. */
+/** `{method:'subscribe', subscription:{type:'candle', coin, interval}}`, or `trades` / `l2Book` for a coin. */
 export function hyperliquidSubscription(msg: unknown): Subscription | null {
   const m = msg as { method?: string; subscription?: { type?: string; coin?: string; interval?: string } };
   const sub = m?.method === 'subscribe' ? m.subscription : undefined;
+  if (sub?.coin && sub.type === 'trades') return hyperliquidTrades(sub.coin);
+  if (sub?.coin && sub.type === 'l2Book') return hyperliquidBook(sub.coin);
   const step = sub?.interval ? TIMEFRAME_SECONDS[sub.interval] : undefined;
   if (sub?.type !== 'candle' || !sub.coin || !step) return null;
   const coin = sub.coin;

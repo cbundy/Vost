@@ -215,22 +215,22 @@ describe('order flow store', () => {
   });
 
   it('leaves a fatal key out of later streams and tells whoever joins why', async () => {
-    const a = start('XBTUSD', 'kraken');
+    const a = start('AAPL', 'yahoo');
     const b = start('AAA');
     await flush();
-    last().emit('status', { status: 'error', detail: 'No order flow for this market', fatal: true, sub: 'kraken:XBTUSD' });
+    last().emit('status', { status: 'error', detail: 'No order flow for this market', fatal: true, sub: 'yahoo:AAPL' });
     expect(a.statuses).toEqual([['error', 'No order flow for this market']]);
     expect(b.statuses).toEqual([]);
-    expect(start('XBTUSD', 'kraken').statuses).toEqual([['error', 'No order flow for this market']]);
+    expect(start('AAPL', 'yahoo').statuses).toEqual([['error', 'No order flow for this market']]);
     start('BBB');
     await flush();
     expect(subs(last())).toEqual([A, B]);
   });
 
   it('closes the stream when every key is fatal and does not retry', async () => {
-    start('XBTUSD', 'kraken');
+    start('AAPL', 'yahoo');
     await flush();
-    last().emit('status', { status: 'error', detail: 'no', fatal: true, sub: 'kraken:XBTUSD' });
+    last().emit('status', { status: 'error', detail: 'no', fatal: true, sub: 'yahoo:AAPL' });
     await flush();
     expect(last().closed).toBe(true);
     vi.advanceTimersByTime(SLOW_RETRY_MS * 3);

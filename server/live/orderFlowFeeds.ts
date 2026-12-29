@@ -3,11 +3,17 @@
  * and a book feed, each on its own socket. `orderFlowFeeds()` is the only entry
  * point the order flow relay needs.
  */
-import { orderFlowSupport, type BookLevel, type OrderFlowTrade } from '../../shared/orderFlow.ts';
+import type { BookLevel, OrderFlowTrade } from '../../shared/orderFlow.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { binanceOrderFlowFeeds } from './binanceOrderFlow.ts';
+import { bybitOrderFlowFeeds } from './bybitOrderFlow.ts';
 import { coinbaseOrderFlowFeeds } from './coinbaseOrderFlow.ts';
 import type { LiveFeed } from './feeds.ts';
+import { gateOrderFlowFeeds } from './gateOrderFlow.ts';
+import { hyperliquidOrderFlowFeeds } from './hyperliquidOrderFlow.ts';
+import { krakenOrderFlowFeeds } from './krakenOrderFlow.ts';
+import { mexcOrderFlowFeeds } from './mexcOrderFlow.ts';
+import { okxOrderFlowFeeds } from './okxOrderFlow.ts';
 
 export const NO_ORDER_FLOW = 'No order flow for this market';
 
@@ -30,7 +36,7 @@ export interface OrderFlowFeedDeps {
   fetch?: FetchFn;
   /** Clock in ms; defaults to `Date.now`. */
   now?: () => number;
-  /** When the market's last book snapshot was asked for; shared to rate limit them across connections. */
+  /** When the market's last book snapshot or resubscribe was asked for; shared to rate limit them across connections. */
   snapshotGate?: { at: number };
 }
 
@@ -55,7 +61,28 @@ export function tradeItems(time: number, price: unknown, size: unknown, side: Or
 
 /** `symbol` is the trimmed, upper-cased symbol as the provider's REST API spells it. */
 export function orderFlowFeeds(provider: string, symbol: string, deps: OrderFlowFeedDeps = {}): OrderFlowFeeds | { error: string } {
-  if (!orderFlowSupport(provider)) return { error: NO_ORDER_FLOW };
-  if (provider === 'coinbase') return coinbaseOrderFlowFeeds(symbol);
-  return binanceOrderFlowFeeds(provider === 'binance' ? 'spot' : 'perps', symbol, deps);
+  switch (provider) {
+    case 'binance':
+    case 'binance-perps':
+      return binanceOrderFlowFeeds(provider === 'binance' ? 'spot' : 'perps', symbol, deps);
+    case 'coinbase':
+      return coinbaseOrderFlowFeeds(symbol);
+    case 'bybit':
+    case 'bybit-perps':
+      return bybitOrderFlowFeeds(provider === 'bybit' ? 'spot' : 'linear', symbol, deps);
+    case 'okx':
+    case 'okx-perps':
+      return okxOrderFlowFeeds(provider === 'okx' ? 'SPOT' : 'SWAP', symbol, deps);
+    case 'kraken':
+      return krakenOrderFlowFeeds(symbol, deps);
+    case 'gate':
+      return gateOrderFlowFeeds(symbol, deps);
+    case 'mexc':
+      return mexcOrderFlowFeeds(symbol, deps);
+    case 'hyperliquid-perps':
+    case 'hyperliquid-spot':
+      return hyperliquidOrderFlowFeeds(provider === 'hyperliquid-perps' ? 'perps' : 'spot', symbol, deps);
+    default:
+      return { error: NO_ORDER_FLOW };
+  }
 }

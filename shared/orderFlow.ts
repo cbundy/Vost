@@ -66,7 +66,20 @@ export function parseOrderFlowKey(key: string): { provider: string; symbol: stri
   return { provider: key.slice(0, at), symbol: key.slice(at + 1) };
 }
 
-const SUPPORTED = new Set(['binance', 'binance-perps', 'coinbase']);
+const SUPPORTED = new Set([
+  'binance',
+  'binance-perps',
+  'coinbase',
+  'bybit',
+  'bybit-perps',
+  'okx',
+  'okx-perps',
+  'kraken',
+  'gate',
+  'mexc',
+  'hyperliquid-perps',
+  'hyperliquid-spot',
+]);
 
 /** Whether this provider's markets have live trades and an order book. */
 export function orderFlowSupport(provider: string): boolean {

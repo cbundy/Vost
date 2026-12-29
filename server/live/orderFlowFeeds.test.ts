@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { orderFlowSupport } from '../../shared/orderFlow.ts';
 import { PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { SNAPSHOT_SPACING_MS } from './binanceOrderFlow.ts';
@@ -81,11 +82,18 @@ const diff = (U: number, u: number, pu?: number): string => JSON.stringify({ e: 
 const snapshot = (lastUpdateId: number): string => JSON.stringify({ lastUpdateId, bids: [['100', '2']], asks: [['101', '3']] });
 
 describe('orderFlowFeeds', () => {
+  it('has a pair of feeds for every provider with order flow', () => {
+    for (const { id } of PROVIDER_CATALOG.filter((p) => orderFlowSupport(p.id))) {
+      expect(orderFlowFeeds(id, id === 'okx-perps' ? 'BTC-USDT-SWAP' : 'BTCUSDT'), id).toHaveProperty('book');
+    }
+  });
+
   it('has no feed for any other market', () => {
     for (const { id } of [...PROVIDER_CATALOG, { id: 'nope' }]) {
-      if (['binance', 'binance-perps', 'coinbase'].includes(id)) continue;
+      if (orderFlowSupport(id)) continue;
       expect(orderFlowFeeds(id, 'BTCUSDT'), id).toEqual({ error: NO_ORDER_FLOW });
     }
+    for (const id of ['yahoo', 'cn-hk', 'nope']) expect(orderFlowSupport(id), id).toBe(false);
     expect(NO_ORDER_FLOW).toBe('No order flow for this market');
   });
 

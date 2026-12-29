@@ -6,6 +6,7 @@ import { eastmoneyHistory, eastmoneySearch, tencentHistory, tencentSearch } from
 import { bars, TIMEFRAME_SECONDS, type Bar } from './data.ts';
 import { deribit } from './deribit.ts';
 import { binanceDepth } from './orderFlow.ts';
+import { gateDepth, krakenDecimals, mexcDepth, OKX_CONTRACT } from './orderFlowExchanges.ts';
 import { indicatorFacade, indicatorSearch, scriptPage } from './pine-indicators.ts';
 import { tradingViewFacade, tradingViewSearch } from './pine-libraries.ts';
 
@@ -124,6 +125,9 @@ const KRAKEN_PAIRS: Array<[string, string, string]> = [
 ];
 
 const kraken: Handler = (url, nowSec) => {
+  // One pair asked for by name: its precision, which the order book checksum needs.
+  const wanted = url.pathname === '/0/public/AssetPairs' ? url.searchParams.get('pair') : null;
+  if (wanted) return json({ error: [], result: { [wanted]: { altname: wanted, ...krakenDecimals(wanted) } } });
   if (url.pathname === '/0/public/AssetPairs') {
     return json({ error: [], result: Object.fromEntries(KRAKEN_PAIRS.map(([key, altname, wsname]) => [key, { altname, wsname, status: 'online' }])) });
   }
@@ -180,7 +184,9 @@ export const okxRow = (b: Bar, confirm: '0' | '1', swap = false): string[] => [S
 const okx: Handler = (url, nowSec) => {
   // Swaps have no baseCcy/quoteCcy, as on the real exchange.
   if (url.pathname === '/api/v5/public/instruments' && url.searchParams.get('instType') === 'SWAP') {
-    return json({ code: '0', msg: '', data: COINS.map((c) => ({ instId: `${c}-USDT-SWAP`, baseCcy: '', quoteCcy: '', ctValCcy: c, settleCcy: 'USDT', ctType: 'linear', state: 'live' })) });
+    const wanted = url.searchParams.get('instId');
+    const data = COINS.map((c) => ({ instId: `${c}-USDT-SWAP`, baseCcy: '', quoteCcy: '', ctValCcy: c, settleCcy: 'USDT', ctType: 'linear', state: 'live', ...OKX_CONTRACT }));
+    return json({ code: '0', msg: '', data: data.filter((i) => !wanted || i.instId === wanted) });
   }
   if (url.pathname === '/api/v5/public/instruments') {
     return json({ code: '0', msg: '', data: COINS.map((c) => ({ instId: `${c}-USDT`, baseCcy: c, quoteCcy: 'USDT', state: 'live' })) });
@@ -218,6 +224,7 @@ const mexc: Handler = (url, nowSec) => {
   if (url.pathname === '/api/v3/exchangeInfo') {
     return json({ symbols: COINS.map((c) => ({ symbol: `${c}USDT`, status: '1', baseAsset: c, quoteAsset: 'USDT', isSpotTradingAllowed: true })) });
   }
+  if (url.pathname === '/api/v3/depth') return json(mexcDepth(url.searchParams.get('symbol') ?? ''));
   if (url.pathname === '/api/v3/klines') {
     const step = MEXC_STEPS[url.searchParams.get('interval') ?? ''];
     if (!step) return { status: 400, body: { msg: 'Invalid interval.', code: -1121 } };
@@ -244,6 +251,7 @@ const gate: Handler = (url, nowSec) => {
   if (url.pathname === '/api/v4/spot/currency_pairs') {
     return json(COINS.map((c) => ({ id: `${c}_USDT`, base: c, quote: 'USDT', trade_status: 'tradable' })));
   }
+  if (url.pathname === '/api/v4/spot/order_book') return json(gateDepth(url.searchParams.get('currency_pair') ?? ''));
   if (url.pathname === '/api/v4/spot/candlesticks') {
     const step = GATE_STEPS[url.searchParams.get('interval') ?? ''];
     if (!step) return invalid('Invalid request parameter `interval` value');

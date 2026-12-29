@@ -1,23 +1,24 @@
 /**
- * Order flow in the exchanges' real formats: Binance `aggTrade` and depth diff
- * frames with the matching REST depth snapshot, and Coinbase `level2_batch`.
- * The book sits around one price per symbol, so it never crosses itself, and
- * everything follows from the push tick and a per-socket count.
+ * Order flow in the exchanges' real formats: trades and order books, with the
+ * matching REST depth snapshots for the exchanges that sync from one (Binance
+ * here, Gate and MEXC). The book sits around one price per symbol, so it never
+ * crosses itself, and everything follows from the push tick and a per-socket
+ * count. The other exchanges' frames are in ./orderFlowExchanges.ts.
  */
 import { barAt, currentTick } from './data.ts';
 import type { Subscription } from './live.ts';
 
-/** Every depth socket loses this diff (counted from 1), once: the reader has to resync. */
+/** Every book socket loses (Kraken: corrupts) this update, counted from 1, once: the reader has to resync. */
 export const GAP_AT_DIFF = 12;
 /** Levels per side of a book. */
 export const BOOK_LEVELS = 50;
 /** Update ids one Binance diff covers. */
-const IDS_PER_DIFF = 10;
+export const IDS_PER_DIFF = 10;
 
 const mids = new Map<string, number>();
 
 /** The price a symbol's book is built around: fixed at first use, near its chart price. */
-function mid(symbol: string): number {
+export function mid(symbol: string): number {
   let price = mids.get(symbol);
   if (price === undefined) {
     const now = Math.floor(Date.now() / 1000);
@@ -27,18 +28,18 @@ function mid(symbol: string): number {
 }
 
 /** The price `steps` ticks above the mid (below when negative). */
-function priceAt(symbol: string, steps: number): string {
+export function priceAt(symbol: string, steps: number): string {
   const tick = 10 ** (Math.floor(Math.log10(mid(symbol))) - 4);
   return (Math.round(mid(symbol) / tick + steps) * tick).toFixed(8);
 }
 
-const size = (seed: number): string => (0.1 + ((seed * 37) % 23) / 10).toFixed(8);
+export const size = (seed: number): string => (0.1 + ((seed * 37) % 23) / 10).toFixed(8);
 
-const side = (symbol: string, direction: 1 | -1): Array<[string, string]> =>
+export const side = (symbol: string, direction: 1 | -1): Array<[string, string]> =>
   Array.from({ length: BOOK_LEVELS }, (_, i) => [priceAt(symbol, direction * (i + 1)), size(i + 1)]);
 
 /** A few levels that change on diff `n`: a new size near the touch, and one level that goes or comes back. */
-function changes(symbol: string, direction: 1 | -1, n: number): Array<[string, string]> {
+export function changes(symbol: string, direction: 1 | -1, n: number): Array<[string, string]> {
   return [
     [priceAt(symbol, direction * (1 + (n % 5))), size(n)],
     [priceAt(symbol, direction * 8), n % 2 === 0 ? '0.00000000' : size(n + 1)],
@@ -46,7 +47,7 @@ function changes(symbol: string, direction: 1 | -1, n: number): Array<[string, s
 }
 
 /** The last update id sent for any symbol: every socket of a market sees the same numbers. */
-const lastId = (): number => 1_000_000 + currentTick() * IDS_PER_DIFF;
+export const lastId = (): number => 1_000_000 + currentTick() * IDS_PER_DIFF;
 
 /**
  * `GET /api/v3/depth` and `/fapi/v1/depth`. The snapshot's id lies in the middle

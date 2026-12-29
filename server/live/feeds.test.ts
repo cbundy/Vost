@@ -54,7 +54,9 @@ describe('Kraken live', () => {
   it('maps REST pair names to websocket symbols', () => {
     expect(krakenWsSymbol('XBTUSD')).toBe('BTC/USD');
     expect(krakenWsSymbol('ETHUSDT')).toBe('ETH/USDT');
-    expect(krakenWsSymbol('XDGUSD')).toBe('XDG/USD');
+    // v2 knows Dogecoin only as DOGE: `XDG/USD` is answered "Currency pair not supported" (checked live 2026-12-29).
+    expect(krakenWsSymbol('XDGUSD')).toBe('DOGE/USD');
+    expect(krakenWsSymbol('XDGXBT')).toBe('DOGE/BTC');
   });
   it('parses a ws ohlc frame', () => {
     const raw = JSON.stringify({ channel: 'ohlc', type: 'update', data: [{ symbol: 'BTC/USD', open: 10, high: 12, low: 9, close: 11, volume: 3, interval_begin: '2023-11-14T22:00:00.000000Z', interval: 60 }] });

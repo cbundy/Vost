@@ -123,7 +123,7 @@ export function coinbaseSubscription(msg: unknown): Subscription | null {
 }
 
 /** Protobuf wire format: a varint, and a field as a varint or as length-delimited bytes. */
-function varint(value: number): number[] {
+export function varint(value: number): number[] {
   const out: number[] = [];
   let v = value;
   while (v >= 128) {
@@ -133,8 +133,8 @@ function varint(value: number): number[] {
   out.push(v);
   return out;
 }
-const intField = (field: number, value: number): number[] => [...varint(field * 8), ...varint(value)];
-const bytesField = (field: number, value: string | number[]): number[] => {
+export const intField = (field: number, value: number): number[] => [...varint(field * 8), ...varint(value)];
+export const bytesField = (field: number, value: string | number[]): number[] => {
   const bytes = typeof value === 'string' ? [...Buffer.from(value)] : value;
   return [...varint(field * 8 + 2), ...varint(bytes.length), ...bytes];
 };
@@ -197,7 +197,7 @@ export function subscribeAck(host: string, msg: unknown): string | null {
     return JSON.stringify({ type: 'subscriptions', channels: [{ name: channels?.[0], product_ids }] });
   }
   if (host === 'wbs-api.mexc.com') return JSON.stringify({ id: 0, code: 0, msg: (msg as { params?: string[] }).params?.join(',') });
-  if (host === 'api.gateio.ws') return JSON.stringify({ channel: 'spot.candlesticks', event: 'subscribe', result: { status: 'success' } });
+  if (host === 'api.gateio.ws') return JSON.stringify({ channel: (msg as { channel?: string }).channel, event: 'subscribe', result: { status: 'success' } });
   if (host === 'ws.okx.com') return JSON.stringify({ event: 'subscribe', arg: (msg as { args?: unknown[] }).args?.[0] });
   return null;
 }
