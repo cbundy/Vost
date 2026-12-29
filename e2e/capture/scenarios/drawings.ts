@@ -1,6 +1,7 @@
 import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 /** Reads the saved drawings of the demo source (waits past the 400 ms debounce first). */
 /** The trend line's anchors as fractions of the chart canvas: near the right end, so a timeframe change keeps it in view. */
@@ -475,7 +476,7 @@ export const drawings: Scenario = {
 
     await ctx.step('a timeframe change keeps time and price', async () => {
       const before = await stored();
-      await page.locator('select[title="Timeframe"]').selectOption('1h');
+      await pickTimeframe(page, '1h');
       await page.waitForTimeout(1500);
       check('drawings unchanged by the change', JSON.stringify(await stored()) === JSON.stringify(before));
     });

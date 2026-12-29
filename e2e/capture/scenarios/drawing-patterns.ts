@@ -1,5 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown> };
 type Pt = { x: number; y: number };
@@ -186,7 +187,7 @@ export const drawingPatterns: Scenario = {
       await page.waitForTimeout(500);
       check('six drawings after reload', (await stored()).length === 6);
       await ctx.screenshot('reloaded');
-      await page.locator('select[title="Timeframe"]').selectOption('1h');
+      await pickTimeframe(page, '1h');
       await page.waitForTimeout(1500);
       check('unchanged by the timeframe change', JSON.stringify(await stored()) === JSON.stringify(before));
       await ctx.screenshot('timeframe');

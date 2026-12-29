@@ -1,5 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe, currentTimeframe } from '../topbar.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown>; text?: string };
 type Pt = { x: number; y: number };
@@ -64,7 +65,7 @@ export const drawingShapes: Scenario = {
 
     /** Whether a time is a bar slot: the demo's bars are floored to the timeframe, so a slot is a multiple of it. */
     const onBar = async (time: number): Promise<boolean> => {
-      const tf = await page.locator('select[title="Timeframe"]').inputValue();
+      const tf = await currentTimeframe(page);
       const unit: Record<string, number> = { m: 60, h: 3600, d: 86400 };
       const step = Number(tf.slice(0, -1)) * (unit[tf.slice(-1)] ?? 0);
       return step > 0 && time % step === 0;
@@ -513,7 +514,7 @@ export const drawingShapes: Scenario = {
       check('both strokes keep their exact anchors after reload', strokes.every((x) => box(x) === box(before.find((b) => b.id === x.id)!)), strokes.map((x) => x.anchors.length).join());
       if (!narrow) check('the brush keeps smoothing 20 after reload', strokes.find((x) => x.tool === 'brush')?.style?.smoothing === 20);
       await ctx.screenshot('reloaded');
-      await page.locator('select[title="Timeframe"]').selectOption('1h');
+      await pickTimeframe(page, '1h');
       await page.waitForTimeout(1500);
       check('unchanged by the timeframe change', JSON.stringify(await stored()) === JSON.stringify(before));
       await ctx.screenshot('timeframe');

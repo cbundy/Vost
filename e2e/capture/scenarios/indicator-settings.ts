@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 const fixture = readFileSync(new URL('../../../client/src/lib/pine/fixtures/pane-legend.pine', import.meta.url), 'utf8');
 
@@ -60,7 +61,7 @@ export const indicatorSettings: Scenario = {
       await templateMenu.getByRole('menuitem', { name, exact: true }).click();
     };
     const timeframe = async (tf: string) => {
-      await page.locator('select[title="Timeframe"]').selectOption(tf);
+      await pickTimeframe(page, tf);
       await page.waitForTimeout(1500);
     };
     let emaColor = '';

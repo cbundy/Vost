@@ -1,6 +1,7 @@
 import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown> };
 
@@ -215,12 +216,12 @@ export const drawingSettings: Scenario = {
       const cursor = await page.locator('.chart-container').evaluate((el) => (el as HTMLElement).style.cursor);
       check('hidden on days: not hit', cursor !== 'pointer', cursor);
       await ctx.screenshot('hidden-days');
-      await page.locator('select[title="Timeframe"]').selectOption('1h');
+      await pickTimeframe(page, '1h');
       await page.waitForTimeout(1500);
       await ctx.screenshot('shown-hours');
       await page.mouse.move(mid.x - 5, mid.y - 5);
       await page.mouse.move(mid.x, mid.y, { steps: 5 });
-      await page.locator('select[title="Timeframe"]').selectOption('1d');
+      await pickTimeframe(page, '1d');
       await page.waitForTimeout(1500);
     });
 

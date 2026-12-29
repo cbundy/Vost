@@ -104,6 +104,12 @@ export const StarIcon = () => (
   </Svg>
 );
 
+export const ChevronDownIcon = () => (
+  <Svg>
+    <path d="m6 9 6 6 6-6" />
+  </Svg>
+);
+
 export const SearchIcon = () => (
   <Svg size={16}>
     <circle cx="11" cy="11" r="7" />

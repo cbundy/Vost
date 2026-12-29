@@ -1,6 +1,7 @@
 import { crc32, deflateSync } from 'node:zlib';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 /** How many pictures the server holds (-1 when it cannot be asked). */
 const SERVER_PICTURES = `fetch('/api/images').then((r) => r.json()).then((j) => j.count, () => -1)`;
@@ -217,7 +218,7 @@ export const drawingImage: Scenario = {
       check('the server still holds the picture after the reload', (await records()) === 1);
       await ctx.screenshot('reloaded');
       if (!narrow) {
-        await page.locator('select[title="Timeframe"]').selectOption('1h');
+        await pickTimeframe(page, '1h');
         await page.waitForTimeout(1500);
         check('the pictures are still stored after a timeframe change', JSON.stringify(await stored()) === before);
         await ctx.screenshot('timeframe');

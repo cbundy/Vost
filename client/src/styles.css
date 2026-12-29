@@ -4438,53 +4438,6 @@ a:hover {
 
 /* ------------------------- custom intervals dialog ------------------------- */
 
-.interval-row {
-  display: flex;
-  gap: 8px;
-}
-
-.interval-row input {
-  width: 90px;
-  min-width: 0;
-}
-
-.interval-row select {
-  flex: 1;
-  min-width: 0;
-}
-
-.interval-msg {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.interval-msg.error {
-  color: var(--red);
-}
-
-.interval-list-title {
-  margin: 16px 0 6px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.interval-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.interval-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 /* ------------------------- drawing settings dialog ------------------------- */
 
 .ds-tabs {
@@ -6346,3 +6299,441 @@ fieldset.settings-row + fieldset.settings-row {
 .options-thumb .ink { fill: var(--muted-2); stroke: var(--muted-2); }
 .options-thumb rect { stroke: none; }
 .options-thumb .stroke { fill: none; stroke-width: 1.5; }
+
+/* ------------------------------ interval picker ------------------------------ */
+
+/* The toolbar's favourites and the caret. */
+.ip-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ip-bar .ip-quick,
+.ip-bar .ip-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ip-bar .ip-caret {
+  min-width: 24px;
+  padding: 0 4px;
+}
+
+.ip-bar .ip-quick:hover:not([aria-disabled='true']),
+.ip-bar .ip-caret:hover,
+.ip-bar .ip-caret[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.ip-bar .ip-quick[aria-pressed='true'] {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.ip-bar .ip-quick[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ip-bar .ip-caret svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* A phone's toolbar row has room for the chart's interval and the caret: the favourites are starred in the grid. */
+@media (max-width: 600px) {
+  .ip-bar .ip-quick[aria-pressed='false'] {
+    display: none;
+  }
+
+  .ip-bar {
+    gap: 0;
+  }
+
+  .ip-bar .ip-quick {
+    min-width: 28px;
+    padding: 0 4px;
+  }
+
+  .ip-bar .ip-caret {
+    min-width: 20px;
+    padding: 0 2px;
+  }
+}
+
+/* The floating panels: under the toolbar buttons, and under the legend's chip. */
+.interval-pop {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  background: var(--menu-bg, var(--panel));
+  border: 1px solid var(--floating-border, var(--border));
+  border-radius: 8px;
+  box-shadow: var(--shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.5));
+  color: var(--text);
+}
+
+.interval-pop:focus {
+  outline: none;
+}
+
+.interval-pop button {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text);
+}
+
+.interval-pop button:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--hover);
+}
+
+.interval-pop button[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.interval-pop sup {
+  margin-left: 1px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 0;
+}
+
+.ip-menu {
+  width: 280px;
+  padding: 8px;
+}
+
+.ip-quickgrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.ip-cell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.interval-pop .ip-cell .ip-value {
+  flex: 1;
+  height: 32px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.interval-pop .ip-quickgrid .ip-value {
+  height: 42px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.interval-pop .ip-value[aria-disabled='true'] {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.interval-pop .ip-value[aria-current='true'] {
+  background: var(--panel-3);
+  font-weight: 700;
+}
+
+.ip-value[aria-current='true']::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 2px);
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* The star sits in the cell's corner: shown on a favourite, and on the cell under the pointer or the keyboard. */
+.interval-pop .ip-star {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  padding: 1px;
+  line-height: 0;
+  color: var(--muted);
+  opacity: 0;
+}
+
+.ip-star svg {
+  width: 10px;
+  height: 10px;
+}
+
+.ip-cell:hover .ip-star,
+.ip-cell:focus-within .ip-star {
+  opacity: 1;
+}
+
+.interval-pop .ip-star[aria-pressed='true'] {
+  color: var(--amber);
+  opacity: 1;
+}
+
+.ip-star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* No hover on touch: every star shows, faintly. */
+@media (hover: none) {
+  .interval-pop .ip-star[aria-pressed='false'] {
+    opacity: 0.45;
+  }
+}
+
+.ip-section {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.ip-row {
+  display: grid;
+  grid-template-columns: 24px repeat(5, 1fr);
+  align-items: center;
+  column-gap: 2px;
+}
+
+.ip-letter {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ip-note {
+  grid-column: 2 / -1;
+  text-align: center;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.ip-heading {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.ip-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.ip-saved .ip-heading {
+  width: 100%;
+  padding: 0 4px;
+}
+
+.ip-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.interval-pop .ip-chip .ip-value {
+  position: relative;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  font-size: 12px;
+}
+
+.interval-pop .ip-remove {
+  padding: 2px 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.ip-foot {
+  display: flex;
+  justify-content: space-between;
+}
+
+.interval-pop .ip-link {
+  padding: 6px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.interval-pop .ip-link[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+/* type-to-set */
+.ip-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.interval-pop .ip-back {
+  align-self: flex-start;
+  padding: 4px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ip-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 48px;
+}
+
+/* The attribute selectors outrank the theme's text field styling: the number is bare, big type. */
+.interval-pop .ip-form .ip-entry input.ip-number[inputmode][aria-label] {
+  box-sizing: content-box;
+  flex: none;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
+.ip-units {
+  display: flex;
+  gap: 2px;
+}
+
+.interval-pop .ip-unit {
+  width: 26px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.interval-pop .ip-unit[aria-pressed='true'] {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.interval-pop .ip-unit[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.ip-preview {
+  min-height: 48px;
+  margin: 8px 0 40px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ip-preview.error {
+  color: var(--red);
+}
+
+.interval-pop .ip-use {
+  height: 40px;
+  border-radius: 20px;
+  background: var(--primary-bg, var(--accent));
+  color: var(--primary-ink, var(--on-accent));
+  font-weight: 600;
+}
+
+.interval-pop .ip-use:hover:not(:disabled) {
+  background: var(--primary-hover, var(--accent-hover));
+}
+
+/* the legend's list */
+.ip-list {
+  width: 180px;
+  padding: 4px 6px;
+}
+
+.ip-group {
+  padding: 6px 0;
+}
+
+.ip-group + .ip-group {
+  border-top: 1px solid var(--border);
+}
+
+.ip-group .ip-heading {
+  padding: 4px 8px;
+}
+
+.ip-item {
+  display: flex;
+  align-items: center;
+}
+
+.interval-pop .ip-name {
+  flex: 1;
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.interval-pop .ip-name[aria-current='true'] {
+  background: var(--panel-3);
+  font-weight: 700;
+}
+
+.interval-pop .ip-name[aria-disabled='true'] {
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+/* The legend is click-through; the interval chip takes the pointer. */
+.chart-legend .legend-interval {
+  display: inline-block;
+  padding: 0 5px;
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  pointer-events: auto;
+}
+
+.chart-legend .legend-interval:hover {
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+}
+
+/* A title cut at its start is laid out right to left: the mark keeps the chip, a box, at its end. */
+@media (max-width: 600px) {
+  .chart-legend .legend-title:has(.legend-interval)::after {
+    content: '\200E';
+  }
+}

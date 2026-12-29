@@ -1,5 +1,5 @@
 /**
- * Custom intervals: the list a person adds from the timeframe picker, which
+ * Custom intervals: the list a person adds from the interval picker, which
  * ones a provider can serve, and the order the picker shows them in. The
  * grammar (what an interval is, its canonical spelling, its length) is shared
  * with the server in shared/market.ts.
@@ -28,6 +28,11 @@ export function sanitizeCustomTimeframes(raw: unknown): Interval[] {
 }
 
 const nativeOf = (provider: DataProvider): Timeframe[] => provider.timeframes.filter((tf) => !(provider.builtTimeframes ?? []).includes(tf));
+
+/** The timeframe a servable interval is built from, or null when the provider serves (or the demo generates) it itself. */
+export function builtBase(provider: DataProvider, iv: Interval, source: Source): Timeframe | null {
+  return provider.offline ? null : sourceBase(nativeOf(provider), iv, source);
+}
 
 /** Whether the provider can load this interval: a valid canonical one that it serves, builds, or (the demo) generates. */
 export function servable(provider: DataProvider, iv: string): boolean {
@@ -74,5 +79,5 @@ export function validateNewInterval(
   const interval = canonicalInterval(raw)!;
   if (listed.includes(interval)) return { error: `${interval} is already in the picker.` };
   if (!servable(provider, interval)) return { error: `${provider.name} cannot build ${interval}.` };
-  return { interval, base: provider.offline ? null : sourceBase(nativeOf(provider), interval, source) };
+  return { interval, base: builtBase(provider, interval, source) };
 }

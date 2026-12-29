@@ -1,5 +1,6 @@
 import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 export const barCountdown: Scenario = {
   name: 'bar-countdown',
@@ -23,10 +24,9 @@ export const barCountdown: Scenario = {
     };
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
-    const timeframe = page.locator('.topbar select[title="Timeframe"]');
     for (const tf of ['1m', '1h']) {
       await ctx.step(`timeframe ${tf}`, async () => {
-        await timeframe.selectOption(tf);
+        await pickTimeframe(page, tf);
         await page.waitForTimeout(1200);
       });
       await ctx.step(`the label ticks at ${tf}`, () => ticks(tf));

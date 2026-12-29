@@ -25,6 +25,7 @@ import type { Candle } from '../types';
 import { candlesToCsv, downloadDataUrl, downloadFile, sanitizeFileName } from '../lib/export';
 import { fmtTime } from '../lib/format';
 import { legendAdjustment, legendHtml, writeLegend, type LegendBar } from '../lib/legend';
+import { IntervalList } from './IntervalList';
 import { marketBadge } from '../lib/marketBadge';
 import { useMarketInfo } from './useMarketInfo';
 import { ChartContextMenu } from './ChartContextMenu';
@@ -809,6 +810,9 @@ export function ChartPanel({
 
   /* ---------------- legend (imperative, rAF-throttled) ---------------- */
   const legendRaf = useRef(0);
+  /* The legend's interval chip while its list is open. */
+  const [intervalChip, setIntervalChip] = useState<HTMLElement | null>(null);
+  useEffect(() => setIntervalChip(null), [timeframe]);
   /* The market's currency and badge; a ref too, for the handlers that subscribed before it arrived. */
   const { info: marketInfo, now: marketNow } = useMarketInfo();
   const market = marketInfo ? marketBadge(marketInfo, marketNow) : null;
@@ -822,7 +826,8 @@ export function ChartPanel({
     cancelAnimationFrame(legendRaf.current);
     legendRaf.current = requestAnimationFrame(() => {
       const adjustment = legendAdjustment({ providerId, symbol: chartSymbol, dataLabel, activeDatasetId });
-      writeLegend(el, legendHtml(c, dataLabel, useStore.getState().timeZone, marketRef.current, adjustment));
+      const { timeframe: interval } = chartStore.getState();
+      writeLegend(el, legendHtml(c, dataLabel, useStore.getState().timeZone, marketRef.current, adjustment, interval));
     });
   }
 
@@ -1048,10 +1053,26 @@ export function ChartPanel({
       <DrawingRail {...drawingControls} />
       <div className="chart-main">
       <div className="chart-legend">
-        <div className="legend-head" ref={legendRef} />
+        <div
+          className="legend-head"
+          ref={legendRef}
+          onClick={(e) => {
+            const chip = (e.target as Element).closest<HTMLElement>('.legend-interval');
+            if (chip) setIntervalChip((open) => (open ? null : chip));
+          }}
+        />
         <PerpStatsStrip />
         <PriceLegendRows rows={legendRows} overlays={paneStateRef.current.overlays} onSettings={setSettingsId} rowsRef={legendRowsRef} />
       </div>
+      {intervalChip && (
+        <IntervalList
+          anchor={intervalChip}
+          onClose={(refocus) => {
+            setIntervalChip(null);
+            if (refocus) intervalChip.focus();
+          }}
+        />
+      )}
       <div className="pane-legends" ref={paneLegendsRef} />
       <PaneLegendActions hosts={paneLegends.actionHosts} pineIds={pineIds} labels={paneLabels} onSettings={setSettingsId} />
       {settingsId && indicators.some((i) => i.id === settingsId) && <IndicatorSettingsDialog key={settingsId} id={settingsId} onClose={() => setSettingsId(null)} />}

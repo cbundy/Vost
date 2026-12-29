@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 interface Probe {
   cells: number;
@@ -248,7 +249,7 @@ export const layouts: Scenario = {
       await ctx.step('autosave off: a change shows the unsaved marker on the narrow screen', async () => {
         await menu.getByRole('switch', { name: 'Autosave' }).click();
         await page.keyboard.press('Escape');
-        await page.locator('.topbar select[title="Timeframe"]').selectOption('4h');
+        await pickTimeframe(page, '4h');
         await openNarrowMenu();
         await page.waitForFunction(() => document.querySelector('.layout-unsaved') != null);
         const p = await probe(page);
@@ -403,7 +404,7 @@ export const layouts: Scenario = {
       await page.keyboard.press('Escape');
       await page.getByRole('dialog', { name: 'Select layout' }).waitFor({ state: 'detached' });
       await activate(2);
-      await page.locator('.topbar select[title="Timeframe"]').selectOption('1h');
+      await pickTimeframe(page, '1h');
       await page.waitForFunction(() => [...document.querySelectorAll('.chart-cell .legend-title')].every((e) => (e.textContent ?? '').endsWith('1h')));
       await page.waitForTimeout(300);
       const tfs = await timeframes();
@@ -563,7 +564,7 @@ export const layouts: Scenario = {
       await openMenu();
       await menu.getByRole('switch', { name: 'Autosave' }).click();
       await page.keyboard.press('Escape');
-      await page.locator('.topbar select[title="Timeframe"]').selectOption('4h');
+      await pickTimeframe(page, '4h');
       await page.waitForFunction(() => document.querySelector('.layout-unsaved') != null);
       const label = await page.locator('.layout-unsaved').getAttribute('aria-label');
       log.push(`unsaved: label=${label} title=${await nameBtn.getAttribute('title')} state=${JSON.stringify(await savedState())}`);

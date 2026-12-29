@@ -6,6 +6,7 @@ import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
 import { BIG_BARS, BIG_NAME, bigSet } from './strategy-maker.ts';
 import { expectStyle } from '../theme-checks.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 /**
  * Every place the palette check does not look, and why: only content colours are left out (data the user or the
@@ -382,7 +383,7 @@ export const themeScreens: Scenario = {
       await provider.first().selectOption('binance');
       if (inMore) await page.keyboard.press('Escape');
       await page.locator('.chart-legend .legend-title', { hasText: 'BTCUSDT' }).waitFor();
-      await page.getByTitle('Timeframe').first().selectOption('1m');
+      await pickTimeframe(page, '1m');
       await page.locator('.chart-legend .legend-title', { hasText: 'Binance · BINANCE:BTCUSDT · 1m' }).waitFor();
       await page.waitForTimeout(500);
       await page.getByRole('button', { name: 'Alerts', exact: true }).click();

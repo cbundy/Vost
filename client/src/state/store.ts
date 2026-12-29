@@ -49,6 +49,7 @@ import { handoffSettingsText, type Handoff } from '../lib/backtestHandoff';
 import { DEFAULT_PARAMS, getStrategy } from '../lib/backtest/strategies';
 import type { Interval } from '../types';
 import { servable, MAX_CUSTOM_TIMEFRAMES, sanitizeCustomTimeframes } from '../lib/customTimeframes';
+import { DEFAULT_INTERVAL_FAVORITES, sanitizeIntervalFavorites } from '../lib/intervalPicker';
 import { sanitizeArmed, sanitizeRecent, withRecent } from '../lib/iconSets/prefs';
 import { isGlyphKind } from '../lib/iconSets/types';
 import { sanitizeRecentColors } from '../lib/toolbarPickers';
@@ -105,6 +106,7 @@ interface Prefs {
   /** Named indicator settings, per built-in kind or Pine script title (see lib/indicatorSettings). */
   indicatorTemplates?: IndicatorTemplates;
   drawingFavorites?: string[];
+  intervalFavorites?: Interval[];
   drawingLastTool?: Record<string, string>;
   glyphArmed?: Record<string, string>;
   glyphRecent?: Record<string, string[]>;
@@ -249,6 +251,8 @@ export interface AppState {
   indicatorTemplates: IndicatorTemplates;
   /** Rail entry keys (see lib/drawingRail.ts) the person starred, in the order the favourites bar shows them. */
   drawingFavorites: string[];
+  /** Favourite intervals, each a button on the toolbar. */
+  intervalFavorites: Interval[];
   /** The last entry used from each rail family, shown on the family's button. */
   drawingLastTool: Record<string, string>;
   /** The icon, emoji or sticker each glyph tool places next (the entry id), by tool id. */
@@ -393,6 +397,7 @@ export interface AppState {
   saveIndicatorTemplate(key: string, template: IndicatorTemplate): void;
   deleteIndicatorTemplate(key: string, name: string): void;
   toggleDrawingFavorite(key: string): void;
+  toggleIntervalFavorite(iv: Interval): void;
   setDrawingLastTool(group: string, key: string): void;
   /** Arms a glyph tool with an entry and adds it to the tool's recent picks. */
   pickGlyph(tool: string, id: string): void;
@@ -446,6 +451,7 @@ export const useStore = create<AppState>()((set, get) => {
       indicatorDefaults: s.indicatorDefaults,
       indicatorTemplates: s.indicatorTemplates,
       drawingFavorites: s.drawingFavorites,
+      intervalFavorites: s.intervalFavorites,
       drawingLastTool: s.drawingLastTool,
       glyphArmed: s.glyphArmed,
       glyphRecent: s.glyphRecent,
@@ -655,6 +661,7 @@ export const useStore = create<AppState>()((set, get) => {
     indicatorDefaults: {},
     indicatorTemplates: {},
     drawingFavorites: [],
+    intervalFavorites: [...DEFAULT_INTERVAL_FAVORITES],
     drawingLastTool: {},
     glyphArmed: {},
     glyphRecent: {},
@@ -771,6 +778,7 @@ export const useStore = create<AppState>()((set, get) => {
         indicatorDefaults: sanitizeIndicatorDefaults(prefs.indicatorDefaults),
         indicatorTemplates: sanitizeIndicatorTemplates(prefs.indicatorTemplates),
         drawingFavorites: sanitizeFavorites(prefs.drawingFavorites),
+        intervalFavorites: sanitizeIntervalFavorites(prefs.intervalFavorites),
         drawingLastTool: sanitizeLastTool(prefs.drawingLastTool),
         glyphArmed: sanitizeArmed(prefs.glyphArmed),
         glyphRecent: sanitizeRecent(prefs.glyphRecent),
@@ -1201,6 +1209,13 @@ export const useStore = create<AppState>()((set, get) => {
       const cur = get().drawingFavorites;
       const next = cur.includes(key) ? cur.filter((k) => k !== key) : sanitizeFavorites([...cur, key]);
       set({ drawingFavorites: next });
+      persistPrefs();
+    },
+
+    toggleIntervalFavorite(iv) {
+      const cur = get().intervalFavorites;
+      const next = cur.includes(iv) ? cur.filter((x) => x !== iv) : sanitizeIntervalFavorites([...cur, iv]);
+      set({ intervalFavorites: next });
       persistPrefs();
     },
 

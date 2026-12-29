@@ -1,5 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
@@ -163,7 +164,7 @@ export const drawingText: Scenario = {
         await page.waitForTimeout(400);
         check('and after a zoom', (await cursorAt({ x: first.x + 15, y: first.y + 10 })) === 'pointer');
         await ctx.screenshot('zoomed');
-        await page.locator('select[title="Timeframe"]').selectOption('1h');
+        await pickTimeframe(page, '1h');
         await page.waitForTimeout(1500);
         check('and after a timeframe change', (await cursorAt({ x: first.x + 15, y: first.y + 10 })) === 'pointer');
         check('its stored anchor never changed', JSON.stringify((await spot()).a) === JSON.stringify(first.a));

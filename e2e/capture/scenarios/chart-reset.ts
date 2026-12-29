@@ -1,4 +1,5 @@
 import type { Scenario } from '../scenario.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 export const chartReset: Scenario = {
   name: 'chart-reset',
@@ -35,7 +36,7 @@ export const chartReset: Scenario = {
     });
     await ctx.screenshot('reset');
     await ctx.step('switch to 5m and move the view', async () => {
-      await page.locator('.topbar select[title="Timeframe"]').selectOption('5m');
+      await pickTimeframe(page, '5m');
       await ctx.waitForChart();
       await page.waitForTimeout(800);
       const box = await page.locator('.chart-container').boundingBox();
