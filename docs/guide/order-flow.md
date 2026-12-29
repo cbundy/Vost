@@ -68,7 +68,7 @@ The gear beside **DOM** opens the settings. They are saved and apply to every ma
 
 ## Order Book Heatmap
 
-Open the indicators list (**Panels**, then **Indicators**) and choose **Order Book Heatmap** under **Add indicator…**. The chart then shows, behind the candles, how much size rested at each price, second by second. It only shows data.
+Press **Indicators** in the chart toolbar, choose **Order Book Heatmap**, then **+ Add to chart**. The chart then shows, behind the candles, how much size rested at each price, second by second. It only shows data.
 
 ![The Order Book Heatmap behind the candles of a 1-minute BTC chart](../evidence/order-flow-heatmap/order-flow-heatmap-bands-desktop.png)
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { setPineSource } from '../pine-editor.ts';
 
 const fixture = readFileSync(new URL('../../../client/src/lib/pine/fixtures/pane-legend.pine', import.meta.url), 'utf8');
@@ -62,14 +62,12 @@ export const chartPanes: Scenario = {
     await ctx.waitForChart();
     await ctx.step('add RSI and MACD', async () => {
       for (const kind of ['rsi', 'macd']) {
-        await showSideSection(page, 'Indicators', narrow);
-        await page.locator('#add-indicator-select').selectOption(kind);
+        await addIndicatorFromBrowser(page, kind, narrow);
       }
       await closeDrawer();
     });
     await ctx.step('add a Pine script with two titled plots and an hline', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', narrow);
       await pane.waitFor();
       await page.locator('.pine-pane .pine-editor .cm-content').waitFor();
       if (narrow) await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
@@ -155,18 +153,18 @@ export const chartPanes: Scenario = {
     await ctx.screenshot('dragged');
 
     const dragged = await probe(page);
-    await ctx.step('adding an SMA keeps the dragged Pine pane height', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('sma');
+    await ctx.step('adding an EMA keeps the dragged Pine pane height', async () => {
+      // Not the SMA, which the chart already has: the browser adds a built-in once.
+      await addIndicatorFromBrowser(page, 'ema', narrow);
       await closeDrawer();
       await page.waitForTimeout(900);
-      const after = await checkLegends('after SMA');
+      const after = await checkLegends('after EMA');
       const h = (p: PaneProbe, i: number) => p.panes[i].bottom - p.panes[i].top;
       for (const i of [1, 2, 3]) {
         const d = Math.abs(h(after, i) - h(dragged, i));
         log.push(`pane ${i} height ${Math.round(h(dragged, i))} -> ${Math.round(h(after, i))} (changed ${Math.round(d)}px)`);
         if (d > 4) await ctx.writeText('checks', log.join('\n') + '\n');
-        if (d > 4) throw new Error(`pane ${i} changed height by ${Math.round(d)}px after adding an SMA`);
+        if (d > 4) throw new Error(`pane ${i} changed height by ${Math.round(d)}px after adding an EMA`);
       }
     });
     await ctx.screenshot('kept');

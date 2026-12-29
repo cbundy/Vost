@@ -948,6 +948,7 @@ describe('chart registry and flat prefs', () => {
     indicatorTemplates: { ema: [{ name: 'Swing', params: { length: 21 } }] },
     drawingFavorites: ['ray', 'eraser'],
     intervalFavorites: ['5m', '1d'],
+    indicatorFavorites: ['rsi'],
     domSettings: { ...DEFAULT_DOM_SETTINGS, svp: false, theme: 'ocean' },
     tapeSettings: { ...DEFAULT_TAPE_SETTINGS, style: 'sphere', size: 2 },
     domGrouping: { 'binance:BTCUSDT': 10 },
@@ -1070,6 +1071,36 @@ describe('chart registry and flat prefs', () => {
     useStore.getState().init();
     app = useStore.getState();
     expect([app.drawingFavorites, app.drawingLastTool, app.cursorKind, app.favoritesBarPos]).toEqual([[], {}, 'cross', { x: 56, y: 12 }]);
+  });
+
+  it('reads the indicator favorites with sanitising, and old prefs without them load none', async () => {
+    const { useStore } = await import('./store');
+    track(useStore);
+    seedRaw('prefs.v1', JSON.stringify({ ...seed(), indicatorFavorites: ['rsi', 'nope', 'rsi', 7, 'tv:PUB;abc'] }));
+    useStore.getState().init();
+    expect(useStore.getState().indicatorFavorites).toEqual(['rsi', 'tv:PUB;abc']);
+    const old: Record<string, unknown> = seed();
+    delete old.indicatorFavorites;
+    seedRaw('prefs.v1', JSON.stringify(old));
+    useStore.getState().init();
+    expect(useStore.getState().indicatorFavorites).toEqual([]);
+  });
+
+  it('toggles an indicator favorite on and off and writes it to prefs.v1', async () => {
+    const { useStore } = await import('./store');
+    track(useStore);
+    seedRaw('prefs.v1', JSON.stringify({ ...seed(), indicatorFavorites: [] }));
+    useStore.getState().init();
+    const toggle = useStore.getState().toggleIndicatorFavorite;
+    toggle('vwap');
+    toggle('rsi');
+    toggle('bogus');
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1').indicatorFavorites).toEqual(['vwap', 'rsi']);
+    toggle('vwap');
+    useStore.getState().flushPersist();
+    expect(useStore.getState().indicatorFavorites).toEqual(['rsi']);
+    expect(stored('prefs.v1').indicatorFavorites).toEqual(['rsi']);
   });
 
   it('reads the glyph picks with sanitising: unknown tools and bad ids dropped, recents capped at 16', async () => {

@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { pickTimeframe } from '../topbar.ts';
 
@@ -24,7 +25,7 @@ const heatPixels = (page: Page): Promise<number> =>
   });
 
 /** Wheels the time scale in to the last bar or two. */
-async function zoomIn(page: Page, steps: number): Promise<void> {
+export async function zoomIn(page: Page, steps: number): Promise<void> {
   const pane = (await page.locator('.chart-container table tr:first-child td:nth-child(2)').first().boundingBox())!;
   // The wheel zooms about the pointer: at the pane's right edge, the last bar and its offset stay where they are.
   await page.mouse.move(pane.x + pane.width - 1, pane.y + pane.height / 2);
@@ -36,7 +37,7 @@ async function zoomIn(page: Page, steps: number): Promise<void> {
 }
 
 /** Drags the price scale so it spans more: the fake book's price stays put while the candles move on. */
-async function squeezePrices(page: Page, times: number): Promise<void> {
+export async function squeezePrices(page: Page, times: number): Promise<void> {
   const box = (await page.locator('.chart-container').first().boundingBox())!;
   for (let i = 0; i < times; i++) {
     await page.mouse.move(box.x + box.width - 30, box.y + box.height * 0.3);
@@ -61,7 +62,7 @@ async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
 export const orderFlowHeatmap: Scenario = {
   name: 'order-flow-heatmap',
   description:
-    'The Order Book Heatmap on a 1-minute BTC chart, fed by the fake Binance: added from the indicators list while the feed is held back (Still loading and Retry), Retry bringing the book, the bands behind the candles after some seconds, the Heat row of the Style tab, the history kept across a change of timeframe, and the note on the demo symbol',
+    'The Order Book Heatmap on a 1-minute BTC chart, fed by the fake Binance: added from the indicator browser while the feed is held back (Still loading and Retry), Retry bringing the book, the bands behind the candles after some seconds, the Heat row of the Style tab, the history kept across a change of timeframe, and the note on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {
@@ -69,7 +70,7 @@ export const orderFlowHeatmap: Scenario = {
     const narrow = viewport === 'narrow';
     const row = page.locator('.legend-row', { hasText: 'Order Book Heatmap' });
 
-    await ctx.step('add the heatmap from the indicators list while the feed does not answer', async () => {
+    await ctx.step('add the heatmap from the indicator browser while the feed does not answer', async () => {
       if (!narrow) await page.setViewportSize({ width: 1600, height: 900 });
       // The first request is never answered, so that stream stays connecting; only a new one (Retry) gets through.
       let held = false;
@@ -82,8 +83,7 @@ export const orderFlowHeatmap: Scenario = {
       const sma = page.locator('.legend-row', { hasText: 'SMA' });
       await sma.hover();
       await sma.getByRole('button', { name: /- Remove$/ }).click();
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('order-book-heatmap');
+      await addIndicatorFromBrowser(page, 'order-book-heatmap', narrow);
       if (narrow) await page.keyboard.press('Escape');
       else await showSideSection(page, 'Watchlist', narrow);
       await row.locator('.legend-row-note', { hasText: /^Still loading [3-9]s$/ }).waitFor();

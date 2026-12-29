@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { INDICATOR_META, type IndicatorKind } from '../lib/indicatorCompute';
+import { INDICATOR_META } from '../lib/indicatorCompute';
 import { isPaintedStudy } from '../lib/paintedStudies';
 import { ParamSelect } from './ParamSelect';
 import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
@@ -50,8 +50,8 @@ export function Sidebar({
   const saveCurrentDataset = useChart((s) => s.saveCurrentDataset);
   const activateDataset = useChart((s) => s.activateDataset);
   const removeDataset = useChart((s) => s.removeDataset);
-  const addIndicator = useChart((s) => s.addIndicator);
   const openPineEditor = useStore((s) => s.openPineEditor);
+  const openIndicatorBrowser = useStore((s) => s.openIndicatorBrowser);
   const removeIndicator = useChart((s) => s.removeIndicator);
   // The chart shows the dialog, so it stays open (popped out) when this panel or drawer closes.
   const setSettingsId = useChart((s) => s.openIndicatorSettings);
@@ -294,15 +294,20 @@ export function Sidebar({
           );
         })}
 
-        <AddIndicator
-          onAdd={(kind) => {
-            const id = addIndicator(kind);
-            if (kind === 'pine') {
-              drawer?.onClose();
-              openPineEditor(id);
-            }
-          }}
-        />
+        <div className="add-indicator-row">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              // The browser gives the focus back to what holds it now: the drawer's opener once the drawer closes.
+              if (drawer) drawer.onClose();
+              else e.currentTarget.focus();
+              openIndicatorBrowser();
+            }}
+          >
+            Add indicator
+          </button>
+        </div>
       </section>
       )}
 
@@ -315,33 +320,5 @@ export function Sidebar({
       {section === 'assistant' && <AssistantPanel onOpenEditor={drawer?.onClose} />}
       </div>
     </aside>
-  );
-}
-
-function AddIndicator({ onAdd }: { onAdd: (kind: IndicatorKind) => void }) {
-  const kinds: IndicatorKind[] = ['sma', 'ema', 'bb', 'vwap', 'volume', 'rsi', 'macd', 'order-book-heatmap', 'pine'];
-  return (
-    <div className="add-indicator-row">
-      <select
-        id="add-indicator-select"
-        defaultValue=""
-        onChange={(ev) => {
-          const kind = ev.target.value as IndicatorKind;
-          if (kind) {
-            onAdd(kind);
-            ev.target.value = '';
-          }
-        }}
-      >
-        <option value="" disabled>
-          Add indicator…
-        </option>
-        {kinds.map((k) => (
-          <option key={k} value={k}>
-            {INDICATOR_META[k].name}
-          </option>
-        ))}
-      </select>
-    </div>
   );
 }

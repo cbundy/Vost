@@ -1,5 +1,5 @@
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { CLOSED_LIB_PATH, CLOSED_LIB_SOURCE } from '../../fake-upstream/pine-libraries.ts';
 import { setPineSource } from '../pine-editor.ts';
 
@@ -32,8 +32,7 @@ export const pineLibraries: Scenario = {
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
     await ctx.step('add a Pine indicator', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', narrow);
       await page.getByRole(narrow ? 'dialog' : 'region', { name: 'Pine editor' }).waitFor();
       await page.locator('.pine-pane .pine-editor .cm-content').waitFor();
     });

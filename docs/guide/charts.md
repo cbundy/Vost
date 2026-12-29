@@ -50,7 +50,20 @@ The one-line legend at the top of the chart shows the symbol, the open, high, lo
 
 ## Indicators
 
-Open **Indicators** in the side panel and pick **Add indicator...**: SMA, EMA, Bollinger Bands, VWAP, Volume, RSI, MACD, or a Pine script ([Pine Script](pine.md)), which is named by the title in its code. Each row has a colour swatch, a gear (**Settings**) button, a show and hide button and a remove button, and its parameters (such as the period) edit live. RSI and MACD get their own panes under the chart, and so does a Pine script that is not drawn on the price.
+Press **Indicators** in the chart toolbar to open the indicator browser over the chart, or press **Add indicator** in the side panel's Indicators section. Type to search by name, category or description, pick a card, and press **+ Add to chart**. The browser stays open so you can add more; close it with Escape, its close button or a click outside it.
+
+![The indicator browser: preview cards on the left, the selected indicator's details on the right](../evidence/indicator-browser/indicator-browser-popular-desktop.png)
+
+- **Popular** has the built-in indicators: SMA, EMA and Bollinger Bands (Trend), VWAP and Volume (Volume), RSI and MACD (Momentum) and the [Order Book Heatmap](order-flow.md#order-book-heatmap) (Order flow). One that is already on the chart reads **Added**.
+- **New** lists them newest first.
+- **Mine** has **New Pine script**, which adds a script and opens the Pine editor ([Pine Script](pine.md)), and the [TradingView indicators](pine.md) your Vost server keeps.
+- **Favorites** lists what you starred with the star button beside **Add to chart**.
+
+**Active** (top right) lists what is on the chart, each with a button that opens its [settings](#indicator-settings). With an [assistant](assistant.md) set up, **Ask in your own words** offers questions to send to it.
+
+![Active in workspace lists the chart's indicators](../evidence/indicator-browser/indicator-browser-active-desktop.png)
+
+The side panel's Indicators section (**Panels**, then **Indicators**) lists the chart's indicators. A Pine script is named by the title in its code. Each row has a colour swatch, a gear (**Settings**) button, a show and hide button and a remove button, and its parameters (such as the period) edit live. RSI and MACD get their own panes under the chart, and so does a Pine script that is not drawn on the price.
 
 Each of those panes has a small legend at its top-left with the indicator's name and its parameters (for example `RSI 14` or `MACD 12 26 9`; a Pine script shows its title and its input values), then the value of each plot in the plot's colour. The values follow the crosshair; with the crosshair off the chart they show the last bar, and a bar where a plot has no value shows `-`. The pane's price scale carries a label for each plot's last value and for fixed levels such as the RSI 30 and 70 lines or a Pine `hline`.
 

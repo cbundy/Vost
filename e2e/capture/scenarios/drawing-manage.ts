@@ -1,5 +1,6 @@
 import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
 import type { Scenario } from '../scenario.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { storedSources } from '../saved.ts';
 
@@ -86,8 +87,7 @@ export const drawingManage: Scenario = {
     await ctx.step('the Remove menu counts and removes tools, off-chart indicators and everything', async () => {
       await draw('Lines', 'Trend line', TREND);
       const panelWasOpen = (await page.locator('#sidebar').count()) > 0;
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('rsi');
+      await addIndicatorFromBrowser(page, 'rsi', narrow);
       if (narrow) {
         const dlg = page.getByRole('dialog', { name: 'Sidebar' });
         await dlg.getByRole('button', { name: 'Close sidebar' }).click();

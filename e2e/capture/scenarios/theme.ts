@@ -1,7 +1,7 @@
 import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser, indicatorBrowser } from '../indicator-browser.ts';
 import { setPineSource } from '../pine-editor.ts';
 import { OM, expectStyle, readStyles } from '../theme-checks.ts';
 import { openMarketFooter } from '../theme-footer.ts';
@@ -58,7 +58,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
   const sidebar = page.locator('#sidebar');
   const close = page.getByRole('button', { name: 'Close sidebar' });
   const trigger = page.getByRole('button', { name: 'Panels', exact: true });
-  const openers = { Indicators: 'Indicators', 'Object tree': 'Layers: Object tree', Watchlist: 'Watchlist' } as const;
+  const openers = { 'Object tree': 'Layers: Object tree', Watchlist: 'Watchlist' } as const;
   const opener = (name: keyof typeof openers) => page.locator('header.topbar-om').getByRole('button', { name: openers[name], exact: true });
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? '');
   const noSideScroll = async (label: string) => {
@@ -95,6 +95,14 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
     expectStyle(notes, 'Layers gap', l.gap, '6px');
     expectStyle(notes, 'Layers font', l.font, '11px / 600');
   }
+  // Indicators opens the indicator browser, not the panel.
+  const indicators = page.locator('header.topbar-om').getByRole('button', { name: 'Indicators', exact: true });
+  await indicators.click();
+  await indicatorBrowser(page).waitFor();
+  expectStyle(notes, 'Indicators opens the indicator browser, not the panel', await sidebar.count(), 0);
+  await page.keyboard.press('Escape');
+  await indicatorBrowser(page).waitFor({ state: 'detached' });
+  expectStyle(notes, 'Escape on the browser returns focus to Indicators', await focused(), 'Indicators');
   await trigger.click();
   const menu = page.getByRole('dialog', { name: 'Panels' });
   await menu.waitFor();
@@ -253,7 +261,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
     }
     await page.setViewportSize({ width: 800, height: 900 });
     await page.waitForTimeout(300);
-    await opener('Indicators').click();
+    await opener('Object tree').click();
     await sidebar.waitFor();
     const d = await boxOf(page, '#sidebar');
     const top = await boxOf(page, 'header.topbar-om');
@@ -371,8 +379,7 @@ export const theme: Scenario = {
     });
     await ctx.screenshot('openmarket-chart-detail');
     await ctx.step('the Pine editor follows the theme', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', narrow);
       await page.locator('.pine-pane .pine-editor .cm-content').waitFor();
       await setPineSource(page, SCRIPT);
       await page.waitForTimeout(800);
@@ -549,8 +556,7 @@ export const theme: Scenario = {
       }
     });
     await ctx.step('OpenMarket indicator settings: tabs, a checkbox, a focused number input, a hovered button', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('ema');
+      await addIndicatorFromBrowser(page, 'ema', narrow);
       await page.getByRole('button', { name: 'Settings Exponential moving average' }).click();
       const dlg = page.locator('.modal').filter({ has: page.getByRole('tab', { name: 'Visibility' }) });
       await dlg.waitFor();

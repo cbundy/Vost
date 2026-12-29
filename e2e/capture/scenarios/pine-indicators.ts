@@ -1,5 +1,5 @@
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { CLOSED_INDICATOR_SHORT_ID } from '../../fake-upstream/pine-indicators.ts';
 
 export const pineIndicators: Scenario = {
@@ -18,8 +18,7 @@ export const pineIndicators: Scenario = {
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
     await ctx.step('open the Pine pane: its head has the Libraries and TradingView indicators buttons', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', narrow);
       await page.getByRole(narrow ? 'dialog' : 'region', { name: 'Pine editor' }).waitFor();
       await page.getByRole('button', { name: 'Libraries', exact: true }).waitFor();
     });

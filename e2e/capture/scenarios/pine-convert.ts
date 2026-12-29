@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { addToChart, setPineSource } from '../pine-editor.ts';
 
 const legacy = readFileSync(new URL('../../../client/src/lib/pine/fixtures/legacy-wavetrend.pine', import.meta.url), 'utf8');
@@ -14,8 +14,7 @@ export const pineConvert: Scenario = {
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
     await ctx.step('add a Pine indicator', async () => {
-      await showSideSection(page, 'Indicators', viewport === 'narrow');
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', viewport === 'narrow');
       // the add closes the narrow drawer and opens the editor pane (a dialog on narrow)
       await page.getByRole(viewport === 'narrow' ? 'dialog' : 'region', { name: 'Pine editor' }).waitFor();
       await page.locator('.pine-pane .pine-editor .cm-content').waitFor();

@@ -2,6 +2,7 @@ import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
 import { BIG_BARS, BIG_NAME, bigSet } from './strategy-maker.ts';
@@ -359,8 +360,7 @@ export const themeScreens: Scenario = {
     });
 
     await ctx.step('Pine pane and editor', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', narrow);
       await page.locator('.pine-pane .pine-editor .cm-content').waitFor();
       if (!narrow) await closeSidebar();
       await setPineSource(page, MESSAGES_SCRIPT);

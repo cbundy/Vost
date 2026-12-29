@@ -1,5 +1,5 @@
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 
 export const btPineRole: Scenario = {
   name: 'bt-pine-role',
@@ -18,8 +18,7 @@ export const btPineRole: Scenario = {
     /** Opens the TradingView indicators dialog from the Pine pane, opening the pane first when it is closed. */
     const openDialog = async () => {
       if (!(await button.isVisible())) {
-        await showSideSection(page, 'Indicators', narrow);
-        await page.locator('#add-indicator-select').selectOption('pine');
+        await addIndicatorFromBrowser(page, 'pine', narrow);
         await page.getByRole(narrow ? 'dialog' : 'region', { name: 'Pine editor' }).waitFor();
       }
       await button.click();

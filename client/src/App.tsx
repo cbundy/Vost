@@ -4,6 +4,7 @@ import { ChartGrid } from './components/ChartGrid';
 import { AlertPopup } from './components/AlertPopup';
 import { AppFooter } from './components/AppFooter';
 import { Inbox } from './components/Inbox';
+import { IndicatorBrowser } from './components/IndicatorBrowser';
 import { CsvImportModal } from './components/CsvImportModal';
 import { PinePane } from './components/PinePane';
 import { Sidebar } from './components/Sidebar';
@@ -75,6 +76,14 @@ export default function App() {
     openerRef.current?.focus();
   }, []);
 
+  const browserOpen = useStore((s) => s.indicatorBrowserOpen);
+  /** Shows the Assistant section: the desktop panel, or the drawer, which gives the focus back to what holds it now. */
+  const openAssistant = useCallback(() => {
+    useStore.getState().setSidePanel('assistant');
+    if (!isDrawer) return setPanelCollapsed(false);
+    if (document.activeElement instanceof HTMLButtonElement) openerRef.current = document.activeElement;
+    setDrawerOpen(true);
+  }, [isDrawer, setPanelCollapsed]);
   // Every way into alerts: the side panel's Alerts section, on the create view when a level is given (the chart menu's
   // "Add alert at"), else on the list, on the tab that holds `alert` when one is named (the popup).
   const setSidePanel = useStore((s) => s.setSidePanel);
@@ -175,6 +184,7 @@ export default function App() {
           )}
         </div>
         <AppFooter chartId={activeChartId} />
+        {browserOpen && <IndicatorBrowser onOpenAssistant={openAssistant} onOpenEditor={drawerShown ? closeDrawer : undefined} />}
         {csvOpen && <CsvImportModal onClose={() => setCsvOpen(false)} />}
         {inboxOpen && <Inbox onClose={() => setInboxOpen(false)} />}
         <AlertPopup onOpenAlerts={(alert) => openAlerts({ alert })} />

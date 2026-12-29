@@ -675,7 +675,7 @@ button.icon {
   margin-top: 8px;
 }
 
-.add-indicator-row select {
+.add-indicator-row button {
   flex: 1;
 }
 
@@ -2404,6 +2404,418 @@ table.data-table td.side-short {
   height: 100%;
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
   transition: width 0.15s ease;
+}
+
+/* -------------------------- indicator browser ------------------------ */
+/* Still 0150 (docs/spikes/openmarket-video): a search bar, the tabs, then the list and the detail pane. */
+.modal-overlay.ib-overlay {
+  backdrop-filter: none;
+  padding: 20px;
+}
+
+.ib {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(1060px, 100%);
+  height: min(690px, calc(100vh - 40px));
+  height: min(690px, calc(100dvh - 40px));
+}
+
+.ib-search,
+.ib-tabs,
+.ib-pane {
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dialog);
+}
+
+.ib-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 16px;
+}
+
+.ib-search:focus-within {
+  border-color: var(--border-3);
+}
+
+:root[data-theme] .ib .ib-search input[type='search'],
+:root[data-theme] .ib .ib-search input[type='search']:hover,
+:root[data-theme] .ib .ib-search input[type='search']:focus {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  font-size: 16px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  text-overflow: ellipsis;
+}
+
+.ib-search .ib-active-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ib-search .ib-active-toggle[aria-pressed='true'] {
+  background: var(--panel-3);
+}
+
+.ib-tabs-row {
+  display: flex;
+  flex: none;
+  justify-content: center;
+}
+
+.ib-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+}
+
+.ib .ib-tab {
+  padding: 6px 16px;
+  font-weight: 600;
+  background: transparent;
+  border-color: transparent;
+}
+
+.ib .ib-tab[aria-selected='true'],
+.ib .ib-tab[aria-selected='true']:hover {
+  color: var(--bg);
+  background: var(--accent-2);
+}
+
+.ib-panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 638fr) minmax(0, 406fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+}
+
+.ib-pane {
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.ib-heading {
+  margin: 0;
+  font-size: 16px;
+}
+
+.ib-byline {
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ib-empty {
+  margin: 40px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.ib-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px 12px;
+}
+
+.ib-official + .ib-cards {
+  margin-top: 12px;
+}
+
+.ib-ask + .ib-cards {
+  margin-top: 0;
+}
+
+.ib .ib-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  height: auto;
+  padding: 4px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.ib .ib-card[aria-pressed='true'] {
+  background: var(--panel-3);
+  border-color: var(--border-3);
+}
+
+.ib-card-preview,
+.ib-detail-preview,
+.ib-active-preview {
+  display: block;
+  object-fit: cover;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.ib-card-preview,
+.ib-detail-preview {
+  width: 100%;
+  aspect-ratio: 5 / 3;
+}
+
+.ib-noimage {
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+.ib-card-name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ib-ask {
+  margin-bottom: 16px;
+}
+
+.ib-ask-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ib-ask-note {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ib-ask-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ib .ib-question {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  height: auto;
+  padding: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+}
+
+.ib-active {
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.ib-active li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.ib .ib-active-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: auto;
+  padding: 2px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+
+.ib .ib-active-main:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.ib-active-preview {
+  flex: none;
+  width: 56px;
+  height: 42px;
+}
+
+.ib-active-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ib-added {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ib-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ib-detail > * {
+  flex: none;
+}
+
+.ib-detail-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ib-detail h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.ib-detail h4 {
+  margin: 0;
+}
+
+.ib-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ib .ib-add {
+  flex: 1;
+  height: 40px;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--accent-2);
+}
+
+.ib .ib-add[aria-disabled='true'] {
+  color: var(--text);
+  cursor: default;
+  background: transparent;
+  border-color: var(--border-3);
+}
+
+.ib .ib-star {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+.ib-description {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.ib-info {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+}
+
+.ib-info dt,
+.ib-info dd {
+  padding: 8px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ib-info dt {
+  color: var(--muted);
+}
+
+.ib-info dd {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+/* A full-width sheet: the list and the detail pane stack, and Add comes before the picture. */
+@media (max-width: 700px) {
+  .modal-overlay.ib-overlay {
+    padding: 0;
+  }
+
+  .ib {
+    gap: 8px;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    padding: 8px;
+    background: var(--panel);
+  }
+
+  .ib-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .ib-pane {
+    padding: 12px;
+  }
+
+  .ib .ib-tab {
+    padding: 6px 12px;
+  }
+
+  .ib-active-label,
+  .ib-ask-note,
+  .ib-search > .topbar-icon {
+    display: none;
+  }
+
+  /* The question fits on a phone; what is typed stays 16px, so iOS does not zoom in. */
+  .ib-search input::placeholder {
+    font-size: 14px;
+  }
+
+  .ib-ask-head button {
+    margin-left: auto;
+  }
+
+  .ib-ask-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ib .ib-question {
+    gap: 2px;
+    padding: 8px 12px;
+  }
+
+  .ib-detail-title,
+  .ib-actions {
+    order: -1;
+  }
+
+  .ib-detail-title {
+    order: -2;
+  }
 }
 
 /* ------------------------------ modal ------------------------------- */

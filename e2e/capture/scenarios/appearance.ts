@@ -3,6 +3,7 @@ import { CHART_PALETTES, type PaletteColors } from '../../../client/src/lib/char
 import { PALETTE_IDS, type ModeId, type PaletteId } from '../../../shared/themes.ts';
 import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { groundPixel } from './theme.ts';
 
@@ -231,8 +232,7 @@ export const appearance: Scenario = {
       await ctx.screenshot(`${mode}-${palette}`);
     }
     await ctx.step('open the Pine editor', async () => {
-      await showSideSection(page, 'Indicators', false);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', false);
       await page.locator('.pine-pane .pine-editor .cm-content').waitFor();
     });
     for (const mode of MODES) {

@@ -1,4 +1,5 @@
 import type { Scenario } from '../scenario.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
 
@@ -33,8 +34,7 @@ export const pineSecurity: Scenario = {
       await page.locator('.chart-legend .legend-ohlc').waitFor();
     });
     await ctx.step('add a Pine indicator that reads the daily EMA', async () => {
-      await showSideSection(page, 'Indicators', false);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', false);
       await pane.waitFor();
       await setPineSource(page, SCRIPT);
       await page.locator('.pine-error').waitFor({ state: 'detached' });

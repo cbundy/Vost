@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { setPineSource } from '../pine-editor.ts';
 import { pickTimeframe } from '../topbar.ts';
 
@@ -89,8 +89,7 @@ export const indicatorSettings: Scenario = {
     if (narrow) {
       await page.setViewportSize({ width: 360, height: 740 });
       await ctx.step('the dialog fits 360 px', async () => {
-        await showSideSection(page, 'Indicators', true);
-        await page.locator('#add-indicator-select').selectOption('ema');
+        await addIndicatorFromBrowser(page, 'ema', true);
         await gear('Exponential moving average').click();
         await dlg.waitFor();
         const d = await dlg.boundingBox();
@@ -144,13 +143,12 @@ export const indicatorSettings: Scenario = {
       await page.getByRole('region', { name: 'Pine editor' }).waitFor({ state: 'detached' });
     };
     await ctx.step('add an EMA, an RSI and a Pine script with a sub pane', async () => {
-      await showSideSection(page, 'Indicators', false);
-      for (const kind of ['ema', 'rsi']) await page.locator('#add-indicator-select').selectOption(kind);
+      for (const kind of ['ema', 'rsi']) await addIndicatorFromBrowser(page, kind, false);
       emaColor = await row('Exponential moving average').locator('.indicator-color').evaluate((el) => {
         const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(getComputedStyle(el).backgroundColor)!;
         return '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
       });
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', false);
       await closeEditor();
       await page.locator('.pane-legend').nth(1).waitFor();
       await page.waitForTimeout(800);
@@ -297,7 +295,7 @@ export const indicatorSettings: Scenario = {
     });
 
     await ctx.step('the Source tab of VWAP', async () => {
-      await page.locator('#add-indicator-select').selectOption('vwap');
+      await addIndicatorFromBrowser(page, 'vwap', false);
       await page.getByRole('button', { name: 'Settings VWAP' }).click();
       await dlg.waitFor();
       check('one Rolling bars field', (await dlg.getByLabel('Rolling bars*', { exact: true }).count()) === 1);
@@ -432,11 +430,13 @@ export const indicatorSettings: Scenario = {
       await gear('Exponential moving average').click();
       await menuItem('Use these settings for new ones');
       await closeDialog();
-      await page.locator('#add-indicator-select').selectOption('ema');
-      const second = page.locator('.indicator-item').filter({ hasText: 'Exponential moving average' }).nth(1);
-      const v = await second.getByLabel('Length').inputValue();
+      // The browser adds a built-in once, so the new EMA takes the place of the old one.
+      await row('Exponential moving average').getByTitle('Remove').click();
+      await addIndicatorFromBrowser(page, 'ema', false);
+      const fresh = row('Exponential moving average');
+      const v = await fresh.getByLabel('Length').inputValue();
       check('a new EMA starts from the saved length (20)', v === '20', v);
-      await second.getByRole('button', { name: 'Settings Exponential moving average' }).click();
+      await fresh.getByRole('button', { name: 'Settings Exponential moving average' }).click();
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
       check('and starts with All intervals off', (await allIntervals.getAttribute('aria-checked')) === 'false');
       await intervalsButton.click();
@@ -465,7 +465,7 @@ export const indicatorSettings: Scenario = {
     });
 
     await ctx.step('a Bollinger band turned off and a Pine plot restyled', async () => {
-      await page.locator('#add-indicator-select').selectOption('bb');
+      await addIndicatorFromBrowser(page, 'bb', false);
       await page.getByRole('button', { name: /^Settings Bollinger/ }).click();
       await dlg.getByRole('tab', { name: 'Style' }).click();
       check('rows Upper, Middle, Lower', (await dlg.locator('.ind-plot-name').allTextContents()).join(',') === 'Upper,Middle,Lower');

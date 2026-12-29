@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
+import { indicatorBrowser } from '../indicator-browser.ts';
 
 interface Layout {
   scrollWidth: number;
@@ -210,7 +211,7 @@ export const responsive: Scenario = {
       }
       expect((await drawer.getByRole('button', { name: 'Watchlist', exact: true }).getAttribute('aria-pressed')) === 'true', 'the drawer does not open on the stored Watchlist section');
       await drawer.getByRole('button', { name: 'Indicators', exact: true }).click();
-      await drawer.locator('#add-indicator-select').waitFor();
+      await drawer.getByRole('button', { name: 'Add indicator', exact: true }).waitFor();
       await ctx.screenshot('drawer-indicators');
       await drawer.getByRole('button', { name: 'Watchlist', exact: true }).click();
       await ctx.screenshot('drawer');
@@ -218,15 +219,23 @@ export const responsive: Scenario = {
       await drawer.waitFor({ state: 'detached' });
     });
 
-    await ctx.step('the Indicators opener opens the drawer on Indicators', async () => {
+    await ctx.step('the Layers opener opens the drawer on the Object tree', async () => {
       await page.setViewportSize({ width: 360, height: 740 });
-      await opener('Indicators').click();
+      await opener('Layers: Object tree').click();
       await drawer.waitFor({ state: 'visible' });
-      expect((await drawer.getByRole('button', { name: 'Indicators', exact: true }).getAttribute('aria-pressed')) === 'true', 'Indicators not pressed in the drawer');
-      await drawer.locator('#add-indicator-select').waitFor({ state: 'visible' });
+      expect((await drawer.getByRole('button', { name: 'Object tree', exact: true }).getAttribute('aria-pressed')) === 'true', 'Object tree not pressed in the drawer');
       await drawer.getByRole('button', { name: 'Watchlist', exact: true }).click();
       await page.keyboard.press('Escape');
       await drawer.waitFor({ state: 'detached' });
+    });
+
+    await ctx.step('the Indicators button opens the indicator browser, not the drawer', async () => {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await opener('Indicators').click();
+      await indicatorBrowser(page).waitFor();
+      expect((await drawer.count()) === 0, 'the drawer opened too');
+      await page.keyboard.press('Escape');
+      await indicatorBrowser(page).waitFor({ state: 'detached' });
     });
 
     await ctx.step('Import CSV from the drawer closes it first', async () => {
@@ -369,16 +378,19 @@ export const responsive: Scenario = {
     await ctx.step('the openers switch sections and the active one collapses the panel', async () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.waitForTimeout(250);
-      const names = ['Watchlist', 'Layers: Object tree', 'Indicators'];
+      const names = ['Watchlist', 'Layers: Object tree'];
       const pressed = async (name: string) => (await opener(name).getAttribute('aria-pressed')) === 'true';
       // the drawer opened on Data and library left the stored section on it: the desktop panel shows the same one
       await page.locator('#sidebar').getByRole('button', { name: 'Import CSV' }).waitFor();
       await opener('Watchlist').click();
       expect(await pressed('Watchlist'), 'Watchlist did not become pressed');
       await opener('Indicators').click();
-      await page.locator('#add-indicator-select').waitFor();
-      expect((await pressed('Indicators')) && !(await pressed('Watchlist')), 'only Indicators should be pressed');
-      await opener('Indicators').click();
+      await indicatorBrowser(page).waitFor();
+      await page.keyboard.press('Escape');
+      await indicatorBrowser(page).waitFor({ state: 'detached' });
+      await opener('Layers: Object tree').click();
+      expect((await pressed('Layers: Object tree')) && !(await pressed('Watchlist')), 'only Layers should be pressed');
+      await opener('Layers: Object tree').click();
       await page.locator('#sidebar').waitFor({ state: 'detached' });
       expect((await page.locator('[aria-label="Resize sidebar"]').count()) === 0, 'splitter shown while collapsed');
       for (const name of names) expect(!(await pressed(name)), `${name} still pressed while collapsed`);

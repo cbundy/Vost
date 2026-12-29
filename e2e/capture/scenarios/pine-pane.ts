@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Scenario } from '../scenario.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { addToChart, setPineSource } from '../pine-editor.ts';
 
@@ -21,8 +22,7 @@ export const pinePane: Scenario = {
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
     await ctx.step('add a Pine indicator', async () => {
-      await openSidebar();
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', narrow);
       await pane.waitFor();
       await page.locator('.pine-pane .pine-editor .cm-content').waitFor();
       if (narrow) await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });

@@ -19,6 +19,7 @@ import { loadJson, saveJson, debounce, removeKey, flushStorage, onStorageOutage,
 import { browserTimeZone, isValidTimeZone } from '../lib/time';
 import type { SyncChange } from '../lib/layoutSync';
 import { sanitizeTimeRange } from '../lib/timeRange';
+import { sanitizeIndicatorFavorites } from '../lib/indicatorCatalog';
 import * as wl from '../lib/watchlist';
 import { sanitizePriceScaleMode } from '../lib/priceScaleMode';
 import { sanitizeChartType } from '../lib/chartTypes';
@@ -112,6 +113,8 @@ interface Prefs {
   indicatorTemplates?: IndicatorTemplates;
   drawingFavorites?: string[];
   intervalFavorites?: Interval[];
+  /** The indicator browser's starred entries (ids of lib/indicatorCatalog). */
+  indicatorFavorites?: string[];
   /** The DOM ladder's columns, marks and theme (see lib/domSettings). */
   domSettings?: DomSettings;
   /** The Tape view's speed, prints and what it shows (see lib/tapeSettings). */
@@ -283,6 +286,9 @@ export interface AppState {
   drawingFavorites: string[];
   /** Favourite intervals, each a button on the toolbar. */
   intervalFavorites: Interval[];
+  indicatorFavorites: string[];
+  /** The indicator browser overlay (not saved). */
+  indicatorBrowserOpen: boolean;
   domSettings: DomSettings;
   tapeSettings: TapeSettings;
   domGrouping: DomGroupings;
@@ -419,6 +425,9 @@ export interface AppState {
   setDockHeight(px: number): void;
   /** Opens the Pine editor pane with this indicator selected on the active chart. */
   openPineEditor(id: string): void;
+  openIndicatorBrowser(): void;
+  closeIndicatorBrowser(): void;
+  toggleIndicatorFavorite(id: string): void;
   closePineEditor(): void;
   togglePineEditor(): void;
   setDrawingMagnet(v: boolean): void;
@@ -491,6 +500,7 @@ export const useStore = create<AppState>()((set, get) => {
       indicatorTemplates: s.indicatorTemplates,
       drawingFavorites: s.drawingFavorites,
       intervalFavorites: s.intervalFavorites,
+      indicatorFavorites: s.indicatorFavorites,
       domSettings: s.domSettings,
       tapeSettings: s.tapeSettings,
       domGrouping: s.domGrouping,
@@ -705,6 +715,8 @@ export const useStore = create<AppState>()((set, get) => {
     indicatorTemplates: {},
     drawingFavorites: [],
     intervalFavorites: [...DEFAULT_INTERVAL_FAVORITES],
+    indicatorFavorites: [],
+    indicatorBrowserOpen: false,
     domSettings: { ...DEFAULT_DOM_SETTINGS },
     tapeSettings: { ...DEFAULT_TAPE_SETTINGS },
     domGrouping: {},
@@ -826,6 +838,7 @@ export const useStore = create<AppState>()((set, get) => {
         indicatorTemplates: sanitizeIndicatorTemplates(prefs.indicatorTemplates, customTimeframes),
         drawingFavorites: sanitizeFavorites(prefs.drawingFavorites),
         intervalFavorites: sanitizeIntervalFavorites(prefs.intervalFavorites),
+        indicatorFavorites: sanitizeIndicatorFavorites(prefs.indicatorFavorites),
         domSettings: sanitizeDomSettings(prefs.domSettings),
         tapeSettings: sanitizeTapeSettings(prefs.tapeSettings),
         domGrouping: sanitizeDomGroupings(prefs.domGrouping),
@@ -1193,6 +1206,21 @@ export const useStore = create<AppState>()((set, get) => {
 
     setDockHeight(px) {
       set({ dockHeight: sanitizeStoredSize(px, DOCK_DEFAULT) });
+      persistPrefs();
+    },
+
+    openIndicatorBrowser() {
+      set({ indicatorBrowserOpen: true });
+    },
+
+    closeIndicatorBrowser() {
+      set({ indicatorBrowserOpen: false });
+    },
+
+    toggleIndicatorFavorite(id) {
+      const cur = get().indicatorFavorites;
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : sanitizeIndicatorFavorites([...cur, id]);
+      set({ indicatorFavorites: next });
       persistPrefs();
     },
 
