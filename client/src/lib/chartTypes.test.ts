@@ -16,12 +16,13 @@ const COLORS = { up: 'UP', down: 'DOWN' };
 const items = (type: ChartTypeId, candles = FIVE, barColors?: Map<number, string>) => mainItems(candles, barColors, type, COLORS);
 
 describe('chart types', () => {
-  it('has thirteen types', () => {
-    expect(CHART_TYPES).toHaveLength(13);
+  it('has fourteen types, Volume Footprint among them', () => {
+    expect(CHART_TYPES).toHaveLength(14);
+    expect(sanitizeChartType('volume-footprint')).toBe('volume-footprint');
   });
 
   it('reads junk as Candle', () => {
-    for (const junk of [undefined, null, 3, {}, 'Candle', 'volume-footprint', 'tpo']) expect(sanitizeChartType(junk)).toBe('candle');
+    for (const junk of [undefined, null, 3, {}, 'Candle', 'tpo']) expect(sanitizeChartType(junk)).toBe('candle');
     for (const t of CHART_TYPES) expect(sanitizeChartType(t.id)).toBe(t.id);
   });
 

@@ -58,7 +58,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
   const sidebar = page.locator('#sidebar');
   const close = page.getByRole('button', { name: 'Close sidebar' });
   const trigger = page.getByRole('button', { name: 'Panels', exact: true });
-  const openers = { 'Object tree': 'Layers: Object tree', Watchlist: 'Watchlist' } as const;
+  const openers = { 'Objects': 'Layers: Objects', Watchlist: 'Watchlist' } as const;
   const opener = (name: keyof typeof openers) => page.locator('header.topbar-om').getByRole('button', { name: openers[name], exact: true });
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? '');
   const noSideScroll = async (label: string) => {
@@ -107,7 +107,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
   const menu = page.getByRole('dialog', { name: 'Panels' });
   await menu.waitFor();
   const rows = (await menu.getByRole('button').allInnerTexts()).join(', ');
-  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Options, Orderbook, Data and library, Assistant, Indicators, Object tree, Alerts');
+  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Options, Orderbook, Data and library, Assistant, Indicators, Objects, Alerts');
   // textContent: the headings as written; CSS upper-cases them.
   const headings = (await menu.locator('.tb-panels-heading').allTextContents()).join(', ');
   expectStyle(notes, 'Panels menu headings', headings, 'Lists, Order flow, Stats, News & chat, Yours');
@@ -291,7 +291,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
     }
     await page.setViewportSize({ width: 800, height: 900 });
     await page.waitForTimeout(300);
-    await opener('Object tree').click();
+    await opener('Objects').click();
     await sidebar.waitFor();
     const d = await boxOf(page, '#sidebar');
     const top = await boxOf(page, 'header.topbar-om');

@@ -189,3 +189,24 @@ describe('the VWAP legend', () => {
     expect(priceLegendRows([spec('vwap', { style })], '1d', {})[0].name).toBe('VWAP');
   });
 });
+
+describe('the Volume Footprint legend row', () => {
+  const wait = { elapsed: 3, retry: () => undefined, switchToCandle: () => undefined };
+  const rows = (footprint: Parameters<typeof priceLegendRows>[6]) => priceLegendRows([spec('ema')], '1m', {}, null, null, {}, footprint);
+
+  it('follows the indicators, with a status chip and what the wait offers', () => {
+    const [ema, row] = rows({ note: 'Waiting on network 3s', wait });
+    expect(ema.chartType).toBeUndefined();
+    expect(row).toEqual({ id: 'volume-footprint', kind: 'builtin', name: 'Volume Footprint', params: [], hidden: false, pending: false, chartType: true, note: 'Waiting on network 3s', chip: true, wait });
+  });
+
+  it('has no chip once trades arrive, and nothing to open without order flow', () => {
+    expect(rows({ note: null })[1]).not.toHaveProperty('note');
+    const none = rows({ note: 'No order flow for this market' })[1];
+    expect([none.note, none.chip, none.wait]).toEqual(['No order flow for this market', true, undefined]);
+  });
+
+  it('is absent while the chart type is another', () => {
+    expect(rows(null).map((r) => r.name)).toEqual(['EMA 200']);
+  });
+});

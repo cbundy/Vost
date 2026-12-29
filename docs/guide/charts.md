@@ -26,7 +26,7 @@ The button beside the timeframe in the toolbar shows the chart type in use and o
 | **Area** | The close line, filled down to the bottom of the chart. |
 | **Baseline** | The close line, in the up colour above the middle of the prices on screen and in the down colour below it. |
 
-Changing the type redraws the same bars: drawings, indicators, backtest trades, alerts and the price scale stay as they are. A Pine script's `barcolor` colours the candle and bar types, not the lines and areas. **Volume Footprint**, **Time Price Opportunity** and **Hide bars** are listed but not available yet; they come with order flow.
+Changing the type redraws the same bars: drawings, indicators, backtest trades, alerts and the price scale stay as they are. A Pine script's `barcolor` colours the candle and bar types, not the lines and areas. **Volume Footprint** shows each candle's buy and sell volume by price, on a market with [order flow](order-flow.md#volume-footprint). **Time Price Opportunity** and **Hide bars** are listed but not available yet.
 
 ![Hollow candles](../evidence/chart-types/chart-types-hollow-candle-desktop.png)
 

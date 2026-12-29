@@ -30,7 +30,8 @@ function draw(type: ChartTypeId, options: Partial<MainSeriesOptions> = {}, visib
   const view = new MainSeriesView();
   const items = mainItems(BARS, undefined, type, { up: 'UP', down: 'DOWN' });
   const data: PaneRendererCustomData<Time, MainItem> = {
-    bars: items.map((item, i) => ({ x: x(i), time: i, originalData: item, barColor: item.color })),
+    // As lightweight-charts hands them on: an item's own `time` is not on `originalData`.
+    bars: items.map(({ time: _, ...item }, i) => ({ x: x(i), time: i, originalData: item as MainItem, barColor: item.color })),
     barSpacing: SPACING,
     visibleRange: visible,
     conflationFactor: 1,
@@ -92,6 +93,15 @@ describe('main series', () => {
     expect(rects(draw('hollow-candle'), 'UP')).toHaveLength(0);
     expect(rects(draw('hollow-candle'), 'DOWN')).toHaveLength(1);
     expect(rects(draw('hollow-candle'), 'BORDER-UP').length).toBeGreaterThan(0);
+  });
+
+  it('leaves the bars the footprint owns to it, and draws the others as plain candles', () => {
+    const bodies = (calls: Call[]) => calls.filter((c) => c.op === 'fillRect' && (c.fill === 'UP' || c.fill === 'DOWN'));
+    expect(draw('volume-footprint')).toEqual(draw('candle'));
+    // The first two bars are up and the third is down: with the second owned, one of each is left.
+    const calls = draw('volume-footprint', { footprintOwns: (time) => time === 2 });
+    expect(bodies(calls).map((c) => c.fill)).toEqual(['UP', 'DOWN']);
+    expect(draw('volume-footprint', { footprintOwns: () => true })).not.toContainEqual(expect.objectContaining({ op: 'fillRect' }));
   });
 
   it('scales Volume Bars bodies by volume against the largest visible bar', () => {

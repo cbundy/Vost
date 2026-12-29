@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import type { Rect } from '../../lib/drawingSelection';
 import { CURSOR } from '../../lib/drawingRail';
-import { setStyle, type Drawing, type DrawingsState } from '../../lib/drawings';
+import type { DrawingsState } from '../../lib/drawings';
 import { pickValid, VISIBILITY_FIELDS, type TimeframeKind } from '../../lib/drawingStyle';
 import type { Pt } from '../../lib/drawingGeometry';
 import { useStore } from '../../state/store';
@@ -49,6 +49,8 @@ type Deps = {
   containerRef: RefObject<HTMLDivElement | null>;
   hiddenRef: MutableRefObject<boolean>;
   toolRef: MutableRefObject<string>;
+  /** The drawing actions' style write. */
+  writeStyle(id: string, partial: Readonly<Record<string, unknown>>): void;
   /** A drag is in progress. */
   isDragging(): boolean;
   /** The settings dialog or the note or table editor is open. */
@@ -60,7 +62,7 @@ type Deps = {
  * primitive calls it (once per frame) on every chart repaint, so the toolbar follows a pan, a zoom, a price-scale drag
  * and a resize. The model changes only when something it shows changed.
  */
-export function useDrawingToolbar({ getState, setState, selectedRef, primRef, containerRef, hiddenRef, toolRef, isDragging, isEditing }: Deps) {
+export function useDrawingToolbar({ getState, setState, selectedRef, primRef, containerRef, hiddenRef, toolRef, writeStyle, isDragging, isEditing }: Deps) {
   const [model, setModel] = useState<ToolbarModel | null>(null);
   const lastRef = useRef('');
   /** How far the user dragged the toolbar from its spot: kept while the chart lives, whatever is selected. */
@@ -131,22 +133,10 @@ export function useDrawingToolbar({ getState, setState, selectedRef, primRef, co
     };
   }, []);
 
-  /** Replaces a drawing's style: one undo step, and a no-op when it is unchanged. */
-  const writeStyle = useCallback(
-    (id: string, next: (d: Drawing) => Record<string, unknown> | undefined) => {
-      const st = getState();
-      const d = st.drawings.find((x) => x.id === id);
-      if (!d) return;
-      const state = setStyle(st, id, next(d));
-      if (state !== st) setState(state, true);
-    },
-    [getState, setState],
-  );
-
   const edits = useMemo<ToolbarEdits>(
     () => ({
-      setStyleField: (id, key, value) => writeStyle(id, (d) => withStyleValue(d.style, key, value)),
-      setStyleFields: (id, partial) => writeStyle(id, (d) => ({ ...d.style, ...partial })),
+      setStyleField: (id, key, value) => writeStyle(id, withStyleValue({}, key, value)),
+      setStyleFields: writeStyle,
       saveDefault: (id) => {
         const d = getState().drawings.find((x) => x.id === id);
         const fields = d && getTool(d.tool)?.settings;
@@ -154,15 +144,14 @@ export function useDrawingToolbar({ getState, setState, selectedRef, primRef, co
         if (!d || !fields || !prim) return;
         useStore.getState().setDrawingDefault(d.tool, pickValid(fields, prim.styleValues(d)));
       },
-      applyDefault: (id) =>
-        writeStyle(id, (d) => {
-          const defaults = useStore.getState().drawingDefaults;
-          if (!Object.prototype.hasOwnProperty.call(defaults, d.tool)) return d.style;
-          // The tool's own keys come from the default; visibility switches and unknown keys stay.
-          const next = { ...d.style };
-          for (const f of getTool(d.tool)?.settings ?? []) delete next[f.key];
-          return { ...next, ...defaults[d.tool] };
-        }),
+      applyDefault: (id) => {
+        const d = getState().drawings.find((x) => x.id === id);
+        const defaults = useStore.getState().drawingDefaults;
+        if (!d || !Object.prototype.hasOwnProperty.call(defaults, d.tool)) return;
+        // The tool's own keys come from the default; visibility switches and unknown keys stay.
+        const cleared = Object.fromEntries((getTool(d.tool)?.settings ?? []).map((f) => [f.key, undefined]));
+        writeStyle(id, { ...cleared, ...defaults[d.tool] });
+      },
     }),
     [writeStyle, getState, primRef],
   );

@@ -32,6 +32,8 @@ export interface MainSeriesColors {
 
 export interface MainSeriesOptions extends CustomSeriesOptions, MainSeriesColors {
   chartType: ChartTypeId;
+  /** Volume Footprint: whether the footprint primitive draws the bar at this time, which is then left to it. */
+  footprintOwns?: (time: number) => boolean;
 }
 
 export type MainSeriesApi = ISeriesApi<'Custom', Time, MainItem | WhitespaceData<Time>, MainSeriesOptions, SeriesPartialOptions<MainSeriesOptions>>;
@@ -303,6 +305,10 @@ export class MainSeriesView implements ICustomSeriesPaneView<Time, MainItem, Mai
         case 'candle':
         case 'heikin-ashi':
           candles(s, bars, o, () => width, spacing, () => false);
+          break;
+        case 'volume-footprint':
+          // Plain candles for the bars the footprint does not draw: no data, or too small to read.
+          candles(s, bars.filter((b) => !o.footprintOwns?.(b.item.openTime)), o, () => width, spacing, () => false);
           break;
         case 'hollow-candle':
           candles(s, bars, o, () => width, spacing, (b) => b.item.close >= b.item.open);

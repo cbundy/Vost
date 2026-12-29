@@ -159,7 +159,7 @@ Right-click a drawing to select it and open its menu, headed by its name (or its
 - **Rename**: type a name in the menu and press Enter (Escape cancels). The name is up to 60 characters and shows in the menu header.
 - **Clone**: puts a copy just above the original. Holding **Ctrl or Cmd** while you drag a drawing clones it and drags the copy; one undo removes both. On a locked drawing it clones without moving.
 - **Copy and paste**: **Ctrl or Cmd+C** copies the selected drawing and **Ctrl or Cmd+V** pastes it on top of the active chart, selected. The clipboard is shared by every chart in the tab, so you can paste onto a chart showing another symbol; the copy keeps its times and prices.
-- **Hide**: takes the drawing off the chart (not painted, not clickable, not picked by a selection box, no axis labels). A hidden drawing cannot be right-clicked, so show it again from the Object tree below, or with undo. This is separate from **Hide all drawings** in the rail.
+- **Hide**: takes the drawing off the chart (not painted, not clickable, not picked by a selection box, no axis labels). A hidden drawing cannot be right-clicked, so show it again from [Objects](#objects) below, or with undo. This is separate from **Hide all drawings** in the rail.
 - **Order**: drawings paint in order, the last on top. Bring to front, Bring forward, Send backward and Send to back change it.
 
 ![A trend line pasted onto a chart of another symbol](../evidence/drawing-manage/drawing-manage-pasted-other-chart-desktop.png)
@@ -196,21 +196,38 @@ A selected path, brush or highlighter stroke keeps its own colour and shows a do
 
 ![A selected path with its toolbar, below a brush and a highlighter stroke](../evidence/drawing-toolbar/drawing-toolbar-path-desktop.png)
 
-### Object tree
+### Objects
 
-The **Layers** button in the chart toolbar (the **Object tree** section of the side panel) lists every drawing of the active chart, top-most first. Switching the active chart, its symbol or its data changes the list; with no drawings it says "No drawings on this chart".
+The **Layers** button in the chart toolbar (the **Objects** section of the side panel) lists what is on the active chart. Switching the active chart, its symbol or its data changes the lists.
 
-![The Object tree beside the chart](../evidence/drawing-manage/drawing-manage-tree-desktop.png)
+![The Objects panel beside the chart](../evidence/drawing-manage/drawing-manage-tree-desktop.png)
 
-Each row shows the tool's icon, the drawing's name (or its tool) and four buttons: the **eye** hides or shows it, the **lock** locks or unlocks it, the **pencil** renames it and the **bin** deletes it. A hidden drawing's row is dimmed; so is one that does not show on the current timeframe (its tooltip says so).
+**Sources** has the chart's symbol with its data feed, then one row per indicator. An indicator's **eye** hides or shows it, the same as the eye in the chart's legend; a hidden indicator's row is dimmed.
 
-- **Select**: click a row to select that drawing on the chart; **Shift+click** adds or removes it. Selected rows are marked. While Hide all is on, the list says so and a click does not select.
-- **Rename**: double-click the name or press the pencil, type, then Enter (Escape cancels, leaving the field keeps the name).
+#### Object tree
+
+**Drawings** lists every drawing, top-most first ("No drawings on this chart" when there are none). Each row shows the tool's icon, the drawing's name (or its tool) and an **eye**. Point at a row (or tab to it) for **Locate** (scrolls the chart to the drawing; not for drawings pinned to the screen), **Delete**, **Lock** or **Unlock**, **Settings** and **Hide** or **Show**. A hidden drawing's row is dimmed; so is one that does not show on the current timeframe (its tooltip says so).
+
+- **Select**: click a row to select that drawing on the chart and open its [properties](#object-properties); **Shift+click** adds or removes it. Selected rows are marked. While Hide all is on, the list says so and a click does not select.
+- **Several at once**: with two or more selected, a bar under the list has **Hide**, **Lock** or **Unlock**, **Delete** and a close button that clears the selection.
+- **Rename**: double-click the name, type, then Enter (Escape cancels, leaving the field keeps the name).
 - **Reorder**: drag a row; a line shows where it will land. Dropping it lower in the list sends the drawing further back in the paint order.
+
+![Two drawings selected, with the selection bar](../evidence/drawing-manage/drawing-manage-objects-selection-desktop.png)
 
 ![Dragging a row to reorder](../evidence/drawing-manage/drawing-manage-tree-drag-desktop.png)
 
-Every change from the list is one undo step on that chart, the same as from the keyboard or the menu.
+#### Object properties
+
+With the Objects section open, selecting one drawing (in the list or on the chart) shows its properties. The back arrow returns to the list and keeps the selection; the eye, bin and target buttons hide, delete and locate the drawing.
+
+![The properties of a path after changing its colour, width and line style](../evidence/drawing-manage/drawing-manage-objects-properties-edited-desktop.png)
+
+- **Stroke**: the colour (as a hex code or from the swatch) and its opacity, the line style and the width, for tools that have them. The tool's other style settings follow.
+- **Position**: the number of anchor points and, for up to three, each point's price and UTC time (its place on the screen for a pinned drawing).
+- **Show on**: **All intervals**, a chip for each timeframe unit, and **This and above**, **This and below** or **Only this**, counted from the chart's unit. Switching All intervals off keeps only the chart's unit.
+
+A change shows on the chart when you finish it (pick a colour, release a slider, press Enter or leave a field) and is one undo step. Locked drawings can be edited here too.
 
 ## Settings
 
