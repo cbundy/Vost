@@ -7,6 +7,7 @@ import { useStore } from '../state/store';
 import { DownloadDataDialog } from './DownloadDataDialog';
 import { LayoutNameDialog } from './LayoutNameDialog';
 import { OpenLayoutDialog } from './OpenLayoutDialog';
+import { TemplatesDialog } from './TemplatesDialog';
 import { UnsavedLayoutDialog } from './UnsavedLayoutDialog';
 
 
@@ -51,6 +52,7 @@ function ActiveDialog({ dialog }: { dialog: NonNullable<LayoutDialog> }) {
   const renameLayout = useStore((s) => s.renameLayout);
   const createLayout = useStore((s) => s.createLayout);
   const openLayout = useStore((s) => s.openLayout);
+  const saveAsTemplate = useStore((s) => s.saveAsTemplate);
   const setDialog = useLayoutUi((s) => s.setDialog);
   const cur = currentEntry(saved);
   const name = cur?.name ?? 'Unnamed';
@@ -88,6 +90,22 @@ function ActiveDialog({ dialog }: { dialog: NonNullable<LayoutDialog> }) {
       return <DownloadDataDialog onClose={close} />;
     case 'open':
       return <OpenLayoutDialog onClose={close} onOpen={(id) => (id === saved.currentId ? close() : leaveLayout(() => openLayout(id)))} />;
+    case 'template':
+      return (
+        <LayoutNameDialog
+          title="Save as template"
+          label="Template name"
+          initial={name}
+          okLabel="OK"
+          onClose={close}
+          onSubmit={(n) => {
+            saveAsTemplate(n);
+            close();
+          }}
+        />
+      );
+    case 'templates':
+      return <TemplatesDialog onClose={close} />;
     case 'unsaved': {
       const go = dialog.then;
       return (

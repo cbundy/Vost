@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fromPrefixed, toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { getProvider } from '../lib/providers';
-import { directRow, openPick, searchAll, toRow, type SearchResult, type SearchRow } from '../lib/providers/searchAll';
+import { directRow, openPick, searchAll, toRow, SEARCH_DELAY_MS, type SearchResult, type SearchRow } from '../lib/providers/searchAll';
 import { groupByMarket, groupSymbols } from '../lib/providers/symbolMatch';
 import type { SymbolSuggestion } from '../lib/providers';
 import { useStore } from '../state/store';
@@ -10,7 +10,6 @@ import { useChart, useChartStore } from '../state/chartContext';
 const ROW_H = 36;
 const VIEW_H = 340;
 const OVERSCAN = 6;
-const SEARCH_DELAY_MS = 250;
 
 /** One line of the list; `tag` is the market of a search result and the exchange of a browsed symbol. */
 interface Item extends SearchRow {

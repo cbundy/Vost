@@ -29,8 +29,9 @@ export const SETTINGS_PAGES: Entry[] = [
   { group: 'Help', id: 'releases', label: 'Release notes', icon: <NotesIcon />, href: `${PROVIDER_GITHUB_URL}/releases` },
 ];
 
-export function SettingsDialog({ onClose, initialPage = 'appearance' }: { onClose: () => void; initialPage?: SettingsPageId }) {
-  const [page, setPage] = useState<SettingsPageId>(initialPage);
+/** `request` changes each time the dialog is asked for again while open: it then goes to `initialPage`, when one is named. */
+export function SettingsDialog({ onClose, initialPage, request }: { onClose: () => void; initialPage?: SettingsPageId; request?: object }) {
+  const [page, setPage] = useState<SettingsPageId>(initialPage ?? 'appearance');
   // Performance stays mounted once opened, so looking at another page does not cancel a running benchmark.
   const [performanceOpened, setPerformanceOpened] = useState(initialPage === 'performance');
   useTopKeydown(true, (ev) => {
@@ -40,6 +41,12 @@ export function SettingsDialog({ onClose, initialPage = 'appearance' }: { onClos
     setPage(id);
     if (id === 'performance') setPerformanceOpened(true);
   };
+  // Asked for again while open: adjusted during the render, as React advises for state that follows a prop.
+  const [seen, setSeen] = useState(request);
+  if (request !== seen) {
+    setSeen(request);
+    if (initialPage) pick(initialPage);
+  }
 
   return (
     <div className="modal-overlay settings-overlay" onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}>

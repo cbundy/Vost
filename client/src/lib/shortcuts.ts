@@ -7,7 +7,7 @@ import { DRAWING_TOOL_KEYS, type DrawingKeyAction, type KeyLike, type ShortcutTo
 import type { LayoutKeyAction } from './layoutKeys';
 import type { StrategyKeyAction } from './strategyKeys';
 
-export const SHORTCUT_GROUPS = ['Chart and drawings', 'Layouts', 'Help', 'Strategy maker'] as const;
+export const SHORTCUT_GROUPS = ['General', 'Chart and drawings', 'Layouts', 'Help', 'Strategy maker'] as const;
 export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number];
 
 /** Keys held together, as `KeyboardEvent.key` values; `Mod` is Ctrl, or Cmd on a Mac; `Alt` is Option on a Mac. */
@@ -17,6 +17,7 @@ export type Shortcut = { group: ShortcutGroup; label: string; chords: Chord[] } 
   | { handler: 'drawing'; action: NonNullable<DrawingKeyAction> }
   | { handler: 'layout'; action: NonNullable<LayoutKeyAction> }
   | { handler: 'help'; action: 'manual' }
+  | { handler: 'palette'; action: 'toggle' }
   | { handler: 'strategy'; action: NonNullable<StrategyKeyAction> }
 );
 
@@ -34,6 +35,7 @@ const TOOL_LABELS: Record<ShortcutToolId, string> = {
 };
 
 export const SHORTCUTS: Shortcut[] = [
+  { group: 'General', label: 'Open the command palette', handler: 'palette', action: 'toggle', chords: [['Mod', 'k']] },
   ...Object.entries(DRAWING_TOOL_KEYS).map(([code, id]) => chart(TOOL_LABELS[id], `tool:${id}`, ['Alt', code.slice('Key'.length).toLowerCase()])),
   chart('Cancel or deselect', 'escape', ['Escape']),
   chart('Undo', 'undo', ['Mod', 'z']),

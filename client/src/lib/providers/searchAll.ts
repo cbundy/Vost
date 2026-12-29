@@ -7,6 +7,9 @@ import { euronextListing, fromPrefixed, marketName, toPrefixed } from '../../../
 import { getProvider } from './index';
 import type { SymbolSuggestion } from './http';
 
+/** How long after the last keystroke a search is asked. */
+export const SEARCH_DELAY_MS = 250;
+
 /** The providers every name search asks besides the chart's own. */
 const EVERYWHERE = ['yahoo', 'binance'];
 

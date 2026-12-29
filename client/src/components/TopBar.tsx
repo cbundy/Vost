@@ -1,5 +1,5 @@
-import { useState, type Ref } from 'react';
-import { SettingsDialog } from './SettingsDialog';
+import type { Ref } from 'react';
+import { SettingsDialog, type SettingsPageId } from './SettingsDialog';
 import { TopBarOpenMarket } from './TopBarOpenMarket';
 import type { PanelOpenersProps } from './PanelOpeners';
 import { useTopBarControls } from './topBarControls';
@@ -11,6 +11,10 @@ export function TopBar({
   alertsRef,
   pineToggleRef,
   panels,
+  settings,
+  onOpenSettings,
+  onCloseSettings,
+  onOpenPalette,
 }: {
   onImportCsv: () => void;
   onOpenInbox: () => void;
@@ -19,8 +23,12 @@ export function TopBar({
   pineToggleRef?: Ref<HTMLButtonElement>;
   /** The side panel openers, which the top bar holds. */
   panels: PanelOpenersProps;
+  /** The open Settings dialog and the page it was asked for; null while closed. It renders here, under the top bar's styles. */
+  settings: { page?: SettingsPageId } | null;
+  onOpenSettings: () => void;
+  onCloseSettings: () => void;
+  onOpenPalette: () => void;
 }) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const c = useTopBarControls({ onImportCsv, onOpenInbox });
 
   return (
@@ -30,11 +38,12 @@ export function TopBar({
         onOpenInbox={onOpenInbox}
         onOpenAlerts={onOpenAlerts}
         alertsRef={alertsRef}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={onOpenSettings}
+        onOpenPalette={onOpenPalette}
         pineToggleRef={pineToggleRef}
         panels={panels}
       />
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {settings && <SettingsDialog onClose={onCloseSettings} initialPage={settings.page} request={settings} />}
     </header>
   );
 }
