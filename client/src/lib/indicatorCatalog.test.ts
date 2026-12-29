@@ -59,6 +59,8 @@ describe('indicator catalogue', () => {
     expect(kinds).not.toContain('greek-exposure');
     expect(kinds).not.toContain('options-heatmap');
     expect(kinds).not.toContain('exposure-history');
+    expect(kinds).not.toContain('implied-volatility');
+    expect(kinds).not.toContain('risk-reversal-skew');
     expect(kinds).not.toContain('flow-by-strike');
     expect(kinds).not.toContain('net-flow');
     expect(kinds).not.toContain('options-dashboard');

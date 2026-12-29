@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OptionsCurrency, OptionsSnapshot } from '../../shared/options.ts';
 import { createOptionsCache, type OptionsCache } from './cache.ts';
+import { atmIv30, riskReversal30 } from '../../shared/optionsVol.ts';
 import { createTradeWindow } from './tradeWindow.ts';
 import { openOptionsHistoryStore, type OptionsHistoryStore } from './historyStore.ts';
 import { createOptionsRecorder, OPTIONS_RECORD_MS, type OptionsRecorder, type OptionsRecorderDeps } from './recorder.ts';
@@ -88,13 +89,37 @@ describe('options recorder', () => {
     await advance(1);
     expect(loads).toEqual(['BTC', 'ETH']);
     for (const c of ['BTC', 'ETH'] as const) {
-      expect(store.range(c, 0, 2 ** 40, 300, 10)).toEqual([{ time: FIRST, spot: 95_000, total: 4, above: 7, below: -3, strikes: [[90_000, -3], [100_000, 7]] }]);
+      expect(store.range(c, 0, 2 ** 40, 300, 10)).toEqual([{ time: FIRST, spot: 95_000, total: 4, above: 7, below: -3, strikes: [[90_000, -3], [100_000, 7]], atmIv: null, rr25: null }]);
     }
     await advance(2 * OPTIONS_RECORD_MS);
     expect(times()).toEqual([FIRST, FIRST + 300, FIRST + 600]);
     expect(times('ETH')).toEqual(times());
     expect(loads).toHaveLength(6);
     expect(logs).toEqual([]);
+  });
+
+  it('records the snapshot’s 30-day ATM IV and 25 delta risk reversal', async () => {
+    const chain = (): OptionsSnapshot['instruments'] =>
+      [20, 50].flatMap((days) =>
+        [
+          ['call', 90_000, 0.8, 0.5],
+          ['call', 100_000, 0.3, 0.55],
+          ['call', 110_000, 0.1, 0.52],
+          ['put', 90_000, -0.2, 0.66],
+          ['put', 100_000, -0.4, 0.6],
+          ['put', 110_000, -0.8, 0.58],
+        ].map(([type, strike, delta, markIv]) => ({ type, strike, delta, markIv, forward: 95_000, expiry: Date.now() + days * 86_400_000 }) as OptionsSnapshot['instruments'][number]),
+      );
+    let loaded!: OptionsSnapshot;
+    load = async (currency) => (loaded = { ...snapshot(currency), instruments: chain() });
+    make().start();
+    await advance(3 * 60_000);
+    const [row] = store.range('ETH', 0, 2 ** 40, 300, 10);
+    const atmIv = atmIv30(loaded.instruments, loaded.asOf);
+    const rr25 = riskReversal30(loaded.instruments, loaded.asOf);
+    expect(atmIv).not.toBeNull();
+    expect(rr25).not.toBeNull();
+    expect([row!.atmIv, row!.rr25]).toEqual([atmIv, rr25]);
   });
 
   it('waits out a timer that fires early by the clock', async () => {
@@ -149,7 +174,7 @@ describe('options recorder', () => {
 
   it('prunes on every tick, even when the load fails', async () => {
     const old = FIRST - 86_400;
-    for (const time of [old - 300, old, old + 300]) store.upsert('BTC', { time, spot: 1, total: 0, above: 0, below: 0, strikes: [] });
+    for (const time of [old - 300, old, old + 300]) store.upsert('BTC', { time, spot: 1, total: 0, above: 0, below: 0, strikes: [], atmIv: null, rr25: null });
     load = async () => {
       throw new Error('down');
     };

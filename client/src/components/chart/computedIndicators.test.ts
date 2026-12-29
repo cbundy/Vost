@@ -41,7 +41,7 @@ describe('computedIndicator', () => {
 describe('computedIndicator with options inputs', () => {
   const exposure: IndicatorSpec = { id: 'e', kind: 'exposure-history', params: {}, color: '#fff', visible: true };
   const rsi: IndicatorSpec = { id: 'r', kind: 'rsi', params: { length: 2 }, color: '#fff', visible: true };
-  const inputs = (total: number) => ({ ...NO_OPTIONS_INPUTS, optionsRows: [{ time: 60, spot: 1, total, above: 0, below: 0, strikes: [] }] });
+  const inputs = (total: number) => ({ ...NO_OPTIONS_INPUTS, optionsRows: [{ time: 60, spot: 1, total, above: 0, below: 0, strikes: [], atmIv: null, rr25: null }] });
 
   it('computes an Exposure History again for new rows, and nothing else', () => {
     const first = inputs(1);
@@ -55,10 +55,21 @@ describe('computedIndicator with options inputs', () => {
   });
 });
 
+describe('computedIndicator with the volatility history kinds', () => {
+  it.each(['implied-volatility', 'risk-reversal-skew'] as const)('computes %s again for new rows', (kind) => {
+    const spec: IndicatorSpec = { id: kind, kind, params: {}, color: '#fff', visible: true };
+    const inputs = (figure: number) => ({ ...NO_OPTIONS_INPUTS, optionsRows: [{ time: 60, spot: 1, total: 0, above: 0, below: 0, strikes: [], atmIv: figure, rr25: figure }] });
+    const first = inputs(0.5);
+    const before = computedIndicator(spec, candles, first);
+    expect(computedIndicator(spec, candles, first)).toBe(before);
+    expect(computedIndicator(spec, candles, inputs(0.25))[0].data[0].value).toBe(25);
+  });
+});
+
 describe('computedIndicator with both server-fed kinds', () => {
   const exposure: IndicatorSpec = { id: 'e2', kind: 'exposure-history', params: {}, color: '#fff', visible: true };
   const net: IndicatorSpec = { id: 'n', kind: 'net-flow', params: {}, color: '#fff', visible: true };
-  const rows = [{ time: 60, spot: 1, total: 1, above: 0, below: 0, strikes: [] }];
+  const rows = [{ time: 60, spot: 1, total: 1, above: 0, below: 0, strikes: [], atmIv: null, rr25: null }];
   const flow = (amount: number) => ({ from: 0, to: 600_000, complete: true, contracts: [], minutes: [[60_000, amount, amount] as [number, number, number]], strikeMinutes: [] });
 
   it('computes each again for its own figures alone', () => {

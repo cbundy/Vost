@@ -349,10 +349,21 @@ export function plotRowsBuiltin(spec: IndicatorSpec): PlotRow[] {
   if (isPaintedStudy(spec.kind)) {
     return paintedPlots(spec.kind).map((p) => ({ key: p.key, title: p.title, hline: false, type: 'line', color: p.color(), width: 1, lineStyle: 'solid', paintOnly: true }));
   }
-  return computeIndicator({ ...spec, style: undefined }, []).map((cs) => {
+  return computeIndicator({ ...spec, style: undefined }, []).flatMap((cs): PlotRow[] => {
     const b = styledBuiltin(cs, undefined, []);
-    return { key: cs.key, title: cs.title, hline: false, type: b.type, color: b.color, width: b.width, lineStyle: b.lineStyle, ...(cs.pointColors && { followsDirection: true }) };
+    const plot: PlotRow = { key: cs.key, title: cs.title, hline: false, type: b.type, color: b.color, width: b.width, lineStyle: b.lineStyle, ...(cs.pointColors && { followsDirection: true }) };
+    const levels = (cs.priceLines ?? []).flatMap((pl): PlotRow[] =>
+      pl.key ? [{ key: pl.key, title: pl.title ?? pl.key, hline: true, type: 'line', color: pl.color, width: 1, lineStyle: pl.dashed ? 'dashed' : 'solid' }] : [],
+    );
+    return [plot, ...levels];
   });
+}
+
+/** A level of a built-in indicator as drawn under `style`; null when its Style row turns it off. */
+export function styledLevel(level: NonNullable<ComputedSeries['priceLines']>[number], style: IndicatorStyle | undefined): { color: string; width: number; lineStyle: LineStyle } | null {
+  const ps = level.key ? style?.plots?.[level.key] : undefined;
+  if (ps?.visible === false) return null;
+  return { color: paint(level.color, ps), width: ps?.width ?? 1, lineStyle: ps?.lineStyle ?? (level.dashed ? 'dashed' : 'solid') };
 }
 
 /** The plots and hlines of a Pine script (candle, bar and band series are not rows), from its series descriptions. */

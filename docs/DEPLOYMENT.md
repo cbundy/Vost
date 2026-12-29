@@ -248,7 +248,7 @@ What to expect:
 
 ## Options history
 
-Unless `VOST_OPTIONS_RECORD=off`, the server records on every 5-minute boundary the BTC and ETH gamma exposure by strike, with the total and the sums above and below spot, into `options-history.sqlite` in `VOST_DATA_DIR`. `GET /api/options/history` answers it (see [Deribit](DATA-SOURCES.md#deribit-options-data)).
+Unless `VOST_OPTIONS_RECORD=off`, the server records on every 5-minute boundary the BTC and ETH gamma exposure by strike, with the total and the sums above and below spot, and the 30-day ATM implied volatility and 25 delta risk reversal, into `options-history.sqlite` in `VOST_DATA_DIR`. `GET /api/options/history` answers it (see [Deribit](DATA-SOURCES.md#deribit-options-data)).
 
 - **It cannot be rebuilt.** Deribit has no history, so unlike `candles.sqlite` this file is the only copy: deleting it loses the history. A time the server was down, or a tick failed, stays a gap. Back it up.
 - **Calls to Deribit.** Five requests per currency every 5 minutes, even when no one is looking; a panel open at the same moment shares them. Your firewall must allow `www.deribit.com` outbound.

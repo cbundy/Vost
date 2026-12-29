@@ -3,7 +3,7 @@ import { defaultIndicator } from '../../lib/indicatorCompute';
 import { optionsStudies } from '../../lib/optionsStudies';
 import { priceLegendRows } from '../../lib/paneLegend';
 import { AWAITING_FLOW } from './flowByStrike';
-import { exposureNote, fetchNote, historyNote, historyReaders, netFlowNote, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, snapshotReaders, splitStudies, studyFeed } from './useOptionsStudies';
+import { exposureNote, fetchNote, historyNote, historyReaders, netFlowNote, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, snapshotReaders, splitStudies, studyFeed, volHistoryNote } from './useOptionsStudies';
 
 const btc = { providerId: 'binance', symbol: 'BTCUSDT' };
 const demo = { providerId: 'demo', symbol: 'DEMO' };
@@ -78,6 +78,37 @@ describe('Exposure History’s feed', () => {
     expect(exposureNote([exposure], null, { data: null, error: 'HTTP 500' })).toBe(OPTIONS_UNAVAILABLE);
     expect(exposureNote([exposure], NO_OPTIONS_FOR_SYMBOL, none)).toBe(NO_OPTIONS_FOR_SYMBOL);
     expect(exposureNote([heatmap], null, empty)).toBeNull();
+  });
+});
+
+describe('the volatility history studies’ feed', () => {
+  const iv = defaultIndicator('implied-volatility');
+  const rr = defaultIndicator('risk-reversal-skew');
+  const none = { data: null, error: null };
+  const answered = (rows: unknown[]) => ({ data: { rows } as never, error: null });
+
+  it('reads the history, one feed with the other history studies', () => {
+    expect(historyReaders([iv, rr])).toBe(2);
+    expect(historyReaders([iv, rr, defaultIndicator('exposure-history'), defaultIndicator('options-heatmap')])).toBe(4);
+    expect(snapshotReaders([iv, rr])).toBe(0);
+    expect(splitStudies(optionsStudies([iv, rr]))).toEqual({ live: [], heatmaps: [] });
+  });
+
+  it('notes no history yet when no row carries the study’s own figure', () => {
+    const upgraded = answered([{ atmIv: null, rr25: null }, { atmIv: null, rr25: null }]);
+    expect(volHistoryNote('implied-volatility', [iv], null, upgraded)).toBe(NO_OPTIONS_HISTORY);
+    const onlyIv = answered([{ atmIv: null, rr25: null }, { atmIv: 0.5, rr25: null }]);
+    expect(volHistoryNote('implied-volatility', [iv, rr], null, onlyIv)).toBeNull();
+    expect(volHistoryNote('risk-reversal-skew', [iv, rr], null, onlyIv)).toBe(NO_OPTIONS_HISTORY);
+    expect(volHistoryNote('risk-reversal-skew', [rr], null, answered([{ atmIv: null, rr25: 0 }]))).toBeNull();
+  });
+
+  it('notes the symbol and a failed fetch, and only while drawn', () => {
+    expect(volHistoryNote('implied-volatility', [iv], null, none)).toBeNull();
+    expect(volHistoryNote('implied-volatility', [iv], null, answered([]))).toBe(NO_OPTIONS_HISTORY);
+    expect(volHistoryNote('implied-volatility', [iv], null, { data: null, error: 'HTTP 500' })).toBe(OPTIONS_UNAVAILABLE);
+    expect(volHistoryNote('implied-volatility', [iv], NO_OPTIONS_FOR_SYMBOL, none)).toBe(NO_OPTIONS_FOR_SYMBOL);
+    expect(volHistoryNote('implied-volatility', [rr], null, answered([]))).toBeNull();
   });
 });
 

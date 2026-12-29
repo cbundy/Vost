@@ -37,7 +37,7 @@ import { includingZero } from './options/exposureHistory';
 import { NO_OPTIONS_INPUTS } from './options/optionsInputs';
 import { FlowHint } from './options/FlowHint';
 import { compactMoney } from '../lib/options';
-import { seriesFormat, withOpacity, type StyledBuiltin } from '../lib/plotStyle';
+import { seriesFormat, styledLevel, withOpacity, type StyledBuiltin } from '../lib/plotStyle';
 import { breakColors, nameTitle } from '../lib/plotStyleOptions';
 import { indicatorShortName } from '../lib/indicatorSettings';
 import { indicatorDrawn } from '../lib/indicatorSettings';
@@ -346,8 +346,8 @@ export function ChartPanel({
         const fmt = seriesFormat(spec.style, cs.pane !== 'volume');
         const title = nameTitle(spec.style, fmt.lastValueVisible, indicatorShortName(spec.kind, ''));
         const priceLine = { priceLineVisible: st.priceLine, ...(st.priceLine && { priceLineColor: st.color }) };
-        const priceFormat = fmt.priceFormat ?? (cs.money ? MONEY_FORMAT : undefined);
-        const zero = cs.money && { autoscaleInfoProvider: includingZero };
+        const priceFormat = fmt.priceFormat ?? (cs.money ? MONEY_FORMAT : seriesFormat({ precision: cs.precision }, false).priceFormat);
+        const zero = (cs.money || cs.zeroScale) && { autoscaleInfoProvider: includingZero };
         let series: IndEntry['series'];
         if (st.type === 'histogram') {
           series = chart.addSeries(
@@ -412,16 +412,18 @@ export function ChartPanel({
           if (cs.pane === 'volume') {
             chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
           }
-          for (const pl of cs.priceLines ?? []) {
-            series.createPriceLine({
-              price: pl.value,
-              color: pl.color,
-              lineWidth: 1,
-              lineStyle: LineStyle.Dashed,
-              axisLabelVisible: true,
-              title: '',
-            });
-          }
+        }
+        for (const pl of cs.priceLines ?? []) {
+          const level = styledLevel(pl, spec.style);
+          if (!level) continue;
+          series.createPriceLine({
+            price: pl.value,
+            color: level.color,
+            lineWidth: level.width as LineWidth,
+            lineStyle: LINE_STYLE[level.lineStyle],
+            axisLabelVisible: true,
+            title: '',
+          });
         }
         if (cs.pane === 'volume') series.attachPrimitive(footprint.stripRoom);
         indMapRef.current.set(`${spec.id}|${cs.key}`, { series, kind: cs.kind });
@@ -431,7 +433,7 @@ export function ChartPanel({
       }
       // The status line's values can be turned off: the row keeps its name and buttons.
       const valuesOn = spec.style?.valuesInStatusLine !== false;
-      const precision = spec.style?.precision;
+      const precision = spec.style?.precision ?? styled[0].cs.precision;
       const shownOverlay = valuesOn ? overlayEntries : [];
       const shownLegend = valuesOn ? legendEntries : [];
       if (overlayEntries.length > 0) {
@@ -801,7 +803,9 @@ export function ChartPanel({
   }
   // Only the figures: new bars and indicators are sent by the data effect above.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => resendFed('exposure-history'), [fed.inputs.optionsRows, fed.inputs.step]);
+  useEffect(() => {
+    for (const kind of ['exposure-history', 'implied-volatility', 'risk-reversal-skew'] as const) resendFed(kind);
+  }, [fed.inputs.optionsRows, fed.inputs.step]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => resendFed('net-flow'), [fed.inputs.flow, fed.inputs.barSeconds]);
 

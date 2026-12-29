@@ -926,7 +926,7 @@ describe('GET /api/options/history', () => {
   const NOW = 1_800_000_000; // a multiple of 900
   let dir: string;
   let store: OptionsHistoryStore;
-  const row = (time: number) => ({ time, spot: 100, total: 1, above: 2, below: -1, strikes: [[90, -1], [110, 2]] as Array<[number, number]> });
+  const row = (time: number) => ({ time, spot: 100, total: 1, above: 2, below: -1, strikes: [[90, -1], [110, 2]] as Array<[number, number]>, atmIv: 0.52, rr25: -0.031 });
 
   beforeEach(async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'vost-api-options-'));

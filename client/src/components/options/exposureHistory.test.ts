@@ -5,7 +5,7 @@ import { styledIndicator } from '../chart/computedIndicators';
 import { exposureSeries, includingZero } from './exposureHistory';
 import { NO_OPTIONS_INPUTS } from './optionsInputs';
 
-const row = (time: number, total: number): OptionsHistoryRow => ({ time, spot: 100, total, above: total + 1, below: total - 1, strikes: [] });
+const row = (time: number, total: number): OptionsHistoryRow => ({ time, spot: 100, total, above: total + 1, below: total - 1, strikes: [], atmIv: null, rr25: null });
 const bars = (times: number[]) => times.map((time) => ({ time, open: 1, high: 1, low: 1, close: 1, volume: 1 }));
 const range = (from: number, to: number, by: number) => Array.from({ length: (to - from) / by + 1 }, (_, i) => from + i * by);
 const totals = (rows: OptionsHistoryRow[], times: number[], step: number) => exposureSeries(rows, bars(times), step)[0].data.map((p) => [p.time, p.value]);

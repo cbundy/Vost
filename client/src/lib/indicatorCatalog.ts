@@ -1,8 +1,8 @@
 /**
  * What the indicator browser offers, and the pure search, tab and favorites rules over it. Names and descriptions come
  * from `INDICATOR_META`; this adds what only the browser shows. Options studies (GEX Profile, Expected Move, GEX Curve, Greek
- * Exposure, Options Heatmap, Exposure History, Flow by Strike, Net Flow, Options Dashboard,
- * Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term
+ * Exposure, Options Heatmap, Exposure History, Implied Volatility, Risk Reversal Skew, Flow by Strike,
+ * Net Flow, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term
  * Structure, IV Smile) are added from the Options panel,
  * so they are not entries.
  */
