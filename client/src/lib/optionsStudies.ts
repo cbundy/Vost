@@ -1,11 +1,11 @@
 /**
- * The options studies: indicators fed by the options snapshot and not by candles. They build no series; the chart draws
- * them with a primitive of its own (components/options).
+ * The options studies: indicators fed by the options figures (the live snapshot, or the recorded history for the
+ * heatmap) and not by candles. They build no series; the chart draws them with primitives of its own (components/options).
  */
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { theme } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -40,6 +40,10 @@ export const STUDY_PLOTS = {
     positive: { key: 'greek-exposure_Positive', title: 'Positive', color: () => theme.green },
     negative: { key: 'greek-exposure_Negative', title: 'Negative', color: () => theme.red },
     top: { key: 'greek-exposure_Top node', title: 'Top node', color: () => theme.amber },
+  },
+  'options-heatmap': {
+    positive: { key: 'options-heatmap_Positive', title: 'Positive', color: () => theme.green },
+    negative: { key: 'options-heatmap_Negative', title: 'Negative', color: () => theme.red },
   },
 } satisfies Record<OptionsStudyKind, Record<string, StudyPlot>>;
 

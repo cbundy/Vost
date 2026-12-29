@@ -57,6 +57,7 @@ describe('indicator catalogue', () => {
     expect(kinds).not.toContain('gex-profile');
     expect(kinds).not.toContain('expected-move');
     expect(kinds).not.toContain('greek-exposure');
+    expect(kinds).not.toContain('options-heatmap');
   });
 
   it('searches name, category and description, ignoring case; an empty query keeps all', () => {

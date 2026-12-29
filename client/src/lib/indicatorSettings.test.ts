@@ -290,6 +290,8 @@ describe('options studies', () => {
     expect(plotRowsBuiltin(defaultIndicator('gex-profile')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true], ['Top node', true]]);
     expect(plotRowsBuiltin(defaultIndicator('expected-move')).map((r) => r.title)).toEqual(['Band']);
     expect(plotRowsBuiltin(defaultIndicator('greek-exposure')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true], ['Top node', true]]);
+    expect(defaultIndicator('options-heatmap').params).toEqual({});
+    expect(plotRowsBuiltin(defaultIndicator('options-heatmap')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true]]);
   });
 });
 
