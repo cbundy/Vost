@@ -3,13 +3,16 @@
  * heatmap) and not by candles. They build no series; the chart draws them with primitives of its own (components/options).
  */
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
-import { theme } from './theme';
+import { downColor, theme, upColor } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
 export const EXPIRY_ALL = 1;
+
+/** The values of Flow by Strike's `side` param: the chart edge its bars grow from. */
+export const FLOW_SIDE = { right: 0, left: 1 } as const;
 
 /** The values of Greek Exposure's `greek` param. */
 export const GREEK = { delta: 0, gamma: 1, vanna: 2, charm: 3 } as const;
@@ -44,6 +47,10 @@ export const STUDY_PLOTS = {
   'options-heatmap': {
     positive: { key: 'options-heatmap_Positive', title: 'Positive', color: () => theme.green },
     negative: { key: 'options-heatmap_Negative', title: 'Negative', color: () => theme.red },
+  },
+  'flow-by-strike': {
+    bullish: { key: 'flow-by-strike_Bullish', title: 'Bullish', color: () => upColor() },
+    bearish: { key: 'flow-by-strike_Bearish', title: 'Bearish', color: () => downColor() },
   },
 } satisfies Record<OptionsStudyKind, Record<string, StudyPlot>>;
 

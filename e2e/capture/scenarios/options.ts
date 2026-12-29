@@ -306,10 +306,132 @@ async function flowTab(ctx: ScenarioContext): Promise<void> {
   await ctx.screenshot('volatility');
 }
 
+/**
+ * "Show flow on chart" on the Flow tab: the one-time hint, Flow by Strike beside the price scale and Net Flow in its pane,
+ * the Move to menu, the profile on the left, no second hint, and the note while no trades have arrived.
+ */
+async function flowOnChart(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const hint = page.locator('.flow-hint');
+  const row = page.locator('.legend-row', { hasText: 'Flow by Strike' });
+  const pane = page.locator('.pane-legend', { hasText: 'Net Flow' });
+  const settle = async () => {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+  };
+  const flowPanel = async () => {
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.getByRole('tab', { name: 'Flow', exact: true }).click();
+    await panel.locator('.options-flow-row').first().waitFor();
+  };
+  const closeSheet = async () => {
+    if (!narrow) return;
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+  };
+  // The same palette and width as the 14:54 still; a fresh chart with the hint never closed.
+  const start = async () => {
+    // Leave the page before seeding: what it still has to save would overwrite the seed.
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await ctx.settings.put('hints.flowBySide.v1', false);
+    await open(ctx, narrow ? { sidePanel: 'options' } : { sidePanel: 'options', sidebarWidth: 478, palette: 'volt' });
+  };
+
+  await ctx.step('the Flow tab offers to show the flow on the chart', async () => {
+    await start();
+    await flowPanel();
+    const caption = await panel.locator('.options-flow-show .options-caption').innerText();
+    if (caption !== 'Flow by Strike and Net Flow · 2 studies') throw new Error(`the caption reads ${caption}`);
+    await settle();
+    await fits(page, 'Flow tab');
+  });
+  await ctx.screenshot('flow-show');
+
+  await ctx.step('“Show flow on chart” adds both studies, and the chart shows the hint', async () => {
+    await panel.getByRole('button', { name: 'Show flow on chart', pressed: false }).click();
+    await panel.getByRole('button', { name: 'Flow on chart', pressed: true }).waitFor();
+    await closeSheet();
+    await row.waitFor();
+    await pane.waitFor();
+    await hint.waitFor();
+    // Off the chart: a tap leaves the crosshair on a bar before the window, which has no Net Flow.
+    await page.mouse.move(0, 0);
+    await pane.locator('.pane-legend-entry b', { hasText: '$' }).waitFor();
+    if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('Flow by Strike has a note over traded contracts');
+    await settle();
+    if (!(await hint.isVisible())) throw new Error('the hint is gone');
+  });
+  await ctx.screenshot('flow-hint');
+
+  await ctx.step('“Got it” closes the hint for good: both studies drawn', async () => {
+    await hint.getByRole('button', { name: 'Got it' }).click();
+    await hint.waitFor({ state: 'detached' });
+    // The strikes reach past the bars' range: show more prices.
+    await squeezePriceScale(page);
+    await settle();
+  });
+  await ctx.screenshot('flow-studies');
+
+  await ctx.step('the row’s menu offers Move to, the current side checked', async () => {
+    await row.hover();
+    await page.getByRole('button', { name: 'Flow by Strike - More' }).click();
+    await page.getByRole('menuitemradio', { name: 'Move to right', checked: true }).waitFor();
+    await page.getByRole('menuitemradio', { name: 'Move to left', checked: false }).waitFor();
+  });
+  await ctx.screenshot('flow-move-menu');
+
+  await ctx.step('Move to left puts the profile on the left edge', async () => {
+    await page.getByRole('menuitemradio', { name: 'Move to left' }).click();
+    await settle();
+  });
+  await ctx.screenshot('flow-left');
+
+  await ctx.step('the button reads Flow on chart; adding Flow by Strike again, after a reload, shows no hint', async () => {
+    await row.hover();
+    // The removal has to be saved before the reload, or the layout brings the study back.
+    const saved = page.waitForResponse((r) => r.url().includes('/api/settings/layout') && r.request().method() === 'PUT');
+    await page.getByRole('button', { name: 'Flow by Strike - Remove' }).click();
+    await row.waitFor({ state: 'detached' });
+    await saved;
+    await open(ctx, narrow ? { sidePanel: 'options' } : { sidePanel: 'options', sidebarWidth: 478, palette: 'volt' });
+    await flowPanel();
+    await panel.getByRole('button', { name: 'Show flow on chart' }).click();
+    await panel.getByRole('button', { name: 'Flow on chart', pressed: true }).waitFor();
+    await settle();
+  });
+  await ctx.screenshot('flow-on-chart');
+  await closeSheet();
+  await row.waitFor();
+  await page.waitForTimeout(300);
+  if ((await hint.count()) > 0) throw new Error('the hint is shown a second time');
+
+  await ctx.step('with no trades yet both studies say what they await', async () => {
+    await page.goto('about:blank');
+    await page.route('**/api/options?*', async (route) => {
+      const answer = await route.fetch();
+      const snapshot = (await answer.json()) as OptionsSnapshot;
+      snapshot.flow = { ...snapshot.flow, contracts: [], minutes: [] };
+      await route.fulfill({ response: answer, json: snapshot });
+    });
+    await open(ctx, narrow ? {} : { palette: 'volt' });
+    await row.locator('.legend-row-note', { hasText: 'Options flow: awaiting Deribit trade data' }).waitFor();
+    await pane.locator('.pane-legend-note', { hasText: 'Options flow: awaiting Deribit trade data' }).waitFor();
+    await settle();
+  });
+  await ctx.screenshot('flow-awaiting');
+
+  // The steps after start from a chart without them.
+  await page.goto('about:blank');
+  await ctx.settings.put('layout.v1', {});
+}
+
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -384,6 +506,7 @@ export const options: Scenario = {
       await open(ctx, { sidePanel: 'options' });
       await show();
       await flowTab(ctx);
+      await flowOnChart(ctx);
       await page.unroute('**/api/options?*');
       await heatmap(ctx);
       await exposureHistory(ctx);
@@ -469,6 +592,7 @@ export const options: Scenario = {
       await figures.waitFor();
     });
     await flowTab(ctx);
+    await flowOnChart(ctx);
     await page.unroute('**/api/options?*');
     await page.setViewportSize(VIEWPORTS.desktop);
 

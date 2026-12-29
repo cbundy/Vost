@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { defaultIndicator } from '../../lib/indicatorCompute';
 import { optionsStudies } from '../../lib/optionsStudies';
 import { priceLegendRows } from '../../lib/paneLegend';
-import { exposureNote, fetchNote, historyNote, historyReaders, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, splitStudies, studyFeed } from './useOptionsStudies';
+import { AWAITING_FLOW } from './flowByStrike';
+import { exposureNote, fetchNote, historyNote, historyReaders, netFlowNote, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, snapshotReaders, splitStudies, studyFeed } from './useOptionsStudies';
 
 const btc = { providerId: 'binance', symbol: 'BTCUSDT' };
 const demo = { providerId: 'demo', symbol: 'DEMO' };
@@ -77,6 +78,40 @@ describe('Exposure History’s feed', () => {
     expect(exposureNote([exposure], null, { data: null, error: 'HTTP 500' })).toBe(OPTIONS_UNAVAILABLE);
     expect(exposureNote([exposure], NO_OPTIONS_FOR_SYMBOL, none)).toBe(NO_OPTIONS_FOR_SYMBOL);
     expect(exposureNote([heatmap], null, empty)).toBeNull();
+  });
+});
+
+describe('the flow studies’ feed', () => {
+  const strike = defaultIndicator('flow-by-strike');
+  const net = defaultIndicator('net-flow');
+  const none = { data: null, error: null };
+  const failed = { data: null, error: 'HTTP 500' };
+  const snapshot = (contracts: unknown[], minutes: unknown[]) => ({ data: { flow: { contracts, minutes } } as never, error: null });
+  const history = { data: null, error: null };
+
+  it('starts the snapshot feed for Net Flow alone, and for Flow by Strike', () => {
+    expect(snapshotReaders([net])).toBe(1);
+    expect(snapshotReaders([strike, net])).toBe(2);
+    expect(snapshotReaders([defaultIndicator('options-heatmap'), defaultIndicator('rsi')])).toBe(0);
+    expect(studyFeed(snapshotReaders([net]), btc).currency).toBe('BTC');
+    expect(historyReaders([strike, net])).toBe(0);
+  });
+
+  it('notes on Flow by Strike that trades are awaited: no snapshot, or no contract traded', () => {
+    const studies = optionsStudies([strike]);
+    expect(ownNotes(studies, none, history)).toEqual({ [strike.id]: AWAITING_FLOW });
+    expect(ownNotes(studies, snapshot([], []), history)).toEqual({ [strike.id]: AWAITING_FLOW });
+    expect(ownNotes(studies, snapshot([{}], []), history)).toEqual({});
+    expect(ownNotes(studies, failed, history)).toEqual({ [strike.id]: OPTIONS_UNAVAILABLE });
+  });
+
+  it('notes the Net Flow pane likewise, the symbol and fetch notes first', () => {
+    expect(netFlowNote([net], null, none)).toBe(AWAITING_FLOW);
+    expect(netFlowNote([net], null, snapshot([{}], []))).toBe(AWAITING_FLOW);
+    expect(netFlowNote([net], null, snapshot([], [[0, 1, 1]]))).toBeNull();
+    expect(netFlowNote([net], null, failed)).toBe(OPTIONS_UNAVAILABLE);
+    expect(netFlowNote([net], NO_OPTIONS_FOR_SYMBOL, none)).toBe(NO_OPTIONS_FOR_SYMBOL);
+    expect(netFlowNote([strike], null, none)).toBeNull();
   });
 });
 

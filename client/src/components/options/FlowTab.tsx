@@ -2,9 +2,12 @@
 import { useRef, type KeyboardEvent } from 'react';
 import type { FlowContract, OptionsFlow, OptionsSnapshot } from '../../../../shared/options.ts';
 import { topContracts, type TopContract, type TopView } from '../../../../shared/optionsFlow.ts';
+import type { IndicatorKind, IndicatorSpec } from '../../lib/indicatorCompute';
 import { NO_FIGURE, compactMoney, formatExpiryDate, formatStrike } from '../../lib/options';
 import { downColor, upColor } from '../../lib/theme';
+import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
+import { studiesLabel } from './LevelsTab';
 import { tabTarget } from './tabKeys';
 
 /** What the reader chose; held by the panel, so it outlasts the tab. */
@@ -89,6 +92,26 @@ export function PremiumBar({ flow }: { flow: OptionsFlow }) {
   );
 }
 
+/** What "Show flow on chart" puts there. */
+const FLOW_STUDIES: IndicatorKind[] = ['flow-by-strike', 'net-flow'];
+
+/** The flow studies the chart does not have yet. */
+export const missingFlow = (indicators: ReadonlyArray<Pick<IndicatorSpec, 'kind'>>): IndicatorKind[] =>
+  FLOW_STUDIES.filter((kind) => !indicators.some((i) => i.kind === kind));
+
+export function ShowFlow({ indicators, onAdd }: { indicators: ReadonlyArray<Pick<IndicatorSpec, 'kind'>>; onAdd: (kind: IndicatorKind) => void }) {
+  const missing = missingFlow(indicators);
+  const on = missing.length === 0;
+  return (
+    <div className="options-flow-show">
+      <button type="button" className="options-show" aria-pressed={on} onClick={() => missing.forEach(onAdd)}>
+        {on ? 'Flow on chart' : 'Show flow on chart'}
+      </button>
+      <p className="options-caption">Flow by Strike and Net Flow · {studiesLabel(FLOW_STUDIES.length)}</p>
+    </div>
+  );
+}
+
 export function TopList({
   rows,
   flow,
@@ -151,6 +174,8 @@ export function FlowTab({
   // The bar and the red values are read from the theme: subscribing repaints them when the appearance changes.
   useStore((s) => s.mode);
   useStore((s) => s.palette);
+  const indicators = useChart((s) => s.indicators);
+  const addIndicator = useChart((s) => s.addIndicator);
   const listRef = useRef<HTMLDivElement>(null);
   const { view, singleLeg } = choice;
 
@@ -165,6 +190,7 @@ export function FlowTab({
   return (
     <div className="options-flow">
       <PremiumBar flow={snapshot.flow} />
+      <ShowFlow indicators={indicators} onAdd={addIndicator} />
       <div className="options-flow-head">
         <h4>Top contracts</h4>
         <button type="button" className="options-flow-single" aria-pressed={singleLeg} onClick={() => onChoice({ ...choice, singleLeg: !singleLeg })}>

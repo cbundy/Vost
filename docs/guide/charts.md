@@ -189,6 +189,10 @@ The [GEX Profile, Expected Move, GEX Curve and Greek Exposure](options.md#studie
 
 [Greek Exposure](options.md#studies-on-the-chart) also has **Greek**: **Delta**, **Gamma**, **Vanna** or **Charm**, the dealer exposure its bars show at each strike.
 
+#### Flow by Strike side
+
+[Flow by Strike](options.md#studies-on-the-chart) has **Side**: **Right** (the start) or **Left**, the chart edge its bars grow from. **Move to left** and **Move to right** in the legend row's menu change the same setting.
+
 #### Calculation settings
 
 A Pine script that declares a timeframe also has **Timeframe** (the bars it runs on) and **Wait for timeframe closes** (on: a value shows only where its higher bar closes; off: the last value holds on every chart bar).

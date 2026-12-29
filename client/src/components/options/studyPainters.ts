@@ -4,9 +4,10 @@
  */
 import type { GexRow, OptionsSnapshot } from '../../../../shared/options.ts';
 import { formatStrike } from '../../lib/options';
-import { STUDY_PLOTS, type OptionsStudyKind, type OptionsStudySpec, type StudyPlot } from '../../lib/optionsStudies';
+import { FLOW_SIDE, STUDY_PLOTS, type OptionsStudyKind, type OptionsStudySpec, type StudyPlot } from '../../lib/optionsStudies';
 import { resolveRow, withOpacity } from '../../lib/plotStyle';
 import { chartTheme } from '../../lib/theme';
+import { AWAITING_FLOW, flowBars } from './flowByStrike';
 import { greekRows } from './greekExposure';
 import { moveSteps, type MoveView } from './expectedMove';
 import { curveRuns, gexCurve, NO_GAMMA_FLIP } from './gexCurve';
@@ -41,14 +42,14 @@ export function paintOf(spec: OptionsStudySpec, plot: StudyPlot): string | null 
   return row.visible ? row.color : null;
 }
 
-/** Text ending at `right`, with a halo of the chart's ground so it reads over candles and bars. */
-function label(ctx: CanvasRenderingContext2D, text: string, right: number, y: number, color: string): void {
-  ctx.textAlign = 'right';
+/** Text ending (or, aligned left, starting) at `x`, with a halo of the chart's ground so it reads over candles and bars. */
+function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'right'): void {
+  ctx.textAlign = align;
   ctx.lineWidth = 3;
   ctx.strokeStyle = chartTheme.background;
-  ctx.strokeText(text, right, y);
+  ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
-  ctx.fillText(text, right, y);
+  ctx.fillText(text, x, y);
 }
 
 /** One bar per strike from the right edge, coloured by sign, the largest starred: the GEX Profile and Greek Exposure. */
@@ -72,6 +73,25 @@ const profile: Painter = {
 
 const greekExposure: Painter = {
   marks: (args) => strikeBars(args, greekRows(args.snapshot, args.spec.params.expiry, args.spec.params.greek), STUDY_PLOTS['greek-exposure']),
+};
+
+const flowByStrike: Painter = {
+  marks({ ctx, width, spec, snapshot, priceToY }) {
+    const plots = STUDY_PLOTS['flow-by-strike'];
+    const colors = { bullish: paintOf(spec, plots.bullish), bearish: paintOf(spec, plots.bearish) };
+    const left = spec.params.side === FLOW_SIDE.left;
+    const bars = flowBars(snapshot.flow, width, priceToY, left ? 'left' : 'right');
+    const height = gexBarHeight(bars);
+    for (const bar of bars) {
+      const color = colors[bar.row];
+      if (!color) continue;
+      ctx.fillStyle = withOpacity(color, BAR_ALPHA);
+      ctx.fillRect(bar.x, bar.y - height / 2, bar.width, height);
+      // The label sits towards the chart's middle.
+      if (bar.top) label(ctx, bar.label, left ? bar.x + bar.width + LABEL_PAD : bar.x - LABEL_PAD, bar.y, color, left ? 'left' : 'right');
+    }
+  },
+  note: (_spec, snapshot) => (snapshot.flow.contracts.length === 0 ? AWAITING_FLOW : null),
 };
 
 const band: Painter = {
@@ -142,6 +162,7 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'greek-exposure': greekExposure,
   // Painted from the recorded history, not the snapshot: optionsHeatmapPrimitive.
   'options-heatmap': {},
+  'flow-by-strike': flowByStrike,
 };
 
 /** The notes of the studies drawn from these figures, by study id. */

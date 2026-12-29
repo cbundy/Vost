@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { IndicatorSpec } from '../../lib/indicatorCompute';
 import { styledBuiltin } from '../../lib/plotStyle';
 import { setPalette, volumeDownColor, volumeUpColor } from '../../lib/theme';
+import { NO_OPTIONS_INPUTS } from '../options/optionsInputs';
 import { candleTimes, computedIndicator, styledIndicator } from './computedIndicators';
 
 vi.mock(import('../../lib/plotStyle'), { spy: true });
@@ -40,7 +41,7 @@ describe('computedIndicator', () => {
 describe('computedIndicator with options inputs', () => {
   const exposure: IndicatorSpec = { id: 'e', kind: 'exposure-history', params: {}, color: '#fff', visible: true };
   const rsi: IndicatorSpec = { id: 'r', kind: 'rsi', params: { length: 2 }, color: '#fff', visible: true };
-  const inputs = (total: number) => ({ optionsRows: [{ time: 60, spot: 1, total, above: 0, below: 0, strikes: [] }], step: 300 });
+  const inputs = (total: number) => ({ ...NO_OPTIONS_INPUTS, optionsRows: [{ time: 60, spot: 1, total, above: 0, below: 0, strikes: [] }] });
 
   it('computes an Exposure History again for new rows, and nothing else', () => {
     const first = inputs(1);
@@ -51,6 +52,30 @@ describe('computedIndicator with options inputs', () => {
     expect(after).not.toBe(before);
     expect(after[0].data[0].value).toBe(2);
     expect(computedIndicator(rsi, candles, inputs(2))).toBe(other);
+  });
+});
+
+describe('computedIndicator with both server-fed kinds', () => {
+  const exposure: IndicatorSpec = { id: 'e2', kind: 'exposure-history', params: {}, color: '#fff', visible: true };
+  const net: IndicatorSpec = { id: 'n', kind: 'net-flow', params: {}, color: '#fff', visible: true };
+  const rows = [{ time: 60, spot: 1, total: 1, above: 0, below: 0, strikes: [] }];
+  const flow = (amount: number) => ({ from: 0, to: 600_000, complete: true, contracts: [], minutes: [[60_000, amount, amount] as [number, number, number]] });
+
+  it('computes each again for its own figures alone', () => {
+    const first = { ...NO_OPTIONS_INPUTS, optionsRows: rows, flow: flow(5) };
+    const lines = computedIndicator(exposure, candles, first);
+    const line = computedIndicator(net, candles, first);
+    expect(line[0].data[0].value).toBe(5);
+
+    const newFlow = { ...first, flow: flow(7) };
+    expect(computedIndicator(exposure, candles, newFlow)).toBe(lines);
+    const after = computedIndicator(net, candles, newFlow);
+    expect(after).not.toBe(line);
+    expect(after[0].data[0].value).toBe(7);
+
+    const newRows = { ...newFlow, optionsRows: [{ ...rows[0], total: 2 }] };
+    expect(computedIndicator(net, candles, newRows)).toBe(after);
+    expect(computedIndicator(exposure, candles, newRows)).not.toBe(lines);
   });
 });
 

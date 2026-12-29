@@ -304,6 +304,18 @@ describe('options studies', () => {
   });
 });
 
+describe('options flow studies', () => {
+  it('starts Flow by Strike on the right, with a Bullish and a Bearish colour row', () => {
+    expect(defaultIndicator('flow-by-strike').params).toEqual({ side: 0 });
+    expect(plotRowsBuiltin(defaultIndicator('flow-by-strike')).map((r) => [r.title, r.paintOnly])).toEqual([['Bullish', true], ['Bearish', true]]);
+  });
+
+  it('gives Net Flow one line row and no inputs', () => {
+    expect(defaultIndicator('net-flow').params).toEqual({});
+    expect(plotRowsBuiltin(defaultIndicator('net-flow')).map((r) => [r.key, r.title, r.type, r.paintOnly])).toEqual([['net-flow_Net flow', 'Net flow', 'line', undefined]]);
+  });
+});
+
 describe('order book heatmap', () => {
   it('survives sanitising with its Heat row, and has that one colour row', () => {
     const style = { plots: { 'order-book-heatmap_Heat': { color: '#112233', visible: false } } };

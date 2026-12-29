@@ -7,23 +7,13 @@ import type { OptionsHistoryRow } from '../../../../shared/options.ts';
 import type { ComputedSeries } from '../../lib/indicatorCompute';
 import type { Candle } from '../../types';
 
-/** What the studies fed by the server need beside the candles. */
-export interface OptionsInputs {
-  /** The recorded history, ascending by time. */
-  optionsRows: readonly OptionsHistoryRow[];
-  /** The seconds between the rows asked for (`historyStep` of the bar size). */
-  step: number;
-}
-
-export const NO_OPTIONS_INPUTS: OptionsInputs = { optionsRows: [], step: 300 };
-
 const PLOTS = [
   { title: 'Total', field: 'total', color: '#a855f7' },
   { title: 'Above spot', field: 'above', color: '#06b6d4' },
   { title: 'Below spot', field: 'below', color: '#f59e0b' },
 ] as const;
 
-const ZERO_LINE = 'rgba(148,163,184,0.7)';
+export const ZERO_LINE = 'rgba(148,163,184,0.7)';
 
 /**
  * Three lines in a pane of their own. Each candle takes the newest row at or before its time; it has no point before the

@@ -2,9 +2,16 @@ import { computeIndicator, type ComputedSeries, type IndicatorSpec } from '../..
 import { styledBuiltin, type StyledBuiltin } from '../../lib/plotStyle';
 import { appearanceKey } from '../../lib/theme';
 import type { Candle } from '../../types';
-import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../options/exposureHistory';
+import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../options/optionsInputs';
 
-const cache = new WeakMap<readonly Candle[], WeakMap<IndicatorSpec, { appearance: string; fed: OptionsInputs | null; series: ComputedSeries[] }>>();
+const cache = new WeakMap<readonly Candle[], WeakMap<IndicatorSpec, { appearance: string; fed: readonly unknown[]; series: ComputedSeries[] }>>();
+
+/** The inputs a kind is computed from: a change of any other leaves its series alone. */
+function fedBy(kind: IndicatorSpec['kind'], inputs: OptionsInputs): readonly unknown[] {
+  if (kind === 'exposure-history') return [inputs.optionsRows, inputs.step];
+  if (kind === 'net-flow') return [inputs.flow, inputs.barSeconds];
+  return [];
+}
 
 /**
  * `computeIndicator`, run once per indicator, set of bars, appearance and (for a study they feed) options inputs: the
@@ -16,10 +23,9 @@ export function computedIndicator(spec: IndicatorSpec, candles: Candle[], inputs
   let bySpec = cache.get(candles);
   if (!bySpec) cache.set(candles, (bySpec = new WeakMap()));
   const appearance = appearanceKey();
-  // Only what reads the inputs is computed again when they change.
-  const fed = spec.kind === 'exposure-history' ? inputs : null;
+  const fed = fedBy(spec.kind, inputs);
   let kept = bySpec.get(spec);
-  if (kept?.appearance !== appearance || kept.fed !== fed) bySpec.set(spec, (kept = { appearance, fed, series: computeIndicator(spec, candles, inputs) }));
+  if (kept?.appearance !== appearance || fed.some((value, i) => value !== kept!.fed[i])) bySpec.set(spec, (kept = { appearance, fed, series: computeIndicator(spec, candles, inputs) }));
   return kept.series;
 }
 

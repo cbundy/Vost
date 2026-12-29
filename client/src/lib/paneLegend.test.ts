@@ -142,8 +142,15 @@ describe('priceLegendRows', () => {
     expect(rows.map((r) => [r.id, r.name, r.params, r.hidden])).toEqual([[hidden.id, 'Exposure History', [], true]]);
   });
 
-  it('counts RSI, MACD and Exposure History alone as sub-pane kinds', () => {
-    expect(Object.keys(INDICATOR_META).filter((k) => isSubPaneKind(k as IndicatorKind))).toEqual(['rsi', 'macd', 'exposure-history']);
+  it('counts RSI, MACD, Exposure History and Net Flow alone as sub-pane kinds', () => {
+    expect(Object.keys(INDICATOR_META).filter((k) => isSubPaneKind(k as IndicatorKind))).toEqual(['rsi', 'macd', 'exposure-history', 'net-flow']);
+  });
+
+  it('notes on the Flow by Strike row that its trade data is awaited, unless a shared note wins', () => {
+    const flow = spec('flow-by-strike');
+    const own = { [flow.id]: 'Options flow: awaiting Deribit trade data' };
+    expect(priceLegendRows([flow], '1h', {}, null, null, own).map((r) => [r.name, r.note])).toEqual([['Flow by Strike', own[flow.id]]]);
+    expect(priceLegendRows([flow], '1h', {}, 'No options data for this symbol', null, own)[0].note).toBe('No options data for this symbol');
   });
 
   it('gives an interval that is not listed no row, hidden or not', () => {

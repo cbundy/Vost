@@ -13,7 +13,8 @@ import type { Candle } from '../../types';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
 import { studyNotes } from './studyPainters';
 import { useOptions, type OptionsState } from './useOptions';
-import { NO_OPTIONS_INPUTS, type OptionsInputs } from './exposureHistory';
+import { AWAITING_FLOW } from './flowByStrike';
+import { NO_OPTIONS_INPUTS, type OptionsInputs } from './optionsInputs';
 import { useOptionsHeatmap } from './useOptionsHeatmap';
 import { historyStep, useOptionsHistory, type HistoryState } from './useOptionsHistory';
 import type { MainSeriesApi } from '../chart/mainSeries';
@@ -48,11 +49,16 @@ export function splitStudies(studies: readonly OptionsStudySpec[]): { live: Opti
 export function ownNotes(studies: readonly OptionsStudySpec[], snapshot: OptionsState, history: HistoryState): Record<string, string> {
   const { live, heatmaps } = splitStudies(studies);
   const notes = studyNotes(live, snapshot.data);
+  if (!snapshot.data) for (const spec of live) if (spec.kind === 'flow-by-strike') notes[spec.id] = AWAITING_FLOW;
   for (const [fed, note] of [[live, fetchNote(snapshot)], [heatmaps, historyNote(history)]] as const) {
     if (note) for (const spec of fed) notes[spec.id] = note;
   }
   return notes;
 }
+
+/** How many of the drawn indicators read the snapshot: the painted studies it feeds, and Net Flow. */
+export const snapshotReaders = (drawn: readonly IndicatorSpec[]): number =>
+  splitStudies(optionsStudies(drawn)).live.length + drawn.filter((s) => s.kind === 'net-flow').length;
 
 /** How many of the drawn indicators read the recorded history: with any, one fetch serves them all. */
 export const historyReaders = (drawn: readonly IndicatorSpec[]): number =>
@@ -64,13 +70,24 @@ export function exposureNote(drawn: readonly IndicatorSpec[], feedNote: string |
   return feedNote ?? historyNote(history);
 }
 
+/** Why a drawn Net Flow has no line, or null. */
+export function netFlowNote(drawn: readonly IndicatorSpec[], feedNote: string | null, snapshot: OptionsState): string | null {
+  if (!drawn.some((s) => s.kind === 'net-flow')) return null;
+  return feedNote ?? fetchNote(snapshot) ?? (snapshot.data && snapshot.data.flow.minutes.length > 0 ? null : AWAITING_FLOW);
+}
+
+/** The studies that build series, not paint: what the chart computes them from, and the notes of their panes by kind. */
+export interface FedSeries {
+  inputs: OptionsInputs;
+  notes: Partial<Record<IndicatorSpec['kind'], string | null>>;
+}
+
 export interface StudyNotes {
   /** Why no study draws anything; it wins over a study's own. */
   shared: string | null;
   /** By study id. */
   own: Record<string, string>;
-  /** Exposure History builds series, not paint: what the chart computes them from, and the note of its pane. */
-  exposure: { inputs: OptionsInputs; note: string | null };
+  fed: FedSeries;
 }
 
 /** Returns the notes of the legend rows. `drawn` are the indicators shown on this timeframe. */
@@ -83,7 +100,7 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   const studies = useMemo(() => optionsStudies(drawn), [drawn]);
   const { live: liveStudies, heatmaps } = useMemo(() => splitStudies(studies), [studies]);
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
-  const snapshotFeed = studyFeed(liveStudies.length, market);
+  const snapshotFeed = studyFeed(snapshotReaders(drawn), market);
   const historyFeed = studyFeed(historyReaders(drawn), market);
   const options = useOptions(snapshotFeed.currency);
   // A dataset has bars of its own, whatever the chart's timeframe says.
@@ -122,8 +139,10 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
 
   const rows = drawn.some((s) => s.kind === 'exposure-history') ? (history.data?.rows ?? NO_OPTIONS_INPUTS.optionsRows) : NO_OPTIONS_INPUTS.optionsRows;
   const step = historyStep(barSeconds);
-  const inputs = useMemo(() => ({ optionsRows: rows, step }), [rows, step]);
-  const note = exposureNote(drawn, historyFeed.note, history);
-  const exposure = useMemo(() => ({ inputs, note }), [inputs, note]);
-  return useMemo(() => ({ shared, own, exposure }), [shared, own, exposure]);
+  const flow = drawn.some((s) => s.kind === 'net-flow') ? (options.data?.flow ?? null) : null;
+  const inputs = useMemo(() => ({ optionsRows: rows, step, flow, barSeconds }), [rows, step, flow, barSeconds]);
+  const exposure = exposureNote(drawn, historyFeed.note, history);
+  const net = netFlowNote(drawn, snapshotFeed.note, options);
+  const fed = useMemo(() => ({ inputs, notes: { 'exposure-history': exposure, 'net-flow': net } }), [inputs, exposure, net]);
+  return useMemo(() => ({ shared, own, fed }), [shared, own, fed]);
 }

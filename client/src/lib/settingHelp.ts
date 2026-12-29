@@ -44,6 +44,8 @@ export const SETTING_HELP = {
   'param.greek-exposure.greek': h('Greek', 'Which dealer exposure the bars show at each strike: delta, gamma, vanna or charm.', 'greek-exposure-greek'),
   'param.greek-exposure.expiry': h('Expiry', 'Which options the bars count: every expiry together, or only the next one to expire.', 'options-study-expiry'),
 
+  'param.flow-by-strike.side': h('Side', 'Which edge of the chart the bars grow from. Move to in the legend row’s menu changes it too.', 'flow-by-strike-side'),
+
   'calculation.timeframe': h('Timeframe', 'The timeframe whose bars the script runs on. Its values are shown on the chart’s own bars.', 'calculation-settings'),
   'calculation.gaps': h('Wait for timeframe closes', 'On: a value shows only where its higher bar closes. Off: the last value holds on every chart bar.', 'calculation-settings'),
 

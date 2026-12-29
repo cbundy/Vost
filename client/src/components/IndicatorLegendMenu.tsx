@@ -1,9 +1,31 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface LegendMenuItem {
   label: string;
   onChoose: () => void;
+  /** Set on one of a set of choices: whether it is the current one. */
+  checked?: boolean;
+}
+
+const ITEMS = '[role^="menuitem"]';
+
+export function LegendMenuButtons({ items, onClose }: { items: LegendMenuItem[]; onClose: () => void }) {
+  return items.map((it) => (
+    <button
+      key={it.label}
+      role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
+      aria-checked={it.checked}
+      className="legend-menu-item"
+      onClick={() => {
+        onClose();
+        it.onChoose();
+      }}
+    >
+      {it.label}
+      {it.checked && <span aria-hidden="true">✓</span>}
+    </button>
+  ));
 }
 
 /**
@@ -21,7 +43,7 @@ export function IndicatorLegendMenu({ anchor, items, onClose }: { anchor: HTMLEl
   }, [anchor]);
 
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    ref.current?.querySelector<HTMLElement>(ITEMS)?.focus();
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (!ref.current?.contains(t) && !anchor.contains(t)) onClose();
@@ -42,7 +64,7 @@ export function IndicatorLegendMenu({ anchor, items, onClose }: { anchor: HTMLEl
   }, [anchor, onClose]);
 
   const move = (dir: 1 | -1) => {
-    const all = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const all = [...(ref.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
     const i = all.indexOf(document.activeElement as HTMLElement);
     all[(i + dir + all.length) % all.length]?.focus();
   };
@@ -58,19 +80,7 @@ export function IndicatorLegendMenu({ anchor, items, onClose }: { anchor: HTMLEl
         else if (e.key === 'ArrowUp') (e.preventDefault(), move(-1));
       }}
     >
-      {items.map((it): ReactNode => (
-        <button
-          key={it.label}
-          role="menuitem"
-          className="legend-menu-item"
-          onClick={() => {
-            onClose();
-            it.onChoose();
-          }}
-        >
-          {it.label}
-        </button>
-      ))}
+      <LegendMenuButtons items={items} onClose={onClose} />
     </div>,
     document.body,
   );
