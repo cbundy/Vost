@@ -23,7 +23,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for five of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Heatmap](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Chain** shows the [option chain](#the-chain). **Flow** and **Volatility** are coming.
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for five of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Heatmap](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Chain** shows the [option chain](#the-chain). **Volatility** is coming.
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
 
@@ -47,9 +47,33 @@ The **Chain** tab lists what calls and puts cost at each strike around the curre
 
 ![The flow tape](../evidence/options/options-chain-flow-tape-desktop.png)
 
+## The flow
+
+The **Flow** tab shows what option traders did in the last 24 hours.
+
+The bar at the top weighs bullish against bearish premium (the money paid for options). A trade is judged by the taker, the side that accepted a waiting price: a bought call or a sold put counts as bullish, a bought put or a sold call as bearish. The bar is drawn in your chart's up and down colors, with both amounts under it. With no trades it is an even grey bar. While your server is still collecting the day's trades, a note says that the 24 hour window is still filling.
+
+![The Flow tab](../evidence/options/options-flow-still-desktop.png)
+
+**Top contracts** lists the five leading contracts, each with its strike, C (call) or P (put) and its expiry. Pick what they are ranked by:
+
+- **Volume**: contracts traded.
+- **Premium**: the money paid for them.
+- **OI**: open interest, the contracts open now.
+- **Unusual**: contracts that traded at least as many times as their open interest in the 24 hours, shown as that multiple (`2.4x`).
+- **Sweeps**: the premium of sweeps. A sweep is two or more fills of one contract on the same side at the same moment: one order taking several waiting ones.
+
+**Single leg** leaves out trades that were one leg of a multi-leg trade (a spread, for example), in every view but OI.
+
+A value in your chart's down color means the contract's premium was bearish on balance over the 24 hours; with **Single leg** on, only single leg trades are weighed. OI values are never colored.
+
+Press a row to open its expiry in the **Chain** tab. An expiry that has passed is no longer listed, so the chain then shows the nearest one.
+
+![The Flow tab in the bottom sheet on a phone](../evidence/options/options-flow-sheet-narrow.png)
+
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Heatmap are indicators: each has a row in the price legend with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap every 5 minutes, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap and Exposure History are indicators: each has a row in the price legend (Exposure History in the legend of its own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
@@ -67,6 +91,12 @@ GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Heatmap are in
 
 ![Options Heatmap behind the candles of a BTC chart](../evidence/options/options-heatmap-desktop.png)
 
+**Exposure History** draws how the gamma exposure of all strikes together has changed over time, as three lines in a pane of its own under the chart: **Total**, **Above spot** (the strikes above the price at the time) and **Below spot** (the others). The values are dollars, and the dashed line marks zero. It uses the same [options history](../DEPLOYMENT.md#options-history) as the heatmap, recorded by your own Vost server, so it has nothing for the candles before the server first recorded. Where nothing was recorded for more than two steps (the bar length, at least 5 minutes), the lines break. Move the crosshair to read the three values of a bar. Under **Style**, set the colour, width, line style and type of each line. While nothing is recorded yet, the pane's legend says **No options history yet**; it also says **No options data for this symbol** or **Options data unavailable** when that is so.
+
+![Exposure History in its pane under a BTC chart](../evidence/options/options-exposure-history-desktop.png)
+
+![Exposure History on a narrow screen](../evidence/options/options-exposure-history-narrow.png)
+
 Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile, GEX Curve and Greek Exposure start on all expiries. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move, **Positive**, **Negative** and **Flip** for the curve, **Positive**, **Negative** and **Top node** for Greek Exposure.
 
 ![GEX Profile and Expected Move on a BTC chart](../evidence/options/options-studies-desktop.png)
@@ -77,6 +107,6 @@ Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX P
 
 ![Expected Move on all expiries, one step per expiry](../evidence/options/options-studies-cone-desktop.png)
 
-On a symbol without options the studies draw nothing and their legend rows say **No options data for this symbol**. If Deribit cannot be reached before any figures arrived, they say **Options data unavailable**; the Options Heatmap says the same when your server cannot give it the history.
+On a symbol without options the studies draw nothing and their legend rows say **No options data for this symbol**. If Deribit cannot be reached before any figures arrived, they say **Options data unavailable**; the Options Heatmap and Exposure History say the same when your server cannot give them the history.
 
 ![The legend rows on a symbol without options](../evidence/options/options-studies-unavailable-desktop.png)

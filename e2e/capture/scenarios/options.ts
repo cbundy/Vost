@@ -16,7 +16,7 @@ async function studyCount(page: Page): Promise<number> {
 async function fits(page: Page, where: string): Promise<void> {
   const l = await page.locator('.options-panel').evaluate((panel) => ({
     scroll: panel.scrollWidth - panel.clientWidth,
-    wide: [...panel.querySelectorAll('.options-cell, .options-tab, .options-study')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
+    wide: [...panel.querySelectorAll('.options-cell, .options-tab, .options-study, .options-flow-legend, .options-flow-head, .options-flow-views, .options-flow-row')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
     lines: [...panel.querySelectorAll('.options-study-desc')].filter((e) => e.getBoundingClientRect().height > 20).length,
   }));
   if (l.scroll > 0 || l.wide.length > 0 || l.lines > 0) throw new Error(`${where}: ${JSON.stringify(l)}`);
@@ -46,6 +46,7 @@ async function pricedLikeTheChart(page: Page): Promise<void> {
     for (const row of [...summary.gexByStrike, ...summary.gexNearest]) row.strike = Math.round(row.strike * scale);
     for (const m of [summary.expectedMove, ...summary.expectedMoves]) if (m) m.move *= scale;
     if (summary.topNode) summary.topNode.strike = Math.round(summary.topNode.strike * scale);
+    for (const c of snapshot.flow.contracts) c.strike = Math.round(c.strike * scale);
     await route.fulfill({ response: answer, json: snapshot });
   });
 }
@@ -59,13 +60,14 @@ async function lastClose(page: Page): Promise<number> {
 /**
  * A day of 5-minute recordings up to `to`, priced like the chart, of which the last of each `step` is answered, as the
  * server does (its recorder is off here). The walls change every four hours and pulse within them, so a column out of
- * line with its candle would show.
+ * line with its candle would show. With `outage`, nothing was recorded for four hours, so the history's lines break.
  */
-function seededRows(close: number, to: number, step: number): OptionsHistoryRow[] {
+function seededRows(close: number, to: number, step: number, outage: boolean): OptionsHistoryRow[] {
   const gap = Math.round(close * 0.004);
   const strikes = Array.from({ length: 15 }, (_, i) => Math.round(close) + (i - 7) * gap);
   const rows = new Map<number, OptionsHistoryRow>();
   for (let time = Math.ceil((to - 86_400) / 300) * 300; time <= to; time += 300) {
+    if (outage && time > to - 11 * 3600 && time <= to - 7 * 3600) continue;
     const block = Math.floor(time / 14_400);
     const pulse = 0.7 + 0.3 * Math.sin(time / 2700);
     const call = 9 + (block % 3);
@@ -74,18 +76,21 @@ function seededRows(close: number, to: number, step: number): OptionsHistoryRow[
       const size = (at: number) => Math.exp(-((i - at) ** 2) / 3);
       return [strike, Math.round(1e7 * pulse * (size(call) - 0.8 * size(put) + (i < 7 ? -0.05 : 0.05)))];
     });
-    rows.set(Math.floor(time / step), { time, spot: close, total: 0, above: 0, below: 0, strikes: nets });
+    const sum = (of: Array<[number, number]>) => of.reduce((all, [, net]) => all + net, 0);
+    const above = sum(nets.filter(([strike]) => strike > close));
+    const below = sum(nets.filter(([strike]) => strike <= close));
+    rows.set(Math.floor(time / step), { time, spot: close, total: above + below, above, below, strikes: nets });
   }
   return [...rows.values()];
 }
 
 /** Answers the options history with the seeded day, or with nothing recorded. */
-async function seededHistory(page: Page, recorded: boolean): Promise<void> {
+async function seededHistory(page: Page, recorded: boolean, outage = false): Promise<void> {
   await page.unroute('**/api/options/history?*');
   await page.route('**/api/options/history?*', async (route) => {
     const query = new URL(route.request().url()).searchParams;
     const [from, to, step] = ['from', 'to', 'step'].map((name) => Number(query.get(name)));
-    const rows = recorded ? seededRows(await lastClose(page), to, step) : [];
+    const rows = recorded ? seededRows(await lastClose(page), to, step, outage) : [];
     const json: OptionsHistory = { currency: 'BTC', interval: 300, from, to, since: rows[0]?.time ?? null, rows };
     await route.fulfill({ json });
   });
@@ -157,6 +162,65 @@ async function heatmap(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options/history?*');
 }
 
+/** Exposure History in its own pane under the BTC 1h chart, with Options Heatmap, and its note while nothing is recorded. */
+async function exposureHistory(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const legend = page.locator('.pane-legend', { hasText: 'Exposure History' });
+  const settle = async () => {
+    await page.waitForTimeout(300);
+  };
+
+  await ctx.step('the + of Exposure History draws its three lines under the chart, with Options Heatmap', async () => {
+    // Leave the page before seeding: what it still has to save would overwrite the seed.
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await seededHistory(page, true, true);
+    await open(ctx, { sidePanel: 'options' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    let requests = 0;
+    const count = (request: { url(): string }) => void (requests += request.url().includes('/api/options/history?') ? 1 : 0);
+    page.on('request', count);
+    const answered = page.waitForResponse('**/api/options/history?*');
+    await panel.getByRole('button', { name: 'Add Options Heatmap' }).click();
+    await answered;
+    await panel.getByRole('button', { name: 'Add Exposure History' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await legend.waitFor();
+    const box = (await page.locator('.chart-container').boundingBox())!;
+    await page.mouse.move(box.x + box.width - 110, box.y + box.height / 3);
+    for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -100);
+    // The crosshair on a recorded bar: the legend reads the three values there.
+    await page.mouse.move(box.x + box.width * (narrow ? 0.65 : 0.66), box.y + box.height / 3);
+    await legend.locator('.pane-legend-entry b', { hasText: '$' }).nth(2).waitFor();
+    await settle();
+    if ((await legend.locator('.pane-legend-note').count()) > 0) throw new Error('Exposure History has a note over seeded rows');
+    page.off('request', count);
+    if (requests !== 1) throw new Error(`the heatmap and Exposure History made ${requests} history requests`);
+    const values = await legend.locator('.pane-legend-entry b').allInnerTexts();
+    if (!values.every((v) => /^([+-]?\$[\d.]+[KMBT]?)$/.test(v))) throw new Error(`the legend reads ${values.join(' ')}`);
+  });
+  await ctx.screenshot('exposure-history');
+
+  if (!narrow) {
+    await ctx.step('nothing recorded yet is noted on the pane’s legend', async () => {
+      await page.goto('about:blank');
+      await seededHistory(page, false);
+      // The studies were saved with the layout: the reload brings them back.
+      await open(ctx, { sidePanel: 'options' });
+      await legend.locator('.pane-legend-note', { hasText: 'No options history yet' }).waitFor();
+      await page.mouse.move(0, 0);
+      await settle();
+    });
+    await ctx.screenshot('exposure-history-empty');
+  }
+  await page.unroute('**/api/options/history?*');
+}
+
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
 async function squeezePriceScale(page: Page) {
   const box = (await page.locator('.chart-container').boundingBox())!;
@@ -177,10 +241,75 @@ async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/** The Flow tab's views, Single leg, a row's jump to the chain and the tab still to come, the panel already open. */
+async function flowTab(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const flow = panel.locator('.options-flow');
+  const rows = flow.locator('.options-flow-row');
+  const shot = async (name: string, where: string) => {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300);
+    await fits(page, where);
+    // The list is below the figures: show it whole where the window allows.
+    await rows.last().scrollIntoViewIfNeeded();
+    await ctx.screenshot(name);
+  };
+  const view = async (name: string) => {
+    await flow.getByRole('tab', { name }).click();
+    await flow.getByRole('tab', { name, selected: true }).waitFor();
+    await rows.first().waitFor();
+  };
+
+  await ctx.step('the Flow tab, on Volume', async () => {
+    await panel.getByRole('tab', { name: 'Flow', exact: true }).click();
+    await rows.first().waitFor();
+    await flow.locator('.options-flow-legend').waitFor();
+    if ((await rows.count()) !== 5) throw new Error(`Volume has ${await rows.count()} rows`);
+  });
+  await shot(narrow ? 'flow-sheet' : 'flow-still', 'Flow, Volume');
+  for (const name of ['Premium', 'OI', 'Unusual', 'Sweeps']) {
+    await ctx.step(`Top contracts by ${name}`, () => view(name));
+    await shot(`flow-${name.toLowerCase()}`, `Flow, ${name}`);
+  }
+  await ctx.step('Single leg on', async () => {
+    await view('Volume');
+    await flow.getByRole('button', { name: 'Single leg', pressed: false }).click();
+    await flow.getByRole('button', { name: 'Single leg', pressed: true }).waitFor();
+  });
+  await shot('flow-single-leg', 'Flow, Single leg');
+
+  await ctx.step('a row opens its expiry in the Chain tab, and Flow keeps the choice', async () => {
+    // A row of an expiry other than the nearest, which the chain shows by itself.
+    const dates = await flow.locator('.options-flow-expiry').allTextContents();
+    const nearest = await page.evaluate(() => fetch('/api/options?currency=BTC').then((r) => r.json()).then((s: { expiries: number[] }) => new Date(s.expiries.find((e) => e > Date.now())!).getUTCDate()));
+    const day = (date: string) => Number(/\w+ (\d+)/.exec(date)![1]);
+    const i = Math.max(0, dates.findIndex((d) => day(d) !== nearest));
+    await rows.nth(i).click();
+    await panel.getByRole('tab', { name: 'Chain', selected: true }).waitFor();
+    const focused = await page.evaluate(() => document.activeElement?.id);
+    if (focused !== 'options-tab-Chain') throw new Error(`focus is on "${focused}"`);
+    const picked = await panel.locator('.options-chain-expiry[aria-pressed="true"] strong').innerText();
+    if (Number(picked.split(' ').at(-1)) !== day(dates[i])) throw new Error(`the chain shows ${picked}, the row was ${dates[i]}`);
+  });
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+  await ctx.screenshot('flow-chain');
+
+  await ctx.step('back on Flow, then Volatility is still coming', async () => {
+    await panel.getByRole('tab', { name: 'Flow', exact: true }).click();
+    await flow.getByRole('button', { name: 'Single leg', pressed: true }).waitFor();
+    await panel.getByRole('tab', { name: 'Volatility' }).click();
+    await panel.getByText('Volatility is coming soon.').waitFor();
+  });
+  await ctx.screenshot('volatility');
+}
+
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Heatmap over a seeded history with its Style rows and empty note, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -251,7 +380,13 @@ export const options: Scenario = {
       await chain.scrollIntoViewIfNeeded();
       await ctx.screenshot('chain');
       await chainViews();
+      await pricedLikeTheChart(page);
+      await open(ctx, { sidePanel: 'options' });
+      await show();
+      await flowTab(ctx);
+      await page.unroute('**/api/options?*');
       await heatmap(ctx);
+      await exposureHistory(ctx);
       return;
     }
 
@@ -303,13 +438,39 @@ export const options: Scenario = {
       await ctx.screenshot(`mode-${mode}`);
     }
 
+    await pricedLikeTheChart(page);
+    const legend = panel.locator('.options-flow-bar > span').first();
     await ctx.step('the arrow keys move to the next tab', async () => {
       await open(ctx, { sidePanel: 'options' });
       await panel.getByRole('tab', { name: 'Levels' }).focus();
       await page.keyboard.press('ArrowRight');
-      await panel.getByText('Flow is coming soon.').waitFor();
+      await legend.waitFor();
+      await settle();
+      await fits(page, 'Flow tab');
     });
     await ctx.screenshot('flow');
+
+    await ctx.step('a new color theme repaints the bar', async () => {
+      const colour = () => legend.evaluate((e) => getComputedStyle(e).backgroundColor);
+      const before = await colour();
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      const menu = page.getByRole('dialog', { name: 'Menu' });
+      await menu.getByRole('button', { name: /^Color Theme/ }).click();
+      await page.locator('.profile-submenu').getByRole('menuitemradio', { name: 'Seoul', exact: true }).click();
+      await menu.waitFor({ state: 'detached' });
+      const after = await colour();
+      if (after === before) throw new Error(`the bar is still ${before}`);
+    });
+
+    await ctx.step('the Flow tab at the width of the 14:48 still', async () => {
+      await page.setViewportSize({ width: 1600, height: 900 });
+      // The still's palette, in which a down value stands apart from the text.
+      await open(ctx, { sidePanel: 'options', sidebarWidth: 478, palette: 'volt' });
+      await figures.waitFor();
+    });
+    await flowTab(ctx);
+    await page.unroute('**/api/options?*');
+    await page.setViewportSize(VIEWPORTS.desktop);
 
     await ctx.step('a failed fetch offers Retry, which loads the figures', async () => {
       await page.route('**/api/options?*', (route) => route.fulfill({ status: 502, json: { error: 'Deribit answered 503' } }));
@@ -409,5 +570,6 @@ export const options: Scenario = {
 
     await page.setViewportSize(VIEWPORTS.desktop);
     await heatmap(ctx);
+    await exposureHistory(ctx);
   },
 };

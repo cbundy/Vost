@@ -1065,6 +1065,10 @@ button.icon {
   font-weight: 600;
 }
 
+.pane-legend .pane-legend-note {
+  color: var(--muted);
+}
+
 .chart-range-bar {
   flex: none;
   height: 28px;
@@ -8265,6 +8269,153 @@ fieldset.settings-row + fieldset.settings-row {
   background: var(--primary-bg);
   border-color: var(--primary-bg);
   color: var(--primary-ink);
+}
+
+.options-flow-bar {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+
+.options-flow-bar > span {
+  flex-basis: 0;
+  border-radius: 3px;
+}
+
+.options-flow-bar > .options-flow-bar-none {
+  flex-grow: 1;
+  background: var(--border-2);
+}
+
+.options-flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.options-flow-legend strong {
+  color: var(--text);
+}
+
+.options-flow-premium p {
+  margin: 6px 0 0;
+}
+
+.options-flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.options-flow-head h4 {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.options-flow-single {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.options-flow-single[aria-pressed='true'],
+.options-flow-single[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--panel-3);
+  border-color: var(--primary-bg);
+  color: var(--text);
+}
+
+/* One bordered row of five: only the picked view is filled. */
+.options-tabs.options-flow-views {
+  display: flex;
+  gap: 1px;
+  margin: 8px 0 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.options-flow-views .options-tab {
+  flex: 1 0 auto;
+  padding: 5px 1px;
+  font-size: 11.5px;
+}
+
+.options-flow-views .options-tab:not(.active) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.options-flow-views .options-tab:not(.active):hover {
+  color: var(--text);
+}
+
+.options-flow-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.options-flow-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.options-flow-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 2px;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+
+.options-flow-rank {
+  flex: none;
+  width: 14px;
+  color: var(--muted-2);
+  font-size: 12px;
+}
+
+.options-flow-contract {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.options-flow-expiry {
+  color: var(--muted-2);
+  font-size: 11.5px;
+}
+
+.options-flow-value {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.options-flow-chevron {
+  flex: none;
+  color: var(--muted-2);
+  font-size: 16px;
+}
+
+.options-flow-empty {
+  margin: 10px 0 0;
 }
 
 .options-soon,

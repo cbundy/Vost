@@ -14,11 +14,16 @@ export type Gapped<P> = P & { breakAfter?: true };
 
 /** `data` with its weekend points as whitespace, and the last value before each hidden weekend marked `breakAfter`. */
 export function hideWeekendPoints<P extends { time: number; value?: number }>(data: readonly P[]): Array<Gapped<P>> {
+  return gapPoints(data, (p) => isWeekend(p.time));
+}
+
+/** `data` with the points `isGap` picks as whitespace, and the last value before each gap marked `breakAfter`. */
+export function gapPoints<P extends { time: number; value?: number }>(data: readonly P[], isGap: (point: P) => boolean): Array<Gapped<P>> {
   const out: Array<Gapped<P>> = [];
   let lastValue = -1;
   let hidden = false;
   for (const p of data) {
-    if (isWeekend(p.time)) {
+    if (isGap(p)) {
       out.push({ time: p.time } as Gapped<P>);
       hidden = true;
       continue;

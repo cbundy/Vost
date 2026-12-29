@@ -186,6 +186,20 @@ describe('chart layouts in the app store', () => {
     ]);
   });
 
+  it('Exposure History survives a save and a load through layout.v1, with its style', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const id = chartOf(app).getState().addIndicator('exposure-history');
+    const style = { plots: { 'exposure-history_Above spot': { color: '#112233', width: 3 as const, plotType: 'line' as const } } };
+    chartOf(app).getState().updateIndicator(id, { style });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'exposure-history', params: {}, visible: true, style }]);
+  });
+
   it('each chart keeps its own price scale mode through layout.v1, and a linear chart writes no key', async () => {
     vi.useFakeTimers();
     const app = await fresh();

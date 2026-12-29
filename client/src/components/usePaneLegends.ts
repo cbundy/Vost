@@ -18,6 +18,10 @@ export interface PaneReg {
   /** Decimals of every value; absent = the default format. */
   precision?: number;
   nameHidden?: boolean;
+  /** The values are USD, shown in compact money. */
+  money?: boolean;
+  /** Why the pane draws nothing now; read at each refresh, so it changes without a rebuild. */
+  note?: () => string | null;
 }
 
 /**
@@ -119,6 +123,8 @@ export function usePaneLegends(
           params: reg.params,
           precision: reg.precision,
           nameHidden: reg.nameHidden,
+          money: reg.money,
+          note: reg.note?.(),
           entries: reg.entries.map((e) => ({ title: e.title, color: e.color, value: valueAt(e.series, param) })),
         });
         // With the name not shown, the legend's box still says whose it is.

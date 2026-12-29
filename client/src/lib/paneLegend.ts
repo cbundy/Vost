@@ -1,7 +1,8 @@
 import { fmtCompact, fmtPrice } from './format';
 import { escapeHtml } from './legend';
-import { INDICATOR_META, indicatorTitle, legendParams, type IndicatorSpec } from './indicatorCompute';
+import { INDICATOR_META, indicatorTitle, isSubPaneKind, legendParams, type IndicatorSpec } from './indicatorCompute';
 import { indicatorDrawn, indicatorShortName } from './indicatorSettings';
+import { compactMoney } from './options';
 import { isOptionsStudy } from './optionsStudies';
 import { pineIndicatorName } from './pine/title';
 import type { PineRunState } from '../state/chart';
@@ -30,6 +31,10 @@ export interface PaneLegendModel {
   precision?: number;
   /** Show indicator name in legend is off. */
   nameHidden?: boolean;
+  /** The values are USD, shown in compact money unless `precision` asks for decimals. */
+  money?: boolean;
+  /** Why the pane draws nothing, after the values. */
+  note?: string | null;
 }
 
 /** Markup for the legend of one indicator sub pane: its name and parameters, then each plot's value in its colour. */
@@ -38,12 +43,13 @@ export function paneLegendHtml(m: PaneLegendModel): string {
   const entries = m.entries
     .map((e) => {
       const title = e.title ? `<span class="pane-legend-plot">${escapeHtml(e.title)}</span> ` : '';
-      const value = legendValueText(e.value, false, m.precision);
+      const value = m.money && m.precision === undefined ? compactMoney(e.value) : legendValueText(e.value, false, m.precision);
       return `<span class="pane-legend-entry" style="color:${escapeHtml(e.color)}">${title}<b>${escapeHtml(value)}</b></span>`;
     })
     .join(' ');
   const title = m.nameHidden ? '' : `<span class="pane-legend-title">${escapeHtml(m.name)}</span>`;
-  return `${title}${params} ${entries}`;
+  const note = m.note ? ` <span class="pane-legend-note">${escapeHtml(m.note)}</span>` : '';
+  return `${title}${params} ${entries}${note}`;
 }
 
 /** One indicator's row in the price pane's legend. Its plots and values are filled in from the series now built. */
@@ -97,11 +103,9 @@ export function builtinParams(spec: IndicatorSpec): string[] {
   return spec.style?.inputsInStatusLine === false ? [] : legendParams(spec.kind, spec.params);
 }
 
-const isSubKind = (spec: IndicatorSpec) => spec.kind === 'rsi' || spec.kind === 'macd';
-
 /**
  * The rows of the price pane's legend, in list order: overlays, Volume and Pine scripts that draw there, and every
- * hidden indicator (a hidden RSI, MACD or Pine pane has no pane of its own, so its dimmed row is listed here).
+ * hidden indicator (a hidden sub-pane or Pine indicator has no pane of its own, so its dimmed row is listed here).
  * An indicator turned off for the timeframe's kind has no row.
  */
 export function priceLegendRows(
@@ -138,8 +142,8 @@ export function priceLegendRows(
       });
       continue;
     }
-    if (isSubKind(spec)) {
-      // A shown RSI or MACD has its own pane and legend there; only a hidden one is listed here.
+    if (isSubPaneKind(spec.kind)) {
+      // A shown RSI, MACD or Exposure History has its own pane and legend there; only a hidden one is listed here.
       if (!hidden) continue;
       rows.push({
         id: spec.id,
