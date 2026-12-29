@@ -3,7 +3,6 @@ import { BottomDock } from './components/BottomDock';
 import { ChartGrid } from './components/ChartGrid';
 import { AlertPopup } from './components/AlertPopup';
 import { AppFooter } from './components/AppFooter';
-import { AlertsPanel } from './components/AlertsPanel';
 import { Inbox } from './components/Inbox';
 import { CsvImportModal } from './components/CsvImportModal';
 import { PinePane } from './components/PinePane';
@@ -18,6 +17,7 @@ import { takeBacktestHandoff } from './lib/backtestHandoff';
 import { useViewportSize } from './lib/useViewportSize';
 import { useHelpKey } from './lib/helpKey';
 import { useAlerts } from './state/alerts';
+import { alertTab, type Alert } from './lib/alerts';
 import { useTrading } from './state/trading';
 import { TradeDialogs } from './components/trading/TradeButton';
 import { TradeConfirm } from './components/trading/TradeConfirm';
@@ -33,8 +33,6 @@ export default function App() {
   const init = useStore((s) => s.init);
   const [csvOpen, setCsvOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
-  // The Alerts panel; `level` is a price prefilled from the chart's right-click menu.
-  const [alertsPanel, setAlertsPanel] = useState<{ level?: number } | null>(null);
   // The desktop panel's collapsed state is a saved pref; the narrow-screen drawer's open state is local.
   const panelCollapsed = useStore((s) => s.sidePanelCollapsed);
   const desktopSidebarOpen = !panelCollapsed;
@@ -77,6 +75,24 @@ export default function App() {
     openerRef.current?.focus();
   }, []);
 
+  // Every way into alerts: the side panel's Alerts section, on the create view when a level is given (the chart menu's
+  // "Add alert at"), else on the list, on the tab that holds `alert` when one is named (the popup).
+  const setSidePanel = useStore((s) => s.setSidePanel);
+  const alertsButtonRef = useRef<HTMLButtonElement>(null);
+  const openAlerts = useCallback(
+    ({ level, alert }: { level?: number; alert?: Alert } = {}) => {
+      const alerts = useAlerts.getState();
+      if (level !== undefined) alerts.openCreate(level);
+      else alerts.showList(alert && alertTab(alerts.alerts.find((a) => a.id === alert.id) ?? alert));
+      setSidePanel('alerts');
+      if (!isDrawer) return setPanelCollapsed(false);
+      // The popup and the menu item are gone once used: the top bar's Alerts button gets the focus back.
+      if (!drawerShown) openerRef.current = alertsButtonRef.current;
+      setDrawerOpen(true);
+    },
+    [isDrawer, drawerShown, setSidePanel, setPanelCollapsed],
+  );
+
   useEffect(() => {
     init();
     const taken = takeBacktestHandoff();
@@ -109,7 +125,8 @@ export default function App() {
         <TopBar onImportCsv={() => setCsvOpen(true)}
           pineToggleRef={pineToggleRef}
           onOpenInbox={() => setInboxOpen(true)}
-          onOpenAlerts={() => setAlertsPanel({})}
+          onOpenAlerts={() => openAlerts()}
+          alertsRef={alertsButtonRef}
           panels={{ drawer: railDrawer, triggerRef: panelsTriggerRef }}
         />
         <div className="app-body">
@@ -124,7 +141,7 @@ export default function App() {
             />
           )}
           <main className="chart-area">
-            <ChartGrid onImportCsv={() => setCsvOpen(true)} onAddAlert={(level) => setAlertsPanel({ level })} />
+            <ChartGrid onImportCsv={() => setCsvOpen(true)} onAddAlert={(level) => openAlerts({ level })} />
             {isDrawer && pineOpen && <PinePane dialog onClose={closePine} />}
           </main>
           <BottomDock frameHeight={frame.top + frame.bottom} />
@@ -160,8 +177,7 @@ export default function App() {
         <AppFooter chartId={activeChartId} />
         {csvOpen && <CsvImportModal onClose={() => setCsvOpen(false)} />}
         {inboxOpen && <Inbox onClose={() => setInboxOpen(false)} />}
-        {alertsPanel && <AlertsPanel key={alertsPanel.level ?? 'none'} initialLevel={alertsPanel.level} onClose={() => setAlertsPanel(null)} />}
-        <AlertPopup onOpenAlerts={() => setAlertsPanel({})} />
+        <AlertPopup onOpenAlerts={(alert) => openAlerts({ alert })} />
         <TradeDialogs />
         <TradeConfirm />
         <Toasts />

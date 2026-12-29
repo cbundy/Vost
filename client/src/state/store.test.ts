@@ -299,6 +299,16 @@ describe('pane size prefs', () => {
     expect(useStore.getState().sidePanel).toBe('orderbook');
   });
 
+  it('loads the alerts section', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...base, sidePanel: 'alerts' }));
+    const useStore = await fresh();
+    useStore.getState().init();
+    expect(useStore.getState().sidePanel).toBe('alerts');
+    useStore.getState().setSidePanel('data');
+    useStore.getState().setSidePanel('alerts');
+    expect(useStore.getState().sidePanel).toBe('alerts');
+  });
+
   it('saves the DOM settings and grouping for a fresh store to read, and resets the settings', async () => {
     seedRaw('prefs.v1', JSON.stringify(base));
     const first = await fresh();

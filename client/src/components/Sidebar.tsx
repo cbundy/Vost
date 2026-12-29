@@ -4,6 +4,7 @@ import { isPaintedStudy } from '../lib/paintedStudies';
 import { ParamSelect } from './ParamSelect';
 import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
 import { fmtNum, fmtTime } from '../lib/format';
+import { AlertsPanel } from './AlertsPanel';
 import { AssistantPanel } from './AssistantPanel';
 import { ObjectTree } from './ObjectTree';
 import { OptionsPanel } from './options/OptionsPanel';
@@ -308,6 +309,8 @@ export function Sidebar({
       {section === 'options' && <OptionsPanel />}
 
       {section === 'orderbook' && <OrderbookPanel />}
+
+      {section === 'alerts' && <AlertsPanel />}
 
       {section === 'assistant' && <AssistantPanel onOpenEditor={drawer?.onClose} />}
       </div>

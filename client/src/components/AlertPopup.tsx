@@ -1,7 +1,8 @@
+import type { Alert } from '../../../shared/alerts.ts';
 import { useAlerts } from '../state/alerts';
 
 /** One card per fired alert, newest on top, until dismissed. */
-export function AlertPopup({ onOpenAlerts }: { onOpenAlerts: () => void }) {
+export function AlertPopup({ onOpenAlerts }: { onOpenAlerts: (alert: Alert) => void }) {
   const popups = useAlerts((s) => s.popups);
   const dismiss = useAlerts((s) => s.dismissPopup);
   if (popups.length === 0) return null;
@@ -16,7 +17,7 @@ export function AlertPopup({ onOpenAlerts }: { onOpenAlerts: () => void }) {
               className="primary"
               onClick={() => {
                 dismiss(p.key);
-                onOpenAlerts();
+                onOpenAlerts(p.alert);
               }}
             >
               Open alerts

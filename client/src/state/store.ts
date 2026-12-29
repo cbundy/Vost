@@ -137,8 +137,8 @@ interface Prefs {
 }
 
 /** The sections of the right-hand side panel; one shows at a time. */
-export type SidePanelSection = 'watchlist' | 'data' | 'indicators' | 'options' | 'orderbook' | 'objects' | 'assistant';
-const SIDE_PANEL_SECTIONS: readonly SidePanelSection[] = ['watchlist', 'data', 'indicators', 'options', 'orderbook', 'objects', 'assistant'];
+export type SidePanelSection = 'watchlist' | 'data' | 'indicators' | 'options' | 'orderbook' | 'objects' | 'alerts' | 'assistant';
+const SIDE_PANEL_SECTIONS: readonly SidePanelSection[] = ['watchlist', 'data', 'indicators', 'options', 'orderbook', 'objects', 'alerts', 'assistant'];
 
 
 const PREFS_KEY = 'prefs.v1';
