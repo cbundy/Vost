@@ -25,6 +25,7 @@ import * as wl from '../lib/watchlist';
 import { sanitizePriceScaleMode } from '../lib/priceScaleMode';
 import { sanitizeChartType } from '../lib/chartTypes';
 import { isDefaultFootprintSettings, sanitizeFootprintSettings } from '../lib/footprintSettings';
+import { isDefaultTpoSettings, sanitizeTpoSettings } from '../lib/tpoSettings';
 import { DOCK_DEFAULT, PINE_DEFAULT, SIDEBAR_DEFAULT, sanitizeStoredSize } from '../lib/paneSizes';
 import {
   DEFAULT_ARRANGEMENT_ID,
@@ -96,6 +97,7 @@ interface Prefs {
   priceScaleMode?: unknown;
   chartType?: unknown;
   footprintSettings?: unknown;
+  tpoSettings?: unknown;
   sidebarWidth?: number;
   pineWidth?: number;
   dockHeight?: number;
@@ -207,6 +209,7 @@ function chartInitialFrom(p: Partial<Prefs>, custom: readonly Interval[]): Chart
     priceScaleMode: sanitizePriceScaleMode(p.priceScaleMode),
     chartType: sanitizeChartType(p.chartType),
     footprintSettings: sanitizeFootprintSettings(p.footprintSettings),
+    tpoSettings: sanitizeTpoSettings(p.tpoSettings),
   };
 }
 
@@ -251,6 +254,7 @@ export function layoutSnapshot(s: Pick<AppState, 'arrangementId' | 'activeChartI
         ...(c.priceScaleMode === 'linear' ? {} : { priceScaleMode: c.priceScaleMode }),
         ...(c.chartType === 'candle' ? {} : { chartType: c.chartType }),
         ...(isDefaultFootprintSettings(c.footprintSettings) ? {} : { footprintSettings: c.footprintSettings }),
+        ...(isDefaultTpoSettings(c.tpoSettings) ? {} : { tpoSettings: c.tpoSettings }),
       };
     }),
     sizes: s.layoutSizes,
@@ -506,6 +510,7 @@ export const useStore = create<AppState>()((set, get) => {
       priceScaleMode: c.priceScaleMode,
       ...(c.chartType === 'candle' ? {} : { chartType: c.chartType }),
       ...(isDefaultFootprintSettings(c.footprintSettings) ? {} : { footprintSettings: c.footprintSettings }),
+      ...(isDefaultTpoSettings(c.tpoSettings) ? {} : { tpoSettings: c.tpoSettings }),
       sidebarWidth: s.sidebarWidth,
       pineWidth: s.pineWidth,
       dockHeight: s.dockHeight,

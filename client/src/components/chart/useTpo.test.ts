@@ -3,10 +3,11 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMarketFeed, setDefaultMarketFeed } from '../../lib/pine/marketFeed';
 import { splitDemoBars } from '../../lib/providers/demo';
+import { DEFAULT_TPO_SETTINGS } from '../../lib/tpoSettings';
 import type { HistoryRequest } from '../../lib/providers';
 import type { Candle } from '../../types';
 import type { TpoPrimitive, TpoDrawing } from './tpoPrimitive';
-import { blockSource, PUBLISH_DELAY_MS, useTpo, type Tpoing } from './useTpo';
+import { blockInterval, blockSource, PUBLISH_DELAY_MS, useTpo, type Tpoing } from './useTpo';
 
 // There is no hook renderer here, so React's hooks are a small one: state and memos by call order, effects run after
 // each render when their dependencies changed.
@@ -33,6 +34,7 @@ vi.mock('react', async (original) => {
       return [c.value, set];
     },
     useRef: (initial: unknown) => (cell().value ??= { current: initial }),
+    useCallback: (fn: unknown) => (cell().value ??= fn),
     useMemo: (make: () => unknown, deps: readonly unknown[]) => {
       const c = cell();
       if (changed(c.deps, deps)) [c.value, c.deps] = [make(), deps];
@@ -102,7 +104,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: (DAY0 + 10 * 3600 + 600) * 1000 });
   hooks.cells = [];
   hooks.pending = [];
-  hooks.chart = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', activeDatasetId: null, chartType: 'tpo' };
+  hooks.chart = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', activeDatasetId: null, chartType: 'tpo', tpoSettings: DEFAULT_TPO_SETTINGS };
   hooks.app = { datasets: [], buildTimeframes: false };
   requests = [];
   // As a provider answers: the 30m bars opening in the span asked for, the forming one included.
@@ -117,16 +119,51 @@ afterEach(() => {
 describe('blockSource', () => {
   const remote = { timeframes: ['1m', '30m'] };
   it('takes the chart\'s own bars where they divide a block, else finer ones, else its own again', () => {
-    expect([60, 900, 1800].map((s) => blockSource(s, false, remote))).toEqual(['chart', 'chart', 'chart']);
-    expect([420, 2700, 3600].map((s) => blockSource(s, false, remote))).toEqual(['fetch', 'fetch', 'fetch']);
-    expect(blockSource(3600, true, remote)).toBe('own');
-    expect(blockSource(60, true, remote)).toBe('chart');
-    expect(blockSource(3600, false, { timeframes: ['1h'] })).toBe('own');
-    expect(blockSource(3600, false, { timeframes: [], splitBars: () => [] })).toBe('split');
+    expect([60, 900, 1800].map((s) => blockSource(s, 1800, false, remote))).toEqual(['chart', 'chart', 'chart']);
+    expect([420, 2700, 3600].map((s) => blockSource(s, 1800, false, remote))).toEqual(['fetch', 'fetch', 'fetch']);
+    expect(blockSource(3600, 1800, true, remote)).toBe('own');
+    expect(blockSource(60, 1800, true, remote)).toBe('chart');
+    expect(blockSource(3600, 1800, false, { timeframes: ['1h'] })).toBe('own');
+    expect(blockSource(3600, 1800, false, { timeframes: [], splitBars: () => [] })).toBe('split');
+  });
+});
+
+describe('blockInterval', () => {
+  it('takes the longest interval of the provider that divides the block', () => {
+    const provider = { timeframes: ['1m', '5m', '15m', '1h', '1d'] };
+    expect([300, 600, 900, 1800, 3600].map((s) => blockInterval(s, provider))).toEqual(['5m', '5m', '15m', '15m', '1h']);
+    expect(blockInterval(600, { timeframes: ['15m', '1h'] })).toBeNull();
+    expect(blockSource(3600, 600, false, provider)).toBe('fetch');
+    // A 15m bar does not divide into 10m blocks.
+    expect(blockSource(900, 600, false, provider)).toBe('fetch');
   });
 });
 
 describe('useTpo', () => {
+  const blocksOf = (blockMinutes: number) => ({ ...DEFAULT_TPO_SETTINGS, blockMinutes });
+
+  it('fetches 5m bars for 10m blocks, refetching on a block change, and names what it waits for', async () => {
+    answer = async (req) => bars(req.timeframe === '5m' ? 300 : 1800, 600).filter((c) => c.time >= req.from! && c.time <= req.to!);
+    const t = mount(bars(3600, 11));
+    await t.settle();
+    hooks.chart.tpoSettings = blocksOf(10);
+    t.render();
+    expect(t.note()).toBe('Loading 10m blocks');
+    await t.settle();
+    expect(requests.map((r) => r.timeframe)).toEqual(['30m', '5m']);
+    expect(t.drawing()).toMatchObject({ blockSeconds: 600, barSeconds: 3600, settings: { blockMinutes: 10 } });
+    expect(t.drawing()!.blocks.slice(0, 2).map((c) => c.time)).toEqual([DAY0, DAY0 + 300]);
+  });
+
+  it('cuts the demo\'s 15m bars into the 5m that both a bar and a 10m block hold', async () => {
+    hooks.chart = { ...hooks.chart, providerId: 'demo', symbol: 'DEMO', timeframe: '15m', tpoSettings: blocksOf(10) };
+    const candles = bars(900, 4);
+    const t = mount(candles);
+    await t.settle();
+    expect(t.drawing()!.blocks).toEqual(splitDemoBars(candles, '15m', 300, 20_000));
+    expect(t.drawing()!.blockSeconds).toBe(600);
+  });
+
   it('has no row, no primitive and no fetch while the chart type is another', async () => {
     hooks.chart.chartType = 'candle';
     const t = mount(bars(3600, 11));

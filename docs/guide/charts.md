@@ -41,7 +41,7 @@ Changing the type redraws the same bars: drawings, indicators, backtest trades, 
 
 ## Time Price Opportunity
 
-Pick **Time Price Opportunity** in the chart type menu to see each day as a market profile instead of bars, on any market. The day is cut into 30-minute blocks, lettered A to Z and then a to z. Each row is a price range, and it gets the letter of every block that traded there, so a long row is a price the market spent much time at. The choice is kept with the chart, like any chart type.
+Pick **Time Price Opportunity** in the chart type menu to see each session as a market profile instead of bars, on any market. By default a session is a day, cut into 30-minute blocks, lettered A to Z and then a to z. Each row is a price range, and it gets the letter of every block that traded there, so a long row is a price the market spent much time at. The choice is kept with the chart, like any chart type.
 
 ![Daily profiles with their point of control and value area](../evidence/tpo/tpo-profiles-desktop.png)
 
@@ -51,11 +51,36 @@ How to read a profile:
 - **Value area**, the coloured rows from **VAL** to **VAH**: the rows around the POC holding 70% of the day's letters. Orange letters are earlier in the day, gold ones later. Rows outside the value area are grey.
 - The three dashed lines carry their prices at the left of the profile. They are left out when the days are too close together to read them.
 
-Zoom in (drag the time scale) to read the letters; zoomed out, the cells are plain blocks. The row size follows the price scale.
+Zoom in (drag the time scale) to read the letters; zoomed out, the cells are plain blocks. By default the row size follows the price scale.
 
 ![Zoomed in, every cell shows its letter](../evidence/tpo/tpo-letters-desktop.png)
 
-A day is a UTC day on a market that trades around the clock, and the exchange's own trading day on a stock exchange. On a chart of 30 minutes or less whose interval divides 30 minutes, the profiles are built from the chart's own bars and follow them live. On a longer interval Vost loads 30-minute bars, and a new block appears when it ends. Where nothing finer exists (an imported file with longer bars), each of the chart's bars is one block, and the legend says so.
+By default a day is a UTC day on a market that trades around the clock, and the exchange's own trading day on a stock exchange. On a chart whose interval divides the block size, the profiles are built from the chart's own bars and follow them live. On another interval Vost loads bars of the block size (or of the longest interval that divides it, such as 5-minute bars for 10-minute blocks), and they appear as they end. Where nothing finer exists (an imported file with longer bars), each of the chart's bars is one block, and the legend says so.
+
+### TPO settings
+
+Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. Only the **General** tab is available so far.
+
+![The General tab of the TPO settings](../evidence/tpo/tpo-settings-general-desktop.png)
+
+#### TPO sessions
+
+- **Session type**: Daily, Weekly (from Monday) or Monthly (by calendar month). Weeks and months begin at midnight UTC on a market that never closes, and in the exchange's time zone on a stock exchange.
+- **Profile length**: cuts each session into profiles of this many blocks, counted from its open. 0 keeps one profile per session.
+- **Custom sessions**: takes only the trading hours as the session and leaves out what trades outside them. It has no effect on bars of a day or longer.
+- **Day / evening sessions (RTH / ETH)**: with daily custom sessions, the time outside the trading hours gets a profile of its own instead of being left out.
+- **Trading hour**: the hours custom sessions use. **Chart session** is the exchange's regular hours, or the whole UTC day on a market that never closes. **Custom** uses your start and end.
+- **Start time**, **End time** and **Timezone** (UTC, the exchange's or your browser's) apply to Custom trading hours, when Custom sessions is on. An end equal to the start is a full day; an end before the start runs past midnight. With weekly or monthly sessions, weeks and months then begin at midnight in this zone.
+
+![Custom sessions from 09:30 to 16:00](../evidence/tpo/tpo-custom-sessions-desktop.png)
+
+#### TPO calculation
+
+- **Block size**: the time one letter stands for: 5, 10, 15 or 30 minutes, or 1 hour.
+- **Row size**: **Auto** follows the price scale and shows its present value in ticks. A fixed size from 1 to 1000 ticks stays put; one so fine that a profile would need more than 1,000 rows is widened.
+- **Rolling composite sessions**: merges this many profiles in a row into one, counted back from the newest, so the latest one is always full. Each block keeps the letter of its own session. 0 is off.
+
+![One-hour blocks](../evidence/tpo/tpo-block-1h-desktop.png)
 
 ## In the OpenMarket theme
 

@@ -122,6 +122,10 @@ STILLS=(
   1512-news-panel-empty
   1518-script-editor-new-indicator
   1524-script-editor-template-list
+  1535-script-editor-templates-options-huds
+  1542-25-script-editor-templates-volatility
+  1543-25-script-editor-skew-history-popover
+  1548-75-script-editor-templates-volatility-regime
   1600-script-editor-code
   1626-script-error-popover
   1636-script-editor-console-errors

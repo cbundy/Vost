@@ -3,21 +3,11 @@
  * spot. The formulas are written out in docs/DATA-SOURCES.md.
  */
 import type { ExpectedMove, GexRow, OptionInstrument, OptionsSummary } from '../../shared/options.ts';
+import { futureExpiries } from '../../shared/optionsMath.ts';
+import { riskReversals } from '../../shared/optionsVol.ts';
 
 /** One option as the figures read it: the answered instrument. */
 export type ChainOption = OptionInstrument;
-
-/** The expiries after `now`, nearest first, each with its options. */
-function futureExpiries(chain: ChainOption[], now: number): Array<[number, ChainOption[]]> {
-  const byExpiry = new Map<number, ChainOption[]>();
-  for (const o of chain) {
-    if (o.expiry <= now) continue;
-    const list = byExpiry.get(o.expiry);
-    if (list) list.push(o);
-    else byExpiry.set(o.expiry, [o]);
-  }
-  return [...byExpiry].sort((a, b) => a[0] - b[0]);
-}
 
 /** The mid of bid and ask, or the mark when a side is empty. */
 function mid(o: ChainOption): number | null {
@@ -71,30 +61,10 @@ export function putCallRatio(chain: ChainOption[]): number | null {
   return oi.call === 0 ? null : oi.put / oi.call;
 }
 
-/** IV at the `target` delta, linear in delta between the two neighbouring strikes around it; null when no pair brackets it. */
-function ivAtDelta(options: ChainOption[], target: number): number | null {
-  const sorted = [...options].sort((a, b) => a.strike - b.strike);
-  for (let i = 1; i < sorted.length; i++) {
-    const a = sorted[i - 1];
-    const b = sorted[i];
-    if ((a.delta! - target) * (b.delta! - target) > 0) continue;
-    const share = a.delta === b.delta ? 0 : (target - a.delta!) / (b.delta! - a.delta!);
-    return a.markIv! + share * (b.markIv! - a.markIv!);
-  }
-  return null;
-}
-
-/** 25 delta call IV minus -25 delta put IV of the nearest future expiry with at least two calls and two puts that have greeks. */
+/** The 25 delta risk reversal of the nearest future expiry with at least two calls and two puts that have greeks. */
 export function riskReversal25(chain: ChainOption[], now: number): OptionsSummary['riskReversal25'] {
-  for (const [expiry, options] of futureExpiries(chain, now)) {
-    const calls = options.filter((o) => o.type === 'call' && o.delta !== null);
-    const puts = options.filter((o) => o.type === 'put' && o.delta !== null);
-    if (calls.length < 2 || puts.length < 2) continue;
-    const call = ivAtDelta(calls, 0.25);
-    const put = ivAtDelta(puts, -0.25);
-    return call === null || put === null ? null : { expiry, value: call - put };
-  }
-  return null;
+  const nearest = riskReversals(chain, now)[0];
+  return nearest && nearest.value !== null ? { expiry: nearest.expiry, value: nearest.value } : null;
 }
 
 export function summarize(chain: ChainOption[], spot: number, now: number): OptionsSummary {

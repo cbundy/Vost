@@ -10,6 +10,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { DEFAULT_PRICE_SCALE_MODE, type PriceScaleModeId } from '../lib/priceScaleMode';
 import { DEFAULT_CHART_TYPE, type ChartTypeId } from '../lib/chartTypes';
 import { DEFAULT_FOOTPRINT_SETTINGS, sanitizeFootprintSettings, type FootprintSettings } from '../lib/footprintSettings';
+import { DEFAULT_TPO_SETTINGS, sanitizeTpoSettings, type TpoSettings } from '../lib/tpoSettings';
 import { applyKline, mergeCandles } from '../lib/applyKline';
 import { MAX_BARS, intervalSeconds, parseInterval } from '../../../shared/market.ts';
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
@@ -131,6 +132,7 @@ export interface ChartInitial {
   priceScaleMode: PriceScaleModeId;
   chartType: ChartTypeId;
   footprintSettings: FootprintSettings;
+  tpoSettings: TpoSettings;
 }
 
 export function defaultChartInitial(): ChartInitial {
@@ -149,6 +151,7 @@ export function defaultChartInitial(): ChartInitial {
     priceScaleMode: DEFAULT_PRICE_SCALE_MODE,
     chartType: DEFAULT_CHART_TYPE,
     footprintSettings: { ...DEFAULT_FOOTPRINT_SETTINGS },
+    tpoSettings: { ...DEFAULT_TPO_SETTINGS },
   };
 }
 
@@ -194,6 +197,7 @@ export interface ChartState {
   chartType: ChartTypeId;
   /** The Volume Footprint's settings (persisted per chart). */
   footprintSettings: FootprintSettings;
+  tpoSettings: TpoSettings;
   /** Pine run state by indicator id (not persisted). */
   pineRuns: Record<string, PineRunState>;
   selectedPineId: string | null;
@@ -325,6 +329,7 @@ export interface ChartState {
   setPriceScaleMode(mode: PriceScaleModeId, opts?: BroadcastOpt): void;
   setChartType(type: ChartTypeId): void;
   setFootprintSettings(patch: Partial<FootprintSettings>): void;
+  setTpoSettings(patch: Partial<TpoSettings>): void;
   setBtConfig(patch: Partial<BacktestConfig>): void;
   setBtRange(range: TimeRange): void;
   /**
@@ -1204,6 +1209,11 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
 
     setChartType(type) {
       set({ chartType: type });
+      env.onPrefsChange();
+    },
+
+    setTpoSettings(patch) {
+      set({ tpoSettings: sanitizeTpoSettings({ ...get().tpoSettings, ...patch }) });
       env.onPrefsChange();
     },
 

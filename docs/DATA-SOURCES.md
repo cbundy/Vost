@@ -539,6 +539,14 @@ Units: money and strikes in USD, implied volatility as a decimal (0.55 is 55%), 
 - Total GEX: the sum of net GEX over all strikes. Dealer regime: long gamma when the total is above 0, else short gamma.
 - Put/call ratio: total put OI / total call OI over all expiries; none when call OI is 0.
 - 25 delta risk reversal: for the nearest expiry with at least two calls and two puts that have greeks, call IV at delta 0.25 minus put IV at delta -0.25, each interpolated linearly in delta between the two neighbouring strikes around that delta; none when a delta is not bracketed.
+- Volatility figures of the studies ([`shared/optionsVol.ts`](https://github.com/cbundy/Vost/blob/main/shared/optionsVol.ts)), from each option's mark IV:
+  - OTM IV at a strike of one expiry: the put's mark IV when the strike is below the expiry's forward, the call's at or above it. When that side has none, the other side's.
+  - Smile of one expiry: `[strike, OTM IV]` in ascending strike order, without the strikes that have no IV.
+  - ATM IV of each expiry still ahead: the smile at the forward `F`, linear in strike between the strikes `K1 <= F <= K2` around it, `iv1 + (F - K1) / (K2 - K1) x (iv2 - iv1)`; none when no two strikes bracket `F`.
+  - 25 delta risk reversal of each expiry still ahead that has at least two calls and two puts with greeks: the rule above.
+  - 30-day constant maturity (for the history figures): linear in total variance `w = IV^2 x T` (ACT/365) between the two expiries that bracket 30 days, `w30 = w1 + (w2 - w1) x (T30 - T1) / (T2 - T1)` and `IV30 = sqrt(w30 / T30)`; when none bracket 30 days, the IV of the expiry nearest to 30 days, unchanged. Expiries without an IV are left out. ATM IV is blended so; the 25 delta RR is the call leg's IV at 30 days less the put leg's, each blended so over the expiries that have both legs.
+  - Surface: a row per expiry still ahead, a column per strike any of them lists; a cell is the OTM IV, empty when that expiry has no IV at that strike.
+  - IV Rank: `(now - min) / (max - min) x 100` over a series; none when max equals min or the series is empty.
 - Top node: the strike with the largest absolute net GEX, with that value.
 - Above and below spot: the sum of net GEX of the strikes above, and of those below, spot. A strike equal to spot counts in neither.
 - Trade premium: price (in coin) x amount x index price.

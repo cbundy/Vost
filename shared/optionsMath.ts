@@ -20,6 +20,18 @@ export function normalCdf(x: number): number {
   return x >= 0 ? 1 - tail : tail;
 }
 
+/** The expiries after `now`, nearest first, each with its options. */
+export function futureExpiries<T extends { expiry: number }>(chain: readonly T[], now: number): Array<[number, T[]]> {
+  const byExpiry = new Map<number, T[]>();
+  for (const o of chain) {
+    if (o.expiry <= now) continue;
+    const list = byExpiry.get(o.expiry);
+    if (list) list.push(o);
+    else byExpiry.set(o.expiry, [o]);
+  }
+  return [...byExpiry].sort((a, b) => a[0] - b[0]);
+}
+
 export interface Greeks {
   delta: number;
   gamma: number;

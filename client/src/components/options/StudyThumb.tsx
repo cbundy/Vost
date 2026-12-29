@@ -20,6 +20,18 @@ const SKETCHES: Record<StudyId, ReactNode> = {
   'spot-exposures': [line('ink', 'M28 4 L28 36'), line('warn', 'M4 32 C18 32 20 8 30 8 C40 8 42 26 52 28')],
   'strike-breakdown': [bar('up', 6, 8, 20, 5), bar('down', 30, 8, 12, 5), bar('up', 14, 18, 12, 5), bar('down', 30, 18, 22, 5), bar('up', 18, 28, 8, 5), bar('down', 30, 28, 8, 5)],
   'strike-matrix': grid(['ink', 'ink', 'ink', 'ink', 'ink', 'up', 'ink', 'ink', 'ink', 'ink', 'down', 'ink'], 4),
+  'iv-term-structure': [line('up', 'M6 9 H50 V31 H6 Z'), line('accent', 'M6 26 H50')],
+  'risk-reversal-skew': [line('accent', 'M4 34 C10 22 14 22 20 34'), line('warn', 'M14 34 C22 14 30 16 40 34'), line('ink', 'M4 34 L52 34')],
+  'implied-volatility': [line('warn', 'M4 27 L9 24 L14 26 L20 22 L25 25 L31 21 L36 23 L42 19 L46 24 L52 14')],
+  dvol: [line('down', 'M4 26 L9 23 L13 28 L18 27'), line('up', 'M18 27 L23 30 L28 25'), line('down', 'M28 25 L33 28 L38 24'), line('up', 'M38 24 L43 26 L46 17 L49 21 L52 12')],
+  'iv-smile': [line('warn', 'M4 30 C20 29 36 25 52 19')],
+  'volatility-surface': [
+    line('accent', 'M4 8 C14 6 18 30 52 29'),
+    line('accent', 'M4 16 C14 14 18 34 52 33'),
+    line('accent', 'M4 24 C14 22 18 37 52 37'),
+    line('ink', 'M4 8 L4 24 M11 10 L11 26 M19 20 L19 32 M30 27 L30 36 M42 29 L42 37 M52 29 L52 37'),
+  ],
+  'iv-rank': [line('ink', 'M14 34 A18 18 0 1 1 42 34'), line('accent', 'M18 31 A13 13 0 0 1 31 9')],
 };
 
 export function StudyThumb({ id }: { id: StudyId }) {

@@ -1,10 +1,11 @@
 import type { Scenario } from '../scenario.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 export const tpo: Scenario = {
   name: 'tpo',
   touch: ['narrow'],
   description:
-    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, and on an exchange market whose 30m bars come from the server',
+    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks and the settings kept after a reload',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -92,6 +93,86 @@ export const tpo: Scenario = {
       await settle();
       check('no note once loaded', (await row.locator('.legend-row-note').count()) === 0);
       await ctx.screenshot('exchange');
+    });
+    const dialog = page.locator('.modal.tpo-settings');
+    const field = (name: string) => dialog.getByLabel(name, { exact: true });
+    const choose = async (name: string, option: string) => {
+      await dialog.getByRole('combobox', { name, exact: true }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+    const gear = row.getByRole('button', { name: 'Settings', exact: false });
+    const openSettings = async () => {
+      await row.hover();
+      await gear.click();
+      await dialog.waitFor();
+    };
+    const close = async () => {
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+    };
+    /** The painted pixels of the chart, to tell that an edit redrew it. */
+    const painted = () => page.locator('.chart-container').first().screenshot();
+
+    await ctx.step('the gear opens the General tab', async () => {
+      // Back on the demo, whose blocks need no server.
+      if (narrow) await page.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByLabel('Provider', { exact: true }).selectOption('demo');
+      if (narrow) await page.keyboard.press('Escape');
+      await pickTimeframe(page, '1h');
+      await page.locator('.chart-container[data-switching]').waitFor({ state: 'detached' });
+      await row.waitFor();
+      await settle();
+      await scaleBars(narrow ? 6 : 2.2);
+      await openSettings();
+      const tabs = await dialog.getByRole('tab').allTextContents();
+      check('six tabs in order', tabs.join() === 'General,Color,Profile,Volume,Style,Visibility', tabs.join());
+      check('only General is enabled', (await dialog.getByRole('tab', { disabled: true }).count()) === 5);
+      check('day / evening waits for custom sessions', await dialog.getByRole('switch', { name: /Day \/ evening/ }).isDisabled());
+      check('times wait for custom hours', (await field('Start time').isDisabled()) && (await field('End time').isDisabled()));
+      const size = dialog.getByRole('combobox', { name: 'Row size', exact: true });
+      await size.filter({ hasText: /Auto \(\d+ ticks?\)/ }).waitFor();
+      check('Auto says its ticks', true, (await size.textContent()) ?? '');
+      await ctx.screenshot('settings-general');
+    });
+
+    await ctx.step('custom sessions from 09:30 to 16:00', async () => {
+      const before = await painted();
+      await dialog.getByRole('switch', { name: 'Custom sessions' }).click();
+      await choose('Trading hour', 'Custom');
+      await field('Start time').fill('9:7');
+      check('a wrong time is refused', (await dialog.getByRole('alert').count()) === 1);
+      await field('Start time').fill('09:30');
+      await field('End time').fill('16:00');
+      check('the right times are taken', (await dialog.getByRole('alert').count()) === 0);
+      await close();
+      await settle();
+      check('the chart redrew', !before.equals(await painted()));
+      await ctx.screenshot('custom-sessions');
+    });
+
+    await ctx.step('one-hour blocks', async () => {
+      const before = await painted();
+      await openSettings();
+      await choose('Block size', '1h');
+      await close();
+      await settle();
+      check('the chart redrew with 1h blocks', !before.equals(await painted()));
+      await ctx.screenshot('block-1h');
+    });
+
+    await ctx.step('the settings are kept after a reload', async () => {
+      await page.waitForTimeout(1000);
+      const saved = ((await ctx.settings.get('prefs.v1')) as { tpoSettings?: Record<string, unknown> }).tpoSettings;
+      check('saved', saved?.blockMinutes === 60 && saved.customSessions === true && saved.startMinutes === 570 && saved.endMinutes === 960, JSON.stringify(saved));
+      await page.reload();
+      await ctx.waitForChart();
+      await row.waitFor();
+      await settle();
+      await openSettings();
+      check('block size restored', (await dialog.getByRole('combobox', { name: 'Block size', exact: true }).textContent())?.includes('1h') === true);
+      check('start and end restored', (await field('Start time').inputValue()) === '09:30' && (await field('End time').inputValue()) === '16:00');
+      await ctx.screenshot('settings-reloaded');
+      await close();
     });
     await ctx.writeText('checks', [...checks, ''].join('\n'));
   },
