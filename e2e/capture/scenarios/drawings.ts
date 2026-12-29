@@ -72,13 +72,13 @@ export const drawings: Scenario = {
         check('collapsed at start', (await menuBtn.getAttribute('aria-expanded')) === 'false');
         await menuBtn.tap();
         check('expanded', (await menuBtn.getAttribute('aria-expanded')) === 'true');
-        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text', 'Measure', 'Stay in drawing mode', 'Lock all drawings', 'Hide all drawings', 'Delete all drawings']) {
+        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text', 'Measure', 'Stay in drawing mode', 'Lock all drawings', 'Hide all drawings', 'Remove 0 Tools', 'Remove All']) {
           check(`menu has ${name}`, await (await pick(name)).isVisible());
         }
         for (const name of ['Off', 'Weak magnet', 'Strong magnet']) {
           check(`menu has the ${name} magnet mode`, await menu.getByRole('radio', { name, exact: true }).isVisible());
         }
-        check('Delete all disabled with no drawings', await (await pick('Delete all drawings')).isDisabled());
+        check('Remove 0 Tools disabled with no drawings', await (await pick('Remove 0 Tools')).isDisabled());
         await ctx.screenshot('menu');
         await page.keyboard.press('Escape');
         check('Escape closes it', (await menuBtn.getAttribute('aria-expanded')) === 'false');
@@ -238,15 +238,24 @@ export const drawings: Scenario = {
 
     const press = (name: string) => rail.getByRole('button', { name, exact: true });
     const pressed = async (name: string) => await press(name).getAttribute('aria-pressed');
+    const removeItem = (name: string | RegExp) => page.getByRole('menu', { name: 'Remove', exact: true }).getByRole('menuitem', { name, exact: true });
+    /** The rail's Remove menu, "Remove N Tools". */
+    const removeTools = async () => {
+      await press('Remove').click();
+      await removeItem(/^Remove \d+ Tools?$/).click();
+    };
 
     await ctx.step('the rail extras: magnet, hide all, delete all', async () => {
-      for (const name of ['Magnet', 'Hide all drawings', 'Delete all drawings']) {
+      for (const name of ['Magnet', 'Hide all drawings', 'Remove']) {
         check(`${name} button has title`, (await press(name).getAttribute('title')) === name);
       }
       check('Magnet off at start', (await pressed('Magnet')) === 'false');
       check('Hide all off at start', (await pressed('Hide all drawings')) === 'false');
-      check('Delete all has no aria-pressed', (await press('Delete all drawings').getAttribute('aria-pressed')) === null);
-      check('Delete all disabled with no drawings', await press('Delete all drawings').isDisabled());
+      check('Remove has no aria-pressed', (await press('Remove').getAttribute('aria-pressed')) === null);
+      check('Remove opens a menu', (await press('Remove').getAttribute('aria-haspopup')) === 'menu');
+      await press('Remove').click();
+      check('Remove 0 Tools disabled with no drawings', await removeItem('Remove 0 Tools').isDisabled());
+      await page.keyboard.press('Escape');
     });
 
     const aAt = async (fx: number, fy: number) => {
@@ -307,18 +316,20 @@ export const drawings: Scenario = {
       check('Hide all still off', (await pressed('Hide all drawings')) === 'false');
     });
 
-    await ctx.step('delete all asks, removes and is one undo step', async () => {
+    await ctx.step('removing the tools asks, removes and is one undo step', async () => {
       page.once('dialog', (d) => void d.dismiss());
-      await press('Delete all drawings').click();
+      await removeTools();
       check('a refused confirm keeps the drawing', (await stored()).length === 1);
       page.once('dialog', (d) => void d.accept());
-      await press('Delete all drawings').click();
+      await removeTools();
       check('storage is empty', (await stored()).length === 0);
-      check('Delete all disabled again', await press('Delete all drawings').isDisabled());
+      await press('Remove').click();
+      check('Remove 0 Tools disabled again', await removeItem('Remove 0 Tools').isDisabled());
+      await page.keyboard.press('Escape');
       await page.keyboard.press('Control+z');
       check('Ctrl+Z brings every drawing back', (await stored()).length === 1);
       page.once('dialog', (d) => void d.accept());
-      await press('Delete all drawings').click();
+      await removeTools();
       check('left empty for the steps below', (await stored()).length === 0);
       await press('Magnet').click();
       check('Magnet off for the steps below', (await pressed('Magnet')) === 'false');

@@ -114,7 +114,7 @@ A choice repaints the app, the chart (its ground, grid, scales, crosshair, legen
 
 ### Keyboard shortcuts
 
-Every keyboard shortcut, grouped by where it works: the chart and drawings, layouts, help and the [strategy maker](strategy-maker.md). On a Mac the page shows Cmd for Ctrl.
+Every keyboard shortcut, grouped by where it works: the chart and drawings, layouts, help and the [strategy maker](strategy-maker.md). On a Mac the page shows Cmd for Ctrl and Option for Alt. The [drawing tool shortcuts](drawings.md#tool-shortcuts) are under the chart and drawings.
 
 ![The Keyboard shortcuts page](../evidence/settings/settings-shortcuts-desktop.png)
 

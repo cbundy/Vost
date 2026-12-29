@@ -296,6 +296,8 @@ export interface ChartState {
   /** Adds an indicator and returns its id. */
   addIndicator(kind: IndicatorKind): string;
   removeIndicator(id: string): void;
+  /** Removes several indicators in one update. */
+  removeIndicators(ids: readonly string[]): void;
   updateIndicator(id: string, patch: Partial<Pick<IndicatorSpec, 'params' | 'color' | 'visible' | 'source' | 'hideOn' | 'style'>> & { inputs?: Record<string, PineInputValue>; calculation?: PineCalculation }): void;
   /** Replaces a whole indicator spec (the settings dialog's Cancel and Reset); Pine reruns when what it computes from differs. */
   restoreIndicator(id: string, spec: IndicatorSpec): void;
@@ -1076,12 +1078,19 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     },
 
     removeIndicator(id) {
-      const before = get().indicators;
-      set({
-        indicators: before.filter((i) => i.id !== id),
-        selectedPineId: nextPineSelection(before, get().selectedPineId, id),
-      });
-      setPineRun(id, null);
+      get().removeIndicators([id]);
+    },
+
+    removeIndicators(ids) {
+      let indicators = get().indicators;
+      let selectedPineId = get().selectedPineId;
+      const pineRuns = { ...get().pineRuns };
+      for (const id of ids) {
+        selectedPineId = nextPineSelection(indicators, selectedPineId, id);
+        indicators = indicators.filter((i) => i.id !== id);
+        delete pineRuns[id];
+      }
+      set({ indicators, selectedPineId, pineRuns });
       env.onPrefsChange();
     },
 

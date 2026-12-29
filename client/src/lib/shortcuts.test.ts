@@ -30,7 +30,14 @@ const KEYS = [
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
 ];
 const EVERY_EVENT: KeyLike[] = KEYS.flatMap((key) =>
-  Array.from({ length: 16 }, (_, m) => ({ key, ctrlKey: !!(m & 1), metaKey: !!(m & 2), altKey: !!(m & 4), shiftKey: !!(m & 8) })),
+  Array.from({ length: 16 }, (_, m) => ({
+    key,
+    ...(/^[a-z]$/.test(key) && { code: `Key${key.toUpperCase()}` }),
+    ctrlKey: !!(m & 1),
+    metaKey: !!(m & 2),
+    altKey: !!(m & 4),
+    shiftKey: !!(m & 8),
+  })),
 );
 
 describe('keyboard shortcut list', () => {
@@ -51,9 +58,17 @@ describe('keyboard shortcut list', () => {
     expect([...new Set(SHORTCUTS.map((s) => s.group))]).toEqual([...SHORTCUT_GROUPS]);
   });
 
+  it('lists the Alt tool shortcuts under Chart and drawings', () => {
+    const alt = SHORTCUTS.filter((s) => s.chords.some((c) => c[0] === 'Alt'));
+    expect(alt.map((s) => [s.group, s.label, s.chords[0].join('+')])).toEqual(
+      [['Trend line', 't'], ['Horizontal line', 'h'], ['Horizontal ray', 'j'], ['Vertical line', 'v'], ['Cross line', 'c']].map(([label, k]) => ['Chart and drawings', label, `Alt+${k}`]),
+    );
+  });
+
   it('shows Ctrl as Cmd on a Mac', () => {
     expect(keyCap('Mod', false)).toBe('Ctrl');
     expect(keyCap('Mod', true)).toBe('Cmd');
+    expect([keyCap('Alt', false), keyCap('Alt', true)]).toEqual(['Alt', 'Option']);
     expect([keyCap('z', false), keyCap('Escape', false), keyCap('F1', false)]).toEqual(['Z', 'Esc', 'F1']);
   });
 });

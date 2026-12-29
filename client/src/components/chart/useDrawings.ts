@@ -32,7 +32,7 @@ import {
 import { addAll, normalizeRect, only, prune, toggle } from '../../lib/drawingSelection';
 import { drawingKeyAction } from '../../lib/drawingKeys';
 import { DRAG_PX, closesOnFirst, endDraft, endFreehand, extendFreehand, isOpenEnded, moveDraft, pressDraft, releaseDraft, secondFinger, startDraft, startFreehand, undoPoint, type Draft } from '../../lib/drawingDraft';
-import { CURSOR, ERASER, type CursorKind, type RailEntry } from '../../lib/drawingRail';
+import { allEntries, CURSOR, ERASER, type CursorKind, type RailEntry } from '../../lib/drawingRail';
 import { useStore } from '../../state/store';
 import { DrawingPrimitive } from './drawingPrimitive';
 import { NotePopups } from './notePopups';
@@ -451,9 +451,10 @@ export function useDrawings(
   const openCellRef = useRef(openCell);
   openCellRef.current = openCell;
 
-  const deleteAll = useCallback(() => {
+  /** Removes every drawing as one undo step; `confirm: false` when the caller has already asked. */
+  const deleteAll = useCallback((opts?: { confirm: boolean }) => {
     if (getState().drawings.length === 0) return;
-    if (!window.confirm('Delete all drawings on this chart?')) return;
+    if (opts?.confirm !== false && !window.confirm('Delete all drawings on this chart?')) return;
     setState(removeAll(getState()), true);
     selectedRef.current = [];
     draftRef.current = null;
@@ -1225,6 +1226,13 @@ export function useDrawings(
         drafting: draftRef.current != null && !getTool(draftRef.current.tool)?.freehand && isOpenEnded(getTool(draftRef.current.tool)?.anchors ?? 2),
       });
       if (!action) return;
+      if (action.startsWith('tool:')) {
+        e.preventDefault(); // Alt+letter is a browser menu access key in some browsers
+        const toolId = action.slice('tool:'.length);
+        const entry = allEntries().find((x) => x.toolId === toolId);
+        if (entry) pickEntry(entry);
+        return;
+      }
       if (action === 'escape') {
         if (draftRef.current || toolRef.current !== CURSOR || measureRef.current) {
           measureRef.current = null;
@@ -1270,7 +1278,7 @@ export function useDrawings(
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, getState, setState, setTool, sync, settingsOpenRef]);
+  }, [active, getState, setState, setTool, sync, settingsOpenRef, pickEntry]);
 
   /* The Image tool takes a picture pasted from the system clipboard; with none in it the drawing clipboard is pasted as always. */
   useEffect(() => {

@@ -14,9 +14,21 @@ The small arrow beside a tool opens its family's list. The selected tool is lit,
 
 Each button shows the tool you used last from its family (the first one at first). Click it to pick that tool. The button is pressed while the current tool is in its family. The families are Cursors, Lines, Fibonacci and Gann (with Fibonacci and Gann headings), Forecasting and measurers, Shapes (with Brushes and Shapes headings) Annotations and Icons (Icons, Emojis and Stickers; see [Text and notes](drawing-annotations.md#icons-emojis-and-stickers)); more appear as more tools arrive.
 
-Open a family's list with the small chevron on its button, a long press (half a second) or **ArrowRight** while the button has focus. The list groups tools under headings. Click a tool to pick it, which also makes it the family's button. Only one list is open at a time. An outside click or resizing the window closes it.
+Open a family's list with the small chevron on its button, a long press (half a second) or **ArrowRight** while the button has focus. The list groups tools under headings. Click a tool to pick it, which also makes it the family's button. Only one list is open at a time. An outside click or resizing the window closes it. A line divides each section from the one above, and a tool with a keyboard shortcut shows it beside its name.
 
-![The Lines list](../evidence/drawing-rail/drawing-rail-flyout-lines-desktop.png)
+![The Lines list with its shortcuts](../evidence/drawing-rail/drawing-rail-flyout-lines-desktop.png)
+
+### Tool shortcuts
+
+These pick a tool on the active chart (the one the top bar acts on). They do nothing while you type in a text field or drag a drawing, or while drawings are hidden. On a Mac, Alt is the **Option** key.
+
+| Keys | Tool |
+| --- | --- |
+| **Alt+T** | Trend line |
+| **Alt+H** | Horizontal line |
+| **Alt+J** | Horizontal ray |
+| **Alt+V** | Vertical line |
+| **Alt+C** | Cross line |
 
 From the keyboard: **ArrowUp** and **ArrowDown** move (wrapping), **Home** and **End** jump, **Enter** or **Space** picks, **F** stars or unstars the tool in focus, and **Escape** or **ArrowLeft** closes the list and puts focus back on the family's button.
 
@@ -101,13 +113,29 @@ The rail also has:
 - **Stay in drawing mode**: after each drawing the tool stays picked, so the next press starts another one. Escape or picking another tool returns to the cursor, and the Measure still goes back to the cursor after one use.
 - **Lock all drawings**: no drawing can be moved or resized, and none shows handles. You can still select, right-click and delete them. Turning it off restores each drawing's own lock (see the right-click menu).
 - **Hide all drawings**: hides every drawing without deleting it.
-- **Delete all drawings**: after a confirm, deletes all drawings for the current source. One undo step brings them back.
+- **Remove** (the trash button): opens the [Remove menu](#remove-menu).
 
 The rail scrolls when the window is short.
 
 ![The magnet modes menu on the rail](../evidence/drawing-manage/drawing-manage-magnet-menu-desktop.png)
 
 ![Magnet, Stay in drawing mode and Lock all drawings switched on](../evidence/drawing-manage/drawing-manage-switches-on-desktop.png)
+
+### Remove menu
+
+The trash button lists what it can remove from the chart, with a live count on each item:
+
+- **Remove N Tools**: the drawings of the chart's source. It asks first, and one undo step brings them back.
+- **Remove N Indicators**: every indicator on the chart.
+- **Remove N On-chart Indicators**: those without a pane of their own, such as moving averages and Volume. An indicator that is not drawn now (hidden, or off on this timeframe) counts here too.
+- **Remove N Off-chart Indicators**: those with their own pane below the price, such as RSI and MACD.
+- **Remove All**: the drawings and the indicators, after one confirm.
+
+An item with nothing to remove is off. Removing indicators asks first and **cannot be undone**; after **Remove All**, undo brings back only the drawings. **ArrowUp**, **ArrowDown**, **Home** and **End** move through the menu, **Enter** picks and **Escape** closes it. On a phone the drawing menu lists the same five items.
+
+![The Remove menu](../evidence/drawing-manage/drawing-manage-remove-menu-desktop.png)
+
+![The Remove items in the phone's drawing menu](../evidence/drawing-manage/drawing-manage-remove-menu-narrow.png)
 
 ## Selecting several drawings
 
@@ -136,7 +164,7 @@ Right-click a drawing to select it and open its menu, headed by its name (or its
 
 ![A trend line pasted onto a chart of another symbol](../evidence/drawing-manage/drawing-manage-pasted-other-chart-desktop.png)
 
-Right-click empty chart for **Add alert at** the price, **Paste** (off while nothing is copied) and **Remove drawings** (the same confirm as Delete all drawings, off with no drawings).
+Right-click empty chart for **Add alert at** the price, **Paste** (off while nothing is copied) and **Remove drawings** (the same confirm as **Remove N Tools** in the [Remove menu](#remove-menu), off with no drawings).
 
 ![The empty chart menu](../evidence/drawing-manage/drawing-manage-empty-menu-desktop.png)
 

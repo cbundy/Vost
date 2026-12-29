@@ -3,14 +3,14 @@
  * stands for; `shortcuts.test.ts` presses every listed chord on that handler and fails on a handler action that has
  * no row, so the list cannot drift from the code.
  */
-import type { DrawingKeyAction, KeyLike } from './drawingKeys';
+import { DRAWING_TOOL_KEYS, type DrawingKeyAction, type KeyLike, type ShortcutToolId } from './drawingKeys';
 import type { LayoutKeyAction } from './layoutKeys';
 import type { StrategyKeyAction } from './strategyKeys';
 
 export const SHORTCUT_GROUPS = ['Chart and drawings', 'Layouts', 'Help', 'Strategy maker'] as const;
 export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number];
 
-/** Keys held together, as `KeyboardEvent.key` values; `Mod` is Ctrl, or Cmd on a Mac. */
+/** Keys held together, as `KeyboardEvent.key` values; `Mod` is Ctrl, or Cmd on a Mac; `Alt` is Option on a Mac. */
 export type Chord = string[];
 
 export type Shortcut = { group: ShortcutGroup; label: string; chords: Chord[] } & (
@@ -25,7 +25,16 @@ const chart = (label: string, action: NonNullable<DrawingKeyAction>, ...chords: 
 const maker = (label: string, action: NonNullable<StrategyKeyAction>, ...chords: Chord[]): Shortcut =>
   ({ group: 'Strategy maker', label, handler: 'strategy', action, chords });
 
+const TOOL_LABELS: Record<ShortcutToolId, string> = {
+  trendLine: 'Trend line',
+  horizontalLine: 'Horizontal line',
+  horizontalRay: 'Horizontal ray',
+  verticalLine: 'Vertical line',
+  crossLine: 'Cross line',
+};
+
 export const SHORTCUTS: Shortcut[] = [
+  ...Object.entries(DRAWING_TOOL_KEYS).map(([code, id]) => chart(TOOL_LABELS[id], `tool:${id}`, ['Alt', code.slice('Key'.length).toLowerCase()])),
   chart('Cancel or deselect', 'escape', ['Escape']),
   chart('Undo', 'undo', ['Mod', 'z']),
   chart('Redo', 'redo', ['Mod', 'y'], ['Mod', 'Shift', 'z']),
@@ -47,6 +56,7 @@ export const SHORTCUTS: Shortcut[] = [
 /** What a key cap reads. */
 export function keyCap(key: string, mac: boolean): string {
   if (key === 'Mod') return mac ? 'Cmd' : 'Ctrl';
+  if (key === 'Alt') return mac ? 'Option' : 'Alt';
   if (key === 'Escape') return 'Esc';
   return key.length === 1 ? key.toUpperCase() : key;
 }
@@ -55,6 +65,7 @@ export function keyCap(key: string, mac: boolean): string {
 export function chordEvent(chord: Chord, mac: boolean): KeyLike {
   const shiftKey = chord.includes('Shift');
   const mod = chord.includes('Mod');
+  const altKey = chord.includes('Alt');
   const key = chord[chord.length - 1];
-  return { key: shiftKey && key.length === 1 ? key.toUpperCase() : key, ctrlKey: mod && !mac, metaKey: mod && mac, altKey: false, shiftKey };
+  return { key: shiftKey && key.length === 1 ? key.toUpperCase() : key, ctrlKey: mod && !mac, metaKey: mod && mac, altKey, shiftKey, ...(altKey && { code: `Key${key.toUpperCase()}` }) };
 }

@@ -173,6 +173,29 @@ describe('pine editor selection', () => {
     chartOf(useStore).getState().removeIndicator(a);
     expect(chartOf(useStore).getState().selectedPineId).toBeNull();
   });
+
+  it('removeIndicators removes only the given ids, in one update, and moves the Pine selection', async () => {
+    const { useStore } = await import('./store');
+    track(useStore);
+    const chart = chartOf(useStore);
+    const before = chart.getState().indicators.map((i) => i.id);
+    const sma = chart.getState().addIndicator('sma');
+    const a = chart.getState().addIndicator('pine');
+    const rsi = chart.getState().addIndicator('rsi');
+    const b = chart.getState().addIndicator('pine');
+    const c = chart.getState().addIndicator('pine');
+    useStore.getState().openPineEditor(a);
+    let updates = 0;
+    const off = chart.subscribe((s, p) => {
+      if (s.indicators !== p.indicators) updates++;
+    });
+    chart.getState().removeIndicators([a, rsi, b]);
+    off();
+    expect(updates).toBe(1);
+    expect(chart.getState().indicators.map((i) => i.id)).toEqual([...before, sma, c]);
+    expect(chart.getState().selectedPineId).toBe(c);
+    expect(Object.keys(chart.getState().pineRuns)).not.toContain(a);
+  });
 });
 
 describe('pane size prefs', () => {
