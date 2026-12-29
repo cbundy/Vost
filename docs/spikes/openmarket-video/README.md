@@ -203,6 +203,8 @@ Time 14:18-15:00 and 17:50. Child issue: [#566](https://github.com/cbundy/Vost/i
 - [1457-options-volatility](stills/1457-options-volatility.png): Volatility tab
 - [1750-options-chain](stills/1750-options-chain.png): Chain tab, loaded
 
+The video never opens **Full chain** or **Flow Tape** (checked frame by frame at 14:59-15:04 and 17:46-17:52; 15:00 shows the Chain tab loading), so their form in Vost comes from [#627](https://github.com/cbundy/Vost/issues/627), not from the video.
+
 ## Panels menu and panels
 
 Time 15:06-15:12. Child issue: [#568](https://github.com/cbundy/Vost/issues/568).

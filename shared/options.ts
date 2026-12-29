@@ -21,6 +21,8 @@ export interface OptionInstrument {
   bid: number | null;
   ask: number | null;
   mark: number | null;
+  /** The USD forward of the option's expiry (Deribit's `underlying_price`): a price over it is the price in the coin. */
+  forward: number;
   openInterest: number;
   /** Contracts traded in the last 24 hours. */
   volume: number;

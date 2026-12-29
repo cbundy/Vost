@@ -7666,6 +7666,373 @@ fieldset.settings-row + fieldset.settings-row {
   line-height: 1;
 }
 
+.options-chain {
+  container-type: inline-size;
+}
+
+.options-chain-links {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.options-chain-links button {
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+.options-chain-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.options-chain-expiries {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.options-chain-expiry {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  min-width: 54px;
+  padding: 4px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.options-chain-expiry strong {
+  font-size: 12.5px;
+}
+
+.options-chain-expiry[aria-pressed='true'],
+.options-chain-expiry[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.options-chain-strip > .options-chain-arrow {
+  flex: none;
+  padding: 0 4px;
+  font-size: 18px;
+}
+
+.options-chain-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.options-chain-segments {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--panel-2);
+  border-radius: var(--radius);
+}
+
+.options-chain-segments button {
+  padding: 3px 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.options-chain-segments button[aria-pressed='true'],
+.options-chain-segments button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.options-chain-settings {
+  position: relative;
+}
+
+.options-chain-settings > button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.options-chain-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: var(--floating);
+  border: 1px solid var(--floating-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-floating, 0 8px 24px rgba(0, 0, 0, 0.4));
+}
+
+.options-chain-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.options-chain-table th,
+.options-chain-table td {
+  padding: 6px;
+  text-align: center;
+}
+
+.options-chain-table thead th {
+  color: var(--muted-2);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.options-chain-table th.options-chain-strike {
+  width: 70px;
+}
+
+.options-chain-table .options-chain-iv {
+  width: 52px;
+  padding-inline: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.options-chain-table .itm {
+  background: var(--hover);
+}
+
+.options-chain-strike strong {
+  display: block;
+  font-size: 13px;
+}
+
+.options-chain-strike span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.options-chain-price {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.options-chain-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* The bars grow away from the strike's far edge: calls towards it from the right, puts from it to the right. */
+.options-chain-quote.put .options-chain-size {
+  flex-direction: row-reverse;
+}
+
+.options-chain-value {
+  flex: none;
+  min-width: 30px;
+  text-align: left;
+}
+
+.options-chain-quote.put .options-chain-value {
+  text-align: right;
+}
+
+.options-chain-track {
+  display: flex;
+  flex: 1;
+  height: 3px;
+  background: var(--panel-3);
+  border-radius: 2px;
+}
+
+.options-chain-quote.call .options-chain-track {
+  justify-content: flex-end;
+}
+
+.options-chain-track span {
+  border-radius: 2px;
+}
+
+.options-chain-quote.call .options-chain-track span {
+  background: var(--amber);
+}
+
+.options-chain-quote.put .options-chain-track span {
+  background: color-mix(in srgb, var(--amber) 45%, var(--red));
+}
+
+.options-chain-table .options-chain-spot td {
+  padding: 4px 0;
+  background: var(--panel-2);
+}
+
+.options-chain-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 6px;
+  padding: 3px 10px;
+  background: var(--panel-3);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.options-chain-coin {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--amber);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.options-chain-coin.eth {
+  background: var(--accent);
+}
+
+.options-chain-pill-note {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* A narrow panel keeps "bid × ask" on one line. */
+@container (max-width: 330px) {
+  .options-chain-table th,
+  .options-chain-table td {
+    padding-inline: 2px;
+  }
+
+  .options-chain-table th.options-chain-strike {
+    width: 56px;
+  }
+
+  .options-chain-price {
+    font-size: 11px;
+  }
+
+  .options-chain-segments button {
+    padding-inline: 5px;
+  }
+}
+
+.modal.options-chain-dialog .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.options-chain-scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+.options-chain-dialog thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+
+.options-tape {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.options-tape th,
+.options-tape td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.options-tape th:nth-child(-n + 3),
+.options-tape td:nth-child(-n + 3) {
+  text-align: left;
+}
+
+.options-tape th {
+  color: var(--muted-2);
+  font-weight: 600;
+}
+
+.options-tape .buy {
+  color: var(--green);
+}
+
+.options-tape .sell {
+  color: var(--red);
+}
+
+@media (max-width: 600px) {
+  .options-chain-dialog .modal-body {
+    padding-inline: 8px;
+  }
+
+  .options-chain-dialog .options-chain-table th,
+  .options-chain-dialog .options-chain-table td {
+    padding-inline: 2px;
+  }
+
+  .options-chain-dialog .options-chain-table th.options-chain-strike {
+    width: 54px;
+  }
+
+  .options-chain-dialog .options-chain-table .options-chain-iv {
+    width: 40px;
+    font-size: 10.5px;
+  }
+
+  .options-chain-dialog .options-chain-price {
+    font-size: 10.5px;
+  }
+
+  .options-tape {
+    font-size: 10.5px;
+  }
+
+  .options-tape th,
+  .options-tape td {
+    padding-inline: 2px;
+  }
+
+  .options-tape th {
+    white-space: normal;
+  }
+}
+
 .options-thumb {
   flex: none;
   border: 1px solid var(--border);

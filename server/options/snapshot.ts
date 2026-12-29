@@ -34,7 +34,7 @@ export async function loadOptionsSnapshot(currency: OptionsCurrency, ctx: Upstre
     asOf: now,
     spot,
     expiries: [...new Set(chain.map((o) => o.expiry))],
-    instruments: chain.map(({ forward: _forward, contractSize: _contractSize, ...instrument }) => instrument),
+    instruments: chain.map(({ contractSize: _contractSize, ...instrument }) => instrument),
     summary: summarize(chain, spot, now),
     trades,
     dvol,

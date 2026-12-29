@@ -792,7 +792,7 @@ describe('GET /api/options', () => {
     expect(r.status).toBe(200);
     expect(Object.keys(r.body).sort()).toEqual(['asOf', 'currency', 'dvol', 'expiries', 'instruments', 'spot', 'summary', 'trades']);
     expect(r.body.currency).toBe(currency);
-    expect(Object.keys(r.body.instruments[0]).sort()).toEqual(['ask', 'bid', 'delta', 'expiry', 'gamma', 'mark', 'markIv', 'name', 'openInterest', 'strike', 'type', 'volume']);
+    expect(Object.keys(r.body.instruments[0]).sort()).toEqual(['ask', 'bid', 'delta', 'expiry', 'forward', 'gamma', 'mark', 'markIv', 'name', 'openInterest', 'strike', 'type', 'volume']);
     expect(r.body.instruments[0].name).toMatch(new RegExp(`^${currency}-`));
     expect(Object.keys(r.body.summary).sort()).toEqual(['aboveSpot', 'belowSpot', 'expectedMove', 'expectedMoves', 'gexByStrike', 'gexNearest', 'putCallRatio', 'regime', 'riskReversal25', 'topNode', 'totalGex']);
     expect(current.urls).toHaveLength(5);

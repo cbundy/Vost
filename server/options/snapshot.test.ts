@@ -6,11 +6,11 @@ const NOW = Date.UTC(2026, 11, 28, 8);
 const NEXT_YEAR = NOW + 365 * 86_400_000;
 
 /** Answers the five Deribit calls for a chain of `name, expiry, mark IV percent`. */
-const deribit = (chain: Array<[string, number, number]>, extra: { listedOnly?: string; bookOnly?: string } = {}) =>
+const deribit = (chain: Array<[string, number, number]>, extra: { listedOnly?: string; bookOnly?: string; forward?: number } = {}) =>
   fakeFetch((u) => {
     const method = u.pathname.split('/').pop();
     const instrument = ([name, expiry]: [string, number, number]) => ({ instrument_name: name, strike: 100, expiration_timestamp: expiry, option_type: name.endsWith('C') ? 'call' : 'put', contract_size: 1 });
-    const market = ([name, , iv]: [string, number, number]) => ({ instrument_name: name, underlying_price: 100, mark_iv: iv, mark_price: 0.08, open_interest: 10 });
+    const market = ([name, , iv]: [string, number, number]) => ({ instrument_name: name, underlying_price: extra.forward ?? 100, mark_iv: iv, mark_price: 0.08, open_interest: 10 });
     const result = {
       get_instruments: [...chain, ...(extra.listedOnly ? [[extra.listedOnly, NEXT_YEAR, 20] as [string, number, number]] : [])].map(instrument),
       get_book_summary_by_currency: [...chain, ...(extra.bookOnly ? [[extra.bookOnly, NEXT_YEAR, 20] as [string, number, number]] : [])].map(market),
@@ -40,6 +40,14 @@ describe('options snapshot', () => {
     expect(snapshot.summary.totalGex).toBeCloseTo(0.01985 * 1000, 1);
     expect(snapshot.asOf).toBe(NOW);
     expect(JSON.stringify(snapshot)).not.toContain('contractSize');
+  });
+
+  it('gives each instrument the forward its book prices were converted at, not spot', async () => {
+    const fetch = deribit([['A-C', NEXT_YEAR, 20]], { forward: 103 }).fetch;
+    const snapshot = await loadOptionsSnapshot('BTC', { fetch });
+    expect(snapshot.spot).toBe(100);
+    expect(snapshot.instruments[0].forward).toBe(103);
+    expect(snapshot.instruments[0].mark! / snapshot.instruments[0].forward).toBeCloseTo(0.08, 10);
   });
 
   it('leaves out an option only one of the two listings has', async () => {

@@ -17,6 +17,7 @@ import {
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
+import { CHAIN_DEFAULTS, ChainTab, type ChainChoice } from './ChainTab';
 import { LevelsTab } from './LevelsTab';
 import { useOptions } from './useOptions';
 
@@ -33,6 +34,7 @@ export function OptionsPanel() {
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
   const currency = optionsCurrency(market.symbol, market.providerId);
   const { data, error, retry } = useOptions(currency);
+  const [chain, setChain] = useState<ChainChoice>(CHAIN_DEFAULTS);
 
   if (!currency) {
     return (
@@ -52,7 +54,7 @@ export function OptionsPanel() {
       {data ? (
         <>
           <Figures snapshot={data} />
-          <Tabs />
+          <Tabs snapshot={data} chain={chain} onChain={setChain} />
         </>
       ) : error ? (
         <div className="options-note" role="alert">
@@ -128,7 +130,7 @@ function Cell({ label, value, note, scope }: { label: string; value: string; not
   );
 }
 
-function Tabs() {
+function Tabs({ snapshot, chain, onChain }: { snapshot: OptionsSnapshot; chain: ChainChoice; onChain: (choice: ChainChoice) => void }) {
   const [tab, setTab] = useState<Tab>('Levels');
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -163,7 +165,13 @@ function Tabs() {
         ))}
       </div>
       <div role="tabpanel" id="options-tabpanel" aria-labelledby={`options-tab-${tab}`}>
-        {tab === 'Levels' ? <LevelsTab /> : <p className="options-note-sub options-soon">{tab} is coming soon.</p>}
+        {tab === 'Levels' ? (
+          <LevelsTab />
+        ) : tab === 'Chain' ? (
+          <ChainTab snapshot={snapshot} choice={chain} onChoice={onChain} />
+        ) : (
+          <p className="options-note-sub options-soon">{tab} is coming soon.</p>
+        )}
       </div>
     </>
   );
