@@ -23,7 +23,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for five of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Heatmap](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Chain** shows the [option chain](#the-chain). **Flow** and **Volatility** are coming.
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for five of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Heatmap](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Chain** shows the [option chain](#the-chain). **Volatility** is coming.
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
 
@@ -46,6 +46,30 @@ The **Chain** tab lists what calls and puts cost at each strike around the curre
 **Flow Tape** lists the latest option trades, newest first: time in UTC, instrument, whether the taker bought or sold, size in contracts, the premium paid and the IV. Both windows refresh with the panel.
 
 ![The flow tape](../evidence/options/options-chain-flow-tape-desktop.png)
+
+## The flow
+
+The **Flow** tab shows what option traders did in the last 24 hours.
+
+The bar at the top weighs bullish against bearish premium (the money paid for options). A trade is judged by the taker, the side that accepted a waiting price: a bought call or a sold put counts as bullish, a bought put or a sold call as bearish. The bar is drawn in your chart's up and down colors, with both amounts under it. With no trades it is an even grey bar. While your server is still collecting the day's trades, a note says that the 24 hour window is still filling.
+
+![The Flow tab](../evidence/options/options-flow-still-desktop.png)
+
+**Top contracts** lists the five leading contracts, each with its strike, C (call) or P (put) and its expiry. Pick what they are ranked by:
+
+- **Volume**: contracts traded.
+- **Premium**: the money paid for them.
+- **OI**: open interest, the contracts open now.
+- **Unusual**: contracts that traded at least as many times as their open interest in the 24 hours, shown as that multiple (`2.4x`).
+- **Sweeps**: the premium of sweeps. A sweep is two or more fills of one contract on the same side at the same moment: one order taking several waiting ones.
+
+**Single leg** leaves out trades that were one leg of a multi-leg trade (a spread, for example), in every view but OI.
+
+A value in your chart's down color means the contract's premium was bearish on balance over the 24 hours; with **Single leg** on, only single leg trades are weighed. OI values are never colored.
+
+Press a row to open its expiry in the **Chain** tab. An expiry that has passed is no longer listed, so the chain then shows the nearest one.
+
+![The Flow tab in the bottom sheet on a phone](../evidence/options/options-flow-sheet-narrow.png)
 
 ## Studies on the chart
 
