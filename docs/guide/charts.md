@@ -276,6 +276,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 
 [Strike Breakdown](options.md#studies-on-the-chart) shows one expiry, which its **Expiry** input counts from the nearest: **Nearest expiry** (the start), **2nd expiry** and so on to **8th expiry**. The choice keeps its place when an expiry passes: **2nd expiry** always means the one after the next. When fewer expiries lie ahead, nothing is drawn and the legend row says how many there are.
 
+#### IV Rank position
+
+[IV Rank](options.md#studies-on-the-chart) has **Position**: **Top left**, **Top right**, **Bottom left** or **Bottom right** (the start), the corner of the chart its gauge stands in.
+
 #### IV Smile expiry
 
 [IV Smile](options.md#studies-on-the-chart) shows one expiry, which its **Expiry** input counts from the nearest: **Nearest expiry** (the start), **2nd expiry** and so on to **8th expiry**. When fewer expiries lie ahead, nothing is drawn and the legend row says how many there are.

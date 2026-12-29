@@ -29,12 +29,12 @@ describe('Volatility tab', () => {
     expect(html.match(/<svg class="options-thumb"[^>]*><[a-z]/g)).toHaveLength(7);
   });
 
-  it('the + of IV Term Structure and IV Smile adds it, the others read “Coming soon”, and there is no show button', () => {
+  it('the + of IV Term Structure, DVOL, IV Smile and IV Rank adds it, the others read “Coming soon”, and there is no show button', () => {
     const buttons = html.match(/<button[^>]*>/g)!;
     expect(buttons).toHaveLength(7);
     for (const button of buttons) expect(button).toContain('class="options-add"');
     const enabled = buttons.filter((b) => !b.includes('disabled=""'));
-    expect(enabled.map((b) => /title="([^"]*)"/.exec(b)![1])).toEqual(['Add IV Term Structure to the chart', 'Add IV Smile to the chart']);
-    expect(buttons.filter((b) => b.includes('disabled=""') && b.includes('title="Coming soon"'))).toHaveLength(5);
+    expect(enabled.map((b) => /title="([^"]*)"/.exec(b)![1])).toEqual(['Add IV Term Structure to the chart', 'Add DVOL to the chart', 'Add IV Smile to the chart', 'Add IV Rank to the chart']);
+    expect(buttons.filter((b) => b.includes('disabled=""') && b.includes('title="Coming soon"'))).toHaveLength(3);
   });
 });

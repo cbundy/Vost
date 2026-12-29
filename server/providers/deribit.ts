@@ -3,7 +3,7 @@
  * parsed into plain rows. Deribit quotes option prices in the coin itself and IV
  * in percent; the rows carry USD and decimals. See docs/DATA-SOURCES.md.
  */
-import type { OptionsCurrency, OptionTrade } from '../../shared/options.ts';
+import { DVOL_MAX_ROWS, type DvolResolution, type OptionsCurrency, type OptionTrade } from '../../shared/options.ts';
 import { UpstreamError } from './errors.ts';
 import { upstreamJson, type UpstreamContext } from './upstream.ts';
 
@@ -12,6 +12,10 @@ const BASE = `https://${HOST}/api/v2/public`;
 /** The most trades Deribit answers at once. */
 const TRADE_PAGE = 1000;
 export const DVOL_DAYS = 7;
+/** The most DVOL candles Deribit answers at once (seen on the live API; its reference states none). */
+const DVOL_PAGE = 1000;
+/** Enough pages for the row cap, with one to spare: a `continuation` that never ends stops here. */
+export const DVOL_MAX_PAGES = Math.ceil(DVOL_MAX_ROWS / DVOL_PAGE) + 1;
 
 /** The static facts of one option. */
 export interface DeribitInstrument {
@@ -159,16 +163,41 @@ export async function deribitIndexPrice(currency: OptionsCurrency, ctx: Upstream
   return price;
 }
 
-/** Hourly DVOL closes of the `DVOL_DAYS` before `now`. */
-export async function deribitDvol(currency: OptionsCurrency, ctx: UpstreamContext, now: number): Promise<Array<[number, number]>> {
-  const result = await call('get_volatility_index_data', { currency, start_timestamp: now - DVOL_DAYS * 86_400_000, end_timestamp: now, resolution: 3600 }, ctx);
+/** The `[time ms, close]` of a `get_volatility_index_data` result, whose entries are [time, open, high, low, close]. */
+function dvolCloses(result: unknown): Array<[number, number]> {
   const data = isRow(result) ? result.data : undefined;
   if (!Array.isArray(data)) throw bad('unexpected answer');
-  // Each entry is [time, open, high, low, close].
   return data.map((c: unknown) => {
     const time = Array.isArray(c) ? num(c[0]) : null;
     const close = Array.isArray(c) ? num(c[4]) : null;
     if (time === null || close === null) throw bad('unexpected DVOL row');
     return [time, close];
   });
+}
+
+/** Hourly DVOL closes of the `DVOL_DAYS` before `now`. */
+export async function deribitDvol(currency: OptionsCurrency, ctx: UpstreamContext, now: number): Promise<Array<[number, number]>> {
+  return dvolCloses(await call('get_volatility_index_data', { currency, start_timestamp: now - DVOL_DAYS * 86_400_000, end_timestamp: now, resolution: 3600 }, ctx));
+}
+
+/**
+ * The `[time ms, close]` of every DVOL candle that starts from `startMs` to `endMs`, ascending. Deribit answers the
+ * newest page first; its `continuation` is the `end_timestamp` of the next older one.
+ */
+export async function deribitDvolRange(
+  currency: OptionsCurrency,
+  ctx: UpstreamContext,
+  { startMs, endMs, resolution }: { startMs: number; endMs: number; resolution: DvolResolution },
+): Promise<Array<[number, number]>> {
+  const closes = new Map<number, number>();
+  let end = endMs;
+  for (let page = 0; page < DVOL_MAX_PAGES; page++) {
+    const result = await call('get_volatility_index_data', { currency, start_timestamp: startMs, end_timestamp: end, resolution: resolution === 86_400 ? '1D' : resolution }, ctx);
+    for (const [time, close] of dvolCloses(result)) if (time >= startMs && time <= endMs) closes.set(time, close);
+    const next = (result as Row).continuation;
+    if (next !== null && num(next) === null) throw bad('unexpected continuation');
+    if (next === null || (next as number) < startMs) return [...closes].sort((a, b) => a[0] - b[0]);
+    end = next as number;
+  }
+  throw bad(`DVOL did not end within ${DVOL_MAX_PAGES} pages`);
 }

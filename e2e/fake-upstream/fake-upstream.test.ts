@@ -1,3 +1,4 @@
+import { deribitDvolRange } from '../../server/providers/deribit.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -230,6 +231,27 @@ describe('fake upstream REST, through the real adapters and the real fetch', () 
     expect(first).toEqual({ trades: all.trades.slice(0, 50), has_more: true });
     const next = await ask(first.trades.at(-1)!.timestamp, 50);
     expect(next.trades.map((t) => t.trade_id)).toContain(all.trades[50].trade_id);
+  });
+
+  it('pages a ranged DVOL ask, newest first, with every minute of the range', async () => {
+    const to = Math.floor(Date.now() / 60_000 - 1) * 60_000;
+    const from = to - 30 * 86_400_000;
+    let end: number | null = to;
+    let rows: number[][] = [];
+    let pages = 0;
+    while (end !== null && end >= from) {
+      const res: Response = await fetch(`${fake.url}/https/www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&start_timestamp=${from}&end_timestamp=${end}&resolution=60`);
+      const { result } = (await res.json()) as { result: { data: number[][]; continuation: number | null } };
+      expect(result.data.length).toBeLessThanOrEqual(1000);
+      rows = [...result.data, ...rows];
+      end = result.continuation;
+      pages++;
+    }
+    expect(pages).toBe(44);
+    expect(rows.map((r) => r[0])).toEqual(Array.from({ length: 30 * 1440 + 1 }, (_, i) => from + i * 60_000));
+    // What the server makes of it, over the most days its row cap takes.
+    const served = await deribitDvolRange('BTC', {}, { startMs: to - 6 * 86_400_000, endMs: to, resolution: 60 });
+    expect(served).toHaveLength(6 * 1440 + 1);
   });
 
   it('answers 404 for a host it does not know', async () => {

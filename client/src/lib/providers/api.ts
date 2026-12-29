@@ -3,7 +3,7 @@
  * server's `/api/*` (same origin, relative URLs only). The server owns the
  * upstream calls, so the browser never meets an upstream host or its CORS rules.
  */
-import type { OptionsCurrency, OptionsHistory, OptionsSnapshot } from '../../../../shared/options.ts';
+import type { OptionsCurrency, OptionsDvol, OptionsHistory, OptionsSnapshot } from '../../../../shared/options.ts';
 import type { TradeHistoryPage } from '../../../../shared/tradeHistory.ts';
 import type { ApiError, Candle, MarketInfo, PerpStats, ProviderInfo, QuoteKey, QuoteResult, SymbolSuggestion, VenuesResult } from '../../../../shared/market.ts';
 import type { HistoryRequest } from './http';
@@ -58,6 +58,11 @@ export function fetchOptionsApi(currency: OptionsCurrency, signal?: AbortSignal)
 /** The recorded options history of `from`..`to` (unix seconds), one row per `step` seconds. */
 export function fetchOptionsHistoryApi(currency: OptionsCurrency, from: number, to: number, step: number, signal?: AbortSignal): Promise<OptionsHistory> {
   return getJson<OptionsHistory>('options/history', { currency, from, to, step }, signal);
+}
+
+/** The DVOL closes of `from`..`to` (unix seconds) at the coarsest resolution not longer than `resolution` seconds. */
+export function fetchOptionsDvolApi(currency: OptionsCurrency, from: number, to: number, resolution: number, signal?: AbortSignal): Promise<OptionsDvol> {
+  return getJson<OptionsDvol>('options/dvol', { currency, from, to, resolution }, signal);
 }
 
 /** One entry per item, in order (at most 40); a symbol that failed carries `error`. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { deribitBook, deribitDvol, deribitIndexPrice, deribitInstruments, deribitTradesSince, DVOL_DAYS } from './deribit.ts';
+import { deribitBook, deribitDvol, deribitDvolRange, DVOL_MAX_PAGES, deribitIndexPrice, deribitInstruments, deribitTradesSince, DVOL_DAYS } from './deribit.ts';
 import { UpstreamError } from './errors.ts';
 import { fakeFetch } from './testing.ts';
 
@@ -91,4 +91,47 @@ describe('Deribit parser', () => {
     await expect(deribitIndexPrice('BTC', { fetch: f.fetch })).rejects.toMatchObject({ name: 'UpstreamError', provider: 'deribit', status: 500 });
     expect(f.urls).toHaveLength(3);
   }, 10_000);
+});
+
+describe('deribitDvolRange', () => {
+  const candle = (time: number, close: number) => [time, close, close, close, close];
+  const range = { startMs: 120_000, endMs: 300_000, resolution: 60 as const };
+
+  it('follows the continuation to the older page, joins both in order once, and drops rows outside the range', async () => {
+    const f = fakeFetch((u) =>
+      u.searchParams.get('end_timestamp') === '300000'
+        ? rpc({ data: [candle(240_000, 4), candle(300_000, 5), candle(360_000, 6)], continuation: 240_000 })
+        : rpc({ data: [candle(60_000, 1), candle(120_000, 2), candle(180_000, 3), candle(240_000, 4)], continuation: null }),
+    );
+    expect(await deribitDvolRange('BTC', { fetch: f.fetch }, range)).toEqual([
+      [120_000, 2],
+      [180_000, 3],
+      [240_000, 4],
+      [300_000, 5],
+    ]);
+    expect(f.urls.map((u) => new URL(u).search)).toEqual([
+      '?currency=BTC&start_timestamp=120000&end_timestamp=300000&resolution=60',
+      '?currency=BTC&start_timestamp=120000&end_timestamp=240000&resolution=60',
+    ]);
+  });
+
+  it('stops once the continuation is older than the start, and asks daily candles as 1D', async () => {
+    const f = fakeFetch(() => rpc({ data: [candle(120_000, 2)], continuation: 60_000 }));
+    expect(await deribitDvolRange('ETH', { fetch: f.fetch }, { ...range, resolution: 86_400 })).toEqual([[120_000, 2]]);
+    expect(f.urls).toHaveLength(1);
+    expect(f.urls[0]).toContain('resolution=1D');
+  });
+
+  it('raises an UpstreamError when the continuation never ends', async () => {
+    const f = fakeFetch(() => rpc({ data: [candle(240_000, 4)], continuation: 240_000 }));
+    await expect(deribitDvolRange('BTC', { fetch: f.fetch }, range)).rejects.toBeInstanceOf(UpstreamError);
+    expect(f.urls).toHaveLength(DVOL_MAX_PAGES);
+  });
+
+  it.each([
+    ['a JSON-RPC error', { jsonrpc: '2.0', error: { code: 10028, message: 'too_many_requests' } }],
+    ['no continuation field', rpc({ data: [] })],
+  ])('raises an UpstreamError for %s', async (_name, body) => {
+    await expect(deribitDvolRange('BTC', { fetch: serve(body).fetch }, range)).rejects.toBeInstanceOf(UpstreamError);
+  });
 });

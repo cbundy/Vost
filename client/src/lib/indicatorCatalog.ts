@@ -3,7 +3,7 @@
  * from `INDICATOR_META`; this adds what only the browser shows. Options studies (GEX Profile, Expected Move, GEX Curve, Greek
  * Exposure, Options Heatmap, Exposure History, Flow by Strike, Net Flow, Options Dashboard,
  * Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term
- * Structure, IV Smile) are added from the Options panel,
+ * Structure, IV Smile, DVOL, IV Rank) are added from the Options panel,
  * so they are not entries.
  */
 import { INDICATOR_META, type IndicatorKind } from './indicatorCompute';
