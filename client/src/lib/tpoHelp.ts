@@ -59,6 +59,8 @@ export const TPO_HELP = {
   pocAxisLabel: h('Axis label', 'The newest profile’s POC price on the price scale.', 'tpo-style'),
   pocNameLabel: h('Name label', 'Writes POC at the right edge of the chart, level with the axis label. Needs the axis label.', 'tpo-style'),
   pocPriceLine: h('Price line', 'A dotted line across the chart at the newest profile’s POC.', 'tpo-style'),
+  allIntervals: h('All intervals', 'Shows the TPO whatever the chart’s interval. Off, only on the intervals you tick.', 'tpo-visibility'),
+  intervals: h('Intervals', 'The chart intervals the TPO shows on. On any other the chart shows plain candles.', 'tpo-visibility'),
 } satisfies Record<string, TpoHelp>;
 
 export type TpoHelpId = keyof typeof TPO_HELP;

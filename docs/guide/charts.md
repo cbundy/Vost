@@ -59,7 +59,7 @@ By default a day is a UTC day on a market that trades around the clock, and the 
 
 ### TPO settings
 
-Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. The **General**, [**Color**](#tpo-colors), [**Profile**](#tpo-profile), [**Volume**](#tpo-volume) and [**Style**](#tpo-style) tabs are available; **Visibility** is coming.
+Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. The **General**, [**Color**](#tpo-colors), [**Profile**](#tpo-profile), [**Volume**](#tpo-volume), [**Style**](#tpo-style) and [**Visibility**](#tpo-visibility) tabs are available.
 
 ![The General tab of the TPO settings](../evidence/tpo/tpo-settings-general-desktop.png)
 
@@ -143,6 +143,19 @@ The **Style** tab: the price marker of the newest profile's point of control (PO
 The marker follows the newest profile, whether or not it is in view.
 
 ![The volume profile, the name label and the price line](../evidence/tpo/tpo-volume-marker-desktop.png)
+
+#### TPO visibility
+
+The **Visibility** tab: which chart intervals show the TPO.
+
+![The Visibility tab of the TPO settings](../evidence/tpo/tpo-settings-visibility-desktop.png)
+
+- **All intervals** (on by default): the TPO shows whatever the chart's interval.
+- **Intervals**: with All intervals off, press the button to tick the intervals that show the TPO. The list starts with the chart's interval.
+
+On any other interval the chart shows plain candles, and the legend row says **Hidden on this interval**. The chart type stays Time Price Opportunity, so the profiles come back on a ticked interval.
+
+![Plain candles on an interval the TPO is hidden on](../evidence/tpo/tpo-visibility-hidden-desktop.png)
 
 ## In the OpenMarket theme
 

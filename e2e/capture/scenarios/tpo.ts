@@ -5,7 +5,7 @@ export const tpo: Scenario = {
   name: 'tpo',
   touch: ['narrow'],
   description:
-    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks, the Color tab with its scheme list, another scheme with blocks only, solid lines and highlights, the Profile tab with a value area out of range refused, lines extended to the right edge with the midpoint, a thick coloured POC, the initial balance and single prints, the Volume tab with a negative threshold refused, the Style tab, the chart with the volume profile, the name label and the price line, and the settings kept after a reload',
+    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks, the Color tab with its scheme list, another scheme with blocks only, solid lines and highlights, the Profile tab with a value area out of range refused, lines extended to the right edge with the midpoint, a thick coloured POC, the initial balance and single prints, the Volume tab with a negative threshold refused, the Style tab, the chart with the volume profile, the name label and the price line, the Visibility tab with its interval list and the plain candles on an interval left out, and the settings kept after a reload',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -126,8 +126,7 @@ export const tpo: Scenario = {
       await openSettings();
       const tabs = await dialog.getByRole('tab').allTextContents();
       check('six tabs in order', tabs.join() === 'General,Color,Profile,Volume,Style,Visibility', tabs.join());
-      const off = await dialog.getByRole('tab', { disabled: true }).allTextContents();
-      check('only Visibility is disabled', off.join() === 'Visibility', off.join());
+      check('no tab is disabled', (await dialog.getByRole('tab', { disabled: true }).count()) === 0);
       check('day / evening waits for custom sessions', await dialog.getByRole('switch', { name: /Day \/ evening/ }).isDisabled());
       check('times wait for custom hours', (await field('Start time').isDisabled()) && (await field('End time').isDisabled()));
       const size = dialog.getByRole('combobox', { name: 'Row size', exact: true });
@@ -296,12 +295,51 @@ export const tpo: Scenario = {
       await levelLines('To right edge');
     });
 
+    await ctx.step('hidden on an interval left out', async () => {
+      const all = dialog.getByRole('switch', { name: 'All intervals', exact: true });
+      const openVisibility = async () => {
+        await openSettings();
+        await dialog.getByRole('tab', { name: 'Visibility', exact: true }).click();
+      };
+      await openVisibility();
+      check('all intervals by default', (await all.getAttribute('aria-checked')) === 'true');
+      check('no interval list while on', (await dialog.getByRole('button', { name: /^Intervals:/ }).count()) === 0);
+      await ctx.screenshot('settings-visibility');
+      await all.click();
+      await dialog.getByRole('button', { name: 'Intervals: 1 selected' }).click();
+      const list = page.getByRole('dialog', { name: 'Intervals' });
+      await list.waitFor();
+      const ticked = await list.locator('label:has(input:checked)').allTextContents();
+      check('only the chart interval is ticked', ticked.length === 1 && ticked[0] === '1h', ticked.join());
+      await ctx.screenshot('settings-visibility-list');
+      await page.keyboard.press('Escape');
+      await list.waitFor({ state: 'detached' });
+      await close();
+      await pickTimeframe(page, '15m');
+      await page.locator('.chart-container[data-switching]').waitFor({ state: 'detached' });
+      await row.filter({ hasText: 'Hidden on this interval' }).waitFor();
+      await settle();
+      await ctx.screenshot('visibility-hidden');
+      await open();
+      check('the chart type stays TPO', (await item.getAttribute('aria-checked')) === 'true');
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
+      await pickTimeframe(page, '1h');
+      await page.locator('.chart-container[data-switching]').waitFor({ state: 'detached' });
+      await settle();
+      check('back on the ticked interval', (await row.locator('.legend-row-note').count()) === 0);
+      await openVisibility();
+      await all.click();
+      await close();
+    });
+
     await ctx.step('the settings are kept after a reload', async () => {
       await page.waitForTimeout(1000);
       const saved = ((await ctx.settings.get('prefs.v1')) as { tpoSettings?: Record<string, unknown> }).tpoSettings;
       check('saved', saved?.blockMinutes === 60 && saved.customSessions === true && saved.startMinutes === 570 && saved.endMinutes === 960, JSON.stringify(saved));
       check('colours saved', saved?.colorScheme === 'scheme-3' && saved.blockDisplay === 'blocks' && saved.levelLineStyle === 'solid' && saved.highlightOpen === true && saved.customColorsOn === false, JSON.stringify(saved));
       check('volume and marker saved', saved?.volumeProfile === true && saved.volumeThreshold === 0 && saved.pocAxisLabel === true && saved.pocNameLabel === true && saved.pocPriceLine === true, JSON.stringify(saved));
+      check('all intervals saved', saved?.showOn === null, JSON.stringify(saved));
       check('levels saved', saved?.extendLines === 'right' && saved.midpoint === true && saved.pocColor === '#e0409a' && saved.pocThickness === 3 && saved.initialBalance === true && saved.singlePrints === true, JSON.stringify(saved));
       await page.reload();
       await ctx.waitForChart();

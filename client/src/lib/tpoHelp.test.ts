@@ -10,7 +10,7 @@ const table: Record<string, TpoHelp> = TPO_HELP;
 describe('TPO help table', () => {
   it('has text for every row the dialog shows, and no other', () => {
     const used = [...dialog.matchAll(/<Row help="(\w+)"/g)].map((m) => m[1]);
-    expect(used).toHaveLength(49);
+    expect(used).toHaveLength(51);
     expect(Object.keys(table)).toEqual(used);
     for (const [id, e] of Object.entries(table)) expect([id, e.title.length > 0, e.text.length > 0]).toEqual([id, true, true]);
   });

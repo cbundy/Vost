@@ -1,6 +1,8 @@
 /** The Time Price Opportunity chart type's settings, kept per chart (see the settings dialog). */
+import type { Interval } from '../../../shared/market.ts';
 import { LINE_STYLES, type LineStyle } from './drawingStyle';
 import { oneOf, ROW_TICKS, type Option } from './footprintSettings';
+import { sanitizeShowOn } from './indicatorSettings';
 import { COLOR_SCHEMES, DEFAULT_SCHEME, type SchemeColors } from './tpoColors';
 
 export type SessionType = 'daily' | 'weekly' | 'monthly';
@@ -146,6 +148,8 @@ export interface TpoSettings {
   pocAxisLabel: boolean;
   pocNameLabel: boolean;
   pocPriceLine: boolean;
+  /** The chart intervals the TPO shows on (the others show plain candles); null = all of them. */
+  showOn: Interval[] | null;
 }
 
 export const DEFAULT_TPO_SETTINGS: Readonly<TpoSettings> = {
@@ -198,6 +202,7 @@ export const DEFAULT_TPO_SETTINGS: Readonly<TpoSettings> = {
   pocAxisLabel: true,
   pocNameLabel: false,
   pocPriceLine: false,
+  showOn: null,
 };
 
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -259,7 +264,11 @@ export function sanitizeTpoSettings(raw: unknown): TpoSettings {
     pocAxisLabel: flag(r.pocAxisLabel, d.pocAxisLabel),
     pocNameLabel: flag(r.pocNameLabel, d.pocNameLabel),
     pocPriceLine: flag(r.pocPriceLine, d.pocPriceLine),
+    showOn: sanitizeShowOn(r.showOn) ?? d.showOn,
   };
 }
 
 export const isDefaultTpoSettings = (s: TpoSettings): boolean => JSON.stringify(sanitizeTpoSettings(s)) === JSON.stringify(DEFAULT_TPO_SETTINGS);
+
+/** Whether the TPO is drawn on a chart at `timeframe`: on all intervals, or on a list that holds this one. */
+export const tpoShown = (s: Pick<TpoSettings, 'showOn'>, timeframe: string): boolean => s.showOn === null || (s.showOn as readonly string[]).includes(timeframe);

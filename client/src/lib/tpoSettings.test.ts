@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TPO_SETTINGS, isDefaultTpoSettings, sanitizeTpoSettings } from './tpoSettings';
+import { DEFAULT_TPO_SETTINGS, isDefaultTpoSettings, sanitizeTpoSettings, tpoShown } from './tpoSettings';
 
 describe('tpo settings', () => {
   it('starts as the still shows', () => {
@@ -53,6 +53,7 @@ describe('tpo settings', () => {
       pocAxisLabel: true,
       pocNameLabel: false,
       pocPriceLine: false,
+      showOn: null,
     });
     for (const raw of [undefined, null, 'x', [], {}]) expect(sanitizeTpoSettings(raw)).toEqual(DEFAULT_TPO_SETTINGS);
   });
@@ -108,6 +109,7 @@ describe('tpo settings', () => {
       pocAxisLabel: false,
       pocNameLabel: true,
       pocPriceLine: true,
+      showOn: ['15m', '1h'],
     };
     expect(sanitizeTpoSettings(good)).toEqual(good);
   });
@@ -194,10 +196,32 @@ describe('tpo settings', () => {
   });
 
   it('reads a save made before the Volume and Style tabs as the default chart', () => {
-    const old = Object.fromEntries(Object.entries(DEFAULT_TPO_SETTINGS).slice(0, -5));
+    const old = Object.fromEntries(Object.entries(DEFAULT_TPO_SETTINGS).slice(0, -6));
     expect(Object.keys(old).at(-1)).toBe('singlePrints');
     expect(sanitizeTpoSettings(old)).toEqual(DEFAULT_TPO_SETTINGS);
     expect(isDefaultTpoSettings(old as never)).toBe(true);
+  });
+
+  it('reads a save made before the Visibility tab as all intervals', () => {
+    const old = Object.fromEntries(Object.entries(DEFAULT_TPO_SETTINGS).slice(0, -1));
+    expect(Object.keys(old).at(-1)).toBe('pocPriceLine');
+    expect(sanitizeTpoSettings(old)).toEqual(DEFAULT_TPO_SETTINGS);
+    expect(isDefaultTpoSettings(old as never)).toBe(true);
+  });
+
+  it('keeps a saved interval list once each, shortest first, without its junk', () => {
+    expect(sanitizeTpoSettings({ showOn: ['1d', '1m', '1h', '1m', 'soon', 5, null] }).showOn).toEqual(['1m', '1h', '1d']);
+    // An empty list is no interval, not all of them.
+    expect(sanitizeTpoSettings({ showOn: [] }).showOn).toEqual([]);
+    for (const showOn of ['1h', 1, {}, true, undefined]) expect(sanitizeTpoSettings({ showOn }).showOn).toBeNull();
+    expect(isDefaultTpoSettings({ ...DEFAULT_TPO_SETTINGS, showOn: ['1h'] })).toBe(false);
+  });
+
+  it('shows the TPO on all intervals, or on the listed ones only', () => {
+    expect(tpoShown({ showOn: null }, '1h')).toBe(true);
+    expect(tpoShown({ showOn: ['15m', '1h'] }, '1h')).toBe(true);
+    expect(tpoShown({ showOn: ['15m'] }, '1h')).toBe(false);
+    expect(tpoShown({ showOn: [] }, '1h')).toBe(false);
   });
 
   it('keeps a saved value area below the dialog\'s 1 percent', () => {

@@ -65,7 +65,12 @@ let answer: (req: HistoryRequest) => Promise<Candle[]>;
 /** Renders the hook until its state settles, on a series that keeps what is attached. */
 function mount(candles: Candle[]) {
   let prim: TpoPrimitive | null = null;
-  const series = { attachPrimitive: (p: TpoPrimitive) => (prim = p), detachPrimitive: () => (prim = null) };
+  const options: Record<string, unknown> = {};
+  const series = {
+    attachPrimitive: (p: TpoPrimitive) => (prim = p),
+    detachPrimitive: () => (prim = null),
+    applyOptions: (next: object) => void Object.assign(options, next),
+  };
   const chart = {};
   let out!: Tpoing;
   let shown = candles;
@@ -94,6 +99,7 @@ function mount(candles: Candle[]) {
       await vi.advanceTimersByTimeAsync(0);
       render();
     },
+    options,
     note: () => out.legend?.note,
     legend: () => out.legend,
     drawing: () => (prim as unknown as { get(): TpoDrawing } | null)?.get(),
@@ -253,5 +259,38 @@ describe('useTpo', () => {
     expect(t.note()).toBeNull();
     expect(t.drawing()!.blocks).toEqual(splitDemoBars(candles, '1h', 1800, 20_000));
     expect(requests).toEqual([]);
+  });
+
+  it('draws and fetches nothing on an interval it is not shown on, and says so', async () => {
+    hooks.chart.tpoSettings = { ...DEFAULT_TPO_SETTINGS, showOn: ['15m'] };
+    const t = mount(bars(3600, 11));
+    await t.settle();
+    await vi.advanceTimersByTimeAsync(3600_000);
+    t.render();
+    expect(t.drawing()).toBeUndefined();
+    expect(requests).toEqual([]);
+    expect(t.options).toEqual({ tpoHidden: true });
+    expect(t.note()).toBe('Hidden on this interval');
+  });
+
+  it('comes back on a listed interval, and leaves no hidden flag behind another chart type', async () => {
+    hooks.chart.tpoSettings = { ...DEFAULT_TPO_SETTINGS, showOn: ['15m'] };
+    const t = mount(bars(3600, 11));
+    hooks.chart.timeframe = '15m';
+    t.show(bars(900, 40));
+    expect(t.drawing()).toMatchObject({ barSeconds: 900 });
+    expect(t.drawing()!.blocks).toHaveLength(40);
+    expect(t.options).toEqual({ tpoHidden: false });
+    expect(t.note()).toBeNull();
+
+    hooks.chart.timeframe = '1h';
+    t.show(bars(3600, 11));
+    expect(t.drawing()).toBeUndefined();
+    expect(t.options).toEqual({ tpoHidden: true });
+
+    hooks.chart.chartType = 'candle';
+    t.render();
+    expect(t.legend()).toBeNull();
+    expect(t.options).toEqual({ tpoHidden: false });
   });
 });

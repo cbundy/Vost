@@ -36,13 +36,21 @@ export function IndicatorVisibilityTab({
           <button type="button" role="switch" className="switch" aria-checked={!showOn} aria-label="All intervals" onClick={() => onShowOn(showOn ? undefined : [timeframe])} />
         </div>
       )}
-      {list && <IntervalChecklist showOn={showOn} timeframe={timeframe} onShowOn={onShowOn} />}
+      {list && (
+        <div className="ds-row">
+          <span className="ds-label">
+            Intervals
+            <SettingHelpButton id="visibility.intervals" />
+          </span>
+          <IntervalSelect showOn={showOn} timeframe={timeframe} onShowOn={onShowOn} />
+        </div>
+      )}
     </>
   );
 }
 
-/** The "Intervals" row: a button that counts the ticked ones and opens the checklist. */
-function IntervalChecklist({ showOn, timeframe, onShowOn }: { showOn: Interval[]; timeframe: Interval; onShowOn: (showOn: Interval[]) => void }) {
+/** A button that counts the ticked intervals and opens the checklist. */
+export function IntervalSelect({ showOn, timeframe, onShowOn }: { showOn: Interval[]; timeframe: Interval; onShowOn: (showOn: Interval[]) => void }) {
   const custom = useStore((s) => s.customTimeframes);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -57,11 +65,7 @@ function IntervalChecklist({ showOn, timeframe, onShowOn }: { showOn: Interval[]
   const label = `${showOn.length} selected`;
 
   return (
-    <div className="ds-row">
-      <span className="ds-label">
-        Intervals
-        <SettingHelpButton id="visibility.intervals" />
-      </span>
+    <>
       <button ref={button} type="button" className="ind-interval-select" aria-label={`Intervals: ${label}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span>{label}</span>
         <span aria-hidden>▾</span>
@@ -78,6 +82,6 @@ function IntervalChecklist({ showOn, timeframe, onShowOn }: { showOn: Interval[]
           </div>,
           document.body,
         )}
-    </div>
+    </>
   );
 }

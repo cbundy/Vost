@@ -34,6 +34,8 @@ export interface MainSeriesOptions extends CustomSeriesOptions, MainSeriesColors
   chartType: ChartTypeId;
   /** Volume Footprint: whether the footprint primitive draws the bar at this time, which is then left to it. */
   footprintOwns?: (time: number) => boolean;
+  /** Time Price Opportunity: the profiles are hidden on this interval, so the bars are drawn as plain candles. */
+  tpoHidden?: boolean;
 }
 
 export type MainSeriesApi = ISeriesApi<'Custom', Time, MainItem | WhitespaceData<Time>, MainSeriesOptions, SeriesPartialOptions<MainSeriesOptions>>;
@@ -311,7 +313,8 @@ export class MainSeriesView implements ICustomSeriesPaneView<Time, MainItem, Mai
           candles(s, bars.filter((b) => !o.footprintOwns?.(b.item.openTime)), o, () => width, spacing, () => false);
           break;
         case 'tpo':
-          // The profiles stand for the bars (see tpoPrimitive).
+          // The profiles stand for the bars (see tpoPrimitive), except where they are hidden.
+          if (o.tpoHidden) candles(s, bars, o, () => width, spacing, () => false);
           break;
         case 'hollow-candle':
           candles(s, bars, o, () => width, spacing, (b) => b.item.close >= b.item.open);

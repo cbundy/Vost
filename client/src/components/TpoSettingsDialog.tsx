@@ -20,14 +20,13 @@ import {
 } from '../lib/tpoSettings';
 import { useChart } from '../state/chartContext';
 import { HelpPopover } from './HelpPopover';
+import { IntervalSelect } from './IndicatorVisibilityTab';
 import { Modal } from './Modal';
 import { NumField } from './NumField';
 import { OptionListbox } from './OptionListbox';
 
 const TABS = ['General', 'Color', 'Profile', 'Volume', 'Style', 'Visibility'] as const;
 type Tab = (typeof TABS)[number];
-/** The tabs with settings; the rest are shown disabled. */
-const READY: readonly Tab[] = ['General', 'Color', 'Profile', 'Volume', 'Style'];
 /** How often the automatic row size is asked for: the chart under the dialog moves with its trades. */
 const TICKS_MS = 500;
 
@@ -125,6 +124,7 @@ function Swatches({ colors }: { colors: readonly string[] }) {
 export function TpoSettingsDialog({ autoTicks, onClose }: { autoTicks(): number | null; onClose(): void }) {
   const settings = useChart((s) => s.tpoSettings);
   const set = useChart((s) => s.setTpoSettings);
+  const timeframe = useChart((s) => s.timeframe);
   const [tab, setTab] = useState<Tab>('General');
   const [ticks, setTicks] = useState(autoTicks);
   useEffect(() => {
@@ -162,14 +162,11 @@ export function TpoSettingsDialog({ autoTicks, onClose }: { autoTicks(): number 
   return (
     <Modal title="Time Price Opportunity" onClose={onClose} width={420} className="ind-settings fp-settings tpo-settings">
       <div className="ds-tabs" role="tablist" aria-label="Settings sections">
-        {TABS.map((t) => {
-          const ready = READY.includes(t);
-          return (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={`ds-tab${tab === t ? ' active' : ''}`} disabled={!ready} title={ready ? undefined : 'Coming soon'} onClick={() => setTab(t)}>
-              {t}
-            </button>
-          );
-        })}
+        {TABS.map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`ds-tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
       </div>
       <div className="ds-panel" role="tabpanel" aria-label={tab} key={tab}>
         {tab === 'General' && (
@@ -355,6 +352,19 @@ export function TpoSettingsDialog({ autoTicks, onClose }: { autoTicks(): number 
             <Row help="pocPriceLine">
               <Switch label="Price line" on={settings.pocPriceLine} onToggle={() => set({ pocPriceLine: !settings.pocPriceLine })} />
             </Row>
+          </>
+        )}
+        {tab === 'Visibility' && (
+          <>
+            <Row help="allIntervals">
+              {/* Off, the list starts with the chart's own interval. */}
+              <Switch label="All intervals" on={settings.showOn === null} onToggle={() => set({ showOn: settings.showOn ? null : [timeframe] })} />
+            </Row>
+            {settings.showOn && (
+              <Row help="intervals">
+                <IntervalSelect showOn={settings.showOn} timeframe={timeframe} onShowOn={(showOn) => set({ showOn })} />
+              </Row>
+            )}
           </>
         )}
       </div>

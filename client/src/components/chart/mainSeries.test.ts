@@ -105,6 +105,13 @@ describe('main series', () => {
     expect(draw('volume-footprint', { footprintOwns: () => true })).not.toContainEqual(expect.objectContaining({ op: 'fillRect' }));
   });
 
+  it('draws Time Price Opportunity as plain candles while its profiles are hidden', () => {
+    expect(draw('tpo', { tpoHidden: true })).toEqual(draw('candle'));
+    expect(draw('tpo', { tpoHidden: false })).not.toContainEqual(expect.objectContaining({ op: 'fillRect' }));
+    // The flag is the TPO's own: another type draws as it did.
+    expect(draw('line', { tpoHidden: true })).toEqual(draw('line'));
+  });
+
   it('scales Volume Bars bodies by volume against the largest visible bar', () => {
     const widths = (calls: Call[]) =>
       calls.filter((c) => c.op === 'fillRect' && (c.fill === 'UP' || c.fill === 'DOWN')).map((c) => c.args[2]);
