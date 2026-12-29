@@ -67,6 +67,18 @@ The server keeps one pair of exchange sockets (trades, book) per market, shared 
 - Hyperliquid: `wss://api.hyperliquid.xyz/ws`, ping `{"method":"ping"}` every 20 s. Trades from `trades` for the resolved coin ([`B` buy, `A` sell](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/notation); the history batch sent on subscribe is left out), the book from `l2Book`: every frame is the whole top 20 a side, so the changes are worked out from the previous frame. The docs say it is pushed per block at least 0.5 s apart; on 2026-12-29 it came every 2 to 18 s.
 - Bybit, OKX and Kraken resync by unsubscribing and subscribing the book again on the same socket, Gate and MEXC by fetching a new snapshot; either way at most once per 5 s per market.
 
+### Trade history
+
+`GET /api/trades?provider=<id>&symbol=<sym>&before=<ms>` answers one page of the trades before that moment, and `GET /api/trades?provider=<id>&symbol=<sym>&cursor=<next>` each older page. It serves Binance, Binance Perps and Coinbase. Exactly one of `before` (a non-negative integer in milliseconds; a later value counts as now) and `cursor` is given. The symbol is trimmed and upper-cased. Only GET and HEAD are allowed (anything else is a JSON 405).
+
+The answer is JSON without indentation, in columns: `{ t: number[], p: number[], q: number[], s: string, next: string | null, depthMs: number }`. Trade `i` is time `t[i]` (ms), price `p[i]`, size `q[i]` and aggressor `s[i]` (`b` buy, `s` sell). Trades ascend by time, then by the exchange's trade id, and all are strictly before `before`. `shared/tradeHistory.ts` has the type and `decodeTradeHistory`.
+
+- **Cursor**: `next` is an opaque string that the server makes and reads. It pages by exchange trade id, so trades sharing a millisecond at a page edge are neither lost nor repeated. It is null when the exchange has nothing older or the page reached `depthMs`.
+- **Depth**: `depthMs` is how far back from now the server serves an exchange's trades: 24 hours for all three. A `before` or cursor older than that answers an empty page with `next: null`.
+- **Bounds**: at most 5000 trades and 6 exchange calls per page, within 10 s in all. A page can hold fewer trades than 5000, or none, and still have a `next`: the call limit was reached (Coinbase has no way to jump to a moment, so a `before` hours back is walked to from the newest trade), and the next page goes on from there.
+- **Cache**: in memory, by provider, symbol and `before` or cursor. A page whose window ends more than 60 s ago is kept until 200 newer pages push it out; a newer one for 3 s. Identical requests in flight share one load, and failures are not kept.
+- **Errors**: 400 for a bad query or an unknown provider; 404 for an exchange without history yet, a provider without order flow, or a symbol the exchange does not have; 502 naming the exchange for an upstream failure or "trade history timed out". After HTTP 429 or 418 from an exchange, its history answers 502 "is rate limiting trade history" for 30 s without calling it; the start of each pause is logged with `[trades]`.
+
 Things to know with the setting on:
 - Built daily bars for stocks (Yahoo) can differ slightly from the exchange's official daily bars.
 - OKX's own daily bars use UTC+8 days; built ones use UTC days.
@@ -128,6 +140,7 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - Server hosts: `api.binance.com`, falling back to `data-api.binance.vision`. The `.com` host is region blocked in some countries; `data-api.binance.vision` is the market-data-only mirror. The browser does not call these (CORS `*` was observed).
 - Live: websocket `wss://stream.binance.com:9443/ws/<symbol>@kline_<interval>` (used by Vost). [Docs](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams).
 - Order flow: `@aggTrade`, `@depth@100ms` and `GET /api/v3/depth` (see [order flow](#order-flow-trades-and-the-order-book)). Checked 2026-12-28.
+- Trade history: `GET /api/v3/aggTrades?symbol=&fromId=&startTime=&endTime=&limit=` (at most 1000 rows, ascending; `m: true` is a sell), falling back to `data-api.binance.vision`; weight 4 per call (see [trade history](#trade-history)). Vost keeps a `startTime`-`endTime` window under an hour and pages back with `fromId`. [Docs](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints). Checked 2026-12-29.
 - Key: none for market data.
 - ToS: market data is for personal use; redistribution needs Binance's permission. [Terms](https://www.binance.com/en/terms).
 - Checked 2026-10-23: `api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=1000` returned 200 with 1000 candles; `data-api.binance.vision` same path returned 200 with 1000 candles; `data-api.binance.vision/api/v3/exchangeInfo?symbol=BTCUSDT` returned 200.
@@ -146,6 +159,7 @@ Recommended next: Twelve Data and Alpha Vantage as the free-key equity and FX so
 - Server hosts: `fapi.binance.com` only; there is no market-data mirror for futures. Binance region blocks it in some countries.
 - Live: websocket `wss://fstream.binance.com/market/ws/<symbol>@kline_<interval>`. The `/market` part is required: the bare `/ws/` path connects and sends nothing. [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams).
 - Order flow: `/market/ws/<symbol>@aggTrade`, `/public/ws/<symbol>@depth@100ms` and `GET /fapi/v1/depth` (see [order flow](#order-flow-trades-and-the-order-book)). Checked 2026-12-28.
+- Trade history: `GET /fapi/v1/aggTrades`, with the parameters and rows of spot; `startTime` and `endTime` together must span less than an hour, and only the last 2 days are served (an older `fromId` is HTTP 400, code -4166). Weight 20 per call (see [trade history](#trade-history)). [Docs](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Compressed-Aggregate-Trades-List). Checked 2026-12-29.
 - Key: none for market data.
 - ToS: as Binance spot. [Terms](https://www.binance.com/en/terms).
 - Checked 2026-12-27: `klines?symbol=BTCUSDT&interval=1h&limit=1000` returned 200 with 1000 candles; `exchangeInfo` returned 983 symbols (517 `PERPETUAL` and 259 `TRADIFI_PERPETUAL` are USDT and TRADING); the websocket above streamed kline frames.
@@ -264,6 +278,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Server hosts: `api.exchange.coinbase.com` (CORS `*` was observed, but the server makes the call).
 - Live: websocket `wss://ws-feed.exchange.coinbase.com`. [Docs](https://docs.cdp.coinbase.com/exchange/docs/websocket-overview). The feed has no candle channel, so the server subscribes to the `matches` channel (`{"type":"subscribe","product_ids":["BTC-USD"],"channels":["matches"]}`; a `last_match` first, then one `match` per trade, no ping needed) and builds each candle itself: open is the first trade, high and low the extremes, close the latest, volume the sum of sizes, in buckets aligned to the granularity (1d at UTC midnight). On every connect and reconnect the bar in progress is seeded from Coinbase's REST candle for that bucket (trades seen before the socket opened only widen high and low, so nothing is counted twice), so it never looks smaller than the real one; if the seed fails it is retried every 15 s and nothing is shown for that bar meanwhile. The built timeframes (30m, 4h, 1w, 1M) stream live from this feed's 15m, 1h and 1d bars.
 - Order flow: the `matches` and `level2_batch` channels (see [order flow](#order-flow-trades-and-the-order-book)). Checked 2026-12-28: `level2_batch` needed no key and sent a full book (about 1 MB for BTC-USD).
+- Trade history: `GET /products/<id>/trades?limit=1000&after=<trade_id>`: rows `{trade_id, side, size, price, time}`, newest first; `after` pages to older trades, and `side` is the maker's (see [trade history](#trade-history)). [Docs](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-trades). Checked 2026-12-29.
 - Key: none for market data.
 - ToS: market data is for use by the user; redistribution is restricted. [Terms](https://www.coinbase.com/legal/market_data).
 - Docs: [API reference](https://docs.cdp.coinbase.com/exchange/docs/welcome).

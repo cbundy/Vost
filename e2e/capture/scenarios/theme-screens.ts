@@ -392,11 +392,16 @@ export const themeScreens: Scenario = {
       await panel.getByText('No active alerts.').waitFor();
       const open = Number(/O\s*([\d,]+\.?\d*)/.exec(await page.locator('.chart-legend .legend-ohlc').innerText())?.[1]?.replace(/,/g, ''));
       await panel.getByRole('button', { name: 'Alert me when...' }).click();
-      await w.control(page, 'alerts', '.alerts-form select');
+      await w.control(page, 'alerts', '.alert-create-input');
+      await panel.getByRole('combobox', { name: 'Condition', exact: true }).click();
+      await page.getByRole('option', { name: /^Crosses above/ }).click();
       // 0.1% above the forming bar's open: the fake feed crosses it within a few seconds.
-      await panel.getByLabel('Level').fill((open * 1.001).toFixed(2));
-      await panel.getByLabel('Note').fill('capture run');
-      await panel.getByRole('button', { name: 'Add alert', exact: true }).click();
+      await panel.getByRole('textbox', { name: 'Target price', exact: true }).fill((open * 1.001).toFixed(2));
+      await panel.getByRole('button', { name: 'Notes (optional)' }).click();
+      await panel.getByRole('combobox', { name: 'Message', exact: true }).click();
+      await page.getByRole('option', { name: /^Custom message/ }).click();
+      await panel.getByRole('textbox', { name: 'Note', exact: true }).fill('capture run');
+      await panel.getByRole('button', { name: 'Create alert', exact: true }).click();
       await panel.getByTestId('alert-row').waitFor();
       await w.screen('alerts', '#sidebar');
       await w.tile(page, 'alerts', '.alerts-item');

@@ -1,6 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Candle } from '../../shared/market.ts';
 import { catalogEntry, PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
@@ -14,6 +16,9 @@ import { adapters } from '../../server/providers/index.ts';
 import { createSymbolCache } from '../../server/providers/symbolCache.ts';
 import { setTestUpstream } from '../../server/testUpstream.ts';
 import { createOrderFlowRelay } from '../../server/live/orderFlowRelay.ts';
+import { createTradeHistory } from '../../server/live/tradeHistory.ts';
+import { handleTrades } from '../../server/live/tradeHistoryRoute.ts';
+import { decodeTradeHistory, type TradeHistoryPage } from '../../shared/tradeHistory.ts';
 import type { OrderFlowBook, OrderFlowBookDelta, OrderFlowTrade } from '../../shared/orderFlow.ts';
 import { advanceTick } from './data.ts';
 import { BOOK_LEVELS, GAP_AT_DIFF, binanceOrderFlowSubscription } from './orderFlow.ts';
@@ -516,6 +521,61 @@ describe('fake model server, through the real assistant client', () => {
         const allowed = (tool.inputSchema.properties[name] as { enum?: unknown[] }).enum;
         if (allowed) expect(allowed).toContain(value);
       }
+    }
+  });
+});
+
+describe('GET /api/trades against the fake upstream', () => {
+  let server: http.Server;
+  let base = '';
+
+  beforeAll(async () => {
+    const history = createTradeHistory();
+    server = http.createServer((req, res) => void handleTrades(req, res, new URL(req.url!, 'http://localhost'), history));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/trades`;
+  });
+
+  afterAll(() => new Promise<void>((resolve) => void server.close(() => resolve())));
+
+  for (const [provider, symbol, host, path] of [
+    ['binance', 'BTCUSDT', 'api.binance.com', '/api/v3/aggTrades'],
+    ['binance-perps', 'BTCUSDT', 'fapi.binance.com', '/fapi/v1/aggTrades'],
+    ['coinbase', 'BTC-USD', 'api.exchange.coinbase.com', '/products/BTC-USD/trades'],
+  ]) {
+    it(`${provider}: two pages that meet without overlap, from the exchange's trade endpoint`, async () => {
+      const before = fake.requests.length;
+      const now = Date.now();
+      const page = async (query: string) => {
+        const res = await fetch(`${base}?provider=${provider}&symbol=${symbol}&${query}`);
+        expect(res.status).toBe(200);
+        return (await res.json()) as TradeHistoryPage;
+      };
+      const newest = await page(`before=${now}`);
+      const older = await page(`cursor=${newest.next}`);
+      const trades = [...decodeTradeHistory(older), ...decodeTradeHistory(newest)];
+      expect(trades).toHaveLength(10_000);
+      expect(new Set(trades.map((t) => t.side))).toEqual(new Set(['buy', 'sell']));
+      expect(trades.every((t) => t.time < now)).toBe(true);
+      expect(trades.every((t, i) => i === 0 || t.time >= trades[i - 1].time)).toBe(true);
+      // The fake has four trades a second, three in one millisecond: none lost or doubled at the page edge.
+      const perTime = new Map<number, number>();
+      for (const t of trades) perTime.set(t.time, (perTime.get(t.time) ?? 0) + 1);
+      const inner = [...perTime.entries()].slice(1, -1);
+      expect(inner.every(([time, n]) => n === (time % 1000 === 0 ? 3 : 1))).toBe(true);
+
+      const asked = fake.requests.slice(before);
+      expect(asked.every((r) => r.host === host && r.path.startsWith(path))).toBe(true);
+    });
+  }
+
+  it('answers an unknown symbol with a 404', async () => {
+    for (const [provider, symbol] of [
+      ['binance', 'NOPEUSDT'],
+      ['coinbase', 'NOPE-USD'],
+    ]) {
+      const res = await fetch(`${base}?provider=${provider}&symbol=${symbol}&before=${Date.now()}`);
+      expect(res.status).toBe(404);
     }
   });
 });
