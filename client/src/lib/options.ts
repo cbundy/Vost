@@ -97,6 +97,12 @@ export function formatExpiryDay(ms: number): string {
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
+/** An expiry's date, with the year when it is not `now`'s (UTC): `Dec 28`, `Jan 1, 2027`. */
+export function formatExpiryDate(ms: number, now: number): string {
+  const year = new Date(ms).getUTCFullYear();
+  return year === new Date(now).getUTCFullYear() ? formatExpiryDay(ms) : `${formatExpiryDay(ms)}, ${year}`;
+}
+
 /** Time left, started hours counted whole: `23h`, and past 48 hours `2d 5h`. */
 export function formatTimeLeft(expiry: number, now: number): string {
   const hours = Math.max(0, Math.ceil((expiry - now) / 3_600_000));

@@ -18,7 +18,9 @@ import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
 import { CHAIN_DEFAULTS, ChainTab, type ChainChoice } from './ChainTab';
+import { FLOW_DEFAULTS, FlowTab, type FlowChoice } from './FlowTab';
 import { LevelsTab } from './LevelsTab';
+import { tabTarget } from './tabKeys';
 import { useOptions } from './useOptions';
 
 const TABS = ['Levels', 'Flow', 'Volatility', 'Chain'] as const;
@@ -35,6 +37,7 @@ export function OptionsPanel() {
   const currency = optionsCurrency(market.symbol, market.providerId);
   const { data, error, retry } = useOptions(currency);
   const [chain, setChain] = useState<ChainChoice>(CHAIN_DEFAULTS);
+  const [flow, setFlow] = useState<FlowChoice>(FLOW_DEFAULTS);
 
   if (!currency) {
     return (
@@ -54,7 +57,7 @@ export function OptionsPanel() {
       {data ? (
         <>
           <Figures snapshot={data} />
-          <Tabs snapshot={data} chain={chain} onChain={setChain} />
+          <Tabs snapshot={data} chain={chain} onChain={setChain} flow={flow} onFlow={setFlow} />
         </>
       ) : error ? (
         <div className="options-note" role="alert">
@@ -130,19 +133,38 @@ function Cell({ label, value, note, scope }: { label: string; value: string; not
   );
 }
 
-function Tabs({ snapshot, chain, onChain }: { snapshot: OptionsSnapshot; chain: ChainChoice; onChain: (choice: ChainChoice) => void }) {
+function Tabs({
+  snapshot,
+  chain,
+  onChain,
+  flow,
+  onFlow,
+}: {
+  snapshot: OptionsSnapshot;
+  chain: ChainChoice;
+  onChain: (choice: ChainChoice) => void;
+  flow: FlowChoice;
+  onFlow: (choice: FlowChoice) => void;
+}) {
   const [tab, setTab] = useState<Tab>('Levels');
   const listRef = useRef<HTMLDivElement>(null);
 
-  // The arrow keys move through the tabs, as a tab list does; only the selected one is in the Tab order.
-  const onKeyDown = (ev: KeyboardEvent) => {
-    const i = TABS.indexOf(tab);
-    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[ev.key];
-    if (next === undefined) return;
-    ev.preventDefault();
-    const to = (next + TABS.length) % TABS.length;
+  const select = (to: number) => {
     setTab(TABS[to]);
     listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to]?.focus();
+  };
+
+  // The arrow keys move through the tabs, as a tab list does; only the selected one is in the Tab order.
+  const onKeyDown = (ev: KeyboardEvent) => {
+    const to = tabTarget(ev.key, TABS.indexOf(tab), TABS.length);
+    if (to === undefined) return;
+    ev.preventDefault();
+    select(to);
+  };
+
+  const openChain = (expiry: number) => {
+    onChain({ ...chain, expiry });
+    select(TABS.indexOf('Chain'));
   };
 
   return (
@@ -167,6 +189,8 @@ function Tabs({ snapshot, chain, onChain }: { snapshot: OptionsSnapshot; chain: 
       <div role="tabpanel" id="options-tabpanel" aria-labelledby={`options-tab-${tab}`}>
         {tab === 'Levels' ? (
           <LevelsTab />
+        ) : tab === 'Flow' ? (
+          <FlowTab snapshot={snapshot} choice={flow} onChoice={onFlow} onOpenExpiry={openChain} />
         ) : tab === 'Chain' ? (
           <ChainTab snapshot={snapshot} choice={chain} onChoice={onChain} />
         ) : (

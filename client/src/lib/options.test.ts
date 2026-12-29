@@ -5,6 +5,7 @@ import {
   OPTIONS_STUDIES,
   compactMoney,
   formatExpiry,
+  formatExpiryDate,
   formatExpiryDay,
   formatMove,
   formatMovePercent,
@@ -140,5 +141,15 @@ describe('figures as text', () => {
       'Strike Breakdown',
       'Strike Matrix',
     ]);
+  });
+});
+
+describe('formatExpiryDate', () => {
+  it('gives the year only outside the current UTC year', () => {
+    const now = Date.UTC(2026, 11, 31, 23, 30);
+    expect(formatExpiryDate(Date.UTC(2026, 11, 28, 8), now)).toBe('Dec 28');
+    expect(formatExpiryDate(Date.UTC(2027, 0, 1, 8), now)).toBe('Jan 1, 2027');
+    // The last minutes of a UTC year are already the next one east of Greenwich: the zone must not decide.
+    expect(formatExpiryDate(Date.UTC(2026, 11, 31, 23, 45), now)).toBe('Dec 31');
   });
 });
