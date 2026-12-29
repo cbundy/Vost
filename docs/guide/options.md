@@ -29,7 +29,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## Volatility
 
-The **Volatility** tab asks whether volatility is cheap or expensive: how big a move option prices allow for. It lists seven studies: **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank**. The **+** of **IV Term Structure**, **DVOL**, **IV Smile** and **IV Rank** adds [that study](#studies-on-the-chart) to the active chart. The other three are on the way; their **+** buttons cannot be used yet.
+The **Volatility** tab asks whether volatility is cheap or expensive: how big a move option prices allow for. It lists seven studies: **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank**. The **+** of **IV Term Structure**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank** adds [that study](#studies-on-the-chart) to the active chart. The other two are on the way; their **+** buttons cannot be used yet.
 
 ![The Volatility tab](../evidence/options/options-volatility-desktop.png)
 
@@ -81,7 +81,7 @@ Press a row to open its expiry in the **Chain** tab. An expiry that has passed i
 
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term Structure, IV Smile, DVOL, IV Rank, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History, Net Flow and DVOL in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), IV Term Structure, DVOL, IV Smile and IV Rank from [**Volatility**](#volatility), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap, Exposure History and IV Rank every 5 minutes, DVOL every minute, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term Structure, IV Smile, DVOL, Volatility Surface, IV Rank, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History, Net Flow and DVOL in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), IV Term Structure, DVOL, IV Smile, Volatility Surface and IV Rank from [**Volatility**](#volatility), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap, Exposure History and IV Rank every 5 minutes, DVOL every minute, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
@@ -174,7 +174,7 @@ An expiry with fewer than 5 strikes that have an IV says too little about the sh
 
 ![Strike Lanes on a narrow screen](../evidence/options/options-strike-lanes-narrow.png)
 
-Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile, GEX Curve, Greek Exposure and Options Odds Cloud start on all expiries. Options Odds Cloud on the nearest expiry draws its bands to that expiry alone. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move, **Positive**, **Negative** and **Flip** for the curve, **Positive**, **Negative** and **Top node** for Greek Exposure, **Cloud** for Options Odds Cloud, **Positive** and **Negative** for Strike Matrix, **Calls**, **Puts** and **Total** (used when merged) for Strike Lanes.
+Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile, GEX Curve, Greek Exposure and Options Odds Cloud start on all expiries. Options Odds Cloud on the nearest expiry draws its bands to that expiry alone. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move, **Positive**, **Negative** and **Flip** for the curve, **Positive**, **Negative** and **Top node** for Greek Exposure, **Cloud** for Options Odds Cloud, **Positive** and **Negative** for Strike Matrix, **Low** and **High** for Volatility Surface, **Calls**, **Puts** and **Total** (used when merged) for Strike Lanes.
 
 ![GEX Profile and Expected Move on a BTC chart](../evidence/options/options-studies-desktop.png)
 
@@ -219,3 +219,19 @@ An expiry without two strikes around its forward has no point, and one without t
 **IV Rank** answers whether options are cheap or expensive next to the past year. A small box in a corner of the chart holds a ring filled to the rank, the rank in percent inside it, and beside it **1Y low** and **1Y high**, the lowest and highest daily DVOL of the last 365 days. The rank is (DVOL now - low) / (high - low): 0% means DVOL is at its lowest of the year, 100% at its highest. **Position** picks the corner. Under **Style**, set the colour and opacity of **Gauge** and **Background** or turn either off. When the year's values are all the same or there are none, the legend row says **Not enough DVOL history**.
 
 ![DVOL and IV Rank on a narrow screen](../evidence/options/options-dvol-iv-rank-narrow.png)
+
+**Volatility Surface** shows what options cost at each strike and expiry, as a grid at the right of the chart: one row at each strike's price and one column for each expiry still to come, the nearest first, named above it. **Expiries** sets how many columns there are, 4 at the start and up to 8; where the chart is too narrow for them, the far ones are left off so the grid takes no more than half of it.
+
+- Each cell is that strike's and expiry's implied volatility (IV): the movement the option's price allows for, per year. It is the mark IV of the put below the expiry's forward price (the price the options market expects for that day) and of the call at or above it, or of the other one when that has none. This is the out-of-the-money IV.
+- The colour runs on one scale from the lowest to the highest IV among the cells on screen, from the **Low** colour and opacity to the **High** ones, so scrolling or zooming can change a cell's colour. When all cells are equal, they take the middle.
+- A strike with no IV for an expiry leaves that cell empty.
+
+Point the crosshair at a cell to read its expiry, strike and IV beside the grid, for example **Jan 9 · 110,000 · 55.0%**. With no IV at all, the legend row says **No implied volatility to draw**. Under **Style**, set the colour and opacity of **Low** and **High**. They are the two ends of one scale, so turning either off hides the whole grid. Volatility Surface and Strike Matrix both stand at the right of the chart: with both on, hide one with its eye.
+
+![Volatility Surface on a daily BTC chart](../evidence/options/options-volatility-surface-desktop.png)
+
+![The readout of the cell under the crosshair](../evidence/options/options-volatility-surface-crosshair-desktop.png)
+
+![The Low and High rows of the Volatility Surface settings](../evidence/options/options-volatility-surface-style-desktop.png)
+
+![Volatility Surface on a narrow screen](../evidence/options/options-volatility-surface-narrow.png)

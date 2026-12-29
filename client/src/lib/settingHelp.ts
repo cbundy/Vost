@@ -51,6 +51,7 @@ export const SETTING_HELP = {
 
   'param.strike-breakdown.expiry': h('Expiry', 'The one expiry whose open calls, puts and max pain are drawn, counted from the nearest one.', 'strike-breakdown-expiry'),
   'param.strike-matrix.expiries': h('Expiries', 'How many columns the board has: the expiries nearest today, each in its own.', 'strike-matrix-expiries'),
+  'param.volatility-surface.expiries': h('Expiries', 'How many columns the grid has: the expiries nearest today, each in its own.', 'volatility-surface-expiries'),
   'param.strike-lanes.merge': h('Merge calls and puts', 'On: one band for calls and puts together, centred on the strike. Off: calls above the line and puts below it.', 'strike-lanes-merge'),
 
   'param.iv-term-structure.position': h('Position', 'The corner of the chart the small volatility chart stands in.', 'iv-term-structure-position'),

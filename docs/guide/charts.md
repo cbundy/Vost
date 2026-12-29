@@ -292,6 +292,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 
 [Strike Matrix](options.md#studies-on-the-chart) has **Expiries** (4 at the start, 1 to 8): how many columns its board has, the nearest expiry first.
 
+#### Volatility Surface expiries
+
+[Volatility Surface](options.md#studies-on-the-chart) has **Expiries** (4 at the start, 1 to 8): how many columns its grid has, the nearest expiry first.
+
 #### Strike Lanes merge
 
 [Strike Lanes](options.md#studies-on-the-chart) has **Merge calls and puts**, off at the start. Off: at each strike, the calls traded stand above the strike's line and the puts hang below it. On: one band of their sum is centred on the line, in the **Total** colour.

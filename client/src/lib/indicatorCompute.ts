@@ -16,7 +16,7 @@ import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/opt
 import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'dvol' | 'iv-rank' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'dvol' | 'volatility-surface' | 'iv-rank' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -365,6 +365,14 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [{ key: 'expiries', label: 'Expiries', type: 'int', default: 4, min: 1, max: 8, step: 1 }],
     defaultColor: '#23d18b',
     description: 'Dealer gamma exposure per strike and expiry, as a board on the price axis (BTC and ETH)',
+  },
+  'volatility-surface': {
+    kind: 'volatility-surface',
+    name: 'Volatility Surface',
+    pane: 'main',
+    params: [{ key: 'expiries', label: 'Expiries', type: 'int', default: 4, min: 1, max: 8, step: 1 }],
+    defaultColor: '#3b82f6',
+    description: 'Implied volatility per strike and expiry, as a board on the price axis (BTC and ETH)',
   },
   'strike-lanes': {
     kind: 'strike-lanes',

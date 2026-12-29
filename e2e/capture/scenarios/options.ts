@@ -468,6 +468,109 @@ async function strikeMatrix(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options?*');
 }
 
+/** Moves the crosshair onto the first cell of the Volatility Surface and waits for its readout; answers what was written. */
+async function hoverSurfaceCell(page: Page, box: { x: number; y: number }): Promise<string> {
+  await page.evaluate(() => {
+    const proto = CanvasRenderingContext2D.prototype;
+    const real = { fillRect: proto.fillRect, fillText: proto.fillText };
+    const seen = { cells: [] as number[][], texts: [] as string[] };
+    proto.fillRect = function (x, y, width, height) {
+      // A cell of the board is a column less the pixel between two.
+      if (width === 43) seen.cells.push([x, y, width, height]);
+      real.fillRect.call(this, x, y, width, height);
+    };
+    proto.fillText = function (text, x, y, maxWidth) {
+      seen.texts.push(text);
+      real.fillText.call(this, text, x, y, maxWidth);
+    };
+    Object.assign(window, { surfaceSeen: seen, surfaceRestore: () => Object.assign(proto, real) });
+  });
+  // The crosshair repaints the pane.
+  await page.mouse.move(box.x + 200, box.y + 200);
+  await page.mouse.move(box.x + 210, box.y + 200);
+  await page.waitForFunction(() => (window as unknown as { surfaceSeen: { cells: number[][] } }).surfaceSeen.cells.length > 0);
+  const [x, y, width, height] = await page.evaluate(() => (window as unknown as { surfaceSeen: { cells: number[][] } }).surfaceSeen.cells[0]);
+  await page.mouse.move(box.x + x + width / 2, box.y + y + height / 2);
+  await page.waitForTimeout(300);
+  const texts = await page.evaluate(() => {
+    const held = window as unknown as { surfaceSeen: { texts: string[] }; surfaceRestore(): void };
+    held.surfaceRestore();
+    return held.surfaceSeen.texts;
+  });
+  const readout = texts.filter((t) => /^[A-Z][a-z]{2} \d+ · [\d,]+ · \d+\.\d%$/.test(t));
+  if (readout.length === 0) throw new Error(`no readout among ${[...new Set(texts)].join(' | ')}`);
+  return readout[readout.length - 1];
+}
+
+/** Volatility Surface on the daily BTC chart: a column per expiry of the fake chain, the readout, the settings and the demo symbol. */
+async function volatilitySurface(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = page.locator('.legend-row', { hasText: 'Volatility Surface' });
+  const box = async () => (await page.locator('.chart-container').boundingBox())!;
+
+  await ctx.step('the + of Volatility Surface draws a column per expiry at the right of the BTC chart', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await pricedLikeTheChart(page);
+    await open(ctx, { sidePanel: 'options', timeframe: '1d' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.locator('.options-move-value', { hasText: '±' }).waitFor();
+    await panel.getByRole('tab', { name: 'Volatility' }).click();
+    await panel.getByRole('button', { name: 'Add Volatility Surface' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await row.waitFor();
+    // The fake chain's strikes lie far apart: show more prices, so that several rows are on screen.
+    await squeezePriceScale(page);
+    const expiries = await page.evaluate(() =>
+      fetch('/api/options?currency=BTC')
+        .then((r) => r.json())
+        .then((s: { expiries: number[]; asOf: number }) =>
+          s.expiries.filter((e) => e > s.asOf).slice(0, 4).map((e) => new Date(e).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))),
+    );
+    const texts = await paintedTexts(page, await box());
+    const absent = expiries.filter((day) => !texts.includes(day));
+    if (expiries.length !== 3 || absent.length > 0 || texts.some((t) => /NaN|undefined/.test(t))) throw new Error(`the chart reads ${texts.join(' | ')}`);
+    if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('Volatility Surface has a note');
+  });
+  await ctx.screenshot('volatility-surface');
+
+  if (!narrow) {
+    await ctx.step('the crosshair over a cell reads its expiry, strike and IV', async () => {
+      await hoverSurfaceCell(page, await box());
+    });
+    await ctx.screenshot('volatility-surface-crosshair');
+
+    await ctx.step('its settings have a Low and a High row under Style', async () => {
+      await row.hover();
+      await page.getByRole('button', { name: 'Volatility Surface - Settings' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('tab', { name: 'Style' }).click();
+      for (const name of ['Low', 'High']) await dialog.getByText(name, { exact: true }).waitFor();
+      // Off the tabs, and past the underline's slide to Style.
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(500);
+    });
+    await ctx.screenshot('volatility-surface-style');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+
+    await ctx.step('the demo symbol has no options: the legend row notes it', async () => {
+      await page.getByLabel('Provider', { exact: true }).selectOption('demo');
+      await ctx.waitForChart();
+      await row.locator('.legend-row-note', { hasText: 'No options data for this symbol' }).waitFor();
+    });
+  }
+  await row.hover();
+  await page.getByRole('button', { name: 'Volatility Surface - Remove' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options?*');
+}
+
 /**
  * The heights at which the chart shows runs of a colour near `rgb`: a lane is a translucent band over the chart's
  * ground, so a pixel counts when its hue is that colour's and it is well off the ground.
@@ -803,7 +906,7 @@ async function flowTab(ctx: ScenarioContext): Promise<void> {
   await page.waitForTimeout(300);
   await ctx.screenshot('flow-chain');
 
-  await ctx.step('back on Flow, then the Volatility tab lists its studies, four of them to add', async () => {
+  await ctx.step('back on Flow, then the Volatility tab lists its studies, five of them to add', async () => {
     await panel.getByRole('tab', { name: 'Flow', exact: true }).click();
     await flow.getByRole('button', { name: 'Single leg', pressed: true }).waitFor();
     await panel.getByRole('tab', { name: 'Volatility' }).click();
@@ -819,7 +922,7 @@ async function volatility(ctx: ScenarioContext): Promise<void> {
   const studies = panel.locator('.options-study');
   if ((await studies.count()) !== 7) throw new Error(`the Volatility tab lists ${await studies.count()} studies`);
   const addable = await panel.locator('.options-add:enabled').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('title')));
-  if (addable.join() !== 'Add IV Term Structure to the chart,Add DVOL to the chart,Add IV Smile to the chart,Add IV Rank to the chart') throw new Error(`the Volatility tab can add ${addable.join()}`);
+  if (addable.join() !== 'Add IV Term Structure to the chart,Add DVOL to the chart,Add IV Smile to the chart,Add Volatility Surface to the chart,Add IV Rank to the chart') throw new Error(`the Volatility tab can add ${addable.join()}`);
   await page.mouse.move(0, 0);
   await page.waitForTimeout(300);
   await fits(page, 'Volatility tab');
@@ -1035,6 +1138,7 @@ export const options: Scenario = {
       await oddsCloud(ctx);
       await strikeBreakdown(ctx);
       await strikeMatrix(ctx);
+      await volatilitySurface(ctx);
       await strikeLanes(ctx);
       await volatilityStudies(ctx);
       await dvolStudies(ctx);
@@ -1240,6 +1344,7 @@ export const options: Scenario = {
     await oddsCloud(ctx);
     await strikeBreakdown(ctx);
     await strikeMatrix(ctx);
+    await volatilitySurface(ctx);
     await strikeLanes(ctx);
     await volatilityStudies(ctx);
     await dvolStudies(ctx);
