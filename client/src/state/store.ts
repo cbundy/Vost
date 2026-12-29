@@ -16,6 +16,7 @@ import { appendMessage, markAllRead, type InboxMessage, type MessageSeverity } f
 import { sourceBase } from '../../../shared/timeframes.ts';
 import { getProvider, providers, type SymbolSuggestion } from '../lib/providers';
 import { loadJson, saveJson, debounce, removeKey, flushStorage, onStorageOutage, onSettingChanged, takeMigrationNotice } from '../lib/storage';
+import { copyIndicatorsToCharts } from '../lib/copyIndicators';
 import { browserTimeZone, isValidTimeZone } from '../lib/time';
 import type { SyncChange } from '../lib/layoutSync';
 import { sanitizeTimeRange } from '../lib/timeRange';
@@ -30,6 +31,7 @@ import {
   LAYOUT_VERSION,
   DEFAULT_SYNC,
   sanitizeSync, syncRecord,
+  type LayoutLook,
   type LayoutSync,
   evenSizes,
   getArrangement,
@@ -226,7 +228,7 @@ function readTemplates(custom: readonly Interval[]): lt.LayoutTemplate[] {
 export const FIRST_CHART_ID = 'chart-1';
 
 /** The layout as `layout.v1` and every named layout keep it: the arrangement, each chart's own fields, sizes and sync. */
-export function layoutSnapshot(s: Pick<AppState, 'arrangementId' | 'activeChartId' | 'chartOrder' | 'charts' | 'layoutSizes' | 'sync'>): LayoutRecord {
+export function layoutSnapshot(s: Pick<AppState, 'arrangementId' | 'activeChartId' | 'chartOrder' | 'charts' | 'layoutSizes' | 'sync' | 'look'>): LayoutRecord {
   return {
     version: LAYOUT_VERSION,
     arrangementId: s.arrangementId,
@@ -249,6 +251,7 @@ export function layoutSnapshot(s: Pick<AppState, 'arrangementId' | 'activeChartI
     }),
     sizes: s.layoutSizes,
     sync: syncRecord(s.sync),
+    ...(s.look === 'clean' ? { look: s.look } : {}),
   };
 }
 
@@ -331,6 +334,8 @@ export interface AppState {
   chartOrder: string[];
   /** Which changes on one chart carry to every chart of the layout (persisted with it). */
   sync: LayoutSync;
+  /** The charts' look (persisted with the layout). */
+  look: LayoutLook;
   layoutSizes: LayoutSizes;
   /** Counts the times the charts were rebuilt from a layout, so the grid mounts fresh panels for them. */
   layoutGen: number;
@@ -401,6 +406,9 @@ export interface AppState {
   setActiveChart(id: string): void;
   setLayoutSizes(sizes: LayoutSizes): void;
   setSync(key: keyof LayoutSync, on: boolean): void;
+  setLook(look: LayoutLook): void;
+  /** Gives every other chart a copy of the active chart's indicators, in place of its own; returns how many charts. */
+  copyIndicatorsToOthers(): number;
   /** Turns building higher timeframes from lower ones on or off; reloads every remote chart whose source changes. */
   setBuildTimeframes(v: boolean): void;
   setHistoryLoading(v: HistoryLoading): void;
@@ -696,6 +704,7 @@ export const useStore = create<AppState>()((set, get) => {
       arrangementId: arrangement.id,
       layoutSizes: layout?.sizes ?? evenSizes(arrangement),
       sync: layout?.sync ?? DEFAULT_SYNC,
+      look: layout?.look ?? 'standard',
       layoutGen: get().layoutGen + 1,
     };
   }
@@ -760,6 +769,7 @@ export const useStore = create<AppState>()((set, get) => {
     arrangementId: DEFAULT_ARRANGEMENT_ID,
     chartOrder: [FIRST_CHART_ID],
     sync: DEFAULT_SYNC,
+    look: 'standard',
     layoutSizes: firstSizes,
     layoutGen: 0,
     savedLayouts: sl.seedFrom(
@@ -770,6 +780,7 @@ export const useStore = create<AppState>()((set, get) => {
         charts: firstCharts,
         layoutSizes: firstSizes,
         sync: DEFAULT_SYNC,
+        look: 'standard',
       }),
     ),
     layoutDirty: false,
@@ -1047,6 +1058,20 @@ export const useStore = create<AppState>()((set, get) => {
       if (get().sync[key] === on) return;
       set({ sync: sanitizeSync({ ...get().sync, [key]: on }) });
       persistLayout();
+    },
+
+    setLook(look) {
+      if (get().look === look) return;
+      set({ look });
+      persistLayout();
+    },
+
+    copyIndicatorsToOthers() {
+      const { charts, chartOrder, activeChartId } = get();
+      // Each chart's own prefs change persists the layout and prefs; both writes are debounced into one.
+      const count = copyIndicatorsToCharts(charts, chartOrder, activeChartId);
+      if (count > 0) get().pushToast('success', `Indicators copied to ${count} ${count === 1 ? 'chart' : 'charts'}`);
+      return count;
     },
 
     setLayoutSizes(sizes) {

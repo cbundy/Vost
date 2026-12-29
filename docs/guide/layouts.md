@@ -12,6 +12,7 @@ The **Select layout** button in the chart toolbar opens the layout menu, which s
 - **Trinity**: three columns, or three columns by two rows.
 - **Custom**: a 4 by 4 grid. Point at a cell (or reach it with the keyboard) to light the block from the top-left, and click to get that many columns and rows.
 - **Sync**: the [sync switches](#sync-in-layout).
+- **Look**: [Standard or Clean, and Copy indicators](#look).
 
 Going to more charts copies the active chart's market, timeframe and bars into the new ones; going to fewer keeps the first ones and stops the rest.
 
@@ -45,6 +46,23 @@ Six switches at the bottom of the layout picker: **Symbol**, **Interval**, **Cro
 
 ![The Sync in layout switches](../evidence/layouts/layouts-sync-picker-desktop.png)
 
+## Look
+
+Under Sync, pick how much each chart shows. The choice is saved with the layout.
+
+- **Standard**: every chart with its symbol line, indicator legend, price scale buttons and toolbar.
+- **Clean**: with two or more charts side by side, each chart drops those and keeps the plot, the price and time scales, the last price, drawings, the range bar and the quick-trade buttons. With one chart, and on narrow screens, Clean looks like Standard.
+
+![The Look choice in the layout picker](../evidence/layouts/layouts-look-picker-desktop.png)
+
+![Two charts in Standard](../evidence/layouts/layouts-look-standard-desktop.png)
+
+![The same two charts in Clean](../evidence/layouts/layouts-look-clean-desktop.png)
+
+**Copy indicators to other splits** gives every other chart a copy of the active chart's indicators, with all their settings, in place of the ones it had. Pine indicators run on each chart's own bars. It needs two or more charts.
+
+![The RSI added on the first chart, copied to the second](../evidence/layouts/layouts-copy-indicators-desktop.png)
+
 ## Named layouts
 
 The layout's name sits in the top row, beside the logo, and opens a menu. From the top:
@@ -66,7 +84,7 @@ The layout's name sits in the top row, beside the logo, and opens a menu. From t
 
 ## Layout templates
 
-A template is a layout you start new layouts from: its arrangement, each chart's market, timeframe and indicators, the sizes and the sync switches. Drawings are not part of it. **Save as template** in the layout menu asks for a name and keeps the layout as it is on screen.
+A template is a layout you start new layouts from: its arrangement, each chart's market, timeframe and indicators, the sizes, the sync switches and the look. Drawings are not part of it. **Save as template** in the layout menu asks for a name and keeps the layout as it is on screen.
 
 **Templates** in the same menu opens the dialog:
 

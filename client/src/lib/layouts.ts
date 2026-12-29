@@ -279,6 +279,14 @@ export function sanitizeSync(raw: unknown): LayoutSync {
   return out;
 }
 
+/** How much of its own chrome each chart shows; Clean only takes effect with two or more charts side by side. */
+export type LayoutLook = 'standard' | 'clean';
+
+/** Reads a saved look; anything but Clean is Standard. */
+export function sanitizeLook(raw: unknown): LayoutLook {
+  return raw === 'clean' ? 'clean' : 'standard';
+}
+
 /** One chart of a layout record: its id and the fields that belong to one chart. */
 export interface LayoutChartRecord {
   id: string;
@@ -304,6 +312,8 @@ export interface LayoutRecord {
   charts: LayoutChartRecord[];
   sizes: LayoutSizes;
   sync: SyncRecord;
+  /** Written only when Clean, so layouts saved before it existed compare equal. */
+  look?: 'clean';
 }
 
 /** What a valid saved layout holds; the per-chart records are checked field by field by the caller. */
@@ -313,6 +323,7 @@ export interface ParsedLayout {
   charts: Array<Record<string, unknown>>;
   sizes: LayoutSizes;
   sync: LayoutSync;
+  look: LayoutLook;
 }
 
 /**
@@ -336,5 +347,5 @@ export function parseLayout(raw: unknown): ParsedLayout | null {
     charts.push(c as Record<string, unknown>);
   }
   const activeChartId = typeof r.activeChartId === 'string' && seen.has(r.activeChartId) ? r.activeChartId : (charts[0].id as string);
-  return { arrangement, activeChartId, charts, sizes: sanitizeSizes(r.sizes, arrangement), sync: sanitizeSync(r.sync) };
+  return { arrangement, activeChartId, charts, sizes: sanitizeSizes(r.sizes, arrangement), sync: sanitizeSync(r.sync), look: sanitizeLook(r.look) };
 }
