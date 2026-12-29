@@ -49,6 +49,7 @@ import { usePineSeries } from './usePineSeries';
 import { useBarCountdown } from './chart/useBarCountdown';
 import { useOptionsStudies } from './options/useOptionsStudies';
 import { usePriceScale } from './chart/usePriceScale';
+import { usePriceScaleSync } from './chart/usePriceScaleSync';
 import { PriceScaleButtons } from './PriceScaleButtons';
 import { useVisibleHighLow } from './chart/useVisibleHighLow';
 import { mergeBarColors, sameBarColors } from '../lib/pine/barColors';
@@ -874,7 +875,10 @@ export function ChartPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartApi, dataLabel]);
 
-  /* ---------------- sync in layout: crosshair and visible time range ---------------- */
+  const priceScaleSync = usePriceScaleSync(chartApi, containerRef, chartStore, usePriceScale(chartApi, containerRef, priceScaleMode));
+  const priceScale = priceScaleSync.control;
+
+  /* ---------------- sync in layout: crosshair, visible time range and price range ---------------- */
   const activeRef = useRef(active);
   activeRef.current = active;
   useEffect(() => {
@@ -921,6 +925,7 @@ export function ChartPanel({
     el.addEventListener('pointerleave', onLeave);
 
     const off = subscribe(id, {
+      priceRange: priceScaleSync.apply,
       crosshair(pos) {
         if (!useStore.getState().sync.crosshair || !visible()) return;
         applyingCrosshair = true;
@@ -1010,7 +1015,6 @@ export function ChartPanel({
     plugin.setMarkers(markers);
   }, [btResult, showTrades, chartApi, replayCutoff, appearance]);
 
-  const priceScale = usePriceScale(chartApi, containerRef, priceScaleMode);
   const provider = getProvider(providerId);
 
   // Restore the fresh-load view: auto-scale every pane's price scales, default right offset, then show the window for the
@@ -1028,6 +1032,7 @@ export function ChartPanel({
       }
     }
     priceScale.refresh();
+    priceScaleSync.publish();
     chartApi.timeScale().applyOptions({ rightOffset: RIGHT_OFFSET });
     await showDefaultWindow(chartStore.getState().dataKey);
   }

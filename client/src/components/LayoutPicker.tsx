@@ -1,16 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
-import { ARRANGEMENTS, DEFAULT_ARRANGEMENT_ID, LAYOUT_COUNTS, arrangementsWithCount, getArrangement, type Arrangement, type LayoutSync } from '../lib/layouts';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ARRANGEMENTS,
+  CUSTOM_GRID,
+  DEFAULT_ARRANGEMENT_ID,
+  LAYOUT_COUNTS,
+  TRINITY_IDS,
+  arrangementsWithCount,
+  customArrangementId,
+  getArrangement,
+  type Arrangement,
+  type LayoutSync,
+} from '../lib/layouts';
 import { useTopKeydown } from '../lib/useDialogKeys';
 import { useStore } from '../state/store';
-import { InfoIcon } from './Icons';
 
 const SYNC_ROWS: Array<{ key: keyof LayoutSync; label: string; info: string }> = [
   { key: 'symbol', label: 'Symbol', info: 'Changing the symbol on one chart changes it on every chart' },
   { key: 'interval', label: 'Interval', info: 'Changing the interval on one chart changes it on every chart' },
   { key: 'crosshair', label: 'Crosshair', info: 'Moving the crosshair on one chart shows it on every chart' },
   { key: 'time', label: 'Time', info: 'Scrolling or zooming one chart moves every chart to the same time' },
+  { key: 'priceScale', label: 'Price scale', info: 'The price scale mode follows on every chart, and its price range on charts of the same symbol' },
   { key: 'dateRange', label: 'Date range', info: 'Applying a date range to one chart applies it to every chart' },
 ];
+
+/** The space the menu keeps to the window's edges. */
+const MENU_MARGIN = 8;
 
 const W = 24;
 const H = 18;
@@ -35,6 +49,64 @@ export function ArrangementIcon({ arrangement: a }: { arrangement: Arrangement }
   );
 }
 
+/** One headed part of the menu. */
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <div className={`layout-section layout-${id}`} role="group" aria-labelledby={`layout-${id}-heading`}>
+      <div className="layout-heading" id={`layout-${id}-heading`}>
+        {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function ArrangementButton({ arrangement, label, selected, onPick }: { arrangement: Arrangement; label: string; selected: boolean; onPick: (id: string) => void }) {
+  return (
+    <button
+      type="button"
+      className={`layout-option${selected ? ' selected' : ''}`}
+      aria-label={label}
+      aria-pressed={selected}
+      title={arrangement.label}
+      onClick={() => onPick(arrangement.id)}
+    >
+      <ArrangementIcon arrangement={arrangement} />
+    </button>
+  );
+}
+
+const CUSTOM_CELLS = Array.from({ length: CUSTOM_GRID * CUSTOM_GRID }, (_, i) => ({ c: (i % CUSTOM_GRID) + 1, r: Math.floor(i / CUSTOM_GRID) + 1 }));
+
+/**
+ * The hand-sized grid: the cell under the pointer (or focus) lights the block from the top-left that a click makes.
+ * At rest it shows the current arrangement, when that is such a grid.
+ */
+function CustomGrid({ current, onPick }: { current: string; onPick: (id: string) => void }) {
+  const [over, setOver] = useState<{ c: number; r: number } | null>(null);
+  const block = over ?? CUSTOM_CELLS.find((x) => customArrangementId(x.c, x.r) === current);
+  return (
+    <div className="layout-cells" onMouseLeave={() => setOver(null)}>
+      {CUSTOM_CELLS.map(({ c, r }) => {
+        const label = `${c} ${c === 1 ? 'column' : 'columns'} by ${r} ${r === 1 ? 'row' : 'rows'}`;
+        return (
+          <button
+            key={`${c}x${r}`}
+            type="button"
+            className={`layout-cell${block && c <= block.c && r <= block.r ? ' lit' : ''}`}
+            aria-label={label}
+            title={label}
+            onMouseEnter={() => setOver({ c, r })}
+            onFocus={() => setOver({ c, r })}
+            onBlur={() => setOver(null)}
+            onClick={() => onPick(customArrangementId(c, r))}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 /** The top bar's "Select layout" button and its menu of the arrangements, grouped by chart count. */
 export function LayoutPicker() {
   const arrangementId = useStore((s) => s.arrangementId);
@@ -45,6 +117,29 @@ export function LayoutPicker() {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const choose = (id: string) => {
+    setArrangement(id);
+    setOpen(false);
+  };
+
+  /* The button sits anywhere along the top bar: keep the menu inside the window, scrolling what does not fit. */
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const menu = menuRef.current;
+      if (!menu) return;
+      // A margin, not `left`: the stylesheet places the menu (under the button, or fixed at its place in the flow).
+      menu.style.marginLeft = '';
+      const box = menu.getBoundingClientRect();
+      const over = box.right - (document.documentElement.clientWidth - MENU_MARGIN);
+      if (over > 0) menu.style.marginLeft = `${-over}px`;
+      menu.style.maxHeight = `${window.innerHeight - box.top - MENU_MARGIN}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -76,52 +171,52 @@ export function LayoutPicker() {
         <ArrangementIcon arrangement={current} />
       </button>
       {open && (
-        <div className="layout-menu" role="dialog" aria-label="Select layout">
-          {LAYOUT_COUNTS.map((n) => (
-            <div className="layout-row" key={n}>
-              <span className="layout-count">{n}</span>
-              <div className="layout-options">
-                {arrangementsWithCount(n).map((a) => (
-                  <button
-                    key={a.id}
-                    className={`layout-option${a.id === current.id ? ' selected' : ''}`}
-                    aria-label={a.label}
-                    aria-pressed={a.id === current.id}
-                    title={a.label}
-                    onClick={() => {
-                      setArrangement(a.id);
-                      setOpen(false);
-                    }}
-                  >
-                    <ArrangementIcon arrangement={a} />
-                  </button>
-                ))}
+        <div ref={menuRef} className="layout-menu" role="dialog" aria-label="Select layout">
+          <Section id="splits" title="Splits">
+            {LAYOUT_COUNTS.map((n) => (
+              <div className="layout-row" key={n}>
+                <span className="layout-count">{n}</span>
+                <div className="layout-options">
+                  {arrangementsWithCount(n).map((a) => (
+                    <ArrangementButton key={a.id} arrangement={a} label={a.label} selected={a.id === current.id} onPick={choose} />
+                  ))}
+                </div>
               </div>
+            ))}
+          </Section>
+          <Section id="trinity" title="Trinity">
+            <div className="layout-options">
+              {TRINITY_IDS.map((id) => {
+                const a = getArrangement(id)!;
+                return <ArrangementButton key={id} arrangement={a} label={`Trinity: ${a.label}`} selected={id === current.id} onPick={choose} />;
+              })}
             </div>
-          ))}
-          <div className="layout-sync" role="group" aria-labelledby="layout-sync-heading">
-            <div className="layout-sync-heading" id="layout-sync-heading">
-              Sync in layout
-            </div>
+          </Section>
+          <Section id="custom" title="Custom">
+            <CustomGrid current={current.id} onPick={choose} />
+          </Section>
+          <Section id="sync" title="Sync">
             {SYNC_ROWS.map((r) => (
               <div className="layout-sync-row" key={r.key}>
                 <span className="layout-sync-label" id={`layout-sync-${r.key}`}>
                   {r.label}
                 </span>
-                <span className="layout-sync-info" tabIndex={0} role="img" aria-label={r.info} title={r.info}>
-                  <InfoIcon />
-                </span>
                 <button
                   type="button"
                   role="switch"
-                  className="switch"
+                  className="layout-pill"
+                  title={r.info}
                   aria-checked={sync[r.key]}
                   aria-labelledby={`layout-sync-${r.key}`}
                   onClick={() => setSync(r.key, !sync[r.key])}
-                />
+                >
+                  <span aria-hidden="true">{sync[r.key] ? 'ON' : 'OFF'}</span>
+                  <span className="layout-pill-dot" aria-hidden="true" />
+                </button>
               </div>
             ))}
-          </div>
+            <p className="layout-sync-hint">Sync takes effect once the layout has two or more charts.</p>
+          </Section>
         </div>
       )}
     </div>

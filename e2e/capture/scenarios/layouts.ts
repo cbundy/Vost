@@ -34,10 +34,35 @@ async function probe(page: Page): Promise<Probe> {
 }
 
 const SYMBOLS = ['DEMO', 'DEMO-BEAR', 'DEMO-CHOP', 'DEMO-DOWN'];
+const SYNC = ['Symbol', 'Interval', 'Crosshair', 'Time', 'Price scale', 'Date range'];
+
+/**
+ * Whether the first two charts' price axes show the same scale, read in one task so at one moment: every pixel of one
+ * is in the other within `slack` px up or down. A log scale's range is read back rounded to the tick size, which can
+ * put a label one pixel off (slack 1); a linear one matches exactly (slack 0).
+ */
+const AXES_ALIKE = (slack: number) => {
+  const [a, b] = [...document.querySelectorAll('.chart-cell')].map((c) => {
+    const canvas = c.querySelector<HTMLCanvasElement>('table tr:first-child td:last-child canvas')!;
+    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+  });
+  if (a.width !== b.width || a.height !== b.height) return false;
+  const row = a.width * 4;
+  let off = 0;
+  for (let at = 0; at < a.data.length; at += 4) {
+    let found = false;
+    for (let dy = -slack; dy <= slack && !found; dy++) {
+      const to = at + dy * row;
+      if (to >= 0 && to < b.data.length) found = [0, 1, 2].every((k) => Math.abs(a.data[at + k] - b.data[to + k]) < 48);
+    }
+    if (!found) off++;
+  }
+  return off <= (slack ? a.width : 0);
+};
 
 export const layouts: Scenario = {
   name: 'layouts',
-  description: 'The layout picker (55 arrangements), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, and the named layouts menu (save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload)',
+  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, and the named layouts menu (save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload)',
   keepPrefs: true,
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
@@ -84,6 +109,34 @@ export const layouts: Scenario = {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     };
 
+    const customGrid = async () => {
+      await ctx.step('hovering the Custom grid at 3 by 2 lights that block', async () => {
+        await openPicker();
+        await pick('3 columns by 2 rows').hover();
+        const lit = await page.locator('.layout-cell.lit').count();
+        log.push(`custom hover: lit=${lit}`);
+        if (lit !== 6) throw new Error(`${lit} cells lit`);
+        await page.waitForTimeout(300); // let the cells finish fading in before the picture
+      });
+      await ctx.screenshot('custom-hover');
+      await ctx.step('picking it makes six charts, which are back after a reload', async () => {
+        await pick('3 columns by 2 rows').click();
+        await page.getByRole('dialog', { name: 'Select layout' }).waitFor({ state: 'detached' });
+        await waitLoaded(6);
+        await page.waitForTimeout(800);
+        await page.reload();
+        await page.locator('.chart-cell').nth(5).waitFor({ state: 'attached' });
+        await waitLoaded(6);
+        await openPicker();
+        const marked = await page.getByRole('button', { name: 'Trinity: 6 charts: 3 columns by 2 rows' }).getAttribute('aria-pressed');
+        log.push(`custom reloaded: cells=6 trinity pressed=${marked}`);
+        if (marked !== 'true') throw new Error('the custom grid is not marked after the reload');
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog', { name: 'Select layout' }).waitFor({ state: 'detached' });
+      });
+      await ctx.screenshot('custom-picked');
+    };
+
     await ctx.step('open app on one chart', () => page.goto('/'));
     await ctx.waitForChart();
     await ctx.step('one chart, no active outline', async () => {
@@ -93,16 +146,18 @@ export const layouts: Scenario = {
       if ((await page.locator('.chart-cell.active').count()) !== 0) throw new Error('the active outline shows with one chart');
     });
 
-    await ctx.step('open the picker: 55 arrangements in 13 rows, the current one marked', async () => {
+    await ctx.step('open the picker: four sections, 56 arrangements in 13 rows, the current one marked', async () => {
       await openPicker();
-      const n = await page.locator('.layout-option').count();
+      const n = await page.locator('.layout-row .layout-option').count();
+      const headings = (await page.locator('.layout-heading').allInnerTexts()).join(',');
+      if (headings !== 'SPLITS,TRINITY,CUSTOM,SYNC') throw new Error(`sections ${headings}`);
       const rows = await page.locator('.layout-row .layout-count').allInnerTexts();
-      if (n !== 55) throw new Error(`${n} arrangements`);
+      if (n !== 56) throw new Error(`${n} arrangements`);
       if (rows.join(',') !== '1,2,3,4,5,6,7,8,9,10,12,14,16') throw new Error(`rows ${rows.join(',')}`);
-      if ((await page.locator('.layout-option.selected').getAttribute('aria-label')) !== '1 chart') throw new Error('current arrangement is not marked');
+      if ((await page.locator('.layout-row .layout-option.selected').getAttribute('aria-label')) !== '1 chart') throw new Error('current arrangement is not marked');
       const box = await page.locator('.layout-menu').boundingBox();
       const vp = page.viewportSize()!;
-      if (!box || box.x < 0 || box.x + box.width > vp.width + 0.5) throw new Error(`the menu does not fit the width: ${JSON.stringify(box)}`);
+      if (!box || box.x < 0 || box.x + box.width > vp.width + 0.5 || box.y + box.height > vp.height + 0.5) throw new Error(`the menu does not fit the window: ${JSON.stringify(box)}`);
       const topbar = await page.evaluate(() => {
         const bar = document.querySelector('.topbar') as HTMLElement;
         const more = document.querySelector('.topbar-more')?.getBoundingClientRect();
@@ -173,7 +228,7 @@ export const layouts: Scenario = {
       });
       await ctx.step('the Sync in layout section fits the narrow picker with Crosshair on', async () => {
         const rows = await page.locator('.layout-sync-label').allInnerTexts();
-        if (rows.join(',') !== 'Symbol,Interval,Crosshair,Time,Date range') throw new Error(`sync rows ${rows.join(',')}`);
+        if (rows.join(',') !== 'Symbol,Interval,Crosshair,Time,Price scale,Date range') throw new Error(`sync rows ${rows.join(',')}`);
         const box = await page.locator('.layout-menu').boundingBox();
         const lastRow = await page.locator('.layout-sync-row').last().boundingBox();
         const vp = page.viewportSize()!;
@@ -270,6 +325,9 @@ export const layouts: Scenario = {
         if ((await nameText()) !== 'Narrow' || auto !== 'false' || p.overflowX) throw new Error('the last open layout did not come back');
       });
       await ctx.screenshot('named-reloaded');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await customGrid();
       await ctx.writeText('checks', `${log.join('\n')}\n`);
       return;
     }
@@ -388,11 +446,11 @@ export const layouts: Scenario = {
       await page.getByRole('dialog', { name: 'Select layout' }).waitFor({ state: 'detached' });
       await waitLoaded(4);
       await openPicker();
-      const heading = await page.locator('.layout-sync-heading').innerText();
+      const heading = await page.locator('.layout-sync .layout-heading').innerText();
       const states: string[] = [];
-      for (const n of ['Symbol', 'Interval', 'Crosshair', 'Time', 'Date range']) states.push(`${n}=${await syncSwitch(n).getAttribute('aria-checked')}`);
+      for (const n of SYNC) states.push(`${n}=${await syncSwitch(n).getAttribute('aria-checked')}`);
       log.push(`sync defaults: ${heading} ${states.join(' ')}`);
-      if (states.join(' ') !== 'Symbol=false Interval=false Crosshair=true Time=false Date range=false') throw new Error(`defaults ${states.join(' ')}`);
+      if (states.join(' ') !== 'Symbol=false Interval=false Crosshair=true Time=false Price scale=false Date range=false') throw new Error(`defaults ${states.join(' ')}`);
       await syncSwitch('Interval').focus();
       await page.keyboard.press('Space');
       if ((await syncSwitch('Interval').getAttribute('aria-checked')) !== 'true') throw new Error('Space did not turn Interval on');
@@ -427,9 +485,9 @@ export const layouts: Scenario = {
       await waitLoaded(4);
       await openPicker();
       const states: string[] = [];
-      for (const n of ['Symbol', 'Interval', 'Crosshair', 'Time', 'Date range']) states.push(`${n}=${await syncSwitch(n).getAttribute('aria-checked')}`);
+      for (const n of SYNC) states.push(`${n}=${await syncSwitch(n).getAttribute('aria-checked')}`);
       log.push(`sync reloaded: ${states.join(' ')} timeframes=${(await timeframes()).join('|')}`);
-      if (states.join(' ') !== 'Symbol=false Interval=true Crosshair=true Time=false Date range=false') throw new Error(`after reload ${states.join(' ')}`);
+      if (states.join(' ') !== 'Symbol=false Interval=true Crosshair=true Time=false Price scale=false Date range=false') throw new Error(`after reload ${states.join(' ')}`);
     });
     await ctx.screenshot('sync-reloaded');
 
@@ -607,6 +665,78 @@ export const layouts: Scenario = {
       if (p.overflowX) throw new Error('horizontal overflow');
     });
     await ctx.screenshot('named-reloaded');
+
+    await ctx.step('close the layout menu', async () => {
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
+    });
+    await customGrid();
+
+    /** Drags the main price scale of chart `i` by `dy` px. */
+    const dragScale = async (i: number, dy: number) => {
+      const axis = await cells.nth(i).locator('table tr:first-child td:last-child').first().boundingBox();
+      if (!axis) throw new Error('no price axis');
+      await page.mouse.move(axis.x + axis.width / 2, axis.y + axis.height * 0.4);
+      await page.mouse.down();
+      await page.mouse.move(axis.x + axis.width / 2, axis.y + axis.height * 0.4 + dy, { steps: 8 });
+      await page.mouse.up();
+      await page.mouse.move(2, 2);
+    };
+    const alike = (slack = 0) => page.waitForFunction(AXES_ALIKE, slack, { timeout: 5000 });
+    await ctx.step('two charts of one market with Price scale off: a drag moves only its own scale', async () => {
+      // one market on one chart, then a second copied from it; both reload onto the same default window
+      await activate(0);
+      await setSymbol('DEMO');
+      await openPicker();
+      await pick('1 chart').click();
+      await waitLoaded(1);
+      await openPicker();
+      await pick('2 charts side by side').click();
+      await waitLoaded(2);
+      await page.waitForTimeout(800);
+      // the countdown labels on the axis tick on their own clocks, so the two axes are compared without them
+      const prefs = (await ctx.settings.get('prefs.v1')) as Record<string, unknown>;
+      await ctx.settings.put('prefs.v1', { ...prefs, barCountdown: false });
+      await page.reload();
+      await page.locator('.chart-cell').nth(1).waitFor({ state: 'attached' });
+      await waitLoaded(2);
+      await page.mouse.move(2, 2);
+      await alike();
+      await dragScale(0, 90);
+      await page.waitForTimeout(400);
+      if (await page.evaluate(AXES_ALIKE, 1)) throw new Error('the drag did not move chart 1 alone');
+    });
+    await ctx.step('Price scale on: dragging a scale moves the other to the same prices', async () => {
+      await openPicker();
+      await syncSwitch('Price scale').click();
+      if ((await syncSwitch('Price scale').getAttribute('aria-checked')) !== 'true') throw new Error('Price scale did not turn on');
+      await page.locator('.layout-sync-hint').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await ctx.screenshot('price-scale-switch');
+      await page.keyboard.press('Escape');
+      await dragScale(1, 60);
+      await alike();
+      log.push('price scale: linear drag alike');
+    });
+    await ctx.step('the log mode follows, and so does a range on the log scale', async () => {
+      const box = await cells.nth(0).locator('table tr:first-child td:last-child').first().boundingBox();
+      if (!box) throw new Error('no price axis');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.getByTitle('Logarithmic scale').click();
+      await alike(1);
+      await dragScale(0, -70);
+      await alike(1);
+      log.push('price scale: log mode and drag alike');
+    });
+    await ctx.screenshot('price-scale-sync');
+    await ctx.step('a double click on one scale fits both again', async () => {
+      const box = await cells.nth(1).locator('table tr:first-child td:last-child').first().boundingBox();
+      if (!box) throw new Error('no price axis');
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height * 0.4);
+      await page.mouse.move(2, 2);
+      await alike();
+      log.push('price scale: auto again alike');
+    });
     await ctx.writeText('checks', `${log.join('\n')}\n`);
   },
 };

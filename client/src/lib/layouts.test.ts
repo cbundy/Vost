@@ -6,6 +6,11 @@ import {
   type Arrangement,
   LAYOUT_COUNTS,
   LAYOUT_VERSION,
+  CUSTOM_GRID,
+  TRINITY_IDS,
+  arrangementsWithCount,
+  customArrangementId,
+  syncRecord,
   boundaryLimits,
   dividers,
   evenSizes,
@@ -30,11 +35,11 @@ function tilingProblems(a: Arrangement): string[] {
 }
 
 describe('the arrangements', () => {
-  it('has 55 of them with the picker row counts', () => {
-    expect(ARRANGEMENTS).toHaveLength(55);
+  it('has 56 of them with the picker row counts', () => {
+    expect(ARRANGEMENTS).toHaveLength(56);
     const per = LAYOUT_COUNTS.map((n) => ARRANGEMENTS.filter((a) => a.count === n).length);
     expect(LAYOUT_COUNTS).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16]);
-    expect(per).toEqual([1, 2, 6, 10, 10, 6, 3, 4, 4, 3, 3, 1, 2]);
+    expect(per).toEqual([1, 2, 6, 10, 10, 6, 3, 4, 4, 3, 4, 1, 2]);
     expect(ARRANGEMENTS.every((a) => LAYOUT_COUNTS.includes(a.count))).toBe(true);
   });
 
@@ -44,8 +49,8 @@ describe('the arrangements', () => {
   });
 
   it('has unique ids and labels', () => {
-    expect(new Set(ARRANGEMENTS.map((a) => a.id)).size).toBe(55);
-    expect(new Set(ARRANGEMENTS.map((a) => a.label)).size).toBe(55);
+    expect(new Set(ARRANGEMENTS.map((a) => a.id)).size).toBe(56);
+    expect(new Set(ARRANGEMENTS.map((a) => a.label)).size).toBe(56);
   });
 
   it.each(ARRANGEMENTS.map((a) => [a.id, a] as const))('%s: cells tile the grid exactly and match the chart count', (_id, a) => {
@@ -73,6 +78,37 @@ describe('the arrangements', () => {
       { col: 1, row: 1, colSpan: 1, rowSpan: 1 },
       { col: 1, row: 2, colSpan: 1, rowSpan: 1 },
     ]);
+  });
+
+  it('has an arrangement for every shape of the Custom grid', () => {
+    const shapes = [];
+    for (let c = 1; c <= CUSTOM_GRID; c++) {
+      for (let r = 1; r <= CUSTOM_GRID; r++) {
+        const a = getArrangement(customArrangementId(c, r))!;
+        expect([a.cols, a.rows, a.count]).toEqual([c, r, c * r]);
+        expect(a.cells.every((cell) => cell.colSpan === 1 && cell.rowSpan === 1)).toBe(true);
+        shapes.push(a.id);
+      }
+    }
+    expect(new Set(shapes).size).toBe(16);
+  });
+
+  it('keeps every arrangement in a picker row, and names three columns and 3 by 2 as Trinity', () => {
+    expect(LAYOUT_COUNTS.flatMap(arrangementsWithCount)).toEqual(ARRANGEMENTS);
+    expect(TRINITY_IDS.map((id) => [getArrangement(id)?.cols, getArrangement(id)?.rows])).toEqual([[3, 1], [3, 2]]);
+  });
+
+  it('reads a layout saved before Price scale sync with the same arrangement and flags', () => {
+    const sync = { symbol: true, interval: false, crosshair: false, time: true, dateRange: true };
+    for (const id of ['cols-7', 'cols-10', 'grid-7x2', 'grid-2x2']) {
+      const a = getArrangement(id)!;
+      const charts = Array.from({ length: a.count }, (_, i) => ({ id: `chart-${i + 1}` }));
+      const parsed = parseLayout({ version: LAYOUT_VERSION, arrangementId: id, activeChartId: 'chart-1', charts, sizes: evenSizes(a), sync })!;
+      expect(parsed.arrangement.id).toBe(id);
+      expect(parsed.sync).toEqual({ ...sync, priceScale: false });
+      expect(JSON.stringify(syncRecord(parsed.sync))).toBe(JSON.stringify(sync));
+    }
+    expect(syncRecord({ ...sync, priceScale: true })).toStrictEqual({ ...sync, priceScale: true });
   });
 
   it('finds an arrangement by id only when it is one', () => {
@@ -164,7 +200,7 @@ describe('track sizes', () => {
 
 describe('sanitizeSync', () => {
   it('defaults to crosshair only', () => {
-    expect(sanitizeSync(undefined)).toEqual({ symbol: false, interval: false, crosshair: true, time: false, dateRange: false });
+    expect(sanitizeSync(undefined)).toEqual({ symbol: false, interval: false, crosshair: true, time: false, dateRange: false, priceScale: false });
   });
   it('keeps booleans and falls back field by field', () => {
     expect(sanitizeSync({ symbol: true, crosshair: false, time: 'yes', interval: 1, extra: true })).toEqual({
@@ -173,6 +209,7 @@ describe('sanitizeSync', () => {
       crosshair: false,
       time: false,
       dateRange: false,
+      priceScale: false,
     });
     expect(sanitizeSync([])).toEqual(DEFAULT_SYNC);
   });
@@ -210,7 +247,7 @@ describe('parseLayout', () => {
 
   it('keeps a good sync and defaults a missing, partial or bad one', () => {
     const sync = { symbol: true, interval: true, crosshair: false, time: true, dateRange: true };
-    expect(parseLayout({ ...good(), sync })!.sync).toEqual(sync);
+    expect(parseLayout({ ...good(), sync })!.sync).toEqual({ ...sync, priceScale: false });
     expect(parseLayout(good())!.sync).toEqual(DEFAULT_SYNC);
     expect(parseLayout({ ...good(), sync: { time: true } })!.sync).toEqual({ ...DEFAULT_SYNC, time: true });
     const bad = parseLayout({ ...good(), sync: { symbol: 'x', crosshair: null } })!;

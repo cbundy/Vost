@@ -28,7 +28,7 @@ import {
   LAYOUT_KEY,
   LAYOUT_VERSION,
   DEFAULT_SYNC,
-  sanitizeSync,
+  sanitizeSync, syncRecord,
   type LayoutSync,
   evenSizes,
   getArrangement,
@@ -224,7 +224,7 @@ export function layoutSnapshot(s: Pick<AppState, 'arrangementId' | 'activeChartI
       };
     }),
     sizes: s.layoutSizes,
-    sync: s.sync,
+    sync: syncRecord(s.sync),
   };
 }
 
@@ -574,7 +574,8 @@ export const useStore = create<AppState>()((set, get) => {
           chart.setTimeframe(change.timeframe, quiet);
           pending.push(loadSettled(s.charts[id]));
         } else kept.push(`Chart ${s.chartOrder.indexOf(id) + 1}`);
-      } else if (change.range) pending.push(chart.setChartRange(change.range, quiet));
+      } else if (change.kind === 'priceScale') chart.setPriceScaleMode(change.mode, quiet);
+      else if (change.range) pending.push(chart.setChartRange(change.range, quiet));
       else pending.push(chart.clearChartRange(quiet));
     }
     if (kept.length && change.kind === 'interval') {

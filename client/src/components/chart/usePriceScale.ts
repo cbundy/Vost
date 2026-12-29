@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { IChartApi } from 'lightweight-charts';
-import { lightweightMode, type PriceScaleModeId } from '../../lib/priceScaleMode';
+import { applyScaleMode, type PriceScaleModeId } from '../../lib/priceScaleMode';
 
 /** Where the A/L buttons sit, in px from the chart container's top-left corner. */
 export interface PriceScaleBox {
@@ -48,7 +48,7 @@ export function usePriceScale(chartApi: IChartApi | null, containerRef: RefObjec
 
   useEffect(() => {
     if (!chartApi) return;
-    chartApi.priceScale('right', 0).applyOptions({ mode: lightweightMode(mode) });
+    applyScaleMode(chartApi.priceScale('right', 0), mode);
     refresh();
   }, [chartApi, mode, refresh]);
 

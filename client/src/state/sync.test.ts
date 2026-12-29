@@ -45,6 +45,19 @@ describe('Sync in layout', () => {
     stubStorage();
   });
 
+  it('price scale: a mode change sets every chart once and is not announced again; off, only that chart changes', async () => {
+    const on = await grid({ priceScale: true });
+    const calls = on.ids.map((id) => vi.spyOn(on.chart(id).getState(), 'setPriceScaleMode'));
+    on.chart(on.ids[0]).getState().setPriceScaleMode('log');
+    expect(on.ids.map((id) => on.chart(id).getState().priceScaleMode)).toEqual(Array(4).fill('log'));
+    // the source's own call, then one quiet call per receiver: an echo would add more
+    for (const spy of calls) expect(spy).toHaveBeenCalledTimes(1);
+    for (const spy of calls.slice(1)) expect(spy).toHaveBeenCalledWith('log', { broadcast: false });
+    const off = await grid({ priceScale: false });
+    off.chart(off.ids[0]).getState().setPriceScaleMode('log');
+    expect(off.ids.map((id) => off.chart(id).getState().priceScaleMode)).toEqual(['log', 'linear', 'linear', 'linear']);
+  });
+
   it('defaults to the crosshair only, and round-trips through layout.v1', async () => {
     vi.useFakeTimers();
     vi.resetModules();
@@ -55,7 +68,9 @@ describe('Sync in layout', () => {
     useStore.getState().setSync('interval', true);
     useStore.getState().setSync('crosshair', false);
     vi.advanceTimersByTime(1000);
-    expect(stored('layout.v1').sync).toEqual({ ...DEFAULT_SYNC, interval: true, crosshair: false });
+    const { priceScale, ...written } = DEFAULT_SYNC;
+    expect(priceScale).toBe(false);
+    expect(stored('layout.v1').sync).toStrictEqual({ ...written, interval: true, crosshair: false });
     vi.resetModules();
     const again = (await import('./store')).useStore;
     track(again);

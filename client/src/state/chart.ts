@@ -303,7 +303,7 @@ export interface ChartState {
   /** Re-runs every Pine indicator (a setting that changes what a run sees). */
   rerunPine(): void;
   setShowTrades(v: boolean): void;
-  setPriceScaleMode(mode: PriceScaleModeId): void;
+  setPriceScaleMode(mode: PriceScaleModeId, opts?: BroadcastOpt): void;
   setChartType(type: ChartTypeId): void;
   setBtConfig(patch: Partial<BacktestConfig>): void;
   setBtRange(range: TimeRange): void;
@@ -1137,9 +1137,10 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
       env.onPrefsChange();
     },
 
-    setPriceScaleMode(mode) {
+    setPriceScaleMode(mode, opts) {
       set({ priceScaleMode: mode });
       env.onPrefsChange();
+      if (opts?.broadcast !== false) env.onSync(id0, { kind: 'priceScale', mode });
     },
 
     setChartType(type) {
