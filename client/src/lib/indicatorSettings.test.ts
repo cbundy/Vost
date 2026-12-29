@@ -309,6 +309,19 @@ describe('options studies', () => {
     expect(cleanIndicatorDefault('odds-cloud', { params: { inner: 0, middle: 100, outer: 'x' } }, [])?.params).toEqual({ expiry: 1, inner: 1, middle: 99, outer: 95 });
   });
 
+  it('starts Strike Breakdown on the nearest expiry with Calls, Puts and Max pain rows', () => {
+    const spec = defaultIndicator('strike-breakdown');
+    expect(spec.params).toEqual({ expiry: 0 });
+    expect(indicatorTitle(spec)).toContain('Strike Breakdown');
+    expect(plotRowsBuiltin(spec).map((r) => [r.key, r.title, r.paintOnly])).toEqual([
+      ['strike-breakdown_Calls', 'Calls', true],
+      ['strike-breakdown_Puts', 'Puts', true],
+      ['strike-breakdown_Max pain', 'Max pain', true],
+    ]);
+    expect(cleanIndicatorDefault('strike-breakdown', { params: { expiry: 7 } }, [])?.params).toEqual({ expiry: 7 });
+    expect(cleanIndicatorDefault('strike-breakdown', { params: { expiry: 9 } }, [])?.params).toEqual({ expiry: 0 });
+  });
+
   it('gives Exposure History three line rows, broken at gaps, and no inputs', () => {
     expect(defaultIndicator('exposure-history').params).toEqual({});
     expect(plotRowsBuiltin(defaultIndicator('exposure-history')).map((r) => [r.title, r.type, r.paintOnly])).toEqual([

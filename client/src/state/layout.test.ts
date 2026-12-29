@@ -250,6 +250,20 @@ describe('chart layouts in the app store', () => {
     expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'odds-cloud', params, visible: true, style }]);
   });
 
+  it('Strike Breakdown survives a save and a load through layout.v1, with its expiry and style', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const id = chartOf(app).getState().addIndicator('strike-breakdown');
+    const style = { plots: { 'strike-breakdown_Calls': { color: '#112233' } } };
+    chartOf(app).getState().updateIndicator(id, { params: { expiry: 2 }, style });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'strike-breakdown', params: { expiry: 2 }, visible: true, style }]);
+  });
+
   it('each chart keeps its own price scale mode through layout.v1, and a linear chart writes no key', async () => {
     vi.useFakeTimers();
     const app = await fresh();

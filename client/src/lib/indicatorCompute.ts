@@ -15,7 +15,7 @@ import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/opt
 import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -59,6 +59,17 @@ function expiryParam(value: number): IndicatorParamSpec {
       { value: EXPIRY_NEAREST, label: 'Nearest expiry' },
       { value: EXPIRY_ALL, label: 'All expiries' },
     ],
+  };
+}
+
+/** One expiry by its place among those ahead, the nearest first. */
+function nthExpiryParam(): IndicatorParamSpec {
+  return {
+    key: 'expiry',
+    label: 'Expiry',
+    type: 'int',
+    default: EXPIRY_NEAREST,
+    choices: ['Nearest', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'].map((nth, value) => ({ value, label: `${nth} expiry` })),
   };
 }
 
@@ -334,6 +345,14 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [expiryParam(EXPIRY_ALL), bandParam('inner', 'Inner band %', 50), bandParam('middle', 'Middle band %', 68), bandParam('outer', 'Outer band %', 95)],
     defaultColor: '#06b6d4',
     description: 'The odds the options market gives each price range by each expiry (BTC and ETH)',
+  },
+  'strike-breakdown': {
+    kind: 'strike-breakdown',
+    name: 'Strike Breakdown',
+    pane: 'main',
+    params: [nthExpiryParam()],
+    defaultColor: '#f59e0b',
+    description: "Open interest of each strike's calls and puts for one expiry, with its max pain (BTC and ETH)",
   },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',

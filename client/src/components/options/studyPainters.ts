@@ -13,6 +13,7 @@ import { moveSteps, type MoveView } from './expectedMove';
 import { dashboardLayout, dashboardTiles, TOOLBAR_HEIGHT } from './optionsDashboard';
 import { curveRuns, gexCurve, NO_GAMMA_FLIP } from './gexCurve';
 import { drawnOdds, oddsBands, type EdgePoint } from './oddsCloud';
+import { breakdown, breakdownBars, breakdownNote, LABEL_LINE, painLabel, painLabelRight, type TextSpan } from './strikeBreakdown';
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
 
 /** What a painter draws with: the pane, the study, the figures and the chart's coordinates. */
@@ -41,8 +42,6 @@ export interface Painter {
 const BAR_ALPHA = 60;
 const FILL_ALPHA = 14;
 const LABEL_PAD = 4;
-/** The height a label of the Odds Cloud takes. */
-const LABEL_LINE = 12;
 
 export const NO_IMPLIED_VOLATILITY = 'No implied volatility to draw';
 
@@ -275,6 +274,43 @@ const dashboard: Painter = {
   },
 };
 
+const strikeBreakdown: Painter = {
+  marks({ ctx, width, height, spec, snapshot, priceToY }) {
+    const figures = breakdown(snapshot, spec.params.expiry);
+    if (!figures) return;
+    const plots = STUDY_PLOTS['strike-breakdown'];
+    const colors = { call: paintOf(spec, plots.calls), put: paintOf(spec, plots.puts) };
+    const pain = paintOf(spec, plots.pain);
+    const painY = figures.pain === null ? null : priceToY(figures.pain);
+    const line = pain && figures.pain !== null && painY !== null && painY >= 0 && painY <= height ? { color: pain, strike: figures.pain, y: painY } : null;
+    if (line) {
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, line.y);
+      ctx.lineTo(width, line.y);
+      ctx.stroke();
+    }
+    const taken: TextSpan[] = [];
+    for (const bar of breakdownBars(figures.rows, width, priceToY)) {
+      const color = colors[bar.side];
+      if (!color) continue;
+      ctx.fillStyle = withOpacity(color, BAR_ALPHA);
+      ctx.fillRect(bar.x, bar.y, bar.width, bar.height);
+      if (!bar.label) continue;
+      const to = bar.x - LABEL_PAD;
+      label(ctx, bar.label.text, to, bar.label.y, color);
+      taken.push({ from: to - ctx.measureText(bar.label.text).width, to, y: bar.label.y });
+    }
+    if (!line) return;
+    const text = painLabel(line.strike, figures.expiry, Date.now());
+    // Just above the line, left of the strip the longest bar takes.
+    const y = line.y - 8;
+    label(ctx, text, painLabelRight(y, width * (1 - GEX_BAR_SHARE) - LABEL_PAD, ctx.measureText(text).width, taken, LABEL_PAD), y, line.color);
+  },
+  note: (spec, snapshot) => breakdownNote(snapshot, spec.params.expiry),
+};
+
 export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'gex-profile': profile,
   'expected-move': band,
@@ -285,6 +321,7 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'options-heatmap': {},
   'flow-by-strike': flowByStrike,
   'odds-cloud': oddsCloud,
+  'strike-breakdown': strikeBreakdown,
 };
 
 /** The notes of the studies drawn from these figures, by study id. */

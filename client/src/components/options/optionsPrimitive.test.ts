@@ -3,7 +3,7 @@ import type { OptionsSnapshot } from '../../../../shared/options.ts';
 import { defaultIndicator } from '../../lib/indicatorCompute';
 import { GREEK, optionsStudies, STUDY_PLOTS, type OptionsStudyKind } from '../../lib/optionsStudies';
 import type { IndicatorStyle } from '../../lib/plotStyle';
-import { theme } from '../../lib/theme';
+import { downColor, theme, upColor } from '../../lib/theme';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
 import { studyNotes } from './studyPainters';
 
@@ -267,8 +267,55 @@ describe('OptionsPrimitive', () => {
     expect(note([])).toBe('No implied volatility to draw');
   });
 
+  const listed = (type: 'call' | 'put', strike: number, openInterest: number) => ({ type, strike, expiry: snapshot.asOf + 29 * 3_600_000, openInterest, contractSize: 1 });
+  // Max pain is 100: it pays the 90 calls and the 110 puts alone.
+  const interest = {
+    ...snapshot,
+    expiries: [snapshot.asOf + 29 * 3_600_000],
+    instruments: [listed('call', 90, 10), listed('put', 90, 20), listed('call', 100, 50), listed('put', 100, 30), listed('call', 110, 20), listed('put', 110, 10)],
+  } as unknown as OptionsSnapshot;
+  const atSnapshot = <T>(run: () => T): T => {
+    vi.useFakeTimers({ now: snapshot.asOf });
+    try {
+      return run();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('paints Strike Breakdown’s call and put bar per strike, its max pain line and label with the time left', () => {
+    const { fills, texts, paths, written } = atSnapshot(() => paint('strike-breakdown', undefined, interest));
+    const calls = `rgba(${rgb(upColor())},0.6)`;
+    const puts = `rgba(${rgb(downColor())},0.6)`;
+    expect(fills.map((f) => [f[0], f[3]])).toEqual([[calls, 20], [puts, 40], [calls, 100], [puts, 60], [calls, 40], [puts, 20]]);
+    expect(paths).toEqual([{ color: theme.amber, points: [[0, 400], [400, 400]] }]);
+    expect(texts).toEqual(['C 50', 'P 30', 'Max pain 100 · Jan 2 · 29h']);
+    // Both bar labels stand on the line's own strike: the max pain label stays just above the line and ends left of
+    // the call's, which would stand under it.
+    const [c, , pain] = written;
+    expect([c.y, pain.y]).toEqual([394, 392]);
+    expect(pain.x).toBeLessThanOrEqual(c.x - c.text.length * 6);
+  });
+
+  it('applies Strike Breakdown’s rows: Max pain off drops the line, Calls takes its colour', () => {
+    const plots = STUDY_PLOTS['strike-breakdown'];
+    const own = paint('strike-breakdown', { plots: { [plots.pain.key]: { visible: false }, [plots.calls.key]: { color: '#ff0000' } } }, interest);
+    expect([own.paths, own.texts]).toEqual([[], ['C 50', 'P 30']]);
+    expect(own.fills.map((f) => f[0])).toContain('rgba(255,0,0,0.6)');
+    expect(own.fills.map((f) => f[0])).not.toContain(`rgba(${rgb(upColor())},0.6)`);
+    const bare = paint('strike-breakdown', { plots: { [plots.calls.key]: { visible: false }, [plots.puts.key]: { visible: false } } }, interest);
+    expect([bare.fills, bare.paths.length]).toEqual([[], 1]);
+  });
+
+  it('draws nothing of a Strike Breakdown expiry that does not exist, and notes it', () => {
+    const none = paint('strike-breakdown', undefined, interest, { expiry: 1 });
+    expect([none.fills, none.paths, none.texts]).toEqual([[], [], []]);
+    const [study] = optionsStudies([{ ...defaultIndicator('strike-breakdown'), id: 's', params: { expiry: 1 } }]);
+    expect(studyNotes([study], interest)).toEqual({ s: 'Only 1 expiry ahead' });
+  });
+
   it('paints nothing without figures', () => {
-    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud'] as const) {
+    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud', 'strike-breakdown'] as const) {
       const none = paint(kind, undefined, null);
       expect([none.fills, none.areas, none.texts, none.strokes]).toEqual([[], [], [], 0]);
     }
