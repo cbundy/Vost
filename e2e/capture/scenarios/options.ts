@@ -983,7 +983,7 @@ async function flowTab(ctx: ScenarioContext): Promise<void> {
   await page.waitForTimeout(300);
   await ctx.screenshot('flow-chain');
 
-  await ctx.step('back on Flow, then the Volatility tab lists its studies, five of them to add', async () => {
+  await ctx.step('back on Flow, then the Volatility tab lists its studies and the show button', async () => {
     await panel.getByRole('tab', { name: 'Flow', exact: true }).click();
     await flow.getByRole('button', { name: 'Single leg', pressed: true }).waitFor();
     await panel.getByRole('tab', { name: 'Volatility' }).click();
@@ -992,7 +992,7 @@ async function flowTab(ctx: ScenarioContext): Promise<void> {
   await volatility(ctx);
 }
 
-/** The Volatility tab's list, from its top and from its end. */
+/** The Volatility tab's list, from its top and from its end, then "Show volatility on chart". */
 async function volatility(ctx: ScenarioContext): Promise<void> {
   const { page } = ctx;
   const panel = page.locator('.options-panel');
@@ -1007,6 +1007,47 @@ async function volatility(ctx: ScenarioContext): Promise<void> {
   await ctx.screenshot('volatility');
   await studies.last().scrollIntoViewIfNeeded();
   await ctx.screenshot('volatility-end');
+  await volatilityOnChart(ctx);
+}
+
+/** "Show volatility on chart" adds Implied Volatility, over a seeded fortnight, and IV Rank; both are removed again. */
+async function volatilityOnChart(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const iv = page.locator('.pane-legend', { hasText: 'Implied Volatility' });
+  const rank = page.locator('.legend-row', { hasText: 'IV Rank' });
+
+  await ctx.step('“Show volatility on chart” puts Implied Volatility and IV Rank on the BTC chart', async () => {
+    await seededHistory(page, true, false, 14 * 86_400);
+    await panel.locator('.options-show').scrollIntoViewIfNeeded();
+    const before = await studyCount(page);
+    await panel.getByRole('button', { name: 'Show volatility on chart', pressed: false }).click();
+    await panel.getByRole('button', { name: 'Volatility on chart', pressed: true }).waitFor();
+    await iv.waitFor();
+    await rank.waitFor();
+    const after = await studyCount(page);
+    if (after !== before + 2) throw new Error(`Indicators counts ${after} studies after ${before}`);
+    await page.mouse.move(0, 0);
+    // The pane reads its last value once the recordings have arrived.
+    await iv.locator('.pane-legend-entry b', { hasText: /^\d+\.\d\d$/ }).waitFor();
+    await page.waitForTimeout(600);
+    if ((await iv.locator('.pane-legend-note').count()) + (await rank.locator('.legend-row-note').count()) > 0) throw new Error('Implied Volatility or IV Rank has a note');
+  });
+  await ctx.screenshot('volatility-shown');
+
+  // The steps after start from the chart as it was.
+  if (narrow) {
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+  }
+  for (const [legend, name] of [[iv, 'Implied Volatility'], [rank, 'IV Rank']] as const) {
+    await legend.hover();
+    await page.getByRole('button', { name: new RegExp(`^${name}.* - Remove$`) }).click();
+    await legend.waitFor({ state: 'detached' });
+  }
+  await page.unroute('**/api/options/history?*');
+  if (narrow) await showSideSection(page, 'Options', true);
 }
 
 /**
@@ -1134,7 +1175,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Strike Lanes on the hourly chart, split and merged, IV Term Structure and IV Smile added from the Volatility tab with the smile’s 2nd expiry and their note on a symbol without options, DVOL in its pane and IV Rank’s gauge on the hourly chart with their note on a symbol without options, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, Implied Volatility and Risk Reversal Skew added from the Volatility tab to the daily chart over seeded days, with their Style rows and empty notes, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, Show volatility on chart, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Strike Lanes on the hourly chart, split and merged, IV Term Structure and IV Smile added from the Volatility tab with the smile’s 2nd expiry and their note on a symbol without options, DVOL in its pane and IV Rank’s gauge on the hourly chart with their note on a symbol without options, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, Implied Volatility and Risk Reversal Skew added from the Volatility tab to the daily chart over seeded days, with their Style rows and empty notes, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
