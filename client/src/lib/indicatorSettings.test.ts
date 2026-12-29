@@ -346,6 +346,30 @@ describe('options studies', () => {
     expect(cleanIndicatorDefault('strike-lanes', { params: { merge: 1 } }, [])?.params).toEqual({ merge: 1 });
   });
 
+  it('starts IV Term Structure top right with paint-only ATM IV, Risk reversal and Background rows', () => {
+    const spec = defaultIndicator('iv-term-structure');
+    expect(spec.params).toEqual({ position: 1 });
+    expect(indicatorTitle(spec)).toBe('IV Term Structure');
+    expect(plotRowsBuiltin(spec).map((r) => [r.key, r.title, r.paintOnly])).toEqual([
+      ['iv-term-structure_ATM IV', 'ATM IV', true],
+      ['iv-term-structure_Risk reversal', 'Risk reversal', true],
+      ['iv-term-structure_Background', 'Background', true],
+    ]);
+    expect(cleanIndicatorDefault('iv-term-structure', { params: { position: 4 } }, [])?.params).toEqual({ position: 1 });
+  });
+
+  it('starts IV Smile on the nearest expiry with paint-only Smile and Forward rows', () => {
+    const spec = defaultIndicator('iv-smile');
+    expect(spec.params).toEqual({ expiry: 0 });
+    expect(indicatorTitle(spec)).toContain('IV Smile');
+    expect(plotRowsBuiltin(spec).map((r) => [r.key, r.title, r.paintOnly])).toEqual([
+      ['iv-smile_Smile', 'Smile', true],
+      ['iv-smile_Forward', 'Forward', true],
+    ]);
+    expect(cleanIndicatorDefault('iv-smile', { params: { expiry: 7 } }, [])?.params).toEqual({ expiry: 7 });
+    expect(cleanIndicatorDefault('iv-smile', { params: { expiry: 9 } }, [])?.params).toEqual({ expiry: 0 });
+  });
+
   it('gives Exposure History three line rows, broken at gaps, and no inputs', () => {
     expect(defaultIndicator('exposure-history').params).toEqual({});
     expect(plotRowsBuiltin(defaultIndicator('exposure-history')).map((r) => [r.title, r.type, r.paintOnly])).toEqual([

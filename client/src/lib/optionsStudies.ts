@@ -5,7 +5,7 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { downColor, theme, upColor } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'volatility-surface'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'volatility-surface'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -17,7 +17,7 @@ export const FLOW_SIDE = { right: 0, left: 1 } as const;
 /** The values of Greek Exposure's `greek` param. */
 export const GREEK = { delta: 0, gamma: 1, vanna: 2, charm: 3 } as const;
 
-/** The values of Options Dashboard's `position` param. */
+/** The values of the `position` param of the boxed studies: Options Dashboard and IV Term Structure. */
 export const DASHBOARD_POSITION = { topLeft: 0, topRight: 1, bottomLeft: 2, bottomRight: 3 } as const;
 
 export interface StudyPlot {
@@ -75,6 +75,15 @@ export const STUDY_PLOTS = {
     calls: { key: 'strike-lanes_Calls', title: 'Calls', color: () => upColor() },
     puts: { key: 'strike-lanes_Puts', title: 'Puts', color: () => downColor() },
     total: { key: 'strike-lanes_Total', title: 'Total', color: () => '#3b82f6' },
+  },
+  'iv-term-structure': {
+    atm: { key: 'iv-term-structure_ATM IV', title: 'ATM IV', color: () => '#3b82f6' },
+    reversal: { key: 'iv-term-structure_Risk reversal', title: 'Risk reversal', color: () => '#a855f7' },
+    background: { key: 'iv-term-structure_Background', title: 'Background', color: () => theme.panel2 },
+  },
+  'iv-smile': {
+    smile: { key: 'iv-smile_Smile', title: 'Smile', color: () => '#06b6d4' },
+    forward: { key: 'iv-smile_Forward', title: 'Forward', color: () => theme.amber },
   },
   'volatility-surface': {
     low: { key: 'volatility-surface_Low', title: 'Low', color: () => '#3b82f6' },

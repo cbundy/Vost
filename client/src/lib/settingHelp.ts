@@ -54,6 +54,8 @@ export const SETTING_HELP = {
   'param.volatility-surface.expiries': h('Expiries', 'How many columns the grid has: the expiries nearest today, each in its own.', 'volatility-surface-expiries'),
   'param.strike-lanes.merge': h('Merge calls and puts', 'On: one band for calls and puts together, centred on the strike. Off: calls above the line and puts below it.', 'strike-lanes-merge'),
 
+  'param.iv-term-structure.position': h('Position', 'The corner of the chart the small volatility chart stands in.', 'iv-term-structure-position'),
+  'param.iv-smile.expiry': h('Expiry', 'The one expiry whose smile is drawn, counted from the nearest one.', 'iv-smile-expiry'),
   'param.flow-by-strike.side': h('Side', 'Which edge of the chart the bars grow from. Move to in the legend row’s menu changes it too.', 'flow-by-strike-side'),
 
   'calculation.timeframe': h('Timeframe', 'The timeframe whose bars the script runs on. Its values are shown on the chart’s own bars.', 'calculation-settings'),

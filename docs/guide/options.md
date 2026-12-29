@@ -29,7 +29,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## Volatility
 
-The **Volatility** tab asks whether volatility is cheap or expensive: how big a move option prices allow for. It lists seven studies: **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank**. The **+** of **Volatility Surface** adds [that study](#studies-on-the-chart) to the active chart. The other six are on the way; their **+** buttons cannot be used yet.
+The **Volatility** tab asks whether volatility is cheap or expensive: how big a move option prices allow for. It lists seven studies: **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank**. The **+** of **IV Term Structure**, of **IV Smile** and of **Volatility Surface** adds [that study](#studies-on-the-chart) to the active chart. The other four are on the way; their **+** buttons cannot be used yet.
 
 ![The Volatility tab](../evidence/options/options-volatility-desktop.png)
 
@@ -81,7 +81,7 @@ Press a row to open its expiry in the **Chain** tab. An expiry that has passed i
 
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, Volatility Surface, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), Volatility Surface from [**Volatility**](#volatility), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, IV Term Structure, IV Smile, Volatility Surface, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), IV Term Structure, IV Smile and Volatility Surface from [**Volatility**](#volatility), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
@@ -198,6 +198,19 @@ A line across the chart marks max pain, with its price, the expiry's date and th
 ![Strike Breakdown on a daily BTC chart](../evidence/options/options-strike-breakdown-desktop.png)
 
 ![Strike Breakdown on a narrow screen](../evidence/options/options-strike-breakdown-narrow.png)
+
+**IV Term Structure** shows how much movement option prices allow for at each expiry, in a small chart in a corner of the price chart. It has one point per expiry still to come, placed by the days left until it, with the expiry dates along the bottom (dates that would run into each other are left out).
+
+- **ATM IV**, the upper line: the implied volatility at the money. It is read at the expiry's forward price (the price the options market expects for that day), in a straight line between the implied volatility of the strikes just below and just above it, taking the put below the forward and the call at or above it. The two figures at the left are the lowest and the highest shown.
+- **Risk reversal**, the lower bars: the implied volatility of the 25 delta call less that of the 25 delta put, in points. A bar above the zero line means calls are richer (more is paid for a rise), below it puts are. The figure at the left is the largest bar, up or down.
+
+An expiry without two strikes around its forward has no point, and one without the strikes for a risk reversal has no bar. With no point at all the legend row says **No implied volatility to draw**. **Position** picks the corner: **Top right** (the start), **Top left**, **Bottom left** or **Bottom right**, clear of the chart's buttons and the chart library's logo. Under **Style**, set the colour and opacity of **ATM IV**, **Risk reversal** and **Background** or turn any off.
+
+![IV Term Structure on the daily BTC chart](../evidence/options/options-iv-term-structure-desktop.png)
+
+**IV Smile** draws one expiry's implied volatility strike by strike, as a curve against the price axis: each strike at its price, and the further left of the chart's right edge, the higher its implied volatility. Each strike takes the put below the expiry's forward price and the call at or above it. The lowest and the highest volatility in view are written beside their points. A short dashed line marks the forward, with its price, the at-the-money volatility (worked out as in IV Term Structure) and the expiry's date. **Expiry** picks which expiry, counted from the nearest; when there are fewer, the legend row says **Only 3 expiries ahead** (or however many there are), and with fewer than two strikes to join, **No implied volatility to draw**. Under **Style**, set the colour and opacity of **Smile** and **Forward** or turn either off.
+
+![IV Smile on the daily BTC chart](../evidence/options/options-iv-smile-desktop.png)
 
 **Volatility Surface** shows what options cost at each strike and expiry, as a grid at the right of the chart: one row at each strike's price and one column for each expiry still to come, the nearest first, named above it. **Expiries** sets how many columns there are, 4 at the start and up to 8; where the chart is too narrow for them, the far ones are left off so the grid takes no more than half of it.
 

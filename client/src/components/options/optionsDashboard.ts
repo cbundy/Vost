@@ -122,6 +122,18 @@ const CORNERS: Record<number, PineTablePosition> = {
   [DASHBOARD_POSITION.bottomRight]: 'bottom_right',
 };
 
+/**
+ * The top-left of a box pinned in the corner a study's `position` param picks, clear of the chart's buttons (top right)
+ * and, with `logo`, of the attribution mark (bottom left).
+ */
+export function cornerOrigin(position: number, size: { width: number; height: number }, pane: { width: number; height: number }, logo: boolean): { x: number; y: number } {
+  const corner = CORNERS[position] ?? 'bottom_left';
+  const above = corner === 'top_right' ? TOOLBAR_HEIGHT : 0;
+  const below = logo && corner === 'bottom_left' ? LOGO_HEIGHT : 0;
+  const free = tableOrigin(corner, size, { width: pane.width, height: pane.height - above - below });
+  return { x: free.x, y: free.y + above };
+}
+
 export interface DashboardText {
   text: string;
   font: string;
@@ -171,11 +183,7 @@ export function dashboardLayout(
   const lines = { label: Math.round(fit.size * LINE), value: Math.round((fit.size + 2) * LINE), note: Math.round(fit.size * LINE) };
   const rowHeight = lines.label + lines.value + lines.note + 2 * PAD_Y;
   const height = rowHeight * Math.ceil(tiles.length / COLUMNS);
-  const corner = CORNERS[position] ?? 'bottom_left';
-  const above = corner === 'top_right' ? TOOLBAR_HEIGHT : 0;
-  const below = logo && corner === 'bottom_left' ? LOGO_HEIGHT : 0;
-  const free = tableOrigin(corner, { width, height }, { width: pane.width, height: pane.height - above - below });
-  const origin = { x: free.x, y: free.y + above };
+  const origin = cornerOrigin(position, { width, height }, pane, logo);
 
   const cells: DashboardLayout['cells'] = [];
   const texts: DashboardText[] = [];

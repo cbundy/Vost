@@ -39,7 +39,10 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
   const boxes: number[][] = [];
   let strokes = 0;
   /** Each stroked path with its colour, as `[x, y]` points. */
-  const paths: Array<{ color: string; points: number[][] }> = [];
+  const paths: Array<{ color: string; points: number[][]; dash?: number[] }> = [];
+  /** The centre of each dot drawn. */
+  const dots: number[][] = [];
+  let dash: number[] = [];
   let path: number[][] = [];
   /** Each filled path with its colour. */
   const areas: Array<{ color: string; points: number[][] }> = [];
@@ -66,18 +69,20 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
     moveTo: (x: number, y: number) => void path.push([x, y]),
     lineTo: (x: number, y: number) => void path.push([x, y]),
     closePath: () => undefined,
+    arc: (x: number, y: number) => void dots.push([x, y]),
+    setLineDash: (next: number[]) => void (dash = next),
     fill() {
       areas.push({ color: this.fillStyle, points: path });
     },
     stroke() {
       strokes++;
-      paths.push({ color: this.strokeStyle, points: path });
+      paths.push({ color: this.strokeStyle, points: path, ...(dash.length > 0 && { dash }) });
     },
   };
   const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 400, height: 500 } }) };
   for (const view of prim.paneViews()) view.renderer()!.draw(target as never);
   prim.update();
-  return { fills, texts, written, boxes, strokes, paths, areas, requestUpdate };
+  return { fills, texts, written, boxes, strokes, paths, areas, dots, requestUpdate };
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
@@ -379,8 +384,86 @@ describe('OptionsPrimitive', () => {
     expect([fills, texts]).toEqual([[], []]);
   });
 
+  // Two expiries of four options each around a forward of 100, the put side richer.
+  const vol = (type: 'call' | 'put', strike: number, days: number, markIv: number, delta: number) => ({ type, strike, expiry: snapshot.asOf + days * DAY, markIv, forward: 100, delta });
+  const expiry = (days: number, put: number, call: number) => [
+    vol('put', 90, days, put, -0.2),
+    vol('put', 110, days, put, -0.6),
+    vol('call', 90, days, call, 0.6),
+    vol('call', 110, days, call, 0.2),
+  ];
+  const term = {
+    ...snapshot,
+    expiries: [snapshot.asOf + 10 * DAY, snapshot.asOf + 30 * DAY],
+    instruments: [...expiry(10, 0.6, 0.5), ...expiry(30, 0.5, 0.6)],
+  } as unknown as OptionsSnapshot;
+  const termPlots = STUDY_PLOTS['iv-term-structure'];
+  const smilePlots = STUDY_PLOTS['iv-smile'];
+
+  it('paints IV Term Structure as a titled box with the ATM IV line and dots, the risk reversal bars and the days', () => {
+    const { fills, texts, paths, dots, boxes, written } = paint('iv-term-structure', undefined, term);
+    // Top right of a pane of 400, below the chart's buttons.
+    expect(boxes).toEqual([[136, 52, 260, 150]]);
+    expect(fills[0]).toEqual([theme.panel2, 136, 52, 260, 150]);
+    expect(fills.slice(1).map((f) => f[0])).toEqual([`rgba(${rgb('#a855f7')},0.6)`, `rgba(${rgb('#a855f7')},0.6)`]);
+    // The nearer expiry's reversal is negative (below the zero line at 160), the farther one's positive.
+    expect([fills[1][2], Number(fills[2][2]) + Number(fills[2][4])]).toEqual([160, 160]);
+    const zeroInk = `rgba(${rgb(theme.muted)},0.6)`;
+    expect(paths.map((p) => p.color)).toEqual([zeroInk, '#3b82f6']);
+    expect(dots).toEqual(paths[1].points);
+    expect(texts).toEqual(['+10.0', '55.0%', 'Jan 11', 'Jan 31', 'IV Term Structure']);
+    expect(written.at(-1)!.color).toBe(theme.text);
+  });
+
+  it('applies IV Term Structure’s rows, and draws nothing with every row hidden', () => {
+    const noLine = paint('iv-term-structure', { plots: { [termPlots.atm.key]: { visible: false }, [termPlots.background.key]: { visible: false } } }, term);
+    expect([noLine.dots, noLine.paths.map((p) => p.color), noLine.texts.filter((t) => t.includes('%'))]).toEqual([[], [`rgba(${rgb(theme.muted)},0.6)`], []]);
+    expect(noLine.fills.map((f) => f[0])).toEqual(Array(2).fill(`rgba(${rgb('#a855f7')},0.6)`));
+    const own = paint('iv-term-structure', { plots: { [termPlots.reversal.key]: { visible: false }, [termPlots.atm.key]: { color: '#ff0000' } } }, term);
+    expect([own.fills.map((f) => f[0]), own.paths.map((p) => p.color), own.texts.includes('+10.0')]).toEqual([[theme.panel2], ['#ff0000'], false]);
+    const none = paint('iv-term-structure', { plots: Object.fromEntries(Object.values(termPlots).map((p) => [p.key, { visible: false }])) }, term);
+    expect([none.fills, none.texts, none.strokes, none.boxes]).toEqual([[], [], 0, []]);
+  });
+
+  it('paints IV Smile as a curve from the right edge with its end IVs, and the forward dashed with its label', () => {
+    const skew = { ...term, instruments: [vol('put', 90, 10, 0.7, -0.2), vol('call', 110, 10, 0.5, 0.2)] } as unknown as OptionsSnapshot;
+    const { paths, texts, written } = paint('iv-smile', undefined, skew);
+    expect(paths).toEqual([
+      // The lowest IV 12 from the right edge, the highest a quarter of the width; strikes at 500 - strike.
+      { color: theme.amber, points: [[300, 400], [400, 400]], dash: [4, 3] },
+      { color: '#06b6d4', points: [[300, 410], [388, 390]] },
+    ]);
+    expect(texts).toEqual(['50.0%', '70.0%', 'Fwd 100 · ATM 60.0% · Jan 11']);
+    expect(written[2]).toMatchObject({ x: 296, y: 392, color: theme.amber });
+  });
+
+  it('applies IV Smile’s rows, and draws nothing with both hidden', () => {
+    const noForward = paint('iv-smile', { plots: { [smilePlots.forward.key]: { visible: false }, [smilePlots.smile.key]: { color: '#ff0000' } } }, term);
+    expect([noForward.paths.map((p) => p.color), noForward.texts.some((t) => t.startsWith('Fwd'))]).toEqual([['#ff0000'], false]);
+    const noSmile = paint('iv-smile', { plots: { [smilePlots.smile.key]: { visible: false } } }, term);
+    expect([noSmile.paths.map((p) => p.color), noSmile.texts.length]).toEqual([[theme.amber], 1]);
+    const none = paint('iv-smile', { plots: { [smilePlots.smile.key]: { visible: false }, [smilePlots.forward.key]: { visible: false } } }, term);
+    expect([none.texts, none.strokes]).toEqual([[], 0]);
+  });
+
+  it('notes what IV Term Structure and IV Smile cannot draw, and draws nothing of it', () => {
+    const notes = (kind: 'iv-term-structure' | 'iv-smile', held: OptionsSnapshot, params?: Record<string, number>) => {
+      const spec = defaultIndicator(kind);
+      return studyNotes(optionsStudies([{ ...spec, id: 'v', params: { ...spec.params, ...params } }]), held).v ?? null;
+    };
+    const bare = { ...term, instruments: [] } as unknown as OptionsSnapshot;
+    const single = { ...term, instruments: [vol('call', 110, 10, 0.5, 0.2)] } as unknown as OptionsSnapshot;
+    expect([notes('iv-term-structure', term), notes('iv-term-structure', bare)]).toEqual([null, 'No implied volatility to draw']);
+    expect([notes('iv-smile', term), notes('iv-smile', single), notes('iv-smile', bare)]).toEqual([null, 'No implied volatility to draw', 'No implied volatility to draw']);
+    expect(notes('iv-smile', term, { expiry: 2 })).toBe('Only 2 expiries ahead');
+    for (const [kind, held, params] of [['iv-term-structure', bare], ['iv-smile', single], ['iv-smile', term, { expiry: 2 }]] as const) {
+      const none = paint(kind, undefined, held, params);
+      expect([none.fills, none.texts, none.strokes, none.boxes]).toEqual([[], [], 0, []]);
+    }
+  });
+
   it('paints nothing without figures', () => {
-    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud', 'strike-breakdown', 'strike-matrix'] as const) {
+    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud', 'strike-breakdown', 'strike-matrix', 'iv-term-structure', 'iv-smile'] as const) {
       const none = paint(kind, undefined, null);
       expect([none.fills, none.areas, none.texts, none.strokes]).toEqual([[], [], [], 0]);
     }

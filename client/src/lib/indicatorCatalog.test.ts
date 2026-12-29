@@ -66,6 +66,8 @@ describe('indicator catalogue', () => {
     expect(kinds).not.toContain('strike-breakdown');
     expect(kinds).not.toContain('strike-matrix');
     expect(kinds).not.toContain('strike-lanes');
+    expect(kinds).not.toContain('iv-term-structure');
+    expect(kinds).not.toContain('iv-smile');
     expect(kinds).not.toContain('volatility-surface');
   });
 
