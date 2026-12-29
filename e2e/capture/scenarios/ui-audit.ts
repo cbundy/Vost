@@ -349,7 +349,7 @@ export const uiAudit: Scenario = {
         await search.fill('ZZZZNOPE');
         await settle(700);
       });
-      notes.states.push(`symbol search "ZZZZNOPE": suggestions=${await page.locator('.symbol-suggestion').count()}, dropdown visible=${await page.locator('.symbol-suggestions').count()} (empty result shows nothing, no "no results" text)`);
+      notes.states.push(`symbol search "ZZZZNOPE": suggestions=${await page.locator('.symbol-suggestion').count()}, dropdown visible=${await page.locator('.symbol-suggestions').count()} (empty result says "No markets found" in the panel)`);
       await ctx.screenshot('search-nomatch');
       await act('unknown symbol enter', async () => {
         await search.press('Enter');
