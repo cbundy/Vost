@@ -23,7 +23,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for eight of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard and Options Odds Cloud](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Volatility** lists [the studies of implied volatility](#volatility). **Chain** shows the [option chain](#the-chain).
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for nine of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud and Strike Breakdown](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Volatility** lists [the studies of implied volatility](#volatility). **Chain** shows the [option chain](#the-chain).
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
 
@@ -81,7 +81,7 @@ Press a row to open its expiry in the **Chain** tab. An expiry that has passed i
 
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
@@ -171,3 +171,14 @@ Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX P
 On a symbol without options the studies draw nothing and their legend rows say **No options data for this symbol**. If Deribit cannot be reached before any figures arrived, they say **Options data unavailable**; the Options Heatmap and Exposure History say the same when your server cannot give them the history.
 
 ![The legend rows on a symbol without options](../evidence/options/options-studies-unavailable-desktop.png)
+
+**Strike Breakdown** shows, for one expiry (the day an option ends), how many options are still open at each strike. At each strike's price two short bars grow from the right edge of the chart: the upper one for the calls, the lower one for the puts, both as long as their open interest next to the largest single one of either side. A strike with none on a side has no bar there. The largest call bar and the largest put bar are labelled with their open interest in coins (**C 1.2K**, **P 900**). Start with it before an expiry, to spot the strikes that matter.
+
+- The open interest of a strike's calls is the sum over its call options of open interest × contract size; the puts are the same.
+- **Max pain** is the listed strike at which all holders of that expiry's options together would be paid the least, were it to end there: the sum over its options of open interest × contract size × the amount in the money (a call: price less strike; a put: strike less price; never below zero). When two strikes tie, the lower one is taken, as in the Options Dashboard, whose Max pain tile covers all expiries together.
+
+A line across the chart marks max pain, with its price, the expiry's date and the time left. **Expiry** picks [which expiry](charts.md#strike-breakdown-expiry). When that one does not exist, the legend row says **Only 3 expiries ahead** (with the number there are); when it has no open options, **No open interest for Dec 31** (with its date). Under **Style**, set the colour and opacity of **Calls**, **Puts** and **Max pain** or turn each off.
+
+![Strike Breakdown on a daily BTC chart](../evidence/options/options-strike-breakdown-desktop.png)
+
+![Strike Breakdown on a narrow screen](../evidence/options/options-strike-breakdown-narrow.png)

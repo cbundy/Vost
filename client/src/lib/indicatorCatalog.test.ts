@@ -63,6 +63,7 @@ describe('indicator catalogue', () => {
     expect(kinds).not.toContain('net-flow');
     expect(kinds).not.toContain('options-dashboard');
     expect(kinds).not.toContain('odds-cloud');
+    expect(kinds).not.toContain('strike-breakdown');
   });
 
   it('searches name, category and description, ignoring case; an empty query keeps all', () => {

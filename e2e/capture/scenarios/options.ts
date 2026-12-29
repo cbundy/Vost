@@ -378,6 +378,41 @@ async function oddsCloud(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options?*');
 }
 
+/** Strike Breakdown on the daily BTC chart, on the nearest expiry. */
+async function strikeBreakdown(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = page.locator('.legend-row', { hasText: 'Strike Breakdown' });
+
+  await ctx.step('the + of Strike Breakdown draws each strike’s calls and puts, and max pain', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await pricedLikeTheChart(page);
+    await open(ctx, { sidePanel: 'options', timeframe: '1d' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.locator('.options-move-value', { hasText: '±' }).waitFor();
+    await panel.getByRole('button', { name: 'Add Strike Breakdown' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await row.waitFor();
+    // The fake chain's strikes reach 20% either side of spot: show more prices.
+    for (let i = 0; i < 2; i++) await squeezePriceScale(page);
+    const texts = await paintedTexts(page, (await page.locator('.chart-container').boundingBox())!);
+    const pain = texts.filter((t) => t.startsWith('Max pain '));
+    const tops = ['C ', 'P '].filter((side) => !texts.some((t) => t.startsWith(side)));
+    if (pain.length !== 1 || tops.length > 0 || texts.some((t) => /NaN|undefined/.test(t))) throw new Error(`the chart reads ${texts.join(' | ')}`);
+    if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('Strike Breakdown has a note');
+  });
+  await ctx.screenshot('strike-breakdown');
+  await row.hover();
+  await page.getByRole('button', { name: 'Strike Breakdown - Remove' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options?*');
+}
+
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
 async function squeezePriceScale(page: Page) {
   const box = (await page.locator('.chart-container').boundingBox())!;
@@ -683,6 +718,7 @@ export const options: Scenario = {
       await page.unroute('**/api/options?*');
       await dashboard(ctx);
       await oddsCloud(ctx);
+      await strikeBreakdown(ctx);
       await heatmap(ctx);
       await exposureHistory(ctx);
       return;
@@ -883,6 +919,7 @@ export const options: Scenario = {
     await page.setViewportSize(VIEWPORTS.desktop);
     await dashboard(ctx);
     await oddsCloud(ctx);
+    await strikeBreakdown(ctx);
     await heatmap(ctx);
     await exposureHistory(ctx);
   },
