@@ -123,6 +123,8 @@ export function priceLegendRows(
   studyNotes: Readonly<Record<string, string>> = {},
   /** The chart type's row while it is Volume Footprint: its status and what the wait offers, or null. */
   footprint: { note: string | null; wait?: FootprintWait; history?: FootprintHistoryNote } | null = null,
+  /** The chart type's row while it is Time Price Opportunity, or null. */
+  tpo: { note: string | null } | null = null,
 ): LegendRow[] {
   const rows: LegendRow[] = [];
   for (const spec of indicators) {
@@ -193,6 +195,9 @@ export function priceLegendRows(
       ...(note && wait && { wait }),
       ...(note && history && { history }),
     });
+  }
+  if (tpo) {
+    rows.push({ id: 'tpo', kind: 'builtin', name: 'Time Price Opportunity', params: [], hidden: false, pending: false, chartType: true, ...(tpo.note && { note: tpo.note, chip: true }) });
   }
   return rows;
 }
