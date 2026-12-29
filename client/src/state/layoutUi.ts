@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { useStore } from './store';
 
-export type LayoutDialog = { kind: 'copy' | 'rename' | 'create' | 'download' | 'open' } | { kind: 'unsaved'; then: () => void } | null;
+export type LayoutDialog = { kind: 'copy' | 'rename' | 'create' | 'download' | 'open' | 'template' | 'templates' } | { kind: 'unsaved'; then: () => void } | null;
 
 export const useLayoutUi = create<{ dialog: LayoutDialog; setDialog(d: LayoutDialog): void }>()((set) => ({
   dialog: null,

@@ -62,7 +62,7 @@ const AXES_ALIKE = (slack: number) => {
 
 export const layouts: Scenario = {
   name: 'layouts',
-  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, and the named layouts menu (save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload)',
+  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, the named layouts menu (search, save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload) and the layout templates',
   keepPrefs: true,
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
@@ -266,11 +266,11 @@ export const layouts: Scenario = {
         if (!box || box.x < 0 || box.x + box.width > vp.width + 0.5) throw new Error(`the rename dialog overflows: ${JSON.stringify(box)}`);
       });
       await ctx.screenshot('rename');
-      await ctx.step('OK renames it; Create new layout adds a second one', async () => {
+      await ctx.step('OK renames it; New layout adds a second one', async () => {
         await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
         await page.getByRole('dialog').waitFor({ state: 'detached' });
         await openNarrowMenu();
-        await menu.getByRole('menuitem', { name: 'Create new layout...' }).click();
+        await menu.getByRole('menuitem', { name: 'New layout...' }).click();
         await page.getByRole('dialog').getByLabel('Layout name').fill('Fresh');
         await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
         await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -325,7 +325,35 @@ export const layouts: Scenario = {
         if ((await nameText()) !== 'Narrow' || auto !== 'false' || p.overflowX) throw new Error('the last open layout did not come back');
       });
       await ctx.screenshot('named-reloaded');
-      await page.keyboard.press('Escape');
+      await ctx.step('Save as template and the Templates dialog fit the narrow screen; Use opens a new layout', async () => {
+        await menu.getByRole('menuitem', { name: 'Save as template...' }).click();
+        await page.getByRole('dialog').getByLabel('Template name').fill('Four charts');
+        await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+        await page.getByRole('dialog').waitFor({ state: 'detached' });
+        await openNarrowMenu();
+        await menu.getByRole('menuitem', { name: 'Templates...' }).click();
+        const dialog = page.locator('.modal.tpl-dialog');
+        await dialog.getByRole('button', { name: 'Favorite Four charts' }).click();
+        await page.waitForTimeout(150);
+        const box = await dialog.boundingBox();
+        const use = await dialog.getByRole('button', { name: 'Use Four charts' }).boundingBox();
+        const vp = page.viewportSize()!;
+        log.push(`narrow templates: box=${JSON.stringify(box)} use=${JSON.stringify(use)}`);
+        if (!box || box.x < 0 || box.x + box.width > vp.width + 0.5) throw new Error(`the templates dialog overflows: ${JSON.stringify(box)}`);
+        if (!use || use.x + use.width > box.x + box.width) throw new Error('Use is cut off');
+      });
+      await ctx.screenshot('templates');
+      await ctx.step('Use on the narrow screen opens the template as a new layout', async () => {
+        await page.getByRole('button', { name: 'Use Four charts' }).click();
+        // Autosave is off and the 4h change was never saved: leaving asks first, as for any layout switch.
+        await page.getByRole('dialog').getByRole('button', { name: "Don't save" }).click();
+        await page.getByRole('dialog').waitFor({ state: 'detached' });
+        await waitLoaded(4);
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'More', exact: true }).click();
+        if ((await nameText()) !== 'Four charts') throw new Error(`name is ${await nameText()}`);
+        log.push(`narrow used: ${JSON.stringify(await savedState())}`);
+      });
       await page.keyboard.press('Escape');
       await customGrid();
       await ctx.writeText('checks', `${log.join('\n')}\n`);
@@ -492,7 +520,7 @@ export const layouts: Scenario = {
     await ctx.screenshot('sync-reloaded');
 
     /* ----------------------------- named layouts ----------------------------- */
-    await ctx.step('the layout name opens a menu: save, autosave on, copy, rename, download, create, open', async () => {
+    await ctx.step('the layout name opens a menu: search, the open layout, new, save as template, open, templates, then save, autosave, copy, rename, download', async () => {
       await page.mouse.move(2, 2);
       await openMenu();
       const items = (await menu.getByRole('menuitem').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
@@ -500,7 +528,10 @@ export const layouts: Scenario = {
       log.push(`menu: name=${await nameText()} items=${items.join(' | ')} autosave=${auto} state=${JSON.stringify(await savedState())}`);
       if ((await nameText()) !== 'Unnamed') throw new Error('the first layout is not named Unnamed');
       if (auto !== 'true') throw new Error('autosave is not on by default');
-      if (items.join('|') !== 'Save layout Ctrl + S|Make a copy...|Rename...|Download chart data...|Create new layout...|Open layout... .') throw new Error(`items ${items.join('|')}`);
+      const currentRow = items[0];
+      if (!/^Unnamed DEMO[\w-]*, 1h$/.test(currentRow)) throw new Error(`current row ${currentRow}`);
+      if (!(await page.getByRole('searchbox', { name: 'Search layouts' }).evaluate((e) => e === document.activeElement))) throw new Error('the search field is not focused');
+      if (items.join('|') !== `${currentRow}|New layout...|Save as template...|Open layout... .|Templates...|Save layout Ctrl + S|Make a copy...|Rename...|Download chart data...`) throw new Error(`items ${items.join('|')}`);
       if (await page.getByText('Share layout').count()) throw new Error('Share layout is in the menu');
     });
     await ctx.screenshot('menu');
@@ -606,9 +637,9 @@ export const layouts: Scenario = {
       check('opened Solo', p);
       if (p.cells !== 1 || (await nameText()) !== 'Solo') throw new Error('Solo did not open');
     });
-    await ctx.step('Create new layout: one chart on the active market', async () => {
+    await ctx.step('New layout: one chart on the active market', async () => {
       await openMenu();
-      await menu.getByRole('menuitem', { name: 'Create new layout...' }).click();
+      await menu.getByRole('menuitem', { name: 'New layout...' }).click();
       await page.getByRole('dialog').getByLabel('Layout name').fill('Fresh');
       await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
       await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -665,6 +696,94 @@ export const layouts: Scenario = {
       if (p.overflowX) throw new Error('horizontal overflow');
     });
     await ctx.screenshot('named-reloaded');
+
+    const templatesDialog = page.locator('.modal.tpl-dialog');
+    const saveAsTemplate = async (name: string) => {
+      await menu.getByRole('menuitem', { name: 'Save as template...' }).click();
+      await page.getByRole('dialog').getByLabel('Template name').fill(name);
+      await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+    };
+    await ctx.step('the menu search narrows the saved layouts to the matching ones', async () => {
+      const search = menu.getByRole('searchbox', { name: 'Search layouts' });
+      await search.fill('zzz');
+      await menu.getByText('No layouts found').waitFor();
+      await search.fill('sol');
+      const found = (await menu.locator('.lm-recent').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+      log.push(`menu search: ${found.join(' | ')}`);
+      if (found.length !== 1 || !found[0].startsWith('Solo ')) throw new Error(`search found ${found.join('|')}`);
+    });
+    await ctx.screenshot('menu-search');
+    await ctx.step('Save as template starts from the layout name', async () => {
+      await menu.getByRole('searchbox').fill('');
+      await menu.getByRole('menuitem', { name: 'Save as template...' }).click();
+      const field = page.getByRole('dialog').getByLabel('Template name');
+      if ((await field.inputValue()) !== 'Grid') throw new Error(`prefill ${await field.inputValue()}`);
+      await field.fill('Four charts');
+      await page.waitForTimeout(150);
+    });
+    await ctx.screenshot('save-template');
+    await ctx.step('Enter in the menu search opens the first match; save it as a second template', async () => {
+      await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+      await openMenu();
+      await menu.getByRole('searchbox').fill('sol');
+      await page.keyboard.press('Enter');
+      await waitLoaded(1);
+      if ((await nameText()) !== 'Solo') throw new Error(`Enter opened ${await nameText()}`);
+      await openMenu();
+      await saveAsTemplate('Single chart');
+    });
+    await ctx.step('Templates lists them under Made by you; star one', async () => {
+      await openMenu();
+      await menu.getByRole('menuitem', { name: 'Templates...' }).click();
+      await templatesDialog.getByRole('button', { name: 'Favorite Four charts' }).click();
+      const rows = (await templatesDialog.locator('.tpl-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+      log.push(`templates: ${rows.join(' | ')}`);
+      if (rows.length !== 2 || !/^Four charts DEMO[\w-]*, \w+ · 4 charts Use$/.test(rows[0])) throw new Error(`rows ${rows.join('|')}`);
+      await templatesDialog.locator('.tpl-row').first().hover();
+      await page.waitForTimeout(250);
+    });
+    await ctx.screenshot('templates');
+    await ctx.step('Favorite templates holds the starred one; My layouts lists the saved layouts', async () => {
+      await templatesDialog.getByRole('button', { name: 'Favorite templates' }).click();
+      const n = await templatesDialog.locator('.tpl-row').count();
+      if (n !== 1) throw new Error(`${n} favorites`);
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(150);
+    });
+    await ctx.screenshot('templates-favorites');
+    await ctx.step('search filters the shown section', async () => {
+      await templatesDialog.getByRole('button', { name: 'My layouts' }).click();
+      const all = await templatesDialog.locator('.tpl-row').count();
+      await templatesDialog.getByRole('searchbox').fill('fre');
+      const found = await templatesDialog.locator('.tpl-row').count();
+      log.push(`my layouts: all=${all} search=${found}`);
+      if (all !== 3 || found !== 1) throw new Error(`layouts ${all}, found ${found}`);
+      await templatesDialog.getByRole('searchbox').fill('');
+    });
+    await ctx.screenshot('templates-layouts');
+    await ctx.step('rename and delete a template from its row', async () => {
+      await templatesDialog.getByRole('button', { name: 'Made by you' }).click();
+      await templatesDialog.getByRole('button', { name: 'Rename Single chart' }).click();
+      await page.getByRole('dialog').getByLabel('Template name').fill('Scalp');
+      await page.keyboard.press('Enter');
+      await templatesDialog.getByRole('button', { name: 'Delete Scalp' }).click();
+      await templatesDialog.getByRole('alert').getByRole('button', { name: 'Delete' }).click();
+      const n = await templatesDialog.locator('.tpl-row').count();
+      if (n !== 1) throw new Error(`${n} templates after delete`);
+    });
+    await ctx.step('Use opens the template as a new layout named after it', async () => {
+      await templatesDialog.getByRole('button', { name: 'Use Four charts' }).click();
+      await templatesDialog.waitFor({ state: 'detached' });
+      await page.locator('.chart-cell').nth(3).waitFor({ state: 'attached' });
+      await waitLoaded(4);
+      const p = await probe(page);
+      check('template used', p, ` name=${await nameText()} state=${JSON.stringify(await savedState())}`);
+      if (p.cells !== 4 || (await nameText()) !== 'Four charts') throw new Error('the template did not open as a new layout');
+    });
+    await ctx.screenshot('template-used');
+    await ctx.step('open the layout menu again', openMenu);
 
     await ctx.step('close the layout menu', async () => {
       await page.keyboard.press('Escape');

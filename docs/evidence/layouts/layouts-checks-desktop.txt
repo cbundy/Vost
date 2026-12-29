@@ -12,23 +12,27 @@ reloaded: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-C
 sync defaults: SYNC Symbol=false Interval=false Crosshair=true Time=false Price scale=false Date range=false
 interval synced: 1h|1h|1h|1h
 sync reloaded: Symbol=false Interval=true Crosshair=true Time=false Price scale=false Date range=false timeframes=1h|1h|1h|1h
-menu: name=Unnamed items=Save layout Ctrl + S | Make a copy... | Rename... | Download chart data... | Create new layout... | Open layout... . autosave=true state={"autosave":true,"current":"Unnamed","names":["Unnamed:4"],"updatedAt":1798518447158}
-renamed: {"autosave":true,"current":"Grid","names":["Grid:4"],"updatedAt":1798518447158}
-ctrl+s: defaultPrevented=true updatedAt 1798518447158 -> 1798518450488
+menu: name=Unnamed items=Unnamed DEMO-BEAR, 1h | New layout... | Save as template... | Open layout... . | Templates... | Save layout Ctrl + S | Make a copy... | Rename... | Download chart data... autosave=true state={"autosave":true,"current":"Unnamed","names":["Unnamed:4"],"updatedAt":1798535257129}
+renamed: {"autosave":true,"current":"Grid","names":["Grid:4"],"updatedAt":1798535257129}
+ctrl+s: defaultPrevented=true updatedAt 1798535257129 -> 1798535261226
 download: options=Active chart|All charts file=DEMO-BEAR_1h.csv
-copy: {"autosave":true,"current":"Solo","names":["Grid:4","Solo:4"],"updatedAt":1798518451114}
+copy: {"autosave":true,"current":"Grid","names":["Grid:4"],"updatedAt":1798535261226}
 solo: cells=1 shown=1 active=0 topbar=DEMO titles=DEMO overflowX=false
-solo saved: {"autosave":true,"current":"Solo","names":["Grid:4","Solo:1"],"updatedAt":1798518451673}
+solo saved: {"autosave":true,"current":"Solo","names":["Grid:4","Solo:1"],"updatedAt":1798535262990}
 recent: Grid DEMO-BEAR, 1h
 grid back: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false
 open dialog: Grid DEMO-BEAR, 1h - 4 charts - current 🗑 | Solo DEMO, 1h - 1 chart 🗑
 opened Solo: cells=1 shown=1 active=0 topbar=DEMO titles=DEMO overflowX=false
 created: cells=1 shown=1 active=0 topbar=DEMO titles=DEMO overflowX=false
-created: {"autosave":true,"current":"Fresh","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798518453742}
-unsaved: label=Unsaved changes title=Fresh (unsaved changes) state={"autosave":false,"current":"Fresh","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798518453742}
+created: {"autosave":true,"current":"Fresh","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798535266287}
+unsaved: label=Unsaved changes title=Fresh (unsaved changes) state={"autosave":false,"current":"Fresh","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798535266287}
 unsaved dialog: Cancel|Don't save|Save
 saved on leave: Fresh timeframe=4h
-named reloaded: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false name=Grid autosave=false state={"autosave":false,"current":"Grid","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798518450488}
+named reloaded: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false name=Grid autosave=false state={"autosave":false,"current":"Grid","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798535261226}
+menu search: Solo DEMO, 1h
+templates: Four charts DEMO-BEAR, 1h · 4 charts Use | Single chart DEMO, 1h Use
+my layouts: all=3 search=1
+template used: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false name=Four charts state={"autosave":false,"current":"Four charts","names":["Grid:4","Solo:1","Fresh:1","Four charts:4"],"updatedAt":1798535274015}
 custom hover: lit=6
 custom reloaded: cells=6 trinity pressed=true
 price scale: linear drag alike

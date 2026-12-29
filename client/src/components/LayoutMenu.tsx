@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { activeMarket, currentEntry, recent } from '../lib/savedLayouts';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { activeMarket, currentEntry, recent, search } from '../lib/savedLayouts';
 import { useTopKeydown } from '../lib/useDialogKeys';
 import { leaveLayout, useLayoutUi, type LayoutDialog } from '../state/layoutUi';
-import { useStore } from '../state/store';
+import { layoutSnapshot, useStore } from '../state/store';
 import { IS_MAC } from '../lib/layoutKeys';
+import { CompassIcon, ListIcon, PlusIcon, SearchIcon, UploadIcon } from './Icons';
 
 const SAVE_HINT = IS_MAC ? 'Cmd + S' : 'Ctrl + S';
 
 /**
- * The layout's name with its menu: save, autosave, copy, rename, download, create, recent and open. It sits in the
- * top bar.
+ * The layout's name with its menu: search, the open layout, new, save as template, open, templates, then save,
+ * autosave, copy, rename, download and the recent ones. It sits in the top bar.
  */
 export function LayoutMenu() {
   const saved = useStore((s) => s.savedLayouts);
@@ -19,11 +20,13 @@ export function LayoutMenu() {
   const openLayout = useStore((s) => s.openLayout);
   const setDialog = useLayoutUi((s) => s.setDialog);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const name = currentEntry(saved)?.name ?? 'Unnamed';
   const unsaved = !saved.autosave && dirty;
-  const recents = recent(saved);
+  const searching = query.trim() !== '';
+  const listed = searching ? search(saved, query).filter((l) => l.id !== saved.currentId) : recent(saved);
 
   useEffect(() => {
     if (!open) return;
@@ -42,10 +45,17 @@ export function LayoutMenu() {
   });
 
   const done = () => setOpen(false);
-  const item = (label: string, onClick: () => void, hint?: string) => (
+  const go = (id: string) => {
+    done();
+    leaveLayout(() => openLayout(id));
+  };
+  const item = (label: string, onClick: () => void, { icon, hint }: { icon?: ReactNode; hint?: ReactNode } = {}) => (
     <button role="menuitem" className="lm-item" onClick={onClick}>
-      <span>{label}</span>
-      {hint && <span className="lm-hint">{hint}</span>}
+      <span className="lm-label">
+        <span className="lm-icon">{icon}</span>
+        {label}
+      </span>
+      {hint}
     </button>
   );
   const pick = (kind: Exclude<NonNullable<LayoutDialog>['kind'], 'unsaved'>) => () => {
@@ -62,7 +72,10 @@ export function LayoutMenu() {
         aria-expanded={open}
         aria-label={`Layout: ${name}`}
         title={unsaved ? `${name} (unsaved changes)` : name}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setQuery('');
+          setOpen((v) => !v);
+        }}
       >
         <span className="layout-name">{name}</span>
         {unsaved && <span className="layout-unsaved" role="img" aria-label="Unsaved changes" />}
@@ -72,46 +85,65 @@ export function LayoutMenu() {
       </button>
       {open && (
         <div className="lm-menu" role="menu" aria-label="Layout">
+          <label className="lm-search">
+            <SearchIcon />
+            <input
+              type="search"
+              placeholder="Search layouts"
+              aria-label="Search layouts"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || !searching || listed.length === 0) return;
+                e.preventDefault();
+                go(listed[0].id);
+              }}
+            />
+          </label>
+          <div className="lm-heading">Open layout</div>
+          <button role="menuitem" className="lm-item lm-current" aria-current="true" onClick={done}>
+            <span className="lm-recent-name">{name}</span>
+            {/* The charts as they are now: with autosave off the saved entry can lag behind them. */}
+            <span className="lm-sub">{activeMarket(layoutSnapshot(useStore.getState()))}</span>
+          </button>
+          {item('New layout...', pick('create'), { icon: <PlusIcon /> })}
+          {item('Save as template...', pick('template'), { icon: <UploadIcon /> })}
+          {item('Open layout...', pick('open'), { icon: <ListIcon />, hint: <kbd className="lm-hint lm-key">.</kbd> })}
+          {item('Templates...', pick('templates'), { icon: <CompassIcon /> })}
+          <div className="lm-sep" role="separator" />
           {item(
             'Save layout',
             () => {
               saveLayout();
               done();
             },
-            SAVE_HINT,
+            { hint: <span className="lm-hint">{SAVE_HINT}</span> },
           )}
           <div className="lm-row">
-            <span id="lm-autosave">Autosave</span>
+            <span className="lm-label">
+              <span className="lm-icon" />
+              <span id="lm-autosave">Autosave</span>
+            </span>
             <button type="button" role="switch" className="switch" aria-checked={saved.autosave} aria-labelledby="lm-autosave" onClick={() => setAutosave(!saved.autosave)} />
           </div>
           <div className="lm-sep" role="separator" />
           {item('Make a copy...', pick('copy'))}
           {item('Rename...', pick('rename'))}
           {item('Download chart data...', pick('download'))}
-          <div className="lm-sep" role="separator" />
-          {item('Create new layout...', pick('create'))}
-          {recents.length > 0 && (
+          {(searching || listed.length > 0) && (
             <>
               <div className="lm-sep" role="separator" />
-              <div className="lm-heading">Recently used</div>
-              {recents.map((l) => (
-                <button
-                  key={l.id}
-                  role="menuitem"
-                  className="lm-item lm-recent"
-                  onClick={() => {
-                    done();
-                    leaveLayout(() => openLayout(l.id));
-                  }}
-                >
+              <div className="lm-heading">{searching ? 'Search results' : 'Recently used'}</div>
+              {listed.length === 0 && <div className="lm-empty">No layouts found</div>}
+              {listed.map((l) => (
+                <button key={l.id} role="menuitem" className="lm-item lm-recent" onClick={() => go(l.id)}>
                   <span className="lm-recent-name">{l.name}</span>
                   <span className="lm-sub">{activeMarket(l.layout)}</span>
                 </button>
               ))}
             </>
           )}
-          <div className="lm-sep" role="separator" />
-          {item('Open layout...', pick('open'), '.')}
         </div>
       )}
     </div>

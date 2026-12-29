@@ -5466,12 +5466,234 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   padding: 8px 10px;
+  /* the size of the items around it, which are buttons of the top bar */
+  font-size: 12.5px;
 }
 
 .lm-sep {
   height: 1px;
   margin: 4px 0;
   background: var(--border);
+}
+
+.lm-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Kept when empty, so the labels of items with and without an icon line up. */
+.lm-icon {
+  display: inline-flex;
+  flex: 0 0 16px;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.lm-key {
+  min-width: 14px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(var(--ink-rgb, 255, 255, 255), 0.08);
+  font-family: inherit;
+  text-align: center;
+}
+
+.lm-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+
+.lm-search:focus-within {
+  border-color: var(--accent);
+}
+
+/* The field is the box around it: no theme may give the input a second one. */
+:root[data-theme] label.lm-search input[type='search'],
+:root[data-theme] label.lm-search input[type='search']:hover,
+:root[data-theme] label.lm-search input[type='search']:focus {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+}
+
+.lm-menu .lm-current {
+  background: var(--panel-3);
+}
+
+.lm-current .lm-recent-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.lm-current .lm-sub {
+  white-space: nowrap;
+}
+
+.lm-empty {
+  padding: 8px 10px;
+  color: var(--muted);
+}
+
+/* ------------------------------ layout templates ------------------------------ */
+
+.modal.tpl-dialog {
+  height: min(560px, 86vh);
+}
+
+.tpl-dialog .modal-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+
+.tpl-side {
+  padding: 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.tpl-side .lm-heading {
+  padding-top: 16px;
+  padding-bottom: 6px;
+}
+
+.tpl-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tpl-nav .tpl-section {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.tpl-nav .tpl-section:hover:not(:disabled) {
+  background: rgba(var(--ink-rgb, 255, 255, 255), 0.05);
+}
+
+.tpl-nav .tpl-section[aria-current='true'] {
+  background: var(--panel-3);
+  font-weight: 600;
+}
+
+.tpl-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 16px;
+}
+
+.tpl-content h3 {
+  margin: 4px 0 10px;
+  font-size: 14px;
+}
+
+.tpl-list {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.tpl-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.tpl-row:hover,
+.tpl-row:focus-within {
+  background: var(--panel-3);
+}
+
+.tpl-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tpl-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tpl-star[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.tpl-star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+.tpl-use {
+  min-width: 72px;
+  margin-left: 8px;
+  border-radius: 999px;
+}
+
+.tpl-empty {
+  padding: 8px 10px;
+  color: var(--muted);
+}
+
+.tpl-row .lm-confirm {
+  padding: 0;
+}
+
+@media (max-width: 600px) {
+  .tpl-dialog .modal-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .tpl-side {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tpl-side .lm-heading {
+    padding-top: 10px;
+  }
+
+  .tpl-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .tpl-row {
+    padding: 8px 4px;
+  }
+
+  .tpl-use {
+    min-width: 56px;
+    margin-left: 2px;
+  }
 }
 
 .lm-name-input {

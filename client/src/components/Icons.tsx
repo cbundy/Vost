@@ -324,3 +324,28 @@ export const ChevronDownIcon = () => (
     <path d="m6 9 6 6 6-6" />
   </Svg>
 );
+
+export const PlusIcon = () => (
+  <Svg>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+export const CompassIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m15.5 8.5-2 5-5 2 2-5z" />
+  </Svg>
+);
+
+export const PencilIcon = () => (
+  <Svg>
+    <path d="M17 3a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5z" />
+  </Svg>
+);
+
+export const TrashIcon = () => (
+  <Svg>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Svg>
+);
