@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 import { pickTimeframe } from '../topbar.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 
 interface Probe {
   cells: number;
@@ -62,7 +63,7 @@ const AXES_ALIKE = (slack: number) => {
 
 export const layouts: Scenario = {
   name: 'layouts',
-  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, the named layouts menu (search, save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload) and the layout templates',
+  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync, the Look choice), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, the named layouts menu (search, save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload), the layout templates, the Clean look and Copy indicators to other splits',
   keepPrefs: true,
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
@@ -109,6 +110,44 @@ export const layouts: Scenario = {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     };
 
+    const lookCard = (name: 'Standard' | 'Clean') => page.getByRole('radio', { name, exact: true });
+    const copyButton = page.getByRole('button', { name: 'Copy indicators to other splits' });
+    const closePicker = async () => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Select layout' }).waitFor({ state: 'detached' });
+    };
+    /** How many of each chart's own overlays show, over all the cells on screen. */
+    const chrome = async () => {
+      const seen = (selector: string) => page.locator(`.chart-cell ${selector}`).filter({ visible: true }).count();
+      return {
+        head: await seen('.legend-head'),
+        rows: await seen('.legend-row'),
+        panes: await seen('.pane-legend'),
+        toolbar: await seen('.chart-toolbar'),
+        axis: await seen('.chart-container table tr:first-child td:last-child canvas:first-child'),
+      };
+    };
+    /** The A and L buttons show only while the pointer is on a price scale: point at chart 1's and count them. */
+    const scaleButtons = async () => {
+      const axis = await cells.nth(0).locator('.chart-container table tr:first-child td:last-child').first().boundingBox();
+      if (!axis) throw new Error('no price axis');
+      await page.mouse.move(axis.x + axis.width / 2, axis.y + axis.height / 2);
+      await page.waitForTimeout(300);
+      const n = await cells.nth(0).locator('.price-scale-buttons').filter({ visible: true }).count();
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(400);
+      return n;
+    };
+    const lookFits = async () => {
+      await copyButton.scrollIntoViewIfNeeded();
+      const menuBox = await page.locator('.layout-menu').boundingBox();
+      const look = await page.locator('.layout-look').boundingBox();
+      const vp = page.viewportSize()!;
+      if (!menuBox || !look || menuBox.x < 0 || menuBox.x + menuBox.width > vp.width + 0.5 || look.x + look.width > menuBox.x + menuBox.width) throw new Error(`the Look section does not fit: ${JSON.stringify({ menuBox, look })}`);
+      const hint = await page.locator('.layout-look-hint').innerText();
+      if (hint !== 'Clean takes effect once the layout has two or more charts.') throw new Error(`hint ${hint}`);
+    };
+
     const customGrid = async () => {
       await ctx.step('hovering the Custom grid at 3 by 2 lights that block', async () => {
         await openPicker();
@@ -146,11 +185,11 @@ export const layouts: Scenario = {
       if ((await page.locator('.chart-cell.active').count()) !== 0) throw new Error('the active outline shows with one chart');
     });
 
-    await ctx.step('open the picker: four sections, 56 arrangements in 13 rows, the current one marked', async () => {
+    await ctx.step('open the picker: five sections, 56 arrangements in 13 rows, the current one marked', async () => {
       await openPicker();
       const n = await page.locator('.layout-row .layout-option').count();
       const headings = (await page.locator('.layout-heading').allInnerTexts()).join(',');
-      if (headings !== 'SPLITS,TRINITY,CUSTOM,SYNC') throw new Error(`sections ${headings}`);
+      if (headings !== 'SPLITS,TRINITY,CUSTOM,SYNC,LOOK') throw new Error(`sections ${headings}`);
       const rows = await page.locator('.layout-row .layout-count').allInnerTexts();
       if (n !== 56) throw new Error(`${n} arrangements`);
       if (rows.join(',') !== '1,2,3,4,5,6,7,8,9,10,12,14,16') throw new Error(`rows ${rows.join(',')}`);
@@ -237,6 +276,18 @@ export const layouts: Scenario = {
         log.push(`narrow sync: rows=${rows.join('|')} crosshair=${await syncSwitch('Crosshair').getAttribute('aria-checked')} lastRow=${JSON.stringify(lastRow)}`);
       });
       await ctx.screenshot('picker-open');
+      await ctx.step('the Look section fits the narrow picker; Clean leaves the narrow view as it is', async () => {
+        await lookFits();
+        await page.waitForTimeout(300);
+        await ctx.screenshot('look-picker');
+        await lookCard('Clean').click();
+        await closePicker();
+        const seen = await chrome();
+        log.push(`narrow clean: ${JSON.stringify(seen)}`);
+        if (!seen.head || !seen.toolbar) throw new Error(`Clean stripped the narrow view: ${JSON.stringify(seen)}`);
+        await openPicker();
+        await lookCard('Standard').click();
+      });
       await ctx.step('the layout name menu fits the narrow screen', async () => {
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'More', exact: true }).click();
@@ -856,6 +907,92 @@ export const layouts: Scenario = {
       await alike();
       log.push('price scale: auto again alike');
     });
+
+    /* ------------------------- Look and Copy indicators ------------------------- */
+    await ctx.step('a fresh one-chart layout: Standard is selected and there is nothing to copy to', async () => {
+      // leave the app first, so none of its pending writes lands after the reset
+      await page.waitForTimeout(800);
+      await page.goto('about:blank');
+      await ctx.settings.put('layout.v1', null);
+      await ctx.settings.put('savedLayouts.v1', null);
+      await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d' });
+      await page.goto('/');
+      await ctx.waitForChart();
+      await openPicker();
+      if ((await lookCard('Standard').getAttribute('aria-checked')) !== 'true') throw new Error('Standard is not selected');
+      if (!(await copyButton.isDisabled())) throw new Error('Copy is enabled with one chart');
+      await pick('2 charts side by side').click();
+      await waitLoaded(2);
+      await activate(1);
+      await setSymbol('DEMO-BEAR');
+      await activate(0);
+      await openPicker();
+      await lookFits();
+      if (await copyButton.isDisabled()) throw new Error('Copy is disabled with two charts');
+      await page.waitForTimeout(300);
+    });
+    await ctx.screenshot('look-picker');
+    await ctx.step('two charts in Standard show their own legends and toolbars', async () => {
+      await closePicker();
+      const buttons = await scaleButtons();
+      const standard = await chrome();
+      log.push(`look standard: ${JSON.stringify(standard)} scaleButtons=${buttons}`);
+      if (standard.head !== 2 || standard.toolbar !== 2 || buttons !== 1 || standard.rows < 2 || standard.axis !== 2) throw new Error(`Standard: ${JSON.stringify(standard)} buttons=${buttons}`);
+    });
+    await ctx.screenshot('look-standard');
+    await ctx.step('Clean strips each chart down to its plot and scales', async () => {
+      await openPicker();
+      await lookCard('Clean').click();
+      await closePicker();
+      const buttons = await scaleButtons();
+      const clean = await chrome();
+      log.push(`look clean: ${JSON.stringify(clean)} scaleButtons=${buttons}`);
+      if (clean.head || clean.rows || clean.panes || buttons || clean.toolbar || clean.axis !== 2) throw new Error(`Clean: ${JSON.stringify(clean)} buttons=${buttons}`);
+    });
+    await ctx.screenshot('look-clean');
+    await ctx.step('one chart in Clean looks like Standard', async () => {
+      await openPicker();
+      await pick('1 chart').click();
+      await waitLoaded(1);
+      const one = await chrome();
+      log.push(`look clean, one chart: ${JSON.stringify(one)}`);
+      if (one.head !== 1 || one.toolbar !== 1 || (await scaleButtons()) !== 1 || !one.rows) throw new Error(`one chart: ${JSON.stringify(one)}`);
+      await openPicker();
+      await pick('2 charts side by side').click();
+      await waitLoaded(2);
+    });
+    await ctx.step('Clean is still selected after a reload; the arrow keys move back to Standard', async () => {
+      await page.waitForTimeout(800);
+      await page.reload();
+      await page.locator('.chart-grid.clean .chart-cell').nth(1).waitFor();
+      await waitLoaded(2);
+      await openPicker();
+      if ((await lookCard('Clean').getAttribute('aria-checked')) !== 'true') throw new Error('Clean did not come back');
+      await lookCard('Clean').focus();
+      await page.keyboard.press('ArrowLeft');
+      if ((await lookCard('Standard').getAttribute('aria-checked')) !== 'true') throw new Error('ArrowLeft did not choose Standard');
+      await closePicker();
+    });
+    const rsiOn = (i: number) => cells.nth(i).locator('.pane-legend', { hasText: 'RSI' });
+    await ctx.step('Copy indicators gives chart 2 the RSI added on chart 1, and it stays after a reload', async () => {
+      await activate(0);
+      await addIndicatorFromBrowser(page, 'rsi', false);
+      await rsiOn(0).waitFor();
+      if (await rsiOn(1).count()) throw new Error('chart 2 has an RSI before the copy');
+      await openPicker();
+      await copyButton.click();
+      await page.getByText('Indicators copied to 1 chart').first().waitFor();
+      await closePicker();
+      await rsiOn(1).waitFor();
+      await page.waitForTimeout(800);
+      await page.reload();
+      await page.locator('.chart-cell').nth(1).waitFor({ state: 'attached' });
+      await waitLoaded(2);
+      await rsiOn(1).waitFor();
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(400);
+    });
+    await ctx.screenshot('copy-indicators');
     await ctx.writeText('checks', `${log.join('\n')}\n`);
   },
 };

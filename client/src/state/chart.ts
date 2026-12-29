@@ -302,6 +302,8 @@ export interface ChartState {
   removeIndicator(id: string): void;
   /** Removes several indicators in one update. */
   removeIndicators(ids: readonly string[]): void;
+  /** Puts these specs on the chart in place of its own, in one update; each Pine one runs on this chart's bars. */
+  replaceIndicators(specs: readonly IndicatorSpec[]): void;
   updateIndicator(id: string, patch: Partial<Pick<IndicatorSpec, 'params' | 'color' | 'visible' | 'source' | 'showOn' | 'style'>> & { inputs?: Record<string, PineInputValue>; calculation?: PineCalculation }): void;
   /** Replaces a whole indicator spec (the settings dialog's Cancel and Reset); Pine reruns when what it computes from differs. */
   restoreIndicator(id: string, spec: IndicatorSpec): void;
@@ -1105,6 +1107,20 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
       }
       set({ indicators, selectedPineId, pineRuns });
       env.onPrefsChange();
+    },
+
+    replaceIndicators(specs) {
+      const indicators = specs.map(tidySpec);
+      const kept = new Set(indicators.map((i) => i.id));
+      const { selectedPineId, settingsId, pineRuns } = get();
+      set({
+        indicators,
+        selectedPineId: selectedPineId && kept.has(selectedPineId) ? selectedPineId : null,
+        settingsId: settingsId && kept.has(settingsId) ? settingsId : null,
+        pineRuns: Object.fromEntries(Object.entries(pineRuns).filter(([id]) => kept.has(id))),
+      });
+      env.onPrefsChange();
+      schedulePineAll();
     },
 
     updateIndicator(id, patch) {

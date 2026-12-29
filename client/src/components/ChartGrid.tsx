@@ -52,6 +52,7 @@ export function ChartGrid({ onImportCsv, onAddAlert }: { onImportCsv: () => void
   const sizes = useStore((s) => s.layoutSizes);
   const setActiveChart = useStore((s) => s.setActiveChart);
   const setLayoutSizes = useStore((s) => s.setLayoutSizes);
+  const look = useStore((s) => s.look);
   const narrow = useMediaQuery(DRAWER_QUERY);
   const [stageRef, stage] = useElementSize();
   const multi = order.length > 1;
@@ -105,7 +106,7 @@ export function ChartGrid({ onImportCsv, onAddAlert }: { onImportCsv: () => void
     <div className="chart-grid-root">
       {narrow && multi && <ChartSwitcher />}
       <div
-        className={`chart-grid${narrow ? ' stacked' : ''}`}
+        className={`chart-grid${narrow ? ' stacked' : ''}${look === 'clean' && multi && !narrow ? ' clean' : ''}`}
         ref={stageRef}
         style={showGrid ? { gridTemplateColumns: trackCss(tracks.cols), gridTemplateRows: trackCss(tracks.rows) } : undefined}
       >

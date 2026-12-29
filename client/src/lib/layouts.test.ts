@@ -225,6 +225,11 @@ describe('parseLayout', () => {
     sizes: { cols: [0.4, 0.6], rows: [0.5, 0.5] },
   });
 
+  it('reads the Clean look, and takes anything else as Standard', () => {
+    expect(parseLayout({ ...good(), look: 'clean' })!.look).toBe('clean');
+    for (const look of [undefined, 'standard', 'fancy', 1, null]) expect(parseLayout({ ...good(), look })!.look).toBe('standard');
+  });
+
   it('reads a good layout', () => {
     const p = parseLayout(good())!;
     expect(p.arrangement.id).toBe('grid-2x2');
