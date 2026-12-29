@@ -70,6 +70,7 @@ describe('indicator catalogue', () => {
     expect(kinds).not.toContain('strike-lanes');
     expect(kinds).not.toContain('iv-term-structure');
     expect(kinds).not.toContain('iv-smile');
+    expect(kinds).not.toContain('volatility-surface');
   });
 
   it('searches name, category and description, ignoring case; an empty query keeps all', () => {

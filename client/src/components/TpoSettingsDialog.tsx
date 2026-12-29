@@ -1,18 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ROW_TICKS } from '../lib/footprintSettings';
-import { chartTheme } from '../lib/theme';
+import { chartTheme, theme } from '../lib/theme';
 import { COLOR_SCHEMES, paletteOf, type SchemeColors } from '../lib/tpoColors';
 import { TPO_HELP, tpoHelpHref, type TpoHelpId } from '../lib/tpoHelp';
 import {
   BLOCK_DISPLAY_OPTIONS,
   BLOCK_OPTIONS,
   COLOR_MODE_OPTIONS,
+  EXTEND_LINE_OPTIONS,
   FONT_OPTIONS,
   FONT_WEIGHT_OPTIONS,
   LEVEL_LINE_OPTIONS,
+  MAX_THICKNESS,
   SESSION_OPTIONS,
   SESSION_ZONE_OPTIONS,
   TRADING_HOUR_OPTIONS,
+  VALUE_AREA_METHOD_OPTIONS,
+  type TpoLevel,
 } from '../lib/tpoSettings';
 import { useChart } from '../state/chartContext';
 import { HelpPopover } from './HelpPopover';
@@ -23,7 +27,7 @@ import { OptionListbox } from './OptionListbox';
 const TABS = ['General', 'Color', 'Profile', 'Volume', 'Style', 'Visibility'] as const;
 type Tab = (typeof TABS)[number];
 /** The tabs with settings; the rest are shown disabled. */
-const READY: readonly Tab[] = ['General', 'Color'];
+const READY: readonly Tab[] = ['General', 'Color', 'Profile'];
 /** How often the automatic row size is asked for: the chart under the dialog moves with its trades. */
 const TICKS_MS = 500;
 
@@ -132,6 +136,28 @@ export function TpoSettingsDialog({ autoTicks, onClose }: { autoTicks(): number 
   const ownHours = settings.tradingHour === 'custom';
   const custom = settings.customColors ?? paletteOf({ ...settings, customColorsOn: false });
   const setCustom = (at: number, color: string) => set({ customColors: custom.map((c, i) => (i === at ? color : c)) as unknown as SchemeColors });
+
+  const levelColor = (level: TpoLevel, label: string) => (
+    <input type="color" aria-label={`${label} color`} value={settings[`${level}Color`] ?? theme.text} disabled={!settings[`${level}On`]} onChange={(e) => set({ [`${level}Color`]: e.target.value })} />
+  );
+  const thickness = (level: TpoLevel, label: string) => (
+    <NumField
+      label={`${label} thickness`}
+      value={settings[`${level}Thickness`]}
+      min={0}
+      max={MAX_THICKNESS}
+      step={1}
+      disabled={!settings[`${level}On`]}
+      refusal="Enter a whole number."
+      onCommit={(n) => {
+        if (!Number.isInteger(n)) return false;
+        set({ [`${level}Thickness`]: n });
+      }}
+    />
+  );
+  const levelSwitch = (key: `${TpoLevel}On` | `${TpoLevel}Label`, label: string, disabled?: boolean) => (
+    <Switch label={label} on={settings[key]} disabled={disabled} onToggle={() => set({ [key]: !settings[key] })} />
+  );
 
   return (
     <Modal title="Time Price Opportunity" onClose={onClose} width={420} className="ind-settings fp-settings tpo-settings">
@@ -264,6 +290,45 @@ export function TpoSettingsDialog({ autoTicks, onClose }: { autoTicks(): number 
             <h3 className="ds-section">Level lines</h3>
             <Row help="levelLineStyle">
               <OptionListbox label="Line style" options={LEVEL_LINE_OPTIONS} value={settings.levelLineStyle} onChange={(levelLineStyle) => set({ levelLineStyle })} />
+            </Row>
+          </>
+        )}
+        {tab === 'Profile' && (
+          <>
+            <h3 className="ds-section">Value area</h3>
+            <Row help="valueAreaPct">
+              <NumField label="Value Area" value={settings.valueAreaPct} min={1} max={100} onCommit={(valueAreaPct) => set({ valueAreaPct })} />
+            </Row>
+            <Row help="valueAreaMethod">
+              <OptionListbox label="Value area method" options={VALUE_AREA_METHOD_OPTIONS} value={settings.valueAreaMethod} onChange={(valueAreaMethod) => set({ valueAreaMethod })} />
+            </Row>
+            <Row help="valueAreaFromVolume">
+              <Switch label="Value area from volume" on={settings.valueAreaFromVolume} onToggle={() => set({ valueAreaFromVolume: !settings.valueAreaFromVolume })} />
+            </Row>
+            <h3 className="ds-section">Core levels</h3>
+            <Row help="extendLines">
+              <OptionListbox label="Extend lines" options={EXTEND_LINE_OPTIONS} value={settings.extendLines} onChange={(extendLines) => set({ extendLines })} />
+            </Row>
+            <Row help="midpoint">
+              <Switch label="Midpoint" on={settings.midpoint} onToggle={() => set({ midpoint: !settings.midpoint })} />
+            </Row>
+            <Row help="pocOn">{levelSwitch('pocOn', 'Point of Control (POC)')}</Row>
+            <Row help="pocColor">{levelColor('poc', 'POC')}</Row>
+            <Row help="pocThickness">{thickness('poc', 'POC')}</Row>
+            <Row help="pocLabel">{levelSwitch('pocLabel', 'Show POC label', !settings.pocOn)}</Row>
+            <Row help="vahOn">{levelSwitch('vahOn', 'Value Area High (VAH)')}</Row>
+            <Row help="vahColor">{levelColor('vah', 'VAH')}</Row>
+            <Row help="vahThickness">{thickness('vah', 'VAH')}</Row>
+            <Row help="vahLabel">{levelSwitch('vahLabel', 'Show VAH label', !settings.vahOn)}</Row>
+            <Row help="valOn">{levelSwitch('valOn', 'Value Area Low (VAL)')}</Row>
+            <Row help="valColor">{levelColor('val', 'VAL')}</Row>
+            <Row help="valThickness">{thickness('val', 'VAL')}</Row>
+            <Row help="valLabel">{levelSwitch('valLabel', 'Show VAL label', !settings.valOn)}</Row>
+            <Row help="initialBalance">
+              <Switch label="Initial balance" on={settings.initialBalance} onToggle={() => set({ initialBalance: !settings.initialBalance })} />
+            </Row>
+            <Row help="singlePrints">
+              <Switch label="Single prints" on={settings.singlePrints} onToggle={() => set({ singlePrints: !settings.singlePrints })} />
             </Row>
           </>
         )}

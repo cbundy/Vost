@@ -14,6 +14,8 @@ export interface OptionsDrawing {
   snapshot: OptionsSnapshot | null;
   /** The bar times, ascending. */
   times: readonly number[];
+  /** The crosshair's place in the price pane; null off it. */
+  pointer: { x: number; y: number } | null;
 }
 
 export class OptionsPrimitive implements ISeriesPrimitive<Time> {
@@ -61,7 +63,7 @@ export class OptionsPrimitive implements ISeriesPrimitive<Time> {
   private priceToY = (price: number): number | null => this.series?.priceToCoordinate(price) ?? null;
 
   private paint(layer: 'fills' | 'marks', ctx: CanvasRenderingContext2D, { width, height }: { width: number; height: number }): void {
-    const { studies, snapshot, times } = this.get();
+    const { studies, snapshot, times, pointer } = this.get();
     if (!snapshot) return;
     ctx.font = `11px ${themeFont().ui}`;
     ctx.textBaseline = 'middle';
@@ -69,7 +71,7 @@ export class OptionsPrimitive implements ISeriesPrimitive<Time> {
     const logo = this.chart?.panes().length === 1;
     // A boxed study goes on last, so no other study's lines cross it.
     for (const spec of [...studies].sort((a, b) => Number(PAINTERS[a.kind].onTop ?? false) - Number(PAINTERS[b.kind].onTop ?? false))) {
-      PAINTERS[spec.kind][layer]?.({ ctx, width, height, spec, snapshot, times, logo, priceToY: this.priceToY, timeToX: (t) => timeToX(this.chart, times, t) });
+      PAINTERS[spec.kind][layer]?.({ ctx, width, height, spec, snapshot, times, logo, pointer, priceToY: this.priceToY, timeToX: (t) => timeToX(this.chart, times, t) });
     }
   }
 }

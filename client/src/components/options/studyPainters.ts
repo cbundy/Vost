@@ -19,6 +19,7 @@ import { breakdown, breakdownBars, breakdownNote, fewerExpiriesNote, LABEL_LINE,
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
 import { matrixCells, NO_GAMMA_EXPOSURE, strikeMatrix } from './strikeMatrix';
 import { laneBands, laneBuckets } from './strikeLanes';
+import { cellAt, surfaceCells, surfaceColor, surfaceFigures, surfaceReadout } from './volSurface';
 
 /** What a painter draws with: the pane, the study, the figures and the chart's coordinates. */
 export interface PaintArgs extends MoveView {
@@ -31,11 +32,15 @@ export interface PaintArgs extends MoveView {
   times: readonly number[];
   /** The pane carries the chart library's attribution mark, bottom left. */
   logo: boolean;
+  /** The crosshair's place in the price pane, followed while a study that reads it is on the chart. */
+  pointer: { x: number; y: number } | null;
 }
 
 export interface Painter {
   /** Drawn after the other studies, over their lines. */
   onTop?: boolean;
+  /** Draws something of the cell under the crosshair: it is followed and repainted while the study is on the chart. */
+  readsPointer?: boolean;
   /** Areas, behind the candles. */
   fills?: (args: PaintArgs) => void;
   /** Lines, bars and labels, over the candles. The context comes with the label font and a middle baseline. */
@@ -449,6 +454,26 @@ const ivSmile: Painter = {
   },
 };
 
+const surface: Painter = {
+  readsPointer: true,
+  marks({ ctx, width, height, spec, snapshot, priceToY, pointer }) {
+    const plots = STUDY_PLOTS['volatility-surface'];
+    const low = paintOf(spec, plots.low);
+    const high = paintOf(spec, plots.high);
+    // One scale, not two signs: without either end there is nothing to colour.
+    if (!low || !high) return;
+    const board = surfaceCells(surfaceFigures(snapshot, spec.params.expiries), width, height, priceToY);
+    for (const cell of board.cells) {
+      ctx.fillStyle = surfaceColor(low, high, cell.share);
+      ctx.fillRect(cell.x, cell.y, cell.width, cell.height);
+    }
+    for (const { expiry, x, y } of board.headers) label(ctx, formatExpiryDay(expiry), x, y, theme.muted, 'center');
+    const cell = pointer && cellAt(board, pointer.x, pointer.y);
+    if (cell) label(ctx, surfaceReadout(cell), board.left - LABEL_PAD, Math.min(height - LABEL_LINE / 2, cell.y + cell.height / 2), theme.text);
+  },
+  note: (spec, snapshot) => (surfaceFigures(snapshot, spec.params.expiries).rows.length === 0 ? NO_IMPLIED_VOLATILITY : null),
+};
+
 export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'gex-profile': profile,
   'expected-move': band,
@@ -464,6 +489,7 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'strike-lanes': lanes,
   'iv-term-structure': termStructure,
   'iv-smile': ivSmile,
+  'volatility-surface': surface,
 };
 
 /** The notes of the studies drawn from these figures, by study id. */

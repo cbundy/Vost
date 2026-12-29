@@ -87,18 +87,24 @@ export interface MatrixBoard {
   top: MatrixCell | null;
 }
 
+/** Where a board of one column per expiry and one row per strike stands on the price pane. */
+export interface BoardLayout {
+  /** The board's left edge. */
+  left: number;
+  /** One per column: its expiry, and the middle of its name. */
+  headers: Array<{ expiry: number; x: number; y: number }>;
+  /** The rows that show, each with the height of its middle. */
+  rows: Array<MatrixRow & { y: number }>;
+  /** One height for every row. */
+  height: number;
+}
+
 /**
- * The board on screen: the columns against the pane's right edge, nearest expiry leftmost, the far ones dropped where
- * they would take more than half the width; a row at each strike's price, below the line of expiry names. `shown` is
- * false for a sign whose cells are turned off, which then take no part in the scale.
+ * The layout of a board (the Strike Matrix and the Volatility Surface): the columns against the pane's right edge,
+ * nearest expiry leftmost, the far ones dropped where they would take more than half the width; a row at each strike's
+ * price, below the line of expiry names, without the rows that have no figure in a column shown.
  */
-export function matrixCells(
-  matrix: StrikeMatrix,
-  paneWidth: number,
-  paneHeight: number,
-  priceToY: (price: number) => number | null,
-  shown: (row: MatrixCell['row']) => boolean = () => true,
-): MatrixBoard {
+export function boardLayout(matrix: StrikeMatrix, paneWidth: number, paneHeight: number, priceToY: (price: number) => number | null): BoardLayout {
   const fit = matrix.rows.length === 0 ? 0 : Math.floor((paneWidth * BOARD_SHARE) / COLUMN_WIDTH);
   const expiries = matrix.expiries.slice(0, fit);
   const left = paneWidth - expiries.length * COLUMN_WIDTH;
@@ -108,21 +114,39 @@ export function matrixCells(
   const boardTop = headerTop + HEADER_HEIGHT;
   const placed = matrix.rows.flatMap((row) => {
     const y = expiries.some((e) => row.cells.has(e)) ? priceToY(row.strike) : null;
-    return y === null || y < boardTop || y > paneHeight ? [] : [{ cells: row.cells, y }];
+    return y === null || y < boardTop || y > paneHeight ? [] : [{ ...row, y }];
   });
   // Under a pixel between two strikes, the bars' least height would run into the neighbour.
   const height = Math.min(gexBarHeight(placed), ...placed.slice(1).map((row, i) => Math.abs(row.y - placed[i].y)));
-  const cells: MatrixCell[] = placed
-    .filter(({ y }) => y - height / 2 >= boardTop)
-    .flatMap(({ cells: values, y }) =>
-      expiries.flatMap((expiry, i) => {
-        const value = values.get(expiry);
-        const row = value !== undefined && value > 0 ? ('positive' as const) : ('negative' as const);
-        if (value === undefined || !shown(row)) return [];
-        // A pixel of ground between the columns.
-        return [{ x: left + i * COLUMN_WIDTH + 1, y: y - height / 2, width: COLUMN_WIDTH - 1, height, value, row, alpha: 0 }];
-      }),
-    );
+  return { left, headers, rows: placed.filter(({ y }) => y - height / 2 >= boardTop), height };
+}
+
+/** The box of a row's cell in a column, with a pixel of ground between the columns. */
+export function cellBox({ left, height }: BoardLayout, column: number, y: number): { x: number; y: number; width: number; height: number } {
+  return { x: left + column * COLUMN_WIDTH + 1, y: y - height / 2, width: COLUMN_WIDTH - 1, height };
+}
+
+/**
+ * The board on screen (`boardLayout`). `shown` is false for a sign whose cells are turned off, which then take no part
+ * in the scale.
+ */
+export function matrixCells(
+  matrix: StrikeMatrix,
+  paneWidth: number,
+  paneHeight: number,
+  priceToY: (price: number) => number | null,
+  shown: (row: MatrixCell['row']) => boolean = () => true,
+): MatrixBoard {
+  const layout = boardLayout(matrix, paneWidth, paneHeight, priceToY);
+  const { left, headers } = layout;
+  const cells: MatrixCell[] = layout.rows.flatMap(({ cells: values, y }) =>
+    headers.flatMap(({ expiry }, i) => {
+      const value = values.get(expiry);
+      const row = value !== undefined && value > 0 ? ('positive' as const) : ('negative' as const);
+      if (value === undefined || !shown(row)) return [];
+      return [{ ...cellBox(layout, i, y), value, row, alpha: 0 }];
+    }),
+  );
   let top: MatrixCell | null = null;
   for (const cell of cells) if (!top || Math.abs(cell.value) > Math.abs(top.value)) top = cell;
   for (const cell of cells) cell.alpha = Math.abs(cell.value) / Math.abs(top!.value);

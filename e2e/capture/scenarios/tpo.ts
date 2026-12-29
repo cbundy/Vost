@@ -5,7 +5,7 @@ export const tpo: Scenario = {
   name: 'tpo',
   touch: ['narrow'],
   description:
-    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks, the Color tab with its scheme list, another scheme with blocks only, solid lines and highlights, and the settings kept after a reload',
+    'Time Price Opportunity on the demo 1h chart: chosen from the chart type menu (checked there), its daily letter profiles with the POC and value area, zoomed in to read the letters, zoomed out to filled blocks, kept after a reload, on an exchange market whose 30m bars come from the server, and its settings dialog: the General tab, custom sessions, 1h blocks, the Color tab with its scheme list, another scheme with blocks only, solid lines and highlights, the Profile tab with a value area out of range refused, lines extended to the right edge with the midpoint, a thick coloured POC, the initial balance and single prints, and the settings kept after a reload',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -126,7 +126,7 @@ export const tpo: Scenario = {
       await openSettings();
       const tabs = await dialog.getByRole('tab').allTextContents();
       check('six tabs in order', tabs.join() === 'General,Color,Profile,Volume,Style,Visibility', tabs.join());
-      check('General and Color are enabled', (await dialog.getByRole('tab', { disabled: true }).count()) === 4);
+      check('General, Color and Profile are enabled', (await dialog.getByRole('tab', { disabled: true }).count()) === 3);
       check('day / evening waits for custom sessions', await dialog.getByRole('switch', { name: /Day \/ evening/ }).isDisabled());
       check('times wait for custom hours', (await field('Start time').isDisabled()) && (await field('End time').isDisabled()));
       const size = dialog.getByRole('combobox', { name: 'Row size', exact: true });
@@ -210,11 +210,41 @@ export const tpo: Scenario = {
       await ctx.screenshot('colors-blocks');
     });
 
+    await ctx.step('the Profile tab', async () => {
+      await openSettings();
+      await dialog.getByRole('tab', { name: 'Profile', exact: true }).click();
+      check('the value area is 70%', (await field('Value Area').inputValue()) === '70');
+      await field('Value Area').fill('101');
+      check('101% is refused', (await dialog.getByRole('alert').count()) === 1);
+      await field('Value Area').fill('70');
+      check('70% is taken', (await dialog.getByRole('alert').count()) === 0);
+      await ctx.screenshot('settings-profile');
+      await field('Show VAL label').scrollIntoViewIfNeeded();
+      await ctx.screenshot('settings-profile-levels');
+    });
+
+    await ctx.step('right-edge lines, the midpoint, a thick coloured POC and the initial balance', async () => {
+      await close();
+      await settle();
+      const before = await painted();
+      await openSettings();
+      await dialog.getByRole('tab', { name: 'Profile', exact: true }).click();
+      await choose('Extend lines', 'To right edge');
+      for (const name of ['Midpoint', 'Initial balance', 'Single prints']) await toggle(name);
+      await field('POC color').fill('#e0409a');
+      await field('POC thickness').fill('3');
+      await close();
+      await settle();
+      check('the chart redrew with its levels', !before.equals(await painted()));
+      await ctx.screenshot('profile-levels');
+    });
+
     await ctx.step('the settings are kept after a reload', async () => {
       await page.waitForTimeout(1000);
       const saved = ((await ctx.settings.get('prefs.v1')) as { tpoSettings?: Record<string, unknown> }).tpoSettings;
       check('saved', saved?.blockMinutes === 60 && saved.customSessions === true && saved.startMinutes === 570 && saved.endMinutes === 960, JSON.stringify(saved));
       check('colours saved', saved?.colorScheme === 'scheme-3' && saved.blockDisplay === 'blocks' && saved.levelLineStyle === 'solid' && saved.highlightOpen === true && saved.customColorsOn === false, JSON.stringify(saved));
+      check('levels saved', saved?.extendLines === 'right' && saved.midpoint === true && saved.pocColor === '#e0409a' && saved.pocThickness === 3 && saved.initialBalance === true && saved.singlePrints === true, JSON.stringify(saved));
       await page.reload();
       await ctx.waitForChart();
       await row.waitFor();

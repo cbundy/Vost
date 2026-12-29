@@ -24,7 +24,7 @@ const snapshot = {
 /** What a paint of both layers filled, stroked and wrote. */
 function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot, params?: Record<string, number>, panes = 1) {
   const spec = defaultIndicator(kind);
-  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...spec, params: { ...spec.params, ...params }, ...(style && { style }) }]), snapshot: held, times: [0, 100, 200] };
+  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...spec, params: { ...spec.params, ...params }, ...(style && { style }) }]), snapshot: held, times: [0, 100, 200], pointer: null };
   const prim = new OptionsPrimitive(() => drawing);
   const requestUpdate = vi.fn();
   prim.attached({
@@ -232,7 +232,7 @@ describe('OptionsPrimitive', () => {
   });
 
   it('paints the dashboard over every other study, whatever order they were added in', () => {
-    const drawing: OptionsDrawing = { studies: optionsStudies([defaultIndicator('options-dashboard'), defaultIndicator('gex-profile')]), snapshot: figures, times: [] };
+    const drawing: OptionsDrawing = { studies: optionsStudies([defaultIndicator('options-dashboard'), defaultIndicator('gex-profile')]), snapshot: figures, times: [], pointer: null };
     const prim = new OptionsPrimitive(() => drawing);
     prim.attached({ chart: { panes: () => [0] }, series: { priceToCoordinate: (price: number) => 500 - price }, requestUpdate: () => undefined } as never);
     const texts: string[] = [];
