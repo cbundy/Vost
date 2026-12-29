@@ -141,7 +141,7 @@ describe('chain table', () => {
 
 describe('flow tape', () => {
   it('lists the trades in the order given, and says when there are none', () => {
-    const trade = { instrument: 'BTC-X-100-C', size: 2, premium: 1500, iv: 0.555, time: Date.UTC(2026, 11, 28, 9, 42, 7) };
+    const trade = { id: '1', combo: false, block: false, instrument: 'BTC-X-100-C', size: 2, premium: 1500, iv: 0.555, time: Date.UTC(2026, 11, 28, 9, 42, 7) };
     const html = renderToStaticMarkup(createElement(TradeTable, { trades: [{ ...trade, side: 'sell' }, { ...trade, side: 'buy', time: trade.time - 1000 }] }));
     expect(html).toContain('<td>09:42:07</td><td>BTC-X-100-C</td><td class="sell">Sell</td><td>2</td><td>+$1.5K</td><td>55.5%</td>');
     expect(html.indexOf('09:42:07')).toBeLessThan(html.indexOf('09:42:06'));

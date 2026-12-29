@@ -239,7 +239,7 @@ const recorder = createRecorder({
   adapters,
   ctx: () => ({ fetch: apiDeps.fetch, symbols: apiDeps.symbols }),
 });
-const optionsRecorder = createOptionsRecorder({ config: optionsRecordConfig, store: optionsHistory, options: apiDeps.options, fetch: apiDeps.fetch });
+const optionsRecorder = createOptionsRecorder({ config: optionsRecordConfig, store: optionsHistory, options: apiDeps.options, tradeWindow: apiDeps.tradeWindow, fetch: apiDeps.fetch });
 
 const pollEnv = Number(process.env.VOST_ALERT_POLL ?? 60);
 const telegramConfig = readTelegramConfig(process.env, (line) => console.warn(line));

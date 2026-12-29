@@ -10,6 +10,7 @@ import { liveFeed } from '../../server/live/feeds.ts';
 import { openUpstream, type UpstreamSocket } from '../../server/live/socket.ts';
 import { createApiDeps } from '../../server/api.ts';
 import { loadOptionsSnapshot } from '../../server/options/snapshot.ts';
+import { topContracts } from '../../shared/optionsFlow.ts';
 import { OPTIONS_CURRENCIES } from '../../shared/options.ts';
 import { createCnHkAdapter } from '../../server/providers/cnhk/index.ts';
 import { adapters } from '../../server/providers/index.ts';
@@ -188,19 +189,46 @@ describe('fake upstream REST, through the real adapters and the real fetch', () 
     const deps = createApiDeps();
     for (const currency of OPTIONS_CURRENCIES) {
       const before = fake.requests.length;
-      const snapshot = await deps.options.get(currency, () => loadOptionsSnapshot(currency, {}));
+      const snapshot = await deps.options.get(currency, () => loadOptionsSnapshot(currency, {}, deps.tradeWindow));
       const asked = fake.requests.slice(before);
       expect(new Set(asked.map((r) => r.host))).toEqual(new Set(['www.deribit.com']));
-      expect(asked.map((r) => r.path.split('?')[0].split('/').pop()).sort()).toEqual(['get_book_summary_by_currency', 'get_index_price', 'get_instruments', 'get_last_trades_by_currency', 'get_volatility_index_data']);
+      expect(asked.map((r) => r.path.split('?')[0].split('/').pop()).sort()).toEqual(['get_book_summary_by_currency', 'get_index_price', 'get_instruments', 'get_last_trades_by_currency_and_time', 'get_volatility_index_data']);
       expect(snapshot.expiries).toHaveLength(3);
       expect(snapshot.instruments.length).toBeGreaterThan(20);
-      expect(snapshot.trades.length).toBeGreaterThan(5);
+      expect(snapshot.trades).toHaveLength(100);
+      expect(snapshot.flow.complete).toBe(true);
+      expect(snapshot.flow.contracts.length).toBeGreaterThan(20);
+      expect(topContracts(snapshot.flow, snapshot.instruments, 'unusual', false).length).toBeGreaterThan(0);
+      expect(topContracts(snapshot.flow, snapshot.instruments, 'sweeps', false).length).toBeGreaterThan(0);
       expect(snapshot.dvol.length).toBeGreaterThan(160);
       expect(snapshot.summary.expectedMove!.move).toBeGreaterThan(0);
       expect(snapshot.summary.riskReversal25).not.toBeNull();
       expect(snapshot.summary.topNode).not.toBeNull();
       expect(snapshot.summary.putCallRatio).toBeGreaterThan(0);
     }
+  });
+
+  it('pages the Deribit trades of the asked range with has_more, with combos, blocks and sweeps among them', async () => {
+    const to = Date.now() - 3_600_000;
+    const from = to - 6 * 3_600_000;
+    const ask = async (start: number, count: number) => {
+      const res = await fetch(`${fake.url}/https/www.deribit.com/api/v2/public/get_last_trades_by_currency_and_time?currency=BTC&kind=option&start_timestamp=${start}&end_timestamp=${to}&count=${count}&sorting=asc`);
+      return ((await res.json()) as { result: { trades: Array<Record<string, any>>; has_more: boolean } }).result;
+    };
+    const all = await ask(from, 1000);
+    expect(all.has_more).toBe(false);
+    const times = all.trades.map((t) => t.timestamp as number);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    expect(times[0]).toBeGreaterThanOrEqual(from);
+    expect(times.at(-1)).toBeLessThanOrEqual(to);
+    expect(new Set(all.trades.map((t) => t.trade_id)).size).toBe(all.trades.length);
+    expect(all.trades.some((t) => t.combo_id)).toBe(true);
+    expect(all.trades.some((t) => t.block_trade_id)).toBe(true);
+
+    const first = await ask(from, 50);
+    expect(first).toEqual({ trades: all.trades.slice(0, 50), has_more: true });
+    const next = await ask(first.trades.at(-1)!.timestamp, 50);
+    expect(next.trades.map((t) => t.trade_id)).toContain(all.trades[50].trade_id);
   });
 
   it('answers 404 for a host it does not know', async () => {

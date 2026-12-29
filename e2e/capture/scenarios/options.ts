@@ -1,7 +1,7 @@
 import type { Page } from 'playwright';
-import type { OptionsSnapshot } from '../../../shared/options.ts';
+import type { OptionsHistory, OptionsHistoryRow, OptionsSnapshot } from '../../../shared/options.ts';
 import { MODE_IDS } from '../../../shared/themes.ts';
-import type { Scenario, ScenarioContext } from '../scenario.ts';
+import { VIEWPORTS, type Scenario, type ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 
 const PREFS = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h' };
@@ -25,9 +25,7 @@ async function fits(page: Page, where: string): Promise<void> {
  */
 async function pricedLikeTheChart(page: Page): Promise<void> {
   await page.route('**/api/options?*', async (route) => {
-    // The first fetch may come before the candles: wait for the legend to show a close.
-    const legend = await page.locator('.chart-legend .legend-head', { hasText: /C\s*\d/ }).innerText();
-    const close = Number(/C\s*([\d,.]+)/.exec(legend)![1].replaceAll(',', ''));
+    const close = await lastClose(page);
     const answer = await route.fetch();
     const snapshot = (await answer.json()) as OptionsSnapshot;
     const scale = close / snapshot.spot;
@@ -43,6 +41,113 @@ async function pricedLikeTheChart(page: Page): Promise<void> {
     if (summary.topNode) summary.topNode.strike = Math.round(summary.topNode.strike * scale);
     await route.fulfill({ response: answer, json: snapshot });
   });
+}
+
+/** The last close the legend shows: the first fetch may come before the candles, so this waits for one. */
+async function lastClose(page: Page): Promise<number> {
+  const legend = await page.locator('.chart-legend .legend-head', { hasText: /C\s*\d/ }).innerText();
+  return Number(/C\s*([\d,.]+)/.exec(legend)![1].replaceAll(',', ''));
+}
+
+/**
+ * A day of 5-minute recordings up to `to`, priced like the chart, of which the last of each `step` is answered, as the
+ * server does (its recorder is off here). The walls change every four hours and pulse within them, so a column out of
+ * line with its candle would show.
+ */
+function seededRows(close: number, to: number, step: number): OptionsHistoryRow[] {
+  const gap = Math.round(close * 0.004);
+  const strikes = Array.from({ length: 15 }, (_, i) => Math.round(close) + (i - 7) * gap);
+  const rows = new Map<number, OptionsHistoryRow>();
+  for (let time = Math.ceil((to - 86_400) / 300) * 300; time <= to; time += 300) {
+    const block = Math.floor(time / 14_400);
+    const pulse = 0.7 + 0.3 * Math.sin(time / 2700);
+    const call = 9 + (block % 3);
+    const put = 3 + (block % 2) * 2;
+    const nets = strikes.map((strike, i): [number, number] => {
+      const size = (at: number) => Math.exp(-((i - at) ** 2) / 3);
+      return [strike, Math.round(1e7 * pulse * (size(call) - 0.8 * size(put) + (i < 7 ? -0.05 : 0.05)))];
+    });
+    rows.set(Math.floor(time / step), { time, spot: close, total: 0, above: 0, below: 0, strikes: nets });
+  }
+  return [...rows.values()];
+}
+
+/** Answers the options history with the seeded day, or with nothing recorded. */
+async function seededHistory(page: Page, recorded: boolean): Promise<void> {
+  await page.unroute('**/api/options/history?*');
+  await page.route('**/api/options/history?*', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const [from, to, step] = ['from', 'to', 'step'].map((name) => Number(query.get(name)));
+    const rows = recorded ? seededRows(await lastClose(page), to, step) : [];
+    const json: OptionsHistory = { currency: 'BTC', interval: 300, from, to, since: rows[0]?.time ?? null, rows };
+    await route.fulfill({ json });
+  });
+}
+
+/** Options Heatmap on BTC 1h over a seeded day, its Style rows, and its note while nothing is recorded. */
+async function heatmap(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = page.locator('.legend-row', { hasText: 'Options Heatmap' });
+  const add = async () => {
+    await open(ctx, { sidePanel: 'options' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.getByRole('button', { name: 'Add Options Heatmap' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await row.waitFor();
+    await page.locator('.topbar-toolbar, .topbar').getByRole('button', { name: '1h', pressed: true }).first().waitFor();
+  };
+  const settle = async () => {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300);
+  };
+
+  await ctx.step('the + of Options Heatmap colours the recorded strikes behind the BTC candles', async () => {
+    // Leave the page before seeding: what it still has to save would overwrite the seed.
+    await page.goto('about:blank');
+    // The studies of the steps before are saved with the layout: start from one chart again.
+    await ctx.settings.put('layout.v1', {});
+    await seededHistory(page, true);
+    const answered = page.waitForResponse('**/api/options/history?*');
+    await add();
+    await answered;
+    // Zoom in at the last bar, so the recorded day fills a good part of the pane and stays in view.
+    const box = (await page.locator('.chart-container').boundingBox())!;
+    await page.mouse.move(box.x + box.width - 110, box.y + box.height / 2);
+    for (let i = 0; i < (narrow ? 2 : 8); i++) await page.mouse.wheel(0, -100);
+    await settle();
+    if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('Options Heatmap has a note over seeded rows');
+  });
+  await ctx.screenshot('heatmap');
+
+  if (!narrow) {
+    await ctx.step('the Style rows of Options Heatmap', async () => {
+      await row.hover();
+      await page.getByRole('button', { name: 'Options Heatmap - Settings' }).click();
+      await page.getByRole('dialog').getByRole('tab', { name: 'Style' }).click();
+      await settle();
+    });
+    await ctx.screenshot('heatmap-settings');
+    await page.keyboard.press('Escape');
+  }
+
+  await ctx.step('nothing recorded yet is noted on the legend row', async () => {
+    await page.goto('about:blank');
+    await seededHistory(page, false);
+    // The study was saved with the layout: the reload brings it back.
+    await open(ctx, { sidePanel: 'options' });
+    await row.locator('.legend-row-note', { hasText: 'No options history yet' }).waitFor();
+    await settle();
+  });
+  await ctx.screenshot('heatmap-empty');
+  await row.hover();
+  await page.getByRole('button', { name: 'Options Heatmap - Remove' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options/history?*');
 }
 
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
@@ -68,7 +173,7 @@ async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, another tab, the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Options Heatmap over a seeded history with its Style rows and empty note, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -137,6 +242,7 @@ export const options: Scenario = {
       await chain.scrollIntoViewIfNeeded();
       await ctx.screenshot('chain');
       await chainViews();
+      await heatmap(ctx);
       return;
     }
 
@@ -265,5 +371,8 @@ export const options: Scenario = {
     });
     await ctx.screenshot('studies-unavailable');
     await page.unroute('**/api/options?*');
+
+    await page.setViewportSize(VIEWPORTS.desktop);
+    await heatmap(ctx);
   },
 };

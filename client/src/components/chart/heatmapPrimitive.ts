@@ -8,9 +8,10 @@
  */
 import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time } from 'lightweight-charts';
 import { MAX_COLUMNS, MAX_ROWS, slotOf, type BookHeatmap, type HeatColumn } from '../../lib/bookHeatmap';
-import { lastAtOrBefore, timeToLogical } from '../../lib/drawingGeometry';
+import { lastAtOrBefore } from '../../lib/drawingGeometry';
 import { colorAlphaPct, colorToHex } from '../../lib/plotStyle';
 import type { MainSeriesApi } from './mainSeries';
+import { timeToX } from './timeToX';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -106,8 +107,8 @@ export class HeatmapPrimitive implements ISeriesPrimitive<Time> {
     const from = heat.oldest;
     const to = Math.min(heat.newest + 1, Math.floor(until));
     for (const [a, b] of this.segments(times, from, to)) {
-      const x0 = this.timeToX(times, a);
-      const x1 = this.timeToX(times, b);
+      const x0 = timeToX(this.chart, times, a);
+      const x1 = timeToX(this.chart, times, b);
       if (x0 === null || x1 === null || x1 <= 0 || x0 >= width) continue;
       this.drawSlice(ctx, a, b - a, x0, x1, height);
     }
@@ -138,16 +139,6 @@ export class HeatmapPrimitive implements ISeriesPrimitive<Time> {
       start = end;
     }
     return out;
-  }
-
-  private timeToX(times: readonly number[], t: number): number | null {
-    // lightweight-charts answers 0 for a bar index that is not whole, so a time between two bars is placed between theirs.
-    const scale = this.chart?.timeScale();
-    const logical = timeToLogical(times, t);
-    const at = Math.floor(logical);
-    const left = scale?.logicalToCoordinate(at as never) ?? null;
-    const right = scale?.logicalToCoordinate((at + 1) as never) ?? null;
-    return left === null || right === null ? null : left + (logical - at) * (right - left);
   }
 
   private drawSlice(ctx: CanvasRenderingContext2D, second: number, seconds: number, x0: number, x1: number, height: number): void {

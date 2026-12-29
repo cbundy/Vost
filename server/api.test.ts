@@ -769,7 +769,7 @@ describe('GET /api/options', () => {
     const results: Record<string, unknown> = {
       get_instruments: [{ instrument_name: name, strike: 100, option_type: 'call', expiration_timestamp: Date.UTC(2099, 0, 1), contract_size: 1 }],
       get_book_summary_by_currency: [{ instrument_name: name, bid_price: 0.09, ask_price: 0.11, mark_price: 0.1, mark_iv: 55, open_interest: 10, volume: 1, underlying_price: 100 }],
-      get_last_trades_by_currency: { trades: [] },
+      get_last_trades_by_currency_and_time: { trades: [], has_more: false },
       get_index_price: { index_price: 100 },
       get_volatility_index_data: { data: [] },
     };
@@ -792,7 +792,7 @@ describe('GET /api/options', () => {
     upstream = deribit;
     const r = await get(`/api/options?currency=${asked}`);
     expect(r.status).toBe(200);
-    expect(Object.keys(r.body).sort()).toEqual(['asOf', 'currency', 'dvol', 'expiries', 'instruments', 'spot', 'summary', 'trades']);
+    expect(Object.keys(r.body).sort()).toEqual(['asOf', 'currency', 'dvol', 'expiries', 'flow', 'instruments', 'spot', 'summary', 'trades']);
     expect(r.body.currency).toBe(currency);
     expect(Object.keys(r.body.instruments[0]).sort()).toEqual(['ask', 'bid', 'contractSize', 'delta', 'expiry', 'forward', 'gamma', 'mark', 'markIv', 'name', 'openInterest', 'strike', 'type', 'volume']);
     expect(r.body.instruments[0].name).toMatch(new RegExp(`^${currency}-`));

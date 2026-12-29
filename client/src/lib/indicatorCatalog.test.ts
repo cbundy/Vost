@@ -56,6 +56,7 @@ describe('indicator catalogue', () => {
     const kinds = tabEntries('popular', [], []).map((e) => e.kind);
     expect(kinds).not.toContain('gex-profile');
     expect(kinds).not.toContain('expected-move');
+    expect(kinds).not.toContain('options-heatmap');
   });
 
   it('searches name, category and description, ignoring case; an empty query keeps all', () => {

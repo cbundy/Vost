@@ -12,7 +12,7 @@ import type { IndicatorStyle } from './plotStyle';
 import { EXPIRY_ALL, EXPIRY_NEAREST } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'options-heatmap' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -230,6 +230,14 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [expiryParam(EXPIRY_ALL)],
     defaultColor: '#a855f7',
     description: 'Net gamma exposure over hypothetical spot prices, with the gamma flip (BTC and ETH)',
+  },
+  'options-heatmap': {
+    kind: 'options-heatmap',
+    name: 'Options Heatmap',
+    pane: 'main',
+    params: [],
+    defaultColor: '#23d18b',
+    description: 'Recorded gamma exposure per strike over time, behind the candles (BTC and ETH)',
   },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',

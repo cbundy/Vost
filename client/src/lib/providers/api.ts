@@ -3,7 +3,7 @@
  * server's `/api/*` (same origin, relative URLs only). The server owns the
  * upstream calls, so the browser never meets an upstream host or its CORS rules.
  */
-import type { OptionsCurrency, OptionsSnapshot } from '../../../../shared/options.ts';
+import type { OptionsCurrency, OptionsHistory, OptionsSnapshot } from '../../../../shared/options.ts';
 import type { ApiError, Candle, MarketInfo, PerpStats, ProviderInfo, QuoteKey, QuoteResult, SymbolSuggestion, VenuesResult } from '../../../../shared/market.ts';
 import type { HistoryRequest } from './http';
 
@@ -45,6 +45,11 @@ export function fetchPerpStatsApi(provider: string, symbol: string, signal?: Abo
 
 export function fetchOptionsApi(currency: OptionsCurrency, signal?: AbortSignal): Promise<OptionsSnapshot> {
   return getJson<OptionsSnapshot>('options', { currency }, signal);
+}
+
+/** The recorded options history of `from`..`to` (unix seconds), one row per `step` seconds. */
+export function fetchOptionsHistoryApi(currency: OptionsCurrency, from: number, to: number, step: number, signal?: AbortSignal): Promise<OptionsHistory> {
+  return getJson<OptionsHistory>('options/history', { currency, from, to, step }, signal);
 }
 
 /** One entry per item, in order (at most 40); a symbol that failed carries `error`. */

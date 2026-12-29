@@ -284,6 +284,8 @@ describe('options studies', () => {
   it('lists its colour rows for the Style tab', () => {
     expect(plotRowsBuiltin(defaultIndicator('gex-profile')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true], ['Top node', true]]);
     expect(plotRowsBuiltin(defaultIndicator('expected-move')).map((r) => r.title)).toEqual(['Band']);
+    expect(defaultIndicator('options-heatmap').params).toEqual({});
+    expect(plotRowsBuiltin(defaultIndicator('options-heatmap')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true]]);
   });
 });
 

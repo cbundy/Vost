@@ -38,14 +38,14 @@ describe('Levels tab', () => {
     expect([on['aria-pressed'], on.children]).toEqual([true, 'Levels on chart']);
   });
 
-  it('each + of the three studies adds one more, and the other nine stay disabled', () => {
+  it('each + of the four studies adds one more, and the other eight stay disabled', () => {
     const onAdd = vi.fn();
     const adds = buttons([{ kind: 'gex-profile' }], onAdd).filter((b) => b.props.className === 'options-add');
     const open = adds.filter((b) => !b.props.disabled);
-    expect(open.map((b) => b.props['aria-label'])).toEqual(['Add GEX Profile', 'Add Expected Move', 'Add GEX Curve']);
+    expect(open.map((b) => b.props['aria-label'])).toEqual(['Add GEX Profile', 'Add Expected Move', 'Add GEX Curve', 'Add Options Heatmap']);
     open.forEach((b) => b.props.onClick!());
-    expect(onAdd.mock.calls).toEqual([['gex-profile'], ['expected-move'], ['gex-curve']]);
-    expect(adds.filter((b) => b.props.disabled)).toHaveLength(9);
-    expect(renderToStaticMarkup(createElement(LevelsList, { indicators: [], onAdd })).match(/title="Coming soon"/g)).toHaveLength(9);
+    expect(onAdd.mock.calls).toEqual([['gex-profile'], ['expected-move'], ['gex-curve'], ['options-heatmap']]);
+    expect(adds.filter((b) => b.props.disabled)).toHaveLength(8);
+    expect(renderToStaticMarkup(createElement(LevelsList, { indicators: [], onAdd })).match(/title="Coming soon"/g)).toHaveLength(8);
   });
 });
