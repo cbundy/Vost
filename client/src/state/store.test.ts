@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DOM_SETTINGS } from '../lib/domSettings';
 import { DEFAULT_FOOTPRINT_SETTINGS } from '../lib/footprintSettings';
+import { DEFAULT_TPO_SETTINGS } from '../lib/tpoSettings';
 import { DEFAULT_TAPE_SETTINGS } from '../lib/tapeSettings';
 import { afterEachCleanup, chartOf, markUsed, stubStorage, seedRaw, stored, storedRaw, track, snap } from './stateTestKit';
 
@@ -1084,6 +1085,33 @@ describe('chart registry and flat prefs', () => {
     track(useStore);
     useStore.getState().init();
     expect(getActiveChart().getState().footprintSettings).toEqual({ ...DEFAULT_FOOTPRINT_SETTINGS, unit: 'usd', candle: 'none' });
+  });
+
+  it('saves the TPO settings, restores them, and writes them only when not the defaults', async () => {
+    seedRaw('prefs.v1', JSON.stringify(seed()));
+    const { useStore, getActiveChart, layoutSnapshot } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    // A save made before there were settings loads the defaults.
+    expect(getActiveChart().getState().tpoSettings).toEqual(DEFAULT_TPO_SETTINGS);
+    expect(layoutSnapshot(useStore.getState()).charts[0]).not.toHaveProperty('tpoSettings');
+
+    getActiveChart().getState().setTpoSettings({ session: 'weekly', blockMinutes: 60, profileLength: -1 });
+    const saved = { ...DEFAULT_TPO_SETTINGS, session: 'weekly', blockMinutes: 60 };
+    expect(layoutSnapshot(useStore.getState()).charts[0].tpoSettings).toEqual(saved);
+    await vi.waitFor(() => expect(JSON.parse(storedRaw('prefs.v1')!).tpoSettings).toEqual(saved), { timeout: 3000 });
+
+    getActiveChart().getState().setTpoSettings(DEFAULT_TPO_SETTINGS);
+    expect(layoutSnapshot(useStore.getState()).charts[0]).not.toHaveProperty('tpoSettings');
+    await vi.waitFor(() => expect(JSON.parse(storedRaw('prefs.v1')!)).not.toHaveProperty('tpoSettings'), { timeout: 3000 });
+  });
+
+  it('loads saved TPO settings, each bad field as its default', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...seed(), tpoSettings: { session: 'monthly', blockMinutes: 7, startMinutes: 570 } }));
+    const { useStore, getActiveChart } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    expect(getActiveChart().getState().tpoSettings).toEqual({ ...DEFAULT_TPO_SETTINGS, session: 'monthly', startMinutes: 570 });
   });
 
   it('restores a saved Volume Footprint chart type', async () => {

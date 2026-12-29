@@ -127,7 +127,7 @@ export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
 export const MAX_VALUE_AREA_PCT = 100;
 export const MAX_POC_THICKNESS = 4;
 
-function oneOf<T>(options: readonly Option<T>[], value: unknown, fallback: T): T {
+export function oneOf<T>(options: readonly Option<T>[], value: unknown, fallback: T): T {
   return options.some((o) => o.value === value) ? (value as T) : fallback;
 }
 

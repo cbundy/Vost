@@ -7,7 +7,7 @@ import type { Calendar } from '../../../../shared/timeframes.ts';
 import { autoRowSize } from '../../lib/footprint';
 import { inferTick } from '../../lib/geometry/volume';
 import { withOpacity } from '../../lib/plotStyle';
-import { profileSession, splitSessions, tpoLetter, type TpoProfile, type TpoSession } from '../../lib/tpo';
+import { compositeSessions, cutProfiles, profileSession, splitSessions, tpoLetter, type SessionRule, type TpoProfile, type TpoSession } from '../../lib/tpo';
 import type { TpoSettings } from '../../lib/tpoSettings';
 import type { Candle } from '../../types';
 import type { MainSeriesApi } from './mainSeries';
@@ -31,12 +31,15 @@ export const LABEL_MIN_PITCH_PX = 96;
 /** Price labels are at least this far apart. */
 const LABEL_GAP_PX = 12;
 const LABEL_CLEAR_PX = 6;
+/** A fixed row size is widened where a profile would hold more rows than this: each is far below a pixel by then. */
+export const MAX_PROFILE_ROWS = 1000;
 
 export interface TpoDrawing {
   /** The candles the blocks are built from, ascending; empty while there are none. */
   blocks: readonly Candle[];
   blockSeconds: number;
-  calendar: Calendar;
+  /** Which session each moment belongs to; a new one recuts the sessions. */
+  rule: Calendar | SessionRule;
   /** The chart's own bars, which place each session on the time scale. */
   candles: readonly Candle[];
   barSeconds: number;
@@ -98,8 +101,8 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
   private series: MainSeriesApi | null = null;
   private requestUpdate: (() => void) | null = null;
   private readonly views: IPrimitivePaneView[];
-  private split: { blocks: readonly Candle[]; blockSeconds: number; calendar: Calendar; sessions: TpoSession[]; tick: number } | null = null;
-  private readonly profiles = new WeakMap<TpoSession, { key: string; profile: TpoProfile | null }>();
+  private split: { blocks: readonly Candle[]; rule: Calendar | SessionRule; key: string; sessions: TpoSession[]; tick: number } | null = null;
+  private readonly profiles = new WeakMap<TpoSession, { key: string; rowSize: number; profile: TpoProfile | null }>();
 
   constructor(private readonly get: () => TpoDrawing) {
     const renderer: IPrimitivePaneRenderer = {
@@ -135,21 +138,54 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
     this.requestUpdate?.();
   }
 
+  /** The automatic row size in ticks at the chart's present scale, or null before a price step is known. */
+  autoTicks(): number | null {
+    const perPixel = this.pricePerPixel();
+    if (perPixel === null || this.get().blocks.length === 0) return null;
+    const { tick } = this.sessions();
+    return Math.round(autoRowSize(perPixel, tick) / tick);
+  }
+
+  private pricePerPixel(): number | null {
+    if (!this.chart || !this.series) return null;
+    const { height } = this.chart.paneSize(0);
+    const top = this.series.coordinateToPrice(0);
+    const bottom = this.series.coordinateToPrice(height);
+    return top === null || bottom === null || height <= 0 ? null : Math.abs(top - bottom) / height;
+  }
+
+  /** The profiles to draw: the sessions cut and merged as the settings say. */
   private sessions(): { sessions: TpoSession[]; tick: number } {
-    const { blocks, blockSeconds, calendar } = this.get();
+    const { blocks, blockSeconds, rule, settings } = this.get();
+    const key = `${blockSeconds}|${settings.profileLength}|${settings.compositeSessions}`;
     let split = this.split;
-    if (!split || split.blocks !== blocks || split.blockSeconds !== blockSeconds || split.calendar !== calendar) {
-      split = this.split = { blocks, blockSeconds, calendar, sessions: splitSessions(blocks, blockSeconds, calendar), tick: inferTick(blocks) };
+    if (!split || split.blocks !== blocks || split.rule !== rule || split.key !== key) {
+      const sessions = compositeSessions(cutProfiles(splitSessions(blocks, blockSeconds, rule), settings.profileLength, blockSeconds), settings.compositeSessions);
+      split = this.split = { blocks, rule, key, sessions, tick: inferTick(blocks) };
     }
     return split;
   }
 
-  private profile(session: TpoSession, rowSize: number): TpoProfile | null {
-    const { valueAreaPct } = this.get().settings;
-    const key = `${rowSize}|${valueAreaPct}`;
+  /** A session's profile and the row size it has: `rowSize`, or a multiple of a fixed one far too fine for its range. */
+  private profile(session: TpoSession, rowSize: number): { rowSize: number; profile: TpoProfile | null } {
+    const { valueAreaPct, rowTicks } = this.get().settings;
+    const key = `${rowSize}|${valueAreaPct}|${rowTicks}`;
     let held = this.profiles.get(session);
-    if (held?.key !== key) this.profiles.set(session, (held = { key, profile: profileSession(session, rowSize, valueAreaPct) }));
-    return held.profile;
+    if (held?.key !== key) {
+      let size = rowSize;
+      if (rowTicks !== null) {
+        let low = Infinity;
+        let high = -Infinity;
+        for (const b of session.blocks) {
+          low = Math.min(low, b.low);
+          high = Math.max(high, b.high);
+        }
+        const times = Math.ceil((high - low) / rowSize / (MAX_PROFILE_ROWS - 1));
+        if (times > 1) size = Number((rowSize * times).toPrecision(12));
+      }
+      this.profiles.set(session, (held = { key, rowSize: size, profile: profileSession(session, size, valueAreaPct) }));
+    }
+    return held;
   }
 
   private paint(ctx: CanvasRenderingContext2D, paneWidth: number): void {
@@ -163,13 +199,11 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
     const at = Math.floor(range.from);
     const x0 = scale.logicalToCoordinate(at as never);
     const x1 = scale.logicalToCoordinate((at + 1) as never);
-    const { height } = chart.paneSize(0);
-    const top = series.coordinateToPrice(0);
-    const bottom = series.coordinateToPrice(height);
-    if (x0 === null || x1 === null || top === null || bottom === null || height <= 0) return;
+    const perPixel = this.pricePerPixel();
+    if (x0 === null || x1 === null || perPixel === null) return;
     const spacing = x1 - x0;
     const { sessions, tick } = this.sessions();
-    const rowSize = settings.rowTicks === null ? autoRowSize(Math.abs(top - bottom) / height, tick) : Number((settings.rowTicks * tick).toPrecision(12));
+    const wanted = settings.rowTicks === null ? autoRowSize(perPixel, tick) : Number((settings.rowTicks * tick).toPrecision(12));
     const cellWidth = (spacing * blockSeconds) / barSeconds;
     const y = (price: number) => series.priceToCoordinate(price) ?? 0;
 
@@ -189,7 +223,7 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
       const left = leftOf(session.time);
       // No profile is wider than its number of blocks.
       if (left === null || left > paneWidth || left + session.blocks.length * cellWidth < 0) continue;
-      const profile = this.profile(session, rowSize);
+      const { rowSize, profile } = this.profile(session, wanted);
       if (!profile) continue;
       const layout = layoutProfile(profile, rowSize, left, cellWidth, y);
       this.drawCells(ctx, layout.cells, layout.letters, colors, font);

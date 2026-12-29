@@ -243,7 +243,7 @@ describe('the Time Price Opportunity legend row', () => {
   const rows = (tpo: Parameters<typeof priceLegendRows>[7]) => priceLegendRows([spec('ema')], '1h', {}, null, null, {}, null, tpo);
 
   it('follows the indicators with no settings, its note a chip', () => {
-    expect(rows({ note: 'Loading 30m blocks' })[1]).toEqual({ id: 'tpo', kind: 'builtin', name: 'Time Price Opportunity', params: [], hidden: false, pending: false, chartType: true, note: 'Loading 30m blocks', chip: true });
+    expect(rows({ note: 'Loading 30m blocks' })[1]).toEqual({ id: 'tpo', kind: 'builtin', name: 'Time Price Opportunity', params: [], hidden: false, pending: false, chartType: true, settings: true, note: 'Loading 30m blocks', chip: true });
     expect(rows({ note: null })[1]).not.toHaveProperty('note');
   });
 

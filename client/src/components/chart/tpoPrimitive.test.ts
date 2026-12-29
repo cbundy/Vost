@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { UTC_CALENDAR } from '../../../../shared/timeframes';
 import { DEFAULT_TPO_SETTINGS } from '../../lib/tpoSettings';
 import type { Candle } from '../../types';
-import { LABEL_MIN_PITCH_PX, LETTER_HEIGHT_PX, LETTER_WIDTH_PX, TpoPrimitive, type TpoDrawing } from './tpoPrimitive';
+import { MAX_PROFILE_ROWS, LABEL_MIN_PITCH_PX, LETTER_HEIGHT_PX, LETTER_WIDTH_PX, TpoPrimitive, type TpoDrawing } from './tpoPrimitive';
 
 /** 2023-11-14 00:00:00 UTC. */
 const DAY0 = 1_699_920_000;
@@ -16,7 +16,7 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
   const drawing: TpoDrawing = {
     blocks: BARS,
     blockSeconds: 1800,
-    calendar: UTC_CALENDAR,
+    rule: UTC_CALENDAR,
     candles,
     barSeconds,
     settings: DEFAULT_TPO_SETTINGS,
@@ -139,6 +139,51 @@ describe('TpoPrimitive', () => {
     const [poc, vah, val] = setup().paint().labels;
     expect(poc.y - vah.y).toBeGreaterThanOrEqual(12);
     expect(val.y - poc.y).toBeGreaterThanOrEqual(12);
+  });
+
+  it('draws rows of a fixed number of ticks', () => {
+    const t = setup({ pxPerPrice: 6 });
+    // The bars' prices are whole: a tick is 1.
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, rowTicks: 2 };
+    const tops = [...new Set(t.paint().rects.map((r) => r.y))].sort((a, b) => a - b);
+    expect(tops[1] - tops[0]).toBe(12);
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, rowTicks: 5 };
+    const wider = [...new Set(t.paint().rects.map((r) => r.y))].sort((a, b) => a - b);
+    expect(wider[1] - wider[0]).toBe(30);
+  });
+
+  it('widens a fixed row size that would give a profile too many rows', () => {
+    const t = setup();
+    t.drawing.blocks = [bar(DAY0, 0, 100_000)];
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, rowTicks: 1 };
+    const { rects } = t.paint();
+    expect(rects.length).toBeGreaterThan(MAX_PROFILE_ROWS / 2);
+    expect(rects.length).toBeLessThanOrEqual(MAX_PROFILE_ROWS);
+  });
+
+  it('says the automatic row size in ticks, and none without bars or a chart', () => {
+    const t = setup({ pxPerPrice: 2 });
+    // 14 px rows at 0.5 a pixel are 7 ticks, rounded up to 10.
+    expect(t.prim.autoTicks()).toBe(10);
+    t.view.pxPerPrice = 20;
+    expect(t.prim.autoTicks()).toBe(1);
+    t.drawing.blocks = [];
+    expect(t.prim.autoTicks()).toBeNull();
+    t.drawing.blocks = BARS;
+    t.prim.detached();
+    expect(t.prim.autoTicks()).toBeNull();
+  });
+
+  it('cuts and merges the profiles as the settings say, redrawing on an edit', () => {
+    const t = setup();
+    expect(t.paint().labels).toHaveLength(6);
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, compositeSessions: 2 };
+    // Days two and three are one profile from day two's first bar; day one is another.
+    const merged = t.paint();
+    expect(merged.labels).toHaveLength(6);
+    expect(merged.rects.filter((r) => r.x === 48 * 12 - 6).length).toBeGreaterThan(0);
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, profileLength: 24 };
+    expect(t.paint().rects.some((r) => r.x === 24 * 12 - 6)).toBe(true);
   });
 
   it('draws nothing without bars, and repaints on request', () => {

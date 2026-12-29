@@ -10242,6 +10242,16 @@ fieldset.settings-row + fieldset.settings-row {
   opacity: 0.4;
   cursor: default;
 }
+/* Six tabs on one row, a phone's too; a switch leaves its label the room the fields' column would take. */
+.tpo-settings .ds-tabs {
+  gap: 2px;
+}
+.tpo-settings .ds-tab {
+  padding: 6px 4px;
+}
+.tpo-settings .ds-control:has(.dom-switch) {
+  flex: none;
+}
 .fp-group {
   margin-top: 16px;
 }
