@@ -7,7 +7,9 @@ import type { Candle } from '../../shared/market.ts';
 import type { Relay, Subscriber } from '../live/relay.ts';
 import { fakeTimers } from '../live/testing.ts';
 import type { HistoryRequest, ProviderAdapter } from '../providers/types.ts';
-import { createAlerts, type Alerts } from './index.ts';
+import { createAlerts, type Alerts, type AlertsDeps } from './index.ts';
+import { createTelegram } from './telegram.ts';
+import type { Webhook } from './webhook.ts';
 
 interface Sub {
   provider: string;
@@ -95,7 +97,7 @@ async function settle(a: Alerts) {
   await new Promise<void>((r) => setImmediate(r));
 }
 
-async function start(relay: Relay, adapters: ProviderAdapter[] = [], extra: { onTriggered?: (a: Alert) => void; pollSeconds?: number } = {}) {
+async function start(relay: Relay, adapters: ProviderAdapter[] = [], extra: Partial<Pick<AlertsDeps, 'onTriggered' | 'pollSeconds' | 'telegram' | 'webhook'>> = {}) {
   const a = await createAlerts({
     dataDir: dir,
     relay,
@@ -439,5 +441,89 @@ describe('intervals, repeats and expiry', () => {
     await vi.waitFor(() => expect(a.service.list()[0].lastPrice).toBe(111));
     await settle(a);
     expect(fired).toHaveLength(0);
+  });
+});
+
+describe('delivery of a firing', () => {
+  const URL_WITH_SECRET = 'https://hooks.example/SECRET-path?key=SECRET-query';
+  const every = (over: object = {}) => ({
+    provider: 'binance',
+    symbol: 'BTCUSDT',
+    conditions: [{ kind: 'greater-than', level: 100 }],
+    trigger: 'every-time',
+    note: '{{symbol}} at {{close}}',
+    notify: { webhook: URL_WITH_SECRET },
+    ...over,
+  });
+
+  function delivery(answer: () => Awaited<ReturnType<Webhook['send']>> = () => ({ ok: true })) {
+    const posts: { url: string; body: string }[] = [];
+    const texts: string[] = [];
+    const webhook: Webhook = { send: async (url, body) => (posts.push({ url, body }), answer()) };
+    const telegram = createTelegram({
+      config: { token: 't', chatId: '1' },
+      fetch: (async (_u: string, init: RequestInit) => (texts.push(JSON.parse(String(init.body)).text), Response.json({ ok: true }))) as unknown as typeof globalThis.fetch,
+    });
+    return { posts, texts, webhook, telegram };
+  }
+
+  it('fills the note from the firing candle for Telegram and the webhook, and records both', async () => {
+    const d = delivery();
+    const f = fakeRelay();
+    const a = await start(f.relay, [], d);
+    const made = await a.service.create(every());
+    f.push('binance', 'BTCUSDT', 110);
+    expect(a.service.list()[0].message).toBe('BTCUSDT at 110');
+    await vi.waitFor(() => expect(a.service.list()[0]).toMatchObject({ telegram: 'sent', webhook: 'sent' }));
+    expect(d.texts).toEqual(['Vost alert: BTCUSDT (Binance) is above 100 - now 110. Note: BTCUSDT at 110']);
+    expect(d.posts.map((p) => p.url)).toEqual([URL_WITH_SECRET]);
+    expect(JSON.parse(d.posts[0].body)).toMatchObject({ text: d.texts[0], alert: { id: made.id, price: 110 } });
+    expect(logs.filter((l) => l.includes('webhook'))).toEqual([`[alerts] ${made.id} webhook to hooks.example sent`]);
+    await vi.waitFor(async () => expect(JSON.parse(await readFile(path.join(dir, 'alerts.json'), 'utf8')).alerts[0]).toMatchObject({ message: 'BTCUSDT at 110', webhook: 'sent' }));
+  });
+
+  it('records a failure with its reason and logs it once', async () => {
+    const d = delivery(() => ({ ok: false, reason: 'HTTP 404' }));
+    const f = fakeRelay();
+    const a = await start(f.relay, [], d);
+    const made = await a.service.create(every());
+    f.push('binance', 'BTCUSDT', 110);
+    await vi.waitFor(() => expect(a.service.list()[0]).toMatchObject({ webhook: 'failed', webhookError: 'HTTP 404', telegram: 'sent' }));
+    expect(logs.filter((l) => l.includes('webhook'))).toEqual([`[alerts] ${made.id} webhook to hooks.example failed: HTTP 404`]);
+    expect(logs.join('\n')).not.toContain('SECRET');
+  });
+
+  it('a second firing drops what the first one left before its own delivery', async () => {
+    let fail = true;
+    const d = delivery(() => (fail ? { ok: false, reason: 'HTTP 404' } : { ok: true }));
+    const f = fakeRelay();
+    const firing: Alert[] = [];
+    const a = await start(f.relay, [], { ...d, onTriggered: (x) => firing.push(x) });
+    await a.service.create(every());
+    f.push('binance', 'BTCUSDT', 110);
+    await vi.waitFor(() => expect(a.service.list()[0].webhook).toBe('failed'));
+    fail = false;
+    f.push('binance', 'BTCUSDT', 90);
+    f.push('binance', 'BTCUSDT', 120);
+    const after = a.service.list()[0];
+    expect(after).toMatchObject({ fireCount: 2, message: 'BTCUSDT at 120' });
+    expect(after).not.toHaveProperty('webhook');
+    expect(after).not.toHaveProperty('webhookError');
+    expect(after).not.toHaveProperty('telegram');
+    await vi.waitFor(() => expect(a.service.list()[0].webhook).toBe('sent'));
+    expect(a.service.list()[0]).not.toHaveProperty('webhookError');
+    expect(firing.map((x) => x.message)).toEqual(['BTCUSDT at 110', 'BTCUSDT at 120']);
+  });
+
+  it('an alert without a webhook or a note records neither field', async () => {
+    const d = delivery();
+    const f = fakeRelay();
+    const a = await start(f.relay, [], d);
+    await a.service.create(every({ notify: {}, note: '' }));
+    f.push('binance', 'BTCUSDT', 110);
+    await vi.waitFor(() => expect(a.service.list()[0].telegram).toBe('sent'));
+    expect(a.service.list()[0]).not.toHaveProperty('webhook');
+    expect(a.service.list()[0]).not.toHaveProperty('message');
+    expect(d.posts).toHaveLength(0);
   });
 });

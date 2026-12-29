@@ -76,6 +76,9 @@ describe('labels', () => {
     const conditions: Alert['conditions'] = [{ kind: 'greater-than', level: 1000 }, { kind: 'entering-channel', lower: 1, upper: 2 }];
     expect(announcementText(fired({ conditions }))).toBe('BTCUSDT is above 1,000 and entered the channel 1 - 2 (at 65,012)');
   });
+  it('words the filled note of the firing in place of the typed one', () => {
+    expect(announcementText(fired({ note: 'at {{close}}', message: 'at 65012' }))).toBe('BTCUSDT crossed up 65,000 (at 65,012) - at 65012');
+  });
   it('words an announcement with the price and the note', () => {
     expect(announcementText(fired())).toBe('BTCUSDT crossed up 65,000 (at 65,012)');
     expect(announcementText(fired({ conditions: [{ kind: 'crosses-below', level: 65000 }], note: 'watch it' }))).toBe('BTCUSDT crossed down 65,000 (at 65,012) - watch it');

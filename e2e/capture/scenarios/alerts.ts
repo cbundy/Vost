@@ -24,6 +24,9 @@ export const alerts: Scenario = {
         for (const a of list.alerts) await fetch(`/api/alerts/${encodeURIComponent(a.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' } });
       });
       telegramBefore = telegramCalls().length;
+      // The last viewport's alert was announced as the page loaded, and its popup covers the bell.
+      await page.reload();
+      await ctx.waitForChart();
       await bell.click();
       await panel.getByTestId('alerts-client-only').waitFor();
       if ((await panel.getByRole('button', { name: 'Add alert' }).count()) !== 0) throw new Error('the create form is shown for Demo');
@@ -49,7 +52,7 @@ export const alerts: Scenario = {
       const level = (open * 1.001).toFixed(2);
       checks.push(`bar open ${open}, alert level ${level}`);
       await panel.getByLabel('Level').fill(level);
-      await panel.getByLabel('Note').fill('capture run');
+      await panel.getByLabel('Note').fill('capture run {{symbol}} at {{close}}');
       await panel.getByRole('button', { name: 'Add alert' }).click();
       await panel.getByTestId('alert-row').waitFor();
       await page.getByTestId('alerts-badge').waitFor();
@@ -59,7 +62,9 @@ export const alerts: Scenario = {
     await ctx.step('wait for the fake feed to cross it: popup and inbox line', async () => {
       await page.keyboard.press('Escape');
       await page.locator('.alert-popup[role="alert"]').first().waitFor({ timeout: 30_000 });
-      checks.push(`popup text: ${await page.locator('.alert-popup-text').first().innerText()}`);
+      const popup = await page.locator('.alert-popup-text').first().innerText();
+      checks.push(`popup text: ${popup}`);
+      if (!/capture run BTCUSDT at [\d.]+/.test(popup)) throw new Error(`the note's placeholders are not filled: ${popup}`);
       if ((await page.locator('.alert-popup').count()) !== 1) throw new Error('more than one popup for one firing');
     });
     await ctx.screenshot('popup');

@@ -42,6 +42,12 @@ describe('alertMessage', () => {
   });
 });
 
+describe('alertMessage with a filled note', () => {
+  it('words the filled note in place of the typed one', () => {
+    expect(alertMessage(alert({ note: '{{symbol}}', message: 'BTCUSDT' }))).toBe('Vost alert: BTCUSDT (Binance) crossed up 65,000 - now 65,012.5. Note: BTCUSDT');
+  });
+});
+
 describe('alertMessage for the other kinds', () => {
   const words = (conditions: Alert['conditions']) => alertMessage(alert({ conditions, note: '', triggerPrice: null }));
   it.each<[Alert['conditions'], string]>([

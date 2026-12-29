@@ -11,6 +11,7 @@ import { HEARTBEAT_MS } from '../live/route.ts';
 import { InputError } from '../providers/errors.ts';
 import type { AlertsService } from './index.ts';
 import { CHAT_VAR, TOKEN_VAR } from './telegram.ts';
+import { checkWebhookUrl } from './webhook.ts';
 
 export const MAX_BODY_BYTES = 16 * 1024;
 
@@ -74,18 +75,37 @@ export async function handleAlerts(req: IncomingMessage, res: ServerResponse, ur
     return;
   }
 
-  if (url.pathname === '/api/alerts/telegram-test') {
+  const test = url.pathname === '/api/alerts/telegram-test' ? 'telegram' : url.pathname === '/api/alerts/webhook-test' ? 'webhook' : null;
+  if (test) {
     if (method !== 'POST') {
       res.setHeader('allow', 'POST');
       return refuse(405, 'Use POST');
     }
-    req.resume();
     const why = crossSiteReason(req);
-    if (why) return refuse(403, `Alert changes are only accepted from the Vost page itself (${why})`);
-    if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) return refuse(415, 'Send content-type: application/json');
-    if (!alerts.telegram.configured) return refuse(503, `Telegram is not set up: set ${TOKEN_VAR} and ${CHAT_VAR} on the server`);
-    const result = await alerts.telegram.send('Vost: test message');
-    return result.ok ? reply(res, 200, { ok: true }) : refuse(502, `Telegram did not accept the message: ${result.reason}`);
+    if (why) {
+      req.resume();
+      return refuse(403, `Alert changes are only accepted from the Vost page itself (${why})`);
+    }
+    if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) {
+      req.resume();
+      return refuse(415, 'Send content-type: application/json');
+    }
+    if (test === 'telegram') {
+      req.resume();
+      if (!alerts.telegram.configured) return refuse(503, `Telegram is not set up: set ${TOKEN_VAR} and ${CHAT_VAR} on the server`);
+      const result = await alerts.telegram.send('Vost: test message');
+      return result.ok ? reply(res, 200, { ok: true }) : refuse(502, `Telegram did not accept the message: ${result.reason}`);
+    }
+    const raw = await readBody(req, MAX_BODY_BYTES);
+    if (raw === 'too-large') return refuse(413, `Body must be at most ${MAX_BODY_BYTES} bytes`);
+    let target: string;
+    try {
+      target = checkWebhookUrl((JSON.parse(raw) as { url?: unknown } | null)?.url, 'url');
+    } catch (err) {
+      return refuse(400, err instanceof InputError ? err.message : 'Body is not valid JSON');
+    }
+    const result = await alerts.webhook.send(target, JSON.stringify({ text: 'Vost: test message' }));
+    return result.ok ? reply(res, 200, { ok: true }) : refuse(502, `The webhook did not accept the message: ${result.reason}`);
   }
 
   let id: string | null = null;

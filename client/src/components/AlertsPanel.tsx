@@ -115,6 +115,9 @@ function AlertRow({ alert, timeZone, onError }: { alert: Alert; timeZone: string
           {(alert.telegram === 'off' || !alert.telegram) && 'Telegram: off'}
         </div>
       )}
+      {alert.notify.webhook && alert.webhook && (
+        <div className="alerts-meta">{alert.webhook === 'sent' ? 'Webhook: sent' : `Webhook: failed${alert.webhookError ? ` (${alert.webhookError})` : ''}`}</div>
+      )}
       {editing ? (
         <div className="alerts-edit">
           <select aria-label="Condition" value={condition} onChange={(e) => setCondition(e.target.value as LegacyAlertCondition)}>

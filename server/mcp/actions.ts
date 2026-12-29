@@ -11,6 +11,7 @@ import {
   MAX_MOVING_BARS,
   MAX_MOVING_PERCENT,
 } from '../../shared/alerts.ts';
+import { ALERT_PLACEHOLDERS } from '../../shared/alertMessage.ts';
 import { MAX_BARS, type Candle } from '../../shared/market.ts';
 import { NOT_WRITABLE, saveFailed } from '../alerts/route.ts';
 import { queryApi } from '../api.ts';
@@ -149,7 +150,9 @@ function alertId(args: Args): string {
 const number = (description: string) => ({ type: 'number', description });
 const condition = { type: 'string', enum: [...ALERT_CONDITIONS], description: 'Which way the price must cross the level; with level, the short form of conditions' };
 const level = number('Price level, above 0');
-const noteArg = string('Text kept with the alert');
+const noteArg = string(
+  `Text sent with the alert. ${ALERT_PLACEHOLDERS.map((p) => p.token).join(', ')} are filled in when it fires; a note that is a JSON object or list is posted to the webhook as it is`,
+);
 const alertFields = {
   condition,
   level,
@@ -181,7 +184,7 @@ const alertFields = {
     properties: {
       toast: { type: 'boolean' },
       email: { type: 'boolean' },
-      webhook: { type: ['string', 'null'], description: 'http or https URL' },
+      webhook: { type: ['string', 'null'], description: 'http or https URL, without a user or password; it gets one POST with the message when the alert fires' },
       sound: string('Sound name'),
     },
   },
