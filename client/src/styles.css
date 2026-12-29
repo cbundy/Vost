@@ -10240,7 +10240,9 @@ fieldset.settings-row + fieldset.settings-row {
 .fp-settings .ds-control .ds-num input {
   width: 100%;
 }
-.fp-settings .ind-choice:disabled {
+.fp-settings .ind-choice:disabled,
+.fp-settings .dom-switch:disabled,
+.fp-settings .ds-num input:disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -10254,12 +10256,8 @@ fieldset.settings-row + fieldset.settings-row {
 .tpo-settings .ds-control:has(.dom-switch) {
   flex: none;
 }
-.tpo-settings .dom-switch:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.tpo-settings .ds-control input:disabled {
-  opacity: 0.4;
+.fp-group {
+  margin-top: 16px;
 }
 .fp-pictures {
   display: grid;

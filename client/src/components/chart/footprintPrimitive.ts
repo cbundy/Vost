@@ -1,14 +1,17 @@
 /**
  * The series primitive of the Volume Footprint chart type: for each visible bar with footprint data, its price rows and
- * a candle, as the chart's footprint settings say (see lib/footprintSettings), and the stats strip under the bars. Where
+ * a candle, as the chart's footprint settings say (see lib/footprintSettings), their levels (see ./footprintLevels) and the
+ * stats strip under the bars. Where
  * a bar is too narrow or a row too low to read, it draws nothing and says so (`owns`), and the main series draws its
  * plain candle there.
  */
-import type { AutoscaleInfo, IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
+import type { AutoscaleInfo, IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
 import { autoRowSize, barStats, FOOTPRINT_TIME_SLICES, type Footprint, type FootprintBar, type FootprintRow, type FootprintSides } from '../../lib/footprint';
 import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../../lib/footprintSettings';
 import { withOpacity } from '../../lib/plotStyle';
+import type { BarLevel, LevelId } from '../../lib/footprintLevels';
 import type { Candle } from '../../types';
+import { levelColor, levelsOf, paintBackground, paintBarLevels, paintNakedLevels, paintTotalProfile } from './footprintLevels';
 import { paintStats, signedVolumeText, statsHeight, volumeText } from './footprintStats';
 import type { MainSeriesApi } from './mainSeries';
 
@@ -57,6 +60,9 @@ export interface BarLayout {
   /** Null with the candle off. `behind` draws it faintly under the rows. */
   candle: { x: number; width: number; open: number; high: number; low: number; close: number; up: boolean; behind: boolean } | null;
   numbers: boolean;
+  /** Where the rows' room starts and ends, beside the candle. */
+  rowsLeft: number;
+  rowsRight: number;
   cells: FootprintCell[];
 }
 
@@ -67,6 +73,16 @@ const MEASURE: Record<FootprintSettings['display'], (v: FootprintSides) => numbe
   total: (v) => v.buy + v.sell,
   cluster: (v) => v.buy + v.sell,
 };
+
+const candleWidthOf = (spacing: number, { candle }: Readonly<FootprintSettings>): number => (candle === 'thin' ? 2 : Math.max(3, Math.min(7, Math.round(spacing * 0.06))));
+
+/**
+ * How far a bar's rows reach each side of its centre. They leave room beside them for a candle, on the same side of the
+ * centre or mirrored for one at the right.
+ */
+function rowsHalf(spacing: number, settings: Readonly<FootprintSettings>): number {
+  return (spacing * SLOT) / 2 - (settings.candle === 'none' || settings.candlePosition === 'behind' ? 1 : candleWidthOf(spacing, settings) + 2);
+}
 
 /** One bar's footprint in pane pixels: `x` is the bar's centre. */
 export function layoutBar(
@@ -83,9 +99,8 @@ export function layoutBar(
   const behind = settings.candlePosition === 'behind';
   const left = x - (spacing * SLOT) / 2;
   const right = x + (spacing * SLOT) / 2;
-  const candleWidth = settings.candle === 'thin' ? 2 : Math.max(3, Math.min(7, Math.round(spacing * 0.06)));
-  // The rows leave room beside them for a candle, on the same side of the centre or mirrored for one at the right.
-  const half = x - left - (settings.candle === 'none' || behind ? 1 : candleWidth + 2);
+  const candleWidth = candleWidthOf(spacing, settings);
+  const half = rowsHalf(spacing, settings);
   const lowest = bar.rows[bar.rows.length - 1].price;
   const rowPx = Math.abs(y(lowest) - y(lowest + rowSize));
   const numbers = !byTime && rowPx >= TEXT_ROW_PX && half >= TEXT_HALF_PX;
@@ -163,6 +178,8 @@ export function layoutBar(
     right: Math.max(right, x + 1 + half),
     candle: settings.candle === 'none' ? null : { ...style(), open: y(candle.open), high: y(candle.high), low: y(candle.low), close: y(candle.close), up: candle.close >= candle.open, behind },
     numbers,
+    rowsLeft: x - half,
+    rowsRight: x + 1 + half,
     cells,
   };
 }
@@ -175,7 +192,7 @@ export interface FootprintDrawing {
   /** The market's price step from its order book, or null before one. */
   tick: number | null;
   settings: Readonly<FootprintSettings>;
-  colors: { buy: string; sell: string; text: string; background: string; line: string };
+  colors: { buy: string; sell: string; text: string; background: string; line: string; poc: string; valueArea: string };
   /** Pine `barcolor()` of the bar at a time, which the thin candle takes as the plain one would. */
   barColor?: (time: number) => string | undefined;
   font: string;
@@ -240,6 +257,9 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
   private requestUpdate: (() => void) | null = null;
   private frame: number | null = null;
   private readonly views: IPrimitivePaneView[];
+  private readonly levelViews: Record<LevelId, ISeriesPrimitiveAxisView>;
+  /** The latest bar's levels as of the last time the price scale asked. */
+  private scaleLevels: readonly BarLevel[] = [];
 
   constructor(
     private readonly get: () => FootprintDrawing,
@@ -264,6 +284,32 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       view('normal', (ctx, width) => this.paint(ctx, width)),
       view('top', (ctx, width, height) => this.paintStrip(ctx, width, height)),
     ];
+    const label = (id: LevelId): ISeriesPrimitiveAxisView => {
+      const level = () => this.scaleLevels.find((l) => l.id === id);
+      const color = () => levelColor(id, this.get().colors);
+      return {
+        coordinate: () => this.series?.priceToCoordinate(level()?.price ?? 0) ?? 0,
+        text: () => {
+          const at = level();
+          return at && this.series ? this.series.priceFormatter().format(at.label) : '';
+        },
+        textColor: () => this.get().colors.background,
+        backColor: color,
+      };
+    };
+    this.levelViews = { poc: label('poc'), vah: label('vah'), val: label('val') };
+  }
+
+  /** Price-scale labels of the latest bar's levels, when the settings ask for them. */
+  priceAxisViews(): readonly ISeriesPrimitiveAxisView[] {
+    const view = this.view();
+    const time = view?.model.times().at(-1);
+    if (!view || time === undefined || !view.drawing.settings.levelsOnScale) return [];
+    const bar = this.readable(view, time);
+    if (!bar) return [];
+    const { settings } = view.drawing;
+    this.scaleLevels = levelsOf(bar, settings.valueAreaPct, view.rowSize).filter((l) => settings[l.id]);
+    return this.scaleLevels.map((l) => this.levelViews[l.id]);
   }
 
   /** Keeps the autoscaled candles above the stats strip while it shows. */
@@ -441,12 +487,30 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     if (!view) return;
     const { colors, font, settings } = view.drawing;
     ctx.textBaseline = 'middle';
-    for (const candle of this.visible(view)) {
+    const shown = this.visible(view).flatMap((candle) => {
       const bar = this.readable(view, candle.time);
       const x = bar && view.x(candle.time);
-      if (!bar || x === null || x + view.spacing / 2 < 0 || x - view.spacing / 2 > width) continue;
-      this.drawBar(ctx, layoutBar(bar, candle, x, view.spacing, view.rowSize, view.y, settings), colors, font, view.drawing.barColor?.(candle.time));
+      if (!bar || x === null || x + view.spacing / 2 < 0 || x - view.spacing / 2 > width) return [];
+      return [{ candle, bar, layout: layoutBar(bar, candle, x, view.spacing, view.rowSize, view.y, settings) }];
+    });
+    const scales = { rowSize: view.rowSize, y: view.y, settings, colors };
+    if (settings.background) for (const { bar, layout } of shown) paintBackground(ctx, bar, layout, scales);
+    // Under the bars, so that an extension never crosses a number.
+    paintNakedLevels(ctx, {
+      ...scales,
+      model: view.model,
+      unit: settings.unit,
+      candles: view.drawing.candles,
+      x: view.x,
+      spacing: view.spacing,
+      barRight: (view.spacing * SLOT) / 2,
+      rowsRight: 1 + rowsHalf(view.spacing, settings),
+      width,
+    });
+    for (const { candle, bar, layout } of shown) {
+      this.drawBar(ctx, layout, colors, font, view.drawing.barColor?.(candle.time), settings.showValue, () => paintBarLevels(ctx, bar, layout, scales));
     }
+    if (settings.totalProfile) paintTotalProfile(ctx, shown.map((s) => s.bar), width, scales);
   }
 
   private paintStrip(ctx: CanvasRenderingContext2D, width: number, height: number): void {
@@ -464,7 +528,16 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     paintStats(ctx, { rows: settings.stats, columns, spacing: view.spacing, width, height, unit: settings.unit, tick: view.tick, colors, font });
   }
 
-  private drawBar(ctx: CanvasRenderingContext2D, layout: BarLayout, colors: FootprintDrawing['colors'], font: string, barColor: string | undefined): void {
+  private drawBar(
+    ctx: CanvasRenderingContext2D,
+    layout: BarLayout,
+    colors: FootprintDrawing['colors'],
+    font: string,
+    barColor: string | undefined,
+    showValue: boolean,
+    /** Draws over the cells and under their numbers. */
+    levels: () => void,
+  ): void {
     const { candle, cells, numbers } = layout;
     if (candle) {
       const color = barColor ?? (candle.up ? colors.buy : colors.sell);
@@ -479,7 +552,8 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       ctx.fillStyle = withOpacity(cell.side === 'neutral' ? colors.text : colors[cell.side], Math.round(floor + span * cell.strength));
       ctx.fillRect(cell.x, cell.y, cell.width, cell.height);
     }
-    if (!numbers) return;
+    levels();
+    if (!numbers || !showValue) return;
     ctx.fillStyle = colors.text;
     ctx.font = `500 10px ${font}`;
     for (const cell of cells) {

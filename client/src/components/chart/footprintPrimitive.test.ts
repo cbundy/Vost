@@ -17,7 +17,7 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     candles: Array.from({ length: bars }, (_, i) => candle(i)),
     tick: 1,
     settings: DEFAULT_FOOTPRINT_SETTINGS,
-    colors: { buy: '#00ff00', sell: '#ff0000', text: '#ffffff', background: '#000000', line: '#333333' },
+    colors: { buy: '#00ff00', sell: '#ff0000', text: '#ffffff', background: '#000000', line: '#333333', poc: '#ffaa00', valueArea: '#dddddd' },
     font: 'sans-serif',
     coveredFrom: null,
     barSeconds: 60,
@@ -44,7 +44,7 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     requestUpdate,
   } as never);
   const paint = () => {
-    const rects: { fill: string; x: number; y: number; w: number }[] = [];
+    const rects: { fill: string; x: number; y: number; w: number; h: number }[] = [];
     const texts: { text: string; x: number; y: number; align: string }[] = [];
     /** The widths of the areas clipped to, from the pane's left edge. */
     const clips: number[] = [];
@@ -61,8 +61,8 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
       moveTo: () => {},
       lineTo: () => {},
       stroke: () => {},
-      fillRect(x: number, y: number, w: number) {
-        rects.push({ fill: this.fillStyle, x, y, w });
+      fillRect(x: number, y: number, w: number, h: number) {
+        rects.push({ fill: this.fillStyle, x, y, w, h });
       },
       fillText(text: string, x: number, y: number) {
         texts.push({ text, x, y, align: this.textAlign });
@@ -146,7 +146,7 @@ describe('FootprintPrimitive', () => {
 
   it('draws nothing and owns nothing without a model', () => {
     const s = setup();
-    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: { buy: '', sell: '', text: '', background: '', line: '' }, font: '', coveredFrom: null, barSeconds: 60 }));
+    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: { buy: '', sell: '', text: '', background: '', line: '', poc: '', valueArea: '' }, font: '', coveredFrom: null, barSeconds: 60 }));
     expect(prim.owns(T)).toBe(false);
     expect(s.paint().rects).toEqual([]);
   });
@@ -385,5 +385,126 @@ describe('FootprintPrimitive with settings', () => {
     s.model.add([trade(1, 100, 4, 'sell')]);
     expect(s.prim.autoscaleInfo()).toBeNull();
     expect(s.paint().texts).toEqual([]);
+  });
+});
+
+describe('the footprint levels', () => {
+  const POC = '#ffaa00';
+  const VA = '#dddddd';
+  /** Bar 1: rows 100 (2), 101 (6) and 102 (1); the value area of 70% is 100 to 101. */
+  const levelled = (patch: Partial<FootprintSettings> = {}) => {
+    const s = setup();
+    s.model.add([trade(1, 100, 2, 'sell'), trade(1, 101, 6, 'buy'), trade(1, 102, 1, 'buy')]);
+    s.drawing.candles = [candle(0), { ...candle(1), low: 100, high: 102 }];
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, ...patch };
+    return s;
+  };
+  const of = (s: ReturnType<typeof setup>, fill: string) => s.paint().rects.filter((r) => r.fill === fill);
+  const onlyLines = { pocOutline: false } as const;
+
+  it('draws POC through its row, VAH and VAL at the value area edges, each across the rows', () => {
+    const s = levelled(onlyLines);
+    const { rowsLeft, rowsRight } = layoutBar(s.model.bar(T + 60, 1)!, candle(1), s.x(1), 120, 1, s.y);
+    expect(of(s, POC)).toEqual([{ fill: POC, x: rowsLeft, y: Math.round(s.y(101.5) - 0.5), w: rowsRight - rowsLeft, h: 1 }]);
+    expect(of(s, VA).map((r) => [r.y, r.x, r.h])).toEqual([
+      [Math.round(s.y(100) - 0.5), rowsLeft, 1],
+      [Math.round(s.y(102) - 0.5), rowsLeft, 1],
+    ]);
+  });
+
+  it('outlines the POC row at the chosen thickness', () => {
+    const s = levelled({ pocThickness: 3 });
+    const [top, bottom, left, right] = of(s, POC);
+    expect([top.y, top.h, bottom.y + bottom.h]).toEqual([s.y(102), 3, s.y(101)]);
+    expect([left.w, left.h, right.w]).toEqual([3, s.y(101) - s.y(102), 3]);
+    expect(right.x + right.w).toBe(left.x + top.w);
+  });
+
+  it('draws none of a level that is off, and follows the value area share', () => {
+    const off = levelled({ poc: false, vah: false, val: false, pocNaked: true, vahNaked: true, valNaked: true });
+    expect([...of(off, POC), ...of(off, VA)]).toEqual([]);
+    const all = levelled({ ...onlyLines, valueAreaPct: 100, val: false });
+    expect(of(all, VA).map((r) => r.y)).toEqual([Math.round(all.y(103) - 0.5)]);
+  });
+
+  it('extends a naked level to the last bar, and stops it at the bar that trades at it', () => {
+    const s = levelled({ ...onlyLines, pocNaked: true, vah: false, val: false });
+    const later = (low: number) => ({ ...candle(2), low, high: 106 });
+    s.drawing.candles = [...s.drawing.candles, later(103), { ...later(103), time: T + 3 * 60 }];
+    const faded = 'rgba(255,170,0,0.75)';
+    const [naked] = of(s, faded);
+    expect(naked.x).toBe(layoutBar(s.model.bar(T + 60, 1)!, candle(1), s.x(1), 120, 1, s.y).rowsRight);
+    expect(naked.x + naked.w).toBeCloseTo(s.x(3) + (120 * 0.92) / 2);
+    expect(naked.y).toBe(Math.round(s.y(101.5) - 0.5));
+    // The live bar trades down into the row: the line ends there.
+    s.drawing.candles = [...s.drawing.candles.slice(0, 3), { ...later(101.2), time: T + 3 * 60 }];
+    const [ended] = of(s, faded);
+    expect(ended.x + ended.w).toBeCloseTo(s.x(3) - (120 * 0.92) / 2);
+    // Without the switch there is none.
+    s.drawing.settings = { ...s.drawing.settings, pocNaked: false };
+    expect(of(s, faded)).toEqual([]);
+  });
+
+  it('extends a level from a bar that has scrolled off to the left', () => {
+    const s = levelled({ ...onlyLines, vahNaked: true, poc: false, val: false });
+    s.drawing.candles = Array.from({ length: 30 }, (_, i) => ({ ...candle(i), low: 90, high: i === 1 ? 102 : 95 }));
+    s.view.from = 10;
+    s.view.to = 17;
+    const [naked] = of(s, 'rgba(221,221,221,0.75)');
+    expect(naked.x).toBeLessThan(0);
+    expect(naked.x + naked.w).toBeCloseTo(s.x(29) + (120 * 0.92) / 2);
+  });
+
+  it('writes no numbers with Show Value off, and keeps the cells', () => {
+    const s = levelled();
+    const on = s.paint();
+    s.drawing.settings = { ...s.drawing.settings, showValue: false };
+    const off = s.paint();
+    expect(on.texts.length).toBeGreaterThan(0);
+    expect(off.texts).toEqual([]);
+    expect(off.rects).toEqual(on.rects);
+  });
+
+  it('shades each bar’s rows with Background on', () => {
+    const s = levelled();
+    const shade = 'rgba(255,255,255,0.08)';
+    expect(of(s, shade)).toEqual([]);
+    s.drawing.settings = { ...s.drawing.settings, background: true };
+    const [column] = of(s, shade);
+    expect([column.x, column.y, column.w, column.h]).toEqual([s.x(1) - 60 * 0.92, s.y(103), expect.closeTo(120 * 0.92), s.y(100) - s.y(103)]);
+  });
+
+  it('draws the total profile of the bars on screen at the right edge, its POC marked', () => {
+    const s = levelled();
+    s.model.add([trade(2, 100, 9, 'buy'), trade(40, 101, 100, 'buy')]);
+    s.drawing.candles = [candle(0), candle(1), candle(2), candle(40)];
+    const atEdge = () => s.paint().rects.filter((r) => r.x + r.w === 1000);
+    expect(atEdge()).toEqual([]);
+    s.drawing.settings = { ...s.drawing.settings, totalProfile: true };
+    // 100 holds 11 of both bars, 101 6 and 102 1; the bar far off screen counts for nothing.
+    expect(atEdge().map((r) => [r.y, r.w, r.fill])).toEqual([
+      [s.y(101), 180, 'rgba(255,170,0,0.65)'],
+      [s.y(102), expect.closeTo((180 * 6) / 11), 'rgba(255,255,255,0.28)'],
+      [s.y(103), expect.closeTo(180 / 11), 'rgba(255,255,255,0.28)'],
+    ]);
+  });
+
+  it('labels the latest bar’s levels on the price scale only when asked', () => {
+    const s = levelled();
+    const series = { priceToCoordinate: s.y, coordinateToPrice: (py: number) => (600 - py) / 20 + 80, priceFormatter: () => ({ format: (p: number) => p.toFixed(2) }) };
+    s.prim.attached({ chart: (s.prim as unknown as { chart: unknown }).chart, series, requestUpdate: vi.fn() } as never);
+    expect(s.prim.priceAxisViews()).toEqual([]);
+    s.model.add([trade(2, 104, 3, 'buy')]);
+    s.drawing.settings = { ...s.drawing.settings, levelsOnScale: true };
+    const labels = () => s.prim.priceAxisViews().map((v) => [v.text(), v.coordinate(), v.backColor()]);
+    expect(labels()).toEqual([
+      ['104.00', s.y(104.5), POC],
+      ['105.00', s.y(105), VA],
+      ['104.00', s.y(104), VA],
+    ]);
+    s.drawing.settings = { ...s.drawing.settings, vah: false };
+    expect(labels().map(([text]) => text)).toEqual(['104.00', '104.00']);
+    s.view.spacing = MIN_BAR_PX - 1;
+    expect(s.prim.priceAxisViews()).toEqual([]);
   });
 });

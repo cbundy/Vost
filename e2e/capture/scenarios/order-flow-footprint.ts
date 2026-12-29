@@ -140,7 +140,7 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
   await ctx.step('the gear on the legend row opens the General tab', async () => {
     await openSettings();
     await dialog.getByRole('combobox', { name: 'Row size' }).getByText(/^Auto \(\d+ ticks?\)$/).waitFor();
-    for (const tab of ['Profile', 'Imbalance', 'Filters', 'Colors']) {
+    for (const tab of ['Imbalance', 'Filters', 'Colors']) {
       if (await dialog.getByRole('tab', { name: tab }).isEnabled()) throw new Error(`the ${tab} tab is enabled`);
     }
     await ctx.screenshot('settings');
@@ -187,6 +187,34 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
     });
   });
 
+  await ctx.step('the Profile tab turns on naked extensions, the total profile and price-scale labels', async () => {
+    await openSettings();
+    await dialog.getByRole('tab', { name: 'Profile' }).click();
+    await dialog.getByRole('switch', { name: 'Show Value' }).waitFor();
+    // The tab's underline fades in.
+    await page.waitForTimeout(300);
+    await ctx.screenshot('profile');
+    await captureHelp('Outline', 'help-profile');
+    for (const name of ['Show total profile', 'Show levels on price scale', 'POC naked extension', 'VAH naked extension', 'VAL naked extension']) await toggle(name);
+    await dialog.getByRole('switch', { name: 'VAL naked extension' }).scrollIntoViewIfNeeded();
+    await ctx.screenshot('profile-levels');
+    await closeSettings();
+    await ctx.screenshot('levels');
+    await openSettings();
+    await dialog.getByRole('tab', { name: 'Profile' }).click();
+    for (const name of ['Show Value', 'Outline']) await toggle(name);
+    await toggle('Background');
+    await dialog.getByRole('spinbutton', { name: 'Thickness' }).fill('2');
+    await closeSettings();
+    await ctx.screenshot('background');
+    await openSettings();
+    await dialog.getByRole('tab', { name: 'Profile' }).click();
+    for (const name of ['Show Value', 'Outline']) await toggle(name);
+    await toggle('Background');
+    await dialog.getByRole('spinbutton', { name: 'Thickness' }).fill('1');
+    await closeSettings();
+  });
+
   await ctx.step('the settings are still there after a reload', async () => {
     // The prefs are saved a moment after the last change.
     await page.waitForTimeout(1500);
@@ -198,6 +226,12 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
     }
     await dialog.getByRole('button', { name: 'Delta', exact: true }).click();
     await dialog.getByRole('button', { name: 'Cum delta', exact: true }).click();
+    await dialog.getByRole('tab', { name: 'Profile' }).click();
+    const kept = ['Show total profile', 'Show levels on price scale', 'POC naked extension', 'VAH naked extension', 'VAL naked extension'];
+    for (const name of kept) {
+      await dialog.getByRole('switch', { name, checked: true }).waitFor();
+      await toggle(name);
+    }
     await closeSettings();
     // The reload left the chart zoomed out; the steps that follow go on from the zoom they had.
     await scaleBars(page, 18);
@@ -208,7 +242,7 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
 export const orderFlowFootprint: Scenario = {
   name: 'order-flow-footprint',
   description:
-    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, and the note on the demo symbol',
+    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, the Profile tab with its levels on the chart, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, and the note on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {

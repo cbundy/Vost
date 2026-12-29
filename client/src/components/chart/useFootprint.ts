@@ -11,7 +11,7 @@ import { subscribeOrderFlow, TOO_MANY } from '../../lib/orderFlow';
 import type { FootprintWait } from '../../lib/paneLegend';
 import { fetchTradeHistoryApi } from '../../lib/providers/api';
 import { createTradeHistoryPager, describeHistory, type FootprintHistoryNote, type TradeHistoryPagerOptions, type TradeHistoryState } from '../../lib/tradeHistory';
-import { chartTheme, downColor, themeFont, upColor } from '../../lib/theme';
+import { chartTheme, downColor, theme, themeFont, upColor } from '../../lib/theme';
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
@@ -243,7 +243,7 @@ export function useFootprint(
       candles: live.current.candles,
       tick: feedRef.current?.tick() ?? null,
       settings: live.current.settings,
-      colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, line: chartTheme.scaleBorder },
+      colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, line: chartTheme.scaleBorder, poc: theme.amber, valueArea: theme.text },
       coveredFrom: feedRef.current?.coveredFrom() ?? null,
       barSeconds: intervalSeconds(live.current.grid.interval),
       barColor: (time) => live.current.barColor(time),
