@@ -191,7 +191,7 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
     await openSettings();
     await dialog.getByRole('combobox', { name: 'Row size' }).getByText(/^Auto \(\d+ ticks?\)$/).waitFor();
     for (const tab of ['Filters', 'Colors']) {
-      if (await dialog.getByRole('tab', { name: tab }).isEnabled()) throw new Error(`the ${tab} tab is enabled`);
+      if (!(await dialog.getByRole('tab', { name: tab }).isEnabled())) throw new Error(`the ${tab} tab is disabled`);
     }
     await ctx.screenshot('settings');
     await captureList('Unit', 'unit-list');
@@ -312,9 +312,6 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
     };
     await openImbalance();
     if (await dialog.getByRole('button', { name: 'Open scanner' }).isEnabled()) throw new Error('Cluster search is enabled');
-    for (const tab of ['Filters', 'Colors']) {
-      if (await dialog.getByRole('tab', { name: tab }).isEnabled()) throw new Error(`the ${tab} tab is enabled`);
-    }
     const ratio = dialog.getByRole('spinbutton', { name: 'Ratio' });
     await ratio.fill('1');
     await dialog.getByRole('alert').getByText('Enter a number above 1, up to 100.').waitFor();
@@ -340,6 +337,52 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
     await toggle('Imbalance naked extension');
     await dialog.getByRole('spinbutton', { name: 'Stacked imbalances' }).fill('0');
     await closeSettings();
+  });
+
+  const openTab = async (tab: string) => {
+    await openSettings();
+    await dialog.getByRole('tab', { name: tab }).click();
+    // The tab's underline fades in.
+    await page.waitForTimeout(300);
+  };
+
+  await ctx.step('the Filters tab hides small cells and small numbers', async () => {
+    await openTab('Filters');
+    const cells = dialog.getByRole('spinbutton', { name: 'Hide cells below' });
+    const values = dialog.getByRole('spinbutton', { name: 'Hide values below' });
+    await cells.fill('-1');
+    await dialog.getByRole('alert').waitFor();
+    // In the coin unit, against the scripted trades' sizes.
+    await cells.fill('1');
+    await dialog.getByRole('alert').waitFor({ state: 'detached' });
+    await values.fill('3');
+    await values.blur();
+    await ctx.screenshot('filters-tab');
+    await closeSettings();
+    await ctx.screenshot('filters');
+    await openTab('Filters');
+    await cells.fill('0');
+    await values.fill('0');
+    await closeSettings();
+  });
+
+  await ctx.step('the Colors tab changes the buy, sell and POC colours, and Reset colors puts them back', async () => {
+    const color = (name: string) => dialog.getByLabel(name, { exact: true });
+    await openTab('Colors');
+    const themeBuy = await color('Buy color').inputValue();
+    await color('Buy color').fill('#2f81f7');
+    // An imbalance colour that is not set shows the one it follows.
+    if ((await color('Imbalance buy color').inputValue()) !== '#2f81f7') throw new Error('Imbalance buy does not follow Buy');
+    await ctx.screenshot('colors-tab');
+    await color('Sell color').fill('#d29922');
+    await color('POC color').fill('#e040fb');
+    await closeSettings();
+    await ctx.screenshot('colors');
+    await openTab('Colors');
+    await dialog.getByRole('button', { name: 'Reset colors' }).click();
+    if ((await color('Buy color').inputValue()) !== themeBuy) throw new Error('Reset colors did not bring the theme back');
+    await closeSettings();
+    await ctx.screenshot('colors-reset');
   });
 }
 

@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { FootprintRow } from '../lib/footprint';
+import type { FootprintColors } from '../lib/footprintColors';
 import { stepDecimals } from '../lib/domLadder';
 import type { FootprintUnit } from '../lib/footprintSettings';
-import { downColor, upColor } from '../lib/theme';
 import { signedVolumeText, volumeText } from './chart/footprintStats';
 
-/** The card of the footprint row under the pointer, in the chart's colours, beside it and kept inside the chart. `x` and `y` are in the price pane. */
-export function FootprintInspector({ row, rowSize, unit, x, y, container }: { row: FootprintRow; rowSize: number; unit: FootprintUnit; x: number; y: number; container: RefObject<HTMLDivElement | null> }) {
+/** The card of the footprint row under the pointer, in the footprint's colours, beside it and kept inside the chart. `x` and `y` are in the price pane. */
+export function FootprintInspector({ row, rowSize, unit, colors, x, y, container }: { row: FootprintRow; rowSize: number; unit: FootprintUnit; colors: Pick<FootprintColors, 'buy' | 'sell'>; x: number; y: number; container: RefObject<HTMLDivElement | null> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
 
@@ -28,11 +28,11 @@ export function FootprintInspector({ row, rowSize, unit, x, y, container }: { ro
       </div>
       <dl>
         <dt>Buy</dt>
-        <dd style={{ color: upColor() }}>{volumeText(row.buy, unit)}</dd>
+        <dd style={{ color: colors.buy }}>{volumeText(row.buy, unit)}</dd>
         <dt>Sell</dt>
-        <dd style={{ color: downColor() }}>{volumeText(row.sell, unit)}</dd>
+        <dd style={{ color: colors.sell }}>{volumeText(row.sell, unit)}</dd>
         <dt>Delta</dt>
-        <dd style={{ color: row.delta >= 0 ? upColor() : downColor() }}>
+        <dd style={{ color: row.delta >= 0 ? colors.buy : colors.sell }}>
           {signedVolumeText(row.delta, unit)}
         </dd>
         <dt>Trades</dt>

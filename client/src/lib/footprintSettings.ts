@@ -129,6 +129,18 @@ export interface FootprintSettings {
   imbalanceMinVolume: number;
   /** Marks each liquidation at its price in its bar, on the markets that have them. */
   liquidations: boolean;
+  /** A cell whose figure is under this volume, in `unit`, is not drawn; 0 hides none. Nothing is left out of the counting. */
+  minCellShown: number;
+  /** A cell whose figure is under this volume, in `unit`, carries no number; 0 hides none. */
+  minValueShown: number;
+  /** The footprint's colours (`#rrggbb`); null follows the theme, and an imbalance colour follows buy or sell. */
+  buyColor: string | null;
+  sellColor: string | null;
+  pocColor: string | null;
+  valueAreaColor: string | null;
+  imbalanceBuyColor: string | null;
+  imbalanceSellColor: string | null;
+  textColor: string | null;
 }
 
 export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
@@ -168,6 +180,15 @@ export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
   imbalanceMethod: 'diagonal',
   imbalanceMinVolume: 0,
   liquidations: false,
+  minCellShown: 0,
+  minValueShown: 0,
+  buyColor: null,
+  sellColor: null,
+  pocColor: null,
+  valueAreaColor: null,
+  imbalanceBuyColor: null,
+  imbalanceSellColor: null,
+  textColor: null,
 };
 
 export const MAX_VALUE_AREA_PCT = 100;
@@ -189,6 +210,7 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
   const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
   const whole = (v: unknown, max: number, fallback: number, min = 1) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : fallback);
   const volume = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback);
+  const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
   const stats: unknown[] = Array.isArray(r.stats) ? r.stats : [];
   // The key order is fixed: `isDefaultFootprintSettings` and the comparison of layouts read it.
   return {
@@ -217,7 +239,7 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
     val: flag(r.val, d.val),
     valNaked: flag(r.valNaked, d.valNaked),
     unfinishedAuctions: flag(r.unfinishedAuctions, d.unfinishedAuctions),
-    auctionColor: typeof r.auctionColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.auctionColor) ? r.auctionColor.toLowerCase() : d.auctionColor,
+    auctionColor: hex(r.auctionColor) ?? d.auctionColor,
     highlightRows: oneOf(HIGHLIGHT_ROW_OPTIONS, r.highlightRows, d.highlightRows),
     imbalance: flag(r.imbalance, d.imbalance),
     stackedMin: whole(r.stackedMin, MAX_STACKED_MIN, d.stackedMin, 0),
@@ -228,12 +250,21 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
     imbalanceMethod: oneOf(IMBALANCE_METHOD_OPTIONS, r.imbalanceMethod, d.imbalanceMethod),
     imbalanceMinVolume: volume(r.imbalanceMinVolume, d.imbalanceMinVolume),
     liquidations: flag(r.liquidations, d.liquidations),
+    minCellShown: volume(r.minCellShown, d.minCellShown),
+    minValueShown: volume(r.minValueShown, d.minValueShown),
+    buyColor: hex(r.buyColor),
+    sellColor: hex(r.sellColor),
+    pocColor: hex(r.pocColor),
+    valueAreaColor: hex(r.valueAreaColor),
+    imbalanceBuyColor: hex(r.imbalanceBuyColor),
+    imbalanceSellColor: hex(r.imbalanceSellColor),
+    textColor: hex(r.textColor),
   };
 }
 
 export const isDefaultFootprintSettings = (s: FootprintSettings): boolean => JSON.stringify(sanitizeFootprintSettings(s)) === JSON.stringify(DEFAULT_FOOTPRINT_SETTINGS);
 
-/** The classic footprint: how it draws goes back to the start; what it counts, the inspector and the Profile and Imbalance options stay. */
+/** The classic footprint: how it draws goes back to the start; what it counts, the inspector and the Profile, Imbalance, Filters and Colors options stay. */
 export function classicPreset(s: FootprintSettings): FootprintSettings {
   const { display, splitRows, rowTicks, candle, candlePosition, stats } = DEFAULT_FOOTPRINT_SETTINGS;
   return { ...s, display, splitRows, rowTicks, candle, candlePosition, stats };

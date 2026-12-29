@@ -7,6 +7,7 @@
  */
 import type { AutoscaleInfo, IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
 import { autoRowSize, barStats, FOOTPRINT_TIME_SLICES, type Footprint, type FootprintBar, type FootprintRow, type FootprintSides } from '../../lib/footprint';
+import type { FootprintColors } from '../../lib/footprintColors';
 import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../../lib/footprintSettings';
 import { withOpacity } from '../../lib/plotStyle';
 import type { BarLevel, LevelId } from '../../lib/footprintLevels';
@@ -99,7 +100,7 @@ export function layoutBar(
   y: (price: number) => number,
   settings: Readonly<FootprintSettings> = DEFAULT_FOOTPRINT_SETTINGS,
 ): BarLayout {
-  const { display, unit } = settings;
+  const { display, unit, minCellShown, minValueShown } = settings;
   const byTime = settings.splitRows === 'time';
   const behind = settings.candlePosition === 'behind';
   const left = x - (spacing * SLOT) / 2;
@@ -132,7 +133,7 @@ export function layoutBar(
       const centre = part.left + part.half;
       const full = 2 * part.half + 1;
       /** A cell from the centre of its part, sells to the left of it and buys to the right. */
-      const sided = (side: 'buy' | 'sell', width: number, strength: number, text: string): void => {
+      const sided = (side: 'buy' | 'sell', width: number, strength: number, figure: number, text: string): void => {
         const at = side === 'sell' ? centre - width : centre + 1;
         cells.push({
           side,
@@ -143,7 +144,7 @@ export function layoutBar(
           // Split draws each side by itself, and an imbalanced one at full strength.
           strength: display === 'split' && flag?.[side] ? 1 : strength,
           ...(display === 'split' ? flag?.[side] && { imbalance: side } : only && { imbalance: only }),
-          ...(numbers && { text }),
+          ...(numbers && figure >= minValueShown && { text }),
           // Against the centre: sells end there, buys begin there.
           textX: side === 'sell' ? centre - 3 : centre + 4,
           textAlign: side === 'sell' ? 'right' : 'left',
@@ -153,17 +154,18 @@ export function layoutBar(
       if (display === 'split') {
         for (const side of ['sell', 'buy'] as const) {
           const value = side === 'sell' ? sell : buy;
-          if (value === 0 && !numbers) continue;
+          if ((value === 0 && !numbers) || value < minCellShown) continue;
           // Numbers sit on full-width cells; without them the width is the volume, out from the centre.
-          sided(side, numbers ? part.half : Math.max(1, (part.half * value) / most), value / most, volumeText(value, unit));
+          sided(side, numbers ? part.half : Math.max(1, (part.half * value) / most), value / most, value, volumeText(value, unit));
         }
       } else if (display === 'delta') {
         const delta = buy - sell;
-        if (delta === 0 && !numbers) return;
+        if ((delta === 0 && !numbers) || Math.abs(delta) < minCellShown) return;
         const strength = Math.abs(delta) / most;
-        sided(delta < 0 ? 'sell' : 'buy', delta === 0 ? 0 : Math.max(1, part.half * strength), strength, signedVolumeText(delta, unit));
+        sided(delta < 0 ? 'sell' : 'buy', delta === 0 ? 0 : Math.max(1, part.half * strength), strength, Math.abs(delta), signedVolumeText(delta, unit));
       } else {
         const total = buy + sell;
+        if (total < minCellShown) return;
         const grid = display === 'cluster';
         cells.push({
           side: 'neutral',
@@ -173,7 +175,7 @@ export function layoutBar(
           height,
           strength: total / most,
           ...(only && { imbalance: only }),
-          ...(numbers && { text: volumeText(total, unit) }),
+          ...(numbers && total >= minValueShown && { text: volumeText(total, unit) }),
           textX: grid ? part.left + full / 2 : part.left + 3,
           textAlign: grid ? 'center' : 'left',
           textWidth: full - 6,
@@ -205,7 +207,7 @@ export interface FootprintDrawing {
   /** The market's price step from its order book, or null before one. */
   tick: number | null;
   settings: Readonly<FootprintSettings>;
-  colors: { buy: string; sell: string; text: string; background: string; line: string; poc: string; valueArea: string };
+  colors: FootprintColors;
   /** Pine `barcolor()` of the bar at a time, which the thin candle takes as the plain one would. */
   barColor?: (time: number) => string | undefined;
   font: string;
@@ -509,6 +511,7 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       return [{ candle, bar, layout: layoutBar(bar, candle, x, view.spacing, view.rowSize, view.y, settings) }];
     });
     const scales = { rowSize: view.rowSize, y: view.y, settings, colors };
+    const imbalanceScales = { ...scales, colors: { buy: colors.imbalanceBuy, sell: colors.imbalanceSell } };
     if (settings.background) for (const { bar, layout } of shown) paintBackground(ctx, bar, layout, scales);
     // Under the bars, so that an extension never crosses a number.
     const extensions = {
@@ -522,14 +525,14 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       rowsRight: 1 + rowsHalf(view.spacing, settings),
       width,
     };
-    paintNakedZones(ctx, extensions);
+    paintNakedZones(ctx, { ...extensions, colors: imbalanceScales.colors });
     paintNakedLevels(ctx, extensions);
     for (const { candle, bar, layout } of shown) {
       this.drawBar(ctx, layout, colors, font, view.drawing.barColor?.(candle.time), settings, () => {
         // Zones under the levels, strips over them: a point of control's frame runs along the same edges.
-        paintImbalanceZones(ctx, bar, layout, scales);
+        paintImbalanceZones(ctx, bar, layout, imbalanceScales);
         paintBarLevels(ctx, bar, layout, scales);
-        paintImbalanceStrips(ctx, bar, layout, scales);
+        paintImbalanceStrips(ctx, bar, layout, imbalanceScales);
       });
     }
     if (settings.totalProfile) paintTotalProfile(ctx, shown.map((s) => s.bar), width, scales);
@@ -573,7 +576,7 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
   ): void {
     const { candle, cells, numbers } = layout;
     if (candle) {
-      const color = barColor ?? (candle.up ? colors.buy : colors.sell);
+      const color = barColor ?? (candle.up ? colors.candleUp : colors.candleDown);
       ctx.fillStyle = candle.behind ? withOpacity(color, BEHIND_OPACITY) : color;
       ctx.fillRect(candle.x - 0.5, candle.high, 1, candle.low - candle.high);
       ctx.fillRect(candle.x - candle.width / 2, Math.min(candle.open, candle.close), candle.width, Math.max(1, Math.abs(candle.close - candle.open)));
@@ -589,9 +592,11 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     if (!numbers || !showValue) return;
     ctx.font = `500 10px ${font}`;
     for (const cell of cells) {
-      ctx.fillStyle = imbalanceColorText && cell.imbalance ? colors[cell.imbalance] : colors.text;
+      if (cell.text === undefined) continue;
+      const imbalance = cell.imbalance === 'buy' ? colors.imbalanceBuy : colors.imbalanceSell;
+      ctx.fillStyle = imbalanceColorText && cell.imbalance ? imbalance : colors.cellText;
       ctx.textAlign = cell.textAlign;
-      ctx.fillText(cell.text!, cell.textX, cell.y + cell.height / 2, cell.textWidth);
+      ctx.fillText(cell.text, cell.textX, cell.y + cell.height / 2, cell.textWidth);
     }
   }
 }

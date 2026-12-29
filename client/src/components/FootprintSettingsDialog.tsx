@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { footprintColors, footprintThemeColors, type FootprintColors } from '../lib/footprintColors';
 import { FOOTPRINT_HELP, footprintHelpHref, type FootprintHelpId } from '../lib/footprintHelp';
 import {
   CANDLE_OPTIONS,
@@ -21,6 +22,7 @@ import {
   type RowSplit,
   type StatId,
 } from '../lib/footprintSettings';
+import { colorToHex } from '../lib/plotStyle';
 import { useChart } from '../state/chartContext';
 import { HelpPopover } from './HelpPopover';
 import { Modal } from './Modal';
@@ -29,8 +31,6 @@ import { OptionListbox } from './OptionListbox';
 
 const TABS = ['General', 'Profile', 'Imbalance', 'Filters', 'Colors'] as const;
 type Tab = (typeof TABS)[number];
-/** The tabs with settings; the rest are shown disabled. */
-const READY: readonly Tab[] = ['General', 'Profile', 'Imbalance'];
 /** How often the automatic row size is asked for: the chart under the dialog moves with its trades. */
 const TICKS_MS = 500;
 
@@ -177,6 +177,50 @@ function ProfileTab({ liquidations }: { liquidations: boolean }) {
   );
 }
 
+function FiltersTab() {
+  const { settings, set } = useTab();
+  return (
+    <>
+      <Row help="minCellShown">
+        <NumField label="Hide cells below" value={settings.minCellShown} min={0} onCommit={(minCellShown) => set({ minCellShown })} />
+      </Row>
+      <Row help="minValueShown">
+        <NumField label="Hide values below" value={settings.minValueShown} min={0} onCommit={(minValueShown) => set({ minValueShown })} />
+      </Row>
+    </>
+  );
+}
+
+/** The colour settings, by their key. */
+type ColorKey = 'buyColor' | 'sellColor' | 'pocColor' | 'valueAreaColor' | 'imbalanceBuyColor' | 'imbalanceSellColor' | 'textColor';
+
+const NO_COLORS = { buyColor: null, sellColor: null, pocColor: null, valueAreaColor: null, imbalanceBuyColor: null, imbalanceSellColor: null, textColor: null } satisfies Record<ColorKey, null>;
+
+function ColorsTab() {
+  const { settings, set } = useTab();
+  const colors = footprintColors(footprintThemeColors(), settings);
+  /** A colour that is not set shows the one it follows. */
+  const swatch = (key: ColorKey, drawn: keyof FootprintColors, label: string) => (
+    <input type="color" className="ind-swatch" aria-label={label} value={colorToHex(colors[drawn]) ?? '#000000'} onChange={(e) => set({ [key]: e.target.value })} />
+  );
+  return (
+    <>
+      <Row help="buyColor">{swatch('buyColor', 'buy', 'Buy color')}</Row>
+      <Row help="sellColor">{swatch('sellColor', 'sell', 'Sell color')}</Row>
+      <Row help="pocColor">{swatch('pocColor', 'poc', 'POC color')}</Row>
+      <Row help="valueAreaColor">{swatch('valueAreaColor', 'valueArea', 'Value area color')}</Row>
+      <Row help="imbalanceBuyColor">{swatch('imbalanceBuyColor', 'imbalanceBuy', 'Imbalance buy color')}</Row>
+      <Row help="imbalanceSellColor">{swatch('imbalanceSellColor', 'imbalanceSell', 'Imbalance sell color')}</Row>
+      <Row help="textColor">{swatch('textColor', 'cellText', 'Text color')}</Row>
+      <Row help="resetColors">
+        <button type="button" onClick={() => set(NO_COLORS)}>
+          Reset colors
+        </button>
+      </Row>
+    </>
+  );
+}
+
 /** The bars of a picture button: each row's segments as [x, width, opacity]. */
 const PICTURES: Record<RowSplit, ReadonlyArray<ReadonlyArray<readonly [number, number, number]>>> = {
   none: [[[0, 28, 1]], [[0, 54, 1]], [[0, 40, 1]], [[0, 18, 1]]],
@@ -216,18 +260,17 @@ export function FootprintSettingsDialog({ autoTicks, liquidations, onClose }: { 
   return (
     <Modal title="Volume Footprint" onClose={onClose} width={420} className="ind-settings fp-settings">
       <div className="ds-tabs" role="tablist" aria-label="Settings sections">
-        {TABS.map((t) => {
-          const ready = READY.includes(t);
-          return (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={`ds-tab${tab === t ? ' active' : ''}`} disabled={!ready} title={ready ? undefined : 'Coming soon'} onClick={() => setTab(t)}>
-              {t}
-            </button>
-          );
-        })}
+        {TABS.map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className={`ds-tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
+            {t}
+          </button>
+        ))}
       </div>
       <div className="ds-panel" role="tabpanel" aria-label={tab} key={tab}>
         {tab === 'Profile' && <ProfileTab liquidations={liquidations} />}
         {tab === 'Imbalance' && <ImbalanceTab />}
+        {tab === 'Filters' && <FiltersTab />}
+        {tab === 'Colors' && <ColorsTab />}
         {tab === 'General' && (
           <>
             <h3 className="ds-section">Data</h3>
