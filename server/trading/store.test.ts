@@ -40,6 +40,25 @@ describe('trading store', () => {
     expect(JSON.parse(await readFile(path.join(dir, 'paper.json'), 'utf8')).version).toBe(1);
   });
 
+  it('keeps what agents used today across a restart', async () => {
+    const s = mk();
+    await s.load();
+    const state = { ...newState(), agentUsage: { day: '2026-01-05', value: 419.5 } };
+    await s.save(state);
+    expect(await mk().load()).toEqual(state);
+  });
+
+  it.each([
+    ['not an object', 7],
+    ['no day', { value: 1 }],
+    ['a day that is no date', { day: 'today', value: 1 }],
+    ['a value that is no number', { day: '2026-01-05', value: '1' }],
+    ['a value below 0', { day: '2026-01-05', value: -1 }],
+  ])('loads agent usage that is %s as none, and keeps the account', async (_name, agentUsage) => {
+    await writeFile(path.join(dir, 'paper.json'), JSON.stringify({ version: 1, ...newState(500), agentUsage }));
+    expect(await mk().load()).toEqual(newState(500));
+  });
+
   it.each([
     ['bad JSON', '{nope'],
     ['wrong version', JSON.stringify({ ...newState(), version: 2 })],

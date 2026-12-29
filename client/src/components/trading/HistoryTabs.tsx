@@ -1,6 +1,6 @@
 import type { PaperOrder, TradingSnapshot } from '../../../../shared/trading.ts';
 import { fmtAmount, fmtPnl, fmtSize, orderHistory, pnlClass, tradeHistory } from '../../lib/trading';
-import { Empty, providerName, sideText, TradeTable, TYPE_LABEL, useTimeText } from './common';
+import { Empty, providerName, sideText, TradeTable, typeText, useTimeText } from './common';
 
 export function TradeHistoryTab({ snapshot }: { snapshot: TradingSnapshot }) {
   const time = useTimeText();
@@ -43,7 +43,7 @@ export function OrderHistoryTab({ snapshot }: { snapshot: TradingSnapshot }) {
               {o.symbol} <span className="trade-sub">{providerName(o.provider)}</span>
             </td>
             <td>{sideText(o.side)}</td>
-            <td>{TYPE_LABEL[o.type]}</td>
+            <td>{typeText(o)}</td>
             <td>{fmtSize(o.quantity)}</td>
             <td>{price === undefined ? '-' : fmtSize(price)}</td>
             <td>{STATUS_LABEL[o.status]}</td>

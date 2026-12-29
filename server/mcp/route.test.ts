@@ -120,12 +120,17 @@ describe('the access token', () => {
   const names = async (url: string, authorization?: string): Promise<string[]> => (await rpc(url, authorization, 'tools/list')).tools.map((t: { name: string }) => t.name);
   const create = (url: string, authorization?: string) =>
     rpc(url, authorization, 'tools/call', { name: 'create_alert', arguments: { provider: 'binance', symbol: 'BTCUSDT', condition: 'crossing-up', level: 1 } });
-  const ACTIONS = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert', 'create_watchlist', 'add_to_watchlist', 'remove_from_watchlist'];
+  const ACTIONS = ['run_backtest', 'create_alert', 'edit_alert', 'delete_alert', 'create_watchlist', 'add_to_watchlist', 'remove_from_watchlist', 'place_paper_order', 'modify_paper_order', 'cancel_paper_order', 'flatten_paper_position'];
 
   it('unset: lists no action tool and runs none, whatever is sent', async () => {
     for (const authorization of [undefined, `Bearer ${TOKEN}`]) {
       logged = [];
       expect((await names(open, authorization)).filter((n) => ACTIONS.includes(n))).toEqual([]);
+      expect(await names(open, authorization)).toContain('get_paper_account');
+      for (const name of ACTIONS) {
+        expect(await rpc(open, authorization, 'tools/call', { name })).toMatchObject({ isError: true, content: [{ text: 'MCP actions are off on this server (set VOST_MCP_TOKEN)' }] });
+      }
+      logged = [];
       expect(await create(open, authorization)).toEqual({ isError: true, content: [{ type: 'text', text: 'MCP actions are off on this server (set VOST_MCP_TOKEN)' }] });
       expect(logged).toEqual(['[mcp] create_alert refused-off (provider=binance symbol=BTCUSDT)']);
     }

@@ -92,6 +92,15 @@ describe('actions', () => {
     expect(confirmOf(await turn(newState()))).toMatchObject({ tool: 'delete_alert', destructive: true });
   });
 
+  it('put a paper order on a confirm card, and a cancel on a destructive one', async () => {
+    const order = { provider: 'binance', symbol: 'BTCUSDT', side: 'buy', type: 'limit', quantity: 1, price: 90 };
+    const place = setup(calls(['place_paper_order', order]));
+    expect(confirmOf(await place.turn(newState()))).toMatchObject({ tool: 'place_paper_order', args: order, destructive: false });
+    expect(place.deps.tools.trading.state().orders).toEqual([]);
+    const cancel = setup(calls(['cancel_paper_order', { id: 'a' }]));
+    expect(confirmOf(await cancel.turn(newState()))).toMatchObject({ tool: 'cancel_paper_order', destructive: true });
+  });
+
   it('run once when approved, and the turn continues', async () => {
     const { model, world, deps, logged, turn } = setup(calls(['create_alert', ALERT]), says('created'));
     const { id } = confirmOf(await turn(newState()));

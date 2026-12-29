@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { PaperOrder, TradeSettings, TradingSnapshot } from '../../shared/trading.ts';
+import type { OrderOrigin, PaperOrder, TradeSettings, TradingSnapshot, TradingState } from '../../shared/trading.ts';
 import { createPriceWatch, type Market } from '../live/priceWatch.ts';
 import type { Relay } from '../live/relay.ts';
 import { realTimers, type Timers } from '../live/socket.ts';
@@ -27,17 +27,19 @@ export interface TradingSubscriber {
   onEnd(): void;
 }
 
-/** Every action takes a raw request body and validates it. */
+/** Every action takes a raw request body and validates it. `origin` is for agents only: the REST route never passes it. */
 export interface TradingService {
   state(): TradingSnapshot;
   readonly writable: boolean;
+  /** The daily agent limit and what is used of it today. */
+  agentLimit(): ReturnType<typeof model.agentLimit>;
   /** A refused order is returned (and kept) with status `rejected` and its reason. */
-  place(body: unknown): Promise<PaperOrder>;
-  modify(id: string, body: unknown): Promise<PaperOrder>;
+  place(body: unknown, origin?: OrderOrigin): Promise<PaperOrder>;
+  modify(id: string, body: unknown, origin?: OrderOrigin): Promise<PaperOrder>;
   cancel(id: string): Promise<PaperOrder>;
   /** Returns how many orders were cancelled. */
   cancelAll(body: unknown): Promise<number>;
-  flatten(body: unknown): Promise<PaperOrder>;
+  flatten(body: unknown, origin?: OrderOrigin): Promise<PaperOrder>;
   reverse(body: unknown): Promise<PaperOrder>;
   reset(body: unknown): Promise<TradingSnapshot>;
   saveSettings(body: unknown): Promise<TradeSettings>;
@@ -76,17 +78,22 @@ export class StoreError extends Error {
 const keyOf = (m: Market): string => `${m.provider}|${m.symbol}`;
 
 export async function createTrading(deps: TradingDeps): Promise<Trading> {
+  const store = deps.store ?? createTradingStore({ dir: deps.dataDir, now: deps.now, log: deps.log });
+  return tradingOver(deps, store, await store.load());
+}
+
+/** The service over an account that is already loaded from `store`. */
+export function tradingOver(deps: Omit<TradingDeps, 'store'>, store: TradingStore, loaded: TradingState): Trading {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.log(line));
   const timers = deps.timers ?? realTimers;
   const adapters = deps.adapters ?? defaultAdapters;
-  const store = deps.store ?? createTradingStore({ dir: deps.dataDir, now, log });
   const subscribers = new Set<TradingSubscriber>();
   /** The latest price of each market seen since start. */
   const quotes = new Map<string, model.Quote>();
   const symbols = createSymbolCache();
 
-  let state = await store.load();
+  let state = loaded;
   if (!store.writable) log(`[trading] data dir ${deps.dataDir} is not writable: the Paper account can be read but not changed (check VOST_DATA_DIR)`);
 
   const env = (): model.Env => ({ now: now(), newId: randomUUID });
@@ -155,7 +162,7 @@ export async function createTrading(deps: TradingDeps): Promise<Trading> {
     if (price !== null) seePrice(market, price);
   };
 
-  const orderEnv = (market: Market): model.OrderEnv => ({ ...env(), quote: quotes.get(keyOf(market)) ?? null });
+  const orderEnv = (market: Market, origin?: OrderOrigin): model.OrderEnv => ({ ...env(), quote: quotes.get(keyOf(market)) ?? null, ...(origin ? { origin } : {}) });
 
   const assertWritable = (): void => {
     if (!store.writable) throw new StoreError('the data folder is not writable');
@@ -192,11 +199,11 @@ export async function createTrading(deps: TradingDeps): Promise<Trading> {
   const ordered = (result: model.OrderResult): { state: model.OrderResult['state']; value: PaperOrder } => ({ state: result.state, value: result.order });
 
   /** Flatten and reverse. */
-  const onPosition = async (body: unknown, action: typeof model.flatten): Promise<PaperOrder> => {
+  const onPosition = async (body: unknown, action: typeof model.flatten, origin?: OrderOrigin): Promise<PaperOrder> => {
     const request = model.parsePositionRequest(body);
     assertWritable();
     await freshen(request);
-    return change(() => ordered(action(state, request, orderEnv(request))));
+    return change(() => ordered(action(state, request, orderEnv(request, origin))));
   };
 
   const service: TradingService = {
@@ -204,17 +211,18 @@ export async function createTrading(deps: TradingDeps): Promise<Trading> {
     get writable() {
       return store.writable;
     },
-    async place(body) {
+    agentLimit: () => model.agentLimit(state, now()),
+    async place(body, origin) {
       const input = model.parseOrderInput(body);
       assertWritable();
       await freshen(input);
-      return change(() => ordered(model.placeOrder(state, input, adapters.has(input.provider), orderEnv(input))));
+      return change(() => ordered(model.placeOrder(state, input, adapters.has(input.provider), orderEnv(input, origin))));
     },
-    async modify(id, body) {
+    async modify(id, body, origin) {
       const edit = model.parseOrderEdit(body);
       assertWritable();
       await freshen(model.openOrder(state, id));
-      return change(() => ordered(model.modifyOrder(state, id, edit, orderEnv(model.openOrder(state, id)))));
+      return change(() => ordered(model.modifyOrder(state, id, edit, orderEnv(model.openOrder(state, id), origin))));
     },
     cancel: (id) => change(() => ordered(model.cancelOrder(state, id, env()))),
     async cancelAll(body) {
@@ -230,7 +238,7 @@ export async function createTrading(deps: TradingDeps): Promise<Trading> {
         return { state: result.state, value: result.cancelled };
       });
     },
-    flatten: (body) => onPosition(body, model.flatten),
+    flatten: (body, origin) => onPosition(body, model.flatten, origin),
     reverse: (body) => onPosition(body, model.reverse),
     async reset(body) {
       const balance = model.parseStartingBalance(body);

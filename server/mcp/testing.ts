@@ -4,7 +4,11 @@ import { editAlert, newAlert, parseAlertEdit, parseAlertInput } from '../alerts/
 import type { StatusResponse } from '../../shared/status.ts';
 import { createApiDeps } from '../api.ts';
 import type { CreateResult, JobInput, JobSummary } from '../jobs/jobs.ts';
+import { adapters } from '../providers/index.ts';
 import { fakeFetch } from '../providers/testing.ts';
+import type { ProviderAdapter } from '../providers/types.ts';
+import { tradingOver, type TradingService } from '../trading/index.ts';
+import { newState } from '../trading/model.ts';
 import type { ToolDeps } from './tools.ts';
 
 export interface FakeWorld {
@@ -31,11 +35,19 @@ export interface FakeWorld {
   writable: boolean;
   /** Set to make every alert change fail to save. */
   saveError?: string;
+  /** The Paper account's clock, unix ms. */
+  now: number;
+  /** The latest price of each Binance symbol the Paper account can fetch. */
+  prices: Record<string, number>;
+  /** False: the Paper account file cannot be written. */
+  paperWritable: boolean;
+  /** Set to make every Paper account save fail. */
+  paperSaveError?: string;
 }
 
 export const fakeStatus: StatusResponse = { server: { state: 'ok', version: '9.9.9', uptimeSeconds: 5 }, intervalSeconds: 0, checks: [] };
 
-export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string[] } {
+export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string[]; paper: TradingService } {
   const world: FakeWorld = {
     upstream: () => {
       throw new Error('unexpected upstream call');
@@ -54,7 +66,33 @@ export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string
       for (const listener of [...world.listeners]) listener(summary);
     },
     writable: true,
+    now: Date.UTC(2026, 0, 5, 12),
+    prices: {},
+    paperWritable: true,
   };
+  // The real service and engine; only its prices, clock and file are fakes.
+  const priced: ProviderAdapter = {
+    ...adapters.get('binance')!,
+    history: async (_ctx, { symbol }) => {
+      const close = world.prices[symbol];
+      return close === undefined ? [] : [{ time: world.now / 1000, open: close, high: close, low: close, close, volume: 1 }];
+    },
+  };
+  const paper = tradingOver(
+    { dataDir: 'unused', relay: { subscribe: () => ({ unsubscribe: () => undefined }) } as never, adapters: new Map([['binance', priced]]), now: () => world.now, log: () => undefined },
+    {
+      get writable() {
+        return world.paperWritable;
+      },
+      load: async () => newState(),
+      save: async () => {
+        if (world.paperSaveError) throw new Error(world.paperSaveError);
+      },
+      saveLazy: () => undefined,
+      flush: async () => undefined,
+    },
+    newState(),
+  );
   const fake = fakeFetch((u) => world.upstream(u));
   const save = (alerts: Alert[]): void => {
     if (world.saveError) throw Object.assign(new Error(world.saveError), { name: 'StoreError' });
@@ -62,6 +100,7 @@ export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string
   };
   let alertIds = 0;
   const deps: ToolDeps = {
+    trading: paper.service,
     api: createApiDeps({ fetch: fake.fetch }),
     // The service's own validation (`model.ts`) over `world.alerts`.
     alerts: {
@@ -124,7 +163,7 @@ export function fakeToolDeps(): { deps: ToolDeps; world: FakeWorld; urls: string
       },
     },
   };
-  return { deps, world, urls: fake.urls };
+  return { deps, world, urls: fake.urls, paper: paper.service };
 }
 
 /** A Binance kline for the fake upstream, opening at `ms`. */

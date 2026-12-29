@@ -8,6 +8,9 @@ export type OrderSide = 'buy' | 'sell';
 export type OrderType = 'market' | 'limit' | 'stop' | 'stop-limit';
 export type OrderStatus = 'open' | 'filled' | 'cancelled' | 'rejected';
 
+/** Who placed an order, when it was not a person. */
+export type OrderOrigin = 'agent';
+
 export const ORDER_SIDES: readonly OrderSide[] = ['buy', 'sell'];
 export const ORDER_TYPES: readonly OrderType[] = ['market', 'limit', 'stop', 'stop-limit'];
 
@@ -58,6 +61,8 @@ export interface PaperOrder {
   triggeredAt?: number;
   filledAt?: number;
   fillPrice?: number;
+  /** Set on the orders an agent placed (and their attached exits); a person's orders have none. */
+  placedBy?: OrderOrigin;
 }
 
 export interface PaperFill {
@@ -182,6 +187,15 @@ export interface TradingState {
   fills: PaperFill[];
   positions: PaperPosition[];
   settings: TradeSettings;
+  /** What agent orders have used of the daily agent limit; `day` is a UTC date, and an older one counts as nothing. */
+  agentUsage?: AgentUsage;
+}
+
+export interface AgentUsage {
+  /** YYYY-MM-DD, UTC. */
+  day: string;
+  /** USD. */
+  value: number;
 }
 
 /** Answer of `GET /api/trading`, and the data of each `state` event of `/api/trading/events`. */

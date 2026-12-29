@@ -43,10 +43,10 @@ const REFUSALS = {
   denied: { outcome: 'refused-token', text: 'This tool needs the MCP access token (send Authorization: Bearer <token>)' },
 } as const;
 
-const ABOUT = 'Vost is a charting and backtesting app. These tools read its market data, alerts, watchlists, status and server jobs';
+const ABOUT = 'Vost is a charting and backtesting app. These tools read its market data, alerts, watchlists, status, server jobs and the Paper account';
 const INSTRUCTIONS: Record<'reading' | 'acting', string> = {
   reading: `${ABOUT}; they change nothing.`,
-  acting: `${ABOUT}. They can also run a backtest on the server, create, edit or delete price alerts, and create watchlists and add or remove their symbols.`,
+  acting: `${ABOUT}. They can also run a backtest on the server, create, edit or delete price alerts, and create watchlists and add or remove their symbols. They can also trade the Paper account (paper money only, nothing reaches an exchange): place, change and cancel paper orders and close paper positions.`,
 };
 
 const toolResult = (text: string, isError: boolean) => ({ result: { content: [{ type: 'text', text }], isError } });

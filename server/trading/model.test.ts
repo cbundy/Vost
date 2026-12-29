@@ -6,14 +6,30 @@ const BTC = { provider: 'binance', symbol: 'BTCUSDT' };
 
 /** A tiny driver: one market, a manual clock and predictable ids. */
 function account(settings: Partial<TradeSettings> = {}, start = DEFAULT_STARTING_BALANCE, feeRate = 0) {
+  let origin: 'agent' | undefined;
   let now = 1_000_000;
   let id = 0;
   let quote: model.Quote | null = null;
-  const env = (): model.OrderEnv => ({ now, newId: () => `id${++id}`, quote });
+  const env = (): model.OrderEnv => ({ now, newId: () => `id${++id}`, quote, ...(origin ? { origin } : {}) });
   const t = {
     state: model.newState(start, feeRate, { ...DEFAULT_TRADE_SETTINGS, ...settings }),
     tick(ms: number) {
       now += ms;
+    },
+    /** Runs `action` as an agent asks for it. */
+    agent<T>(action: () => T): T {
+      origin = 'agent';
+      try {
+        return action();
+      } finally {
+        origin = undefined;
+      }
+    },
+    get used() {
+      return model.agentUsed(t.state, now);
+    },
+    reset() {
+      t.state = model.reset(t.state, DEFAULT_STARTING_BALANCE);
     },
     price(price: number) {
       quote = { price, time: now };
@@ -447,5 +463,113 @@ describe('parsing', () => {
   it('takes a starting balance within bounds', () => {
     expect(model.parseStartingBalance({})).toBe(100_000);
     expect(() => model.parseStartingBalance({ startingBalance: 1e8 })).toThrow(model.InputError);
+  });
+});
+
+describe('agent orders and the daily agent limit', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const priced = (dailyAgentLimit: number) => {
+    const t = account({ dailyAgentLimit });
+    t.price(100);
+    return t;
+  };
+
+  it('marks an agent order and the exits attached to it, and not one a person placed', () => {
+    const t = priced(1000);
+    const entry = t.agent(() => t.place({ takeProfit: 120, stopLoss: 80 }));
+    expect(entry.placedBy).toBe('agent');
+    expect(t.open().map((o) => o.placedBy)).toEqual(['agent', 'agent']);
+    expect(t.place({})).not.toHaveProperty('placedBy');
+  });
+
+  it('adds up per UTC day, accepts an order that lands on the limit and refuses the one past it', () => {
+    const t = priced(300);
+    expect(t.agent(() => t.place({ quantity: 2 })).status).toBe('filled');
+    expect(t.agent(() => t.place({})).status).toBe('filled');
+    expect(t.used).toBe(300);
+    expect(t.agent(() => t.place({ quantity: 0.5 }))).toMatchObject({
+      status: 'rejected',
+      rejectReason: 'order value $50 is above what is left of the daily agent limit: $300 of $300 is used today',
+    });
+    expect(t.used).toBe(300);
+  });
+
+  it('starts again at nothing after 00:00 UTC', () => {
+    const t = priced(100);
+    t.agent(() => t.place({}));
+    t.tick(DAY - 1_000_000 - 1);
+    expect(t.used).toBe(100);
+    t.tick(1);
+    expect(t.used).toBe(0);
+    t.price(100);
+    expect(t.agent(() => t.place({})).status).toBe('filled');
+    expect(t.state.agentUsage).toEqual({ day: '1970-01-02', value: 100 });
+  });
+
+  it('lets closing orders through over the limit, and counts them', () => {
+    const t = priced(300);
+    t.agent(() => t.place({ quantity: 3 }));
+    expect(t.agent(() => t.place({ side: 'sell', type: 'limit', price: 110, reduceOnly: true })).status).toBe('open');
+    expect(t.used).toBe(410);
+    expect(t.agent(() => t.place({ side: 'sell' })).status).toBe('filled');
+    expect(t.used).toBe(510);
+    expect(t.agent(() => t.flatten())).toMatchObject({ status: 'filled', quantity: 2, placedBy: 'agent' });
+    expect(t.used).toBe(710);
+    expect(t.position.quantity).toBe(0);
+  });
+
+  it('does not count a resting order as closing when the orders before it already cover the position', () => {
+    const t = priced(100);
+    t.agent(() => t.place({}));
+    expect(t.agent(() => t.place({ side: 'sell', type: 'limit', price: 110 })).status).toBe('open');
+    expect(t.agent(() => t.place({ side: 'sell', type: 'limit', price: 111 })).status).toBe('rejected');
+    // A market order closes what is held now, whatever rests.
+    expect(t.agent(() => t.place({ side: 'sell' })).status).toBe('filled');
+  });
+
+  it('adds nothing for a rejected order', () => {
+    const t = priced(1000);
+    expect(t.agent(() => t.place({ quantity: 500 })).status).toBe('rejected');
+    expect(t.used).toBe(0);
+  });
+
+  it('counts the rise of a changed order, and refuses one past the limit', () => {
+    const t = priced(300);
+    const o = t.agent(() => t.place({ type: 'limit', price: 90 }));
+    t.agent(() => t.modify(o.id, { quantity: 2 }));
+    expect(t.used).toBe(180);
+    expect(() => t.agent(() => t.modify(o.id, { quantity: 4 }))).toThrow('the added order value $180 is above what is left of the daily agent limit: $180 of $300 is used today');
+    expect(t.order(o.id).quantity).toBe(2);
+    // A smaller order takes nothing more and gives nothing back.
+    t.agent(() => t.modify(o.id, { quantity: 1 }));
+    t.cancel(o.id);
+    expect(t.used).toBe(180);
+  });
+
+  it('a limit of 0 refuses every order that opens, and still lets one be lowered or closed', () => {
+    const t = priced(0);
+    for (const input of [{}, { side: 'sell' as const }, { type: 'limit' as const, price: 90 }]) expect(t.agent(() => t.place(input)).status).toBe('rejected');
+    const own = t.place({ type: 'limit', price: 90, quantity: 2 });
+    expect(t.agent(() => t.modify(own.id, { quantity: 1 })).quantity).toBe(1);
+    t.place({});
+    expect(t.agent(() => t.flatten()).status).toBe('filled');
+  });
+
+  it('neither checks nor counts an order a person placed', () => {
+    const t = priced(0);
+    const o = t.place({ type: 'limit', price: 90 });
+    t.modify(o.id, { quantity: 3 });
+    expect(t.place({}).status).toBe('filled');
+    t.flatten();
+    expect(t.state.agentUsage).toBeUndefined();
+  });
+
+  it('keeps the total across a reset', () => {
+    const t = priced(100);
+    t.agent(() => t.place({}));
+    t.reset();
+    expect(t.used).toBe(100);
+    t.price(100);
+    expect(t.agent(() => t.place({})).status).toBe('rejected');
   });
 });
