@@ -1,17 +1,19 @@
 /**
  * Alerts store: one same-origin EventSource on `/api/alerts/events`, the list,
- * the Telegram flag, the sound preference and the popups. Every firing is
- * announced once (inbox line, popup, bell) - also those that happened while
- * Vost was closed, found through the "seen" record. The event source, timers,
- * chime, storage and inbox are injectable so it runs in node tests.
+ * the Telegram flag, the sound preference, the popups and what the Alerts panel
+ * shows. Every firing is announced once (inbox line, then popup and sound as
+ * the alert asks) - also those that happened while Vost was closed, found
+ * through the "seen" record. The event source, timers, sound player, storage
+ * and inbox are injectable so it runs in node tests.
  */
 import { create } from 'zustand';
 import type { Alert } from '../../../shared/alerts.ts';
-import { playChime } from '../lib/chime';
+import { playAlertSound } from '../lib/alertSounds';
 import {
   addSeen,
   announcementText,
   fetchAlerts,
+  firingEffects,
   loadSeen,
   loadSound,
   pruneSeen,
@@ -19,6 +21,7 @@ import {
   saveSound,
   seenKey,
   unseenTriggers,
+  type AlertTab,
 } from '../lib/alerts';
 import type { MessageSeverity } from '../lib/messages';
 import { useStore } from './store';
@@ -40,8 +43,8 @@ export interface AlertsDeps {
   eventSource?: (url: string) => SourceLike;
   setTimeout?: (fn: () => void, ms: number) => unknown;
   clearTimeout?: (handle: unknown) => void;
-  /** Plays the bell; false when the browser blocked it. */
-  chime?: () => boolean;
+  /** Plays an alert sound; false when the browser blocked it. */
+  playSound?: (id: string) => boolean;
   loadSeen?: () => string[];
   saveSeen?: (keys: string[]) => void;
   pushMessage?: (source: string, severity: MessageSeverity, text: string) => void;
@@ -65,6 +68,15 @@ interface AlertsStore {
   sound: boolean;
   /** Newest first. */
   popups: Popup[];
+  /** The Alerts panel: its list or its create view, and the list's open tab. */
+  view: 'list' | 'create';
+  tab: AlertTab;
+  /** The level the create view opens with, from the chart's "Add alert at". */
+  draftLevel?: number;
+  /** Counts the times the create view was asked for, so each one starts a fresh form. */
+  draftSeq: number;
+  openCreate(level?: number): void;
+  showList(tab?: AlertTab): void;
   start(deps?: AlertsDeps): void;
   stop(): void;
   setSound(on: boolean): void;
@@ -83,13 +95,24 @@ export const useAlerts = create<AlertsStore>((set, get) => ({
   connected: false,
   sound: loadSound(),
   popups: [],
+  view: 'list',
+  tab: 'active',
+  draftSeq: 0,
+
+  openCreate(level) {
+    set((s) => ({ view: 'create', draftLevel: level, draftSeq: s.draftSeq + 1 }));
+  },
+
+  showList(tab) {
+    set({ view: 'list', draftLevel: undefined, ...(tab && { tab }) });
+  },
 
   start(deps = {}) {
     get().stop();
     const makeSource = deps.eventSource ?? ((url: string) => new EventSource(url) as unknown as SourceLike);
     const later = deps.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
     const cancel = deps.clearTimeout ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
-    const chime = deps.chime ?? playChime;
+    const playSound = deps.playSound ?? playAlertSound;
     const readSeen = deps.loadSeen ?? loadSeen;
     const writeSeen = deps.saveSeen ?? saveSeen;
     const push = deps.pushMessage ?? ((s, sev, t) => useStore.getState().pushMessage(s, sev, t));
@@ -110,12 +133,13 @@ export const useAlerts = create<AlertsStore>((set, get) => ({
       writeSeen(addSeen(readSeen(), [key]));
       const text = announcementText(alert);
       push('Alerts', 'warning', text);
-      set((s) => ({ popups: [{ key, alert, text }, ...s.popups.filter((p) => p.key !== key)] }));
-      if (get().sound) {
+      const effects = firingEffects(alert, get().sound);
+      if (effects.popup) set((s) => ({ popups: [{ key, alert, text }, ...s.popups.filter((p) => p.key !== key)] }));
+      if (effects.sound !== null) {
         try {
-          chime();
+          playSound(effects.sound);
         } catch {
-          /* the popup and the inbox line stand without the bell */
+          /* the popup and the inbox line stand without the sound */
         }
       }
     };

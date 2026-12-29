@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useStore, type SidePanelSection } from '../state/store';
 import { railClick, railPressed } from '../lib/sideRail';
-import { ChatIcon, DatabaseIcon, IndicatorIcon, LayersIcon, ListIcon, OptionsIcon, OrderbookIcon } from './Icons';
+import { AlarmIcon, ChatIcon, DatabaseIcon, IndicatorIcon, LayersIcon, ListIcon, OptionsIcon, OrderbookIcon } from './Icons';
 
 export interface SideSection {
   id: SidePanelSection;
@@ -17,6 +17,7 @@ export const SIDE_SECTIONS: readonly SideSection[] = [
   { id: 'options', name: 'Options', icon: <OptionsIcon /> },
   { id: 'orderbook', name: 'Orderbook', icon: <OrderbookIcon /> },
   { id: 'objects', name: 'Object tree', icon: <LayersIcon /> },
+  { id: 'alerts', name: 'Alerts', icon: <AlarmIcon /> },
   { id: 'assistant', name: 'Assistant', icon: <ChatIcon /> },
 ];
 

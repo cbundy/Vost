@@ -35,11 +35,11 @@ class FakeSource implements SourceLike {
   }
 }
 
-function harness(opts: { chimeResult?: boolean; seen?: string[] } = {}) {
+function harness(opts: { playResult?: boolean; seen?: string[] } = {}) {
   const sources: FakeSource[] = [];
   const timers: Array<{ fn: () => void; ms: number; cleared: boolean }> = [];
   const messages: Array<[string, string, string]> = [];
-  let chimes = 0;
+  const played: string[] = [];
   let stored = opts.seen ?? [];
   const deps = {
     eventSource: () => {
@@ -53,16 +53,16 @@ function harness(opts: { chimeResult?: boolean; seen?: string[] } = {}) {
       return t;
     },
     clearTimeout: (h: unknown) => void ((h as { cleared: boolean }).cleared = true),
-    chime: () => {
-      chimes++;
-      return opts.chimeResult ?? true;
+    playSound: (id: string) => {
+      played.push(id);
+      return opts.playResult ?? true;
     },
     loadSeen: () => stored,
     saveSeen: (k: string[]) => void (stored = k),
     pushMessage: (s: string, sev: string, t: string) => void messages.push([s, sev, t]),
     fetchList: async () => ({ alerts: [], telegram: { configured: true }, email: { configured: false }, webhook: { available: true } }),
   };
-  return { deps, sources, timers, messages, chimes: () => chimes, seen: () => stored };
+  return { deps, sources, timers, messages, played: () => played, seen: () => stored };
 }
 
 beforeEach(() => useAlerts.setState({ alerts: [], popups: [], sound: true, connected: false, telegramConfigured: null }));
@@ -79,7 +79,7 @@ describe('alerts store', () => {
     src.emit('alerts', { alerts: [alert()] });
     expect(h.messages).toEqual([['Alerts', 'warning', 'BTCUSDT crossed up 65,000 (at 65,012)']]);
     expect(useAlerts.getState().popups).toHaveLength(1);
-    expect(h.chimes()).toBe(1);
+    expect(h.played()).toEqual(['default']);
     expect(h.seen()).toEqual(['a1:1000']);
   });
 
@@ -139,21 +139,52 @@ describe('alerts store', () => {
     expect(h.timers.at(-1)?.ms).toBe(RETRY_MAX_MS);
   });
 
-  it('plays no chime with sound off, and a failed chime still leaves popup and inbox line', () => {
+  const notify = (toast: boolean, sound = 'default') => ({ toast, email: false, webhook: null, sound });
+
+  it('adds no popup with the toast off, and still adds the inbox line and plays the sound', () => {
+    const h = harness();
+    useAlerts.getState().start(h.deps);
+    h.sources[0].emit('triggered', alert({ notify: notify(false) }));
+    expect(useAlerts.getState().popups).toHaveLength(0);
+    expect(h.messages).toHaveLength(1);
+    expect(h.played()).toEqual(['default']);
+    expect(h.seen()).toEqual(['a1:1000']);
+  });
+
+  it("plays the alert's own sound", () => {
+    const h = harness();
+    useAlerts.getState().start(h.deps);
+    h.sources[0].emit('triggered', alert({ notify: notify(true, 'air-horn') }));
+    expect(h.played()).toEqual(['air-horn']);
+  });
+
+  it('plays nothing with sound off, and a failed play still leaves popup and inbox line', () => {
     const off = harness();
     useAlerts.getState().start(off.deps);
     useAlerts.setState({ sound: false });
-    off.sources[0].emit('triggered', alert());
-    expect(off.chimes()).toBe(0);
+    off.sources[0].emit('triggered', alert({ notify: notify(true, 'air-horn') }));
+    expect(off.played()).toEqual([]);
     expect(off.messages).toHaveLength(1);
 
-    const blocked = harness({ chimeResult: false });
+    const blocked = harness({ playResult: false });
     useAlerts.setState({ sound: true, popups: [] });
     useAlerts.getState().start(blocked.deps);
     blocked.sources[0].emit('triggered', alert({ id: 'z' }));
-    expect(blocked.chimes()).toBe(1);
+    expect(blocked.played()).toEqual(['default']);
     expect(blocked.messages).toHaveLength(1);
     expect(useAlerts.getState().popups).toHaveLength(1);
+  });
+
+  it('asks for a fresh create view each time and drops the level on the way back to the list', () => {
+    useAlerts.getState().openCreate(65000);
+    const seq = useAlerts.getState().draftSeq;
+    expect(useAlerts.getState()).toMatchObject({ view: 'create', draftLevel: 65000 });
+    useAlerts.getState().openCreate(65000);
+    expect(useAlerts.getState().draftSeq).toBe(seq + 1);
+    useAlerts.getState().showList('history');
+    expect(useAlerts.getState()).toMatchObject({ view: 'list', tab: 'history', draftLevel: undefined });
+    useAlerts.getState().showList();
+    expect(useAlerts.getState().tab).toBe('history');
   });
 
   it('dismisses one popup', () => {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Alert } from '../../../shared/alerts.ts';
 import { seedStorageForTest } from './storage';
 import { seedRaw } from '../state/stateTestKit';
-import { NETWORK_ERROR, SEEN_CAP, addSeen, announcementText, conditionLabel, conditionSummary, createAlert, legacyConditionOf, loadSeen, pruneSeen, seenKey, unseenTriggers } from './alerts';
+import { NETWORK_ERROR, SEEN_CAP, addSeen, announcementText, conditionLabel, conditionSummary, createAlert, legacyConditionOf, loadSeen, pruneSeen, seenKey, unseenTriggers, alertCounts, alertTab, deleteAlerts, firingEffects, nextRoundLevel, rowSummary, searchAlerts, tabAlerts } from './alerts';
 
 const alert = (over: Partial<Alert> = {}): Alert => ({
   id: 'a1', provider: 'binance', symbol: 'BTCUSDT', conditions: [{ kind: 'crosses-above', level: 65000 }], note: '', createdAt: 1,
@@ -82,6 +82,63 @@ describe('labels', () => {
   it('words an announcement with the price and the note', () => {
     expect(announcementText(fired())).toBe('BTCUSDT crossed up 65,000 (at 65,012)');
     expect(announcementText(fired({ conditions: [{ kind: 'crosses-below', level: 65000 }], note: 'watch it' }))).toBe('BTCUSDT crossed down 65,000 (at 65,012) - watch it');
+  });
+});
+
+describe("the panel's list", () => {
+  it('puts each status on its tab', () => {
+    expect(alertTab(alert({ status: 'active' }))).toBe('active');
+    expect(alertTab(alert({ status: 'paused' }))).toBe('active');
+    expect(alertTab(alert({ status: 'triggered' }))).toBe('history');
+    expect(alertTab(alert({ status: 'expired' }))).toBe('history');
+  });
+  it('lists a tab newest first', () => {
+    const list = [alert({ id: 'old', createdAt: 1 }), fired({ id: 'done' }), alert({ id: 'new', createdAt: 2, status: 'paused' })];
+    expect(tabAlerts(list, 'active').map((a) => a.id)).toEqual(['new', 'old']);
+    expect(tabAlerts(list, 'history').map((a) => a.id)).toEqual(['done']);
+  });
+  it('searches the symbol and the note, ignoring case', () => {
+    const list = [alert({ id: 'a', note: 'Breakout' }), alert({ id: 'b', symbol: 'ETHUSDT' })];
+    expect(searchAlerts(list, 'eth').map((a) => a.id)).toEqual(['b']);
+    expect(searchAlerts(list, ' BREAK ').map((a) => a.id)).toEqual(['a']);
+    expect(searchAlerts(list, '  ')).toHaveLength(2);
+    expect(searchAlerts(list, '65,000')).toEqual([]);
+  });
+  it('counts active, paused and all', () => {
+    const list = [alert(), alert({ status: 'paused' }), alert({ status: 'paused' }), fired(), alert({ status: 'expired' })];
+    expect(alertCounts(list)).toEqual({ active: 1, paused: 2, total: 5 });
+  });
+  it('words a row for one condition and for two', () => {
+    expect(rowSummary(alert({ conditions: [{ kind: 'greater-than', level: 49750.9 }] }))).toBe('Price is above 49,750.9');
+    expect(rowSummary(alert({ conditions: [{ kind: 'crossing', level: 50000 }] }))).toBe('Price crosses 50,000');
+    expect(rowSummary(alert({ conditions: [{ kind: 'less-than', level: 10 }, { kind: 'moving-down', percent: 5, bars: 10 }] }))).toBe('Price is below 10 and moves down 5% in 10 bars');
+  });
+  it('suggests the next round level strictly above the price', () => {
+    expect(nextRoundLevel(49750.9)).toBe(50000);
+    expect(nextRoundLevel(0.4321)).toBe(0.44);
+    expect(nextRoundLevel(0.44)).toBe(0.45);
+    expect(nextRoundLevel(0.29)).toBe(0.3);
+    expect(nextRoundLevel(50000)).toBe(51000);
+    expect(nextRoundLevel(7)).toBe(7.1);
+    expect(nextRoundLevel(0)).toBeNull();
+    expect(nextRoundLevel(Number.NaN)).toBeNull();
+  });
+  it('shows the popup as the alert asks and plays its sound unless the switch is off', () => {
+    const with_ = (toast: boolean) => alert({ notify: { toast, email: false, webhook: null, sound: 'air-horn' } });
+    expect(firingEffects(with_(true), true)).toEqual({ popup: true, sound: 'air-horn' });
+    expect(firingEffects(with_(false), true)).toEqual({ popup: false, sound: 'air-horn' });
+    expect(firingEffects(with_(true), false)).toEqual({ popup: true, sound: null });
+    expect(firingEffects(with_(false), false)).toEqual({ popup: false, sound: null });
+    expect(firingEffects({}, true)).toEqual({ popup: true, sound: 'default' });
+  });
+  it('deletes each alert and reports those that failed', async () => {
+    const gone: string[] = [];
+    const del = async (id: string) => {
+      if (id === 'b') throw new Error('nope');
+    };
+    expect(await deleteAlerts(['a', 'b', 'c'], (id) => gone.push(id), del)).toBe('Could not delete 1 of 3 alerts: nope');
+    expect(gone).toEqual(['a', 'c']);
+    expect(await deleteAlerts(['a'], () => undefined, del)).toBeNull();
   });
 });
 

@@ -8,12 +8,14 @@ export function TopBar({
   onImportCsv,
   onOpenInbox,
   onOpenAlerts,
+  alertsRef,
   pineToggleRef,
   panels,
 }: {
   onImportCsv: () => void;
   onOpenInbox: () => void;
   onOpenAlerts: () => void;
+  alertsRef?: Ref<HTMLButtonElement>;
   pineToggleRef?: Ref<HTMLButtonElement>;
   /** The side panel openers, which the top bar holds. */
   panels: PanelOpenersProps;
@@ -27,6 +29,7 @@ export function TopBar({
         controls={c}
         onOpenInbox={onOpenInbox}
         onOpenAlerts={onOpenAlerts}
+        alertsRef={alertsRef}
         onOpenSettings={() => setSettingsOpen(true)}
         pineToggleRef={pineToggleRef}
         panels={panels}

@@ -5,6 +5,7 @@
 import type { ApiError } from '../../../shared/market.ts';
 import {
   ALERT_CONDITIONS,
+  DEFAULT_NOTIFY,
   LEGACY_CONDITION_KIND,
   conditionText,
   type Alert,
@@ -58,6 +59,90 @@ export function conditionSummary(c: AlertCondition): string {
   if ('level' in c) return `${conditionLabel(c.kind)} ${fmtLevel(c.level)}`;
   if ('upper' in c) return `${conditionLabel(c.kind)} ${fmtLevel(c.lower)} - ${fmtLevel(c.upper)}`;
   return `${conditionLabel(c.kind)} ${c.percent}% in ${c.bars} ${c.bars === 1 ? 'bar' : 'bars'}`;
+}
+
+/* ------------------------------ the panel's list ------------------------------ */
+
+export type AlertTab = 'active' | 'history';
+
+/** Which tab of the panel lists an alert. */
+export const alertTab = (a: Pick<Alert, 'status'>): AlertTab => (a.status === 'active' || a.status === 'paused' ? 'active' : 'history');
+
+/** The alerts of one tab, newest first. */
+export const tabAlerts = (list: readonly Alert[], tab: AlertTab): Alert[] => list.filter((a) => alertTab(a) === tab).sort((a, b) => b.createdAt - a.createdAt);
+
+/** The alerts whose symbol or note holds the query, ignoring case. A blank query keeps them all. */
+export function searchAlerts(list: readonly Alert[], query: string): Alert[] {
+  const q = query.trim().toLowerCase();
+  return q ? list.filter((a) => a.symbol.toLowerCase().includes(q) || a.note.toLowerCase().includes(q)) : [...list];
+}
+
+export function alertCounts(list: readonly Alert[]): { active: number; paused: number; total: number } {
+  return {
+    active: list.filter((a) => a.status === 'active').length,
+    paused: list.filter((a) => a.status === 'paused').length,
+    total: list.length,
+  };
+}
+
+/** How a row words each kind, between "Price" and the values. */
+const CONDITION_PHRASE: Record<AlertConditionKind, string> = {
+  'crosses-above': 'crosses up',
+  'crosses-below': 'crosses down',
+  crossing: 'crosses',
+  'greater-than': 'is above',
+  'less-than': 'is below',
+  'entering-channel': 'enters channel',
+  'exiting-channel': 'exits channel',
+  'inside-channel': 'is inside channel',
+  'outside-channel': 'is outside channel',
+  'moving-up': 'moves up',
+  'moving-down': 'moves down',
+};
+
+/** "Price is above 49,750.9"; several conditions are joined with "and". */
+export function rowSummary(a: Pick<Alert, 'conditions'>): string {
+  // The values are those of `conditionSummary`, after its label.
+  const phrases = a.conditions.map((c) => `${CONDITION_PHRASE[c.kind]} ${conditionSummary(c).slice(conditionLabel(c.kind).length + 1)}`);
+  return `Price ${phrases.join(' and ')}`;
+}
+
+/**
+ * The next round level strictly above a price, in steps of a tenth of its leading power of ten: 49,750.9 gives 50,000
+ * and 0.4321 gives 0.44. Null without a positive price.
+ */
+export function nextRoundLevel(price: number): number | null {
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const exp = Math.floor(Math.log10(price)) - 1;
+  // Whole numbers of steps, divided for a step below 1, so 44 steps of 0.01 read 0.44 and not 0.44000000000000006.
+  const at = (n: number): number => (exp < 0 ? n / 10 ** -exp : n * 10 ** exp);
+  // The nudge keeps a price on a level (which division may put a hair under it) from answering itself.
+  let n = Math.floor((exp < 0 ? price * 10 ** -exp : price / 10 ** exp) + 1e-9) + 1;
+  while (at(n) <= price) n++;
+  return at(n);
+}
+
+/** What one firing shows and plays: the popup as the alert asks, and its sound unless the global switch is off. */
+export function firingEffects(alert: { notify?: Alert['notify'] }, soundOn: boolean): { popup: boolean; sound: string | null } {
+  return {
+    popup: alert.notify?.toast !== false,
+    sound: soundOn ? (alert.notify?.sound ?? DEFAULT_NOTIFY.sound) : null,
+  };
+}
+
+/** Deletes the alerts one by one (there is no delete-all call); a failure does not stop the rest. */
+export async function deleteAlerts(ids: readonly string[], onDeleted: (id: string) => void, del: (id: string) => Promise<void> = deleteAlert): Promise<string | null> {
+  const failures: string[] = [];
+  for (const id of ids) {
+    try {
+      await del(id);
+      onDeleted(id);
+    } catch (err) {
+      failures.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+  if (failures.length === 0) return null;
+  return `Could not delete ${failures.length} of ${ids.length} ${ids.length === 1 ? 'alert' : 'alerts'}: ${failures[0]}`;
 }
 
 /** "BTCUSDT crossed up 65,000 (at 65,012) - note" */

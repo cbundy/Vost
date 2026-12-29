@@ -99,7 +99,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
   const menu = page.getByRole('dialog', { name: 'Panels' });
   await menu.waitFor();
   const rows = (await menu.getByRole('button').allInnerTexts()).join(', ');
-  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Data and library, Indicators, Options, Orderbook, Object tree, Assistant');
+  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Data and library, Indicators, Options, Orderbook, Object tree, Alerts, Assistant');
   const m = await boxOf(page, '.tb-panels-menu');
   near('Panels menu width (capped to the viewport less 16px)', m.w, Math.min(508, page.viewportSize()!.width - 16));
   const row = await boxOf(page, '.tb-panels-row');
@@ -183,7 +183,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
     expectStyle(notes, 'header bottom border', head.borderBottom, '1px rgb(46, 46, 46)');
     expectStyle(notes, 'title font (0.875rem of a 16px root / 600)', (await boxOf(page, '#sidebar .drawer-title')).font, '14px / 600');
     const c = await boxOf(page, '#sidebar .drawer-close');
-    near('close width (seven sections sit beside the title)', c.w, 36);
+    near('close width (eight sections sit beside the title)', c.w, 36);
     near('close height', c.h, 44);
     expectStyle(notes, 'close radius', c.radius, '4px');
     near('close sits 4px from the right edge', d.right - c.right, 4);

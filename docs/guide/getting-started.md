@@ -24,8 +24,8 @@ The **chart toolbar** row under it holds, from left to right:
 - At the right, **Chart data** (the database icon, which shows a spinner while loading): a small pop-up with the loaded date range and bar count, the **Build** switch ([Timeframes](timeframes.md)), the **Number of bars** menu when history loads all at once instead of by scrolling (500 to 20k bars; see [Data](data.md#how-history-loads)) and **Load**, which reloads the data.
 - A **Watchlist** button.
 - **Live**, a dot that streams new candles and is on by default for markets that support it: green when live, amber while connecting or reconnecting, red on an error (click it to open the inbox) and grey when off. Hover it for the state in words. See [Charts](charts.md).
-- **Replay** (see [Bar replay](replay.md)), **Pine Editor** ([Pine Script](pine.md)) and **Alerts** ([Alerts](alerts.md)).
-- **Panels**, a menu of the six side panel sections, and **More** once some controls have folded away.
+- **Replay** (see [Bar replay](replay.md)), **Pine Editor** ([Pine Script](pine.md)) and **Alerts**, which opens the side panel on its Alerts section ([Alerts](alerts.md)).
+- **Panels**, a menu of the eight side panel sections, and **More** once some controls have folded away.
 
 At 1160px and below the panel buttons are icons only, and Provider, Live and Replay fold into **More**, which also names the version at 600px and below. If the left part of the toolbar row is still too wide it scrolls sideways while the right group stays put. Undo, Redo, GitHub, Range, the connection light and Help are in [the footer](#the-footer-in-openmarket).
 
@@ -128,7 +128,7 @@ Under **Heavy jobs**, **Run backtests, optimizer, Monte Carlo and the strategy m
 
 ## The side panel
 
-The side panel has seven sections: **Watchlist** ([Watchlist](watchlist.md)), **Data and library** ([Data](data.md)), **Indicators** ([Charts](charts.md)), **Options** ([Options](options.md)), **Orderbook** ([Order flow](order-flow.md#orderbook-and-dom)), **Object tree** ([Drawings](drawings.md)) and **Assistant** ([Assistant](assistant.md)). Open it from the chart toolbar: **Indicators**, **Options**, **Layers** (the Object tree), the **Watchlist** button, or any of the seven sections from the **Panels** menu. Clicking the open section's button again closes the panel. The panel has a header with the section's name, the seven section buttons and a **Close sidebar** button. At 900px and below it opens as a drawer, and on a phone as a sheet from the bottom of the screen; close it with that button, Escape or a tap outside it. Drag its edge to resize it; double-click the handle to reset.
+The side panel has eight sections: **Watchlist** ([Watchlist](watchlist.md)), **Data and library** ([Data](data.md)), **Indicators** ([Charts](charts.md)), **Options** ([Options](options.md)), **Orderbook** ([Order flow](order-flow.md#orderbook-and-dom)), **Object tree** ([Drawings](drawings.md)), **Alerts** ([Alerts](alerts.md)) and **Assistant** ([Assistant](assistant.md)). Open it from the chart toolbar: **Indicators**, **Options**, **Layers** (the Object tree), the **Watchlist** button, or any of the eight sections from the **Panels** menu. Clicking the open section's button again closes the panel. The panel has a header with the section's name, the eight section buttons and a **Close sidebar** button. At 900px and below it opens as a drawer, and on a phone as a sheet from the bottom of the screen; close it with that button, Escape or a tap outside it. Drag its edge to resize it; double-click the handle to reset.
 
 ![The Panels menu](../evidence/theme/theme-openmarket-panels-menu-desktop.png)
 

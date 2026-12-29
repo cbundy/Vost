@@ -386,19 +386,22 @@ export const themeScreens: Scenario = {
       await pickTimeframe(page, '1m');
       await page.locator('.chart-legend .legend-title', { hasText: 'Binance · BINANCE:BTCUSDT · 1m' }).waitFor();
       await page.waitForTimeout(500);
-      await page.getByRole('button', { name: 'Alerts', exact: true }).click();
-      const panel = page.locator('.modal', { has: page.getByRole('heading', { name: 'Alerts' }) });
-      await panel.getByText('No alerts yet.').waitFor();
+      // The panel's header and the drawer have a section button of the same name.
+      await page.locator('.topbar-pinned button[aria-label="Alerts"]').click();
+      const panel = page.locator('#sidebar .alerts-panel');
+      await panel.getByText('No active alerts.').waitFor();
       const open = Number(/O\s*([\d,]+\.?\d*)/.exec(await page.locator('.chart-legend .legend-ohlc').innerText())?.[1]?.replace(/,/g, ''));
+      await panel.getByRole('button', { name: 'Alert me when...' }).click();
+      await w.control(page, 'alerts', '.alerts-form select');
       // 0.1% above the forming bar's open: the fake feed crosses it within a few seconds.
       await panel.getByLabel('Level').fill((open * 1.001).toFixed(2));
       await panel.getByLabel('Note').fill('capture run');
-      await panel.getByRole('button', { name: 'Add alert' }).click();
+      await panel.getByRole('button', { name: 'Add alert', exact: true }).click();
       await panel.getByTestId('alert-row').waitFor();
-      await w.screen('alerts', '.modal-overlay');
+      await w.screen('alerts', '#sidebar');
       await w.tile(page, 'alerts', '.alerts-item');
-      await w.control(page, 'alerts', '.alerts-form select');
-      await page.keyboard.press('Escape');
+      if (narrow) await page.keyboard.press('Escape');
+      else await closeSidebar();
       await page.locator('.alert-popup[role="alert"]').first().waitFor({ timeout: 30_000 });
       await w.screen('alert-popup', '.alert-popups');
     });

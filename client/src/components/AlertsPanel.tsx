@@ -1,256 +1,193 @@
-import { useState, type FormEvent } from 'react';
-import { ALERT_CONDITIONS, LEGACY_CONDITION_KIND, MAX_NOTE, isLevelCondition, type Alert, type AlertConditionKind, type LegacyAlertCondition } from '../../../shared/alerts.ts';
-import {
-  STATUS_LABEL,
-  conditionLabel,
-  conditionSummary,
-  createAlert,
-  deleteAlert,
-  editAlert,
-  fmtLevel,
-  legacyConditionOf,
-  sendTelegramTest,
-} from '../lib/alerts';
-import { fmtTime } from '../lib/format';
+import { useEffect, useRef, useState } from 'react';
+import { alertCounts, createAlert, deleteAlerts, fmtLevel, nextRoundLevel, searchAlerts, tabAlerts, type AlertTab } from '../lib/alerts';
 import { providers } from '../lib/providers';
 import { useAlerts } from '../state/alerts';
-import { useStore } from '../state/store';
-import { Modal } from './Modal';
+import { selectBars } from '../state/chart';
 import { useChart } from '../state/chartContext';
+import { useStore } from '../state/store';
+import { AlertRow, errorText } from './alerts/AlertRow';
+import { AddAlertMenu, AlertSettings, DeleteAll } from './alerts/AlertTools';
+import { CreateAlertForm } from './alerts/CreateAlert';
+import { AlarmIcon, IndicatorIcon, SearchIcon } from './Icons';
 
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+const TABS: ReadonlyArray<{ id: AlertTab; name: string; empty: string }> = [
+  { id: 'active', name: 'Active', empty: 'No active alerts.' },
+  { id: 'history', name: 'History', empty: 'No alerts have fired or expired yet.' },
+];
 
-function Telegram({ configured }: { configured: boolean | null }) {
+const CLIENT_ONLY = 'Alerts need a server provider. Pick Binance, Coinbase or another exchange to add one.';
+
+/** The "Suggested for this chart" line: the next round level above the last close, added in one click. */
+function Suggestion({ provider, symbol, onError }: { provider: string; symbol: string; onError: (text: string | null) => void }) {
+  const price = useChart((s) => selectBars(s).at(-1)?.close);
+  const upsert = useAlerts((s) => s.upsert);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  if (configured === null) return null;
-  if (!configured) {
-    return (
-      <div className="alerts-telegram" data-testid="telegram-line">
-        Telegram is off: set <code>VOST_TELEGRAM_BOT_TOKEN</code> and <code>VOST_TELEGRAM_CHAT_ID</code> on the server to get alerts on your phone.
-      </div>
-    );
-  }
+  const level = price === undefined ? null : nextRoundLevel(price);
+  if (price === undefined || level === null) return null;
+  const title = `Price crosses ${fmtLevel(level)}`;
   return (
-    <div className="alerts-telegram" data-testid="telegram-line">
-      <span>Telegram is on</span>
-      <button
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          setResult(null);
-          sendTelegramTest()
-            .then(() => setResult({ ok: true, text: 'Test message sent' }))
-            .catch((err: unknown) => setResult({ ok: false, text: message(err) }))
-            .finally(() => setBusy(false));
-        }}
-      >
-        Send test message
-      </button>
-      {result && (
-        <span className={result.ok ? 'alerts-ok' : 'alerts-error'} role="status">
-          {result.text}
+    <div className="alerts-suggested">
+      <div className="alerts-suggested-head">Suggested for this chart</div>
+      <div className="alerts-suggestion" data-testid="alert-suggestion">
+        <span className="alerts-suggestion-icon">
+          <IndicatorIcon />
         </span>
-      )}
+        <span className="alerts-suggestion-text">
+          <b>{title}</b>
+          <span className="muted-2">Next round level - now {fmtLevel(price)}</span>
+        </span>
+        <button
+          type="button"
+          className="ghost alerts-suggestion-add"
+          aria-label={`Add alert: ${title}`}
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            onError(null);
+            createAlert({ provider, symbol, condition: 'crossing', level })
+              .then(upsert)
+              .catch((err: unknown) => onError(errorText(err)))
+              .finally(() => setBusy(false));
+          }}
+        >
+          Add
+        </button>
+      </div>
     </div>
   );
 }
 
-const legacyLabel = (c: LegacyAlertCondition): string => conditionLabel(LEGACY_CONDITION_KIND[c]);
-
-function AlertRow({ alert, timeZone, onError }: { alert: Alert; timeZone: string; onError: (text: string | null) => void }) {
-  const [editing, setEditing] = useState(false);
-  // The form edits the first condition, when that is a level one.
-  const first = alert.conditions[0];
-  const editable = isLevelCondition(first);
-  const [condition, setCondition] = useState<LegacyAlertCondition | AlertConditionKind>(legacyConditionOf(first.kind) ?? first.kind);
-  const [level, setLevel] = useState(isLevelCondition(first) ? String(first.level) : '');
-  const [note, setNote] = useState(alert.note);
-  const [busy, setBusy] = useState(false);
-  const upsert = useAlerts((s) => s.upsert);
-  const remove = useAlerts((s) => s.remove);
-  const when = (ms: number): string => fmtTime(ms / 1000, { timeZone });
-
-  const save = (): void => {
-    const n = Number(level);
-    if (level.trim() === '' || !Number.isFinite(n)) return onError('Level must be a number');
-    setBusy(true);
-    onError(null);
-    // "Greater than" and "less than" have no short name: leaving `condition` out keeps the kind.
-    const legacy = ALERT_CONDITIONS.find((c) => c === condition);
-    editAlert(alert.id, { ...(legacy && { condition: legacy }), level: n, note })
-      .then((a) => {
-        upsert(a);
-        setEditing(false);
-      })
-      .catch((err: unknown) => onError(message(err)))
-      .finally(() => setBusy(false));
-  };
-  const del = (): void => {
-    setBusy(true);
-    onError(null);
-    deleteAlert(alert.id)
-      .then(() => remove(alert.id))
-      .catch((err: unknown) => onError(message(err)))
-      .finally(() => setBusy(false));
-  };
-
-  return (
-    <li className={`alerts-item ${alert.status}`} data-testid="alert-row">
-      <div className="alerts-item-head">
-        <b>{alert.symbol}</b>
-        <span className="muted-2">{alert.provider}</span>
-        <span>{alert.conditions.map(conditionSummary).join(' and ')}</span>
-        <span className={`alerts-status ${alert.status}`}>{STATUS_LABEL[alert.status]}</span>
-      </div>
-      {alert.note && <div className="alerts-note">{alert.note}</div>}
-      <div className="alerts-meta muted-2">Created {when(alert.createdAt)}</div>
-      {alert.triggeredAt != null && (
-        <div className="alerts-meta">
-          Triggered {when(alert.triggeredAt)}
-          {alert.triggerPrice != null ? ` at ${fmtLevel(alert.triggerPrice)}` : ''}
-          {' - '}
-          {alert.telegram === 'sent' && 'Telegram: sent'}
-          {alert.telegram === 'failed' && `Telegram: failed${alert.telegramError ? ` (${alert.telegramError})` : ''}`}
-          {(alert.telegram === 'off' || !alert.telegram) && 'Telegram: off'}
-        </div>
-      )}
-      {alert.notify.webhook && alert.webhook && (
-        <div className="alerts-meta">{alert.webhook === 'sent' ? 'Webhook: sent' : `Webhook: failed${alert.webhookError ? ` (${alert.webhookError})` : ''}`}</div>
-      )}
-      {editing ? (
-        <div className="alerts-edit">
-          <select aria-label="Condition" value={condition} onChange={(e) => setCondition(e.target.value as LegacyAlertCondition)}>
-            {!legacyConditionOf(first.kind) && <option value={first.kind}>{conditionLabel(first.kind)}</option>}
-            {ALERT_CONDITIONS.map((c) => (
-              <option key={c} value={c}>
-                {legacyLabel(c)}
-              </option>
-            ))}
-          </select>
-          <input aria-label="Level" type="number" step="any" value={level} onChange={(e) => setLevel(e.target.value)} />
-          <input aria-label="Note" type="text" value={note} maxLength={MAX_NOTE} onChange={(e) => setNote(e.target.value)} />
-          <button className="primary" disabled={busy} onClick={save}>
-            {alert.status === 'active' ? 'Save' : 'Save and re-arm'}
-          </button>
-          <button disabled={busy} onClick={() => setEditing(false)}>
-            Cancel
-          </button>
-        </div>
-      ) : (
-        <div className="alerts-actions">
-          {editable && (
-            <button disabled={busy} onClick={() => setEditing(true)}>
-              Edit
-            </button>
-          )}
-          <button disabled={busy} onClick={del}>
-            Delete
-          </button>
-        </div>
-      )}
-    </li>
-  );
-}
-
-export function AlertsPanel({ onClose, initialLevel }: { onClose: () => void; initialLevel?: number }) {
+/** The side panel's Alerts section: the list of alerts, or the view that creates one. */
+export function AlertsPanel() {
   const chartProvider = useChart((s) => s.providerId);
   const chartSymbol = useChart((s) => s.symbol);
   const datasetActive = useChart((s) => s.activeDatasetId != null);
   const timeZone = useStore((s) => s.timeZone);
   const alerts = useAlerts((s) => s.alerts);
-  const telegram = useAlerts((s) => s.telegramConfigured);
-  const sound = useAlerts((s) => s.sound);
-  const setSound = useAlerts((s) => s.setSound);
-  const upsert = useAlerts((s) => s.upsert);
-
-  const serverProviders = providers.filter((p) => !p.offline);
-  const clientOnly = datasetActive || !serverProviders.some((p) => p.id === chartProvider);
-
-  const [provider, setProvider] = useState(chartProvider);
-  const [symbol, setSymbol] = useState(chartSymbol);
-  const [condition, setCondition] = useState<LegacyAlertCondition>('crossing-up');
-  const [level, setLevel] = useState(initialLevel != null ? String(initialLevel) : '');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
+  const view = useAlerts((s) => s.view);
+  const tab = useAlerts((s) => s.tab);
+  const draftLevel = useAlerts((s) => s.draftLevel);
+  const draftSeq = useAlerts((s) => s.draftSeq);
+  const openCreate = useAlerts((s) => s.openCreate);
+  const showList = useAlerts((s) => s.showList);
+  const remove = useAlerts((s) => s.remove);
+  const [query, setQuery] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const levelRef = useRef<HTMLInputElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
 
-  const submit = (ev: FormEvent): void => {
-    ev.preventDefault();
-    const n = Number(level);
-    if (level.trim() === '' || !Number.isFinite(n)) return setError('Level must be a number');
-    setBusy(true);
+  const clientOnly = datasetActive || !providers.some((p) => !p.offline && p.id === chartProvider);
+  const inTab = tabAlerts(alerts, tab);
+  const shown = searchAlerts(inTab, query);
+  const counts = alertCounts(alerts);
+
+  // Each request for the create view starts at its level, or at Back when there is no form.
+  useEffect(() => {
     setError(null);
-    createAlert({ provider, symbol: symbol.trim(), condition, level: n, note })
-      .then((a) => {
-        upsert(a);
-        setLevel('');
-        setNote('');
-      })
-      .catch((err: unknown) => setError(message(err)))
-      .finally(() => setBusy(false));
+    if (view === 'create') (levelRef.current ?? backRef.current)?.focus();
+  }, [view, draftSeq]);
+
+  const deleteTab = (): void => {
+    // The button goes dim with nothing left to delete: the search field keeps the keyboard in the panel.
+    searchRef.current?.focus();
+    setDeleting(true);
+    setError(null);
+    void deleteAlerts(inTab.map((a) => a.id), remove)
+      .then(setError)
+      .finally(() => setDeleting(false));
   };
 
-  const ordered = [...alerts].sort((a, b) => b.createdAt - a.createdAt);
+  const errorLine = error && (
+    <div className="alerts-error" role="alert" data-testid="alerts-error">
+      {error}
+    </div>
+  );
+
   return (
-    <Modal
-      title="Alerts"
-      onClose={onClose}
-      width={640}
-      footer={
+    <section className="alerts-panel" aria-label="Alerts">
+      {view === 'create' ? (
+        <div className="alerts-scroll">
+          <button ref={backRef} type="button" className="ghost alerts-back" onClick={() => showList()}>
+            <span aria-hidden="true">←</span> Back
+          </button>
+          {errorLine}
+          {clientOnly ? (
+            <div className="alerts-empty" data-testid="alerts-client-only">
+              {CLIENT_ONLY}
+            </div>
+          ) : (
+            <CreateAlertForm
+              key={`${draftSeq}:${chartProvider}:${chartSymbol}`}
+              chartProvider={chartProvider}
+              chartSymbol={chartSymbol}
+              initialLevel={draftLevel}
+              levelRef={levelRef}
+              onError={setError}
+            />
+          )}
+        </div>
+      ) : (
         <>
-          <label className="alerts-sound">
-            <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} /> Sound
-          </label>
-          <button className="primary" onClick={onClose}>
-            Close
-          </button>
+          <div className="alerts-top">
+            <button type="button" className="alerts-when" onClick={() => openCreate()}>
+              <AlarmIcon />
+              Alert me when...
+            </button>
+            <div className="alerts-toolbar">
+              <label className="alerts-search">
+                <SearchIcon />
+                <input ref={searchRef} type="text" aria-label="Search alerts" placeholder="Search alerts" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </label>
+              <AddAlertMenu />
+              <DeleteAll tab={tab} count={inTab.length} busy={deleting} onConfirm={deleteTab} />
+              <AlertSettings />
+            </div>
+            <div className="alerts-tabs" role="group" aria-label="Alerts shown">
+              {TABS.map((t) => (
+                <button key={t.id} type="button" className="ghost" aria-pressed={tab === t.id} onClick={() => {
+                    setError(null);
+                    showList(t.id);
+                  }}>
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="alerts-scroll">
+            {errorLine}
+            {tab === 'active' &&
+              (clientOnly ? (
+                <div className="alerts-empty" data-testid="alerts-client-only">
+                  {CLIENT_ONLY}
+                </div>
+              ) : (
+                <Suggestion key={`${chartProvider}:${chartSymbol}`} provider={chartProvider} symbol={chartSymbol} onError={setError} />
+              ))}
+            {shown.length === 0 ? (
+              <div className="alerts-empty">{inTab.length === 0 ? TABS.find((t) => t.id === tab)!.empty : 'No alerts match your search.'}</div>
+            ) : (
+              <ul className="alerts-list">
+                {shown.map((a) => (
+                  <AlertRow key={a.id} alert={a} timeZone={timeZone} onError={setError} />
+                ))}
+              </ul>
+            )}
+          </div>
         </>
-      }
-    >
-      <Telegram configured={telegram} />
-      {error && (
-        <div className="alerts-error" role="alert" data-testid="alerts-error">
-          {error}
-        </div>
       )}
-      {clientOnly ? (
-        <div className="alerts-empty" data-testid="alerts-client-only">
-          Alerts need a server provider. Pick Binance, Coinbase or another exchange to add one.
-        </div>
-      ) : (
-        <form className="alerts-form" onSubmit={submit}>
-          <select aria-label="Provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
-            {serverProviders.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          <input aria-label="Symbol" type="text" value={symbol} onChange={(e) => setSymbol(e.target.value)} />
-          <select aria-label="Condition" value={condition} onChange={(e) => setCondition(e.target.value as LegacyAlertCondition)}>
-            {ALERT_CONDITIONS.map((c) => (
-              <option key={c} value={c}>
-                {legacyLabel(c)}
-              </option>
-            ))}
-          </select>
-          <input aria-label="Level" type="number" step="any" placeholder="Level" value={level} onChange={(e) => setLevel(e.target.value)} />
-          <input aria-label="Note" type="text" placeholder="Note (optional)" maxLength={MAX_NOTE} value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="primary" type="submit" disabled={busy}>
-            Add alert
-          </button>
-        </form>
-      )}
-      {ordered.length === 0 ? (
-        <div className="alerts-empty">No alerts yet.</div>
-      ) : (
-        <ul className="alerts-list">
-          {ordered.map((a) => (
-            <AlertRow key={a.id} alert={a} timeZone={timeZone} onError={setError} />
-          ))}
-        </ul>
-      )}
-    </Modal>
+      <footer className="alerts-footer" data-testid="alerts-footer">
+        <span>
+          Active <b>{counts.active}</b>
+        </span>
+        <span>
+          Paused <b>{counts.paused}</b>
+        </span>
+        <span className="alerts-footer-total">
+          Total <b>{counts.total}</b>
+        </span>
+      </footer>
+    </section>
   );
 }

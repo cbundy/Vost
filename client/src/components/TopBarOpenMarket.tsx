@@ -24,6 +24,7 @@ export function TopBarOpenMarket({
   controls: c,
   onOpenInbox,
   onOpenAlerts,
+  alertsRef,
   onOpenSettings,
   pineToggleRef,
   panels,
@@ -31,6 +32,7 @@ export function TopBarOpenMarket({
   controls: TopBarControls;
   onOpenInbox: () => void;
   onOpenAlerts: () => void;
+  alertsRef?: Ref<HTMLButtonElement>;
   onOpenSettings: () => void;
   pineToggleRef?: Ref<HTMLButtonElement>;
   panels: PanelOpenersProps;
@@ -112,7 +114,7 @@ export function TopBarOpenMarket({
             {c.pineRunning && <span className="spinner" />}
             {c.pineCount > 0 && <span className="badge">{c.pineCount}</span>}
           </button>
-          <button className="ghost icon inbox-btn" onClick={onOpenAlerts} title="Alerts" aria-label="Alerts">
+          <button ref={alertsRef} className="ghost icon inbox-btn" onClick={onOpenAlerts} title="Alerts" aria-label="Alerts">
             <AlarmIcon />
             {c.activeAlerts > 0 && <span className="inbox-badge alerts-badge" data-testid="alerts-badge">{c.activeAlerts > 99 ? '99+' : c.activeAlerts}</span>}
           </button>
