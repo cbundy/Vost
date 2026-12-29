@@ -1,0 +1,28 @@
+ok the search field has the focus
+ok the side panel stays as it was
+ok eight Official cards
+ok the first entry is in the detail pane
+ok no Ask in your own words with no assistant configured
+ok open: nothing scrolls sideways (0, 0 0 0)
+ok only RSI is left
+ok the detail pane follows
+ok the category is searched
+ok Added adds and removes nothing (Active in workspace: 3)
+ok Order Book Heatmap is first
+ok the star is pressed
+ok only the starred entry
+ok stored (HTTP 200)
+ok its author is the maker
+ok New Pine script is still there
+ok Escape closes it and focus is back on Indicators
+ok an outside click closes it and focus is back on Indicators
+ok the close button closes it and focus is back on Indicators
+ok focus is back on what opened it (Add indicator)
+ok the close button hides the row
+ok 360px Popular: nothing scrolls sideways (0, 0 0 0)
+ok 360px Mine: nothing scrolls sideways (0, 0 0 0)
+ok 360px Favorites: nothing scrolls sideways (0, 0 0 0)
+ok 360px New: nothing scrolls sideways (0, 0 0 0)
+ok 360px: search is within the screen
+ok 360px: tabs is within the screen
+ok 360px: Add is within the screen

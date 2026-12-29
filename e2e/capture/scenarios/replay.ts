@@ -1,5 +1,5 @@
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { setPineSource } from '../pine-editor.ts';
 
 export const replay: Scenario = {
@@ -16,8 +16,7 @@ export const replay: Scenario = {
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
     await ctx.step('add an oscillator Pine indicator in its own pane', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', narrow);
       await page.locator('.pine-pane .pine-editor .cm-content').waitFor();
       await setPineSource(page, '//@version=5\nindicator("RSI", overlay=false)\nplot(ta.rsi(close, 14))\n');
       await page.getByRole('button', { name: 'Close Pine editor' }).click();

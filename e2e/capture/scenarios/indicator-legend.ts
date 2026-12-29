@@ -1,6 +1,6 @@
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 
 const SMA_COLOR = '#f59e0b';
 
@@ -191,8 +191,7 @@ export const indicatorLegend: Scenario = {
     });
 
     await ctx.step('a hidden RSI keeps a dimmed row on the price pane', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('rsi');
+      await addIndicatorFromBrowser(page, 'rsi', narrow);
       await closeDrawer();
       await page.locator('.pane-legend').waitFor();
       await page.waitForTimeout(500);
@@ -228,8 +227,7 @@ export const indicatorLegend: Scenario = {
     });
 
     await ctx.step('{} on a Pine row opens the editor', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', narrow);
       await editor.waitFor();
       await page.getByRole('button', { name: 'Close Pine editor' }).click();
       await editor.waitFor({ state: 'detached' });

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
 import { chartDataDialog, closeChartData, liveButton as liveBtn, openChartData, pickTimeframe, currentTimeframe } from '../topbar.ts';
 import type { Scenario } from '../scenario.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { addToChart } from '../pine-editor.ts';
 
@@ -545,8 +546,7 @@ export const uiAudit: Scenario = {
     await ctx.step('Pine pane: add, type an error, remove', async () => {
       await snap('before Pine');
       await act('pine add', async () => {
-        await showSideSection(page, 'Indicators', narrow);
-        await page.locator('#add-indicator-select').selectOption('pine');
+        await addIndicatorFromBrowser(page, 'pine', narrow);
         // the add closes the narrow drawer and opens the Pine editor pane (a dialog on narrow)
         await page.locator('.pine-pane .pine-editor .cm-content').waitFor();
       });

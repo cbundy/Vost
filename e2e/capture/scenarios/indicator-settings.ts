@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
-import { showSideSection } from '../side-panel.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { setPineSource } from '../pine-editor.ts';
 import { pickTimeframe } from '../topbar.ts';
 
@@ -125,8 +125,7 @@ export const indicatorSettings: Scenario = {
     if (narrow) {
       await page.setViewportSize({ width: 360, height: 740 });
       await ctx.step('the dialog fits 360 px', async () => {
-        await showSideSection(page, 'Indicators', true);
-        await page.locator('#add-indicator-select').selectOption('ema');
+        await addIndicatorFromBrowser(page, 'ema', true);
         await gear('Exponential moving average').click();
         await dlg.waitFor();
         const d = await dlg.boundingBox();
@@ -181,10 +180,9 @@ export const indicatorSettings: Scenario = {
       await page.getByRole('region', { name: 'Pine editor' }).waitFor({ state: 'detached' });
     };
     await ctx.step('add an EMA, an RSI and a Pine script with a sub pane', async () => {
-      await showSideSection(page, 'Indicators', false);
-      for (const kind of ['ema', 'rsi']) await page.locator('#add-indicator-select').selectOption(kind);
+      for (const kind of ['ema', 'rsi']) await addIndicatorFromBrowser(page, kind, false);
       emaColor = await swatchColor(row('Exponential moving average'));
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', false);
       await closeEditor();
       await page.locator('.pane-legend').nth(1).waitFor();
       await page.waitForTimeout(800);
@@ -348,7 +346,7 @@ export const indicatorSettings: Scenario = {
     };
     await ctx.step('the Source tab of VWAP', async () => {
       await timeframe('1h');
-      await page.locator('#add-indicator-select').selectOption('vwap');
+      await addIndicatorFromBrowser(page, 'vwap', false);
       await others('Hide');
       await page.getByRole('button', { name: '5D', exact: true }).click();
       await openVwap();
@@ -546,11 +544,13 @@ export const indicatorSettings: Scenario = {
       await gear('Exponential moving average').click();
       await menuItem('Use these settings for new ones');
       await closeDialog();
-      await page.locator('#add-indicator-select').selectOption('ema');
-      const second = page.locator('.indicator-item').filter({ hasText: 'Exponential moving average' }).nth(1);
-      const v = await second.getByLabel('Length').inputValue();
+      // The browser adds a built-in once, so the new EMA takes the place of the old one.
+      await row('Exponential moving average').getByTitle('Remove').click();
+      await addIndicatorFromBrowser(page, 'ema', false);
+      const fresh = row('Exponential moving average');
+      const v = await fresh.getByLabel('Length').inputValue();
       check('a new EMA starts from the saved length (20)', v === '20', v);
-      await second.getByRole('button', { name: 'Settings Exponential moving average' }).click();
+      await fresh.getByRole('button', { name: 'Settings Exponential moving average' }).click();
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
       check('and starts with All intervals off', (await allIntervals.getAttribute('aria-checked')) === 'false');
       await intervalsButton.click();
@@ -579,7 +579,7 @@ export const indicatorSettings: Scenario = {
     });
 
     await ctx.step('a Bollinger band turned off and a Pine plot restyled', async () => {
-      await page.locator('#add-indicator-select').selectOption('bb');
+      await addIndicatorFromBrowser(page, 'bb', false);
       await page.getByRole('button', { name: /^Settings Bollinger/ }).click();
       await dlg.getByRole('tab', { name: 'Style' }).click();
       check('rows Upper, Middle, Lower', (await dlg.locator('.ind-plot-name').allTextContents()).join(',') === 'Upper,Middle,Lower');
@@ -625,7 +625,7 @@ export const indicatorSettings: Scenario = {
       // A clean chart: the VWAP alone, a month of hours so that several weekends are in view.
       for (let n = await page.locator('.indicator-item').count(); n > 0; n--) await page.locator('.indicator-item').first().getByTitle('Remove').click();
       await timeframe('1h');
-      await page.locator('#add-indicator-select').selectOption('vwap');
+      await addIndicatorFromBrowser(page, 'vwap', false);
       vwapColor = await swatchColor(row('VWAP'));
       await page.getByRole('button', { name: '1M', exact: true }).click();
       await page.getByRole('button', { name: 'Settings VWAP' }).click();
@@ -698,7 +698,7 @@ export const indicatorSettings: Scenario = {
 
     await ctx.step('Hide weekends breaks a Pine plot too', async () => {
       await row('VWAP').getByTitle('Remove').click();
-      await page.locator('#add-indicator-select').selectOption('pine');
+      await addIndicatorFromBrowser(page, 'pine', false);
       await page.getByRole('button', { name: 'Close Pine editor' }).click();
       await page.getByRole('region', { name: 'Pine editor' }).waitFor({ state: 'detached' });
       const value = page.locator('.legend-row-entry').first();

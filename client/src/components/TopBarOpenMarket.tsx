@@ -1,7 +1,7 @@
 import type { Ref } from 'react';
 import { APP_VERSION } from '../lib/constants';
 import { topBarOmSlots } from '../lib/topBarSlots';
-import { AlarmIcon, BellIcon, GearIcon, PersonIcon } from './Icons';
+import { AlarmIcon, BellIcon, GearIcon, IndicatorIcon, PersonIcon } from './Icons';
 import { AppearanceMenu } from './AppearanceMenu';
 import { IntervalPicker } from './IntervalPicker';
 import { LayoutDialogs } from './LayoutDialogs';
@@ -11,6 +11,7 @@ import { PanelOpener, PanelsMenu, type PanelOpenersProps } from './PanelOpeners'
 import { SymbolSearch } from './SymbolSearch';
 import { TapeToggle } from './TapeToggle';
 import { TradeButton } from './trading/TradeButton';
+import { useStore } from '../state/store';
 import { TopBarData } from './TopBarData';
 import { TopBarMore, TopBarPopover } from './TopBarMore';
 import { BRAND_TITLE, BrandMark, type TopBarControls } from './topBarControls';
@@ -37,6 +38,7 @@ export function TopBarOpenMarket({
   pineToggleRef?: Ref<HTMLButtonElement>;
   panels: PanelOpenersProps;
 }) {
+  const openIndicatorBrowser = useStore((s) => s.openIndicatorBrowser);
   const slots = topBarOmSlots(c.viewportW);
   const { toolbar, more } = slots;
   /** Below the compact tier the openers are icon-only. */
@@ -92,7 +94,21 @@ export function TopBarOpenMarket({
           <div className="topbar-chart-controls">
             <LayoutPicker />
           </div>
-          <PanelOpener section="indicators" label="Indicators" compact={compact} {...panels} />
+          <button
+            type="button"
+            className={`ghost tb-opener tb-opener-indicators${compact ? ' icon' : ''}`}
+            title="Indicators"
+            aria-label="Indicators"
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              // Safari does not focus a clicked button; the browser gives the focus back to it.
+              e.currentTarget.focus();
+              openIndicatorBrowser();
+            }}
+          >
+            <IndicatorIcon />
+            {!compact && <span className="btn-label">Indicators</span>}
+          </button>
           <PanelOpener section="options" label="Options" compact={compact} {...panels} />
           <PanelOpener section="objects" label="Layers" compact={compact} {...panels} />
         </div>

@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fmtTime } from '../lib/format';
+import {
+  addPineSource,
+  errorOf,
+  listStoredIndicators,
+  reachError as reach,
+  storedIndicatorSource,
+  STORED_INDICATORS_URL as BASE,
+  type StoredIndicator,
+} from '../lib/pine/storedIndicators';
 import { useChart } from '../state/chartContext';
 import { useStore } from '../state/store';
 import { Modal } from './Modal';
-
-interface Stored {
-  scriptId: string;
-  name: string;
-  author: string;
-  licence: string | null;
-  fetchedAt: number;
-  pineVersion: number | null;
-}
 
 interface Hit {
   scriptId: string;
@@ -21,16 +21,7 @@ interface Hit {
   stored: boolean;
 }
 
-const BASE = '/api/pine/indicators';
 const LINK_RE = /^https:\/\/www\.tradingview\.com\/script\/[A-Za-z0-9]+/;
-
-/** The server's words for a failed call (closed-source, not an indicator, unreachable, not writable). */
-async function errorOf(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => ({}))) as { error?: unknown };
-  return typeof body.error === 'string' ? body.error : `The server answered HTTP ${res.status}`;
-}
-
-const reach = (err: unknown) => `Could not reach the Vost server: ${err instanceof Error ? err.message : String(err)}`;
 
 /**
  * The TradingView indicators dialog: search TradingView (through the Vost server) or paste a script link,
@@ -41,7 +32,7 @@ export function PineIndicators({ onClose }: { onClose: () => void }) {
   const setPineDraft = useChart((s) => s.setPineDraft);
   const applyPineDraft = useChart((s) => s.applyPineDraft);
   const openPineEditor = useStore((s) => s.openPineEditor);
-  const [stored, setStored] = useState<Stored[] | null>(null);
+  const [stored, setStored] = useState<StoredIndicator[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
@@ -51,9 +42,7 @@ export function PineIndicators({ onClose }: { onClose: () => void }) {
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch(BASE);
-      if (!res.ok) throw new Error(await errorOf(res));
-      setStored(((await res.json()) as { indicators: Stored[] }).indicators);
+      setStored(await listStoredIndicators());
       setLoadError('');
     } catch (err) {
       setLoadError(`Could not load the list: ${err instanceof Error ? err.message : String(err)}`);
@@ -83,7 +72,7 @@ export function PineIndicators({ onClose }: { onClose: () => void }) {
     try {
       const res = await fetch(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       if (!res.ok) return setError(await errorOf(res));
-      const added = (await res.json()) as Stored;
+      const added = (await res.json()) as StoredIndicator;
       setHits((h) => h && h.map((x) => (x.scriptId === added.scriptId ? { ...x, stored: true } : x)));
       if ('link' in body) setLink('');
       await refresh();
@@ -118,20 +107,11 @@ export function PineIndicators({ onClose }: { onClose: () => void }) {
   const openInEditor = async (id: string) => {
     setBusy(true);
     setError('');
-    try {
-      const res = await fetch(`${BASE}/${encodeURIComponent(id)}`);
-      if (!res.ok) return setError(await errorOf(res));
-      const { source } = (await res.json()) as { source: string };
-      const chartId = addIndicator('pine');
-      setPineDraft(chartId, source);
-      applyPineDraft(chartId);
-      openPineEditor(chartId);
-      onClose();
-    } catch (err) {
-      setError(reach(err));
-    } finally {
-      setBusy(false);
-    }
+    const got = await storedIndicatorSource(id);
+    setBusy(false);
+    if ('error' in got) return setError(got.error);
+    addPineSource({ addIndicator, setPineDraft, applyPineDraft }, openPineEditor, got.source);
+    onClose();
   };
 
   return (

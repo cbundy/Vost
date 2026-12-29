@@ -1,4 +1,5 @@
 import type { Scenario } from '../scenario.ts';
+import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 
 export const alerts: Scenario = {
@@ -85,8 +86,7 @@ export const alerts: Scenario = {
     await ctx.screenshot('empty');
 
     await ctx.step('the add menu: Price for the chart, its indicators greyed', async () => {
-      await showSideSection(page, 'Indicators', narrow);
-      await page.locator('#add-indicator-select').selectOption('vwap');
+      await addIndicatorFromBrowser(page, 'vwap', narrow);
       await showSideSection(page, 'Alerts', narrow);
       await panel.getByRole('button', { name: 'Add alert on' }).click();
       const menu = page.getByRole('dialog', { name: 'Add alert on' });
