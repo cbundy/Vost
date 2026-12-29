@@ -33,7 +33,6 @@ The **Volatility** tab asks whether volatility is cheap or expensive: how big a 
 
 ![The Volatility tab](../evidence/options/options-volatility-desktop.png)
 
-
 ## The chain
 
 The **Chain** tab lists what calls and puts cost at each strike around the current price.
