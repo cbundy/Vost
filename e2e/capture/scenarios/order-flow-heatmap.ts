@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 const PREFS = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1m' };
 /** A band of history some hundreds of pixels wide at the closest zoom, ending before the minute does. */
@@ -135,7 +136,7 @@ export const orderFlowHeatmap: Scenario = {
 
     await ctx.step('a change of timeframe keeps the history', async () => {
       await page.mouse.move(0, 0);
-      await page.locator('select[title="Timeframe"]').selectOption('5m');
+      await pickTimeframe(page, '5m');
       await page.locator('.chart-container[data-switching]').waitFor({ state: 'detached' });
       await zoomIn(page, 42);
       // The fake book's price stays put while the candles move on: squeeze the price scale to take both in.

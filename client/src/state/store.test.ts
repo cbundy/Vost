@@ -420,6 +420,42 @@ describe('indicator templates', () => {
   });
 });
 
+describe('interval favourites', () => {
+  async function fresh(saved?: unknown) {
+    vi.resetModules();
+    stubStorage();
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    if (saved !== undefined) {
+      seedRaw('prefs.v1', JSON.stringify({ providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, intervalFavorites: saved }));
+    }
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    return useStore;
+  }
+
+  it('default to 1m and 1h', async () => {
+    expect((await fresh()).getState().intervalFavorites).toEqual(['1m', '1h']);
+  });
+
+  it('are restored sanitized, an emptied list staying empty', async () => {
+    expect((await fresh(['4h', '4h', 'x', '1d'])).getState().intervalFavorites).toEqual(['4h', '1d']);
+    expect((await fresh([])).getState().intervalFavorites).toEqual([]);
+  });
+
+  it('toggle on and off, at most 8, and save to prefs.v1', async () => {
+    const useStore = await fresh();
+    const toggle = useStore.getState().toggleIntervalFavorite;
+    toggle('2h');
+    toggle('1m');
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1').intervalFavorites).toEqual(['1h', '2h']);
+    for (const iv of ['2m', '3m', '4m', '5m', '6m', '7m', '8m'] as const) toggle(iv);
+    expect(useStore.getState().intervalFavorites).toHaveLength(8);
+    expect(useStore.getState().intervalFavorites).not.toContain('8m');
+  });
+});
+
 describe('barCountdown setting', () => {
   async function fresh(saved?: unknown) {
     vi.resetModules();
@@ -855,6 +891,7 @@ describe('chart registry and flat prefs', () => {
     indicatorDefaults: { ema: { params: { length: 55 }, hideOn: ['minutes'] } },
     indicatorTemplates: { ema: [{ name: 'Swing', params: { length: 21 }, hideOn: [] }] },
     drawingFavorites: ['ray', 'eraser'],
+    intervalFavorites: ['5m', '1d'],
     domSettings: { ...DEFAULT_DOM_SETTINGS, svp: false, theme: 'ocean' },
     domGrouping: { 'binance:BTCUSDT': 10 },
     drawingLastTool: { lines: 'ray', cursors: 'cursor.dot' },

@@ -801,7 +801,12 @@
   :root[data-theme='openmarket'] .topbar-om .topbar-toolbar {
     height: 48px;
     gap: 3px;
-    padding: 0 12px 0 8px;
+    padding: 0 8px;
+  }
+
+  /* Room for the chart's interval and its caret beside the symbol. */
+  :root[data-theme='openmarket'] .topbar-om .topbar-pinned {
+    padding: 0 4px;
   }
 
   /* The reference's 200px floor does not fit a phone beside the pinned group: the part still scrolls inside the row. */
@@ -827,10 +832,6 @@
   :root[data-theme='openmarket'] .topbar-om .topbar-symbol .symbol-search {
     flex: none;
     width: 84px;
-  }
-
-  :root[data-theme='openmarket'] .topbar-om .topbar-scroll .field select {
-    width: 64px;
   }
 }
 

@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 const BAR_SECONDS = 3600; // the chart runs on 1h bars
 
@@ -109,7 +110,7 @@ export const symbolView: Scenario = {
 
     // 4. Empty space before the first loaded bar: the carried view keeps the zoom and the bar positions.
     await ctx.step('1m with empty space before the first bar: zoom and dates kept', async () => {
-      await page.locator('select[title="Timeframe"]').selectOption('1m');
+      await pickTimeframe(page, '1m');
       await page.locator('.chart-legend .legend-title', { hasText: '· 1m' }).waitFor();
       await page.waitForTimeout(1500);
       await switchTo('ETHUSDT');

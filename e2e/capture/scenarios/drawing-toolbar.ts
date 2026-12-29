@@ -1,5 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 type Anchor = { time: number; price: number };
 type Stored = { id: string; tool: string; anchors: Anchor[]; style?: Record<string, unknown>; locked?: boolean };
@@ -88,7 +89,7 @@ export const drawingToolbar: Scenario = {
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
     // hourly bars: an anchor lands on a bar, and on daily bars that moves the line far enough off the clicked middle to miss it
-    await page.locator('select[title="Timeframe"]').selectOption('1h');
+    await pickTimeframe(page, '1h');
     await page.waitForTimeout(800);
     // and the fit-all view, which the press-drag step comes back to with Reset view
     await page.locator('button[title="Show all loaded bars"]').click();
@@ -355,7 +356,6 @@ export const drawingToolbar: Scenario = {
     });
 
     await ctx.step('Show on: This and above on 1h hides the drawing on 1m', async () => {
-      const timeframe = page.locator('select[title="Timeframe"]');
       await page.locator('button[title="Show all loaded bars"]').click();
       await clearDrawings();
       await draw('Lines', 'Trend line', TREND);
@@ -364,11 +364,11 @@ export const drawingToolbar: Scenario = {
       await page.getByRole('menuitemradio', { name: 'This and above' }).click();
       const s = (await stored())[0].style;
       check('the six switches stored', s?.showMinutes === false && s?.showSeconds === false && s?.showHours === true && s?.showDays === true && s?.showWeeks === true && s?.showMonths === true, JSON.stringify(s));
-      await timeframe.selectOption('1m');
+      await pickTimeframe(page, '1m');
       await page.waitForTimeout(1200);
       check('hidden on 1m: no toolbar', (await anyToolbar().count()) === 0);
       await ctx.screenshot('hidden-on-1m');
-      await timeframe.selectOption('1h');
+      await pickTimeframe(page, '1h');
       await page.waitForTimeout(1200);
     });
 

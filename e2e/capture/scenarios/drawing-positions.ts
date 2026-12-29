@@ -2,6 +2,7 @@ import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
 import { formatMoney, positionOutcome, positionStats, type PositionSide } from '../../../client/src/lib/geometry/position.ts';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown> };
 
@@ -181,7 +182,7 @@ export const drawingPositions: Scenario = {
       check('storage is unchanged after a reload', JSON.stringify(await stored()) === before);
       await ctx.screenshot('reloaded');
       if (!narrow) {
-        await page.locator('select[title="Timeframe"]').selectOption('1h');
+        await pickTimeframe(page, '1h');
         await page.waitForTimeout(1500);
         check('and after a timeframe change', JSON.stringify(await stored()) === before);
         await ctx.screenshot('timeframe');
@@ -190,7 +191,7 @@ export const drawingPositions: Scenario = {
 
     if (!narrow) {
       await ctx.step('Short position: placed by one click', async () => {
-        await page.locator('select[title="Timeframe"]').selectOption('1d');
+        await pickTimeframe(page, '1d');
         await page.waitForTimeout(1000);
         const count = (await positions()).length;
         await pickTool('Short position');

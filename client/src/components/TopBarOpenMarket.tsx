@@ -3,6 +3,7 @@ import { APP_VERSION } from '../lib/constants';
 import { topBarOmSlots } from '../lib/topBarSlots';
 import { AlarmIcon, BellIcon, GearIcon, PersonIcon } from './Icons';
 import { AppearanceMenu } from './AppearanceMenu';
+import { IntervalPicker } from './IntervalPicker';
 import { LayoutDialogs } from './LayoutDialogs';
 import { LayoutMenu } from './LayoutMenu';
 import { LayoutPicker } from './LayoutPicker';
@@ -82,7 +83,7 @@ export function TopBarOpenMarket({
             <SymbolSearch />
             {toolbar.provider && c.providerSelect}
           </div>
-          {c.timeframeSelect}
+          <IntervalPicker />
           {toolbar.chartType && c.chartTypeMenu()}
           <div className="topbar-chart-controls">
             <LayoutPicker />

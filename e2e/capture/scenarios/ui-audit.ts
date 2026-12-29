@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from 'playwright';
-import { chartDataDialog, closeChartData, liveButton as liveBtn, openChartData } from '../topbar.ts';
+import { chartDataDialog, closeChartData, liveButton as liveBtn, openChartData, pickTimeframe, currentTimeframe } from '../topbar.ts';
 import type { Scenario } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { addToChart } from '../pine-editor.ts';
@@ -286,7 +286,6 @@ export const uiAudit: Scenario = {
         await page.getByLabel('Provider', { exact: true }).selectOption(id);
       }
     };
-    const tf = page.locator('select[title="Timeframe"]');
     const snap = async (label: string): Promise<void> => {
       notes.leaks.push(`${label}: ${fmtProbe(await probe())}`);
     };
@@ -375,14 +374,14 @@ export const uiAudit: Scenario = {
       const seqs: string[][] = [['1d', '1h', '15m', '5m', '1m', '1h', '4h', '15m'], ['5m', '15m', '5m', '15m', '5m', '1h']];
       for (const seq of seqs) {
         await act(`rapid timeframes ${seq.join('>')}`, async () => {
-          for (const t of seq) await tf.selectOption(t); // no wait in between: back to back
+          for (const t of seq) await pickTimeframe(page, t); // no wait in between: back to back
           await settle(1500);
         });
         const last = seq[seq.length - 1];
         const legend = (await text(page.locator('.chart-legend .legend-title'))).trim();
-        const selected = await tf.inputValue();
+        const selected = await currentTimeframe(page);
         const ok = legend.endsWith(last) && selected === last;
-        notes.races.push(`timeframes ${seq.join('>')}: select=${selected} legend="${legend}" -> ${ok ? 'consistent' : 'STALE: the chart shows another timeframe than the select'}`);
+        notes.races.push(`timeframes ${seq.join('>')}: button=${selected} legend="${legend}" -> ${ok ? 'consistent' : 'STALE: the chart shows another timeframe than the toolbar'}`);
         // the candle spacing on the chart must match the final timeframe: compare with a fresh fetch
         const check = await page.evaluate(async (t) => {
           const r = await fetch(`/api/history?provider=binance&symbol=BTCUSDT&timeframe=${t}&bars=3`).then((x) => x.json() as Promise<Array<{ time: number }>>);
@@ -443,7 +442,7 @@ export const uiAudit: Scenario = {
       const during = await probe();
       // timeframe change while live: the stream must follow
       await act('timeframe while live', async () => {
-        await tf.selectOption('15m');
+        await pickTimeframe(page, '15m');
         await settle(1200);
       });
       await snap('timeframe change while live');
@@ -698,7 +697,7 @@ export const uiAudit: Scenario = {
       await settle(500);
       await snap('after 6 provider switches');
       for (const t of ['1d', '1w', '1d', '1w', '1d', '1w']) {
-        await tf.selectOption(t).catch(() => undefined);
+        await pickTimeframe(page, t).catch(() => undefined);
         await settle(150);
       }
       await settle(500);
@@ -788,7 +787,7 @@ export const uiAudit: Scenario = {
         await selectProvider('kraken');
         await settle(1500);
       });
-      notes.states.push(`provider switched to Kraken with the upstream down: chart legend="${(await text(page.locator('.chart-legend .legend-title'))).trim()}", symbol box="${await search.inputValue()}", timeframe select="${await tf.inputValue()}", toasts=${JSON.stringify(await page.locator('.toast').allInnerTexts())} (a legend that still names the old provider means old candles sit under the new selection)`);
+      notes.states.push(`provider switched to Kraken with the upstream down: chart legend="${(await text(page.locator('.chart-legend .legend-title'))).trim()}", symbol box="${await search.inputValue()}", timeframe button="${await currentTimeframe(page)}", toasts=${JSON.stringify(await page.locator('.toast').allInnerTexts())} (a legend that still names the old provider means old candles sit under the new selection)`);
       await ctx.screenshot('provider-switch-failed');
       await act('search with the upstream down', async () => {
         await search.click();

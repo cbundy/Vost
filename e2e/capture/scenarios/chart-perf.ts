@@ -35,6 +35,7 @@ import { FRAME_BUDGET_MS, SLOW_FRAME_MS, countOver, max, median, parsePerfFilter
 import type { PerfFilter, PerfInteraction, PerfProfile, PerfProfiling } from '../perf.ts';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const PROBE = path.join(ROOT, 'docs', 'spikes', 'chart-responsiveness', 'probes', 'map-profile.ts');
@@ -438,7 +439,7 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
     await sleep(1000); // the old page's last saves
     await ctx.settings.put('layout.v1', null);
     await ctx.settings.put('drawings.v2', { version: 2, sources: { 'demo:DEMO': p.drawings } });
-    await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d', bars: p.bars, indicators: p.indicators, historyLoading: 'all' });
+    await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d', bars: p.bars, indicators: p.indicators, historyLoading: 'all', intervalFavorites: ['1h', '1d'] }); // both timeframes a toolbar button: the switch is one click
     await page.goto('/');
     await ctx.waitForChart();
     await page.locator(`button[aria-label="Chart data"][title*="${p.bars.toLocaleString('en-US')} bars"]`).waitFor();
@@ -539,10 +540,9 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
       { name: 'symbol-switch-away', event: { type: 'keydown', key: 'Enter' }, legend: '· DEMO:DEMO-BEAR · 1d', data: null, act: () => symbol('DEMO-BEAR') },
       { name: 'symbol-switch-back', event: { type: 'keydown', key: 'Enter' }, legend: '· DEMO:DEMO · 1d', data: null, act: () => symbol('DEMO') },
     ]);
-    const timeframe = page.locator('select[title="Timeframe"]');
     await switches([
-      { name: 'tf-1d-to-1h', event: { type: 'change' }, legend: '· DEMO:DEMO · 1h', data: null, act: async () => void (await timeframe.selectOption('1h')) },
-      { name: 'tf-1h-to-1d', event: { type: 'change' }, legend: '· DEMO:DEMO · 1d', data: null, act: async () => void (await timeframe.selectOption('1d')) },
+      { name: 'tf-1d-to-1h', event: { type: 'click' }, legend: '· DEMO:DEMO · 1h', data: null, act: () => pickTimeframe(page, '1h') },
+      { name: 'tf-1h-to-1d', event: { type: 'click' }, legend: '· DEMO:DEMO · 1d', data: null, act: () => pickTimeframe(page, '1d') },
     ]);
 
     const data = page.getByRole('button', { name: 'Chart data', exact: true });

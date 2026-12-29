@@ -1,7 +1,7 @@
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { PROVIDER_CATALOG } from '../../../shared/providerCatalog.ts';
 import type { Page } from 'playwright';
-import { liveButton, waitLive } from '../topbar.ts';
+import { liveButton, waitLive, pickTimeframe } from '../topbar.ts';
 import type { Scenario } from '../scenario.ts';
 
 
@@ -40,7 +40,7 @@ export const networkAudit: Scenario = {
     });
     for (const tf of ['15m', '5m']) {
       await ctx.step(`timeframe ${tf}`, async () => {
-        await page.locator('select[title="Timeframe"]').selectOption(tf);
+        await pickTimeframe(page, tf);
         await title('Binance', 'BINANCE:BTCUSDT', tf).waitFor();
       });
     }

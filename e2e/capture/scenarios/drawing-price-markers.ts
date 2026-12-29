@@ -1,5 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
@@ -149,7 +150,7 @@ export const drawingPriceMarkers: Scenario = {
 
     await ctx.step('timeframe change keeps them', async () => {
       if (narrow) return;
-      await page.locator('select[title="Timeframe"]').selectOption('1h');
+      await pickTimeframe(page, '1h');
       await page.waitForTimeout(1500);
       const tools = (await stored()).map((d) => d.tool);
       check('all four tools still stored', ['priceNote', 'priceLabel', 'signpost', 'flagMark'].every((t) => tools.includes(t)));

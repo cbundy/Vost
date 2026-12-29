@@ -1,5 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; cells?: string[][]; style?: Record<string, unknown> };
 
@@ -172,7 +173,7 @@ export const drawingTable: Scenario = {
       check('storage is unchanged', JSON.stringify(await stored()) === before);
       await ctx.screenshot('reloaded');
       if (!narrow) {
-        await page.locator('select[title="Timeframe"]').selectOption('1h');
+        await pickTimeframe(page, '1h');
         await page.waitForTimeout(1500);
         check('the table is still stored after a timeframe change', JSON.stringify(await stored()) === before);
         await ctx.screenshot('timeframe');

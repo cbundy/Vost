@@ -5,17 +5,13 @@ import { liveIndicator } from '../lib/liveIndicator';
 import { topbarTier } from '../lib/paneSizes';
 import { useViewportSize } from '../lib/useViewportSize';
 import { getProvider, providers } from '../lib/providers';
-import { pickerTimeframes } from '../lib/customTimeframes';
 import { unreadCount } from '../lib/messages';
 import { useAlerts } from '../state/alerts';
 import { useStore } from '../state/store';
 import { HelpIcon, RedoIcon, ReplayIcon, StarIcon, UndoIcon, UploadIcon } from './Icons';
-import type { Interval } from '../types';
 import { useActiveDrawings } from './chart/activeDrawings';
 import { ChartTypeMenu } from './ChartTypeMenu';
 import { useChart, useChartStore } from '../state/chartContext';
-
-export const ADD_INTERVAL = '__add-interval';
 
 export const HELP_TITLE = 'Help: the Vost manual, built in and working offline (F1)';
 
@@ -24,8 +20,6 @@ export const BRAND_TITLE = `Vost v${APP_VERSION} — self-hosted charts & backte
 export interface TopBarControlsProps {
   onImportCsv: () => void;
   onOpenInbox: () => void;
-  /** Opens the Add interval dialog (its state lives in TopBar). */
-  onAddInterval: () => void;
 }
 
 /** The brand's logo mark; `size` is its pixel height. */
@@ -85,13 +79,12 @@ export function HelpLink() {
  * The top bar's shared controls and the state they read, built once, so a control is the same element whether the row
  * or the More menu holds it.
  */
-export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: TopBarControlsProps) {
+export function useTopBarControls({ onImportCsv, onOpenInbox }: TopBarControlsProps) {
   const viewportW = useViewportSize().width;
   const tier = topbarTier(viewportW);
   const chartStore = useChartStore();
 
   const providerId = useChart((s) => s.providerId);
-  const timeframe = useChart((s) => s.timeframe);
   const activeAlerts = useAlerts((s) => s.alerts.filter((a) => a.status === 'active').length);
   const unread = useStore((s) => unreadCount(s.messages));
   const pineOpen = useStore((s) => s.pineOpen);
@@ -104,14 +97,9 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
   const liveStatus = useChart((s) => s.liveStatus);
   const liveDetail = useChart((s) => s.liveDetail);
   const setProvider = useChart((s) => s.setProvider);
-  const setTimeframe = useChart((s) => s.setTimeframe);
-  const buildTimeframes = useStore((s) => s.buildTimeframes);
-  const customTimeframes = useStore((s) => s.customTimeframes);
   const setLive = useChart((s) => s.setLive);
 
   const provider = getProvider(providerId);
-  const source = buildTimeframes && !provider.offline ? ('built' as const) : ('native' as const);
-  const pickerEntries = pickerTimeframes(provider, customTimeframes, source);
 
   const providerSelect = (
     <div className="field">
@@ -121,23 +109,6 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
             {p.name}
           </option>
         ))}
-      </select>
-    </div>
-  );
-  const timeframeSelect = (
-    <div className="field">
-      <select
-        value={timeframe}
-        onChange={(e) => (e.target.value === ADD_INTERVAL ? onAddInterval() : setTimeframe(e.target.value as Interval))}
-        title="Timeframe"
-      >
-        {pickerEntries.map(({ interval, base }) => (
-          <option key={interval} value={interval} title={base ? `Built from ${base}` : undefined}>
-            {base ? `${interval} *` : interval}
-          </option>
-        ))}
-        <option disabled>──────────</option>
-        <option value={ADD_INTERVAL}>Add interval...</option>
       </select>
     </div>
   );
@@ -191,10 +162,7 @@ export function useTopBarControls({ onImportCsv, onOpenInbox, onAddInterval }: T
     viewportW,
     tier,
     provider,
-    source,
-    pickerEntries,
     providerSelect,
-    timeframeSelect,
     chartTypeMenu,
     liveButton,
     replayButton,
