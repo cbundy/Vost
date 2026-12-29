@@ -3,6 +3,7 @@
  * provider, the full names and groups of the list, what a typed entry means and
  * the saved favourites. Which intervals a provider can load is `servable`.
  */
+import { NO_ORDER_FLOW, orderFlowSupport } from '../../../shared/orderFlow.ts';
 import { canonicalInterval, parseInterval, type Interval, type IntervalUnit, type Timeframe } from '../../../shared/market.ts';
 import type { Source } from '../../../shared/timeframes.ts';
 import { builtBase, pickerTimeframes, servable } from './customTimeframes';
@@ -39,9 +40,13 @@ export const TICK_ROW = { letter: 'T', cells: otherCells('tick', 'T', [1, 10, 10
 export const SECONDS_REASON = 'Seconds bars need trade data Vost does not load yet.';
 export const TICK_REASON = 'Tick bars need trade data Vost does not load yet.';
 export const RANGE_REASON = 'Range bars are not available yet.';
-export const TAPE_REASON = 'Tape comes with order flow.';
 
 export type CellState = { enabled: true; interval: Interval; base: Timeframe | null } | { enabled: false; reason: string };
+
+/** The grid's Tape link: live where the market has trades to draw. */
+export function tapeState(providerId: string): { enabled: true } | { enabled: false; reason: string } {
+  return orderFlowSupport(providerId) ? { enabled: true } : { enabled: false, reason: NO_ORDER_FLOW };
+}
 
 export function intervalState(provider: DataProvider, iv: Interval, source: Source): CellState {
   if (!servable(provider, iv)) return { enabled: false, reason: `${provider.name} cannot serve or build ${intervalLabel(iv)}.` };

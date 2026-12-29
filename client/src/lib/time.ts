@@ -66,13 +66,14 @@ export function fmtOffset(minutes: number): string {
 
 export interface FormatInZoneOptions {
   dateOnly?: boolean;
+  seconds?: boolean;
 }
 
 const outCache = new Map<string, Intl.DateTimeFormat>();
 
 /** en-GB "12 Dec 2012, 14:00" (or "12 Dec 2012" with dateOnly) in the zone. */
 export function formatInZone(sec: number, tz: string, opts: FormatInZoneOptions = {}): string {
-  const key = `${tz}|${opts.dateOnly ? 'd' : 'dt'}`;
+  const key = `${tz}|${opts.dateOnly ? 'd' : opts.seconds ? 'dts' : 'dt'}`;
   let f = outCache.get(key);
   if (!f) {
     f = new Intl.DateTimeFormat('en-GB', {
@@ -80,7 +81,7 @@ export function formatInZone(sec: number, tz: string, opts: FormatInZoneOptions 
       year: 'numeric',
       month: 'short',
       day: '2-digit',
-      ...(opts.dateOnly ? {} : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' as const }),
+      ...(opts.dateOnly ? {} : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' as const, ...(opts.seconds && { second: '2-digit' as const }) }),
     });
     outCache.set(key, f);
   }

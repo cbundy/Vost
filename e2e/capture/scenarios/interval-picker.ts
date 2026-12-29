@@ -5,7 +5,7 @@ import type { Scenario } from '../scenario.ts';
 export const intervalPicker: Scenario = {
   name: 'interval-picker',
   description:
-    'Coinbase on the fake upstream: favourite intervals on the toolbar, the grid in dark and light with its disabled cells, a star toggled and kept across a reload, the type-to-set form (1m, and a refused range entry) and the list from the legend chip, which keeps its node while live prices redraw the legend',
+    'Coinbase on the fake upstream: favourite intervals on the toolbar, the grid in dark and light with its disabled cells and Tape live (disabled on the demo symbol), a star toggled and kept across a reload, the type-to-set form (1m, and a refused range entry) and the list from the legend chip, which keeps its node while live prices redraw the legend',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -74,11 +74,12 @@ export const intervalPicker: Scenario = {
         ['5s', 'Seconds bars need trade data Vost does not load yet.'],
         ['100R', 'Range bars are not available yet.'],
         ['100T', 'Tick bars need trade data Vost does not load yet.'],
-        ['Tape', 'Tape comes with order flow.'],
       ]) {
         const got = await reason(name);
         if (got !== expected) throw new Error(`${name} says "${got}"`);
       }
+      // Coinbase has order flow, so Tape is live.
+      if ((await menu.getByRole('button', { name: 'Tape', exact: true }).getAttribute('aria-disabled')) === 'true') throw new Error('Tape is disabled');
     });
     await ctx.screenshot('grid');
     await ctx.step('a disabled cell shows its reason', () => showTooltip(menu.getByRole('button', { name: '1T', exact: true })));
@@ -201,5 +202,19 @@ export const intervalPicker: Scenario = {
     await page.keyboard.press('Escape');
     await ctx.step('the list in light mode', () => chip.click());
     await ctx.screenshot('list-light');
+
+    await ctx.step('on the demo symbol Tape is disabled and says why', async () => {
+      await page.keyboard.press('Escape');
+      await list.waitFor({ state: 'detached' });
+      if (narrow) await page.getByRole('button', { name: 'More', exact: true }).click();
+      const select = narrow ? page.getByRole('dialog', { name: 'More' }).locator('select').first() : page.locator('.topbar select').first();
+      await select.selectOption('demo');
+      if (narrow) await page.keyboard.press('Escape');
+      await page.locator('.chart-legend .legend-title', { hasText: 'DEMO' }).waitFor();
+      await openIntervals(page);
+      const tape = menu.getByRole('button', { name: 'Tape', exact: true });
+      const got = [await tape.getAttribute('aria-disabled'), await tape.getAttribute('title')];
+      if (got.join() !== 'true,No order flow for this market') throw new Error(`Tape on the demo symbol: ${got}`);
+    });
   },
 };

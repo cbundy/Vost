@@ -2,7 +2,7 @@
 
 Order flow is the trades of a market as they happen, each marked as a buy or a sell by whoever crossed the spread, and its order book: the resting buy and sell orders at each price. The Vost server reads both from the exchange and streams them to your browser. No key or setting is needed.
 
-The [Orderbook panel](#orderbook-and-dom) shows both as a price ladder, the DOM. The [Order Book Heatmap](#order-book-heatmap) draws the order book over time on the chart.
+The [Orderbook panel](#orderbook-and-dom) shows both as a price ladder, the DOM. The [Order Book Heatmap](#order-book-heatmap) draws the order book over time on the chart. [Tape](#tape) draws each trade on a live one-second chart.
 
 ## Orderbook and DOM
 
@@ -93,6 +93,34 @@ On a market without order flow the row says "No order flow for this market".
 The heatmap's settings (the gear in its legend row) have one row, **Heat**, on the **Style** tab: its colour, its opacity, and a checkbox that stops drawing it.
 
 ![The Heat row of the Style tab](../evidence/order-flow-heatmap/order-flow-heatmap-style-desktop.png)
+
+## Tape
+
+Tape is a live one-second chart of the market's trades, each drawn as a print at its time and price: the chart's up colour for a buy, its down colour for a sell, larger for a larger trade. Turn it on with **Tape** in the chart toolbar, or with **Tape** at the foot of the [interval picker](timeframes.md). Both are there only for a [market with order flow](#which-markets-have-order-flow); on a phone, swipe the toolbar row to reach the button.
+
+![Tape on a BTC market: one-second bars and trade prints](../evidence/order-flow-tape/order-flow-tape-on-desktop.png)
+
+Tape takes the chart's place and leaves it as it was: press **Tape** again, or pick any interval, and you are back on the same chart. Switching to a market without order flow turns it off too. Indicators and drawings are not shown in Tape.
+
+Bars and prints start when you turn Tape on (or from what an open Orderbook panel or heatmap has already received) and cover at most the last hour; the newest 5,000 trades are drawn as prints. A second without a trade is a flat bar, so time runs evenly. "Waiting for trades" means none has arrived yet; a lost connection is named in the same place.
+
+### Tape settings
+
+The gear beside **Tape** opens the settings. They are saved and apply to every chart; **Reset all** restores the defaults, and Escape closes them.
+
+![The Tape settings](../evidence/order-flow-tape/order-flow-tape-settings-desktop.png)
+
+- **Tape**: on or off for this chart.
+- **Speed**: Slow, Normal or Fast, which is how wide a second is drawn and so how much time fits.
+- **Print style**: Heat (brighter with size), Sphere (a shaded ball), Flat (a flat disc), Comet (a disc with a short tail back to the previous print) or Sizes (the size written as the print).
+- **Size**: 0.5x to 3x.
+- **Min print size**: smaller trades, in the base coin, are not drawn; they still count in the bars and volume. 0 draws every trade.
+- **Candles**: show the one-second bars under the prints.
+- **Size labels**: write the size beside the largest prints.
+
+| Comet | Sizes, at Fast |
+|---|---|
+| ![The Comet print style](../evidence/order-flow-tape/order-flow-tape-comet-desktop.png) | ![The Sizes print style](../evidence/order-flow-tape/order-flow-tape-sizes-desktop.png) |
 
 ## Which markets have order flow
 

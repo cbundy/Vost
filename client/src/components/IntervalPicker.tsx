@@ -9,13 +9,14 @@ import {
   MAX_INTERVAL_FAVORITES,
   QUICK_GRID,
   RANGE_ROW,
-  TAPE_REASON,
+  tapeState,
   TICK_ROW,
   type CellState,
   type IntervalCell,
 } from '../lib/intervalPicker';
 import { getProvider } from '../lib/providers';
 import { useChart } from '../state/chartContext';
+import { useTapeMarket } from './chart/useTapeMarket';
 import { useStore } from '../state/store';
 import type { Interval } from '../types';
 import { ChevronDownIcon, StarIcon } from './Icons';
@@ -33,6 +34,8 @@ export function IntervalPicker() {
   const providerId = useChart((s) => s.providerId);
   const timeframe = useChart((s) => s.timeframe);
   const setTimeframe = useChart((s) => s.setTimeframe);
+  const tape = useChart((s) => s.tape);
+  const setTape = useChart((s) => s.setTape);
   const favorites = useStore((s) => s.intervalFavorites);
   const provider = getProvider(providerId);
   const source = useIntervalSource(provider);
@@ -47,6 +50,7 @@ export function IntervalPicker() {
     if (refocus) caret.current?.focus();
   };
   const pick = (iv: Interval) => {
+    setTape(false); // also when the chart's own interval is picked again
     if (iv !== timeframe) setTimeframe(iv);
     close(false);
   };
@@ -55,7 +59,9 @@ export function IntervalPicker() {
     <div className="ip-bar" role="group" aria-label="Interval" ref={bar}>
       {quick.map((iv) => {
         const state = intervalState(provider, iv, source);
-        const current = iv === timeframe;
+        const own = iv === timeframe;
+        // While Tape is on no interval is the one shown.
+        const current = own && !tape;
         return (
           <button
             key={iv}
@@ -64,10 +70,10 @@ export function IntervalPicker() {
             data-interval={iv}
             aria-pressed={current}
             // The chart's own interval always reads as current, also over an imported file the provider cannot serve.
-            aria-disabled={(!state.enabled && !current) || undefined}
+            aria-disabled={(!state.enabled && !own) || undefined}
             title={cellTitle(state, iv)}
             onClick={() => {
-              if (state.enabled) pick(iv);
+              if (state.enabled || own) pick(iv);
             }}
           >
             {intervalLabel(iv)}
@@ -99,7 +105,14 @@ export function IntervalPicker() {
           }}
         >
           {open.form === 'grid' ? (
-            <IntervalGrid onPick={pick} onCustom={() => setOpen({ form: 'type', typed: '' })} />
+            <IntervalGrid
+              onPick={pick}
+              onCustom={() => setOpen({ form: 'type', typed: '' })}
+              onTape={() => {
+                setTape(true);
+                close(false);
+              }}
+            />
           ) : (
             <IntervalTypeForm provider={provider} initial={open.typed} onUse={pick} onBack={() => setOpen({ form: 'grid' })} />
           )}
@@ -109,9 +122,12 @@ export function IntervalPicker() {
   );
 }
 
-function IntervalGrid({ onPick, onCustom }: { onPick: (iv: Interval) => void; onCustom: () => void }) {
+function IntervalGrid({ onPick, onCustom, onTape }: { onPick: (iv: Interval) => void; onCustom: () => void; onTape: () => void }) {
   const providerId = useChart((s) => s.providerId);
   const timeframe = useChart((s) => s.timeframe);
+  const tape = useChart((s) => s.tape);
+  const market = useTapeMarket();
+  const tapeLink = tapeState(market.providerId);
   const favorites = useStore((s) => s.intervalFavorites);
   const toggleFavorite = useStore((s) => s.toggleIntervalFavorite);
   const custom = useStore((s) => s.customTimeframes);
@@ -140,7 +156,7 @@ function IntervalGrid({ onPick, onCustom }: { onPick: (iv: Interval) => void; on
           data-interval={iv ?? undefined}
           data-bar={iv ? undefined : c.key}
           aria-label={name}
-          aria-current={iv === timeframe || undefined}
+          aria-current={(!tape && iv === timeframe) || undefined}
           aria-disabled={!state.enabled || undefined}
           title={iv ? cellTitle(state, iv) : !state.enabled ? state.reason : undefined}
           onClick={() => {
@@ -194,7 +210,7 @@ function IntervalGrid({ onPick, onCustom }: { onPick: (iv: Interval) => void; on
                   type="button"
                   className="ip-value"
                   data-interval={iv}
-                  aria-current={iv === timeframe || undefined}
+                  aria-current={(!tape && iv === timeframe) || undefined}
                   aria-disabled={!state.enabled || undefined}
                   title={cellTitle(state, iv)}
                   onClick={() => {
@@ -216,7 +232,15 @@ function IntervalGrid({ onPick, onCustom }: { onPick: (iv: Interval) => void; on
         <button type="button" className="ip-link" onClick={onCustom}>
           Custom
         </button>
-        <button type="button" className="ip-link" aria-disabled="true" title={TAPE_REASON}>
+        <button
+          type="button"
+          className="ip-link"
+          aria-disabled={!tapeLink.enabled || undefined}
+          title={tapeLink.enabled ? 'Live trades on a 1-second chart' : tapeLink.reason}
+          onClick={() => {
+            if (tapeLink.enabled) onTape();
+          }}
+        >
           Tape
         </button>
       </div>

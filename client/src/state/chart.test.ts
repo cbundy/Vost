@@ -2427,3 +2427,74 @@ describe('loading a long history from bars made in the page', () => {
     expect(chart.getState().candles).toHaveLength(1000);
   });
 });
+
+describe('tape', () => {
+  const env = (): ChartEnv => {
+    const datasets: ReturnType<ChartEnv['datasets']> = [];
+    return {
+      pushToast: () => {},
+      pushMessage: () => {},
+      timeZone: () => 'UTC',
+      buildTimeframes: () => false,
+      historyLoading: () => 'all',
+      pineHigherBars: () => 'forming',
+      jobPlace: () => 'auto',
+      datasets: () => datasets,
+      addDataset: (d) => void datasets.push(d),
+      removeDataset: () => {},
+      onPrefsChange: () => {},
+      onSync: () => {},
+    };
+  };
+  const candles: Candle[] = [1, 2, 3].map((i) => ({ time: i * 3600, open: i, high: i, low: i, close: i, volume: 1 }));
+  const csv = { name: 'x.csv', candles, source: '', description: '', barSeconds: 3600, barLabel: '1h' };
+  /** A Binance chart with bars on it and Tape on; loads stay pending, so nothing replaces them. */
+  const onTape = () => {
+    vi.spyOn(providersModule, 'getProvider').mockImplementation(
+      (id) => ({ id, name: id, defaultSymbol: 'SYM', defaultTimeframe: '1h', timeframes: ['1h', '5m'], fetchHistory: () => new Promise<Candle[]>(() => {}) }) as never,
+    );
+    const chart = createChartStore('c1', defaultChartInitial(), env());
+    chart.setState({ candles });
+    chart.getState().setTape(true);
+    return chart;
+  };
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('goes on and off with the timeframe and candles kept', () => {
+    const chart = onTape();
+    expect(chart.getState().tape).toBe(true);
+    chart.getState().setTape(false);
+    expect([chart.getState().tape, chart.getState().timeframe]).toEqual([false, '1h']);
+    expect(chart.getState().candles).toBe(candles);
+  });
+
+  it('goes off when an interval is set', () => {
+    const chart = onTape();
+    chart.getState().setTimeframe('5m');
+    expect(chart.getState().tape).toBe(false);
+  });
+
+  it.each([
+    ['setProvider', (c: ReturnType<typeof onTape>, id: string) => c.getState().setProvider(id)],
+    ['openWatchItem', (c: ReturnType<typeof onTape>, id: string) => c.getState().openWatchItem(id, 'ETH')],
+  ])('%s keeps it on another order flow market and turns it off without one', (_, go) => {
+    const chart = onTape();
+    go(chart, 'okx');
+    expect(chart.getState().tape).toBe(true);
+    go(chart, 'yahoo');
+    expect(chart.getState().tape).toBe(false);
+  });
+
+  it('goes off for a dataset, added or activated', () => {
+    const chart = onTape();
+    const id = chart.getState().addDataset(csv);
+    expect(chart.getState().tape).toBe(false);
+    chart.setState({ activeDatasetId: null });
+    chart.getState().setTape(true);
+    chart.getState().activateDataset(id);
+    expect(chart.getState().tape).toBe(false);
+    // And cannot be turned on while the dataset is shown.
+    chart.getState().setTape(true);
+    expect(chart.getState().tape).toBe(false);
+  });
+});

@@ -13,6 +13,7 @@ import {
   RANGE_ROW,
   sanitizeIntervalFavorites,
   SECONDS_REASON,
+  tapeState,
   TICK_REASON,
   TICK_ROW,
   type IntervalCell,
@@ -157,5 +158,13 @@ describe('favourites', () => {
   });
   it('keep at most 8', () => {
     expect(sanitizeIntervalFavorites(['1m', '2m', '3m', '4m', '5m', '6m', '7m', '8m', '9m', '10m'])).toEqual(['1m', '2m', '3m', '4m', '5m', '6m', '7m', '8m']);
+  });
+});
+
+describe('tapeState', () => {
+  it('is enabled on a market with order flow and says why elsewhere', () => {
+    expect(tapeState('binance')).toEqual({ enabled: true });
+    expect(tapeState('hyperliquid-spot')).toEqual({ enabled: true });
+    for (const id of ['demo', 'yahoo', 'dataset']) expect(tapeState(id)).toEqual({ enabled: false, reason: 'No order flow for this market' });
   });
 });
