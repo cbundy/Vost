@@ -61,6 +61,44 @@ function round(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
 
+/**
+ * Each bar cut into bars of `seconds` that open, close, reach and trade what it does, the newest `max` in all. The same
+ * bar is always cut the same way. The demo's timeframes are separate random walks, so its lower bars come from here.
+ */
+export function splitDemoBars(bars: readonly Candle[], interval: Interval, seconds: number, max: number): Candle[] {
+  const newest: Candle[][] = [];
+  let held = 0;
+  for (let i = bars.length - 1; i >= 0 && held < max; i--) {
+    const bar = bars[i];
+    const parts = Math.max(1, Math.round(intervalSeconds(interval) / seconds));
+    const rand = mulberry32(bar.time ^ Math.round(bar.open * 1000));
+    const range = bar.high - bar.low;
+    const inside = (price: number) => round(Math.max(bar.low, Math.min(bar.high, price)));
+    // A walk from the open that is pulled to end on the close.
+    let walk = 0;
+    const steps = Array.from({ length: parts }, () => (walk += (rand() - 0.5) * range * (2 / Math.sqrt(parts))));
+    const edges = [bar.open, ...steps.map((w, k) => (k === parts - 1 ? bar.close : inside(bar.open + ((bar.close - bar.open) * (k + 1)) / parts + w - (walk * (k + 1)) / parts)))];
+    const share = Math.floor(bar.volume / parts);
+    const cut: Candle[] = Array.from({ length: parts }, (_, k) => {
+      const open = edges[k];
+      const close = edges[k + 1];
+      return {
+        time: bar.time + k * seconds,
+        open,
+        high: inside(Math.max(open, close) + rand() * range * 0.15),
+        low: inside(Math.min(open, close) - rand() * range * 0.15),
+        close,
+        volume: k === parts - 1 ? bar.volume - share * (parts - 1) : share,
+      };
+    });
+    cut[Math.floor(rand() * parts)].high = bar.high;
+    cut[Math.floor(rand() * parts)].low = bar.low;
+    newest.push(cut.slice(-(max - held)));
+    held += newest[newest.length - 1].length;
+  }
+  return newest.reverse().flat();
+}
+
 const DEMO_SYMBOLS: SymbolSuggestion[] = DEMO_CATALOG.popularSymbols;
 
 export const demoProvider: DataProvider = {
@@ -72,6 +110,7 @@ export const demoProvider: DataProvider = {
   defaultTimeframe: '1d',
   defaultSymbol: 'DEMO',
   popularSymbols: DEMO_SYMBOLS,
+  splitBars: splitDemoBars,
 
   async listSymbols(): Promise<SymbolSuggestion[]> {
     return DEMO_SYMBOLS;

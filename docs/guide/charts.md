@@ -25,8 +25,9 @@ The button beside the timeframe in the toolbar shows the chart type in use and o
 | **HLC Area** | The high, low and close as lines, with the space above the close in the up colour and below it in the down colour. |
 | **Area** | The close line, filled down to the bottom of the chart. |
 | **Baseline** | The close line, in the up colour above the middle of the prices on screen and in the down colour below it. |
+| **Time Price Opportunity** | A market profile per day: letters showing when each price traded. See [Time Price Opportunity](#time-price-opportunity). |
 
-Changing the type redraws the same bars: drawings, indicators, backtest trades, alerts and the price scale stay as they are. A Pine script's `barcolor` colours the candle and bar types, not the lines and areas. **Volume Footprint** shows each candle's buy and sell volume by price, on a market with [order flow](order-flow.md#volume-footprint). **Time Price Opportunity** and **Hide bars** are listed but not available yet.
+Changing the type redraws the same bars: drawings, indicators, backtest trades, alerts and the price scale stay as they are. A Pine script's `barcolor` colours the candle and bar types, not the lines and areas. **Volume Footprint** shows each candle's buy and sell volume by price, on a market with [order flow](order-flow.md#volume-footprint). **Hide bars** is listed but not available yet.
 
 ![Hollow candles](../evidence/chart-types/chart-types-hollow-candle-desktop.png)
 
@@ -37,6 +38,24 @@ Changing the type redraws the same bars: drawings, indicators, backtest trades, 
 ![HLC Area](../evidence/chart-types/chart-types-hlc-area-desktop.png)
 
 ![Baseline](../evidence/chart-types/chart-types-baseline-desktop.png)
+
+## Time Price Opportunity
+
+Pick **Time Price Opportunity** in the chart type menu to see each day as a market profile instead of bars, on any market. The day is cut into 30-minute blocks, lettered A to Z and then a to z. Each row is a price range, and it gets the letter of every block that traded there, so a long row is a price the market spent much time at. The choice is kept with the chart, like any chart type.
+
+![Daily profiles with their point of control and value area](../evidence/tpo/tpo-profiles-desktop.png)
+
+How to read a profile:
+
+- **POC** (point of control), the light row: the price range with the most letters.
+- **Value area**, the coloured rows from **VAL** to **VAH**: the rows around the POC holding 70% of the day's letters. Orange letters are earlier in the day, gold ones later. Rows outside the value area are grey.
+- The three dashed lines carry their prices at the left of the profile. They are left out when the days are too close together to read them.
+
+Zoom in (drag the time scale) to read the letters; zoomed out, the cells are plain blocks. The row size follows the price scale.
+
+![Zoomed in, every cell shows its letter](../evidence/tpo/tpo-letters-desktop.png)
+
+A day is a UTC day on a market that trades around the clock, and the exchange's own trading day on a stock exchange. On a chart of 30 minutes or less whose interval divides 30 minutes, the profiles are built from the chart's own bars and follow them live. On a longer interval Vost loads 30-minute bars, and a new block appears when it ends. Where nothing finer exists (an imported file with longer bars), each of the chart's bars is one block, and the legend says so.
 
 ## In the OpenMarket theme
 

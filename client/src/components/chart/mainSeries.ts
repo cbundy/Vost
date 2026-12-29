@@ -310,6 +310,9 @@ export class MainSeriesView implements ICustomSeriesPaneView<Time, MainItem, Mai
           // Plain candles for the bars the footprint does not draw: no data, or too small to read.
           candles(s, bars.filter((b) => !o.footprintOwns?.(b.item.openTime)), o, () => width, spacing, () => false);
           break;
+        case 'tpo':
+          // The profiles stand for the bars (see tpoPrimitive).
+          break;
         case 'hollow-candle':
           candles(s, bars, o, () => width, spacing, (b) => b.item.close >= b.item.open);
           break;

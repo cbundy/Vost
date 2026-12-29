@@ -61,4 +61,9 @@ export interface DataProvider {
   listSymbols?(signal?: AbortSignal): Promise<SymbolSuggestion[]>;
   searchSymbols?(query: string, signal?: AbortSignal): Promise<SymbolSuggestion[]>;
   fetchHistory(req: HistoryRequest, signal?: AbortSignal): Promise<Candle[]>;
+  /**
+   * For a provider whose timeframes are not sums of one another (synthetic data): `bars` of `interval` cut into bars of
+   * `seconds` that add back up to them, the newest `max` at most. Others fetch their lower timeframes.
+   */
+  splitBars?(bars: readonly Candle[], interval: Interval, seconds: number, max: number): Candle[];
 }

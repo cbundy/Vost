@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ChartTypeIconId } from '../lib/chartTypes';
+import type { ChartTypeId } from '../lib/chartTypes';
 
 /** A candle: a wick with a body, filled unless `hollow`. */
 function candle(x: number, top: number, height: number, hollow = false): ReactNode {
@@ -14,7 +14,7 @@ function candle(x: number, top: number, height: number, hollow = false): ReactNo
 const LINE = 'M3 17l5-5 4 3 8-8';
 const STEPS = 'M3 17h5v-5h5v3h4V7h4';
 
-const SHAPES: Record<ChartTypeIconId, ReactNode> = {
+const SHAPES: Record<ChartTypeId, ReactNode> = {
   candle: [candle(5, 9, 8), candle(12, 8, 7), candle(19, 6, 9)],
   'hollow-candle': [candle(5, 9, 8, true), candle(12, 8, 7), candle(19, 6, 9, true)],
   'heikin-ashi': <path d="M4 20v-7M9 18V9M15 15V7M20 13V4" strokeWidth="3" />,
@@ -41,7 +41,7 @@ const SHAPES: Record<ChartTypeIconId, ReactNode> = {
   tpo: <path d="M4 6h2M9 6h2M14 6h2M4 11h2M9 11h2M14 11h2M19 11h2M4 16h2M9 16h2M14 16h2" strokeWidth="3" strokeLinecap="butt" />,
 };
 
-export function ChartTypeIcon({ type }: { type: ChartTypeIconId }) {
+export function ChartTypeIcon({ type }: { type: ChartTypeId }) {
   return (
     <svg
       className="chart-type-icon"

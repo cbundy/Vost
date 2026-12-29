@@ -33,12 +33,10 @@ export const ORDER_FLOW_TYPES = [
   { id: 'tpo', label: 'Time Price Opportunity' },
 ] as const;
 
-export type ChartTypeId = (typeof CHART_TYPE_GROUPS)[number][number]['id'] | (typeof ORDER_FLOW_TYPES)[0]['id'];
+export type ChartTypeId = (typeof CHART_TYPE_GROUPS)[number][number]['id'] | (typeof ORDER_FLOW_TYPES)[number]['id'];
 
-export type ChartTypeIconId = ChartTypeId | (typeof ORDER_FLOW_TYPES)[number]['id'];
-
-/** The selectable types. Time Price Opportunity is listed in the menu but not selectable yet. */
-export const CHART_TYPES: readonly { id: ChartTypeId; label: string }[] = [...CHART_TYPE_GROUPS.flat(), ORDER_FLOW_TYPES[0]];
+/** The selectable types. */
+export const CHART_TYPES: readonly { id: ChartTypeId; label: string }[] = [...CHART_TYPE_GROUPS.flat(), ...ORDER_FLOW_TYPES];
 
 export const DEFAULT_CHART_TYPE: ChartTypeId = 'candle';
 
