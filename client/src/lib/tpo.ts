@@ -5,6 +5,8 @@
 import type { MarketInfo } from '../../../shared/market.ts';
 import { localDay, UTC_CALENDAR, zonedTime, type Calendar } from '../../../shared/timeframes.ts';
 import type { Candle } from '../types';
+import { valueAreaRows } from './geometry/valueArea';
+import { barVolume } from './geometry/volume';
 import type { TpoSettings } from './tpoSettings';
 
 const DAY = 86400;
@@ -120,6 +122,14 @@ export interface TpoBlock {
   /** The first and last price traded in it. */
   open: number;
   close: number;
+  /** The range and volume of each candle in it. */
+  fills: TpoFill[];
+}
+
+export interface TpoFill {
+  low: number;
+  high: number;
+  volume: number;
 }
 
 export interface TpoSession {
@@ -127,6 +137,8 @@ export interface TpoSession {
   time: number;
   /** What the blocks are counted from. */
   open: number;
+  /** When its last block ends. */
+  end: number;
   /** Ascending by index within a session; a block with no candle is absent. A composite holds each session's in turn. */
   blocks: TpoBlock[];
   /** The first and last price of the profile. */
@@ -145,7 +157,7 @@ export function splitSessions(candles: readonly Candle[], blockSeconds: number, 
     const { open } = span;
     if (open === null) continue;
     let session = sessions[sessions.length - 1];
-    if (session?.open !== open) sessions.push((session = { time: c.time, open, blocks: [], openPrice: c.open, closePrice: c.close }));
+    if (session?.open !== open) sessions.push((session = { time: c.time, open, end: open, blocks: [], openPrice: c.open, closePrice: c.close }));
     session.closePrice = c.close;
     const { blocks } = session;
     // A bar of a day or more may be stamped before the open, or an hour short of it across a daylight saving change.
@@ -155,7 +167,9 @@ export function splitSessions(candles: readonly Candle[], blockSeconds: number, 
       last.low = Math.min(last.low, c.low);
       last.high = Math.max(last.high, c.high);
       last.close = c.close;
-    } else blocks.push({ index, low: c.low, high: c.high, open: c.open, close: c.close });
+      last.fills.push({ low: c.low, high: c.high, volume: barVolume(c) });
+    } else blocks.push({ index, low: c.low, high: c.high, open: c.open, close: c.close, fills: [{ low: c.low, high: c.high, volume: barVolume(c) }] });
+    session.end = open + (index + 1) * blockSeconds;
   }
   return sessions;
 }
@@ -170,10 +184,11 @@ export function cutProfiles(sessions: TpoSession[], length: number, blockSeconds
       const n = Math.floor(block.index / length);
       if (n !== part) {
         part = n;
-        out.push({ time: Math.max(session.time, session.open + n * length * blockSeconds), open: session.open, blocks: [], openPrice: block.open, closePrice: block.close });
+        out.push({ time: Math.max(session.time, session.open + n * length * blockSeconds), open: session.open, end: session.open, blocks: [], openPrice: block.open, closePrice: block.close });
       }
       out[out.length - 1].blocks.push(block);
       out[out.length - 1].closePrice = block.close;
+      out[out.length - 1].end = session.open + (block.index + 1) * blockSeconds;
     }
     return out;
   });
@@ -185,7 +200,7 @@ export function compositeSessions(profiles: TpoSession[], count: number): TpoSes
   const out: TpoSession[] = [];
   for (let end = profiles.length; end > 0; end -= count) {
     const group = profiles.slice(Math.max(0, end - count), end);
-    out.push({ time: group[0].time, open: group[0].open, blocks: group.flatMap((p) => p.blocks), openPrice: group[0].openPrice, closePrice: group[group.length - 1].closePrice });
+    out.push({ time: group[0].time, open: group[0].open, end: group[group.length - 1].end, blocks: group.flatMap((p) => p.blocks), openPrice: group[0].openPrice, closePrice: group[group.length - 1].closePrice });
   }
   return out.reverse();
 }
@@ -200,7 +215,12 @@ export interface TpoRow {
 export interface TpoProfile {
   /** Ascending by price and contiguous: a price no block traded is a row with none. */
   rows: TpoRow[];
-  /** The point of control's row: the most letters, then the nearest the session's mid price, then the lower. */
+  /** Each row's volume: that of the session's candles, spread over the rows each covers in proportion to overlap. */
+  volumes: number[];
+  /** The profile's price range. */
+  low: number;
+  high: number;
+  /** The point of control's row: the most letters (or volume), then the nearest the session's mid price, then the lower. */
   poc: number;
   /** The value area's rows, inclusive. */
   vaLow: number;
@@ -220,8 +240,17 @@ export interface TpoProfile {
 /** Takes the float error off a price that lies on a row's edge. */
 const EDGE = 1e-9;
 
+/** How the value area is found. */
+export interface ValueArea {
+  /** The share it holds, in percent. */
+  pct: number;
+  method: TpoSettings['valueAreaMethod'];
+  /** By the rows' volume instead of their letters. */
+  fromVolume: boolean;
+}
+
 /** One session's rows of `rowSize` and what is read off them; null for a session without blocks. */
-export function profileSession(session: TpoSession, rowSize: number, valueAreaPct: number): TpoProfile | null {
+export function profileSession(session: TpoSession, rowSize: number, { pct, method, fromVolume }: ValueArea): TpoProfile | null {
   const { blocks } = session;
   if (blocks.length === 0 || !(rowSize > 0)) return null;
   const rowOf = (price: number) => Math.floor(price / rowSize + EDGE);
@@ -237,30 +266,55 @@ export function profileSession(session: TpoSession, rowSize: number, valueAreaPc
     for (let i = rowOf(b.low) - bottom; i <= rowOf(b.high) - bottom; i++) rows[i].blocks.push(b.index);
   }
 
+  const volumes = rows.map(() => 0);
+  for (const b of blocks) {
+    for (const fill of b.fills) {
+      const from = rowOf(fill.low) - bottom;
+      // A high on a row's edge covers nothing of the row above.
+      const to = Math.max(from, Math.ceil(fill.high / rowSize - EDGE) - 1 - bottom);
+      let given = 0;
+      for (let i = from; i <= to; i++) {
+        const floor = (bottom + i) * rowSize;
+        // The last row takes what is left, so that the rows add up to the candle's volume.
+        const share = i === to ? fill.volume - given : (fill.volume * Math.max(0, Math.min(fill.high, floor + rowSize) - Math.max(fill.low, floor))) / (fill.high - fill.low);
+        given += share;
+        volumes[i] += share;
+      }
+    }
+  }
+
+  // A session without volume has only its letters to go by.
+  const weights = fromVolume && volumes.some((v) => v > 0) ? volumes : rows.map((r) => r.blocks.length);
+  const total = weights.reduce((sum, v) => sum + v, 0);
+  /** Volumes summed in parts differ by float error where they are equal. */
+  const slack = total * 1e-12;
+
   const mid = (low + high) / 2;
   const fromMid = (i: number) => Math.abs(rows[i].price + rowSize / 2 - mid);
   let poc = 0;
   for (let i = 1; i < rows.length; i++) {
-    const more = rows[i].blocks.length - rows[poc].blocks.length;
+    const more = weights[i] - weights[poc];
     // The tolerance keeps two rows equally far from the mid on the lower one.
-    if (more > 0 || (more === 0 && fromMid(i) < fromMid(poc) - rowSize * 1e-6)) poc = i;
+    if (more > slack || (more >= -slack && fromMid(i) < fromMid(poc) - rowSize * 1e-6)) poc = i;
   }
 
-  const count = (i: number) => rows[i]?.blocks.length ?? 0;
-  const total = rows.reduce((sum, r) => sum + r.blocks.length, 0);
   let vaLow = poc;
   let vaHigh = poc;
-  let held = count(poc);
-  // The classic expansion: of the two rows above and the two below, the pair with more letters joins; the lower on a tie.
-  while (held * 100 < total * valueAreaPct && (vaLow > 0 || vaHigh < rows.length - 1)) {
-    const above = vaHigh < rows.length - 1 ? count(vaHigh + 1) + count(vaHigh + 2) : -1;
-    const below = vaLow > 0 ? count(vaLow - 1) + count(vaLow - 2) : -1;
-    if (below >= above) {
-      held += below;
-      vaLow = Math.max(0, vaLow - 2);
-    } else {
-      held += above;
-      vaHigh = Math.min(rows.length - 1, vaHigh + 2);
+  if (method === 'one') ({ low: vaLow, high: vaHigh } = valueAreaRows(weights, poc, pct));
+  else {
+    const weight = (i: number) => weights[i] ?? 0;
+    let held = weight(poc);
+    // The classic expansion: of the two rows above and the two below, the pair holding more joins; the lower on a tie.
+    while (held < (total * pct) / 100 - slack && (vaLow > 0 || vaHigh < rows.length - 1)) {
+      const above = vaHigh < rows.length - 1 ? weight(vaHigh + 1) + weight(vaHigh + 2) : -Infinity;
+      const below = vaLow > 0 ? weight(vaLow - 1) + weight(vaLow - 2) : -Infinity;
+      if (below >= above - slack) {
+        held += below;
+        vaLow = Math.max(0, vaLow - 2);
+      } else {
+        held += above;
+        vaHigh = Math.min(rows.length - 1, vaHigh + 2);
+      }
     }
   }
 
@@ -268,6 +322,9 @@ export function profileSession(session: TpoSession, rowSize: number, valueAreaPc
   const rowsOf = (b: TpoBlock): [number, number] => [rowOf(b.low) - bottom, rowOf(b.high) - bottom];
   return {
     rows,
+    volumes,
+    low,
+    high,
     poc,
     vaLow,
     vaHigh,

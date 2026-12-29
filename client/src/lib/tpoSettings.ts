@@ -10,6 +10,10 @@ export type TpoBlockDisplay = 'both' | 'letters' | 'blocks';
 export type TpoFont = 'default' | 'sans' | 'serif' | 'mono';
 export type TpoFontWeight = 'default' | 'normal' | 'bold';
 export type TpoColorMode = 'period' | 'gradient';
+export type ValueAreaMethod = 'two' | 'one';
+export type ExtendLines = 'profile' | 'session' | 'right' | 'none';
+/** The levels with a line and a label of their own settings. */
+export type TpoLevel = 'poc' | 'vah' | 'val';
 
 export const SESSION_OPTIONS: readonly Option<SessionType>[] = [
   { value: 'daily', label: 'Daily' },
@@ -56,6 +60,18 @@ export const COLOR_MODE_OPTIONS: readonly Option<TpoColorMode>[] = [
 const LINE_STYLE_LABELS: Record<LineStyle, string> = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted' };
 export const LEVEL_LINE_OPTIONS: readonly Option<LineStyle>[] = LINE_STYLES.map((value) => ({ value, label: LINE_STYLE_LABELS[value] }));
 
+export const VALUE_AREA_METHOD_OPTIONS: readonly Option<ValueAreaMethod>[] = [
+  { value: 'two', label: 'Two rows' },
+  { value: 'one', label: 'One row' },
+];
+export const EXTEND_LINE_OPTIONS: readonly Option<ExtendLines>[] = [
+  { value: 'profile', label: 'Profile' },
+  { value: 'session', label: 'Session' },
+  { value: 'right', label: 'To right edge' },
+  { value: 'none', label: 'None' },
+];
+export const MAX_THICKNESS = 10;
+
 export interface TpoSettings {
   /** How long one session lasts. */
   session: SessionType;
@@ -77,7 +93,7 @@ export interface TpoSettings {
   rowTicks: number | null;
   /** Merges this many consecutive profiles into one; 0 is off. */
   compositeSessions: number;
-  /** The share of a session's letters inside its value area, in percent. */
+  /** The share of a session's letters (or volume) inside its value area, in percent. */
   valueAreaPct: number;
   /** One of `COLOR_SCHEMES`. */
   colorScheme: string;
@@ -99,8 +115,30 @@ export interface TpoSettings {
   highlightStartEnd: boolean;
   highlightOpen: boolean;
   highlightClose: boolean;
-  /** How the POC, VAH and VAL lines are drawn. */
+  /** How the POC, VAH, VAL and midpoint lines are drawn. */
   levelLineStyle: LineStyle;
+  /** The value area grows two rows at a time, or one. */
+  valueAreaMethod: ValueAreaMethod;
+  /** The POC and value area are read off the rows' volume, not their letters. */
+  valueAreaFromVolume: boolean;
+  extendLines: ExtendLines;
+  /** A line at the middle of the profile's range. */
+  midpoint: boolean;
+  /** Each level: shown, its colour (`#rrggbb`, or null for the theme's), its width (0 is a hairline) and its label. */
+  pocOn: boolean;
+  pocColor: string | null;
+  pocThickness: number;
+  pocLabel: boolean;
+  vahOn: boolean;
+  vahColor: string | null;
+  vahThickness: number;
+  vahLabel: boolean;
+  valOn: boolean;
+  valColor: string | null;
+  valThickness: number;
+  valLabel: boolean;
+  initialBalance: boolean;
+  singlePrints: boolean;
 }
 
 export const DEFAULT_TPO_SETTINGS: Readonly<TpoSettings> = {
@@ -130,6 +168,24 @@ export const DEFAULT_TPO_SETTINGS: Readonly<TpoSettings> = {
   highlightOpen: false,
   highlightClose: false,
   levelLineStyle: 'dashed',
+  valueAreaMethod: 'two',
+  valueAreaFromVolume: false,
+  extendLines: 'profile',
+  midpoint: false,
+  pocOn: true,
+  pocColor: null,
+  pocThickness: 1,
+  pocLabel: true,
+  vahOn: true,
+  vahColor: null,
+  vahThickness: 1,
+  vahLabel: true,
+  valOn: true,
+  valColor: null,
+  valThickness: 1,
+  valLabel: true,
+  initialBalance: false,
+  singlePrints: false,
 };
 
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -168,6 +224,24 @@ export function sanitizeTpoSettings(raw: unknown): TpoSettings {
     highlightOpen: flag(r.highlightOpen, d.highlightOpen),
     highlightClose: flag(r.highlightClose, d.highlightClose),
     levelLineStyle: oneOf(LEVEL_LINE_OPTIONS, r.levelLineStyle, d.levelLineStyle),
+    valueAreaMethod: oneOf(VALUE_AREA_METHOD_OPTIONS, r.valueAreaMethod, d.valueAreaMethod),
+    valueAreaFromVolume: flag(r.valueAreaFromVolume, d.valueAreaFromVolume),
+    extendLines: oneOf(EXTEND_LINE_OPTIONS, r.extendLines, d.extendLines),
+    midpoint: flag(r.midpoint, d.midpoint),
+    pocOn: flag(r.pocOn, d.pocOn),
+    pocColor: isHex(r.pocColor) ? r.pocColor : d.pocColor,
+    pocThickness: whole(r.pocThickness, d.pocThickness, MAX_THICKNESS),
+    pocLabel: flag(r.pocLabel, d.pocLabel),
+    vahOn: flag(r.vahOn, d.vahOn),
+    vahColor: isHex(r.vahColor) ? r.vahColor : d.vahColor,
+    vahThickness: whole(r.vahThickness, d.vahThickness, MAX_THICKNESS),
+    vahLabel: flag(r.vahLabel, d.vahLabel),
+    valOn: flag(r.valOn, d.valOn),
+    valColor: isHex(r.valColor) ? r.valColor : d.valColor,
+    valThickness: whole(r.valThickness, d.valThickness, MAX_THICKNESS),
+    valLabel: flag(r.valLabel, d.valLabel),
+    initialBalance: flag(r.initialBalance, d.initialBalance),
+    singlePrints: flag(r.singlePrints, d.singlePrints),
   };
 }
 

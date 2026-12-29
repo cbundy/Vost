@@ -30,6 +30,24 @@ describe('tpo settings', () => {
       highlightOpen: false,
       highlightClose: false,
       levelLineStyle: 'dashed',
+      valueAreaMethod: 'two',
+      valueAreaFromVolume: false,
+      extendLines: 'profile',
+      midpoint: false,
+      pocOn: true,
+      pocColor: null,
+      pocThickness: 1,
+      pocLabel: true,
+      vahOn: true,
+      vahColor: null,
+      vahThickness: 1,
+      vahLabel: true,
+      valOn: true,
+      valColor: null,
+      valThickness: 1,
+      valLabel: true,
+      initialBalance: false,
+      singlePrints: false,
     });
     for (const raw of [undefined, null, 'x', [], {}]) expect(sanitizeTpoSettings(raw)).toEqual(DEFAULT_TPO_SETTINGS);
   });
@@ -62,6 +80,24 @@ describe('tpo settings', () => {
       highlightOpen: true,
       highlightClose: true,
       levelLineStyle: 'dotted',
+      valueAreaMethod: 'one',
+      valueAreaFromVolume: true,
+      extendLines: 'right',
+      midpoint: true,
+      pocOn: false,
+      pocColor: '#ff0000',
+      pocThickness: 0,
+      pocLabel: false,
+      vahOn: false,
+      vahColor: '#00ff00',
+      vahThickness: 3,
+      vahLabel: false,
+      valOn: false,
+      valColor: '#AbCdEf',
+      valThickness: 10,
+      valLabel: false,
+      initialBalance: true,
+      singlePrints: true,
     };
     expect(sanitizeTpoSettings(good)).toEqual(good);
   });
@@ -97,6 +133,28 @@ describe('tpo settings', () => {
     ['highlightOpen', 1],
     ['highlightClose', null],
     ['levelLineStyle', 'wavy'],
+    ['valueAreaPct', 101],
+    ['valueAreaMethod', 'three'],
+    ['valueAreaFromVolume', 1],
+    ['extendLines', 'left'],
+    ['midpoint', 'on'],
+    ['pocOn', 0],
+    ['pocColor', 'red'],
+    ['pocThickness', 11],
+    ['pocThickness', 1.5],
+    ['pocLabel', 'no'],
+    ['vahOn', 0],
+    ['vahColor', 'red'],
+    ['vahThickness', 11],
+    ['vahThickness', 1.5],
+    ['vahLabel', 'no'],
+    ['valOn', 0],
+    ['valColor', 'red'],
+    ['valThickness', 11],
+    ['valThickness', 1.5],
+    ['valLabel', 'no'],
+    ['initialBalance', 'yes'],
+    ['singlePrints', 1],
   ])('reads a bad %s (%s) as its default, alone', (field, value) => {
     const kept = { ...DEFAULT_TPO_SETTINGS, session: 'monthly', blockMinutes: 60 };
     const out = sanitizeTpoSettings({ ...kept, [field]: value });
@@ -108,6 +166,17 @@ describe('tpo settings', () => {
     expect(Object.keys(old).at(-1)).toBe('valueAreaPct');
     expect(sanitizeTpoSettings(old)).toEqual(DEFAULT_TPO_SETTINGS);
     expect(isDefaultTpoSettings(old as never)).toBe(true);
+  });
+
+  it('reads a save made before the Profile tab as the default chart', () => {
+    const old = Object.fromEntries(Object.entries(DEFAULT_TPO_SETTINGS).slice(0, 26));
+    expect(Object.keys(old).at(-1)).toBe('levelLineStyle');
+    expect(sanitizeTpoSettings(old)).toEqual(DEFAULT_TPO_SETTINGS);
+    expect(isDefaultTpoSettings(old as never)).toBe(true);
+  });
+
+  it('keeps a saved value area below the dialog\'s 1 percent', () => {
+    expect(sanitizeTpoSettings({ valueAreaPct: 0.5 }).valueAreaPct).toBe(0.5);
   });
 
   it('knows the defaults whatever the key order', () => {

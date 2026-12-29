@@ -51,6 +51,8 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
     const texts: { text: string; x: number; y: number; fill: string; font: string }[] = [];
     const outlines: { stroke: string; x: number; y: number; w: number; h: number }[] = [];
     const dashes: number[][] = [];
+    const strokes: { from: number; to: number }[] = [];
+    let from = 0;
     const ctx = {
       fillStyle: '',
       strokeStyle: '',
@@ -58,8 +60,10 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
       save: () => {},
       restore: () => {},
       beginPath: () => {},
-      moveTo: () => {},
-      lineTo: () => {},
+      moveTo: (x: number) => {
+        from = x;
+      },
+      lineTo: (x: number) => strokes.push({ from, to: x }),
       stroke: () => {},
       strokeText: () => {},
       setLineDash: (dash: number[]) => dashes.push(dash),
@@ -77,7 +81,7 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
     for (const v of prim.paneViews()) v.renderer()!.draw(target as never);
     const letters = texts.filter((t) => t.text.length === 1);
     const labels = texts.filter((t) => t.text.length > 1);
-    return { rects, letters, labels, outlines, dashes };
+    return { rects, letters, labels, outlines, dashes, strokes };
   };
   return { drawing, prim, paint, view, y, requestUpdate };
 }
@@ -315,5 +319,54 @@ describe('TpoPrimitive with the Color tab\'s settings', () => {
     ['dotted', [1.5, 3]],
   ] as const)('draws the level lines %s', (levelLineStyle, dash) => {
     expect(draw({ levelLineStyle }).dashes).toEqual([dash, []]);
+  });
+});
+
+describe('TpoPrimitive with the Profile tab\'s settings', () => {
+  /** The level lines of a paint as `[from, to]`, on a chart showing `from` onwards. */
+  const lines = (patch: Partial<TpoSettings>, from = 0) => {
+    const t = setup({ from });
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, ...patch };
+    return t.paint();
+  };
+
+  it('runs the lines of profiles left of the view into it only when they are extended to the right edge', () => {
+    // Day three alone is in view: its labels, or all three days' with their lines to the right edge.
+    expect(lines({}, 96).strokes).toHaveLength(3);
+    const right = lines({ extendLines: 'right' }, 96);
+    expect(right.strokes).toHaveLength(9);
+    expect(right.strokes.every((s) => s.to === 1000)).toBe(true);
+    // The older days draw no cells.
+    expect(right.rects).toEqual(lines({}, 96).rects);
+  });
+
+  it('ends a session\'s lines where its last block does', () => {
+    // Day one's last block ends where day two's first bar begins, far past its profile.
+    const [first] = lines({ extendLines: 'session' }).strokes;
+    expect(first.to).toBe(48 * 12 - 6);
+    const t = setup({ from: 0 });
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, extendLines: 'session', compositeSessions: 2 };
+    // The composite of days two and three ends with day three's last block, past the newest bar.
+    expect(t.paint().strokes.at(-1)!.to).toBe(144 * 12 - 6);
+  });
+
+  it('finds the value area anew when the method or the volume switch changes', () => {
+    const day = [
+      { ...bar(DAY0, 100, 100), volume: 1 },
+      { ...bar(DAY0 + 1800, 101, 101), volume: 1 },
+      { ...bar(DAY0 + 3600, 101, 101), volume: 1 },
+      { ...bar(DAY0 + 5400, 105, 105), volume: 50 },
+    ];
+    const t = setup({ candles: day, pxPerPrice: 20 });
+    t.drawing.blocks = day;
+    const poc = (patch: Partial<TpoSettings>) => {
+      t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, rowTicks: 1, ...patch };
+      return t.paint().labels.map((l) => l.text);
+    };
+    expect(poc({})[0]).toBe('POC 101.50');
+    expect(poc({ valueAreaFromVolume: true })[0]).toBe('POC 105.50');
+    expect(poc({ valueAreaPct: 75 })).toEqual(['POC 101.50', 'VAH 102.00', 'VAL 100.00']);
+    expect(poc({ valueAreaPct: 100, valueAreaMethod: 'one' })[1]).toBe('VAH 106.00');
+    expect(poc({ valueAreaPct: 100 })[1]).toBe('VAH 106.00');
   });
 });

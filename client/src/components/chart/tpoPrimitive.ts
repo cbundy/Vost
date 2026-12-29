@@ -5,7 +5,6 @@
 import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
 import type { Calendar } from '../../../../shared/timeframes.ts';
 import { autoRowSize } from '../../lib/footprint';
-import { lineDash } from '../../lib/drawingStyle';
 import { inferTick } from '../../lib/geometry/volume';
 import { withOpacity } from '../../lib/plotStyle';
 import { compositeSessions, cutProfiles, profileSession, splitSessions, tpoLetter, type SessionRule, type TpoProfile, type TpoSession } from '../../lib/tpo';
@@ -13,6 +12,7 @@ import { blockPosition, cellColor, letterInk, paletteOf, sessionSpan } from '../
 import type { TpoFont, TpoFontWeight, TpoSettings } from '../../lib/tpoSettings';
 import type { Candle } from '../../types';
 import type { MainSeriesApi } from './mainSeries';
+import { levelDrawing, type LevelLabel, type LevelLine } from './tpoLevels';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -20,15 +20,11 @@ type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 export const LETTER_WIDTH_PX = 7;
 export const LETTER_HEIGHT_PX = 8;
 const OUTSIDE_OPACITY = 55;
-const LINE_OPACITY = 80;
 /** The letters' families and weights; `default` is the theme's font and the weight the profiles always had. */
 const FAMILIES: Record<Exclude<TpoFont, 'default'>, string> = { sans: 'sans-serif', serif: 'serif', mono: 'monospace' };
 const WEIGHTS: Record<TpoFontWeight, number> = { default: 600, normal: 400, bold: 700 };
 /** A session closer than this to its neighbour has no room for price labels beside its profile. */
 export const LABEL_MIN_PITCH_PX = 96;
-/** Price labels are at least this far apart. */
-const LABEL_GAP_PX = 12;
-const LABEL_CLEAR_PX = 6;
 /** A fixed row size is widened where a profile would hold more rows than this: each is far below a pixel by then. */
 export const MAX_PROFILE_ROWS = 1000;
 
@@ -107,6 +103,26 @@ function lastAt(candles: readonly Candle[], time: number): number {
   return low - 1;
 }
 
+/** Strokes the lines, those of one pen in one path so that where they overlap they are no darker. */
+function strokeLines(ctx: CanvasRenderingContext2D, lines: readonly LevelLine[]): void {
+  if (lines.length === 0) return;
+  ctx.setLineDash(lines[0].dash);
+  let pen: LevelLine | null = null;
+  for (const line of lines) {
+    if (pen?.color !== line.color || pen.width !== line.width) {
+      if (pen) ctx.stroke();
+      pen = line;
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth = line.width;
+      ctx.beginPath();
+    }
+    ctx.moveTo(line.from, line.y);
+    ctx.lineTo(line.to, line.y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 export class TpoPrimitive implements ISeriesPrimitive<Time> {
   private chart: IChartApiBase<Time> | null = null;
   private series: MainSeriesApi | null = null;
@@ -179,8 +195,8 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
 
   /** A session's profile and the row size it has: `rowSize`, or a multiple of a fixed one far too fine for its range. */
   private profile(session: TpoSession, rowSize: number): { rowSize: number; profile: TpoProfile | null } {
-    const { valueAreaPct, rowTicks } = this.get().settings;
-    const key = `${rowSize}|${valueAreaPct}|${rowTicks}`;
+    const { valueAreaPct, valueAreaMethod, valueAreaFromVolume, rowTicks } = this.get().settings;
+    const key = `${rowSize}|${valueAreaPct}|${rowTicks}|${valueAreaMethod}|${valueAreaFromVolume}`;
     let held = this.profiles.get(session);
     if (held?.key !== key) {
       let size = rowSize;
@@ -194,7 +210,7 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
         const times = Math.ceil((high - low) / rowSize / (MAX_PROFILE_ROWS - 1));
         if (times > 1) size = Number((rowSize * times).toPrecision(12));
       }
-      this.profiles.set(session, (held = { key, rowSize: size, profile: profileSession(session, size, valueAreaPct) }));
+      this.profiles.set(session, (held = { key, rowSize: size, profile: profileSession(session, size, { pct: valueAreaPct, method: valueAreaMethod, fromVolume: valueAreaFromVolume }) }));
     }
     return held;
   }
@@ -229,55 +245,60 @@ export class TpoPrimitive implements ISeriesPrimitive<Time> {
       return x === null ? null : x + (into - 0.5) * spacing;
     };
 
-    const labels: { text: string; x: number; y: number; color: string }[] = [];
+    const labels: LevelLabel[] = [];
     for (const [n, session] of sessions.entries()) {
       const left = leftOf(session.time);
-      // No profile is wider than its number of blocks.
-      if (left === null || left > paneWidth || left + session.blocks.length * cellWidth < 0) continue;
+      if (left === null || left > paneWidth) continue;
+      // No profile is wider than its number of blocks; its lines may reach further.
+      const cellsShow = left + session.blocks.length * cellWidth >= 0;
+      const sessionEndX = settings.extendLines === 'session' ? (leftOf(session.end) ?? left) : left;
+      if (!cellsShow && settings.extendLines !== 'right' && sessionEndX < 0) continue;
       const { rowSize, profile } = this.profile(session, wanted);
       if (!profile) continue;
       const layout = layoutProfile(profile, rowSize, left, cellWidth, y);
-      this.drawCells(ctx, layout.cells, layout.letters, (cell) =>
-        cellColor({
-          mode: settings.colorMode,
-          colors: paletteOf(settings),
-          block: blockPosition(cell.block, settings.profileLength) - span.first,
-          sessionBlocks: span.count,
-          row: cell.row,
-          poc: profile.poc,
-          rowCount: profile.rows.length,
-          sessionIndex: n,
-          perSession: settings.colorPerSession,
-        }),
-      );
-
-      const poc = y(profile.rows[profile.poc].price + rowSize / 2);
-      const vah = y(profile.rows[profile.vaHigh].price + rowSize);
-      const val = y(profile.rows[profile.vaLow].price);
-      ctx.strokeStyle = withOpacity(colors.text, LINE_OPACITY);
-      ctx.lineWidth = 1;
-      ctx.setLineDash(lineDash(settings.levelLineStyle));
-      ctx.beginPath();
-      // The POC's line would cross its own row's letters: it runs on from the row.
-      const pocFrom = left + profile.rows[profile.poc].blocks.length * cellWidth;
-      for (const [from, line] of [[pocFrom, poc], [left, vah], [left, val]]) {
-        ctx.moveTo(from, Math.round(line) + 0.5);
-        ctx.lineTo(left + layout.width, Math.round(line) + 0.5);
+      if (cellsShow) {
+        this.drawCells(ctx, layout.cells, layout.letters, (cell) =>
+          cellColor({
+            mode: settings.colorMode,
+            colors: paletteOf(settings),
+            block: blockPosition(cell.block, settings.profileLength) - span.first,
+            sessionBlocks: span.count,
+            row: cell.row,
+            poc: profile.poc,
+            rowCount: profile.rows.length,
+            sessionIndex: n,
+            perSession: settings.colorPerSession,
+          }),
+        );
       }
-      ctx.stroke();
-      ctx.setLineDash([]);
 
       // How far the next session begins, or the one before for the newest.
       const neighbour = sessions[n + 1] ?? sessions[n - 1];
       const other = neighbour && leftOf(neighbour.time);
-      if (typeof other === 'number' && Math.abs(other - left) < LABEL_MIN_PITCH_PX) continue;
-
       const format = series.priceFormatter();
-      const label = (name: string, price: number, at: number, color: string) => labels.push({ text: `${name} ${format.format(price)}`, x: left - LABEL_CLEAR_PX, y: at, color });
-      label('POC', Number((profile.rows[profile.poc].price + rowSize / 2).toPrecision(12)), poc, colors.text);
-      // Kept clear of the POC's label where the rows are close.
-      label('VAH', Number((profile.rows[profile.vaHigh].price + rowSize).toPrecision(12)), Math.min(vah, poc - LABEL_GAP_PX), colors.muted);
-      label('VAL', profile.rows[profile.vaLow].price, Math.max(val, poc + LABEL_GAP_PX), colors.muted);
+      const level = levelDrawing({
+        profile,
+        rowSize,
+        left,
+        cellWidth,
+        layoutWidth: layout.width,
+        sessionEndX,
+        paneWidth,
+        settings,
+        colors,
+        y,
+        format: (price) => format.format(price),
+        labelled: !(typeof other === 'number' && Math.abs(other - left) < LABEL_MIN_PITCH_PX),
+        pixelRatio: globalThis.devicePixelRatio || 1,
+      });
+      if (cellsShow) {
+        for (const mark of level.marks) {
+          ctx.fillStyle = mark.color;
+          ctx.fillRect(mark.x, mark.y, mark.width, mark.height);
+        }
+      }
+      strokeLines(ctx, level.lines);
+      labels.push(...level.labels);
     }
 
     // Over every profile, each with an outline of the ground: a label may reach into the profile before.
