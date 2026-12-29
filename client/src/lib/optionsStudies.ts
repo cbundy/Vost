@@ -5,7 +5,7 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { downColor, theme, upColor } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -16,6 +16,9 @@ export const FLOW_SIDE = { right: 0, left: 1 } as const;
 
 /** The values of Greek Exposure's `greek` param. */
 export const GREEK = { delta: 0, gamma: 1, vanna: 2, charm: 3 } as const;
+
+/** The values of Options Dashboard's `position` param. */
+export const DASHBOARD_POSITION = { topLeft: 0, topRight: 1, bottomLeft: 2, bottomRight: 3 } as const;
 
 export interface StudyPlot {
   /** The key of the plot's settings in `style.plots`. */
@@ -51,6 +54,10 @@ export const STUDY_PLOTS = {
   'flow-by-strike': {
     bullish: { key: 'flow-by-strike_Bullish', title: 'Bullish', color: () => upColor() },
     bearish: { key: 'flow-by-strike_Bearish', title: 'Bearish', color: () => downColor() },
+  },
+  'options-dashboard': {
+    background: { key: 'options-dashboard_Background', title: 'Background', color: () => theme.panel2 },
+    text: { key: 'options-dashboard_Text', title: 'Text', color: () => theme.text },
   },
 } satisfies Record<OptionsStudyKind, Record<string, StudyPlot>>;
 

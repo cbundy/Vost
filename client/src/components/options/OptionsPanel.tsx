@@ -1,19 +1,7 @@
 /** The Options section of the side panel: the header figures of the chart symbol's options and the tabs under them. */
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { OptionsSnapshot } from '../../../../shared/options.ts';
-import {
-  NO_FIGURE,
-  compactMoney,
-  formatExpiry,
-  formatExpiryDay,
-  formatMove,
-  formatMovePercent,
-  formatRatio,
-  formatStrike,
-  formatTimeLeft,
-  formatVolPoints,
-  optionsCurrency,
-} from '../../lib/options';
+import { optionsCurrency } from '../../lib/options';
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
@@ -21,6 +9,7 @@ import { CHAIN_DEFAULTS, ChainTab, type ChainChoice } from './ChainTab';
 import { FLOW_DEFAULTS, FlowTab, type FlowChoice } from './FlowTab';
 import { LevelsTab } from './LevelsTab';
 import { tabTarget } from './tabKeys';
+import { headerFigures } from './optionsDashboard';
 import { useOptions } from './useOptions';
 
 const TABS = ['Levels', 'Flow', 'Volatility', 'Chain'] as const;
@@ -76,47 +65,24 @@ export function OptionsPanel() {
 }
 
 function Figures({ snapshot }: { snapshot: OptionsSnapshot }) {
-  const { expectedMove, regime, putCallRatio, riskReversal25, topNode, aboveSpot, belowSpot } = snapshot.summary;
-  const all = 'all expiries';
+  const [move, regime, putCall, riskReversal, topNode, aboveBelow] = headerFigures(snapshot.summary, Date.now());
   return (
     <>
       <div className="options-move">
-        <div className="options-label">
-          {expectedMove ? `Expected move to ${formatExpiry(expectedMove.expiry)} · ${formatTimeLeft(expectedMove.expiry, Date.now())}` : 'Expected move'}
-        </div>
+        <div className="options-label">{move.heading}</div>
         <div>
-          <span className="options-move-value">{formatMove(expectedMove?.move)}</span>
-          {expectedMove && <span className="options-move-percent">{formatMovePercent(expectedMove.percent)}</span>}
+          <span className="options-move-value">{move.move}</span>
+          {move.percent !== null && <span className="options-move-percent">{move.percent}</span>}
         </div>
       </div>
       <div className="options-cells options-cells-3">
-        <Cell
-          label="Dealer regime"
-          value={regime === 'long-gamma' ? 'Long gamma' : 'Short gamma'}
-          note={regime === 'long-gamma' ? 'calmer moves' : 'bigger moves'}
-          scope={all}
-        />
-        <Cell
-          label="P/C ratio"
-          value={formatRatio(putCallRatio)}
-          note={putCallRatio === null ? NO_FIGURE : putCallRatio < 1 ? 'more calls' : putCallRatio > 1 ? 'more puts' : 'even'}
-          scope={all}
-        />
-        <Cell
-          label="25Δ RR"
-          value={formatVolPoints(riskReversal25?.value)}
-          note={!riskReversal25 ? NO_FIGURE : riskReversal25.value >= 0 ? 'calls richer' : 'puts richer'}
-          scope={riskReversal25 ? formatExpiryDay(riskReversal25.expiry) : NO_FIGURE}
-        />
+        <Cell {...regime} />
+        <Cell {...putCall} />
+        <Cell {...riskReversal} />
       </div>
       <div className="options-cells options-cells-2">
-        <Cell label="Top node" value={topNode ? `${formatStrike(topNode.strike)} ★` : NO_FIGURE} note={compactMoney(topNode?.gex)} scope={all} />
-        <Cell
-          label="Above / below spot"
-          value={`${compactMoney(aboveSpot)} / ${compactMoney(belowSpot)}`}
-          note={Math.abs(aboveSpot) >= Math.abs(belowSpot) ? 'more above spot' : 'more below spot'}
-          scope={all}
-        />
+        <Cell {...topNode} />
+        <Cell {...aboveBelow} />
       </div>
     </>
   );

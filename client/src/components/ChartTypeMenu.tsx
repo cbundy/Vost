@@ -1,12 +1,12 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { CHART_TYPE_GROUPS, CHART_TYPES, isChartType, ORDER_FLOW_TYPES, type ChartTypeId } from '../lib/chartTypes';
+import { CHART_TYPE_GROUPS, CHART_TYPES, ORDER_FLOW_TYPES, type ChartTypeId } from '../lib/chartTypes';
 import { useChart } from '../state/chartContext';
 import { ChartTypeIcon } from './ChartTypeIcons';
 import { TopBarPopover } from './TopBarMore';
 
 export const ORDER_FLOW_HINT = 'Comes with order flow';
 
-/** The entries, grouped as in the reference menu. Unavailable ones stay focusable, so their tooltip can be read. */
+/** The entries, grouped as in the reference menu. Hide bars is unavailable and stays focusable, so its tooltip can be read. */
 function ChartTypeList({ current, onPick }: { current: ChartTypeId; onPick: (type: ChartTypeId) => void }) {
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,16 +40,7 @@ function ChartTypeList({ current, onPick }: { current: ChartTypeId; onPick: (typ
         </div>
       ))}
       <div className="chart-type-group" role="group">
-        {ORDER_FLOW_TYPES.map((t) =>
-          isChartType(t.id) ? (
-            item(t.id, t.label)
-          ) : (
-            <button key={t.id} type="button" role="menuitemradio" aria-checked={false} aria-disabled="true" title={ORDER_FLOW_HINT}>
-              <ChartTypeIcon type={t.id} />
-              <span className="chart-type-label">{t.label}</span>
-            </button>
-          ),
-        )}
+        {ORDER_FLOW_TYPES.map((t) => item(t.id, t.label))}
       </div>
       <div className="chart-type-group" role="group">
         <button type="button" role="menuitemcheckbox" aria-checked={false} aria-disabled="true" title={ORDER_FLOW_HINT}>

@@ -61,6 +61,7 @@ describe('indicator catalogue', () => {
     expect(kinds).not.toContain('exposure-history');
     expect(kinds).not.toContain('flow-by-strike');
     expect(kinds).not.toContain('net-flow');
+    expect(kinds).not.toContain('options-dashboard');
   });
 
   it('searches name, category and description, ignoring case; an empty query keeps all', () => {

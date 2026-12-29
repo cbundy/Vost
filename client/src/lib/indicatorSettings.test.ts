@@ -294,6 +294,13 @@ describe('options studies', () => {
     expect(plotRowsBuiltin(defaultIndicator('options-heatmap')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true]]);
   });
 
+  it('starts Options Dashboard bottom left, with Background and Text rows and its bare name in the legend', () => {
+    expect(defaultIndicator('options-dashboard').params).toEqual({ position: 2 });
+    expect(indicatorTitle(defaultIndicator('options-dashboard'))).toBe('Options Dashboard');
+    expect(plotRowsBuiltin(defaultIndicator('options-dashboard')).map((r) => [r.title, r.paintOnly])).toEqual([['Background', true], ['Text', true]]);
+    expect(cleanIndicatorDefault('options-dashboard', { params: { position: 4 } }, [])?.params).toEqual({ position: 2 });
+  });
+
   it('gives Exposure History three line rows, broken at gaps, and no inputs', () => {
     expect(defaultIndicator('exposure-history').params).toEqual({});
     expect(plotRowsBuiltin(defaultIndicator('exposure-history')).map((r) => [r.title, r.type, r.paintOnly])).toEqual([

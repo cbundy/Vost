@@ -1040,7 +1040,7 @@ describe('chart registry and flat prefs', () => {
   });
 
   it('loads a missing or bad saved chart type as Candle', async () => {
-    for (const bad of [undefined, 'tpo', 7]) {
+    for (const bad of [undefined, 'renko', 7]) {
       vi.resetModules();
       seedRaw('prefs.v1', JSON.stringify({ ...seed(), chartType: bad }));
       const { useStore, getActiveChart } = await import('./store');
@@ -1048,6 +1048,15 @@ describe('chart registry and flat prefs', () => {
       useStore.getState().init();
       expect(getActiveChart().getState().chartType).toBe('candle');
     }
+  });
+
+  it('saves Time Price Opportunity with the chart and its layout, and restores it', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...seed(), chartType: 'tpo' }));
+    const { useStore, getActiveChart, layoutSnapshot } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    expect(getActiveChart().getState().chartType).toBe('tpo');
+    expect(layoutSnapshot(useStore.getState()).charts[0]).toMatchObject({ chartType: 'tpo' });
   });
 
   it('saves the footprint settings, restores them, and writes them only when not the defaults', async () => {

@@ -57,6 +57,7 @@ import { useBarCountdown } from './chart/useBarCountdown';
 import { useOptionsStudies, type FedSeries } from './options/useOptionsStudies';
 import { useBookHeatmap } from './chart/useBookHeatmap';
 import { useFootprint } from './chart/useFootprint';
+import { useTpo } from './chart/useTpo';
 import { FootprintInspector } from './FootprintInspector';
 import { FootprintSettingsDialog } from './FootprintSettingsDialog';
 import { useTradingLines } from './chart/useTradingLines';
@@ -490,11 +491,13 @@ export function ChartPanel({
   const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const footprint = useFootprint(chartApi, chartApi ? mainSeriesRef.current : null, candles, (time) => itemAt(itemsRef.current, time)?.barColor);
   const footprintUnit = useChart((s) => s.footprintSettings.unit);
+  const { info: marketInfo, now: marketNow } = useMarketInfo();
+  const tpo = useTpo(chartApi, chartApi ? mainSeriesRef.current : null, candles, marketInfo);
   // Leaving the chart type closes its dialog for good.
   useEffect(() => {
     if (!footprint.legend && settingsId === 'volume-footprint') setSettingsId(null);
   }, [footprint.legend, settingsId, setSettingsId]);
-  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own, footprint.legend), [indicators, timeframe, pineRuns, optionsNotes, heatmap, footprint.legend]);
+  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own, footprint.legend, tpo.legend), [indicators, timeframe, pineRuns, optionsNotes, heatmap, footprint.legend, tpo.legend]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   /* Tape covers the chart, which stays mounted: what it shows is as it was when Tape goes off. */
   const tape = useChart((s) => s.tape);
@@ -902,7 +905,6 @@ export function ChartPanel({
   const [intervalChip, setIntervalChip] = useState<HTMLElement | null>(null);
   useEffect(() => setIntervalChip(null), [timeframe]);
   /* The market's currency and badge; a ref too, for the handlers that subscribed before it arrived. */
-  const { info: marketInfo, now: marketNow } = useMarketInfo();
   const market = marketInfo ? marketBadge(marketInfo, marketNow) : null;
   const marketRef = useRef(market);
   marketRef.current = market;

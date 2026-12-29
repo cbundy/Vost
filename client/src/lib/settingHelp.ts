@@ -43,6 +43,7 @@ export const SETTING_HELP = {
   'param.gex-curve.expiry': h('Expiry', 'Which options the curve counts: every expiry together, or only the next one to expire.', 'options-study-expiry'),
   'param.greek-exposure.greek': h('Greek', 'Which dealer exposure the bars show at each strike: delta, gamma, vanna or charm.', 'greek-exposure-greek'),
   'param.greek-exposure.expiry': h('Expiry', 'Which options the bars count: every expiry together, or only the next one to expire.', 'options-study-expiry'),
+  'param.options-dashboard.position': h('Position', 'The corner of the chart the table of figures stands in.', 'options-dashboard-position'),
 
   'param.flow-by-strike.side': h('Side', 'Which edge of the chart the bars grow from. Move to in the legend row’s menu changes it too.', 'flow-by-strike-side'),
 

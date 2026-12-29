@@ -20,7 +20,7 @@ export const chartTypes: Scenario = {
   name: 'chart-types',
   touch: ['narrow'],
   description:
-    'The toolbar chart type menu: its groups with Volume Footprint enabled and Time Price Opportunity disabled, then each of the thirteen price types on the same bars with a trend line and backtest markers staying in place, the legend showing Heikin Ashi values on Heikin Ashi, replay on Heikin Ashi, and the type kept after a reload',
+    'The toolbar chart type menu: its groups with Volume Footprint and Time Price Opportunity enabled, then each of the thirteen price types on the same bars with a trend line and backtest markers staying in place, the legend showing Heikin Ashi values on Heikin Ashi, replay on Heikin Ashi, and the type kept after a reload',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -88,13 +88,13 @@ export const chartTypes: Scenario = {
     const drawn = await drawings();
     const realLegend = await legend();
 
-    await ctx.step('the menu lists the types in groups, TPO and Hide bars disabled', async () => {
+    await ctx.step('the menu lists the types in groups, Hide bars disabled', async () => {
       await open();
       check('13 price types, footprint and TPO', (await menu.getByRole('menuitemradio').count()) === 15);
       check('Candle checked', (await menu.getByRole('menuitemradio', { name: 'Candle', exact: true }).getAttribute('aria-checked')) === 'true');
       const disabled = async (name: RegExp) => (await menu.getByRole('menuitemradio', { name }).getAttribute('aria-disabled')) === 'true';
       check('Volume Footprint enabled', !(await disabled(/Volume Footprint/)));
-      check('Time Price Opportunity disabled', await disabled(/Time Price Opportunity/));
+      check('Time Price Opportunity enabled', !(await disabled(/Time Price Opportunity/)));
       const hide = menu.getByRole('menuitemcheckbox', { name: /Hide bars/ });
       check('Hide bars disabled with its subtitle', (await hide.getAttribute('aria-disabled')) === 'true' && (await hide.innerText()).includes('Footprint and TPO only'));
       const b = await page.locator('.chart-type-pop').boundingBox();

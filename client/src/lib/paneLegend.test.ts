@@ -239,6 +239,19 @@ describe('the Volume Footprint legend row', () => {
   });
 });
 
+describe('the Time Price Opportunity legend row', () => {
+  const rows = (tpo: Parameters<typeof priceLegendRows>[7]) => priceLegendRows([spec('ema')], '1h', {}, null, null, {}, null, tpo);
+
+  it('follows the indicators with no settings, its note a chip', () => {
+    expect(rows({ note: 'Loading 30m blocks' })[1]).toEqual({ id: 'tpo', kind: 'builtin', name: 'Time Price Opportunity', params: [], hidden: false, pending: false, chartType: true, note: 'Loading 30m blocks', chip: true });
+    expect(rows({ note: null })[1]).not.toHaveProperty('note');
+  });
+
+  it('is absent while the chart type is another', () => {
+    expect(rows(null).map((r) => r.name)).toEqual(['EMA 200']);
+  });
+});
+
 describe('the pane legend of a money study', () => {
   const entries = [{ title: 'Total', color: '#a855f7', value: 54_400_000 }, { title: 'Below spot', color: '#f59e0b', value: -30_700_000 }, { title: 'Above spot', color: '#06b6d4', value: null }];
   const values = (html: string) => [...html.matchAll(/<b>(.*?)<\/b>/g)].map((m) => m[1]);

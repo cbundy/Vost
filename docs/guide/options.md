@@ -23,7 +23,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for six of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap and Exposure History](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Chain** shows the [option chain](#the-chain). **Volatility** is coming.
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for seven of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History and Options Dashboard](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Chain** shows the [option chain](#the-chain). **Volatility** is coming.
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
 
@@ -75,7 +75,7 @@ Press a row to open its expiry in the **Chain** tab. An expiry that has passed i
 
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
@@ -116,6 +116,26 @@ The bars grow from the right edge of the chart, or from the left: pick **Move to
 While no trades have arrived, the legend rows of both say **Options flow: awaiting Deribit trade data**.
 
 ![The two flow studies before any trade data](../evidence/options/options-flow-awaiting-desktop.png)
+
+**Options Dashboard** sums up the symbol's options now in a table of nine tiles, pinned to a corner of the chart. Each tile has a name, a value and a short note, and reads `-` when the figure cannot be worked out. The first six are [the figures](#the-figures) at the top of the panel, with the same values:
+
+| Tile | Value | Note |
+| --- | --- | --- |
+| **Expected move** | The price of the call plus the put at the current price, for the next expiry: in dollars and in percent. | The expiry's date and the time left. |
+| **Dealer regime** | **Long gamma** when the total gamma exposure is above zero, else **Short gamma**. | Calmer or bigger moves. |
+| **P/C ratio** | Open puts divided by open calls, all expiries. | More calls or more puts. |
+| **25Δ RR** | The implied volatility of the 25 delta call less that of the 25 delta put, in points. | Which side is richer. |
+| **Top node** | The strike with the largest net gamma exposure, all expiries. | That exposure. |
+| **Above / below spot** | The net gamma exposure of the strikes above the current price and of those below it. | Which side is larger. |
+| **Total GEX** | The net gamma exposure of every strike and expiry: gamma × open interest × contract size × price² × 0.01, calls plus and puts minus. | **calmer moves** above zero, else **bigger moves**. |
+| **Gamma flip** | The price nearest the current one where that total, worked out as though the coin traded there, changes sign: the flip of GEX Curve on all expiries. | **none near spot** when it does not change sign. |
+| **Max pain** | The listed strike at which all option holders together would be paid the least, were every unexpired option to expire there: open interest × contract size × the amount in the money, summed. | All expiries. |
+
+**Position** picks the corner: **Bottom left** (the start), **Bottom right**, **Top left** or **Top right**. A top right table stands below the chart's buttons, and a bottom left one above the chart library's logo. On a narrow chart the text shrinks to fit. The table takes the colours of your color mode; under **Style**, set the colour and opacity of **Background** and **Text** or turn either off.
+
+![Options Dashboard on a BTC chart, beside the panel](../evidence/options/options-dashboard-desktop.png)
+
+![Options Dashboard on a narrow screen](../evidence/options/options-dashboard-narrow.png)
 
 Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile, GEX Curve and Greek Exposure start on all expiries. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move, **Positive**, **Negative** and **Flip** for the curve, **Positive**, **Negative** and **Top node** for Greek Exposure.
 

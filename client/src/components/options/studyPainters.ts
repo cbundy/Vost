@@ -6,10 +6,11 @@ import type { GexRow, OptionsSnapshot } from '../../../../shared/options.ts';
 import { formatStrike } from '../../lib/options';
 import { FLOW_SIDE, STUDY_PLOTS, type OptionsStudyKind, type OptionsStudySpec, type StudyPlot } from '../../lib/optionsStudies';
 import { resolveRow, withOpacity } from '../../lib/plotStyle';
-import { chartTheme } from '../../lib/theme';
+import { chartTheme, theme, themeFont } from '../../lib/theme';
 import { AWAITING_FLOW, flowBars } from './flowByStrike';
 import { greekRows } from './greekExposure';
 import { moveSteps, type MoveView } from './expectedMove';
+import { dashboardLayout, dashboardTiles } from './optionsDashboard';
 import { curveRuns, gexCurve, NO_GAMMA_FLIP } from './gexCurve';
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
 
@@ -20,9 +21,13 @@ export interface PaintArgs extends MoveView {
   height: number;
   spec: OptionsStudySpec;
   snapshot: OptionsSnapshot;
+  /** The pane carries the chart library's attribution mark, bottom left. */
+  logo: boolean;
 }
 
 export interface Painter {
+  /** Drawn after the other studies, over their lines. */
+  onTop?: boolean;
   /** Areas, behind the candles. */
   fills?: (args: PaintArgs) => void;
   /** Lines, bars and labels, over the candles. The context comes with the label font and a middle baseline. */
@@ -155,11 +160,43 @@ const curve: Painter = {
   note: (spec, snapshot) => (gexCurve(snapshot, spec.params.expiry).flip === null ? NO_GAMMA_FLIP : null),
 };
 
+const dashboard: Painter = {
+  onTop: true,
+  marks({ ctx, width, height, spec, snapshot, logo }) {
+    const plots = STUDY_PLOTS['options-dashboard'];
+    const tiles = dashboardTiles(snapshot, Date.now());
+    const measure = (text: string, font: string) => {
+      ctx.font = font;
+      return ctx.measureText(text).width;
+    };
+    const layout = dashboardLayout(tiles, { width, height }, spec.params.position, themeFont().ui, measure, logo);
+    const background = paintOf(spec, plots.background);
+    if (background) {
+      ctx.fillStyle = background;
+      ctx.fillRect(layout.x, layout.y, layout.width, layout.height);
+    }
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    for (const cell of layout.cells) ctx.strokeRect(cell.x, cell.y, cell.width, cell.height);
+    const ink = paintOf(spec, plots.text);
+    if (!ink) return;
+    // Labels and notes are the theme's secondary ink; a chosen Text colour takes them too, so they read on its ground.
+    const faint = paintOf(spec, { ...plots.text, color: () => theme.muted }) ?? ink;
+    ctx.textAlign = 'left';
+    for (const line of layout.texts) {
+      ctx.font = line.font;
+      ctx.fillStyle = line.role === 'value' ? ink : faint;
+      ctx.fillText(line.text, line.x, line.y, line.maxWidth);
+    }
+  },
+};
+
 export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'gex-profile': profile,
   'expected-move': band,
   'gex-curve': curve,
   'greek-exposure': greekExposure,
+  'options-dashboard': dashboard,
   // Painted from the recorded history, not the snapshot: optionsHeatmapPrimitive.
   'options-heatmap': {},
   'flow-by-strike': flowByStrike,

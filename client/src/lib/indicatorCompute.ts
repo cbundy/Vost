@@ -12,10 +12,10 @@ import type { IndicatorStyle, PlotType } from './plotStyle';
 import { exposureSeries } from '../components/options/exposureHistory';
 import { netFlowSeries } from '../components/options/netFlow';
 import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/optionsInputs';
-import { EXPIRY_ALL, EXPIRY_NEAREST, FLOW_SIDE, GREEK } from './optionsStudies';
+import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -298,6 +298,29 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [],
     defaultColor: '#3b82f6',
     description: 'Running net option premium over the last 24 hours (BTC and ETH)',
+  },
+  'options-dashboard': {
+    kind: 'options-dashboard',
+    name: 'Options Dashboard',
+    pane: 'main',
+    params: [
+      {
+        key: 'position',
+        label: 'Position',
+        type: 'int',
+        default: DASHBOARD_POSITION.bottomLeft,
+        choices: [
+          { value: DASHBOARD_POSITION.topLeft, label: 'Top left' },
+          { value: DASHBOARD_POSITION.topRight, label: 'Top right' },
+          { value: DASHBOARD_POSITION.bottomLeft, label: 'Bottom left' },
+          { value: DASHBOARD_POSITION.bottomRight, label: 'Bottom right' },
+        ],
+        // Where the table stands is not part of what it says.
+        legendWhen: () => false,
+      },
+    ],
+    defaultColor: '#23d18b',
+    description: 'Nine figures of the options market in a table on the chart (BTC and ETH)',
   },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',

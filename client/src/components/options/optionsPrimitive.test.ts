@@ -21,19 +21,21 @@ const snapshot = {
 } as unknown as OptionsSnapshot;
 
 /** What a paint of both layers filled, stroked and wrote. */
-function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot, params?: Record<string, number>) {
+function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot, params?: Record<string, number>, panes = 1) {
   const spec = defaultIndicator(kind);
   const drawing: OptionsDrawing = { studies: optionsStudies([{ ...spec, params: { ...spec.params, ...params }, ...(style && { style }) }]), snapshot: held, times: [0, 100, 200] };
   const prim = new OptionsPrimitive(() => drawing);
   const requestUpdate = vi.fn();
   prim.attached({
     // As lightweight-charts 5.2.1: a bar index that is not whole answers 0.
-    chart: { timeScale: () => ({ logicalToCoordinate: (i: number) => (Number.isInteger(i) ? i * 10 : 0) }) },
+    chart: { panes: () => Array.from({ length: panes }), timeScale: () => ({ logicalToCoordinate: (i: number) => (Number.isInteger(i) ? i * 10 : 0) }) },
     series: { priceToCoordinate: (price: number) => 500 - price },
     requestUpdate,
   } as never);
   const fills: [string, ...number[]][] = [];
   const texts: string[] = [];
+  const written: Array<{ text: string; color: string; x: number; y: number }> = [];
+  const boxes: number[][] = [];
   let strokes = 0;
   /** Each stroked path with its colour, as `[x, y]` points. */
   const paths: Array<{ color: string; points: number[][] }> = [];
@@ -45,7 +47,16 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
     fillRect(...box: number[]) {
       fills.push([this.fillStyle, ...box]);
     },
-    fillText: (text: string) => void texts.push(text),
+    fillText(text: string, x: number, y: number) {
+      texts.push(text);
+      written.push({ text, color: this.fillStyle, x, y });
+    },
+    font: '',
+    // Six pixels a character at 10px, in the size of the font set.
+    measureText(text: string) {
+      return { width: text.length * 0.6 * Number(/(\d+)px/.exec(this.font)![1]) };
+    },
+    strokeRect: (...box: number[]) => void boxes.push(box),
     strokeText: () => undefined,
     strokeStyle: '',
     beginPath: () => void (path = []),
@@ -59,7 +70,7 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
   const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 400, height: 500 } }) };
   for (const view of prim.paneViews()) view.renderer()!.draw(target as never);
   prim.update();
-  return { fills, texts, strokes, paths, requestUpdate };
+  return { fills, texts, written, boxes, strokes, paths, requestUpdate };
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
@@ -147,8 +158,55 @@ describe('OptionsPrimitive', () => {
     expect(noNegative.fills.map((f) => f[0])).toEqual([`rgba(${rgb(theme.green)},0.6)`]);
   });
 
+  const figures = {
+    ...chain,
+    summary: { ...snapshot.summary, totalGex: -2e6, regime: 'short-gamma', putCallRatio: 0.85, riskReversal25: null, topNode: null, aboveSpot: 2e6, belowSpot: -4e6 },
+  } as unknown as OptionsSnapshot;
+
+  it('paints the dashboard as a filled, ruled table of nine labels, values and notes in the theme’s inks', () => {
+    const { fills, written, boxes } = paint('options-dashboard', undefined, figures);
+    expect(written).toHaveLength(27);
+    expect(written.filter((w) => w.color === theme.text).map((w) => w.text)).toEqual(['±10 ±10.0%', 'Short gamma', '0.85', '-', '-', '+$2.0M / -$4.0M', '-$2.0M', '98', '90']);
+    expect(written.filter((w) => w.color === theme.muted)).toHaveLength(18);
+    expect(written.filter((_w, i) => i % 3 === 0).map((w) => w.text)).toEqual(['Expected move', 'Dealer regime', 'P/C ratio', '25Δ RR', 'Top node', 'Above / below spot', 'Total GEX', 'Gamma flip', 'Max pain']);
+    expect(fills.map((f) => f[0])).toEqual([theme.panel2]);
+    expect(boxes).toHaveLength(9);
+  });
+
+  it('stands the dashboard on the attribution mark only on the lowest pane', () => {
+    const bottom = (panes: number) => {
+      const [[, , y, , height]] = paint('options-dashboard', undefined, figures, undefined, panes).fills;
+      return y + height;
+    };
+    expect([bottom(1), bottom(2)]).toEqual([500 - 29 - 4, 500 - 4]);
+  });
+
+  it('applies the dashboard’s Background and Text rows', () => {
+    const plots = STUDY_PLOTS['options-dashboard'];
+    const own = paint('options-dashboard', { plots: { [plots.background.key]: { visible: false }, [plots.text.key]: { color: '#ff0000' } } }, figures);
+    expect(own.fills).toEqual([]);
+    expect(new Set(own.written.map((w) => w.color))).toEqual(new Set(['#ff0000']));
+    const faded = paint('options-dashboard', { plots: { [plots.background.key]: { color: '#00ff00', opacity: 50 }, [plots.text.key]: { opacity: 50 } } }, figures);
+    expect(faded.fills.map((f) => f[0])).toEqual(['rgba(0,255,0,0.5)']);
+    expect(new Set(faded.written.map((w) => w.color))).toEqual(new Set([`rgba(${rgb(theme.text)},0.5)`, `rgba(${rgb(theme.muted)},0.5)`]));
+    expect(paint('options-dashboard', { plots: { [plots.text.key]: { visible: false } } }, figures).written).toEqual([]);
+  });
+
+  it('paints the dashboard over every other study, whatever order they were added in', () => {
+    const drawing: OptionsDrawing = { studies: optionsStudies([defaultIndicator('options-dashboard'), defaultIndicator('gex-profile')]), snapshot: figures, times: [] };
+    const prim = new OptionsPrimitive(() => drawing);
+    prim.attached({ chart: { panes: () => [0] }, series: { priceToCoordinate: (price: number) => 500 - price }, requestUpdate: () => undefined } as never);
+    const texts: string[] = [];
+    const ctx = new Proxy({ measureText: () => ({ width: 10 }), fillText: (text: string) => void texts.push(text) } as Record<string, unknown>, {
+      get: (target, key: string) => target[key] ?? (() => undefined),
+    });
+    prim.paneViews()[1].renderer()!.draw({ useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 400, height: 500 } }) } as never);
+    expect(texts[0]).toBe('★ -$4.0M');
+    expect(texts.at(-1)).toBe('all expiries');
+  });
+
   it('paints nothing without figures', () => {
-    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure'] as const) {
+    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard'] as const) {
       const none = paint(kind, undefined, null);
       expect([none.fills, none.texts, none.strokes]).toEqual([[], [], 0]);
     }

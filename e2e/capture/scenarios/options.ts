@@ -221,6 +221,94 @@ async function exposureHistory(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options/history?*');
 }
 
+const DASHBOARD_LABELS = ['Expected move', 'Dealer regime', 'P/C ratio', '25Δ RR', 'Top node', 'Above / below spot', 'Total GEX', 'Gamma flip', 'Max pain'];
+
+/**
+ * The dashboard is painted on the canvas: reads the texts of its next repaint, and throws unless its nine tiles are
+ * there, none of them broken or past the pane's edge.
+ */
+async function dashboardTexts(page: Page, box: { x: number; y: number; width: number; height: number }): Promise<string[]> {
+  await page.evaluate(() => {
+    const proto = CanvasRenderingContext2D.prototype;
+    const real = proto.fillText;
+    const painted = new Map<string, { text: string; cut: boolean }>();
+    proto.fillText = function (text, x, y, maxWidth) {
+      // The table's texts are its own left-aligned ones; a later paint of a line replaces the earlier.
+      if (this.textAlign === 'left' && maxWidth !== undefined) {
+        const right = x + Math.min(maxWidth, this.measureText(text).width);
+        painted.set(`${Math.round(x)},${Math.round(y)}`, { text, cut: x < 0 || right > this.canvas.clientWidth || y > this.canvas.clientHeight });
+      }
+      real.call(this, text, x, y, maxWidth);
+    };
+    Object.assign(window, {
+      dashboardRead: () => {
+        proto.fillText = real;
+        return [...painted.values()];
+      },
+    });
+  });
+  // The crosshair repaints the pane.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2 + 5, box.y + box.height / 2);
+  await page.waitForTimeout(300);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+  const lines = await page.evaluate(() => (window as unknown as { dashboardRead(): Array<{ text: string; cut: boolean }> }).dashboardRead());
+  const read = lines.map((l) => l.text);
+  const missing = DASHBOARD_LABELS.filter((label) => !read.includes(label));
+  if (read.length !== 27 || missing.length > 0) throw new Error(`the dashboard reads ${JSON.stringify(read)}`);
+  if (lines.some((l) => l.cut || /NaN|Infinity|undefined/.test(l.text))) throw new Error(`the dashboard is cut off or broken: ${JSON.stringify(lines)}`);
+  return read;
+}
+
+/** Options Dashboard on the BTC chart in its default corner, beside the panel's figures, then in another corner. */
+async function dashboard(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = page.locator('.legend-row', { hasText: 'Options Dashboard' });
+  const box = async () => (await page.locator('.chart-container').boundingBox())!;
+
+  await ctx.step('the + of Options Dashboard puts the nine tiles on the BTC chart', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await pricedLikeTheChart(page);
+    await open(ctx, { sidePanel: 'options' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.locator('.options-move-value', { hasText: '±' }).waitFor();
+    await panel.getByRole('button', { name: 'Add Options Dashboard' }).click();
+    const header = await panel.locator('.options-move-value, .options-cell .options-value').allInnerTexts();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await row.waitFor();
+    const read = await dashboardTexts(page, await box());
+    // The panel's six values are on the chart too; the expected move carries its percent with it there.
+    const absent = header.filter((value) => !read.some((t) => t === value || t.startsWith(`${value} `)));
+    if (header.length !== 6 || absent.length > 0) throw new Error(`the panel reads ${header.join(' | ')}, the chart ${read.join(' | ')}`);
+    if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('Options Dashboard has a note');
+  });
+  await ctx.screenshot('dashboard');
+
+  if (!narrow) {
+    await ctx.step('Position: Top right', async () => {
+      await row.hover();
+      await page.getByRole('button', { name: 'Options Dashboard - Settings' }).click();
+      await page.getByRole('dialog').getByRole('combobox', { name: 'Position' }).click();
+      await page.getByRole('listbox', { name: 'Position' }).getByRole('option', { name: 'Top right' }).click();
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+      await dashboardTexts(page, await box());
+    });
+    await ctx.screenshot('dashboard-top-right');
+  }
+  await row.hover();
+  await page.getByRole('button', { name: 'Options Dashboard - Remove' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options?*');
+}
+
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
 async function squeezePriceScale(page: Page) {
   const box = (await page.locator('.chart-container').boundingBox())!;
@@ -431,7 +519,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab still to come), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -508,6 +596,7 @@ export const options: Scenario = {
       await flowTab(ctx);
       await flowOnChart(ctx);
       await page.unroute('**/api/options?*');
+      await dashboard(ctx);
       await heatmap(ctx);
       await exposureHistory(ctx);
       return;
@@ -693,6 +782,7 @@ export const options: Scenario = {
     await page.unroute('**/api/options?*');
 
     await page.setViewportSize(VIEWPORTS.desktop);
+    await dashboard(ctx);
     await heatmap(ctx);
     await exposureHistory(ctx);
   },
