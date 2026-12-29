@@ -5,7 +5,7 @@ import { GREEK } from '../../lib/optionsStudies';
 import { counted } from './gexCurve';
 
 /** One option's exposure in USD, before the dealer's side; null when the option lacks the greek. */
-function exposure(o: OptionInstrument, greek: number, spot: number, years: number): number | null {
+export function exposure(o: OptionInstrument, greek: number, spot: number, years: number): number | null {
   const size = o.openInterest * o.contractSize;
   switch (greek) {
     case GREEK.delta:
