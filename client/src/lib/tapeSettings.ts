@@ -30,6 +30,15 @@ export interface TapeSettings {
   minSize: number;
   showCandles: boolean;
   labels: boolean;
+  /** Lines at the best bid and ask. */
+  bidAsk: boolean;
+  /** The last seconds' volume, at the right edge. */
+  edgeStrip: boolean;
+  depthCurves: boolean;
+  /** Delta and pull/stack per price. */
+  slivers: boolean;
+  /** Turning Tape on opens the Orderbook panel. */
+  autoOpenDom: boolean;
 }
 
 export const DEFAULT_TAPE_SETTINGS: Readonly<TapeSettings> = {
@@ -39,7 +48,14 @@ export const DEFAULT_TAPE_SETTINGS: Readonly<TapeSettings> = {
   minSize: 0,
   showCandles: true,
   labels: true,
+  bidAsk: true,
+  edgeStrip: true,
+  depthCurves: true,
+  slivers: true,
+  autoOpenDom: true,
 };
+
+const SWITCHES = ['showCandles', 'labels', 'bidAsk', 'edgeStrip', 'depthCurves', 'slivers', 'autoOpenDom'] as const;
 
 export function sanitizeTapeSettings(value: unknown): TapeSettings {
   const stored = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
@@ -48,7 +64,6 @@ export function sanitizeTapeSettings(value: unknown): TapeSettings {
   if (TAPE_STYLES.some((s) => s.id === stored.style)) out.style = stored.style as TapeStyle;
   if (Number.isFinite(stored.size)) out.size = Math.min(MAX_PRINT_SCALE, Math.max(MIN_PRINT_SCALE, stored.size as number));
   if (Number.isFinite(stored.minSize) && (stored.minSize as number) > 0) out.minSize = stored.minSize as number;
-  if (typeof stored.showCandles === 'boolean') out.showCandles = stored.showCandles;
-  if (typeof stored.labels === 'boolean') out.labels = stored.labels;
+  for (const key of SWITCHES) if (typeof stored[key] === 'boolean') out[key] = stored[key];
   return out;
 }

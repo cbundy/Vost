@@ -19,7 +19,7 @@ const colouredPixels = (page: Page): Promise<number> =>
 export const orderFlowTape: Scenario = {
   name: 'order-flow-tape',
   description:
-    'Tape on a 1-hour BTC chart, fed by the fake Binance: the toggle and gear, Tape on with one-second bars and prints arriving, the settings popover, the Sphere, Comet and Sizes print styles, the pixels the prints add, Tape off back on the same chart, turned on again from the interval picker, and no toggle on the demo symbol',
+    'Tape on a 1-hour BTC chart, fed by the fake Binance, with the side panel closed: the toggle and gear, Tape on with one-second bars, prints and the order book parts and the Orderbook panel opening (wide screens), the settings popover and a help mark, each order book part switched off, the Sphere, Comet and Sizes print styles, the pixels the prints add, Tape off back on the same chart, turned on again from the interval picker, and no toggle on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {
@@ -38,7 +38,7 @@ export const orderFlowTape: Scenario = {
     await ctx.step('open a 1-hour BTC chart', async () => {
       // Leave the page before seeding: what it still has to save would overwrite the seed.
       await page.goto('about:blank');
-      await ctx.settings.put('prefs.v1', { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h' });
+      await ctx.settings.put('prefs.v1', { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', sidePanelCollapsed: true });
       await page.goto('/');
       await page.locator('.chart-container canvas').first().waitFor({ state: 'visible' });
       await page.locator('.chart-legend .legend-title', { hasText: '· 1h' }).waitFor();
@@ -63,6 +63,11 @@ export const orderFlowTape: Scenario = {
       await page.mouse.move(0, 0);
       await page.waitForTimeout(narrow ? 12_000 : 25_000);
       if (await page.locator('.chart-container').first().isVisible()) throw new Error('the chart shows through Tape');
+      const dom = page.locator('#sidebar .dom-panel, #sidebar canvas').first();
+      // A phone's side panel is a drawer, which Tape leaves shut.
+      if (narrow) {
+        if (await dom.isVisible()) throw new Error('the Orderbook panel opened on a narrow screen');
+      } else await dom.waitFor({ state: 'visible' });
     });
     await ctx.screenshot('on');
 
@@ -73,9 +78,44 @@ export const orderFlowTape: Scenario = {
     });
     await ctx.screenshot('settings');
 
+    await ctx.step('a help mark, by keyboard, leaves the settings open', async () => {
+      const help = sheet.getByRole('button', { name: 'Help: Delta and pull/stack slivers' });
+      await help.focus();
+      await page.keyboard.press('Enter');
+      const tip = page.getByRole('dialog', { name: 'Delta and pull/stack slivers' });
+      await tip.waitFor();
+      await tip.locator('p').click();
+      if (!(await sheet.isVisible())) throw new Error('a press in the help closed the settings');
+      await ctx.screenshot('help');
+      await page.keyboard.press('Escape');
+      await tip.waitFor({ state: 'detached' });
+      if (!(await sheet.isVisible())) throw new Error('Escape closed the settings with the help');
+    });
+
+    for (const [name, slug] of [
+      ['Bid/ask lines', 'no-bid-ask'],
+      ['Live edge strip', 'no-edge-strip'],
+      ['Depth curves', 'no-depth-curves'],
+      ['Delta and pull/stack slivers', 'no-slivers'],
+    ] as const) {
+      await ctx.step(`without ${name}`, async () => {
+        if ((await sheet.count()) === 0) await gear.click();
+        await sheet.getByRole('switch', { name }).click();
+        await page.keyboard.press('Escape');
+        await sheet.waitFor({ state: 'detached' });
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(1000);
+        await ctx.screenshot(slug);
+        await gear.click();
+        await sheet.getByRole('switch', { name }).click();
+      });
+    }
+
     await ctx.step('the prints are drawn: without them, fewer coloured pixels', async () => {
       await sheet.getByRole('switch', { name: 'Candles' }).click();
       await sheet.getByRole('switch', { name: 'Size labels' }).click();
+      // The order book parts change with the book: off, so that only the prints differ.
+      for (const name of ['Live edge strip', 'Depth curves', 'Delta and pull/stack slivers']) await sheet.getByRole('switch', { name }).click();
       await page.waitForTimeout(500);
       const withPrints = await colouredPixels(page);
       await sheet.getByLabel('Min print size').fill('1000000');

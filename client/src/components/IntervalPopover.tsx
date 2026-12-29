@@ -59,8 +59,9 @@ export function IntervalPopover({
   useEffect(() => {
     const width = window.innerWidth;
     const onDown = (ev: MouseEvent) => {
-      const target = ev.target as Node;
-      if (!ref.current?.contains(target) && !anchor.contains(target)) close.current(false);
+      const target = ev.target as Element;
+      // A help popover opened from inside is portalled to the body: a press on it is not a press outside.
+      if (!ref.current?.contains(target) && !anchor.contains(target) && !target.closest?.('.help-popover')) close.current(false);
     };
     // Only the width: a phone's keyboard changes the height while the form is typed into.
     const onResize = () => {

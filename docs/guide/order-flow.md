@@ -98,7 +98,16 @@ The heatmap's settings (the gear in its legend row) have one row, **Heat**, on t
 
 Tape is a live one-second chart of the market's trades, each drawn as a print at its time and price: the chart's up colour for a buy, its down colour for a sell, larger for a larger trade. Turn it on with **Tape** in the chart toolbar, or with **Tape** at the foot of the [interval picker](timeframes.md). Both are there only for a [market with order flow](#which-markets-have-order-flow); on a phone, swipe the toolbar row to reach the button.
 
-![Tape on a BTC market: one-second bars and trade prints](../evidence/order-flow-tape/order-flow-tape-on-desktop.png)
+![Tape on a BTC market: trade prints over one-second bars, the bid and ask lines, the order book parts at the right edge and the Orderbook panel](../evidence/order-flow-tape/order-flow-tape-on-desktop.png)
+
+Around the prints, the order book is drawn as it changes:
+
+- **Bid/ask lines**: a line at the best bid (up colour) and one at the best ask (down colour), with their prices on the price scale.
+- **Live edge strip**: the thin column at the far right. Its height is the volume of the last 5 seconds, buys under sells, against the busiest 5 seconds since Tape turned on. It is empty when nothing traded in that time.
+- **Depth curves**: beside the strip, the resting size added up from the best price outwards, one curve for the bids and one for the asks. The further left a curve reaches, the more size rests between the best price and there. Both are scaled to the larger of the two on screen.
+- **Delta and pull/stack slivers**: two columns of small marks, one mark per price. The left one is buys minus sells; the right one is resting size stacked (added) minus pulled (cancelled, not traded). A mark takes the up colour when positive and the down colour when negative, and its length is against the largest on screen. Both count from when you turned Tape on and start again when you change market.
+
+Turning Tape on also opens the [Orderbook panel](#orderbook-and-dom) when the side panel is closed. A panel you already have open is left as it is, and on a phone nothing opens.
 
 Tape takes the chart's place and leaves it as it was: press **Tape** again, or pick any interval, and you are back on the same chart. Switching to a market without order flow turns it off too. Indicators and drawings are not shown in Tape.
 
@@ -115,8 +124,17 @@ The gear beside **Tape** opens the settings. They are saved and apply to every c
 - **Print style**: Heat (brighter with size), Sphere (a shaded ball), Flat (a flat disc), Comet (a disc with a short tail back to the previous print) or Sizes (the size written as the print).
 - **Size**: 0.5x to 3x.
 - **Min print size**: smaller trades, in the base coin, are not drawn; they still count in the bars and volume. 0 draws every trade.
-- **Candles**: show the one-second bars under the prints.
+Under **On the chart**, each part can be switched off:
+
+- **Bid/ask lines**, **Live edge strip**, **Depth curves** and **Delta and pull/stack slivers**: the order book parts described above.
 - **Size labels**: write the size beside the largest prints.
+- **Candles**: show the one-second bars under the prints.
+
+Under **Workspace**:
+
+- **Auto-open DOM panel**: turning Tape on opens the Orderbook panel if the side panel is closed.
+
+The **?** beside a setting says what it does.
 
 | Comet | Sizes, at Fast |
 |---|---|
