@@ -65,10 +65,11 @@ const strokes = (calls: Call[]) => calls.filter((c) => c.op === 'stroke').map((c
 const points = (calls: Call[]) => calls.filter((c) => c.op === 'moveTo' || c.op === 'lineTo').map((c) => c.args);
 
 describe('main series', () => {
-  it('draws every type', () => {
+  it('draws every type, but no bar for Time Price Opportunity', () => {
     for (const { id } of CHART_TYPES) {
       const calls = draw(id);
-      expect(calls.some((c) => c.op === 'fillRect' || c.op === 'stroke'), id).toBe(true);
+      // Its profiles are a primitive's (tpoPrimitive), in the bars' place.
+      expect(calls.some((c) => c.op === 'fillRect' || c.op === 'stroke'), id).toBe(id !== 'tpo');
       expect(calls.flatMap((c) => c.args).every((a) => typeof a !== 'number' || Number.isFinite(a)), id).toBe(true);
     }
   });
