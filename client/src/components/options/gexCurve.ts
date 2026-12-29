@@ -26,7 +26,7 @@ export interface GexCurve {
 }
 
 /** The unexpired options with a mark IV that the study's expiry picks. */
-function counted(snapshot: OptionsSnapshot, expiry: number): OptionInstrument[] {
+export function counted(snapshot: OptionsSnapshot, expiry: number): OptionInstrument[] {
   const ahead = snapshot.instruments.filter((o) => o.expiry > snapshot.asOf);
   const nearest = Math.min(...ahead.map((o) => o.expiry));
   return ahead.filter((o) => (expiry === EXPIRY_ALL || o.expiry === nearest) && o.markIv !== null && o.markIv > 0);

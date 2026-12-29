@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OptionsSnapshot } from '../../../../shared/options.ts';
 import { defaultIndicator } from '../../lib/indicatorCompute';
-import { optionsStudies, STUDY_PLOTS } from '../../lib/optionsStudies';
+import { GREEK, optionsStudies, STUDY_PLOTS, type OptionsStudyKind } from '../../lib/optionsStudies';
 import type { IndicatorStyle } from '../../lib/plotStyle';
 import { theme } from '../../lib/theme';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
@@ -21,8 +21,9 @@ const snapshot = {
 } as unknown as OptionsSnapshot;
 
 /** What a paint of both layers filled, stroked and wrote. */
-function paint(kind: 'gex-profile' | 'expected-move' | 'gex-curve', style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot) {
-  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...defaultIndicator(kind), ...(style && { style }) }]), snapshot: held, times: [0, 100, 200] };
+function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot, params?: Record<string, number>) {
+  const spec = defaultIndicator(kind);
+  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...spec, params: { ...spec.params, ...params }, ...(style && { style }) }]), snapshot: held, times: [0, 100, 200] };
   const prim = new OptionsPrimitive(() => drawing);
   const requestUpdate = vi.fn();
   prim.attached({
@@ -112,8 +113,42 @@ describe('OptionsPrimitive', () => {
     expect([off.paths.map((p) => p.color), off.texts]).toEqual([[theme.green], []]);
   });
 
+  // Gamma x OI x size x spot^2 x 0.01: the call at 110 is +2M, the put at 90 is -4M.
+  const held = {
+    ...snapshot,
+    instruments: [
+      { ...option('call', 110), delta: 0.4, gamma: 2000 },
+      { ...option('put', 90), delta: -0.2, gamma: 4000 },
+    ],
+  } as unknown as OptionsSnapshot;
+  const gamma = { greek: GREEK.gamma };
+
+  it('paints one Greek Exposure bar per strike, the largest starred', () => {
+    const { fills, texts } = paint('greek-exposure', undefined, held, gamma);
+    expect(fills.map((f) => [f[0], f[1], f[3]])).toEqual([
+      [`rgba(${rgb(theme.amber)},0.6)`, 300, 100],
+      [`rgba(${rgb(theme.green)},0.6)`, 350, 50],
+    ]);
+    expect(texts).toEqual(['★ -$4.0M']);
+  });
+
+  it('paints the chosen greek: delta is positive for the call and the put', () => {
+    // 0.4 x 10 x 100 = 400 and -1 x -0.2 x 10 x 100 = 200.
+    const { fills, texts } = paint('greek-exposure', undefined, held);
+    expect(fills.map((f) => f[0])).toEqual([`rgba(${rgb(theme.green)},0.6)`, `rgba(${rgb(theme.amber)},0.6)`]);
+    expect(texts).toEqual(['★ +$400']);
+  });
+
+  it('leaves out each turned off row of Greek Exposure', () => {
+    const plots = STUDY_PLOTS['greek-exposure'];
+    const off = paint('greek-exposure', { plots: { [plots.top.key]: { visible: false }, [plots.positive.key]: { visible: false } } }, held, gamma);
+    expect([off.fills.map((f) => f[0]), off.texts]).toEqual([[`rgba(${rgb(theme.red)},0.6)`], []]);
+    const noNegative = paint('greek-exposure', { plots: { [plots.top.key]: { visible: false }, [plots.negative.key]: { visible: false } } }, held, gamma);
+    expect(noNegative.fills.map((f) => f[0])).toEqual([`rgba(${rgb(theme.green)},0.6)`]);
+  });
+
   it('paints nothing without figures', () => {
-    for (const kind of ['gex-profile', 'expected-move', 'gex-curve'] as const) {
+    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure'] as const) {
       const none = paint(kind, undefined, null);
       expect([none.fills, none.texts, none.strokes]).toEqual([[], [], 0]);
     }
