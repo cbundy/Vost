@@ -233,6 +233,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 
 [Options Odds Cloud](options.md#studies-on-the-chart) has **Inner band %** (50 at the start), **Middle band %** (68) and **Outer band %** (95): the chance, by the options market, of price ending inside each band at an expiry. Each takes 1 to 99. They are drawn widest first, whichever input holds the widest, and equal ones once.
 
+#### Strike Breakdown expiry
+
+[Strike Breakdown](options.md#studies-on-the-chart) shows one expiry, which its **Expiry** input counts from the nearest: **Nearest expiry** (the start), **2nd expiry** and so on to **8th expiry**. The choice keeps its place when an expiry passes: **2nd expiry** always means the one after the next. When fewer expiries lie ahead, nothing is drawn and the legend row says how many there are.
+
 #### Greek Exposure greek
 
 [Greek Exposure](options.md#studies-on-the-chart) also has **Greek**: **Delta**, **Gamma**, **Vanna** or **Charm**, the dealer exposure its bars show at each strike.

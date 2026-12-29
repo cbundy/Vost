@@ -49,6 +49,7 @@ export const SETTING_HELP = {
   'param.odds-cloud.middle': h('Middle band %', 'The chance of price ending inside this band. 68% is about one standard deviation.', 'options-odds-cloud-bands'),
   'param.odds-cloud.outer': h('Outer band %', 'The chance of price ending inside this band. A higher chance makes a wider band.', 'options-odds-cloud-bands'),
 
+  'param.strike-breakdown.expiry': h('Expiry', 'The one expiry whose open calls, puts and max pain are drawn, counted from the nearest one.', 'strike-breakdown-expiry'),
   'param.strike-matrix.expiries': h('Expiries', 'How many columns the board has: the expiries nearest today, each in its own.', 'strike-matrix-expiries'),
 
   'param.flow-by-strike.side': h('Side', 'Which edge of the chart the bars grow from. Move to in the legend row’s menu changes it too.', 'flow-by-strike-side'),
