@@ -1,6 +1,6 @@
 /** Feeds the options studies of one chart, draws the painted ones, and says why they draw nothing when they cannot. */
 import { useEffect, useMemo, useRef } from 'react';
-import type { IChartApi } from 'lightweight-charts';
+import type { IChartApi, MouseEventParams, Time } from 'lightweight-charts';
 import type { OptionsCurrency } from '../../../../shared/options.ts';
 import { intervalSeconds, type Interval } from '../../../../shared/market.ts';
 import type { IndicatorSpec } from '../../lib/indicatorCompute';
@@ -12,7 +12,7 @@ import { useStore } from '../../state/store';
 import type { Candle } from '../../types';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
 import { lanesNote } from './strikeLanes';
-import { studyNotes } from './studyPainters';
+import { PAINTERS, studyNotes } from './studyPainters';
 import { useOptions, type OptionsState } from './useOptions';
 import { AWAITING_FLOW } from './flowByStrike';
 import { NO_OPTIONS_INPUTS, type OptionsInputs } from './optionsInputs';
@@ -80,6 +80,22 @@ export function netFlowNote(drawn: readonly IndicatorSpec[], feedNote: string | 
   return feedNote ?? fetchNote(snapshot) ?? (snapshot.data && snapshot.data.flow.minutes.length > 0 ? null : AWAITING_FLOW);
 }
 
+/**
+ * Tells `onPoint` where the crosshair is in the price pane, and null when it leaves it, each time that changes.
+ * Returns the unsubscribe.
+ */
+export function followPointer(chart: Pick<IChartApi, 'subscribeCrosshairMove' | 'unsubscribeCrosshairMove'>, onPoint: (point: OptionsDrawing['pointer']) => void): () => void {
+  let held: OptionsDrawing['pointer'] = null;
+  const onMove = ({ point, paneIndex }: MouseEventParams<Time>) => {
+    const next = point && (paneIndex ?? 0) === 0 ? { x: point.x, y: point.y } : null;
+    if (next?.x === held?.x && next?.y === held?.y) return;
+    held = next;
+    onPoint(next);
+  };
+  chart.subscribeCrosshairMove(onMove);
+  return () => chart.unsubscribeCrosshairMove(onMove);
+}
+
 /** The studies that build series, not paint: what the chart computes them from, and the notes of their panes by kind. */
 export interface FedSeries {
   inputs: OptionsInputs;
@@ -115,13 +131,14 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   useOptionsHeatmap(chart, series, heatmaps, history, candles, barSeconds);
   const times = useMemo(() => (liveStudies.length > 0 ? candles.map((c) => c.time) : []), [liveStudies.length, candles]);
 
-  const live = useRef<OptionsDrawing>({ studies: liveStudies, snapshot: options.data, times });
+  const pointer = useRef<OptionsDrawing['pointer']>(null);
+  const live = useRef<Omit<OptionsDrawing, 'pointer'>>({ studies: liveStudies, snapshot: options.data, times });
   live.current = { studies: liveStudies, snapshot: options.data, times };
   const primRef = useRef<OptionsPrimitive | null>(null);
 
   useEffect(() => {
     if (!chart || !series) return;
-    const prim = new OptionsPrimitive(() => live.current);
+    const prim = new OptionsPrimitive(() => ({ ...live.current, pointer: pointer.current }));
     series.attachPrimitive(prim);
     primRef.current = prim;
     return () => {
@@ -133,6 +150,23 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
       }
     };
   }, [chart, series]);
+
+  const readsPointer = liveStudies.some((s) => PAINTERS[s.kind].readsPointer);
+  useEffect(() => {
+    if (!chart || !readsPointer) return;
+    const unfollow = followPointer(chart, (point) => {
+      pointer.current = point;
+      primRef.current?.update();
+    });
+    return () => {
+      pointer.current = null;
+      try {
+        unfollow();
+      } catch {
+        /* the chart is already removed */
+      }
+    };
+  }, [chart, readsPointer]);
 
   // The colours are read at each paint, and a change of appearance repaints the chart (ChartPanel).
   useEffect(() => {

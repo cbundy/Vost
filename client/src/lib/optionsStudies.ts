@@ -5,7 +5,7 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { downColor, theme, upColor } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'volatility-surface'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -75,6 +75,10 @@ export const STUDY_PLOTS = {
     calls: { key: 'strike-lanes_Calls', title: 'Calls', color: () => upColor() },
     puts: { key: 'strike-lanes_Puts', title: 'Puts', color: () => downColor() },
     total: { key: 'strike-lanes_Total', title: 'Total', color: () => '#3b82f6' },
+  },
+  'volatility-surface': {
+    low: { key: 'volatility-surface_Low', title: 'Low', color: () => '#3b82f6' },
+    high: { key: 'volatility-surface_High', title: 'High', color: () => theme.amber },
   },
 } satisfies Record<OptionsStudyKind, Record<string, StudyPlot>>;
 
