@@ -301,6 +301,14 @@ describe('options studies', () => {
     expect(cleanIndicatorDefault('options-dashboard', { params: { position: 4 } }, [])?.params).toEqual({ position: 2 });
   });
 
+  it('starts Options Odds Cloud on all expiries with the 50, 68 and 95% bands and a Cloud row', () => {
+    const spec = defaultIndicator('odds-cloud');
+    expect(Object.entries(spec.params)).toEqual([['expiry', 1], ['inner', 50], ['middle', 68], ['outer', 95]]);
+    expect(indicatorTitle(spec)).toContain('Options Odds Cloud');
+    expect(plotRowsBuiltin(spec).map((r) => [r.key, r.title, r.paintOnly])).toEqual([['odds-cloud_Cloud', 'Cloud', true]]);
+    expect(cleanIndicatorDefault('odds-cloud', { params: { inner: 0, middle: 100, outer: 'x' } }, [])?.params).toEqual({ expiry: 1, inner: 1, middle: 99, outer: 95 });
+  });
+
   it('gives Exposure History three line rows, broken at gaps, and no inputs', () => {
     expect(defaultIndicator('exposure-history').params).toEqual({});
     expect(plotRowsBuiltin(defaultIndicator('exposure-history')).map((r) => [r.title, r.type, r.paintOnly])).toEqual([

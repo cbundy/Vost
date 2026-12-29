@@ -3,15 +3,16 @@
  * touches no other.
  */
 import type { GexRow, OptionsSnapshot } from '../../../../shared/options.ts';
-import { formatStrike } from '../../lib/options';
+import { formatExpiryDay, formatStrike } from '../../lib/options';
 import { FLOW_SIDE, STUDY_PLOTS, type OptionsStudyKind, type OptionsStudySpec, type StudyPlot } from '../../lib/optionsStudies';
 import { resolveRow, withOpacity } from '../../lib/plotStyle';
 import { chartTheme, theme, themeFont } from '../../lib/theme';
 import { AWAITING_FLOW, flowBars } from './flowByStrike';
 import { greekRows } from './greekExposure';
 import { moveSteps, type MoveView } from './expectedMove';
-import { dashboardLayout, dashboardTiles } from './optionsDashboard';
+import { dashboardLayout, dashboardTiles, TOOLBAR_HEIGHT } from './optionsDashboard';
 import { curveRuns, gexCurve, NO_GAMMA_FLIP } from './gexCurve';
+import { drawnOdds, oddsBands, type EdgePoint } from './oddsCloud';
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
 
 /** What a painter draws with: the pane, the study, the figures and the chart's coordinates. */
@@ -40,6 +41,10 @@ export interface Painter {
 const BAR_ALPHA = 60;
 const FILL_ALPHA = 14;
 const LABEL_PAD = 4;
+/** The height a label of the Odds Cloud takes. */
+const LABEL_LINE = 12;
+
+export const NO_IMPLIED_VOLATILITY = 'No implied volatility to draw';
 
 /** The plot's colour under the study's style, or null when its row is turned off. */
 export function paintOf(spec: OptionsStudySpec, plot: StudyPlot): string | null {
@@ -131,6 +136,85 @@ const band: Painter = {
   },
 };
 
+interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+/** The Odds Cloud's bands on screen, the widest first. A point the chart cannot place is dropped. */
+function cloudBands({ spec, snapshot, timeToX, priceToY }: PaintArgs) {
+  const place = (edge: readonly EdgePoint[]): ScreenPoint[] =>
+    edge.flatMap(({ time, price }) => {
+      const x = timeToX(time / 1000);
+      const y = priceToY(price);
+      return x === null || y === null ? [] : [{ x, y }];
+    });
+  const { expiry, inner, middle, outer } = spec.params;
+  return oddsBands(snapshot, expiry, [inner, middle, outer]).flatMap(({ percent, upper, lower }) => {
+    const band = { percent, upper: place(upper), lower: place(lower) };
+    return band.upper.length > 1 && band.lower.length > 1 ? [band] : [];
+  });
+}
+
+function trace(ctx: CanvasRenderingContext2D, points: readonly ScreenPoint[]): void {
+  points.forEach(({ x, y }, i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+}
+
+/** The height of an edge at `x`, which lies within it. */
+function heightAt(points: readonly ScreenPoint[], x: number): number {
+  const i = points.findIndex((p) => p.x >= x);
+  if (i <= 0) return points[i === 0 ? 0 : points.length - 1].y;
+  const [a, b] = [points[i - 1], points[i]];
+  return a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y);
+}
+
+const oddsCloud: Painter = {
+  fills(args) {
+    const { ctx, spec } = args;
+    const color = paintOf(spec, STUDY_PLOTS['odds-cloud'].cloud);
+    if (!color) return;
+    // Widest first: the inner bands lie over the outer ones, and so read deeper.
+    ctx.fillStyle = withOpacity(color, FILL_ALPHA);
+    for (const { upper, lower } of cloudBands(args)) {
+      ctx.beginPath();
+      trace(ctx, [...upper, ...[...lower].reverse()]);
+      ctx.closePath();
+      ctx.fill();
+    }
+  },
+  marks(args) {
+    const { ctx, width, height, spec } = args;
+    const color = paintOf(spec, STUDY_PLOTS['odds-cloud'].cloud);
+    if (!color) return;
+    const bands = cloudBands(args);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    for (const { upper, lower } of bands) {
+      for (const edge of [upper, lower]) {
+        ctx.beginPath();
+        trace(ctx, edge);
+        ctx.stroke();
+      }
+    }
+    // Each above its upper edge where the cloud ends on screen, kept in the pane, below the chart's buttons and off the
+    // label of the wider band.
+    let above = TOOLBAR_HEIGHT - LABEL_LINE / 2;
+    for (const { percent, upper } of bands) {
+      const end = Math.min(width, upper[upper.length - 1].x);
+      if (end <= Math.max(0, upper[0].x)) continue;
+      const y = Math.min(height - LABEL_LINE / 2, Math.max(above + LABEL_LINE, heightAt(upper, end) - 8));
+      above = y;
+      label(ctx, `${percent}%`, end - LABEL_PAD, y, color);
+    }
+  },
+  note(spec, snapshot) {
+    const odds = drawnOdds(snapshot, spec.params.expiry);
+    if (odds.length === 0) return NO_IMPLIED_VOLATILITY;
+    const thin = odds.filter((o) => o.lognormal);
+    return thin.length === 0 ? null : `Lognormal (few strikes): ${thin.map((o) => formatExpiryDay(o.expiry)).join(', ')}`;
+  },
+};
+
 const curve: Painter = {
   marks({ ctx, width, height, spec, snapshot, priceToY }) {
     const plots = STUDY_PLOTS['gex-curve'];
@@ -200,6 +284,7 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   // Painted from the recorded history, not the snapshot: optionsHeatmapPrimitive.
   'options-heatmap': {},
   'flow-by-strike': flowByStrike,
+  'odds-cloud': oddsCloud,
 };
 
 /** The notes of the studies drawn from these figures, by study id. */

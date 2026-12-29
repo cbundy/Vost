@@ -15,7 +15,7 @@ import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/opt
 import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -60,6 +60,11 @@ function expiryParam(value: number): IndicatorParamSpec {
       { value: EXPIRY_ALL, label: 'All expiries' },
     ],
   };
+}
+
+/** One of the Odds Cloud's three chances, in percent. */
+function bandParam(key: string, label: string, value: number): IndicatorParamSpec {
+  return { key, label, type: 'int', default: value, min: 1, max: 99, step: 1 };
 }
 
 function vwapParams(): IndicatorParamSpec[] {
@@ -321,6 +326,14 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     ],
     defaultColor: '#23d18b',
     description: 'Nine figures of the options market in a table on the chart (BTC and ETH)',
+  },
+  'odds-cloud': {
+    kind: 'odds-cloud',
+    name: 'Options Odds Cloud',
+    pane: 'main',
+    params: [expiryParam(EXPIRY_ALL), bandParam('inner', 'Inner band %', 50), bandParam('middle', 'Middle band %', 68), bandParam('outer', 'Outer band %', 95)],
+    defaultColor: '#06b6d4',
+    description: 'The odds the options market gives each price range by each expiry (BTC and ETH)',
   },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',

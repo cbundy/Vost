@@ -235,6 +235,21 @@ describe('chart layouts in the app store', () => {
     expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'options-dashboard', params: { position: 1 }, visible: true, style }]);
   });
 
+  it('Options Odds Cloud survives a save and a load through layout.v1, with its bands and style', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const id = chartOf(app).getState().addIndicator('odds-cloud');
+    const params = { expiry: 0, inner: 40, middle: 70, outer: 90 };
+    const style = { plots: { 'odds-cloud_Cloud': { color: '#112233' } } };
+    chartOf(app).getState().updateIndicator(id, { params, style });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'odds-cloud', params, visible: true, style }]);
+  });
+
   it('each chart keeps its own price scale mode through layout.v1, and a linear chart writes no key', async () => {
     vi.useFakeTimers();
     const app = await fresh();
