@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawingKeyAction, type DrawingKeyContext, type KeyLike } from './drawingKeys';
+import { DRAWING_TOOL_KEYS, drawingKeyAction, toolShortcutLetter, type DrawingKeyContext, type KeyLike } from './drawingKeys';
 
 const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
 const ctx = (over: Partial<DrawingKeyContext> = {}): DrawingKeyContext => ({ active: true, editable: false, dragging: false, hasSelection: true, ...over });
@@ -73,5 +73,43 @@ describe('keys while an open-ended drawing is placed', () => {
       expect(drawingKeyAction(key('Enter'), ctx({ drafting: true, ...over }))).toBeNull();
       expect(drawingKeyAction(key('Backspace'), ctx({ drafting: true, hasSelection: false, ...over }))).toBeNull();
     }
+  });
+});
+
+describe('Alt tool shortcuts', () => {
+  const tools = [
+    ['t', 'KeyT', '†', 'trendLine'],
+    ['h', 'KeyH', '˙', 'horizontalLine'],
+    ['j', 'KeyJ', '∆', 'horizontalRay'],
+    ['v', 'KeyV', '√', 'verticalLine'],
+    ['c', 'KeyC', 'ç', 'crossLine'],
+  ] as const;
+
+  it.each(tools)('Alt+%s picks its tool, on Windows and on a Mac where Option types a symbol', (letter, code, symbol, tool) => {
+    expect(drawingKeyAction(key(letter, { altKey: true, code }), ctx())).toBe(`tool:${tool}`);
+    expect(drawingKeyAction(key(symbol, { altKey: true, code }), ctx({ hasSelection: false }))).toBe(`tool:${tool}`);
+    expect(drawingKeyAction(key(letter.toUpperCase(), { altKey: true }), ctx())).toBe(`tool:${tool}`); // no code: the key stands in
+  });
+
+  it.each(tools)('%s does nothing without Alt, with another modifier, or where drawing keys are off', (letter, code, _symbol, tool) => {
+    expect(drawingKeyAction(key(letter, { code }), ctx())).not.toBe(`tool:${tool}`);
+    for (const mod of ['ctrlKey', 'metaKey', 'shiftKey'] as const) {
+      expect(drawingKeyAction(key(letter, { altKey: true, code, [mod]: true }), ctx())).toBeNull();
+    }
+    for (const over of [{ active: false }, { editable: true }, { dragging: true }]) {
+      expect(drawingKeyAction(key(letter, { altKey: true, code }), ctx(over))).toBeNull();
+    }
+    expect(drawingKeyAction(key(letter, { code }), ctx())).toBeNull();
+  });
+
+  it('other Alt keys are left alone, and the physical key wins over the typed letter', () => {
+    expect(drawingKeyAction(key('a', { altKey: true, code: 'KeyA' }), ctx())).toBeNull();
+    expect(drawingKeyAction(key('t', { altKey: true, code: 'KeyK' }), ctx())).toBeNull();
+    expect(drawingKeyAction(key('z', { altKey: true, code: 'KeyZ' }), ctx())).toBeNull();
+  });
+
+  it('names the letter of each tool in the table', () => {
+    for (const [code, tool] of Object.entries(DRAWING_TOOL_KEYS)) expect(toolShortcutLetter(tool)).toBe(code.slice(3));
+    expect(toolShortcutLetter('ray')).toBeNull();
   });
 });

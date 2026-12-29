@@ -64,6 +64,7 @@ import { DrawingSettingsDialog } from './DrawingSettingsDialog';
 import { IconPicker } from './IconPicker';
 import { isGlyphKind } from '../lib/iconSets/types';
 import { DrawingMenu, DrawingRail, type DrawingControls } from './DrawingRail';
+import { performRemove, removeCounts, type RemoveTargets } from '../lib/removeMenu';
 import { FavoritesBar } from './FavoritesBar';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { historyNeededFrom, resetLogicalRange, resetRangeKey } from '../lib/quickRange';
@@ -107,6 +108,7 @@ export function ChartPanel({
   const activeDatasetId = useChart((s) => s.activeDatasetId);
   const chartSymbol = useChart((s) => s.symbol);
   const indicators = useChart((s) => s.indicators);
+  const removeIndicators = useChart((s) => s.removeIndicators);
   const btResult = useChart((s) => s.btResult);
   const showTrades = useChart((s) => s.showTrades);
   const setShowTrades = useChart((s) => s.setShowTrades);
@@ -1040,6 +1042,12 @@ export function ChartPanel({
   const favorites = useStore((s) => s.drawingFavorites);
   const lastTool = useStore((s) => s.drawingLastTool);
   const toggleFavorite = useStore((s) => s.toggleDrawingFavorite);
+  /** What the Remove menu acts on, read when asked: the pane registry is filled after render. */
+  const removeTargets = (): RemoveTargets => ({
+    drawingCount: drawings.drawingCount,
+    indicatorIds: chartStore.getState().indicators.map((i) => i.id),
+    subPaneIds: paneStateRef.current.panes.keys(),
+  });
   const drawingControls: DrawingControls = {
     tool: drawings.tool,
     cursorKind: drawings.cursorKind,
@@ -1059,8 +1067,8 @@ export function ChartPanel({
     onStayMode: drawings.toggleStayMode,
     hidden: drawings.hidden,
     onHidden: drawings.toggleHidden,
-    canDeleteAll: drawings.drawingCount > 0,
-    onDeleteAll: drawings.deleteAll,
+    removeCounts: () => removeCounts(removeTargets()),
+    onRemove: (kind) => performRemove(kind, removeTargets(), { confirm: (m) => window.confirm(m), removeDrawings: drawings.deleteAll, removeIndicators }),
   };
 
   const paneLegends = usePaneLegends(chartApi, paneStateRef, paneLegendsRef, legendRowsRef, setSettingsId, [drawn, pineRuns, candles, replayCutoff, filled]);

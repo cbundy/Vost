@@ -14,7 +14,7 @@ const RECT2 = [{ x: 0.7, y: 0.45 }, { x: 0.95, y: 0.7 }];
 export const drawingManage: Scenario = {
   name: 'drawing-manage',
   keepPrefs: true,
-  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Shift+drag box) to move, lock, order, copy, paste and delete them together, and the Object tree side panel (select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
+  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Shift+drag box) to move, lock, order, copy, paste and delete them together, the rail Remove menu (live counts; tools, off-chart indicators, everything), and the Object tree side panel (select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -82,6 +82,98 @@ export const drawingManage: Scenario = {
 
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
+
+    await ctx.step('the Remove menu counts and removes tools, off-chart indicators and everything', async () => {
+      await draw('Lines', 'Trend line', TREND);
+      const panelWasOpen = (await page.locator('#sidebar').count()) > 0;
+      await showSideSection(page, 'Indicators', narrow);
+      await page.locator('#add-indicator-select').selectOption('rsi');
+      if (narrow) {
+        const dlg = page.getByRole('dialog', { name: 'Sidebar' });
+        await dlg.getByRole('button', { name: 'Close sidebar' }).click();
+        await dlg.waitFor({ state: 'detached' });
+      } else if (!panelWasOpen) {
+        await page.getByRole('button', { name: 'Panels', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Panels' }).getByRole('button', { name: 'Indicators', exact: true }).click();
+      }
+      await page.locator('.pane-legend').first().waitFor();
+      const removeBtn = page.getByRole('button', { name: 'Remove', exact: true });
+      const list = narrow ? page.getByRole('group', { name: 'Remove', exact: true }) : page.getByRole('menu', { name: 'Remove', exact: true });
+      const entry = (name: string) => list.getByRole(narrow ? 'button' : 'menuitem', { name, exact: true });
+      const open = async () => {
+        if (narrow) await page.getByRole('button', { name: 'Drawing tools', exact: true }).click();
+        else await removeBtn.click();
+        await list.waitFor();
+        if (narrow) await list.scrollIntoViewIfNeeded();
+      };
+      const close = async () => {
+        await page.keyboard.press('Escape');
+        await list.waitFor({ state: 'detached' });
+      };
+      const labels = async () => (await list.getByRole(narrow ? 'button' : 'menuitem').allTextContents()).join();
+      const expectLabels = async (what: string, ...expected: string[]) => {
+        const got = await labels();
+        check(what, got === [...expected, 'Remove All'].join(), got);
+      };
+      /** Picks an item and answers its confirm; returns the question asked. */
+      const choose = async (name: string, accept: boolean) => {
+        let asked = '';
+        page.once('dialog', (d) => {
+          asked = d.message();
+          void (accept ? d.accept() : d.dismiss());
+        });
+        await open();
+        await entry(name).click();
+        await page.waitForTimeout(300);
+        return asked;
+      };
+
+      await open();
+      await expectLabels('live counts with one sub pane', 'Remove 1 Tool', 'Remove 3 Indicators', 'Remove 2 On-chart Indicators', 'Remove 1 Off-chart Indicator');
+      if (!narrow) {
+        check('focus starts on the first item', await entry('Remove 1 Tool').evaluate((el) => el === document.activeElement));
+        await page.keyboard.press('End');
+        check('End goes to Remove All', await entry('Remove All').evaluate((el) => el === document.activeElement));
+        await page.keyboard.press('ArrowDown');
+        check('ArrowDown wraps to the first', await entry('Remove 1 Tool').evaluate((el) => el === document.activeElement));
+        const box = await list.boundingBox();
+        const vp = page.viewportSize()!;
+        check('the menu is inside the viewport', !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box));
+      }
+      await ctx.screenshot('remove-menu');
+      await close();
+      if (!narrow) check('Escape puts focus back on the button', await removeBtn.evaluate((el) => el === document.activeElement));
+
+      check('the indicator confirm names the count', (await choose('Remove 1 Off-chart Indicator', false)) === 'Remove 1 indicator from this chart?');
+      check('a refused confirm keeps the pane', (await page.locator('.pane-legend').count()) === 1);
+      await choose('Remove 1 Off-chart Indicator', true);
+      check('the sub pane is gone', (await page.locator('.pane-legend').count()) === 0);
+
+      await choose('Remove 1 Tool', true);
+      check('the tools are removed', (await stored()).length === 0);
+      await open();
+      await expectLabels('counts follow', 'Remove 0 Tools', 'Remove 2 Indicators', 'Remove 2 On-chart Indicators', 'Remove 0 Off-chart Indicators');
+      check('zero rows are disabled', (await entry('Remove 0 Tools').isDisabled()) && (await entry('Remove 0 Off-chart Indicators').isDisabled()));
+      await close();
+      await page.keyboard.press('Control+z');
+      check('one undo brings the tools back', (await stored()).length === 1);
+
+      check('Remove All asks once for both', (await choose('Remove All', true)) === 'Remove 1 drawing and 2 indicators from this chart?');
+      check('the drawings are gone', (await stored()).length === 0);
+      await open();
+      await expectLabels('nothing left', 'Remove 0 Tools', 'Remove 0 Indicators', 'Remove 0 On-chart Indicators', 'Remove 0 Off-chart Indicators');
+      check('every item is disabled', (await list.getByRole(narrow ? 'button' : 'menuitem', { disabled: true }).count()) === 5);
+      await ctx.screenshot('remove-menu-empty');
+      await close();
+      await page.keyboard.press('Control+z');
+      check('one undo brings every drawing back', (await stored()).length === 1);
+
+      // leave a fresh chart for the steps below: an emptied indicator list loads as the default one
+      await choose('Remove 1 Tool', true);
+      await page.waitForTimeout(700);
+      await page.reload();
+      await ctx.waitForChart();
+    });
 
     await ctx.step('empty chart menu with nothing drawn and nothing copied: Paste and Remove drawings are disabled', async () => {
       await rightClick(await at({ x: 0.5, y: 0.5 }));

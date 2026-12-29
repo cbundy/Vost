@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { toolShortcutLetter } from '../lib/drawingKeys';
 import { flyoutStep, type RailEntry, type RailGroup } from '../lib/drawingRail';
+import { IS_MAC } from '../lib/layoutKeys';
+import { keyCap } from '../lib/shortcuts';
 import { StarIcon } from './DrawingIcons';
 
 export type FlyoutProps = {
@@ -110,6 +113,7 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
           </div>
           {s.entries.map((e) => {
             const fav = favorites.includes(e.key);
+            const letter = toolShortcutLetter(e.toolId);
             return (
               <div key={e.key} className="fly-row">
                 <button
@@ -120,11 +124,17 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
                   data-entry={e.key}
                   title={e.label}
                   disabled={isDisabled(e)}
-                  aria-keyshortcuts="F"
+                  aria-keyshortcuts={letter ? `Alt+${letter} F` : 'F'}
                   onClick={() => onPick(e)}
                 >
                   <span className="fly-icon">{icon(e)}</span>
                   <span className="fly-label">{e.label}</span>
+                  {letter && (
+                    // hidden from the accessible name: aria-keyshortcuts says it
+                    <span className="fly-hint" aria-hidden="true">
+                      {keyCap('Alt', IS_MAC)}+{letter}
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"

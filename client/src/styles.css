@@ -1344,6 +1344,19 @@ button.icon {
   color: var(--muted);
 }
 
+.fly-section + .fly-section {
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.fly-hint {
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .fly-row {
   display: flex;
   align-items: center;
@@ -3951,6 +3964,17 @@ a:hover {
 
 .drawing-menu-pop .rail-divider {
   width: 100%;
+}
+
+.menu-remove {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+
+.menu-remove .fly-item {
+  flex: 0 0 auto;
 }
 
 .drawing-menu-pop {

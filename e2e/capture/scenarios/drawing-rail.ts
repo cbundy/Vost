@@ -17,6 +17,7 @@ const FAMILIES: { id: string; label: string; first: string; sections: string[] }
   { id: 'forecast-measure', label: 'Forecasting and measurers', first: 'Long position', sections: ['Forecasting', 'Volume-based', 'Measurers'] },
   { id: 'shapes', label: 'Shapes', first: 'Brush', sections: ['Brushes', 'Shapes'] },
   { id: 'annotations', label: 'Annotations', first: 'Text', sections: ['Text', 'Notes'] },
+  { id: 'icons', label: 'Icons', first: 'Icons', sections: ['Pictures'] },
 ];
 
 export const drawingRail: Scenario = {
@@ -76,6 +77,17 @@ export const drawingRail: Scenario = {
         check('Ray is listed now', await menu.getByRole('button', { name: 'Ray', exact: true }).isVisible());
         const box = await menu.boundingBox();
         const vp = page.viewportSize()!;
+        const removeGroup = menu.getByRole('group', { name: 'Remove', exact: true });
+        const removeLabels = await removeGroup.getByRole('button').allTextContents();
+        check(
+          'the phone menu has the five Remove items',
+          removeLabels.join() === 'Remove 0 Tools,Remove 2 Indicators,Remove 2 On-chart Indicators,Remove 0 Off-chart Indicators,Remove All',
+          removeLabels.join(),
+        );
+        check('a zero item is disabled', await removeGroup.getByRole('button', { name: 'Remove 0 Tools', exact: true }).isDisabled());
+        check('a non-zero item is enabled', await removeGroup.getByRole('button', { name: 'Remove All', exact: true }).isEnabled());
+        await removeGroup.scrollIntoViewIfNeeded();
+        await ctx.screenshot('menu-remove');
         check('the menu stays inside the screen', !!box && box.x >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box));
         await ctx.screenshot('menu-lines');
       });
@@ -114,9 +126,8 @@ export const drawingRail: Scenario = {
         check(`${f.label} shows ${f.first}`, (await b.getAttribute('title')) === f.first);
         check(`${f.label} has aria-pressed`, (await b.getAttribute('aria-pressed')) !== null);
       }
-      check('Icons is hidden until it has tools', (await chevron('Icons').count()) === 0);
       check('Cross pressed at start', await pressedOf('Cross'));
-      for (const name of ['Magnet', 'Stay in drawing mode', 'Lock all drawings', 'Hide all drawings', 'Delete all drawings']) check(`${name} stays below the divider`, await groupBtn(name).isVisible());
+      for (const name of ['Magnet', 'Stay in drawing mode', 'Lock all drawings', 'Hide all drawings', 'Remove']) check(`${name} stays below the divider`, await groupBtn(name).isVisible());
     });
     await ctx.screenshot('rail');
 
@@ -177,6 +188,38 @@ export const drawingRail: Scenario = {
       check('Enter picks Info line and closes the menu', (await page.getByRole('menu').count()) === 0 && (await groupBtn('Info line').getAttribute('aria-pressed')) === 'true');
       await page.keyboard.press('Escape');
       check('Escape leaves the tool', await pressedOf('Cross'));
+    });
+
+    await ctx.step('the Lines list has dividers and shortcut hints, and Alt+letter picks those tools', async () => {
+      await chevron('Lines').click();
+      const menu = page.getByRole('menu', { name: 'Lines tools' });
+      await menu.waitFor();
+      const borders = await menu.locator('.fly-section').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopWidth));
+      check('a 1px divider above every section but the first', borders.length > 1 && borders[0] === '0px' && borders.slice(1).every((b) => b === '1px'), borders.join());
+      const hinted: [string, string][] = [['Trend line', 'T'], ['Horizontal line', 'H'], ['Horizontal ray', 'J'], ['Vertical line', 'V'], ['Cross line', 'C']];
+      for (const [name, letter] of hinted) {
+        const item = menu.getByRole('menuitemradio', { name, exact: true });
+        check(`${name} shows Alt+${letter}`, (await item.locator('.fly-hint').textContent()) === `Alt+${letter}`);
+        check(`${name} announces its keys`, (await item.getAttribute('aria-keyshortcuts')) === `Alt+${letter} F`);
+      }
+      check('only those five have a hint', (await menu.locator('.fly-hint').count()) === hinted.length);
+      await ctx.screenshot('flyout-hints');
+      await page.keyboard.press('Escape');
+      for (const [name, letter] of hinted) {
+        await page.keyboard.press(`Alt+${letter}`);
+        check(`Alt+${letter} picks ${name}`, await pressedOf(name));
+      }
+      await page.keyboard.press('Escape');
+      const search = page.locator('.topbar .symbol-search input');
+      await search.focus();
+      await page.keyboard.press('Alt+T');
+      check('Alt+T does nothing in a text field', await pressedOf('Cross'));
+      await search.press('Escape');
+      await search.blur();
+      await page.keyboard.press('Alt+T');
+      check('Alt+T picks Trend line', await pressedOf('Trend line'));
+      await ctx.screenshot('alt-t');
+      await page.keyboard.press('Escape');
     });
 
     await ctx.step('a long press opens the flyout', async () => {
