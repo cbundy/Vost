@@ -313,59 +313,6 @@ button.icon {
   font-size: 12.5px;
 }
 
-.symbol-suggestions {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  width: 300px;
-  max-height: 340px;
-  overflow-y: auto;
-  background: var(--panel);
-  border: 1px solid var(--border-2);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-floating, 0 12px 32px rgba(0, 0, 0, 0.55));
-  z-index: 60;
-}
-
-.symbol-suggestion {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  cursor: pointer;
-  border-bottom: 1px solid var(--border);
-}
-
-.symbol-suggestion:last-child {
-  border-bottom: none;
-}
-
-.symbol-suggestion:hover,
-.symbol-suggestion.active {
-  background: var(--panel-3);
-}
-
-.symbol-suggestion .sym {
-  font-family: var(--mono);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.symbol-suggestion .lbl {
-  color: var(--muted);
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.symbol-suggestion .exch {
-  margin-left: auto;
-  color: var(--muted-2);
-  font-size: 11px;
-  flex-shrink: 0;
-}
-
 /* ------------------------------ sidebar ----------------------------- */
 
 .sidebar {
@@ -3103,85 +3050,358 @@ a:hover {
   text-align: center;
 }
 
-/* ---- symbol search: windowed list, groups, add button ---- */
-.symbol-suggestions {
-  width: 460px;
-  height: 340px;
+/* ---- symbol search panel ---- */
+.symbol-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: rgb(0 0 0 / 35%);
+  /* It only dims: a press outside closes the panel and still reaches what it was on. */
+  pointer-events: none;
 }
 
-.symbol-suggestions-inner {
-  position: relative;
-}
-
-.symbol-suggestions .symbol-suggestion,
-.symbol-suggestions .symbol-group {
-  position: absolute;
-  left: 0;
-  right: 0;
-  box-sizing: border-box;
-}
-
-.symbol-suggestion {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-
-.symbol-group {
+.symbol-ghost {
   display: flex;
   align-items: center;
-  padding: 0 10px;
-  background: var(--bg-2);
-  color: var(--muted);
-  font-size: 11px;
+  height: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 0 8px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.symbol-search.open { flex: none; }
+
+.symbol-search.open .symbol-panel {
+  position: fixed;
+  z-index: 60;
+  top: var(--symbol-top);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1180px, calc(100vw - 24px));
+  height: min(620px, calc(100dvh - var(--symbol-top) - 8px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  cursor: default;
+}
+
+.symbol-card-box {
+  background: var(--menu-bg);
+  border: 1px solid var(--floating-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-floating);
+}
+
+/* Closed, the head is only the box in the top bar. */
+.symbol-search:not(.open) .symbol-head {
+  display: contents;
+}
+
+.symbol-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  height: 52px;
+}
+
+.symbol-glass { flex: none; color: var(--muted); }
+
+.symbol-chip {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  font-family: var(--mono);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border-bottom: 1px solid var(--border);
 }
 
-.symbol-note {
-  position: absolute;
-  left: 0;
-  right: 0;
-  box-sizing: border-box;
+.symbol-search.open .symbol-head input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-family: var(--font-ui);
+  font-size: 16px;
+}
+
+.symbol-tabs {
+  flex: none;
+  align-self: center;
   display: flex;
-  align-items: center;
-  padding: 0 10px;
+  gap: 2px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 4px;
+  scrollbar-width: none;
+}
+
+.symbol-search .symbol-tab,
+.symbol-search .symbol-browse-item {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.symbol-search .symbol-tab { flex: none; padding: 6px 14px; font-weight: 500; }
+.symbol-search .symbol-tab:hover,
+.symbol-search .symbol-browse-item:hover { background: var(--panel-2); color: var(--text); }
+.symbol-search .symbol-tab[aria-selected='true'] { background: var(--accent); color: var(--bg); }
+
+.symbol-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.symbol-columns {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.symbol-browse {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.symbol-search .symbol-browse-item { flex: none; padding: 7px 10px; text-align: left; font-size: 13px; }
+.symbol-search .symbol-browse-item[aria-pressed='true'] { background: var(--panel-3); color: var(--text); }
+
+.symbol-heading {
+  flex: none;
+  padding: 8px 10px 4px;
   color: var(--muted);
   font-size: 12px;
-  border-bottom: 1px solid var(--border);
+  font-weight: 600;
 }
 
-.symbol-suggestion .sym {
-  min-width: 112px;
-  flex-shrink: 0;
-}
-
-.symbol-suggestion .lbl {
-  flex: 1;
+.symbol-assets,
+.symbol-venues {
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.symbol-suggestion .exch {
-  margin-left: 0;
+.symbol-assets > .symbol-heading,
+.symbol-venues-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 36px;
+  padding: 10px 14px 0;
+  font-size: 14px;
+  color: var(--text);
 }
 
-.symbol-suggestion .typ {
-  color: var(--muted-2);
-  font-size: 11px;
-  flex-shrink: 0;
-  min-width: 48px;
-  text-align: right;
+.symbol-venues { border-left: 1px solid var(--border); }
+.symbol-venues-head .name { font-weight: 700; white-space: nowrap; }
+.symbol-venues-head .meta { color: var(--muted); font-size: 12px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.symbol-venues-head .count { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.symbol-search .symbol-back { display: none; border: none; background: transparent; padding: 0 6px; font-size: 18px; line-height: 1; cursor: pointer; }
+
+.symbol-suggestions,
+.symbol-venue-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-.symbol-add {
-  flex-shrink: 0;
+.symbol-suggestions-inner { position: relative; }
+
+.symbol-suggestions .symbol-suggestion,
+.symbol-suggestions .symbol-group,
+.symbol-suggestions .symbol-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+}
+
+.symbol-suggestion,
+.symbol-venue {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 68px 92px 22px;
+  align-items: center;
+  column-gap: 8px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.symbol-venue {
+  height: 52px;
+  grid-template-columns: 22px minmax(0, 1fr) 68px 92px;
+  padding-right: 14px;
+}
+
+.symbol-suggestion.active,
+.symbol-venue.active {
+  background: var(--panel-3);
+}
+
+.symbol-id,
+.symbol-quote {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.symbol-id .sym {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.symbol-id .sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.symbol-id .lbl { overflow: hidden; text-overflow: ellipsis; }
+.symbol-id .typ { flex: none; color: var(--muted-2); }
+
+.symbol-spark { display: flex; }
+.sparkline.up,
+.symbol-quote .up { color: var(--green); }
+.sparkline.down,
+.symbol-quote .down { color: var(--red); }
+.symbol-quote { align-items: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+.symbol-quote .price { color: var(--text); font-size: 13px; font-weight: 600; }
+
+.symbol-kind {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.symbol-search .symbol-add,
+.symbol-search .symbol-to-venues {
   width: 22px;
   height: 22px;
   padding: 0;
   line-height: 1;
+  border: none;
   border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
   cursor: pointer;
+}
+
+.symbol-search .symbol-add:hover,
+.symbol-search .symbol-to-venues:hover { background: var(--panel-2); color: var(--text); }
+
+.symbol-group,
+.symbol-note {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--muted);
+}
+
+.symbol-group {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.symbol-note { font-size: 12px; border-bottom: 1px solid var(--border); }
+.symbol-empty { padding: 12px 14px; color: var(--muted); font-size: 12px; }
+
+.symbol-foot {
+  flex: none;
+  display: flex;
+  gap: 18px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.symbol-foot kbd {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-align: center;
+}
+
+/* One column: the Browse choices become a row, and the venue pane takes the list's place. */
+@media (max-width: 900px) {
+  .symbol-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .symbol-browse {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .symbol-browse .symbol-heading { display: none; }
+  .symbol-venues { display: none; border-left: none; }
+  .symbol-columns.at-venues .symbol-assets { display: none; }
+  .symbol-columns.at-venues .symbol-venues { display: flex; }
+  .symbol-search .symbol-back { display: block; }
+  /* The hint has to fit beside the chip on a phone. */
+  .symbol-search.open .symbol-head { gap: 6px; padding: 0 8px; }
+  .symbol-chip { padding: 3px 6px; font-size: 11px; }
+  .symbol-search.open .symbol-head input { font-size: 12.5px; }
+  .symbol-suggestion { grid-template-columns: 22px minmax(0, 1fr) 68px 82px 22px; column-gap: 6px; }
+  .symbol-venue { grid-template-columns: 22px minmax(0, 1fr) 68px 82px; column-gap: 6px; }
 }
 
 /* Watchlist panel */
@@ -3908,16 +4128,6 @@ a:hover {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-  }
-
-  /* The list spans the screen: hung from the box it ran off the right edge, hiding the market and the add button. */
-  .symbol-suggestions {
-    position: fixed;
-    top: auto;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    margin-top: 6px;
   }
 }
 

@@ -191,7 +191,6 @@
 }
 
 /* menus and popovers */
-:root[data-theme='openmarket'] .symbol-suggestions,
 :root[data-theme='openmarket'] .legend-menu,
 :root[data-theme='openmarket'] .drawing-flyout,
 :root[data-theme='openmarket'] .conn-pop,
@@ -216,7 +215,6 @@
   box-shadow: var(--shadow-floating);
 }
 
-:root[data-theme='openmarket'] .symbol-suggestions,
 :root[data-theme='openmarket'] .legend-menu,
 :root[data-theme='openmarket'] .drawing-flyout,
 :root[data-theme='openmarket'] .conn-pop,
@@ -300,14 +298,14 @@
 }
 
 /* buttons */
-:root[data-theme='openmarket'] button:not([class]):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
+:root[data-theme='openmarket'] button:not([class]):not(:is(.symbol-search, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
   background: var(--panel-3);
   border-color: var(--border-2);
   color: var(--text);
   border-radius: var(--radius-sm);
 }
 
-:root[data-theme='openmarket'] button:not([class]):hover:not(:disabled):not(:is(.symbol-suggestions, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
+:root[data-theme='openmarket'] button:not([class]):hover:not(:disabled):not(:is(.symbol-search, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
   background: var(--panel-3);
   border-color: var(--control-hover-border);
   color: var(--ink-strong);
@@ -378,7 +376,6 @@
 :root[data-theme='openmarket'] .ds-row select,
 :root[data-theme='openmarket'] .ds-row input[type='text'],
 :root[data-theme='openmarket'] .ds-row input[type='number'],
-:root[data-theme='openmarket'] .symbol-suggestions select,
 :root[data-theme='openmarket'] .legend-menu select,
 :root[data-theme='openmarket'] .drawing-flyout select,
 :root[data-theme='openmarket'] .conn-pop select,
@@ -392,7 +389,6 @@
 :root[data-theme='openmarket'] .lm-menu select,
 :root[data-theme='openmarket'] .dt-popover select,
 :root[data-theme='openmarket'] .ind-template-menu select,
-:root[data-theme='openmarket'] .symbol-suggestions input[type="text"],
 :root[data-theme='openmarket'] .legend-menu input[type="text"],
 :root[data-theme='openmarket'] .drawing-flyout input[type="text"],
 :root[data-theme='openmarket'] .conn-pop input[type="text"],
@@ -406,7 +402,6 @@
 :root[data-theme='openmarket'] .lm-menu input[type="text"],
 :root[data-theme='openmarket'] .dt-popover input[type="text"],
 :root[data-theme='openmarket'] .ind-template-menu input[type="text"],
-:root[data-theme='openmarket'] .symbol-suggestions input[type="number"],
 :root[data-theme='openmarket'] .legend-menu input[type="number"],
 :root[data-theme='openmarket'] .drawing-flyout input[type="number"],
 :root[data-theme='openmarket'] .conn-pop input[type="number"],
@@ -755,8 +750,7 @@
 }
 
 /* Pop-ups of the scrolling part leave it: fixed, at their place in the flow, so the scroll box does not clip them. */
-:root[data-theme='openmarket'] .topbar-om .topbar-scroll .layout-menu,
-:root[data-theme='openmarket'] .topbar-om .topbar-scroll .symbol-suggestions {
+:root[data-theme='openmarket'] .topbar-om .topbar-scroll .layout-menu {
   position: fixed;
   top: auto;
   left: auto;
@@ -764,10 +758,6 @@
 
 :root[data-theme='openmarket'] .topbar-om .topbar-scroll .layout-menu {
   margin-top: 34px;
-}
-
-:root[data-theme='openmarket'] .topbar-om .topbar-scroll .symbol-suggestions {
-  margin-top: 6px;
 }
 
 :root[data-theme='openmarket'] .topbar-om .topbar-pinned {

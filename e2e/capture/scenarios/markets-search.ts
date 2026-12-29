@@ -19,6 +19,74 @@ export const marketsSearch: Scenario = {
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
     });
 
+    const panel = page.locator('.topbar .symbol-panel');
+    const tab = (name: string) => panel.getByRole('tab', { name, exact: true });
+    const venues = page.locator('.symbol-venue');
+    const onScreen = async () => {
+      const box = (await panel.boundingBox())!;
+      const { width, height } = page.viewportSize()!;
+      if (box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height) throw new Error(`the panel runs off the screen: ${JSON.stringify(box)} of ${width}x${height}`);
+    };
+    /** The quotes of the rows in view have come. */
+    const quoted = async (list: string) => {
+      await page.locator(`${list} .sparkline`).first().waitFor();
+      await page.waitForTimeout(800);
+    };
+
+    await ctx.step('opening the search shows the panel, with a tab per market it has', async () => {
+      await input.click();
+      await rows.filter({ hasText: 'BINANCE:BTCUSDT' }).first().waitFor();
+      await rows.filter({ hasText: 'US:AAPL' }).or(rows.filter({ hasText: 'NASDAQ:AAPL' })).first().waitFor();
+      await quoted('.symbol-suggestions');
+      const tabs = await panel.getByRole('tab').allInnerTexts();
+      const never = tabs.filter((t) => ['Memecoins', 'Predict', 'Economy', 'Options'].includes(t));
+      if (never.length > 0 || !tabs.includes('All') || !tabs.includes('Crypto')) throw new Error(`tabs: ${tabs.join(', ')}`);
+      if ((await input.getAttribute('placeholder')) !== 'Search markets. Try gold or BTC') throw new Error('no hint in the box');
+      for (const url of asked('/api/quotes', 0)) {
+        const items = url.searchParams.get('items')!.split(',');
+        if (items.length > 40) throw new Error(`${items.length} quotes asked at once`);
+      }
+      await onScreen();
+    });
+    await ctx.screenshot('all');
+
+    await ctx.step('a query lists its matches', async () => {
+      await input.fill('BTCUSDT');
+      await rows.filter({ hasText: 'BINANCE:BTCUSDT' }).first().waitFor();
+      await quoted('.symbol-suggestions');
+    });
+    await ctx.screenshot('query');
+
+    await ctx.step('the Commodities tab', async () => {
+      await input.fill('');
+      await tab('Commodities').click();
+      await rows.filter({ hasText: 'COMEX:GC' }).waitFor();
+      await quoted('.symbol-suggestions');
+    });
+    await ctx.screenshot('commodities');
+
+    await ctx.step('a chosen coin lists its venues, and Enter opens one', async () => {
+      await tab('Crypto').click();
+      await panel.getByRole('button', { name: 'Show venues of BINANCE:BTCUSDT', exact: true }).click();
+      await venues.filter({ hasText: 'PERP' }).first().waitFor();
+      await venues.filter({ hasText: 'SPOT' }).first().waitFor();
+      await quoted('.symbol-venue-list');
+      await onScreen();
+      await ctx.screenshot('venues');
+      await input.press('ArrowDown');
+      const chosen = page.locator('.symbol-venue.active');
+      const name = `${await chosen.locator('.lbl').innerText()}:${await chosen.locator('.sym').innerText()}`;
+      await input.press('Enter');
+      await panel.locator('.symbol-body').waitFor({ state: 'detached' });
+      const value = await input.inputValue();
+      if (value !== name) throw new Error(`chose ${name}, opened ${value}`);
+      // Back to where the next steps start.
+      await input.fill('BINANCE:BTCUSDT');
+      await input.press('Enter');
+      await title('Binance · BINANCE:BTCUSDT · 1h').waitFor();
+      await page.locator('.chart-legend .legend-ohlc').waitFor();
+    });
+
     const before = ctx.requests.length;
     await ctx.step('a prefixed symbol is the first row', async () => {
       await input.fill('XETR:SAP');
@@ -46,6 +114,7 @@ export const marketsSearch: Scenario = {
       await page.locator('.symbol-group', { hasText: 'Deutsche Börse XETRA' }).waitFor();
       await page.locator('.symbol-group', { hasText: 'NYSE' }).waitFor();
       await rows.filter({ hasText: 'NYSE:SAP' }).waitFor();
+      await quoted('.symbol-suggestions');
       const list = (await page.locator('.symbol-suggestions').boundingBox())!;
       const width = page.viewportSize()!.width;
       if (list.x < 0 || list.x + list.width > width) throw new Error(`the list runs off the screen: ${list.x} + ${list.width} of ${width}`);
@@ -66,6 +135,7 @@ export const marketsSearch: Scenario = {
       await input.fill('FOO:BAR');
       await page.locator('.symbol-note', { hasText: 'Unknown market FOO' }).waitFor();
       await rows.first().waitFor();
+      await quoted('.symbol-suggestions');
     });
     await ctx.screenshot('unknown');
 
