@@ -41,6 +41,8 @@ Six switches at the bottom of the layout picker: **Symbol**, **Interval**, **Cro
 
 **Price scale** carries the [scale mode](charts.md#price-scale) (linear, logarithmic, percent, indexed) to every chart. It also carries the price range: drag, scroll or double-click a price scale, or press its **A** button, and the other charts showing the same symbol in the same mode follow. Charts of other symbols keep their own range.
 
+![Two charts of one market sharing a logarithmic price scale](../evidence/layouts/layouts-price-scale-sync-desktop.png)
+
 ![The Sync in layout switches](../evidence/layouts/layouts-sync-picker-desktop.png)
 
 ## Named layouts
