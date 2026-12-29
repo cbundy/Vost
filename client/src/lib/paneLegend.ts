@@ -65,6 +65,20 @@ export interface LegendRow {
   chip?: boolean;
   /** A button after the note. */
   action?: { label: string; onClick: () => void };
+  /** The row is the chart type's, not an indicator's: it has no indicator buttons. */
+  chartType?: boolean;
+  /** The chip opens a popover about the wait, with these. */
+  wait?: FootprintWait;
+}
+
+/** What the Volume Footprint is waiting for, and what can be done about it. */
+export interface FootprintWait {
+  /** Whole seconds waited. */
+  elapsed: number;
+  /** What the feed says stands in the way, when it says. */
+  detail?: string;
+  retry: () => void;
+  switchToCandle: () => void;
 }
 
 /** A Pine script's input values, in declaration order, as its legend shows them. */
@@ -98,6 +112,8 @@ export function priceLegendRows(
   heatmap: { note: string | null; retry?: () => void } | null = null,
   /** What one options study has to say about its own figures, by id; `optionsNote` wins. */
   studyNotes: Readonly<Record<string, string>> = {},
+  /** The chart type's row while it is Volume Footprint: its status and what the wait offers, or null. */
+  footprint: { note: string | null; wait?: FootprintWait } | null = null,
 ): LegendRow[] {
   const rows: LegendRow[] = [];
   for (const spec of indicators) {
@@ -149,6 +165,20 @@ export function priceLegendRows(
       ...(note && { note }),
       ...(status && { note: status.note!, chip: true }),
       ...(status?.retry && { action: { label: 'Retry', onClick: status.retry } }),
+    });
+  }
+  if (footprint) {
+    const { note, wait } = footprint;
+    rows.push({
+      id: 'volume-footprint',
+      kind: 'builtin',
+      name: 'Volume Footprint',
+      params: [],
+      hidden: false,
+      pending: false,
+      chartType: true,
+      ...(note && { note, chip: true }),
+      ...(note && wait && { wait }),
     });
   }
   return rows;

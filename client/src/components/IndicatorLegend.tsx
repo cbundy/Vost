@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { LegendRow } from '../lib/paneLegend';
 import { useStore } from '../state/store';
 import { useChart } from '../state/chartContext';
+import { FootprintStatus } from './FootprintStatus';
 import { IndicatorLegendMenu } from './IndicatorLegendMenu';
 import type { OverlayReg } from './usePaneLegends';
 
@@ -141,12 +142,12 @@ export function PriceLegendRows({
         return (
           <div key={r.id} className={`legend-row${r.hidden ? ' is-hidden' : ''}`} data-ind-id={r.id} {...(r.nameHidden && { role: 'group', 'aria-label': label })}>
             {!r.nameHidden && (
-              <span className="legend-row-name" onDoubleClick={() => onSettings(r.id)}>
+              <span className="legend-row-name" onDoubleClick={r.chartType ? undefined : () => onSettings(r.id)}>
                 {r.name}
               </span>
             )}{' '}
             {r.params.length > 0 && <span className="legend-row-params">{r.params.join(' ')}</span>}{' '}
-            {r.note && <span className={`legend-row-note${r.chip ? ' chip' : ''}`}>{r.note}</span>}{' '}
+            {r.note && (r.wait ? <FootprintStatus note={r.note} wait={r.wait} /> : <span className={`legend-row-note${r.chip ? ' chip' : ''}`}>{r.note}</span>)}{' '}
             {r.action && (
               <button type="button" className="legend-row-action" onPointerDown={(e) => e.stopPropagation()} onClick={r.action.onClick}>
                 {r.action.label}
@@ -160,7 +161,7 @@ export function PriceLegendRows({
               </span>
             ))}
             {r.hidden && <b className="legend-row-na">-</b>}{' '}
-            <LegendActions id={r.id} label={label} hidden={r.hidden} pine={r.kind === 'pine'} onSettings={onSettings} />
+            {!r.chartType && <LegendActions id={r.id} label={label} hidden={r.hidden} pine={r.kind === 'pine'} onSettings={onSettings} />}
           </div>
         );
       })}

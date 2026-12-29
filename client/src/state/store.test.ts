@@ -1039,7 +1039,7 @@ describe('chart registry and flat prefs', () => {
   });
 
   it('loads a missing or bad saved chart type as Candle', async () => {
-    for (const bad of [undefined, 'volume-footprint', 7]) {
+    for (const bad of [undefined, 'tpo', 7]) {
       vi.resetModules();
       seedRaw('prefs.v1', JSON.stringify({ ...seed(), chartType: bad }));
       const { useStore, getActiveChart } = await import('./store');
@@ -1047,6 +1047,14 @@ describe('chart registry and flat prefs', () => {
       useStore.getState().init();
       expect(getActiveChart().getState().chartType).toBe('candle');
     }
+  });
+
+  it('restores a saved Volume Footprint chart type', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...seed(), chartType: 'volume-footprint' }));
+    const { useStore, getActiveChart } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    expect(getActiveChart().getState().chartType).toBe('volume-footprint');
   });
 
   it('keeps the Pine text inputs of the backtest settings, and old settings without them load as before', async () => {

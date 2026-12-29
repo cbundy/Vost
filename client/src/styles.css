@@ -885,6 +885,19 @@ button.icon {
   font-variant-numeric: tabular-nums;
 }
 
+/* The footprint's status chip opens a popover: a button that looks like the other chips. */
+.legend-row .footprint-chip,
+.legend-row .footprint-chip:hover:not(:disabled) {
+  border: 0;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.legend-row .footprint-chip:hover:not(:disabled) {
+  color: var(--text);
+}
+
 /* A dark pill on a light ground, a light one on a dark ground. */
 .legend-row .legend-row-action,
 .legend-row .legend-row-action:hover:not(:disabled) {
@@ -9907,4 +9920,60 @@ fieldset.settings-row + fieldset.settings-row {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* ------------------------- volume footprint ------------------------- */
+
+.footprint-wait-heading {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.footprint-wait-elapsed {
+  margin-top: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.footprint-wait-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.footprint-inspector {
+  position: absolute;
+  z-index: 6;
+  min-width: 128px;
+  padding: 8px 10px;
+  pointer-events: none;
+  background: var(--panel);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-floating, 0 4px 16px rgba(0, 0, 0, 0.35));
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.footprint-inspector-price {
+  font-family: var(--mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.footprint-inspector dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 14px;
+  margin: 6px 0 0;
+}
+
+.footprint-inspector dt {
+  color: var(--muted);
+}
+
+.footprint-inspector dd {
+  margin: 0;
+  text-align: right;
+  font-family: var(--mono);
 }

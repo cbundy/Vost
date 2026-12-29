@@ -16,7 +16,7 @@
  *   VOST_DATA_DIR  folder for the files the server writes: alerts.json, paper.json (the Paper account),
  *                  pine-libraries.json, the settings/ folder (one file per
  *                  setting), the strategy-maker/ folder (marked trades, find form and
- *                  trained model of the strategy maker), the jobs/ folder (one file per server job: its summary and result), the images/ folder (drawing pictures) and the candle store (default <repo>/data; /data in the Docker image)
+ *                  trained model of the strategy maker), the jobs/ folder (one file per server job: its summary and result), the images/ folder (drawing pictures), the candle store and the options history (default <repo>/data; /data in the Docker image)
  *   VOST_ALERT_POLL  seconds between price polls for alerts and the Paper account on providers
  *                    without a live feed (default 60; minimum 10)
  *   VOST_TELEGRAM_BOT_TOKEN, VOST_TELEGRAM_CHAT_ID  both set: every alert that
@@ -38,6 +38,9 @@
  *                on Binance, Coinbase and Hyperliquid, every timeframe. `off`
  *                records nothing. Keeps one exchange connection open per series.
  *   VOST_RECORD_BARS  bars kept per recorded series (default 20000; minimum 100)
+ *   VOST_OPTIONS_RECORD  `off` stops the server from recording the BTC and ETH gamma exposure by strike every
+ *                        5 minutes into options-history.sqlite (on by default; it calls Deribit)
+ *   VOST_OPTIONS_RECORD_DAYS  days of that history kept (default 30; at least 1)
  *   VOST_JOB_WORKERS  worker threads that run server jobs on the prebuilt engine bundle
  *                     (server/dist/engine.mjs, made by npm run build): a positive integer
  *                     (default: the CPU count minus one, at least 1)
@@ -79,6 +82,9 @@ import { describeRecord, readRecordConfig, recordedFilter } from './candles/reco
 import { createRecorder } from './candles/recorder.ts';
 import { adapters } from './providers/index.ts';
 import { openCandleStore } from './candles/store.ts';
+import { openOptionsHistoryStore } from './options/historyStore.ts';
+import { createOptionsRecorder } from './options/recorder.ts';
+import { describeOptionsRecord, readOptionsRecordConfig } from './options/recordConfig.ts';
 import { sendJson } from './respond.ts';
 import { handleStatus } from './status/route.ts';
 import { createStatusService } from './status/scheduler.ts';
@@ -219,7 +225,9 @@ const status = createStatusService({
 const DATA_DIR = path.resolve(process.env.VOST_DATA_DIR || path.join(ROOT, 'data'));
 const candles = await openCandleStore({ dir: DATA_DIR });
 const recordConfig = readRecordConfig(process.env, (line) => console.warn(line));
-const apiDeps = createApiDeps({ candles, coinMarketCapKey: process.env.VOST_COINMARKETCAP_API_KEY?.trim() || undefined, isRecorded: recordedFilter(recordConfig), onOutcome: (provider, feed, result) => status.registry.record(provider, feed, result, 'traffic') });
+const optionsHistory = await openOptionsHistoryStore({ dir: DATA_DIR });
+const optionsRecordConfig = readOptionsRecordConfig(process.env, (line) => console.warn(line));
+const apiDeps = createApiDeps({ candles, optionsHistory, coinMarketCapKey: process.env.VOST_COINMARKETCAP_API_KEY?.trim() || undefined, isRecorded: recordedFilter(recordConfig), onOutcome: (provider, feed, result) => status.registry.record(provider, feed, result, 'traffic') });
 
 const orderFlow = createOrderFlowRelay({ fetch: apiDeps.fetch });
 const tradeHistory = createTradeHistory({ fetch: apiDeps.fetch });
@@ -231,6 +239,7 @@ const recorder = createRecorder({
   adapters,
   ctx: () => ({ fetch: apiDeps.fetch, symbols: apiDeps.symbols }),
 });
+const optionsRecorder = createOptionsRecorder({ config: optionsRecordConfig, store: optionsHistory, options: apiDeps.options, fetch: apiDeps.fetch });
 
 const pollEnv = Number(process.env.VOST_ALERT_POLL ?? 60);
 const telegramConfig = readTelegramConfig(process.env, (line) => console.warn(line));
@@ -386,9 +395,11 @@ server.listen(PORT, HOST, () => {
   console.log(`  → server jobs: /api/jobs (${pool.size} workers; engine bundle ${existsSync(ENGINE_BUNDLE) ? 'present' : 'missing'}; stored in ${path.join(DATA_DIR, 'jobs')})`);
   console.log(`  → candle store: ${`${candles.on ? 'on' : 'off'} (${candles.file})`}`);
   console.log(`  → ${describeRecord(recordConfig, candles.on)}`);
+  console.log(`  → ${describeOptionsRecord(optionsRecordConfig, optionsHistory)}`);
   console.log('');
   status.scheduler.start();
   recorder.start();
+  optionsRecorder.start();
 });
 
 const shutdown = (): void => {
@@ -397,10 +408,12 @@ const shutdown = (): void => {
   jobs.close(); // no job is written failed: the next start marks the unfinished ones interrupted
   pool.close();
   recorder.stop(); // unsubscribes its feeds and aborts its fill, before the relay and the store go
+  optionsRecorder.stop(); // a load still in flight writes nothing
   relay.closeAll(); // ends the streams, so server.close does not wait on them
   orderFlow.closeAll();
   settingsChanges.close();
   candles.close();
+  optionsHistory.close();
   server.close(() => void saved.finally(() => process.exit(0)));
   setTimeout(() => process.exit(0), 2000).unref();
 };

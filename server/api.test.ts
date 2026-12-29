@@ -3,11 +3,13 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_BARS, TIMEFRAMES } from '../shared/market.ts';
 import { PROVIDER_CATALOG } from '../shared/providerCatalog.ts';
 import { createApiDeps, handleApi, providerHistory, type ApiDeps } from './api.ts';
 import { OPTIONS_CACHE_MS } from './options/cache.ts';
+import { OPTIONS_HISTORY_MAX_ROWS } from './options/historyQuery.ts';
+import { openOptionsHistoryStore, type OptionsHistoryStore } from './options/historyStore.ts';
 import { PERP_STATS_CACHE_MS } from './providers/perpStatsCache.ts';
 import type { FetchFn } from './providers/upstream.ts';
 import { openCandleStore } from './candles/store.ts';
@@ -916,5 +918,93 @@ describe('GET /api/venues', () => {
     expect(r.status).toBe(400);
     expect(r.body.error).toBe('Bybit has no symbol list; use /api/search');
     expect(current.urls).toEqual([]);
+  });
+});
+
+describe('GET /api/options/history', () => {
+  const NOW = 1_800_000_000; // a multiple of 900
+  let dir: string;
+  let store: OptionsHistoryStore;
+  const row = (time: number) => ({ time, spot: 100, total: 1, above: 2, below: -1, strikes: [[90, -1], [110, 2]] as Array<[number, number]> });
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'vost-api-options-'));
+    store = await openOptionsHistoryStore({ dir });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW * 1000);
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    store.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  async function ask(qs: string, deps: ApiDeps = createApiDeps({ fetch: current.fetch, optionsHistory: store })): Promise<{ status: number; body: any }> {
+    let status = 0;
+    let body = '';
+    const res = { on: () => res, writeHead: (code: number) => ((status = code), res), setHeader: () => res, end: (chunk: string) => void (body = chunk) };
+    await handleApi({ method: 'GET' } as http.IncomingMessage, res as unknown as http.ServerResponse, new URL(`http://x/api/options/history?${qs}`), deps);
+    return { status, body: JSON.parse(body) };
+  }
+
+  it('answers the last day ascending, with since, and calls no upstream', async () => {
+    for (const t of [NOW, NOW - 2 * 86_400, NOW - 86_400, NOW - 600]) store.upsert('BTC', row(t));
+    const r = await ask('currency=btc');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({
+      currency: 'BTC',
+      interval: 300,
+      from: NOW - 86_400,
+      to: NOW,
+      since: NOW - 2 * 86_400,
+      rows: [row(NOW - 86_400), row(NOW - 600), row(NOW)],
+    });
+    expect(current.urls).toEqual([]);
+  });
+
+  it('clamps to to now, counts the default from back from to, and keeps the last row of each step', async () => {
+    for (const t of [NOW - 900, NOW - 600, NOW - 300, NOW]) store.upsert('ETH', row(t));
+    expect((await ask(`currency=ETH&to=${NOW + 9999}`)).body.to).toBe(NOW);
+    expect((await ask(`currency=ETH&to=${NOW - 600}`)).body).toMatchObject({ from: NOW - 600 - 86_400, to: NOW - 600 });
+    const r = await ask(`currency=ETH&from=${NOW - 900}&step=900`);
+    expect(r.body.rows.map((x: { time: number }) => x.time)).toEqual([NOW - 300, NOW]);
+  });
+
+  it.each([
+    ['another currency', 'currency=SOL', /^currency must be BTC or ETH$/],
+    ['no currency', '', /^currency must be BTC or ETH$/],
+    ['a bad from', 'currency=BTC&from=yesterday', /^from must be a unix time/],
+    ['a bad to', 'currency=BTC&to=-1', /^to must be a unix time/],
+    ['a step that is no multiple of 300', 'currency=BTC&step=450', /^step must be a positive multiple of 300/],
+    ['a zero step', 'currency=BTC&step=0', /^step must be/],
+    ['a step that is no number', 'currency=BTC&step=1h', /^step must be/],
+    ['an empty step', 'currency=BTC&step=', /^step must be/],
+    ['from after to', `currency=BTC&from=${NOW}&to=${NOW - 1}`, /^from must not be after to/],
+    ['from in the future', `currency=BTC&from=${NOW + 1}`, /^from must not be after to/],
+  ])('answers 400 for %s', async (_name, qs, message) => {
+    const r = await ask(qs);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(message);
+  });
+
+  it('answers 400 for more rows than the cap, and 200 for the cap or a larger step', async () => {
+    const first = NOW - OPTIONS_HISTORY_MAX_ROWS * 300;
+    for (let i = 0; i <= OPTIONS_HISTORY_MAX_ROWS; i++) store.upsert('BTC', row(first + i * 300));
+    const over = await ask(`currency=BTC&from=${first}`);
+    expect(over.status).toBe(400);
+    expect(over.body.error).toMatch(/limit of 2000 rows; pick a shorter span or a larger step/);
+    const atCap = await ask(`currency=BTC&from=${first + 1}`);
+    expect([atCap.status, atCap.body.rows.length]).toEqual([200, OPTIONS_HISTORY_MAX_ROWS]);
+    expect((await ask(`currency=BTC&from=${first}&step=600`)).status).toBe(200);
+  });
+
+  it('answers 200 with no rows and no since without a store', async () => {
+    const r = await ask('currency=BTC', createApiDeps({ fetch: current.fetch }));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ since: null, rows: [] });
+  });
+
+  it('is named by the unknown-route message', async () => {
+    expect((await get('/api/whatever')).body.error).toMatch(/\/api\/options\/history/);
   });
 });

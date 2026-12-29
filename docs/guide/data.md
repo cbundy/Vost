@@ -123,6 +123,7 @@ Each kind of data has its own rhythm. "Fetched" means the Vost server asks the p
 | Watchlist quotes | About once a minute: a row is checked every 15 s and its quote refetched once it is 60 s old, and only while the tab is visible. | On each refetch. |
 | Alerts | Exchanges are watched on the live stream. Yahoo and China and Hong Kong are polled every `VOST_ALERT_POLL` seconds (60 by default); see [Alerts](alerts.md). | Fired alerts arrive as they trigger. |
 | Connection health checks | About once a minute (`VOST_STATUS_INTERVAL`); see [Connection light](charts.md#connection-light). | On each check. |
+| Options history (BTC and ETH gamma exposure) | Recorded from Deribit every 5 minutes, with or without an open tab. | Not shown in the app yet. |
 | Recorder hole filling | Every 15 minutes and after a feed drop, paced per provider. | Not applicable (stays on the server). |
 | Symbol lists | Cached for 24 hours. | On request. |
 
@@ -137,3 +138,5 @@ Open **Data and library** from the **Panels** menu in the chart toolbar. **Data*
 ## Recorded markets
 
 The server records some markets all the time into a candle store (`candles.sqlite` in `VOST_DATA_DIR`). By default that is BTC and ETH on Binance, Coinbase and Hyperliquid Perps, on every timeframe, kept back to 20000 bars. For you this means a recorded market loads from disk and Vost asks the exchange only for what is missing, so long histories open fast. Nothing changes in the UI; the store is safe to delete (history is refetched). To change what is recorded, see `VOST_RECORD` and `VOST_RECORD_BARS` in the [README configuration table](../../README.md#configuration) and [deployment](../DEPLOYMENT.md).
+
+The server also records the BTC and ETH options gamma exposure every 5 minutes and keeps it 30 days. Deribit has no history, so it starts when the server first ran with the recorder on, and a time the server was not running stays a gap. To turn it off or keep it longer, see [deployment](../DEPLOYMENT.md#options-history).

@@ -487,7 +487,10 @@ Not price sources: the server asks them only for the ranking behind the crypto l
 
 ## Deribit (options data)
 
-Not a price source: the server asks it only for the options figures of `GET /api/options?currency=BTC|ETH` (case-insensitive; any other currency is a 400). The answer is typed in [`shared/options.ts`](https://github.com/cbundy/Vost/blob/main/shared/options.ts).
+Not a price source: the server asks it only for the options figures of `GET /api/options?currency=BTC|ETH` (case-insensitive; any other currency is a 400) and for the options history it records. The answers are typed in [`shared/options.ts`](https://github.com/cbundy/Vost/blob/main/shared/options.ts).
+
+- History: Deribit has none, so the server records its own (unless `VOST_OPTIONS_RECORD=off`, see [deployment](DEPLOYMENT.md#options-history)). Every 5 minutes, for BTC and ETH, it keeps `time`, `spot`, `total` (total GEX), `above` and `below` (net GEX above and below spot) and `strikes` (`[strike, net GEX]` over all expiries, ascending by strike), from the same snapshot `/api/options` answers.
+- History query: `GET /api/options/history?currency=BTC|ETH&from=<s>&to=<s>[&step=<s>]` answers `{ currency, interval: 300, from, to, since, rows }`. All times are unix seconds (the snapshot's are milliseconds). `to` defaults to now and is clamped to it; `from` defaults to `to` minus 24 hours; `from` after `to` is a 400. `step` is a multiple of 300 (default 300); a larger one keeps the last row of each step. `since` is the oldest recorded time, or null. More than 2000 rows is a 400: ask for a shorter span or a larger step.
 
 - Endpoints, all `GET https://www.deribit.com/api/v2/public/<method>`, JSON-RPC answers (`result` or `error`):
   - `get_instruments?currency=BTC&kind=option`: strike, call or put, expiry, contract size (1 coin).
