@@ -9,94 +9,141 @@ import {
   indicatorTemplateKey,
   matchesTemplate,
   resetIndicator,
-  sanitizeHideOn,
+  sanitizeShowOn,
   sanitizeIndicatorDefaults,
   sanitizeIndicatorSpecs,
   sanitizeIndicatorTemplates,
   templateOf,
+  visibilityIntervals,
 } from './indicatorSettings';
+import { intervalLabel } from './intervalPicker';
 
-describe('sanitizeHideOn', () => {
-  it('keeps known kinds once, in order, and drops everything else', () => {
-    expect(sanitizeHideOn(['hours', 'minutes', 'minutes', 'years', 3, null])).toEqual(['minutes', 'hours']);
-    for (const bad of [undefined, null, 'minutes', 5, {}, []]) expect(sanitizeHideOn(bad)).toEqual([]);
+const STANDARD = ['1m', '2m', '3m', '5m', '10m', '15m', '30m', '45m', '1h', '90m', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1M', '3M', '6M', '12M'];
+/** Every standard interval and the custom 2h and 20m, without the minute ones. */
+const NOT_MINUTES = ['1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1M', '3M', '6M', '12M'];
+
+describe('visibilityIntervals', () => {
+  it('lists the standard, custom and extra intervals once each, shortest first, with no seconds', () => {
+    expect(visibilityIntervals([])).toEqual(STANDARD);
+    const out = visibilityIntervals(['2h', '20m'], ['7m', '20m', '1d']);
+    expect(out).toEqual([...STANDARD.slice(0, 4), '7m', '10m', '15m', '20m', ...STANDARD.slice(6)]);
+    expect(out.map(intervalLabel).at(-1)).toBe('1Y');
+    expect(out.some((iv) => iv.endsWith('s'))).toBe(false);
+  });
+});
+
+describe('sanitizeShowOn', () => {
+  it('keeps canonical intervals once, by length, and reads a non-list as all intervals', () => {
+    expect(sanitizeShowOn(['1h', 'bad', '1h', '60m', '5m', 3, null])).toEqual(['5m', '1h']);
+    expect(sanitizeShowOn([])).toEqual([]);
+    for (const bad of [undefined, null, '1h', 5, {}]) expect(sanitizeShowOn(bad)).toBeUndefined();
   });
 });
 
 describe('sanitizeIndicatorSpecs', () => {
-  it('removes an empty or garbage hideOn and leaves other specs and non-objects alone', () => {
+  const load = (raw: unknown[]) => sanitizeIndicatorSpecs(raw, ['2h', '20m']);
+
+  it('turns old hidden kinds into the intervals to show on, and never keeps hideOn', () => {
+    expect(load([{ id: 'a', hideOn: ['minutes'] }])).toEqual([{ id: 'a', showOn: NOT_MINUTES }]);
+    expect(load([{ id: 'b', hideOn: ['days', 'x'] }])).toEqual([{ id: 'b', showOn: visibilityIntervals(['20m']).filter((iv) => !iv.endsWith('d')) }]);
+    expect(load([{ id: 'c', hideOn: ['minutes', 'hours', 'days', 'weeks', 'months'] }])).toEqual([{ id: 'c', showOn: [] }]);
+  });
+
+  it('reads an empty or garbage hideOn as all intervals, and leaves other specs and non-objects alone', () => {
     const plain = { id: 'a', kind: 'sma' };
-    const out = sanitizeIndicatorSpecs<unknown>([plain, { id: 'b', hideOn: ['days', 'x'] }, { id: 'c', hideOn: 'days' }, { id: 'd', hideOn: [] }, 7, null]);
+    const out = load([plain, { id: 'b', hideOn: [] }, { id: 'c', hideOn: ['x'] }, { id: 'd', hideOn: 'days' }, 7, null]);
     expect(out[0]).toBe(plain);
-    expect(out.slice(1)).toEqual([{ id: 'b', hideOn: ['days'] }, { id: 'c' }, { id: 'd' }, 7, null]);
+    expect(out.slice(1)).toEqual([{ id: 'b' }, { id: 'c' }, { id: 'd' }, 7, null]);
+  });
+
+  it('cleans showOn, which wins over hideOn, and drops a bad one', () => {
+    const out = load([
+      { id: 'a', showOn: ['1h', 'bad', '1h', '5m'] },
+      { id: 'b', showOn: ['1m'], hideOn: ['minutes'] },
+      { id: 'c', showOn: [], hideOn: ['days'] },
+      { id: 'd', showOn: 'x' },
+    ]);
+    expect(out).toEqual([{ id: 'a', showOn: ['5m', '1h'] }, { id: 'b', showOn: ['1m'] }, { id: 'c', showOn: [] }, { id: 'd' }]);
   });
 });
 
 describe('sanitizeIndicatorDefaults', () => {
   it('keeps known built-in kinds with params clamped and finite', () => {
     const out = sanitizeIndicatorDefaults({
-      ema: { params: { length: 99999, other: 3 }, hideOn: ['weeks', 'zzz'] },
+      ema: { params: { length: 99999, other: 3 }, showOn: ['1w', 'zzz'] },
       bb: { params: { length: NaN, mult: -4 } },
       pine: { params: {} },
       ghost: { params: {} },
       sma: 'x',
       rsi: null,
-    });
-    expect(out).toEqual({ ema: { params: { length: 2000 }, hideOn: ['weeks'] }, bb: { params: { length: 20, mult: 0.1 }, hideOn: [] } });
+    }, []);
+    expect(out).toEqual({ ema: { params: { length: 2000 }, showOn: ['1w'] }, bb: { params: { length: 20, mult: 0.1 } } });
+  });
+  it('turns a default saved with hidden kinds into intervals to show on', () => {
+    const read = sanitizeIndicatorDefaults({ ema: { params: {}, hideOn: ['minutes'] }, sma: { params: {} } }, ['2h', '20m']);
+    expect(read.ema.showOn).toEqual(NOT_MINUTES);
+    expect('hideOn' in read.ema || 'hideOn' in read.sma || 'showOn' in read.sma).toBe(false);
   });
   it('reads nothing from non-objects', () => {
-    for (const bad of [undefined, null, 'x', 4, []]) expect(sanitizeIndicatorDefaults(bad)).toEqual({});
+    for (const bad of [undefined, null, 'x', 4, []]) expect(sanitizeIndicatorDefaults(bad, [])).toEqual({});
   });
   it('cleanIndicatorDefault refuses Pine', () => {
-    expect(cleanIndicatorDefault('pine', { params: {}, hideOn: [] })).toBeNull();
-    expect(cleanIndicatorDefault('sma', { params: { length: 20 }, hideOn: ['days'] })).toEqual({ params: { length: 20 }, hideOn: ['days'] });
+    expect(cleanIndicatorDefault('pine', { params: {} }, [])).toBeNull();
+    expect(cleanIndicatorDefault('sma', { params: { length: 20 }, showOn: ['1d'] }, [])).toEqual({ params: { length: 20 }, showOn: ['1d'] });
   });
 });
 
 describe('indicatorDrawn', () => {
-  const spec = { visible: true, hideOn: ['minutes' as const] };
-  it('hides on the chosen kind only', () => {
-    expect(indicatorDrawn(spec, '5m')).toBe(false);
-    for (const tf of ['30s', '1h', '1d', '1w', '1M']) expect(indicatorDrawn(spec, tf)).toBe(true);
+  const spec = { visible: true, showOn: ['5m' as const, '1d' as const] };
+  it('draws on every interval without a showOn list', () => {
+    for (const tf of ['1m', '7m', '1d', '12M', '', null, undefined]) expect(indicatorDrawn({ visible: true }, tf)).toBe(true);
+  });
+  it('draws on the listed intervals only', () => {
+    for (const tf of ['5m', '1d']) expect(indicatorDrawn(spec, tf)).toBe(true);
+    for (const tf of ['1m', '15m', '1h', '1w', '', null]) expect(indicatorDrawn(spec, tf)).toBe(false);
+  });
+  it('draws nowhere with an empty list', () => {
+    for (const tf of ['1m', '1d', '1M']) expect(indicatorDrawn({ visible: true, showOn: [] }, tf)).toBe(false);
   });
   it('is never drawn when not visible', () => {
     expect(indicatorDrawn({ visible: false }, '1h')).toBe(false);
-  });
-  it('draws on an unknown or empty timeframe, or with no hideOn', () => {
-    for (const tf of ['', 'xyz', null, undefined]) expect(indicatorDrawn(spec, tf)).toBe(true);
-    expect(indicatorDrawn({ visible: true, hideOn: [] }, '5m')).toBe(true);
-    expect(indicatorDrawn({ visible: true }, '5m')).toBe(true);
+    expect(indicatorDrawn({ ...spec, visible: false }, '5m')).toBe(false);
   });
 });
 
 describe('resetIndicator', () => {
   it('goes back to the built-in values without a saved default', () => {
-    const s = { ...defaultIndicator('ema'), hideOn: ['days' as const] };
+    const s = { ...defaultIndicator('ema'), showOn: ['1d' as const] };
     s.params = { length: 3 };
     const r = resetIndicator(s, null);
     expect(r.params).toEqual({ length: 200 });
-    expect('hideOn' in r).toBe(false);
+    expect('showOn' in r).toBe(false);
     expect(r.id).toBe(s.id);
   });
-  it('goes back to the saved default', () => {
+  it('goes back to the saved default, an empty list included', () => {
     const s = defaultIndicator('ema');
-    const r = resetIndicator(s, { params: { length: 55 }, hideOn: ['hours'] });
-    expect([r.params, r.hideOn]).toEqual([{ length: 55 }, ['hours']]);
+    const r = resetIndicator(s, { params: { length: 55 }, showOn: ['1h'] });
+    expect([r.params, r.showOn]).toEqual([{ length: 55 }, ['1h']]);
+    expect(resetIndicator(s, { params: {}, showOn: [] }).showOn).toEqual([]);
   });
   it('clears a Pine script inputs, calculation and hiding, and keeps its source', () => {
-    const s = { ...defaultIndicator('pine'), inputs: { Fast: 3 }, calculation: { timeframe: 'W', gaps: false }, hideOn: ['days' as const] };
-    const r = resetIndicator(s, { params: {}, hideOn: ['hours'] });
+    const s = { ...defaultIndicator('pine'), inputs: { Fast: 3 }, calculation: { timeframe: 'W', gaps: false }, showOn: ['1d' as const] };
+    const r = resetIndicator(s, { params: {}, showOn: ['1h'] });
     expect(r.inputs).toEqual({});
     expect('calculation' in r).toBe(false);
-    expect('hideOn' in r).toBe(false);
+    expect('showOn' in r).toBe(false);
     expect(r.source).toBe(s.source);
   });
 });
 
 describe('defaultIndicator with a saved default', () => {
-  it('starts from its params and hideOn', () => {
-    const s = defaultIndicator('bb', { params: { length: 30, mult: 3 }, hideOn: ['months'] });
-    expect([s.params, s.hideOn]).toEqual([{ length: 30, mult: 3 }, ['months']]);
+  it('starts from its params and showOn', () => {
+    const saved = { params: { length: 30, mult: 3 }, showOn: ['1M' as const] };
+    const s = defaultIndicator('bb', saved);
+    expect([s.params, s.showOn]).toEqual([{ length: 30, mult: 3 }, ['1M']]);
+    expect(s.showOn).not.toBe(saved.showOn);
+    expect(defaultIndicator('bb', { params: {}, showOn: [] }).showOn).toEqual([]);
+    expect('showOn' in defaultIndicator('bb', { params: {} })).toBe(false);
   });
 });
 
@@ -115,7 +162,7 @@ describe('indicator style', () => {
       { id: 'b', style: { plots: {} } },
       { id: 'c', style: 'x' },
       { id: 'd', style: { plots: { k: { color: '#AABBCC', lineStyle: 'dotted' } }, valuesInStatusLine: false } },
-    ]);
+    ], []);
     expect(out).toEqual([
       { id: 'a', style: { plots: { ema_EMA: { opacity: 100, width: 4 } }, precision: 8 } },
       { id: 'b' },
@@ -126,48 +173,57 @@ describe('indicator style', () => {
 
   it('resetIndicator restores the saved default style, or removes it', () => {
     const styled = { ...defaultIndicator('ema'), style: { precision: 2 } };
-    const saved = { params: { length: 9 }, hideOn: [], style: { labelsOnScale: false } };
+    const saved = { params: { length: 9 }, style: { labelsOnScale: false } };
     expect(resetIndicator(styled, saved).style).toEqual({ labelsOnScale: false });
     expect(resetIndicator(styled, saved).style).not.toBe(saved.style);
     expect('style' in resetIndicator(styled, null)).toBe(false);
-    expect('style' in resetIndicator(styled, { params: {}, hideOn: [] })).toBe(false);
+    expect('style' in resetIndicator(styled, { params: {} })).toBe(false);
     const pine = { ...defaultIndicator('pine'), style: { precision: 2 } };
     expect('style' in resetIndicator(pine, undefined)).toBe(false);
   });
 
   it('Save as default round-trips the style, and defaultIndicator copies it', () => {
     const style = { plots: { ema_EMA: { visible: false } }, precision: 3 };
-    const clean = sanitizeIndicatorDefaults({ ema: { params: { length: 12 }, hideOn: [], style } });
+    const clean = sanitizeIndicatorDefaults({ ema: { params: { length: 12 }, style } }, []);
     expect(clean.ema.style).toEqual(style);
-    expect(cleanIndicatorDefault('ema', { params: {}, hideOn: [], style: { precision: 99 } })?.style).toEqual({ precision: 8 });
-    expect('style' in (cleanIndicatorDefault('ema', { params: {}, hideOn: [], style: {} }) ?? {})).toBe(false);
+    expect(cleanIndicatorDefault('ema', { params: {}, style: { precision: 99 } }, [])?.style).toEqual({ precision: 8 });
+    expect('style' in (cleanIndicatorDefault('ema', { params: {}, style: {} }, []) ?? {})).toBe(false);
     const fresh = defaultIndicator('ema', clean.ema);
     expect(fresh.style).toEqual(style);
     expect(fresh.style).not.toBe(clean.ema.style);
-    expect('style' in defaultIndicator('ema', { params: {}, hideOn: [] })).toBe(false);
+    expect('style' in defaultIndicator('ema', { params: {} })).toBe(false);
   });
 });
 
 describe('indicator templates', () => {
   const style = { plots: { ema_EMA: { width: 3 as const } }, precision: 3 };
 
-  it('round-trips params, style and hideOn of a built-in kind, replacing what the spec had', () => {
-    const from = { ...defaultIndicator('ema'), params: { length: 21 }, style, hideOn: ['days' as const] };
+  it('round-trips params, style and showOn of a built-in kind, replacing what the spec had', () => {
+    const from = { ...defaultIndicator('ema'), params: { length: 21 }, style, showOn: ['1d' as const] };
     const t = templateOf(from, 'Swing');
     const onto = { ...defaultIndicator('ema'), params: { length: 5 } };
     const r = applyTemplate(onto, t);
-    expect([r.id, r.color, r.params, r.style, r.hideOn]).toEqual([onto.id, onto.color, { length: 21 }, style, ['days']]);
+    expect([r.id, r.color, r.params, r.style, r.showOn]).toEqual([onto.id, onto.color, { length: 21 }, style, ['1d']]);
     expect(r.style).not.toBe(t.style);
     expect([matchesTemplate(onto, t), matchesTemplate(r, t)]).toEqual([false, true]);
   });
 
   it('clears what the template does not hold', () => {
     const plain = templateOf(defaultIndicator('ema'), 'Plain');
-    const r = applyTemplate({ ...defaultIndicator('ema'), style, hideOn: ['days'] }, plain);
-    expect(['style' in r, 'hideOn' in r]).toEqual([false, false]);
+    const r = applyTemplate({ ...defaultIndicator('ema'), style, showOn: ['1d'] }, plain);
+    expect(['style' in r, 'showOn' in r]).toEqual([false, false]);
     const pine = { ...defaultIndicator('pine'), inputs: { Fast: 3 }, calculation: { timeframe: 'W' } };
     const cleared = applyTemplate(pine, templateOf(defaultIndicator('pine'), 'Plain'));
     expect([cleared.inputs, 'calculation' in cleared, cleared.source]).toEqual([{}, false, pine.source]);
+  });
+
+  it('round-trips an empty interval list, which is not the same as all intervals', () => {
+    const none = { ...defaultIndicator('ema'), showOn: [] };
+    const t = templateOf(none, 'Off');
+    const all = defaultIndicator('ema');
+    expect([t.showOn, applyTemplate(all, t).showOn]).toEqual([[], []]);
+    expect([matchesTemplate(all, t), matchesTemplate(none, t), matchesTemplate(none, templateOf(all, 'All'))]).toEqual([false, true, false]);
+    expect(resetIndicator(all, { params: {}, showOn: t.showOn }).showOn).toEqual([]);
   });
 
   it('round-trips the inputs and calculation of a Pine script, and keys it by its title', () => {
@@ -179,7 +235,7 @@ describe('indicator templates', () => {
 
   it('matches settings whatever order their keys were made in', () => {
     const spec = { ...defaultIndicator('bb'), params: { mult: 3, length: 10 } };
-    expect(matchesTemplate(spec, { name: 'a', params: { length: 10, mult: 3 }, hideOn: [] })).toBe(true);
+    expect(matchesTemplate(spec, { name: 'a', params: { length: 10, mult: 3 } })).toBe(true);
   });
 
   it('drops bad stored templates and cleans the rest', () => {
@@ -192,18 +248,22 @@ describe('indicator templates', () => {
         { name: 'no params' },
         { name: 'bad params', params: 'x' },
         { name: ' Long ', params: { length: 99999, other: 1 }, style: { precision: 99 }, hideOn: ['weeks', 'zzz'] },
+        { name: 'Short', params: {}, showOn: ['1h', 'bad', '5m'], hideOn: ['minutes'] },
       ],
       ghost: [{ name: 'a', params: {} }],
       pine: [{ name: 'a', inputs: {} }],
       'pine:': [{ name: 'a', inputs: {} }],
       'pine:Mine': [{ name: 'bad', inputs: 4 }, { name: 'ok', inputs: { Fast: 3, Bad: { x: 1 }, Nan: NaN }, calculation: { timeframe: 'D', gaps: 'yes' }, hideOn: 'days' }],
       sma: 'x',
-    });
+    }, []);
     expect(out).toEqual({
-      ema: [{ name: 'Long', params: { length: 2000 }, hideOn: ['weeks'], style: { precision: 8 } }],
-      'pine:Mine': [{ name: 'ok', params: {}, inputs: { Fast: 3 }, calculation: { timeframe: 'D' }, hideOn: [] }],
+      ema: [
+        { name: 'Long', params: { length: 2000 }, style: { precision: 8 }, showOn: visibilityIntervals([]).filter((iv) => !iv.endsWith('w')) },
+        { name: 'Short', params: { length: 200 }, showOn: ['5m', '1h'] },
+      ],
+      'pine:Mine': [{ name: 'ok', params: {}, inputs: { Fast: 3 }, calculation: { timeframe: 'D' } }],
     });
-    for (const bad of [undefined, null, 'x', 4, []]) expect(sanitizeIndicatorTemplates(bad)).toEqual({});
+    for (const bad of [undefined, null, 'x', 4, []]) expect(sanitizeIndicatorTemplates(bad, [])).toEqual({});
   });
 });
 
@@ -214,10 +274,10 @@ describe('options studies', () => {
   });
 
   it('drops a saved default whose choice is not one of the choices', () => {
-    const read = sanitizeIndicatorDefaults({ 'gex-profile': { params: { expiry: 7 }, hideOn: [] }, 'expected-move': { params: { expiry: 1 }, hideOn: [] } });
+    const read = sanitizeIndicatorDefaults({ 'gex-profile': { params: { expiry: 7 } }, 'expected-move': { params: { expiry: 1 } } }, []);
     expect(read['gex-profile'].params).toEqual({ expiry: 1 });
     expect(read['expected-move'].params).toEqual({ expiry: 1 });
-    expect(cleanIndicatorDefault('expected-move', { params: { expiry: 0.5 } })?.params).toEqual({ expiry: 0 });
+    expect(cleanIndicatorDefault('expected-move', { params: { expiry: 0.5 } }, [])?.params).toEqual({ expiry: 0 });
   });
 
   it('lists its colour rows for the Style tab', () => {
@@ -231,8 +291,8 @@ describe('order book heatmap', () => {
     const style = { plots: { 'order-book-heatmap_Heat': { color: '#112233', visible: false } } };
     const spec = { ...defaultIndicator('order-book-heatmap'), style };
     expect(spec.params).toEqual({});
-    expect(sanitizeIndicatorSpecs([spec])[0]).toMatchObject({ kind: 'order-book-heatmap', style });
-    expect(sanitizeIndicatorDefaults({ 'order-book-heatmap': { params: {}, hideOn: [], style } })['order-book-heatmap']).toMatchObject({ style });
+    expect(sanitizeIndicatorSpecs([spec], [])[0]).toMatchObject({ kind: 'order-book-heatmap', style });
+    expect(sanitizeIndicatorDefaults({ 'order-book-heatmap': { params: {}, style } }, [])['order-book-heatmap']).toMatchObject({ style });
     expect(plotRowsBuiltin(spec).map((r) => [r.title, r.paintOnly])).toEqual([['Heat', true]]);
     expect(computeIndicator(spec, [])).toEqual([]);
   });

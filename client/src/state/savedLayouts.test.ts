@@ -59,6 +59,33 @@ describe('named layouts in the app store', () => {
     expect(app.getState().layoutDirty).toBe(false);
   });
 
+  it('a named layout saved with hidden timeframe kinds opens with the intervals to show on and is not marked unsaved', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...base, customTimeframes: ['7h'] }));
+    const first = await fresh();
+    first.getState().init();
+    first.getState().flushPersist();
+    // exactly what an earlier version wrote: the indicator's hidden kinds
+    const saved = stored('savedLayouts.v1');
+    saved.autosave = false;
+    saved.layouts[0].layout.charts[0].indicators = [{ id: 'a', kind: 'ema', params: { length: 20 }, color: '#111111', visible: true, hideOn: ['minutes'] }];
+    seedRaw('savedLayouts.v1', JSON.stringify(saved));
+    seedRaw('layout.v1', JSON.stringify(saved.layouts[0].layout));
+    const migrated = ['1h', '2h', '4h', '6h', '7h', '8h', '12h', '1d', '3d', '1w', '1M', '3M', '6M', '12M'];
+
+    const app = await fresh();
+    app.getState().init();
+    const shown = () => chartOf(app).getState().indicators[0].showOn;
+    expect(shown()).toEqual(migrated);
+    expect(app.getState().layoutDirty).toBe(false);
+
+    // and the same when it is opened again from the list
+    const oldId = app.getState().savedLayouts.currentId;
+    app.getState().createLayout('Other');
+    expect(app.getState().openLayout(oldId)).toBe(true);
+    expect(shown()).toEqual(migrated);
+    expect(app.getState().layoutDirty).toBe(false);
+  });
+
   it('a corrupt savedLayouts.v1 is replaced by a seed and layout.v1 is left alone', async () => {
     seedRaw('savedLayouts.v1', '{oops');
     const layoutRaw = JSON.stringify({ nonsense: true });

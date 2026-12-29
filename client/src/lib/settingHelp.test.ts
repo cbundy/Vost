@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { anchorsOf } from '../../../scripts/guide-anchors.ts';
-import { TIMEFRAME_KINDS } from './drawingStyle';
 import { INDICATOR_META, type IndicatorKind } from './indicatorCompute';
 import { paramHelpId, SETTING_HELP, type SettingHelp } from './settingHelp';
 
@@ -12,7 +11,8 @@ const params = Object.values(INDICATOR_META).flatMap((m) => m.params.map((p) => 
 // The Style tab's settings (the plot row's colour popover included), Visibility, Pine Calculation and Template.
 const others = [
   ...['plot', 'priceLine', 'opacity', 'thickness', 'lineStyle', 'precision', 'labelsOnScale', 'valuesInStatusLine', 'inputsInStatusLine'].map((s) => `style.${s}`),
-  ...TIMEFRAME_KINDS.map((k) => `visibility.${k}`),
+  'visibility.allIntervals',
+  'visibility.intervals',
   'calculation.timeframe',
   'calculation.gaps',
   'template',

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { INDICATOR_META, type IndicatorSpec } from '../lib/indicatorCompute';
-import { TIMEFRAME_KINDS, type TimeframeKind } from '../lib/drawingStyle';
 import {
   applyTemplate,
   indicatorShortName,
@@ -20,6 +19,7 @@ import { SettingHelpButton } from './HelpPopover';
 import { PanelRightIcon, SearchIcon } from './Icons';
 import { IndicatorStyleTab } from './IndicatorStyleTab';
 import { IndicatorTemplateMenu } from './IndicatorTemplateMenu';
+import { IndicatorVisibilityTab } from './IndicatorVisibilityTab';
 import { Modal } from './Modal';
 import { NumField } from './NumField';
 import { ParamSelect } from './ParamSelect';
@@ -28,7 +28,6 @@ import { PineCalculationSection, PineInputList } from './PineInputControl';
 type Tab = 'source' | 'style' | 'visibility';
 const TAB_LABEL: Record<Tab, string> = { source: 'Source', style: 'Style', visibility: 'Visibility' };
 const TABS: Tab[] = ['source', 'style', 'visibility'];
-const KIND_LABEL: Record<TimeframeKind, string> = { seconds: 'Seconds', minutes: 'Minutes', hours: 'Hours', days: 'Days', weeks: 'Weeks', months: 'Months' };
 const NO_TEMPLATES: readonly IndicatorTemplate[] = [];
 const NO_MATCH = <p className="muted-2 ds-hint">No settings on this tab match the search.</p>;
 /** Whether a row with this label passes the settings search. */
@@ -123,7 +122,7 @@ export function IndicatorSettingsDialog({ id, onClose }: { id: string; onClose: 
         }}
         onDelete={(name) => deleteTemplate(key, name)}
         {...(spec.kind !== 'pine' && {
-          onUseForNew: () => setIndicatorDefault(spec.kind, { params: spec.params, hideOn: spec.hideOn ?? [], ...(spec.style && { style: spec.style }) }),
+          onUseForNew: () => setIndicatorDefault(spec.kind, { params: spec.params, ...(spec.showOn && { showOn: spec.showOn }), ...(spec.style && { style: spec.style }) }),
         })}
         onReset={() => replace(resetIndicator(spec, saved))}
       />
@@ -138,7 +137,7 @@ export function IndicatorSettingsDialog({ id, onClose }: { id: string; onClose: 
         {tab === 'source' && spec.kind !== 'pine' && <BuiltinSource spec={spec} match={match} onParam={(k, n) => updateIndicator(id, { params: { [k]: n } })} />}
         {tab === 'source' && spec.kind === 'pine' && <PineSource id={id} spec={spec} run={run} match={match} />}
         {tab === 'style' && <IndicatorStyleTab spec={spec} run={run} match={match} onStyle={(style) => updateIndicator(id, { style })} />}
-        {tab === 'visibility' && <Visibility spec={spec} match={match} onHideOn={(hideOn) => updateIndicator(id, { hideOn })} />}
+        {tab === 'visibility' && <IndicatorVisibilityTab spec={spec} match={match} onShowOn={(showOn) => updateIndicator(id, { showOn })} />}
       </div>
     </Modal>
   );
@@ -209,32 +208,6 @@ function PineSource({ id, spec, run, match }: { id: string; spec: IndicatorSpec;
           help
         />
       )}
-    </>
-  );
-}
-
-function Visibility({ spec, match, onHideOn }: { spec: IndicatorSpec; match: Match; onHideOn: (hideOn: TimeframeKind[]) => void }) {
-  const hidden = new Set(spec.hideOn ?? []);
-  const setHidden = (k: TimeframeKind, hide: boolean) => {
-    const next = new Set(hidden);
-    if (hide) next.add(k);
-    else next.delete(k);
-    onHideOn(TIMEFRAME_KINDS.filter((x) => next.has(x)));
-  };
-  const kinds = TIMEFRAME_KINDS.filter((k) => match(KIND_LABEL[k]));
-  if (kinds.length === 0) return NO_MATCH;
-  return (
-    <>
-      <h3 className="ds-section">Show on these timeframes</h3>
-      {kinds.map((k) => (
-        <div className="ds-row" key={k}>
-          <span className="ds-label">
-            {KIND_LABEL[k]}
-            <SettingHelpButton id={`visibility.${k}`} />
-          </span>
-          <input type="checkbox" checked={!hidden.has(k)} aria-label={KIND_LABEL[k]} onChange={(e) => setHidden(k, !e.target.checked)} />
-        </div>
-      ))}
     </>
   );
 }

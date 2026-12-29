@@ -114,13 +114,13 @@ describe('priceLegendRows', () => {
     ]);
   });
 
-  it('gives a timeframe kind that is turned off no row, hidden or not', () => {
-    const off = spec('ema', { hideOn: ['minutes'] });
+  it('gives an interval that is not listed no row, hidden or not', () => {
+    const off = spec('ema', { showOn: ['1d'] });
     const keep = spec('sma');
     expect(priceLegendRows([off, keep], '5m', {}).map((r) => r.id)).toEqual([keep.id]);
     expect(priceLegendRows([off, keep], '1d', {}).map((r) => r.id)).toEqual([off.id, keep.id]);
-    // A hidden indicator that is also off for the kind has no row either: Show would draw nothing.
-    const hiddenOff = spec('ema', { hideOn: ['minutes'], visible: false });
+    // A hidden indicator that is also off for the interval has no row either: Show would draw nothing.
+    const hiddenOff = spec('ema', { showOn: ['1d'], visible: false });
     expect(priceLegendRows([hiddenOff], '5m', {})).toEqual([]);
     expect(priceLegendRows([hiddenOff], '1d', {}).map((r) => r.hidden)).toEqual([true]);
   });

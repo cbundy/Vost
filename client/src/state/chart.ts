@@ -298,7 +298,7 @@ export interface ChartState {
   removeIndicator(id: string): void;
   /** Removes several indicators in one update. */
   removeIndicators(ids: readonly string[]): void;
-  updateIndicator(id: string, patch: Partial<Pick<IndicatorSpec, 'params' | 'color' | 'visible' | 'source' | 'hideOn' | 'style'>> & { inputs?: Record<string, PineInputValue>; calculation?: PineCalculation }): void;
+  updateIndicator(id: string, patch: Partial<Pick<IndicatorSpec, 'params' | 'color' | 'visible' | 'source' | 'showOn' | 'style'>> & { inputs?: Record<string, PineInputValue>; calculation?: PineCalculation }): void;
   /** Replaces a whole indicator spec (the settings dialog's Cancel and Reset); Pine reruns when what it computes from differs. */
   restoreIndicator(id: string, spec: IndicatorSpec): void;
   /** The indicator whose settings dialog this chart shows (not saved). */
@@ -348,7 +348,6 @@ export interface ChartState {
 
 export type ChartStore = StoreApi<ChartState>;
 
-/** A spec with an empty `hideOn` list stored as no list at all. */
 const RISK_NEEDS_STOP = 'Risk per trade needs a stop loss';
 
 /** Risk sizing is set but no stop loss is on (Pine sizes in its own script, so it is exempt). */
@@ -395,10 +394,11 @@ export async function withRoleSources(config: BacktestConfig): Promise<BacktestC
   };
 }
 
-function withoutEmptyHideOn(spec: IndicatorSpec): IndicatorSpec {
+/** A spec as it is stored: no `showOn` key for all intervals (an empty list stays: no interval) and no empty style. */
+function tidySpec(spec: IndicatorSpec): IndicatorSpec {
   let out = spec;
-  if (out.hideOn && out.hideOn.length === 0) {
-    const { hideOn: _unused, ...rest } = out;
+  if ('showOn' in out && !out.showOn) {
+    const { showOn: _unused, ...rest } = out;
     void _unused;
     out = rest;
   }
@@ -1098,7 +1098,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
       set({
         indicators: get().indicators.map((i) =>
           i.id === id
-            ? withoutEmptyHideOn({
+            ? tidySpec({
                 ...i,
                 ...patch,
                 params: { ...i.params, ...(patch.params ?? {}) },
@@ -1115,7 +1115,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     restoreIndicator(id, spec) {
       const before = get().indicators.find((i) => i.id === id);
       if (!before) return;
-      const next = withoutEmptyHideOn({ ...spec, id });
+      const next = tidySpec({ ...spec, id });
       set({ indicators: get().indicators.map((i) => (i.id === id ? next : i)) });
       env.onPrefsChange();
       const same = (a: object | undefined, b: object | undefined) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});

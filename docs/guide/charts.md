@@ -97,7 +97,7 @@ The **Template** row shows **No template**, or the name of the saved template wh
 - choosing a template applies it, and the **✕** beside it deletes it;
 - **Save as template...** asks for a name, and asks before it overwrites one that exists;
 - **Use these settings for new ones** (built-in indicators only) makes new indicators of this kind start from these settings, style included;
-- **Reset to original settings** brings the inputs, style and visibility back to those saved for new ones, or else the built-in values (for a Pine script it clears the input, calculation and style overrides and shows it on every timeframe).
+- **Reset to original settings** brings the inputs, style and visibility back to those saved for new ones, or else the built-in values (for a Pine script it clears the input, calculation and style overrides and shows it on all intervals).
 
 ![The Template menu with a saved template](../evidence/indicator-settings/indicator-settings-template-menu-desktop.png)
 
@@ -155,11 +155,11 @@ The colour button opens swatches, a custom colour, **Opacity**, and for line-dra
 
 #### Visibility by timeframe
 
-The **Visibility** tab has one checkbox per timeframe kind (Seconds, Minutes, Hours, Days, Weeks, Months), all on by default. An indicator turned off for the chart's current kind is not drawn at all: no lines, no pane and legend, no bar colours. It comes back when you move to a kind that is on.
+The **Visibility** tab has an **All intervals** switch, on by default. Turn it off to show the indicator on chosen intervals only: the **Intervals** button (**1 selected**, say) opens a checklist of the standard intervals, your saved custom intervals and the chart's current one, which starts ticked. On an interval that is not ticked the indicator is not drawn at all: no lines, no pane and legend, no bar colours. It comes back when you move to one that is ticked. With none ticked it is drawn nowhere; turning **All intervals** back on forgets the list.
 
-![The Visibility tab with Minutes off](../evidence/indicator-settings/indicator-settings-visibility-desktop.png)
+![The Visibility tab with All intervals off and the interval checklist open](../evidence/indicator-settings/indicator-settings-visibility-list-desktop.png)
 
-![An RSI hidden on minutes: its pane is gone and the Pine pane stays](../evidence/indicator-settings/indicator-settings-rsi-hidden-desktop.png)
+![An RSI shown on 1d only, on a 1m chart: its pane is gone and the Pine pane stays](../evidence/indicator-settings/indicator-settings-rsi-hidden-desktop.png)
 
 ## Quick ranges and the Range picker
 

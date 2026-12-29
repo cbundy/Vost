@@ -184,7 +184,7 @@ function sanitizeBtRoles(config: BacktestConfig): BacktestConfig {
 }
 
 /** A chart's starting state from a saved record (`prefs.v1`, or one chart of `layout.v1`); bad fields fall back. */
-function chartInitialFrom(p: Partial<Prefs>): ChartInitial {
+function chartInitialFrom(p: Partial<Prefs>, custom: readonly Interval[]): ChartInitial {
   // A chart left on a provider that is gone opens on the default market, not on a fallback with the old symbol.
   const known = providers.some((x) => x.id === p.providerId);
   return {
@@ -192,12 +192,29 @@ function chartInitialFrom(p: Partial<Prefs>): ChartInitial {
     symbol: known ? (p.symbol ?? defaultPrefs.symbol) : defaultPrefs.symbol,
     timeframe: known ? (typeof p.timeframe === 'string' && canonicalInterval(p.timeframe) === p.timeframe ? p.timeframe : defaultPrefs.timeframe) : defaultPrefs.timeframe,
     bars: p.bars ?? defaultPrefs.bars,
-    indicators: Array.isArray(p.indicators) && p.indicators.length > 0 ? sanitizeIndicatorSpecs(p.indicators) : defaultPrefs.indicators,
+    indicators: Array.isArray(p.indicators) && p.indicators.length > 0 ? sanitizeIndicatorSpecs(p.indicators, custom) : defaultPrefs.indicators,
     btConfig: sanitizeBtRoles({ ...defaultPrefs.btConfig, ...(p.btConfig ?? {}) }),
     showTrades: p.showTrades ?? true,
     btRange: sanitizeTimeRange(p.btRange),
     priceScaleMode: sanitizePriceScaleMode(p.priceScaleMode),
     chartType: sanitizeChartType(p.chartType),
+  };
+}
+
+/**
+ * The named layouts with their indicators read as the charts read them, so a layout saved in an older shape does not
+ * count as changed against the chart that was opened from it.
+ */
+function sanitizeSavedIndicators(saved: sl.SavedLayoutsState, custom: readonly Interval[]): sl.SavedLayoutsState {
+  return {
+    ...saved,
+    layouts: saved.layouts.map((entry) => ({
+      ...entry,
+      layout: {
+        ...entry.layout,
+        charts: entry.layout.charts.map((c) => (Array.isArray(c.indicators) ? { ...c, indicators: sanitizeIndicatorSpecs(c.indicators, custom) } : c)),
+      },
+    })),
   };
 }
 
@@ -634,13 +651,13 @@ export const useStore = create<AppState>()((set, get) => {
    * Stops every chart the app has and builds the charts of a layout (else one chart from the saved prefs): the
    * state fields for them, with the charts not yet loading. Init and opening a named layout both use it.
    */
-  function buildLayout(layout: ParsedLayout | null, prefs: Prefs) {
+  function buildLayout(layout: ParsedLayout | null, prefs: Prefs, custom: readonly Interval[]) {
     for (const old of Object.values(get().charts)) old.getState().clearData();
     const arrangement = layout?.arrangement ?? getArrangement(DEFAULT_ARRANGEMENT_ID)!;
     const records: Array<Partial<Prefs> & { id?: string }> = layout ? layout.charts : [{ ...prefs, id: FIRST_CHART_ID }];
     const built = records.map((rec) => {
       const id = rec.id ?? FIRST_CHART_ID;
-      return [id, createChartStore(id, chartInitialFrom(rec), chartEnv)] as const;
+      return [id, createChartStore(id, chartInitialFrom(rec, custom), chartEnv)] as const;
     });
     return {
       charts: Object.fromEntries(built),
@@ -656,7 +673,7 @@ export const useStore = create<AppState>()((set, get) => {
   /** Makes a layout record the working layout: rebuilds the charts, writes `layout.v1` and the prefs, and loads each chart's data. */
   function applyLayoutRecord(record: LayoutRecord): void {
     writeLayout.cancel();
-    const fields = buildLayout(parseLayout(record), defaultPrefs);
+    const fields = buildLayout(parseLayout(record), defaultPrefs, get().customTimeframes);
     set(fields);
     saveJson(LAYOUT_KEY, layoutSnapshot(get()));
     persistPrefs();
@@ -787,7 +804,8 @@ export const useStore = create<AppState>()((set, get) => {
       const datasets = loadJson<Dataset[]>(DATASETS_KEY, []);
       // The charts are built from the saved layout, else from the saved prefs as one chart: they replace the placeholder the store opened with.
       const layout = parseLayout(loadJson<unknown>(LAYOUT_KEY, null));
-      const fields = buildLayout(layout, prefs);
+      const customTimeframes = sanitizeCustomTimeframes(prefs.customTimeframes);
+      const fields = buildLayout(layout, prefs, customTimeframes);
       set({
         watchlists: wl.loadWatchlists(providers),
         timeZone: isValidTimeZone(prefs.timeZone) ? prefs.timeZone : browserTimeZone(),
@@ -804,8 +822,8 @@ export const useStore = create<AppState>()((set, get) => {
         drawingsHidden: prefs.drawingsHidden === true,
         drawingDefaults: sanitizeDefaults(prefs.drawingDefaults, toolSettings),
         drawingRecentColors: sanitizeRecentColors(prefs.drawingRecentColors),
-        indicatorDefaults: sanitizeIndicatorDefaults(prefs.indicatorDefaults),
-        indicatorTemplates: sanitizeIndicatorTemplates(prefs.indicatorTemplates),
+        indicatorDefaults: sanitizeIndicatorDefaults(prefs.indicatorDefaults, customTimeframes),
+        indicatorTemplates: sanitizeIndicatorTemplates(prefs.indicatorTemplates, customTimeframes),
         drawingFavorites: sanitizeFavorites(prefs.drawingFavorites),
         intervalFavorites: sanitizeIntervalFavorites(prefs.intervalFavorites),
         domSettings: sanitizeDomSettings(prefs.domSettings),
@@ -824,13 +842,14 @@ export const useStore = create<AppState>()((set, get) => {
         highLowLabels: prefs.highLowLabels !== false,
         pineHigherBars: prefs.pineHigherBars === 'finished' ? 'finished' : 'forming',
         jobPlace: sanitizeJobSetting(prefs.jobPlace),
-        customTimeframes: sanitizeCustomTimeframes(prefs.customTimeframes),
+        customTimeframes,
         assistantModel: sanitizeModel(prefs.assistantModel),
         datasets: Array.isArray(datasets) ? datasets : [],
         ...fields,
       });
       // The named layouts: the first run, or a corrupt key, makes one "Unnamed" from the working layout (nothing else is touched).
-      const saved = sl.loadSavedLayouts();
+      const stored = sl.loadSavedLayouts();
+      const saved = stored && sanitizeSavedIndicators(stored, customTimeframes);
       if (saved) set({ savedLayouts: saved, layoutDirty: sl.isDirty(sl.currentEntry(saved), layoutSnapshot(get())) });
       else commitSaved(sl.seedFrom(layoutSnapshot(get())));
       // Another tab or an AI app changed the watchlists. An edit still waiting to be saved here is kept: its save wins.
@@ -1240,14 +1259,14 @@ export const useStore = create<AppState>()((set, get) => {
     setIndicatorDefault(kind, value) {
       const next = { ...get().indicatorDefaults };
       delete next[kind];
-      const valid = value ? cleanIndicatorDefault(kind, value) : null;
+      const valid = value ? cleanIndicatorDefault(kind, value, get().customTimeframes) : null;
       if (valid) next[kind] = valid;
       set({ indicatorDefaults: next });
       persistPrefs();
     },
 
     saveIndicatorTemplate(key, template) {
-      const valid = cleanIndicatorTemplate(key, template);
+      const valid = cleanIndicatorTemplate(key, template, get().customTimeframes);
       if (!valid) return;
       const list = get().indicatorTemplates[key] ?? [];
       const next = list.some((t) => t.name === valid.name) ? list.map((t) => (t.name === valid.name ? valid : t)) : [...list, valid];

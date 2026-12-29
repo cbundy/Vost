@@ -1816,38 +1816,38 @@ describe('replay', () => {
     };
     const fresh = await load({});
     expect(fresh.getState().indicatorDefaults).toEqual({});
-    fresh.getState().setIndicatorDefault('ema', { params: { length: 9999, bogus: 1 }, hideOn: ['minutes', 'nope' as never] });
-    fresh.getState().setIndicatorDefault('pine', { params: {}, hideOn: [] });
-    expect(fresh.getState().indicatorDefaults).toEqual({ ema: { params: { length: 2000 }, hideOn: ['minutes'] } });
+    fresh.getState().setIndicatorDefault('ema', { params: { length: 9999, bogus: 1 }, showOn: ['1h', 'nope' as never] });
+    fresh.getState().setIndicatorDefault('pine', { params: {} });
+    expect(fresh.getState().indicatorDefaults).toEqual({ ema: { params: { length: 2000 }, showOn: ['1h'] } });
     fresh.getState().flushPersist();
-    expect(stored('prefs.v1').indicatorDefaults).toEqual({ ema: { params: { length: 2000 }, hideOn: ['minutes'] } });
+    expect(stored('prefs.v1').indicatorDefaults).toEqual({ ema: { params: { length: 2000 }, showOn: ['1h'] } });
 
     const id = chartOf(fresh).getState().addIndicator('ema');
     const spec = chartOf(fresh).getState().indicators.find((i) => i.id === id)!;
-    expect([spec.params, spec.hideOn]).toEqual([{ length: 2000 }, ['minutes']]);
+    expect([spec.params, spec.showOn]).toEqual([{ length: 2000 }, ['1h']]);
     const rsiId = chartOf(fresh).getState().addIndicator('rsi');
     const rsi = chartOf(fresh).getState().indicators.find((i) => i.id === rsiId)!;
-    expect(rsi.hideOn).toBeUndefined();
+    expect(rsi.showOn).toBeUndefined();
     fresh.getState().flushPersist(); // nothing pending that could write over the prefs the next load seeds
 
     const again = await load({ indicatorDefaults: stored('prefs.v1').indicatorDefaults });
-    expect(again.getState().indicatorDefaults).toEqual({ ema: { params: { length: 2000 }, hideOn: ['minutes'] } });
+    expect(again.getState().indicatorDefaults).toEqual({ ema: { params: { length: 2000 }, showOn: ['1h'] } });
     again.getState().setIndicatorDefault('ema', null);
     expect(again.getState().indicatorDefaults).toEqual({});
     again.getState().flushPersist();
-    for (const bad of ['x', 5, [], null, { ghost: { params: {} }, ema: 'x', sma: [], rsi: { params: { length: 'a' }, hideOn: 'minutes' } }]) {
+    for (const bad of ['x', 5, [], null, { ghost: { params: {} }, ema: 'x', sma: [], rsi: { params: { length: 'a' }, showOn: '1h' } }]) {
       const d = (await load({ indicatorDefaults: bad })).getState().indicatorDefaults;
       expect(Object.keys(d).filter((k) => k !== 'rsi'), JSON.stringify(bad)).toEqual([]);
     }
   });
 
-  it('indicators read from prefs: a bad hideOn is cleaned, a spec without one loads as before', async () => {
+  it('indicators read from prefs: a bad showOn is cleaned, an old hideOn is migrated, a spec without one loads as before', async () => {
     vi.resetModules();
     const base = { color: '#111111', visible: true, params: { length: 5 } };
     seedRaw('prefs.v1',
       JSON.stringify({
-        providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100,
-        indicators: [{ id: 'a', kind: 'sma', ...base }, { id: 'b', kind: 'ema', ...base, hideOn: ['days', 'x', 3] }, { id: 'c', kind: 'rsi', ...base, hideOn: 'days' }],
+        providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, customTimeframes: ['20m', '7h'],
+        indicators: [{ id: 'a', kind: 'sma', ...base }, { id: 'b', kind: 'ema', ...base, showOn: ['1d', 'x', 3] }, { id: 'c', kind: 'rsi', ...base, showOn: '1d' }, { id: 'd', kind: 'macd', ...base, hideOn: ['minutes'] }],
       }),
     );
     vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
@@ -1855,11 +1855,13 @@ describe('replay', () => {
     st.getState().init();
     const ind = chartOf(st).getState().indicators;
     expect(ind[0]).toEqual({ id: 'a', kind: 'sma', ...base });
-    expect(ind[1].hideOn).toEqual(['days']);
-    expect('hideOn' in ind[2]).toBe(false);
+    expect(ind[1].showOn).toEqual(['1d']);
+    expect('showOn' in ind[2]).toBe(false);
+    expect(ind[3].showOn).toEqual(['1h', '2h', '4h', '6h', '7h', '8h', '12h', '1d', '3d', '1w', '1M', '3M', '6M', '12M']);
+    expect('hideOn' in ind[3]).toBe(false);
   });
 
-  it('updateIndicator keeps hideOn and params; restoreIndicator puts the opening spec back', async () => {
+  it('updateIndicator keeps showOn (an empty list too) and params; restoreIndicator puts the opening spec back', async () => {
     vi.resetModules();
     stubStorage();
     const { useStore } = await import('./store');
@@ -1867,11 +1869,13 @@ describe('replay', () => {
     const c = chartOf(useStore).getState();
     const id = c.addIndicator('ema');
     const opening = chartOf(useStore).getState().indicators.find((i) => i.id === id)!;
-    c.updateIndicator(id, { hideOn: ['minutes', 'hours'], params: { length: 12 } });
+    c.updateIndicator(id, { showOn: ['5m', '1h'], params: { length: 12 } });
     const edited = chartOf(useStore).getState().indicators.find((i) => i.id === id)!;
-    expect([edited.hideOn, edited.params]).toEqual([['minutes', 'hours'], { length: 12 }]);
-    c.updateIndicator(id, { hideOn: [] });
-    expect('hideOn' in chartOf(useStore).getState().indicators.find((i) => i.id === id)!).toBe(false);
+    expect([edited.showOn, edited.params]).toEqual([['5m', '1h'], { length: 12 }]);
+    c.updateIndicator(id, { showOn: [] });
+    expect(chartOf(useStore).getState().indicators.find((i) => i.id === id)!.showOn).toEqual([]);
+    c.updateIndicator(id, { showOn: undefined });
+    expect('showOn' in chartOf(useStore).getState().indicators.find((i) => i.id === id)!).toBe(false);
     c.restoreIndicator(id, opening);
     expect(chartOf(useStore).getState().indicators.find((i) => i.id === id)).toEqual(opening);
   });

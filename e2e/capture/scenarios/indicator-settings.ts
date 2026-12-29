@@ -37,7 +37,7 @@ async function count(page: Page, emaColor: string): Promise<Counts> {
 export const indicatorSettings: Scenario = {
   name: 'indicator-settings',
   description:
-    'Indicator settings: the gear opens a dialog with a Template row and Source, Style and Visibility tabs; edits are live and closing keeps them; search filters rows, a help popover opens and closes, the dialog pops out, drags and leaves the chart usable; a template is saved, applied, overwritten after a confirm and deleted; the Style tab restyles each plot; a length edit shows on the chart, an out-of-range value is refused, Minutes off removes the EMA on a minute chart, an RSI hidden on minutes drops its pane; Use these settings for new ones starts a new EMA and Reset to original settings goes back; VWAP and a Pine script; desktop and 360 px',
+    'Indicator settings: the gear opens a dialog with a Template row and Source, Style and Visibility tabs; edits are live and closing keeps them; search filters rows, a help popover opens and closes, the dialog pops out, drags and leaves the chart usable; a template is saved, applied, overwritten after a confirm and deleted; the Style tab restyles each plot; a length edit shows on the chart, an out-of-range value is refused, All intervals is switched off and the interval checklist opens, scrolls and closes alone, an EMA shown on 1h only is gone on a minute chart, an RSI shown on 1d only drops its pane there; Use these settings for new ones starts a new EMA and Reset to original settings goes back; VWAP and a Pine script; desktop and 360 px',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -64,6 +64,11 @@ export const indicatorSettings: Scenario = {
       await pickTimeframe(page, tf);
       await page.waitForTimeout(1500);
     };
+    const allIntervals = dlg.getByRole('switch', { name: 'All intervals', exact: true });
+    const intervalsButton = dlg.getByRole('button', { name: /^Intervals: / });
+    const checklist = page.getByRole('dialog', { name: 'Intervals', exact: true });
+    const box = (label: string) => checklist.getByRole('checkbox', { name: label, exact: true });
+    const ticked = () => checklist.locator('label').filter({ has: page.locator('input:checked') }).allTextContents();
     let emaColor = '';
     let basePanes = 0;
     const counts = async (label: string) => {
@@ -107,6 +112,16 @@ export const indicatorSettings: Scenario = {
         await ctx.screenshot('style-color');
         await dlg.getByRole('tab', { name: 'Visibility' }).click();
         await ctx.screenshot('visibility');
+        await allIntervals.click();
+        await intervalsButton.click();
+        await checklist.waitFor();
+        const lb = await checklist.boundingBox();
+        check('the interval checklist fits 360 px', !!lb && lb.x >= 0 && lb.x + lb.width <= 360 && lb.y >= 0 && lb.y + lb.height <= 740, JSON.stringify(lb));
+        await ctx.screenshot('visibility-list');
+        await page.keyboard.press('Escape');
+        await checklist.waitFor({ state: 'detached' });
+        check('Escape closed the checklist alone', await dlg.isVisible());
+        await allIntervals.click();
         await templateRow().click();
         await templateMenu.waitFor();
         const mb = await templateMenu.boundingBox();
@@ -344,39 +359,73 @@ export const indicatorSettings: Scenario = {
       await closeDialog();
     });
 
-    await ctx.step('Minutes off hides the EMA on a minute chart and it returns on an hour chart', async () => {
+    await ctx.step('the Visibility tab: All intervals on, then off with the chart interval ticked and a checklist that scrolls', async () => {
       await gear('Exponential moving average').click();
       await dlg.getByLabel('Length', { exact: true }).fill('20');
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
-      const boxes = await dlg.getByRole('checkbox').count();
-      check('six kinds, all on', boxes === 6 && (await dlg.getByRole('checkbox', { checked: true }).count()) === 6);
-      await dlg.getByLabel('Minutes', { exact: true }).uncheck();
+      check('All intervals is on', (await allIntervals.getAttribute('aria-checked')) === 'true');
+      check('no Intervals row while it is on', (await intervalsButton.count()) === 0);
+      await page.waitForTimeout(400); // the tab underline and the switch slide into place
       await ctx.screenshot('visibility');
+      await allIntervals.click();
+      check('off', (await allIntervals.getAttribute('aria-checked')) === 'false');
+      check('1 selected', (await intervalsButton.textContent())?.startsWith('1 selected') === true);
+      await ctx.screenshot('visibility-off');
+      await intervalsButton.click();
+      await checklist.waitFor();
+      const names = await checklist.locator('label').allTextContents();
+      check('standard intervals, shortest first', names.join(' ') === '1m 2m 3m 5m 10m 15m 30m 45m 1h 90m 2h 4h 6h 8h 12h 1d 3d 1w 1M 3M 6M 1Y', names.join(' '));
+      check('the current interval is ticked', (await ticked()).join() === '1d');
+      check('the checklist scrolls', await checklist.evaluate((el) => el.scrollHeight > el.clientHeight));
+      const [lb, cb] = [(await checklist.boundingBox())!, (await box('1d').boundingBox())!];
+      check('it opens with the ticked interval in view', cb.y >= lb.y && cb.y + cb.height <= lb.y + lb.height, `${cb.y} in ${lb.y}+${lb.height}`);
+      await ctx.screenshot('visibility-list');
+      await page.keyboard.press('Escape');
+      await checklist.waitFor({ state: 'detached' });
+      check('Escape closed the checklist alone', await dlg.isVisible());
+      await intervalsButton.click();
+      await dlg.locator('.modal-head h2').click();
+      await checklist.waitFor({ state: 'detached' });
+      check('a click outside closed it', await dlg.isVisible());
+      await dlg.getByRole('button', { name: 'Search settings' }).click();
+      await dlg.getByRole('textbox', { name: 'Search settings' }).fill('all');
+      check('search keeps All intervals alone', (await allIntervals.count()) === 1 && (await intervalsButton.count()) === 0);
+      await dlg.getByRole('textbox', { name: 'Search settings' }).press('Escape');
+    });
+
+    await ctx.step('an EMA shown on 1h only is gone on a minute chart and is back on an hour chart', async () => {
+      await intervalsButton.click();
+      await box('1h').check();
+      check('2 selected', (await intervalsButton.textContent())?.startsWith('2 selected') === true);
+      await box('1d').uncheck();
+      check('only 1h is ticked', (await ticked()).join() === '1h');
+      await page.keyboard.press('Escape');
       await closeDialog();
+      check('the EMA is gone on 1d at once', (await counts('EMA on 1h only, on 1d')).emaPixels === 0);
       await timeframe('1m');
-      const m = await counts('EMA hidden on 1m');
-      check('the EMA is gone on minutes', m.emaPixels === 0);
+      const m = await counts('EMA on 1h only, on 1m');
+      check('the EMA is gone on 1m', m.emaPixels === 0);
       await ctx.screenshot('hidden-minutes');
       await timeframe('1h');
       const h = await counts('EMA on 1h');
-      check('the EMA is back on hours', h.emaPixels > 0);
+      check('the EMA is drawn on 1h', h.emaPixels > 0);
       await timeframe('1d');
     });
 
-    await ctx.step('an RSI hidden on minutes drops its pane; the Pine sub pane stays in place', async () => {
+    await ctx.step('an RSI shown on 1d only drops its pane on 1m; the Pine sub pane stays in place', async () => {
       await gear('RSI').click();
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
-      await dlg.getByLabel('Minutes', { exact: true }).uncheck();
+      await allIntervals.click();
       await closeDialog();
-      const d = await counts('RSI hidden on minutes, on 1d');
-      check('on days: all panes, 2 legends', d.panes === basePanes && d.legends === 2);
+      const d = await counts('RSI on 1d only, on 1d');
+      check('on 1d: all panes, 2 legends', d.panes === basePanes && d.legends === 2);
       await timeframe('1m');
       const m = await counts('on 1m');
-      check('on minutes: one pane fewer, 1 legend, the Pine pane left', m.panes === basePanes - 1 && m.legends === 1 && /Momentum pair/.test(m.legendTexts[0] ?? ''), m.legendTexts.join('|'));
+      check('on 1m: one pane fewer, 1 legend, the Pine pane left', m.panes === basePanes - 1 && m.legends === 1 && /Momentum pair/.test(m.legendTexts[0] ?? ''), m.legendTexts.join('|'));
       await ctx.screenshot('rsi-hidden');
       await timeframe('1d');
       const back = await counts('back on 1d');
-      check('back on days: all panes', back.panes === basePanes && back.legends === 2);
+      check('back on 1d: all panes', back.panes === basePanes && back.legends === 2);
     });
 
     await ctx.step('Use these settings for new ones starts a new EMA from them; Reset goes back to them', async () => {
@@ -389,7 +438,10 @@ export const indicatorSettings: Scenario = {
       check('a new EMA starts from the saved length (20)', v === '20', v);
       await second.getByRole('button', { name: 'Settings Exponential moving average' }).click();
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
-      check('and hides on minutes', !(await dlg.getByLabel('Minutes', { exact: true }).isChecked()));
+      check('and starts with All intervals off', (await allIntervals.getAttribute('aria-checked')) === 'false');
+      await intervalsButton.click();
+      check('with the same tick', (await ticked()).join() === '1h');
+      await page.keyboard.press('Escape');
       await dlg.getByRole('tab', { name: 'Source' }).click();
       await dlg.getByLabel('Length', { exact: true }).fill('99');
       await menuItem('Reset to original settings');
@@ -397,7 +449,7 @@ export const indicatorSettings: Scenario = {
       await closeDialog();
       await page.waitForTimeout(600);
       const saved = ((await ctx.settings.get('prefs.v1')) as { indicatorDefaults?: any }).indicatorDefaults;
-      check('the default is stored in the prefs', saved?.ema?.params?.length === 20 && saved.ema.hideOn.join() === 'minutes', JSON.stringify(saved));
+      check('the default is stored in the prefs', saved?.ema?.params?.length === 20 && saved.ema.showOn?.join() === '1h', JSON.stringify(saved));
       await ctx.screenshot('new-ema');
     });
 

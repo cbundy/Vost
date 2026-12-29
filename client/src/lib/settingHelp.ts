@@ -2,7 +2,6 @@
  * The help texts of the indicator settings dialog, one per setting it shows (a Pine input's own comes from its script's
  * `tooltip`). Each links to a heading of the charts guide page.
  */
-import type { TimeframeKind } from './drawingStyle';
 import type { IndicatorKind } from './indicatorCompute';
 
 export interface SettingHelp {
@@ -13,9 +12,6 @@ export interface SettingHelp {
 }
 
 const h = (title: string, text: string, anchor: string): SettingHelp => ({ title, text, anchor });
-
-const visibility = (name: string): SettingHelp =>
-  h(name, `Draws the indicator on ${name.toLowerCase()} timeframes. Turned off, its lines, pane and legend are gone until you move to a timeframe that is on.`, 'visibility-by-timeframe');
 
 export const SETTING_HELP = {
   template: h('Template', 'A named set of this indicator’s settings: inputs, style and visibility. Save the current ones, or apply a saved set.', 'templates'),
@@ -45,13 +41,9 @@ export const SETTING_HELP = {
   'style.valuesInStatusLine': h('Values in status line', 'Shows the plot values in the indicator’s legend row.', 'output-and-input-values'),
   'style.inputsInStatusLine': h('Inputs in status line', 'Shows the input values after the name in the legend row, as in EMA 20.', 'output-and-input-values'),
 
-  'visibility.seconds': visibility('Seconds'),
-  'visibility.minutes': visibility('Minutes'),
-  'visibility.hours': visibility('Hours'),
-  'visibility.days': visibility('Days'),
-  'visibility.weeks': visibility('Weeks'),
-  'visibility.months': visibility('Months'),
-} satisfies Record<string, SettingHelp> & Record<`visibility.${TimeframeKind}`, SettingHelp>;
+  'visibility.allIntervals': h('All intervals', 'On: the indicator is drawn on every interval. Off: only on the intervals ticked under Intervals.', 'visibility-by-timeframe'),
+  'visibility.intervals': h('Intervals', 'The intervals the indicator is drawn on. On any other, its lines, pane and legend are gone until you move to one that is ticked.', 'visibility-by-timeframe'),
+} satisfies Record<string, SettingHelp>;
 
 export type SettingId = keyof typeof SETTING_HELP;
 

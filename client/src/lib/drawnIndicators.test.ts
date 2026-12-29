@@ -9,12 +9,12 @@ const on = (list: IndicatorSpec[], timeframe: string) => drawnSignature(list.fil
 
 describe('drawnSignature', () => {
   it('is the same on another timeframe that draws the same set', () => {
-    const list = [{ ...sma, hideOn: ['weeks' as const] }, pine];
+    const list = [{ ...sma, showOn: ['1h' as const, '1d' as const] }, pine];
     expect(on(list, '1h')).toBe(on(list, '1d'));
   });
 
   it('changes when a visibility rule changes what is drawn', () => {
-    const list = [{ ...sma, hideOn: ['hours' as const] }, pine];
+    const list = [{ ...sma, showOn: ['1d' as const] }, pine];
     expect(on(list, '1h')).not.toBe(on(list, '1d'));
   });
 

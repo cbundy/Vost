@@ -438,7 +438,7 @@ describe('indicator templates', () => {
   }
 
   it('loads prefs saved before templates with none, and the defaults as they were', async () => {
-    const indicatorDefaults = { ema: { params: { length: 55 }, hideOn: ['minutes'] } };
+    const indicatorDefaults = { ema: { params: { length: 55 }, showOn: ['1d'] } };
     seedRaw('prefs.v1', JSON.stringify({ providerId: 'demo', symbol: 'DEMO', timeframe: '1d', indicatorDefaults }));
     const useStore = await open();
     expect(useStore.getState().indicatorTemplates).toEqual({});
@@ -448,7 +448,7 @@ describe('indicator templates', () => {
   it('saves, overwrites by name and deletes, and a reload keeps them', async () => {
     seedRaw('prefs.v1', JSON.stringify({ providerId: 'demo', symbol: 'DEMO', timeframe: '1d' }));
     const first = await open();
-    const t = (name: string, length: number) => ({ name, params: { length }, hideOn: [] });
+    const t = (name: string, length: number) => ({ name, params: { length } });
     first.getState().saveIndicatorTemplate('ema', t('Fast', 9));
     first.getState().saveIndicatorTemplate('ema', t('Slow', 200));
     first.getState().saveIndicatorTemplate('ema', t('Fast', 12));
@@ -934,8 +934,8 @@ describe('chart registry and flat prefs', () => {
     drawingsHidden: true,
     drawingDefaults: { trendLine: { width: 3 } },
     drawingRecentColors: ['#112233', 'green'],
-    indicatorDefaults: { ema: { params: { length: 55 }, hideOn: ['minutes'] } },
-    indicatorTemplates: { ema: [{ name: 'Swing', params: { length: 21 }, hideOn: [] }] },
+    indicatorDefaults: { ema: { params: { length: 55 }, showOn: ['1d'] } },
+    indicatorTemplates: { ema: [{ name: 'Swing', params: { length: 21 } }] },
     drawingFavorites: ['ray', 'eraser'],
     intervalFavorites: ['5m', '1d'],
     domSettings: { ...DEFAULT_DOM_SETTINGS, svp: false, theme: 'ocean' },

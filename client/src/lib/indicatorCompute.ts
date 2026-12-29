@@ -5,7 +5,7 @@ import type { Series } from '../types';
 import { bollinger, ema, macd, rsi, sma, vwap, type MacdResult } from './indicators';
 import type { Candle } from '../types';
 import type { PineCalculation, PineInputValue } from './pine/types';
-import type { TimeframeKind } from './drawingStyle';
+import type { Interval } from '../../../shared/market.ts';
 import type { IndicatorStyle } from './plotStyle';
 import { EXPIRY_ALL, EXPIRY_NEAREST } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
@@ -168,18 +168,18 @@ export interface IndicatorSpec {
   inputs?: Record<string, PineInputValue>;
   /** Pine only: the user's Calculation overrides (timeframe, wait for timeframe closes). Absent = the script's own values. */
   calculation?: PineCalculation;
-  /** The timeframe kinds this indicator is hidden on. Absent or empty = drawn on every kind. */
-  hideOn?: TimeframeKind[];
+  /** The only intervals this indicator is drawn on (empty = none). Absent = all intervals. */
+  showOn?: Interval[];
   /** The Style tab's settings. Absent = every plot drawn as it always was. */
   style?: IndicatorStyle;
 }
 
 let indicatorCounter = 0;
 
-/** A saved default for a new indicator of a kind: its params and the timeframe kinds it is hidden on. */
+/** A saved default for a new indicator of a kind: its params and the intervals it shows on. */
 export interface IndicatorDefault {
   params: Record<string, number>;
-  hideOn: TimeframeKind[];
+  showOn?: Interval[];
   style?: IndicatorStyle;
 }
 
@@ -189,7 +189,7 @@ export function defaultIndicator(kind: IndicatorKind, saved?: IndicatorDefault |
     id: `ind_${Date.now().toString(36)}_${(indicatorCounter++).toString(36)}`,
     kind,
     params: { ...Object.fromEntries(meta.params.map((p) => [p.key, p.default])), ...(saved?.params ?? {}) },
-    ...(saved && saved.hideOn.length > 0 && { hideOn: [...saved.hideOn] }),
+    ...(saved?.showOn && { showOn: [...saved.showOn] }),
     ...(saved?.style && { style: structuredClone(saved.style) }),
     color: PALETTE[indicatorCounter % PALETTE.length],
     visible: true,
