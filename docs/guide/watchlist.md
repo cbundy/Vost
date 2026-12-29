@@ -41,6 +41,10 @@ The right-hand pane lists where the highlighted coin trades, spot and perpetual,
 
 ![The venues of a coin](../evidence/markets-search/markets-search-venues-desktop.png)
 
+On a narrow screen the panel is one column, and the venues take the list's place.
+
+![The venues on a narrow screen](../evidence/markets-search/markets-search-venues-narrow.png)
+
 ### Keys
 
 Up and Down move through the list, Enter opens and Esc closes. With the cursor at the end of the box, Right moves into the venues and Left moves back.
