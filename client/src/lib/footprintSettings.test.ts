@@ -20,6 +20,19 @@ const changed: FootprintSettings = {
   candle: 'thin',
   candlePosition: 'behind',
   stats: ['delta', 'cumDelta'],
+  showValue: false,
+  totalProfile: true,
+  background: true,
+  valueAreaPct: 55,
+  levelsOnScale: true,
+  poc: false,
+  pocThickness: 3,
+  pocOutline: false,
+  pocNaked: true,
+  vah: false,
+  vahNaked: true,
+  val: false,
+  valNaked: true,
 };
 
 describe('footprint settings', () => {
@@ -36,6 +49,19 @@ describe('footprint settings', () => {
       candle: 'chart',
       candlePosition: 'left',
       stats: [],
+      showValue: true,
+      totalProfile: false,
+      background: false,
+      valueAreaPct: 70,
+      levelsOnScale: false,
+      poc: true,
+      pocThickness: 1,
+      pocOutline: true,
+      pocNaked: false,
+      vah: true,
+      vahNaked: false,
+      val: true,
+      valNaked: false,
     });
     expect(DISPLAY_MODE_OPTIONS.map((o) => o.label)).toEqual(['Split', 'Delta', 'Total', 'Cluster']);
   });
@@ -64,15 +90,44 @@ describe('footprint settings', () => {
     expect(sanitizeFootprintSettings({ stats: ['range', 'nope', 'volume', 'range', 4] }).stats).toEqual(['volume', 'range']);
   });
 
+  it('loads a record saved before the Profile options with their defaults, still the default footprint', () => {
+    const { unit, bigTrades, minVolume, thresholdUnit, display, splitRows, rowTicks, inspector, candle, candlePosition, stats } = DEFAULT_FOOTPRINT_SETTINGS;
+    const old = { unit, bigTrades, minVolume, thresholdUnit, display, splitRows, rowTicks, inspector, candle, candlePosition, stats };
+    expect(sanitizeFootprintSettings(old)).toEqual(DEFAULT_FOOTPRINT_SETTINGS);
+    expect(isDefaultFootprintSettings(old as FootprintSettings)).toBe(true);
+  });
+
+  it('takes the value area and the thickness only as whole numbers in range', () => {
+    for (const valueAreaPct of [1, 100]) expect(sanitizeFootprintSettings({ valueAreaPct }).valueAreaPct).toBe(valueAreaPct);
+    for (const valueAreaPct of [0, 101, 70.5, NaN, '50', null]) expect(sanitizeFootprintSettings({ valueAreaPct }).valueAreaPct).toBe(70);
+    for (const pocThickness of [1, 4]) expect(sanitizeFootprintSettings({ pocThickness }).pocThickness).toBe(pocThickness);
+    for (const pocThickness of [0, 5, 1.5, '2']) expect(sanitizeFootprintSettings({ pocThickness }).pocThickness).toBe(1);
+    expect(sanitizeFootprintSettings({ showValue: 'no', poc: 0, valNaked: 'yes' })).toEqual(DEFAULT_FOOTPRINT_SETTINGS);
+  });
+
   it('knows the defaults from anything else', () => {
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS })).toBe(true);
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS, inspector: false })).toBe(false);
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS, stats: ['buy'] })).toBe(false);
   });
 
-  it('Classic Presets resets how it draws and keeps the unit, big trades and the inspector', () => {
+  it('Classic Presets resets how it draws and keeps the unit, big trades, the inspector and the Profile options', () => {
     expect(classicPreset(changed)).toEqual({
       ...DEFAULT_FOOTPRINT_SETTINGS,
+      showValue: false,
+      totalProfile: true,
+      background: true,
+      valueAreaPct: 55,
+      levelsOnScale: true,
+      poc: false,
+      pocThickness: 3,
+      pocOutline: false,
+      pocNaked: true,
+      vah: false,
+      vahNaked: true,
+      val: false,
+      valNaked: true,
+
       unit: 'usd',
       bigTrades: true,
       minVolume: 250,

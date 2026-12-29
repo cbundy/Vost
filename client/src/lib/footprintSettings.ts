@@ -75,6 +75,26 @@ export interface FootprintSettings {
   candlePosition: CandlePosition;
   /** The stats rows turned on, in chip order. */
   stats: readonly StatId[];
+  /** Numbers in the cells. */
+  showValue: boolean;
+  /** One volume profile of the bars on screen at the right edge of the pane. */
+  totalProfile: boolean;
+  /** A shade behind each bar's rows. */
+  background: boolean;
+  /** The share of a bar's volume its value area holds, in percent. */
+  valueAreaPct: number;
+  /** The latest bar's levels as labels on the price scale. */
+  levelsOnScale: boolean;
+  /** The point of control, its line's width in pixels, as an outline of its row, and extended while naked. */
+  poc: boolean;
+  pocThickness: number;
+  pocOutline: boolean;
+  pocNaked: boolean;
+  /** The value area's high and low, and each extended while naked. */
+  vah: boolean;
+  vahNaked: boolean;
+  val: boolean;
+  valNaked: boolean;
 }
 
 export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
@@ -89,7 +109,23 @@ export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
   candle: 'chart',
   candlePosition: 'left',
   stats: [],
+  showValue: true,
+  totalProfile: false,
+  background: false,
+  valueAreaPct: 70,
+  levelsOnScale: false,
+  poc: true,
+  pocThickness: 1,
+  pocOutline: true,
+  pocNaked: false,
+  vah: true,
+  vahNaked: false,
+  val: true,
+  valNaked: false,
 };
+
+export const MAX_VALUE_AREA_PCT = 100;
+export const MAX_POC_THICKNESS = 4;
 
 function oneOf<T>(options: readonly Option<T>[], value: unknown, fallback: T): T {
   return options.some((o) => o.value === value) ? (value as T) : fallback;
@@ -100,6 +136,7 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const d = DEFAULT_FOOTPRINT_SETTINGS;
   const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+  const whole = (v: unknown, max: number, fallback: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max ? v : fallback);
   const stats: unknown[] = Array.isArray(r.stats) ? r.stats : [];
   // The key order is fixed: `isDefaultFootprintSettings` and the comparison of layouts read it.
   return {
@@ -114,12 +151,25 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
     candle: oneOf(CANDLE_OPTIONS, r.candle, d.candle),
     candlePosition: oneOf(CANDLE_POSITION_OPTIONS, r.candlePosition, d.candlePosition),
     stats: FOOTPRINT_STAT_ROWS.map((s) => s.id).filter((id) => stats.includes(id)),
+    showValue: flag(r.showValue, d.showValue),
+    totalProfile: flag(r.totalProfile, d.totalProfile),
+    background: flag(r.background, d.background),
+    valueAreaPct: whole(r.valueAreaPct, MAX_VALUE_AREA_PCT, d.valueAreaPct),
+    levelsOnScale: flag(r.levelsOnScale, d.levelsOnScale),
+    poc: flag(r.poc, d.poc),
+    pocThickness: whole(r.pocThickness, MAX_POC_THICKNESS, d.pocThickness),
+    pocOutline: flag(r.pocOutline, d.pocOutline),
+    pocNaked: flag(r.pocNaked, d.pocNaked),
+    vah: flag(r.vah, d.vah),
+    vahNaked: flag(r.vahNaked, d.vahNaked),
+    val: flag(r.val, d.val),
+    valNaked: flag(r.valNaked, d.valNaked),
   };
 }
 
 export const isDefaultFootprintSettings = (s: FootprintSettings): boolean => JSON.stringify(sanitizeFootprintSettings(s)) === JSON.stringify(DEFAULT_FOOTPRINT_SETTINGS);
 
-/** The classic footprint: how it draws goes back to the start, what it counts and the inspector stay. */
+/** The classic footprint: how it draws goes back to the start; what it counts, the inspector and the Profile options stay. */
 export function classicPreset(s: FootprintSettings): FootprintSettings {
   const { display, splitRows, rowTicks, candle, candlePosition, stats } = DEFAULT_FOOTPRINT_SETTINGS;
   return { ...s, display, splitRows, rowTicks, candle, candlePosition, stats };

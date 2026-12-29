@@ -141,7 +141,7 @@ Volumes are in the base coin, or in USD with **Unit** set to USD.
 
 ### Footprint settings
 
-Press the gear on the **Volume Footprint** row of the chart legend. Every change shows on the chart at once, is saved with the chart and its layouts, and each setting has a **?** that explains it. The **General** tab holds the settings below; the Profile, Imbalance, Filters and Colors tabs are not available yet.
+Press the gear on the **Volume Footprint** row of the chart legend. Every change shows on the chart at once, is saved with the chart and its layouts, and each setting has a **?** that explains it. The **General** and **Profile** tabs hold the settings below; the Imbalance, Filters and Colors tabs are not available yet.
 
 ![The General tab of the footprint settings](../evidence/order-flow-footprint/order-flow-footprint-settings-desktop.png)
 
@@ -159,7 +159,7 @@ Press the gear on the **Volume Footprint** row of the chart legend. Every change
 - **Row size** - **Auto** follows the zoom; or fix it at 1 to 1000 ticks. When the rows of a fixed size get too low to read, the chart shows plain candles.
 - **Show hover inspector** - turns the card of a hovered row on or off.
 - **Candle** and **Candle Position** - the chart's candle, a thin one or none; at the left, at the right, or faintly behind the rows.
-- **Classic Presets** - **Apply** sets Split, no time split, automatic rows, the chart candle at the left and no stats rows. Unit, big trades and the inspector stay.
+- **Classic Presets** - **Apply** sets Split, no time split, automatic rows, the chart candle at the left and no stats rows. Unit, big trades, the inspector and the Profile tab stay.
 
 ![Delta mode: one bar per price](../evidence/order-flow-footprint/order-flow-footprint-delta-desktop.png)
 
@@ -182,6 +182,25 @@ Each chip turned on adds one row of numbers at the bottom of the price pane, und
 - **Vol Above POC** - the volume of the rows above that one.
 
 ![The Delta and Cum delta stats rows](../evidence/order-flow-footprint/order-flow-footprint-stats-desktop.png)
+
+#### Footprint profile
+
+The **Profile** tab marks where each bar traded most. A bar's **point of control** (POC) is its price row with the most volume, the lowest of equals. Its **value area** is the rows around the point of control holding a share of the bar's volume: **value area high** (VAH) is its top and **value area low** (VAL) its bottom. By default the POC row is outlined in amber, and VAH and VAL are lines.
+
+![A footprint with each bar's point of control and value area, naked extensions, the total profile at the right and the latest levels on the price scale](../evidence/order-flow-footprint/order-flow-footprint-levels-desktop.png)
+
+![The Profile tab of the footprint settings](../evidence/order-flow-footprint/order-flow-footprint-profile-desktop.png)
+
+- **Show Value** - on by default. Off, the cells keep their shade without numbers.
+- **Show total profile** - one volume profile of all the bars on screen at the right edge of the chart, its point of control in amber.
+- **Background** - shades each bar's column over the prices it traded at.
+- **Value Area** - the share of a bar's volume its value area holds, 1 to 100 percent; 70 by default.
+- **Show levels on price scale** - labels the latest footprint bar's POC, VAH and VAL on the price scale. The POC label is the lowest price of its row, as **POC Price** is in the stats rows.
+- **Point of Control (POC)** - shows it or not. **Thickness** sets its line width, 1 to 4 pixels. **Outline** frames its row; off, a line runs through the row instead.
+- **Value Area High (VAH)** and **Value Area Low (VAL)** - show each line or not.
+- **Naked extension**, one each for POC, VAH and VAL - a level no later bar has traded at is "naked". It is extended to the right until the first later bar that trades at it (for the POC, anywhere in its row), and otherwise to the newest bar.
+
+Levels follow the row size, so zooming on prices can move them by a row.
 
 ### While it is waiting
 

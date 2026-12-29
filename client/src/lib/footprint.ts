@@ -125,7 +125,7 @@ const emptyLevel = (): Level => ({ trades: 0, slices: Array.from({ length: FOOTP
 export const rowIndex = (price: number, rowSize: number): number => Math.floor(price / rowSize + 1e-6);
 
 /** The price of row `index`, without the noise of float multiplication. */
-const rowPrice = (index: number, rowSize: number): number => Number((index * rowSize).toFixed(stepDecimals(rowSize)));
+export const rowPrice = (index: number, rowSize: number): number => Number((index * rowSize).toFixed(stepDecimals(rowSize)));
 
 function group(levels: ReadonlyMap<number, Level>, rowSize: number, unit: FootprintUnit): FootprintBar {
   const buyKey = unit === 'usd' ? 'buyUsd' : 'buy';
