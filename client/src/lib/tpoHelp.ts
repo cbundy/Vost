@@ -21,6 +21,20 @@ export const TPO_HELP = {
   blockSize: h('Block size', 'The time one letter stands for.', 'tpo-calculation'),
   rowSize: h('Row size', 'The price range of one row in ticks. Auto follows the price scale so that rows stay readable.', 'tpo-calculation'),
   composite: h('Rolling composite sessions', 'Merges this many profiles in a row into one, counted back from the newest. 0 is off.', 'tpo-calculation'),
+  colorScheme: h('Color scheme', 'The four colours of the value area’s blocks.', 'tpo-colors'),
+  customColors: h('Custom colors', 'Uses four colours of your own instead of the scheme’s.', 'tpo-colors'),
+  customSwatches: h('Colors', 'Your four colours, in the order the scheme’s are used.', 'tpo-colors'),
+  blockDisplay: h('Block display', 'Filled blocks with their letters, the letters alone, or blocks without letters.', 'tpo-colors'),
+  font: h('Font', 'The font of the letters.', 'tpo-colors'),
+  fontWeight: h('Font weight', 'How heavy the letters are.', 'tpo-colors'),
+  colorMode: h('Color mode', 'Period colours a block by when in the session it is. Gradient colours a row by how far it is from the POC.', 'tpo-colors'),
+  colorPerSession: h('Color each session differently', 'Starts each profile one colour further along the scheme than the one before.', 'tpo-colors'),
+  outsideVa: h('Outside VA colors', 'Gives the rows outside the value area one colour of their own.', 'tpo-colors'),
+  outsideColor: h('Color', 'The colour of the rows outside the value area.', 'tpo-colors'),
+  highlightStartEnd: h('Highlight start/end', 'Outlines the cells of each profile’s first and last block.', 'tpo-colors'),
+  highlightOpen: h('Highlight open', 'Fills the first block’s cell at the opening price in the up colour.', 'tpo-colors'),
+  highlightClose: h('Highlight close', 'Fills the last block’s cell at the closing price in the down colour.', 'tpo-colors'),
+  levelLineStyle: h('Line style', 'How the POC, VAH and VAL lines are drawn.', 'tpo-level-lines'),
 } satisfies Record<string, TpoHelp>;
 
 export type TpoHelpId = keyof typeof TPO_HELP;

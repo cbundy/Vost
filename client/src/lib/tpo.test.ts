@@ -57,8 +57,8 @@ describe('splitSessions', () => {
   it('makes one block of the finer candles inside it, over their whole range', () => {
     const out = splitSessions([bar(DAY0, 10, 11), bar(DAY0 + 900, 13, 14), bar(DAY0 + HALF, 9, 10)], HALF);
     expect(out[0].blocks).toEqual([
-      { index: 0, low: 10, high: 14 },
-      { index: 1, low: 9, high: 10 },
+      { index: 0, low: 10, high: 14, open: 10, close: 14 },
+      { index: 1, low: 9, high: 10, open: 9, close: 10 },
     ]);
   });
 
@@ -126,7 +126,7 @@ describe('profileSession', () => {
   });
 
   it('is null for a session without blocks or a row size', () => {
-    expect(profileSession({ time: 0, open: 0, blocks: [] }, 1, 70)).toBeNull();
+    expect(profileSession({ time: 0, open: 0, blocks: [], openPrice: 0, closePrice: 0 }, 1, 70)).toBeNull();
     expect(profileSession(session([[1, 2]]), 0, 70)).toBeNull();
   });
 });
@@ -286,5 +286,28 @@ describe('compositeSessions', () => {
   it('is off at 0', () => {
     expect(compositeSessions(sessions, 0)).toBe(sessions);
     expect(shape(compositeSessions(sessions, 1))).toEqual(shape(sessions));
+  });
+});
+
+describe('the opening and closing price', () => {
+  const trade = (time: number, open: number, close: number): Candle => ({ time, open, high: Math.max(open, close), low: Math.min(open, close), close, volume: 1 });
+  const bars = [trade(DAY0, 5, 6), trade(DAY0 + 900, 8, 7), trade(DAY0 + HALF, 3, 4), trade(DAY0 + 86_400, 20, 21), trade(DAY0 + 86_400 + HALF, 22, 23)];
+  const prices = (sessions: TpoSession[]) => sessions.map((s) => [s.openPrice, s.closePrice]);
+
+  it('is the session\'s first open and last close', () => {
+    expect(prices(splitSessions(bars, HALF))).toEqual([[5, 4], [20, 23]]);
+  });
+
+  it('is each cut profile\'s own', () => {
+    expect(prices(cutProfiles(splitSessions(bars, HALF), 1, HALF))).toEqual([[5, 7], [3, 4], [20, 21], [22, 23]]);
+  });
+
+  it('runs from the first session\'s open to the last\'s close in a composite', () => {
+    expect(prices(compositeSessions(splitSessions(bars, HALF), 2))).toEqual([[5, 23]]);
+  });
+
+  it('lies in the rows the profile marks', () => {
+    const out = profileSession(splitSessions(bars, HALF)[0], 1, 70)!;
+    expect([out.openRow, out.closeRow, out.firstRows, out.lastRows]).toEqual([2, 1, [2, 5], [0, 1]]);
   });
 });

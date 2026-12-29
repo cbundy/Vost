@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UTC_CALENDAR } from '../../../../shared/timeframes';
-import { DEFAULT_TPO_SETTINGS } from '../../lib/tpoSettings';
+import { DEFAULT_TPO_SETTINGS, type TpoSettings } from '../../lib/tpoSettings';
 import type { Candle } from '../../types';
 import { MAX_PROFILE_ROWS, LABEL_MIN_PITCH_PX, LETTER_HEIGHT_PX, LETTER_WIDTH_PX, TpoPrimitive, type TpoDrawing } from './tpoPrimitive';
 
@@ -20,7 +20,7 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
     candles,
     barSeconds,
     settings: DEFAULT_TPO_SETTINGS,
-    colors: { text: '#ffffff', muted: '#999999', background: '#000000' },
+    colors: { text: '#ffffff', muted: '#999999', background: '#000000', up: '#00ff00', down: '#ff0000' },
     font: 'sans-serif',
   };
   const x = (i: number) => (i - view.from) * view.spacing;
@@ -48,9 +48,13 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
   } as never);
   const paint = () => {
     const rects: { fill: string; x: number; y: number; w: number }[] = [];
-    const texts: { text: string; x: number; y: number }[] = [];
+    const texts: { text: string; x: number; y: number; fill: string; font: string }[] = [];
+    const outlines: { stroke: string; x: number; y: number; w: number; h: number }[] = [];
+    const dashes: number[][] = [];
     const ctx = {
       fillStyle: '',
+      strokeStyle: '',
+      font: '',
       save: () => {},
       restore: () => {},
       beginPath: () => {},
@@ -58,19 +62,22 @@ function setup({ spacing = 12, pxPerPrice = 2, from = 0, candles = BARS, barSeco
       lineTo: () => {},
       stroke: () => {},
       strokeText: () => {},
-      setLineDash: () => {},
+      setLineDash: (dash: number[]) => dashes.push(dash),
+      strokeRect(x: number, y: number, w: number, h: number) {
+        outlines.push({ stroke: this.strokeStyle, x, y, w, h });
+      },
       fillRect(x: number, y: number, w: number) {
         rects.push({ fill: this.fillStyle, x, y, w });
       },
       fillText(text: string, x: number, y: number) {
-        texts.push({ text, x, y });
+        texts.push({ text, x, y, fill: this.fillStyle, font: this.font });
       },
     };
     const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 1000, height: 600 } }) };
     for (const v of prim.paneViews()) v.renderer()!.draw(target as never);
     const letters = texts.filter((t) => t.text.length === 1);
     const labels = texts.filter((t) => t.text.length > 1);
-    return { rects, letters, labels };
+    return { rects, letters, labels, outlines, dashes };
   };
   return { drawing, prim, paint, view, y, requestUpdate };
 }
@@ -192,5 +199,121 @@ describe('TpoPrimitive', () => {
     expect(t.paint().rects).toEqual([]);
     t.prim.update();
     expect(t.requestUpdate).toHaveBeenCalledOnce();
+  });
+});
+
+describe('TpoPrimitive with the Color tab\'s settings', () => {
+  /**
+   * One day of four 30m blocks over rows 10 wide from 100: A 100-119, B 100-109, C 110-119, D 130-139 (and 120-129
+   * untraded). It opens at 105 and closes at 135.
+   */
+  const day = [
+    { time: DAY0, open: 105, high: 119, low: 100, close: 110, volume: 1 },
+    { time: DAY0 + 1800, open: 108, high: 109, low: 100, close: 101, volume: 1 },
+    { time: DAY0 + 3600, open: 111, high: 119, low: 110, close: 118, volume: 1 },
+    { time: DAY0 + 5400, open: 131, high: 139, low: 130, close: 135, volume: 1 },
+  ];
+  const CUSTOM = ['#110000', '#001100', '#000011', '#333333'] as const;
+  const draw = (patch: Partial<TpoSettings> = {}, spacing = 20) => {
+    const t = setup({ spacing, pxPerPrice: 2, candles: day });
+    t.drawing.blocks = day;
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, rowTicks: 10, valueAreaPct: 50, customColorsOn: true, customColors: [...CUSTOM], ...patch };
+    const out = t.paint();
+    /** Each cell as `letter@price of its row`. */
+    const name = (cell: { x: number; y: number }) => {
+      const hit = out.letters.find((l) => l.x > cell.x && l.x < cell.x + spacing && l.y > cell.y && l.y < cell.y + 20);
+      return hit ? `${hit.text}@${Math.round((600 - cell.y) / 2 + 80) - 10}` : '?';
+    };
+    const fills = Object.fromEntries(out.rects.map((r) => [name(r), r.fill]));
+    return { ...out, fills, name };
+  };
+  const inks = (out: ReturnType<typeof draw>) => out.letters.map((l) => `${l.text}:${l.fill}`);
+
+  it('fills the POC in the text colour, value rows by the block\'s period and the rest in grey', () => {
+    // Rows 100 (A B) and 110 (A C) tie; 110 is the POC, nearer the middle. The value area of 50% is 100 to 119.
+    const { fills } = draw();
+    expect(fills).toEqual({
+      'A@100': '#110000',
+      'B@100': '#001100',
+      'A@110': '#ffffff',
+      'C@110': '#ffffff',
+      'D@130': 'rgba(153,153,153,0.55)',
+    });
+  });
+
+  it('paints the rows outside the value area in the picked colour, or like the rest when switched off', () => {
+    expect(draw({ outsideColor: '#ff00ff' }).fills['D@130']).toBe('rgba(255,0,255,0.55)');
+    expect(draw({ outsideVa: false, outsideColor: '#ff00ff' }).fills['D@130']).toBe('#333333');
+  });
+
+  it('colours by the distance from the POC in Gradient mode', () => {
+    const { fills } = draw({ colorMode: 'gradient', outsideVa: false });
+    expect([fills['A@100'], fills['B@100'], fills['A@110'], fills['D@130']]).toEqual(['#333333', '#333333', '#ffffff', '#333333']);
+  });
+
+  it('rotates the colours from one session to the next', () => {
+    const two = [...day, ...day.map((c) => ({ ...c, time: c.time + 86_400 }))];
+    const chart = setup({ spacing: 20, candles: two });
+    chart.drawing.blocks = two;
+    const fills = (colorPerSession: boolean) => {
+      chart.drawing.settings = { ...DEFAULT_TPO_SETTINGS, rowTicks: 10, customColorsOn: true, customColors: [...CUSTOM], outsideVa: false, colorPerSession };
+      const { rects } = chart.paint();
+      // Each day's four blocks are five cells, the POC's two in the text colour.
+      return [rects.slice(0, 5), rects.slice(5, 10)].map((cells) => cells.map((r) => r.fill));
+    };
+    expect(fills(false)).toEqual(Array(2).fill(['#110000', '#001100', '#ffffff', '#ffffff', '#333333']));
+    expect(fills(true)).toEqual([
+      ['#110000', '#001100', '#ffffff', '#ffffff', '#333333'],
+      ['#001100', '#000011', '#ffffff', '#ffffff', '#110000'],
+    ]);
+  });
+
+  it('writes letters alone, in the cells\' colours', () => {
+    const out = draw({ blockDisplay: 'letters' });
+    expect(out.rects).toEqual([]);
+    expect(inks(out)).toEqual(['A:#110000', 'B:#001100', 'A:#ffffff', 'C:#ffffff', 'D:#999999']);
+  });
+
+  it('keeps blocks where cells are too small for letters, even when letters alone are asked for', () => {
+    const t = setup({ spacing: LETTER_WIDTH_PX - 1 });
+    t.drawing.settings = { ...DEFAULT_TPO_SETTINGS, blockDisplay: 'letters' };
+    const out = t.paint();
+    expect(out.letters).toEqual([]);
+    expect(out.rects.length).toBeGreaterThan(0);
+  });
+
+  it('never writes letters as blocks', () => {
+    const out = draw({ blockDisplay: 'blocks' });
+    expect(out.letters).toEqual([]);
+    expect(out.rects).toHaveLength(5);
+  });
+
+  it('writes letters in the chosen font and weight, the theme\'s at 600 by default', () => {
+    expect(draw().letters[0].font).toBe('600 10px sans-serif');
+    expect(draw({ font: 'mono', fontWeight: 'bold' }).letters[0].font).toBe('700 10px monospace');
+    expect(draw({ font: 'serif', fontWeight: 'normal' }).letters[0].font).toBe('400 10px serif');
+  });
+
+  it('outlines the cells of the first and last block, ringing a POC cell so that it shows', () => {
+    expect(draw().outlines).toEqual([]);
+    const out = draw({ highlightStartEnd: true });
+    const at = (stroke: string) => out.outlines.filter((o) => o.stroke === stroke).map((o) => out.rects.find((r) => o.x > r.x && o.x < r.x + 2 && o.y > r.y && o.y < r.y + 2)!);
+    // A is the first block (rows 100 and 110), D the last.
+    expect(at('#ffffff').map((r) => out.name(r))).toEqual(['A@100', 'A@110', 'D@130']);
+    expect(out.outlines.filter((o) => o.stroke === '#000000')).toHaveLength(1);
+  });
+
+  it('fills the open\'s cell in the up colour and the close\'s in the down colour', () => {
+    expect(draw({ highlightOpen: true }).fills).toMatchObject({ 'A@100': '#00ff00', 'B@100': '#001100', 'D@130': 'rgba(153,153,153,0.55)' });
+    expect(draw({ highlightClose: true }).fills).toMatchObject({ 'A@100': '#110000', 'D@130': '#ff0000' });
+    expect(Object.values(draw().fills)).not.toContain('#00ff00');
+  });
+
+  it.each([
+    ['solid', []],
+    ['dashed', [6, 4]],
+    ['dotted', [1.5, 3]],
+  ] as const)('draws the level lines %s', (levelLineStyle, dash) => {
+    expect(draw({ levelLineStyle }).dashes).toEqual([dash, []]);
   });
 });

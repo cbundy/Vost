@@ -5,7 +5,7 @@ import { MAX_BARS, intervalSeconds, type Interval, type MarketInfo } from '../..
 import { barSeconds } from '../../lib/backtest/higherTimeframe';
 import { defaultMarketFeed, intervalEndMs } from '../../lib/pine/marketFeed';
 import { getProvider } from '../../lib/providers';
-import { chartTheme, theme, themeFont } from '../../lib/theme';
+import { chartTheme, downColor, theme, themeFont, upColor } from '../../lib/theme';
 import { sessionRule } from '../../lib/tpo';
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
@@ -154,7 +154,7 @@ export function useTpo(
     if (!chart || !series || !active) return;
     const prim = new TpoPrimitive(() => ({
       ...drawing.current,
-      colors: { text: theme.text, muted: chartTheme.text, background: chartTheme.background },
+      colors: { text: theme.text, muted: chartTheme.text, background: chartTheme.background, up: upColor(), down: downColor() },
       font: themeFont().ui,
     }));
     series.attachPrimitive(prim);

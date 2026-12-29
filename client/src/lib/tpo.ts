@@ -117,6 +117,9 @@ export interface TpoBlock {
   index: number;
   low: number;
   high: number;
+  /** The first and last price traded in it. */
+  open: number;
+  close: number;
 }
 
 export interface TpoSession {
@@ -126,6 +129,9 @@ export interface TpoSession {
   open: number;
   /** Ascending by index within a session; a block with no candle is absent. A composite holds each session's in turn. */
   blocks: TpoBlock[];
+  /** The first and last price of the profile. */
+  openPrice: number;
+  closePrice: number;
 }
 
 /** The candles cut into sessions and their time blocks. `candles` ascend and none is longer than a block. */
@@ -139,7 +145,8 @@ export function splitSessions(candles: readonly Candle[], blockSeconds: number, 
     const { open } = span;
     if (open === null) continue;
     let session = sessions[sessions.length - 1];
-    if (session?.open !== open) sessions.push((session = { time: c.time, open, blocks: [] }));
+    if (session?.open !== open) sessions.push((session = { time: c.time, open, blocks: [], openPrice: c.open, closePrice: c.close }));
+    session.closePrice = c.close;
     const { blocks } = session;
     // A bar of a day or more may be stamped before the open, or an hour short of it across a daylight saving change.
     const index = blockSeconds >= DAY ? Math.max(0, Math.floor((c.time - open + DAY / 12) / blockSeconds)) : Math.floor((c.time - open) / blockSeconds);
@@ -147,7 +154,8 @@ export function splitSessions(candles: readonly Candle[], blockSeconds: number, 
     if (last && last.index === index) {
       last.low = Math.min(last.low, c.low);
       last.high = Math.max(last.high, c.high);
-    } else blocks.push({ index, low: c.low, high: c.high });
+      last.close = c.close;
+    } else blocks.push({ index, low: c.low, high: c.high, open: c.open, close: c.close });
   }
   return sessions;
 }
@@ -162,9 +170,10 @@ export function cutProfiles(sessions: TpoSession[], length: number, blockSeconds
       const n = Math.floor(block.index / length);
       if (n !== part) {
         part = n;
-        out.push({ time: Math.max(session.time, session.open + n * length * blockSeconds), open: session.open, blocks: [] });
+        out.push({ time: Math.max(session.time, session.open + n * length * blockSeconds), open: session.open, blocks: [], openPrice: block.open, closePrice: block.close });
       }
       out[out.length - 1].blocks.push(block);
+      out[out.length - 1].closePrice = block.close;
     }
     return out;
   });
@@ -176,7 +185,7 @@ export function compositeSessions(profiles: TpoSession[], count: number): TpoSes
   const out: TpoSession[] = [];
   for (let end = profiles.length; end > 0; end -= count) {
     const group = profiles.slice(Math.max(0, end - count), end);
-    out.push({ time: group[0].time, open: group[0].open, blocks: group.flatMap((p) => p.blocks) });
+    out.push({ time: group[0].time, open: group[0].open, blocks: group.flatMap((p) => p.blocks), openPrice: group[0].openPrice, closePrice: group[group.length - 1].closePrice });
   }
   return out.reverse();
 }
@@ -200,6 +209,12 @@ export interface TpoProfile {
   initialBalance: { low: number; high: number };
   /** The rows only one block traded. */
   singlePrints: number[];
+  /** The rows, inclusive, of the first block and of the last. */
+  firstRows: [number, number];
+  lastRows: [number, number];
+  /** The rows holding the profile's opening and closing price. */
+  openRow: number;
+  closeRow: number;
 }
 
 /** Takes the float error off a price that lies on a row's edge. */
@@ -250,6 +265,7 @@ export function profileSession(session: TpoSession, rowSize: number, valueAreaPc
   }
 
   const first = blocks.slice(0, 2);
+  const rowsOf = (b: TpoBlock): [number, number] => [rowOf(b.low) - bottom, rowOf(b.high) - bottom];
   return {
     rows,
     poc,
@@ -257,5 +273,9 @@ export function profileSession(session: TpoSession, rowSize: number, valueAreaPc
     vaHigh,
     initialBalance: { low: Math.min(...first.map((b) => b.low)), high: Math.max(...first.map((b) => b.high)) },
     singlePrints: rows.flatMap((r, i) => (r.blocks.length === 1 ? [i] : [])),
+    firstRows: rowsOf(blocks[0]),
+    lastRows: rowsOf(blocks[blocks.length - 1]),
+    openRow: rowOf(session.openPrice) - bottom,
+    closeRow: rowOf(session.closePrice) - bottom,
   };
 }
