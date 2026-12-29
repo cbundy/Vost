@@ -49,10 +49,10 @@ Live: the demo provider has no live feed, not measured
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Order ticket > Trade menu > Inbox > Menu > Type a symbol, a name or a prefixed symb > Provider > Timeframe > Select layout > Indicators > Layers: Object tree > Chart data > Watchlist > Replay > Pine Editor > Alerts > Panels
+visual and tab order: Layout: Unnamed > Order ticket > Trade menu > Inbox > Menu > Type a symbol, a name or a prefixed symb > Provider > 1 minute > 1 hour > 1 day > All intervals > Chart type > Select layout > Indicators > Options > Layers: Object tree > Chart data > Watchlist > Replay > Pine Editor > Alerts > Panels
 page width: scrollWidth 1440, body 1440, innerWidth 1440
 profile menu holds: Settings, Import CSV, Mode, Color Theme
-layout picker menu: top 82, left 485, 372x720 (picker button bottom 76)
+layout picker menu: top 82, left 528, 262x810 (picker button bottom 76)
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
@@ -116,19 +116,30 @@ Watchlist button radius: 8px
 Layers padding: 0px 10px 0px 10px
 Layers gap: 6px
 Layers font: 11px / 600
-Panels menu rows: Watchlist, Data and library, Indicators, Object tree, Assistant
+Indicators opens the indicator browser, not the panel: 0
+Escape on the browser returns focus to Indicators: Indicators
+Panels menu rows: Watchlist, Options, Orderbook, Data and library, Assistant, Indicators, Object tree, Alerts
+Panels menu headings: Lists, Order flow, Stats, News & chat, Yours
+Panels heading case: uppercase
+Panels group "Lists" is named by its heading: 1
+Panels group "Order flow" is named by its heading: 1
+Panels group "Stats" is named by its heading: 1
+Panels group "News & chat" is named by its heading: 1
+Panels group "Yours" is named by its heading: 1
+Panels menu is two columns: Assistant (x 1182) is right of Watchlist (x 933): true
+Panels columns are equal (241px, tokens.md 241px): true
+Panels columns start level (124px, tokens.md 124px): true
 Panels menu width (capped to the viewport less 16px) (508px, tokens.md 508px): true
 Panels row height (32px, tokens.md 32px): true
 Panels row padding: 0px 6px 0px 6px
 Panels row radius: 6px
 Panels row font: 12.5px / 500
+Panels menu right edge 1432 is within the viewport: true
+Panels menu open: no horizontal scroll (scrollWidth 1440 <= 1440): true
 Panels glyph width (24px, tokens.md 24px): true
 Panels glyph height (24px, tokens.md 24px): true
 Panels glyph radius: 6px
 Escape on the menu returns focus to Panels: Panels
-Indicators opener: drawer title: Indicators
-Indicators opener: pressed: true
-Indicators opener again: collapses the panel
 Object tree opener: drawer title: Object tree
 Object tree opener: pressed: true
 Object tree opener again: collapses the panel
@@ -142,14 +153,14 @@ drawer overflow: hidden
 drawer height (the body less its top border) (779px, tokens.md 779px): true
 header height (45px, tokens.md 44px): true
 header min-height: 44px
-header padding: 0px 8px 0px 14px
-header gap: 8px
+header padding: 0px 4px 0px 12px
+header gap: 4px
 header bottom border: 1px rgb(46, 46, 46)
 title font (0.875rem of a 16px root / 600): 14px / 600
-close width (44px, tokens.md 44px): true
+close width (eight sections sit beside the title) (36px, tokens.md 36px): true
 close height (44px, tokens.md 44px): true
 close radius: 4px
-close sits 8px from the right edge (8px, tokens.md 8px): true
+close sits 4px from the right edge (4px, tokens.md 4px): true
 resize hit area width (8px, tokens.md 8px): true
 resize hit area is centred on the left edge (1176px, tokens.md 1176px): true
 resize line: 1px

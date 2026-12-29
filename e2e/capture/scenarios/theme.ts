@@ -107,7 +107,22 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
   const menu = page.getByRole('dialog', { name: 'Panels' });
   await menu.waitFor();
   const rows = (await menu.getByRole('button').allInnerTexts()).join(', ');
-  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Data and library, Indicators, Options, Orderbook, Object tree, Alerts, Assistant');
+  expectStyle(notes, 'Panels menu rows', rows, 'Watchlist, Options, Orderbook, Data and library, Assistant, Indicators, Object tree, Alerts');
+  // textContent: the headings as written; CSS upper-cases them.
+  const headings = (await menu.locator('.tb-panels-heading').allTextContents()).join(', ');
+  expectStyle(notes, 'Panels menu headings', headings, 'Lists, Order flow, Stats, News & chat, Yours');
+  expectStyle(notes, 'Panels heading case', await menu.locator('.tb-panels-heading').first().evaluate((el) => getComputedStyle(el).textTransform), 'uppercase');
+  for (const name of ['Lists', 'Order flow', 'Stats', 'News & chat', 'Yours']) {
+    expectStyle(notes, `Panels group "${name}" is named by its heading`, await menu.getByRole('group', { name, exact: true }).count(), 1);
+  }
+  const left = (await menu.getByRole('button', { name: 'Watchlist', exact: true }).boundingBox())!;
+  const right = (await menu.getByRole('button', { name: 'Assistant', exact: true }).boundingBox())!;
+  if (narrow) near('Panels menu is one column: Assistant under Watchlist, left edge', right.x, left.x);
+  else {
+    expectStyle(notes, `Panels menu is two columns: Assistant (x ${right.x}) is right of Watchlist (x ${left.x})`, right.x >= left.x + left.width, true);
+    near('Panels columns are equal', right.width, left.width);
+    near('Panels columns start level', right.y, left.y);
+  }
   const m = await boxOf(page, '.tb-panels-menu');
   near('Panels menu width (capped to the viewport less 16px)', m.w, Math.min(508, page.viewportSize()!.width - 16));
   const row = await boxOf(page, '.tb-panels-row');
@@ -116,6 +131,8 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
   expectStyle(notes, 'Panels row radius', row.radius, '6px');
   expectStyle(notes, 'Panels row font', row.font, '12.5px / 500');
   const glyph = await boxOf(page, '.tb-panels-glyph');
+  expectStyle(notes, `Panels menu right edge ${m.right} is within the viewport`, m.right <= page.viewportSize()!.width, true);
+  await noSideScroll('Panels menu open');
   near('Panels glyph width', glyph.w, 24);
   near('Panels glyph height', glyph.h, 24);
   expectStyle(notes, 'Panels glyph radius', glyph.radius, '6px');
@@ -123,6 +140,19 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'detached' });
   expectStyle(notes, 'Escape on the menu returns focus to Panels', await focused(), 'Panels');
+  if (narrow) {
+    // Too short a window for the one column: the menu scrolls inside itself. (A resize closes the menu, so resize first.)
+    const full = page.viewportSize()!;
+    await page.setViewportSize({ width: full.width, height: 420 });
+    await trigger.click();
+    await menu.waitFor();
+    const s = await page.locator('.tb-panels-menu').evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, sh: el.scrollHeight, ch: el.clientHeight }));
+    expectStyle(notes, `short window: the menu ends inside it (bottom ${s.bottom} <= 420)`, s.bottom <= 420, true);
+    expectStyle(notes, `short window: the menu scrolls inside itself (${s.sh} > ${s.ch})`, s.sh > s.ch, true);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+    await page.setViewportSize(full);
+  }
 
   const title = page.locator('.drawer-title');
   const openFromMenu = async (name: string) => {
@@ -458,7 +488,7 @@ export const theme: Scenario = {
       };
       // The phone values apply at <= 600px; the narrow viewport is 390px wide.
       const v = narrow
-        ? { nav: 54, tool: 48, navBtn: 38, toolGap: '3px', toolPad: '0px 12px 0px 8px' }
+        ? { nav: 54, tool: 48, navBtn: 38, toolGap: '3px', toolPad: '0px 8px' }
         : { nav: 40, tool: 44, navBtn: 28, toolGap: '12px', toolPad: '0px 16px 0px 8px' };
       const top = await read('header.topbar-om');
       near('top area height', top.h, v.nav + v.tool);
@@ -488,7 +518,7 @@ export const theme: Scenario = {
       near('profile avatar height', av.h, 26);
       const pinned = await read('.topbar-pinned');
       same('pinned right group gap', pinned.gap, '4px');
-      same('pinned right group padding', pinned.pad, '0px 8px');
+      same('pinned right group padding', pinned.pad, narrow ? '0px 4px' : '0px 8px');
       for (const name of ['Chart data', 'Pine Editor', 'Alerts']) near(`${name} height`, (await read(`.topbar-pinned button[aria-label="${name}"]`)).h, 32);
       same('Chart data radius', (await read('.topbar-pinned button[aria-label="Chart data"]')).radius, '8px');
       if (!narrow) {
@@ -572,9 +602,17 @@ export const theme: Scenario = {
       expectStyle(notes, 'number input radius', n.radius, OM.radiusSm);
       expectStyle(notes, 'number input height', n.height, OM.controlH);
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
-      const check = dlg.locator('input[type="checkbox"]').first();
+      // The checkboxes are in the Intervals list, which shows once "All intervals" is off.
+      const all = dlg.getByRole('switch', { name: 'All intervals' });
+      await all.click();
+      await dlg.getByRole('button', { name: /^Intervals:/ }).click();
+      const list = page.getByRole('dialog', { name: 'Intervals' });
+      const check = list.locator('input[type="checkbox"]').first();
       await check.waitFor();
       expectStyle(notes, 'checkbox accent', (await readStyles(check)).accent, OM.primaryBg);
+      await page.keyboard.press('Escape');
+      await list.waitFor({ state: 'detached' });
+      await all.click();
       const pop = dlg.getByRole('button', { name: 'Pop out' });
       await pop.hover();
       await page.waitForTimeout(250);

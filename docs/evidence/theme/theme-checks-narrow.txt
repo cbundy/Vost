@@ -22,7 +22,7 @@ global nav height: 54px (tokens.md 54px)
 global nav padding: 0px 16px (tokens.md 0px 16px)
 global nav gap: 10px (tokens.md 10px)
 chart toolbar height: 48px (tokens.md 48px)
-chart toolbar padding: 0px 12px 0px 8px (tokens.md 0px 12px 0px 8px)
+chart toolbar padding: 0px 8px (tokens.md 0px 8px)
 chart toolbar gap: 3px (tokens.md 3px)
 chart toolbar top (under the nav row): 54px (tokens.md 54px)
 logo mark height: 20px (tokens.md 20px)
@@ -37,7 +37,7 @@ nav right group is pushed right: 0px (tokens.md 0px)
 profile avatar width: 26px (tokens.md 26px)
 profile avatar height: 26px (tokens.md 26px)
 pinned right group gap: 4px (tokens.md 4px)
-pinned right group padding: 0px 8px (tokens.md 0px 8px)
+pinned right group padding: 0px 4px (tokens.md 0px 4px)
 Chart data height: 32px (tokens.md 32px)
 Pine Editor height: 32px (tokens.md 32px)
 Alerts height: 32px (tokens.md 32px)
@@ -48,7 +48,7 @@ Layout picker radius: 6px (tokens.md 6px)
 visual and tab order: Layout: Unnamed > Order ticket > Trade menu > Inbox > Menu > Type a symbol, a name or a prefixed symb > Chart data > Watchlist > Pine Editor > Alerts > Panels > More
 page width: scrollWidth 390, body 390, innerWidth 390
 profile menu holds: Settings, Import CSV, Mode, Color Theme
-More rows: Vost v0.28.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | REPLAY Replay
+More rows: Vost v0.30.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | CHART TYPE | REPLAY Replay
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
@@ -89,19 +89,30 @@ Layers button width (compact) (32px, tokens.md 32px): true
 Watchlist button height (32px, tokens.md 32px): true
 Watchlist button radius: 8px
 Watchlist button width (compact) (32px, tokens.md 32px): true
-Panels menu rows: Watchlist, Data and library, Indicators, Object tree, Assistant
+Indicators opens the indicator browser, not the panel: 0
+Escape on the browser returns focus to Indicators: Indicators
+Panels menu rows: Watchlist, Options, Orderbook, Data and library, Assistant, Indicators, Object tree, Alerts
+Panels menu headings: Lists, Order flow, Stats, News & chat, Yours
+Panels heading case: uppercase
+Panels group "Lists" is named by its heading: 1
+Panels group "Order flow" is named by its heading: 1
+Panels group "Stats" is named by its heading: 1
+Panels group "News & chat" is named by its heading: 1
+Panels group "Yours" is named by its heading: 1
+Panels menu is one column: Assistant under Watchlist, left edge (17px, tokens.md 17px): true
 Panels menu width (capped to the viewport less 16px) (374px, tokens.md 374px): true
 Panels row height (32px, tokens.md 32px): true
 Panels row padding: 0px 6px 0px 6px
 Panels row radius: 6px
 Panels row font: 12.5px / 500
+Panels menu right edge 382 is within the viewport: true
+Panels menu open: no horizontal scroll (scrollWidth 390 <= 390): true
 Panels glyph width (24px, tokens.md 24px): true
 Panels glyph height (24px, tokens.md 24px): true
 Panels glyph radius: 6px
 Escape on the menu returns focus to Panels: Panels
-Indicators opener: drawer title: Indicators
-Indicators opener: focus on Close: Close sidebar
-Indicators: Escape returns focus to the opener: Indicators
+short window: the menu ends inside it (bottom 412 <= 420): true
+short window: the menu scrolls inside itself (437 > 304): true
 Object tree opener: drawer title: Object tree
 Object tree opener: focus on Close: Close sidebar
 Object tree: Escape returns focus to the opener: Layers: Object tree
@@ -175,7 +186,7 @@ no Help in the top area: 0
 no GitHub or connection light in the top area: 0
 no Range button under the chart: 0
 one Range button on the page: 1
-More rows hold no Range, Undo, GitHub or Help (Vost v0.28.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | REPLAY Replay): false
+More rows hold no Range, Undo, GitHub or Help (Vost v0.30.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | CHART TYPE | REPLAY Replay): false
 drawings saved after drawing a line: 1
 footer Undo takes the line away: 0
 footer Redo brings it back: 1

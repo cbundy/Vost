@@ -1158,9 +1158,50 @@
 }
 
 :root[data-theme='openmarket'] .topbar-om .topbar-pinned .tb-panels-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0 8px;
   width: 508px;
-  gap: 2px;
+  /* The bar ends above the menu's 88px top, so a short window scrolls the menu, not the page. */
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - 96px);
   padding: 8px;
+}
+
+:root[data-theme='openmarket'] .tb-panels-col,
+:root[data-theme='openmarket'] .tb-panels-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:root[data-theme='openmarket'] .tb-panels-col {
+  gap: 6px;
+}
+
+:root[data-theme='openmarket'] .tb-panels-group {
+  gap: 2px;
+}
+
+/* A label, not a row (still 1506: small upper-case muted text). */
+:root[data-theme='openmarket'] .tb-panels-heading {
+  padding: 8px 6px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+
+/* A phone: one column, under its 106px menu top. */
+@media (max-width: 600px) {
+  :root[data-theme='openmarket'] .topbar-om .topbar-pinned .tb-panels-menu {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+    max-height: calc(100vh - 114px);
+    max-height: calc(100dvh - 114px);
+  }
 }
 
 :root[data-theme='openmarket'] .topbar-om .topbar-pinned .tb-panels-menu button.tb-panels-row {
