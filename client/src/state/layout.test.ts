@@ -200,6 +200,27 @@ describe('chart layouts in the app store', () => {
     expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'exposure-history', params: {}, visible: true, style }]);
   });
 
+  it('Flow by Strike, its side moved, and Net Flow survive a save and a load through layout.v1, with their styles', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const chart = chartOf(app).getState();
+    const strike = chart.addIndicator('flow-by-strike');
+    const net = chart.addIndicator('net-flow');
+    const strikeStyle = { plots: { 'flow-by-strike_Bearish': { color: '#112233' } } };
+    const netStyle = { plots: { 'net-flow_Net flow': { color: '#445566', width: 3 as const } } };
+    chart.updateIndicator(strike, { params: { side: 1 }, style: strikeStyle });
+    chart.updateIndicator(net, { style: netStyle });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === strike || i.id === net)).toMatchObject([
+      { kind: 'flow-by-strike', params: { side: 1 }, visible: true, style: strikeStyle },
+      { kind: 'net-flow', params: {}, visible: true, style: netStyle },
+    ]);
+  });
+
   it('each chart keeps its own price scale mode through layout.v1, and a linear chart writes no key', async () => {
     vi.useFakeTimers();
     const app = await fresh();

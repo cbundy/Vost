@@ -106,8 +106,12 @@ Press the chart type button in the chart toolbar (**More** first on a small phon
 
 | Exchange | Trade history |
 | --- | --- |
-| Binance, Binance Perps, Coinbase | the last 24 hours |
-| Other markets with order flow | none yet: live trades only |
+| Binance, Binance Perps, Coinbase, OKX, OKX Perps, Kraken, Gate, MEXC | the last 24 hours |
+| Bybit Perps | the latest 1000 trades |
+| Bybit | the latest 60 trades |
+| Hyperliquid Perps, Hyperliquid Spot | the latest 10 trades |
+
+Bybit and Hyperliquid give out only their latest trades, so on those markets the footprint fills little more than the newest bar or two before live trades take over.
 
 The newest bars fill first. Bars older than the footprint reaches are shaded and labelled **No footprint**, at every zoom; the bar where it begins shows only the part it has.
 

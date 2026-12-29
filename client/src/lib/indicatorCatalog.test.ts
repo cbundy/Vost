@@ -59,6 +59,8 @@ describe('indicator catalogue', () => {
     expect(kinds).not.toContain('greek-exposure');
     expect(kinds).not.toContain('options-heatmap');
     expect(kinds).not.toContain('exposure-history');
+    expect(kinds).not.toContain('flow-by-strike');
+    expect(kinds).not.toContain('net-flow');
   });
 
   it('searches name, category and description, ignoring case; an empty query keeps all', () => {
