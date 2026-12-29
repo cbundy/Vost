@@ -1149,6 +1149,11 @@
   padding: 0;
 }
 
+/* The icon-only Indicators button keeps its 32px with the study count beside the icon. */
+:root[data-theme='openmarket'] .topbar-om .topbar-toolbar button.tb-opener-indicators.icon {
+  gap: 0;
+}
+
 :root[data-theme='openmarket'] .topbar-om .topbar-toolbar button.tb-opener-options:not(.icon),
 :root[data-theme='openmarket'] .topbar-om .topbar-toolbar button.tb-opener-objects:not(.icon) {
   width: auto;
