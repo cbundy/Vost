@@ -200,6 +200,24 @@ describe('chart layouts in the app store', () => {
     expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'exposure-history', params: {}, visible: true, style }]);
   });
 
+  it('Implied Volatility and Risk Reversal Skew survive a save and a load through layout.v1, with their styles', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const iv = chartOf(app).getState().addIndicator('implied-volatility');
+    const rr = chartOf(app).getState().addIndicator('risk-reversal-skew');
+    const style = { plots: { 'risk-reversal-skew_Zero line': { color: '#112233', width: 3 as const, lineStyle: 'dotted' as const, visible: false } } };
+    chartOf(app).getState().updateIndicator(rr, { style });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === iv || i.id === rr)).toMatchObject([
+      { kind: 'implied-volatility', params: {}, visible: true },
+      { kind: 'risk-reversal-skew', params: {}, visible: true, style },
+    ]);
+  });
+
   it('Flow by Strike, its side moved, and Net Flow survive a save and a load through layout.v1, with their styles', async () => {
     vi.useFakeTimers();
     const app = await fresh();

@@ -49,9 +49,23 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS history (
   currency TEXT NOT NULL, time INTEGER NOT NULL,
   spot REAL NOT NULL, total REAL NOT NULL, above REAL NOT NULL, below REAL NOT NULL, strikes TEXT NOT NULL,
+  atm_iv REAL, rr25 REAL,
   PRIMARY KEY (currency, time)
 );
 `;
+
+/**
+ * Columns a file of this version may lack, added in place. They are nullable and the version stays, so no row is lost
+ * and an older server, which names its columns, still reads and writes the file.
+ */
+const ADDED_COLUMNS = ['atm_iv', 'rr25'];
+
+function addMissingColumns(db: DatabaseSync): void {
+  const present = new Set((db.prepare('PRAGMA table_info(history)').all() as Array<{ name: string }>).map((c) => c.name));
+  for (const column of ADDED_COLUMNS) if (!present.has(column)) db.exec(`ALTER TABLE history ADD COLUMN ${column} REAL`);
+}
+
+const figure = (value: unknown): number | null => (value === null ? null : Number(value));
 
 function offStore(file: string): OptionsHistoryStore {
   return {
@@ -79,6 +93,7 @@ function openDb(file: string): DatabaseSync {
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA synchronous = NORMAL');
     db.exec(SCHEMA);
+    addMissingColumns(db);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`); // a write: a read-only file fails here, not at the first tick
     return db;
   } catch (err) {
@@ -93,10 +108,10 @@ function openDb(file: string): DatabaseSync {
 
 function openStore(file: string): OptionsHistoryStore {
   const db = openDb(file);
-  const insert = db.prepare('INSERT OR REPLACE INTO history (currency, time, spot, total, above, below, strikes) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const insert = db.prepare('INSERT OR REPLACE INTO history (currency, time, spot, total, above, below, strikes, atm_iv, rr25) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
   // The CAST keeps the bucket an integer division: node:sqlite may bind a number as a float.
   const select = db.prepare(
-    'SELECT time, spot, total, above, below, strikes FROM history WHERE currency = ? AND time IN ' +
+    'SELECT time, spot, total, above, below, strikes, atm_iv, rr25 FROM history WHERE currency = ? AND time IN ' +
       '(SELECT max(time) FROM history WHERE currency = ? AND time >= ? AND time <= ? GROUP BY time / CAST(? AS INTEGER)) ' +
       'ORDER BY time ASC LIMIT ?',
   );
@@ -109,7 +124,7 @@ function openStore(file: string): OptionsHistoryStore {
     file,
     upsert(currency, r) {
       if (!open) return;
-      insert.run(currency, r.time, r.spot, r.total, r.above, r.below, JSON.stringify(r.strikes));
+      insert.run(currency, r.time, r.spot, r.total, r.above, r.below, JSON.stringify(r.strikes), r.atmIv, r.rr25);
     },
     range(currency, from, to, step, limit) {
       if (!open) return [];
@@ -120,6 +135,8 @@ function openStore(file: string): OptionsHistoryStore {
         above: Number(r.above),
         below: Number(r.below),
         strikes: JSON.parse(String(r.strikes)) as Array<[number, number]>,
+        atmIv: figure(r.atm_iv),
+        rr25: figure(r.rr25),
       }));
     },
     oldest(currency) {

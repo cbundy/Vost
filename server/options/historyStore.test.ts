@@ -9,7 +9,7 @@ import { FILE_NAME, openOptionsHistoryStore } from './historyStore.ts';
 let dir: string;
 const logs: string[] = [];
 const open = (at = dir) => openOptionsHistoryStore({ dir: at, log: (l) => logs.push(l) });
-const row = (time: number, total = 1, strikes: Array<[number, number]> = [[90_000, -5.5], [100_000, 7]]): OptionsHistoryRow => ({ time, spot: 95_000, total, above: 7, below: -5.5, strikes });
+const row = (time: number, total = 1, strikes: Array<[number, number]> = [[90_000, -5.5], [100_000, 7]]): OptionsHistoryRow => ({ time, spot: 95_000, total, above: 7, below: -5.5, strikes, atmIv: 0.55, rr25: -0.03 });
 const ALL = [0, 1_000_000_000, 300, 10_000] as const;
 
 beforeEach(async () => {
@@ -121,6 +121,83 @@ describe('options history store', () => {
     expectOff(await open());
     expect(logs[0]).toContain('schema version 99, expected 1');
     expect((await readFile(file)).equals(before)).toBe(true);
+  });
+
+  describe('a file recorded before the volatility figures', () => {
+    // The table and statements of version 1 as released, which a file on disk has and an older server runs.
+    const OLD_TABLE = `CREATE TABLE history (
+      currency TEXT NOT NULL, time INTEGER NOT NULL,
+      spot REAL NOT NULL, total REAL NOT NULL, above REAL NOT NULL, below REAL NOT NULL, strikes TEXT NOT NULL,
+      PRIMARY KEY (currency, time)
+    )`;
+    const OLD_INSERT = 'INSERT OR REPLACE INTO history (currency, time, spot, total, above, below, strikes) VALUES (?, ?, ?, ?, ?, ?, ?)';
+    const OLD_SELECT = 'SELECT time, spot, total, above, below, strikes FROM history WHERE currency = ? ORDER BY time';
+    const old = (time: number) => ({ ...row(time), atmIv: null, rr25: null });
+
+    function writeOldFile(): void {
+      const db = new DatabaseSync(path.join(dir, FILE_NAME));
+      db.exec(`${OLD_TABLE}; PRAGMA user_version = 1`);
+      for (const time of [300, 600]) db.prepare(OLD_INSERT).run('BTC', time, 95_000, 1, 7, -5.5, JSON.stringify(row(time).strikes));
+      db.close();
+    }
+    const columns = () => {
+      const db = new DatabaseSync(path.join(dir, FILE_NAME));
+      const names = (db.prepare('PRAGMA table_info(history)').all() as Array<{ name: string }>).map((c) => c.name);
+      const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+      db.close();
+      return { names, user_version };
+    };
+
+    it('gains the two columns, keeps every row and takes new figures', async () => {
+      writeOldFile();
+      const store = await open();
+      expect(store.on).toBe(true);
+      expect(store.range('BTC', ...ALL)).toEqual([old(300), old(600)]);
+      store.upsert('BTC', row(900));
+      store.upsert('BTC', { ...row(1200), atmIv: 0, rr25: null });
+      expect(store.range('BTC', ...ALL)).toEqual([old(300), old(600), row(900), { ...row(1200), atmIv: 0, rr25: null }]);
+      store.close();
+    });
+
+    it('is left as it is by a second opening', async () => {
+      writeOldFile();
+      (await open()).close();
+      const after = columns();
+      expect(after).toEqual({ names: ['currency', 'time', 'spot', 'total', 'above', 'below', 'strikes', 'atm_iv', 'rr25'], user_version: 1 });
+      const again = await open();
+      expect(again.on).toBe(true);
+      expect(again.range('BTC', ...ALL)).toEqual([old(300), old(600)]);
+      again.close();
+      expect(columns()).toEqual(after);
+      expect(logs).toEqual([]);
+    });
+
+    it('adds only the column that is missing', async () => {
+      writeOldFile();
+      const db = new DatabaseSync(path.join(dir, FILE_NAME));
+      db.exec('ALTER TABLE history ADD COLUMN atm_iv REAL; UPDATE history SET atm_iv = 0.4');
+      db.close();
+      const store = await open();
+      expect(store.range('BTC', ...ALL).map((r) => [r.atmIv, r.rr25])).toEqual([[0.4, null], [0.4, null]]);
+      store.close();
+    });
+
+    it('still opens in an older server, which reads and writes its rows', async () => {
+      writeOldFile();
+      const store = await open();
+      store.upsert('BTC', row(900));
+      store.close();
+      const db = new DatabaseSync(path.join(dir, FILE_NAME));
+      // What an older server does on opening: the version check, then its own schema.
+      expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 });
+      db.exec(OLD_TABLE.replace('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
+      db.prepare(OLD_INSERT).run('BTC', 1200, 95_000, 1, 7, -5.5, '[]');
+      expect(db.prepare(OLD_SELECT).all('BTC').map((r) => (r as { time: number }).time)).toEqual([300, 600, 900, 1200]);
+      db.close();
+      const newer = await open();
+      expect(newer.range('BTC', ...ALL).map((r) => r.atmIv)).toEqual([null, null, 0.55, null]);
+      newer.close();
+    });
   });
 
   it('takes about 4 KB a row (the figure in docs/DEPLOYMENT.md)', async () => {
