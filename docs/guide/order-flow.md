@@ -209,6 +209,16 @@ The **Profile** tab marks where each bar traded most. A bar's **point of control
 
 Levels and marks follow the row size, so zooming on prices can move them by a row.
 
+- **Liquidation markers**, under **Liquidations** - off by default. On, each position the exchange closes by force is a dot at its price in its bar: in the down colour, at the left, for a long closed (a forced sell), and in the up colour, at the right, for a short closed (a forced buy). The larger its value in USD, the larger the dot, compared with the largest on screen. **Big trades only** does not filter them.
+
+Liquidations are on [Binance Perps, Bybit Perps and OKX Perps](#which-markets-have-order-flow); on any other market the switch is greyed out and says "Not available for this market". Only liquidations from the moment you open the chart are shown: earlier bars have none, even where the footprint is filled from the trade history. Binance sends at most one liquidation per second per market (the largest of that second), so a burst shows fewer dots than there were liquidations. Bybit and OKX give the bankruptcy price of the position, which can lie beyond the prices that traded.
+
+![The Liquidation markers switch at the bottom of the Profile tab](../evidence/order-flow-footprint/order-flow-footprint-profile-liquidations-desktop.png)
+
+![A footprint on a perpetual market with liquidation dots at their prices](../evidence/order-flow-footprint/order-flow-footprint-liquidations-desktop.png)
+
+![On a spot market the switch is greyed out: Not available for this market](../evidence/order-flow-footprint/order-flow-footprint-liquidations-unavailable-desktop.png)
+
 #### Footprint imbalance
 
 An **imbalance** is buying or selling at a price that far outweighs the other side. A strip marks it: in the up colour at the right edge of the row for buying, in the down colour at the left edge for selling. In **Split** mode the imbalanced side's cell also takes its strongest shade.
@@ -289,21 +299,23 @@ The **?** beside a setting says what it does.
 
 ## Which markets have order flow
 
-| Provider | Order flow |
-|---|---|
-| Binance | yes |
-| Binance Perps | yes |
-| Bybit | yes |
-| Bybit Perps | yes |
-| Coinbase | yes |
-| OKX | yes |
-| OKX Perps | yes |
-| Kraken | yes |
-| Gate | yes |
-| MEXC | yes |
-| Hyperliquid Perps | yes, 20 price levels a side |
-| Hyperliquid Spot | yes, 20 price levels a side |
-| Yahoo Finance, China and Hong Kong, CSV datasets and the demo data | no |
+| Provider | Order flow | Liquidations |
+|---|---|---|
+| Binance | yes | no |
+| Binance Perps | yes | yes, at most one a second per market |
+| Bybit | yes | no |
+| Bybit Perps | yes | yes |
+| Coinbase | yes | no |
+| OKX | yes | no |
+| OKX Perps | yes | yes |
+| Kraken | yes | no |
+| Gate | yes | no |
+| MEXC | yes | no |
+| Hyperliquid Perps | yes, 20 price levels a side | no |
+| Hyperliquid Spot | yes, 20 price levels a side | no |
+| Yahoo Finance, China and Hong Kong, CSV datasets and the demo data | no | no |
+
+Liquidations are what the [footprint's liquidation markers](#footprint-profile) draw.
 
 Trade and order sizes are in the base coin, on OKX Perps too (the exchange counts contracts; Vost converts them).
 

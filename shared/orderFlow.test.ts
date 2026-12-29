@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderFlowKey, orderFlowSupport, parseOrderFlowKey } from './orderFlow.ts';
+import { liquidationSupport, orderFlowKey, orderFlowSupport, parseOrderFlowKey } from './orderFlow.ts';
 import { PROVIDER_CATALOG } from './providerCatalog.ts';
 
 describe('order flow keys', () => {
@@ -19,5 +19,9 @@ describe('order flow keys', () => {
       ['binance', 'binance-perps', 'bybit', 'bybit-perps', 'coinbase', 'gate', 'hyperliquid-perps', 'hyperliquid-spot', 'kraken', 'mexc', 'okx', 'okx-perps'],
     );
     for (const id of ['yahoo', 'cn-hk', 'nope']) expect(orderFlowSupport(id)).toBe(false);
+  });
+
+  it('has liquidations on the Binance, Bybit and OKX perpetuals only', () => {
+    expect(PROVIDER_CATALOG.map((p) => p.id).filter(liquidationSupport).sort()).toEqual(['binance-perps', 'bybit-perps', 'okx-perps']);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Order flow from the Vost server: one same-origin EventSource per tab on
  * `/api/orderflow?sub=<key>&sub=<key>...`, shared by every view. It keeps, per
- * market, the latest trades, the order book and the status. Like the live
+ * market, the latest trades and liquidations, the order book and the status. Like the live
  * candle stream (`./live.ts`) it changes the set of subscriptions
  * make-before-break and reopens slowly when the browser gives up.
  */
@@ -14,6 +14,8 @@ import {
   type OrderFlowBook,
   type OrderFlowBookDeltaEvent,
   type OrderFlowBookEvent,
+  type OrderFlowLiquidation,
+  type OrderFlowLiquidationsEvent,
   type OrderFlowTrade,
   type OrderFlowTradesEvent,
 } from '../../../shared/orderFlow.ts';
@@ -23,7 +25,9 @@ import type { LiveStatus } from './providers/http';
 export const SLOW_RETRY_MS = 60_000;
 /** Most trades kept per market; the oldest are dropped. */
 export const MAX_TRADES = 5000;
-/** `trades` events remembered per market to spot the ones two streams both delivered. */
+/** Most liquidations kept per market; the oldest are dropped. */
+export const MAX_LIQUIDATIONS = 1000;
+/** `trades` (and `liquidations`) events remembered per market to spot the ones two streams both delivered. */
 const RECENT_BATCHES = 20;
 
 const LOST = 'Connection to the Vost server lost';
@@ -33,6 +37,8 @@ export interface OrderFlowListener {
   onStatus?(status: LiveStatus, detail?: string): void;
   /** New trades, oldest first; a listener that joins gets everything kept so far. */
   onTrades?(trades: readonly OrderFlowTrade[]): void;
+  /** New liquidations; a listener that joins gets everything kept so far. */
+  onLiquidations?(liquidations: readonly OrderFlowLiquidation[]): void;
   /** The whole book, after every snapshot and change. */
   onBook?(book: OrderFlowBook): void;
 }
@@ -62,6 +68,21 @@ interface Stream {
   closed: boolean;
 }
 
+/** The latest batch events of one kind, and the stream that delivered each. */
+type Recent = Array<{ data: string; stream: Stream }>;
+
+/** Around a stream change both streams can carry the same batch: whether this one has been delivered already. */
+function isTwin(recent: Recent, data: string, stream: Stream): boolean {
+  const twin = recent.findIndex((r) => r.stream !== stream && r.data === data);
+  if (twin >= 0) {
+    recent.splice(twin, 1);
+    return true;
+  }
+  recent.push({ data, stream });
+  if (recent.length > RECENT_BATCHES) recent.shift();
+  return false;
+}
+
 /** What is known about one market. Kept as long as someone listens or an open stream still carries it. */
 interface Market {
   listeners: Set<OrderFlowListener>;
@@ -70,7 +91,9 @@ interface Market {
   fatal: boolean;
   trades: OrderFlowTrade[];
   book: OrderFlowBook | null;
-  recent: Array<{ data: string; stream: Stream }>;
+  recent: Recent;
+  liquidations: OrderFlowLiquidation[];
+  recentLiquidations: Recent;
 }
 
 /** One side of the book with `changes` applied, best first and cut to the cap. */
@@ -200,17 +223,16 @@ export function createOrderFlowMux(deps: OrderFlowMuxDeps = {}): OrderFlowMux {
       if (ev.fatal && wantedKeys().size === 0) requestRebuild();
     });
     on<OrderFlowTradesEvent>('trades', (market, ev, data) => {
-      // Around a stream change both streams can carry the same batch.
-      const twin = market.recent.findIndex((r) => r.stream !== stream && r.data === data);
-      if (twin >= 0) {
-        market.recent.splice(twin, 1);
-        return;
-      }
-      market.recent.push({ data, stream });
-      if (market.recent.length > RECENT_BATCHES) market.recent.shift();
+      if (isTwin(market.recent, data, stream)) return;
       market.trades.push(...ev.trades);
       if (market.trades.length > MAX_TRADES) market.trades.splice(0, market.trades.length - MAX_TRADES);
       for (const l of [...market.listeners]) l.onTrades?.(ev.trades);
+    });
+    on<OrderFlowLiquidationsEvent>('liquidations', (market, ev, data) => {
+      if (isTwin(market.recentLiquidations, data, stream)) return;
+      market.liquidations.push(...ev.liquidations);
+      if (market.liquidations.length > MAX_LIQUIDATIONS) market.liquidations.splice(0, market.liquidations.length - MAX_LIQUIDATIONS);
+      for (const l of [...market.listeners]) l.onLiquidations?.(ev.liquidations);
     });
     const setBook = (market: Market, book: OrderFlowBook): void => {
       market.book = book;
@@ -259,20 +281,22 @@ export function createOrderFlowMux(deps: OrderFlowMuxDeps = {}): OrderFlowMux {
       // The server upper-cases symbols; one key per market keeps one copy of its data.
       const key = orderFlowKey(providerId, symbol.trim().toUpperCase());
       let found = markets.get(key);
-      if (!found) markets.set(key, (found = { listeners: new Set(), status: null, fatal: false, trades: [], book: null, recent: [] }));
+      if (!found) markets.set(key, (found = { listeners: new Set(), status: null, fatal: false, trades: [], book: null, recent: [], liquidations: [], recentLiquidations: [] }));
       const market = found;
       // Each call is its own subscription, even with the same listener object.
       const mine: OrderFlowListener = {
         onStatus: (s, d) => listener.onStatus?.(s, d),
         onTrades: (t) => listener.onTrades?.(t),
         onBook: (b) => listener.onBook?.(b),
+        onLiquidations: (l) => listener.onLiquidations?.(l),
       };
       // What is already known; taken now, so nothing arriving later is delivered twice.
-      const known = { status: market.status, book: market.book, trades: market.trades.slice() };
+      const known = { status: market.status, book: market.book, trades: market.trades.slice(), liquidations: market.liquidations.slice() };
       market.listeners.add(mine);
       if (known.status) mine.onStatus!(known.status.status, known.status.detail);
       if (known.book) mine.onBook!(known.book);
       if (known.trades.length > 0) mine.onTrades!(known.trades);
+      if (known.liquidations.length > 0) mine.onLiquidations!(known.liquidations);
       requestRebuild();
       let stopped = false;
       return {

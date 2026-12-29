@@ -44,6 +44,7 @@ const changed: FootprintSettings = {
   skipZero: false,
   imbalanceMethod: 'horizontal',
   imbalanceMinVolume: 12.5,
+  liquidations: true,
 };
 
 describe('footprint settings', () => {
@@ -84,6 +85,7 @@ describe('footprint settings', () => {
       skipZero: true,
       imbalanceMethod: 'diagonal',
       imbalanceMinVolume: 0,
+      liquidations: false,
     });
     expect(DISPLAY_MODE_OPTIONS.map((o) => o.label)).toEqual(['Split', 'Delta', 'Total', 'Cluster']);
   });
@@ -145,6 +147,12 @@ describe('footprint settings', () => {
     expect(sanitizeFootprintSettings({ imbalance: 0, imbalanceColorText: 1, imbalanceNaked: 'on', skipZero: null })).toEqual(DEFAULT_FOOTPRINT_SETTINGS);
   });
 
+  it('takes the liquidation markers only as on or off, off by default', () => {
+    expect(DEFAULT_FOOTPRINT_SETTINGS.liquidations).toBe(false);
+    expect(sanitizeFootprintSettings({ liquidations: true }).liquidations).toBe(true);
+    for (const liquidations of ['yes', 1, null]) expect(sanitizeFootprintSettings({ liquidations }).liquidations).toBe(false);
+  });
+
   it('keeps its keys in one order, however the record was written', () => {
     const shuffled = Object.fromEntries(Object.entries(changed).reverse());
     expect(Object.keys(sanitizeFootprintSettings(shuffled))).toEqual(Object.keys(DEFAULT_FOOTPRINT_SETTINGS));
@@ -183,6 +191,7 @@ describe('footprint settings', () => {
       skipZero: false,
       imbalanceMethod: 'horizontal',
       imbalanceMinVolume: 12.5,
+      liquidations: true,
 
       unit: 'usd',
       bigTrades: true,

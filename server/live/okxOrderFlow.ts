@@ -2,14 +2,14 @@
  * OKX v5 spot and USDT perpetual swaps on the public socket: `trades`, and
  * `books` (400 levels), a `snapshot` then `update`s chained by `seqId` /
  * `prevSeqId`. A swap's sizes count contracts, so they are turned into coins,
- * as its candle volume is.
+ * as its candle volume is. Swaps also have `liquidation-orders`.
  */
 import { crc32 } from 'node:zlib';
 import type { BookLevel } from '../../shared/orderFlow.ts';
 import type { OkxMarket } from '../providers/okx.ts';
 import { upstreamJson } from '../providers/upstream.ts';
 import { checksumSide, type ChecksumSide } from './orderBookChecksum.ts';
-import { parseLevels, tradeItems, type OrderFlowFeedDeps, type OrderFlowFeeds, type OrderFlowItem } from './orderFlowFeeds.ts';
+import { liquidationItems, parseLevels, tradeItems, type OrderFlowFeedDeps, type OrderFlowFeeds, type OrderFlowItem } from './orderFlowFeeds.ts';
 import { resubscribingBook, type BookFrame } from './resubscribingBook.ts';
 
 const WS_URL = 'wss://ws.okx.com/ws/v5/public';
@@ -31,6 +31,24 @@ export function parseOkxTrades(raw: string, symbol: string, coins: ToCoins = spo
   return m.data.flatMap((d) =>
     d.side === 'buy' || d.side === 'sell' ? tradeItems(Number(d.ts), d.px, coins(Number(d.sz), Number(d.px)), d.side) : [],
   );
+}
+
+type LiquidationData = { instId?: string; details?: Array<{ bkPx?: string; sz?: string; side?: string; ts?: string }> };
+
+/**
+ * `liquidation-orders` frames, which carry every swap's liquidations; `side` is the forced order's and `bkPx` the
+ * bankruptcy price: https://www.okx.com/docs-v5/en/#public-data-websocket-liquidation-orders-channel
+ */
+export function parseOkxLiquidations(raw: string, symbol: string, coins: ToCoins = spot): OrderFlowItem[] {
+  if (raw === 'pong') return [];
+  const m = JSON.parse(raw) as { arg?: Arg; data?: LiquidationData[] };
+  if (m.arg?.channel !== 'liquidation-orders' || !Array.isArray(m.data)) return [];
+  return m.data
+    .filter((d) => d.instId === symbol && Array.isArray(d.details))
+    .flatMap((d) => d.details!)
+    .flatMap((d) =>
+      d.side === 'buy' || d.side === 'sell' ? liquidationItems(Number(d.ts), d.bkPx, coins(Number(d.sz), Number(d.bkPx)), d.side) : [],
+    );
 }
 
 /** The signed CRC32 of the best 25 levels, bid and ask in turn, as `price:size`. */
@@ -122,21 +140,22 @@ export function okxOrderFlowFeeds(market: OkxMarket, symbol: string, deps: Order
   const socket = { url: WS_URL, pingMs: 20000, ping: 'ping' };
 
   /** Spot subscribes at once; a swap first looks its contract size up, which `use` then gets. */
-  const subscribe = (channel: string, use: (coins: ToCoins) => void): string | (() => Promise<string>) =>
+  const subscribe = (request: string, use: (coins: ToCoins) => void): string | (() => Promise<string>) =>
     market === 'SPOT'
-      ? message('subscribe', channel)
+      ? request
       : async () => {
           use(await swapToCoins(symbol, deps));
-          return message('subscribe', channel);
+          return request;
         };
 
   let tradeCoins = spot;
   let bookCoins = spot;
+  let liquidationCoins = spot;
   return {
-    trades: { ...socket, subscribe: subscribe('trades', (c) => (tradeCoins = c)), parse: (raw) => parseOkxTrades(raw, symbol, tradeCoins) },
+    trades: { ...socket, subscribe: subscribe(message('subscribe', 'trades'), (c) => (tradeCoins = c)), parse: (raw) => parseOkxTrades(raw, symbol, tradeCoins) },
     book: {
       ...socket,
-      subscribe: subscribe('books', (c) => (bookCoins = c)),
+      subscribe: subscribe(message('subscribe', 'books'), (c) => (bookCoins = c)),
       ...resubscribingBook({
         deps,
         subscribe: message('subscribe', 'books'),
@@ -145,5 +164,13 @@ export function okxOrderFlowFeeds(market: OkxMarket, symbol: string, deps: Order
         reader: () => okxBookReader(symbol, (size, price) => bookCoins(size, price)),
       }),
     },
+    ...(market === 'SWAP' && {
+      liquidations: {
+        ...socket,
+        // The channel is per instrument type, not per instrument.
+        subscribe: subscribe(JSON.stringify({ op: 'subscribe', args: [{ channel: 'liquidation-orders', instType: 'SWAP' }] }), (c) => (liquidationCoins = c)),
+        parse: (raw: string) => parseOkxLiquidations(raw, symbol, liquidationCoins),
+      },
+    }),
   };
 }

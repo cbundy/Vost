@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IChartApi, ISeriesPrimitive, MouseEventParams, Time } from 'lightweight-charts';
 import { intervalSeconds, type Interval } from '../../../../shared/market.ts';
-import { NO_ORDER_FLOW, orderFlowSupport } from '../../../../shared/orderFlow.ts';
+import { liquidationSupport, NO_ORDER_FLOW, orderFlowSupport } from '../../../../shared/orderFlow.ts';
 import { catalogEntry } from '../../../../shared/providerCatalog.ts';
 import { inferTick } from '../../lib/domLadder';
 import { createFootprint, type Footprint, type FootprintGrid, type TradeFilter } from '../../lib/footprint';
+import { createFootprintLiquidations, type FootprintLiquidations } from '../../lib/footprintLiquidations';
 import type { FootprintSettings } from '../../lib/footprintSettings';
 import { subscribeOrderFlow, TOO_MANY } from '../../lib/orderFlow';
 import type { FootprintWait } from '../../lib/paneLegend';
@@ -37,6 +38,10 @@ export interface FootprintFeedStatus {
 
 export interface FootprintFeed {
   model: Footprint;
+  /** The liquidations heard since the chart started listening, by bar. */
+  liquidations: FootprintLiquidations;
+  /** Puts trades and liquidations in the grid's bars. */
+  setGrid(grid: FootprintGrid): void;
   /** The open time (ms) of the chart's oldest bar, which the history reaches back to. */
   setRangeStart(time: number): void;
   /** Every trade from this time (ms) on is held; null while the history is not yet known or still loading. */
@@ -65,6 +70,7 @@ export function openFootprintFeed(
   fetchPage: TradeHistoryPagerOptions['fetchPage'] = (start, signal) => fetchTradeHistoryApi(providerId, symbol, start, signal),
 ): FootprintFeed {
   const model = createFootprint(grid);
+  const liquidations = createFootprintLiquidations(grid);
   const subscribed = Date.now();
   let since = subscribed;
   let seam: number | null = null;
@@ -157,6 +163,11 @@ export function openFootprintFeed(
       }
       on.onData();
     },
+    onLiquidations: (heard) => {
+      if (stopped) return;
+      liquidations.add(heard);
+      on.onData();
+    },
   });
   say();
   if (seam === null && !refused) waitForLive = setTimeout(() => startHistory(subscribed), HISTORY_WAIT_MS);
@@ -164,6 +175,11 @@ export function openFootprintFeed(
 
   return {
     model,
+    liquidations,
+    setGrid(next) {
+      model.setGrid(next);
+      liquidations.setGrid(next);
+    },
     tick: () => tick,
     setRangeStart: (time) => pager.setRangeStart(time),
     coveredFrom() {
@@ -189,6 +205,8 @@ export interface Footprinting {
   inspected: (Inspected & { x: number; y: number }) | null;
   /** The automatic row size in ticks at the chart's present scale, or null before a price step is known. */
   autoTicks(): number | null;
+  /** Whether the chart's market has liquidations to mark. */
+  liquidationsSupported: boolean;
   /** For the other series that reach to the bottom of the price pane (the volume bars): lifts them above the stats strip. */
   stripRoom: ISeriesPrimitive<Time>;
 }
@@ -217,6 +235,7 @@ export function useFootprint(
   const timeZone = useStore((s) => s.timeZone);
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
   const supported = orderFlowSupport(market.providerId);
+  const liquidationsSupported = liquidationSupport(market.providerId);
   const key = `${market.providerId}:${market.symbol.toUpperCase()}`;
   // `marketOf` names only intervals that parse.
   const grid: FootprintGrid = { interval: (market.interval ?? timeframe) as Interval, anchor: candles.at(-1)?.time ?? null };
@@ -245,6 +264,7 @@ export function useFootprint(
       settings: live.current.settings,
       colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, line: chartTheme.scaleBorder, poc: theme.amber, valueArea: theme.text },
       coveredFrom: feedRef.current?.coveredFrom() ?? null,
+      liquidations: feedRef.current?.liquidations.bar ?? null,
       barSeconds: intervalSeconds(live.current.grid.interval),
       barColor: (time) => live.current.barColor(time),
       font: themeFont().ui,
@@ -299,7 +319,7 @@ export function useFootprint(
   }, [active, supported, key]);
 
   useEffect(() => {
-    feedRef.current?.model.setGrid(live.current.grid);
+    feedRef.current?.setGrid(live.current.grid);
     reachBack();
     primRef.current?.update();
   }, [grid.interval, grid.anchor, candles]);
@@ -324,5 +344,5 @@ export function useFootprint(
     };
   }, [active, supported, status, key, setChartType, market.providerId, timeZone]);
 
-  return { legend, inspected: settings.inspector ? inspected : null, autoTicks, stripRoom };
+  return { legend, inspected: settings.inspector ? inspected : null, autoTicks, liquidationsSupported, stripRoom };
 }

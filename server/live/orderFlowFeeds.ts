@@ -1,9 +1,10 @@
 /**
- * The exchange feeds behind the order flow stream: for one market a trades feed
- * and a book feed, each on its own socket. `orderFlowFeeds()` is the only entry
+ * The exchange feeds behind the order flow stream: for one market a trades feed,
+ * a book feed and, where the exchange publishes them, a liquidations feed, each
+ * on its own socket. `orderFlowFeeds()` is the only entry
  * point the order flow relay needs.
  */
-import { NO_ORDER_FLOW, type BookLevel, type OrderFlowTrade } from '../../shared/orderFlow.ts';
+import { NO_ORDER_FLOW, type BookLevel, type OrderFlowLiquidation, type OrderFlowTrade } from '../../shared/orderFlow.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { binanceOrderFlowFeeds } from './binanceOrderFlow.ts';
 import { bybitOrderFlowFeeds } from './bybitOrderFlow.ts';
@@ -20,6 +21,7 @@ export { NO_ORDER_FLOW };
 /** What a feed reports, in the order it happened. */
 export type OrderFlowItem =
   | { kind: 'trade'; trade: OrderFlowTrade }
+  | { kind: 'liquidation'; liquidation: OrderFlowLiquidation }
   /** The book as a whole: replaces whatever was there. */
   | { kind: 'snapshot'; bids: BookLevel[]; asks: BookLevel[] }
   /** New sizes of some levels, 0 removes. */
@@ -30,6 +32,8 @@ export type OrderFlowItem =
 export interface OrderFlowFeeds {
   trades: LiveFeed<OrderFlowItem>;
   book: LiveFeed<OrderFlowItem>;
+  /** Set exactly for the providers of `liquidationSupport`. */
+  liquidations?: LiveFeed<OrderFlowItem>;
 }
 
 export interface OrderFlowFeedDeps {
@@ -57,6 +61,13 @@ export function tradeItems(time: number, price: unknown, size: unknown, side: Or
   const trade: OrderFlowTrade = { time, price: Number(price), size: Number(size), side };
   if (!Number.isFinite(trade.time) || !(trade.price > 0) || !(trade.size > 0)) return [];
   return [{ kind: 'trade', trade }];
+}
+
+/** A liquidation from the exchange's fields, or nothing when one is missing or not a number. */
+export function liquidationItems(time: number, price: unknown, size: unknown, side: OrderFlowLiquidation['side']): OrderFlowItem[] {
+  const liquidation: OrderFlowLiquidation = { time, price: Number(price), size: Number(size), side };
+  if (!Number.isFinite(liquidation.time) || !(liquidation.price > 0) || !(liquidation.size > 0)) return [];
+  return [{ kind: 'liquidation', liquidation }];
 }
 
 /** `symbol` is the trimmed, upper-cased symbol as the provider's REST API spells it. */

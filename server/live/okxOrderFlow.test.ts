@@ -1,7 +1,7 @@
 import { crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { orderFlowFeeds } from './orderFlowFeeds.ts';
-import { fakeRest, harness, lines, settle, trades } from './orderFlowTesting.ts';
+import { fakeRest, harness, lines, liquidations, settle, trades } from './orderFlowTesting.ts';
 import { SUBSCRIBE_RETRY_MS } from './socket.ts';
 import { FakeWS } from './testing.ts';
 
@@ -170,5 +170,37 @@ describe('OKX Perps sizes', () => {
 
   it('refuses a spot id, like the candle feed', () => {
     expect(orderFlowFeeds('okx-perps', 'BTC-USDT')).toEqual({ error: 'BTC-USDT is not an OKX Perps symbol' });
+  });
+});
+
+describe('OKX liquidations', () => {
+  // The first frame is the example of OKX's docs; the second has its shape with a long closed.
+  const raw = lines('okx-liquidation-orders.jsonl');
+  const instrument = JSON.stringify({ code: '0', data: [{ ctVal: '1000', ctMult: '1', ctType: 'linear' }] });
+  const request = { op: 'subscribe', args: [{ channel: 'liquidation-orders', instType: 'SWAP' }] };
+
+  it('subscribes every swap\'s channel once the contract size is known, and turns contracts into coins', async () => {
+    const h = harness(fakeRest(() => instrument));
+    const t = await h.run(h.feeds('okx-perps', 'IOST-USDT-SWAP').liquidations!);
+    expect(t.ws.url).toBe('wss://ws.okx.com/ws/v5/public');
+    expect(h.rest.urls).toEqual(['https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=IOST-USDT-SWAP']);
+    h.timers.advance(20000);
+    expect(t.ws.sent).toEqual([JSON.stringify(request), 'ping']);
+    t.push('pong', { event: 'subscribe', arg: request.args[0] }, ...raw);
+    expect(liquidations(t.items)).toEqual([
+      { time: 1692266434010, price: 0.007831, size: 13000, side: 'buy' },
+      { time: 1692266435010, price: 0.007702, size: 5000, side: 'sell' },
+    ]);
+  });
+
+  it('keeps only its own instrument and ignores malformed frames; spot has no such feed', async () => {
+    const h = harness(fakeRest(() => instrument));
+    expect(h.feeds('okx', 'IOST-USDT').liquidations).toBeUndefined();
+    const t = await h.run(h.feeds('okx-perps', 'BTC-USDT-SWAP').liquidations!);
+    const bad = (d: object) => ({ arg: request.args[0], data: [{ instId: 'BTC-USDT-SWAP', details: [{ side: 'buy', sz: '1', bkPx: '2', ts: '3', ...d }] }] });
+    t.push('not json', ...raw, bad({ side: '' }), bad({ sz: 'x' }), bad({ bkPx: '0' }), { arg: request.args[0], data: [{ instId: 'BTC-USDT-SWAP' }] });
+    expect(t.items).toEqual([]);
+    t.push(bad({}));
+    expect(liquidations(t.items)).toEqual([{ time: 3, price: 2, size: 1000, side: 'buy' }]);
   });
 });

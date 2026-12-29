@@ -1,12 +1,13 @@
 /**
  * The order flow relay: one entry per (provider, symbol), shared by every
- * subscriber, with a socket for trades and one for the order book. The book is
- * kept here, so a new subscriber gets it at once. Trades and book changes are
- * gathered and sent at most every `FLUSH_MS`. Both sockets close when the last
- * subscriber leaves.
+ * subscriber, with a socket for trades, one for the order book and, where the
+ * exchange publishes them, one for liquidations. The book is kept here, so a new
+ * subscriber gets it at once. Trades, liquidations and book changes are gathered
+ * and sent at most every `FLUSH_MS`. The sockets close when the last subscriber
+ * leaves.
  */
 import type { LiveStatus, LiveStatusEvent } from '../../shared/market.ts';
-import { MAX_BOOK_LEVELS, type BookLevel, type OrderFlowBook, type OrderFlowBookDelta, type OrderFlowTrade } from '../../shared/orderFlow.ts';
+import { MAX_BOOK_LEVELS, type BookLevel, type OrderFlowBook, type OrderFlowBookDelta, type OrderFlowLiquidation, type OrderFlowTrade } from '../../shared/orderFlow.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { createOrderBook, type OrderBook } from './orderBook.ts';
 import { orderFlowFeeds, type OrderFlowItem } from './orderFlowFeeds.ts';
@@ -18,6 +19,7 @@ export const FLUSH_MS = 100;
 export interface OrderFlowSubscriber {
   onStatus(ev: LiveStatusEvent): void;
   onTrades(trades: OrderFlowTrade[]): void;
+  onLiquidations(liquidations: OrderFlowLiquidation[]): void;
   onBook(book: OrderFlowBook): void;
   onBookDelta(delta: OrderFlowBookDelta): void;
   /** The relay shut down: the subscriber's stream should end. */
@@ -42,12 +44,14 @@ export interface OrderFlowRelayDeps {
   now?: () => number;
 }
 
-type Channel = 'trades' | 'book';
+type Channel = 'trades' | 'book' | 'liquidations';
+const CHANNELS: readonly Channel[] = ['trades', 'book', 'liquidations'];
 
 interface Entry {
   subs: Set<OrderFlowSubscriber>;
   sockets: UpstreamSocket[];
-  channels: Record<Channel, LiveStatusEvent>;
+  /** One entry per socket opened. */
+  channels: Partial<Record<Channel, LiveStatusEvent>>;
   status: LiveStatusEvent;
   /** A log line went out as a status detail; the next sync clears it. */
   noted: boolean;
@@ -55,6 +59,7 @@ interface Entry {
   synced: boolean;
   seq: number;
   trades: OrderFlowTrade[];
+  liquidations: OrderFlowLiquidation[];
   /** Changed levels not yet sent: price to new size. */
   bids: Map<number, number>;
   asks: Map<number, number>;
@@ -91,6 +96,11 @@ export function createOrderFlowRelay(deps: OrderFlowRelayDeps = {}): OrderFlowRe
       entry.trades = [];
       each(entry, (s) => s.onTrades(trades));
     }
+    if (entry.liquidations.length > 0) {
+      const liquidations = entry.liquidations;
+      entry.liquidations = [];
+      each(entry, (s) => s.onLiquidations(liquidations));
+    }
     if (entry.bids.size + entry.asks.size > 0) {
       const delta: OrderFlowBookDelta = { bids: [...entry.bids], asks: [...entry.asks], seq: entry.seq };
       entry.bids.clear();
@@ -114,6 +124,10 @@ export function createOrderFlowRelay(deps: OrderFlowRelayDeps = {}): OrderFlowRe
     switch (item.kind) {
       case 'trade':
         entry.trades.push(item.trade);
+        arm(entry);
+        return;
+      case 'liquidation':
+        entry.liquidations.push(item.liquidation);
         arm(entry);
         return;
       case 'gap':
@@ -145,10 +159,9 @@ export function createOrderFlowRelay(deps: OrderFlowRelayDeps = {}): OrderFlowRe
     }
   };
 
-  /** The entry is as good as its worse socket. */
+  /** The entry is as good as its worst socket. */
   const combine = (entry: Entry): void => {
-    const { trades, book } = entry.channels;
-    const worse = RANK[book.status] > RANK[trades.status] ? book : trades;
+    const worse = Object.values(entry.channels).reduce((a, b) => (RANK[b.status] > RANK[a.status] ? b : a));
     if (worse.status === entry.status.status) return;
     entry.status = worse.status === 'error' ? { status: 'error', detail: 'Order flow connection lost' } : { status: worse.status };
     entry.noted = false;
@@ -177,13 +190,14 @@ export function createOrderFlowRelay(deps: OrderFlowRelayDeps = {}): OrderFlowRe
         const created: Entry = {
           subs: new Set([sub]),
           sockets: [],
-          channels: { trades: { status: 'connecting' }, book: { status: 'connecting' } },
+          channels: {},
           status: { status: 'connecting' },
           noted: false,
           book: createOrderBook(),
           synced: false,
           seq: 0,
           trades: [],
+          liquidations: [],
           bids: new Map(),
           asks: new Map(),
           flushTimer: undefined,
@@ -191,10 +205,16 @@ export function createOrderFlowRelay(deps: OrderFlowRelayDeps = {}): OrderFlowRe
         entry = created;
         entries.set(key, created);
         sub.onStatus(created.status);
-        for (const channel of ['trades', 'book'] as const) {
+        const opened = CHANNELS.flatMap((channel) => {
+          const feed = feeds[channel];
+          return feed ? [{ channel, feed }] : [];
+        });
+        // Every socket counts from the start: one going live says nothing about the others.
+        for (const { channel } of opened) created.channels[channel] = { status: 'connecting' };
+        for (const { channel, feed } of opened) {
           created.sockets.push(
             openUpstream<OrderFlowItem>({
-              feed: feeds[channel],
+              feed,
               WebSocket: deps.WebSocket,
               timers,
               label: `${symbol} order flow ${channel}`,

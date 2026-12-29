@@ -127,6 +127,8 @@ export interface FootprintSettings {
   imbalanceMethod: ImbalanceMethod;
   /** The least volume of an imbalanced side, in `unit`. */
   imbalanceMinVolume: number;
+  /** Marks each liquidation at its price in its bar, on the markets that have them. */
+  liquidations: boolean;
 }
 
 export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
@@ -165,6 +167,7 @@ export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
   skipZero: true,
   imbalanceMethod: 'diagonal',
   imbalanceMinVolume: 0,
+  liquidations: false,
 };
 
 export const MAX_VALUE_AREA_PCT = 100;
@@ -224,6 +227,7 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
     skipZero: flag(r.skipZero, d.skipZero),
     imbalanceMethod: oneOf(IMBALANCE_METHOD_OPTIONS, r.imbalanceMethod, d.imbalanceMethod),
     imbalanceMinVolume: volume(r.imbalanceMinVolume, d.imbalanceMinVolume),
+    liquidations: flag(r.liquidations, d.liquidations),
   };
 }
 

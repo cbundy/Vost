@@ -90,14 +90,35 @@ function binanceTradeStream(symbol: string): Subscription {
   };
 }
 
+/** Whether push `n` of a liquidation feed carries one: the first, then now and then. */
+export const liquidates = (n: number): boolean => n % 5 === 1;
+
+/** `/market/ws/<symbol>@forceOrder` (futures only): a liquidation now and then, longs and shorts in turn. */
+function binanceForceOrderStream(symbol: string): Subscription {
+  let count = 0;
+  return {
+    symbol,
+    step: 60,
+    frame() {
+      if (!liquidates(++count)) return [];
+      const now = Date.now();
+      const sell = count % 10 === 1;
+      const q = size(count);
+      const p = priceAt(symbol, sell ? -6 : 6);
+      return JSON.stringify({ e: 'forceOrder', E: now, o: { s: symbol, S: sell ? 'SELL' : 'BUY', o: 'LIMIT', f: 'IOC', q, p, ap: p, X: 'FILLED', l: q, z: q, T: now } });
+    },
+  };
+}
+
 /** The order flow streams of a Binance path, spot (`futures` false) or USD-M, which routes them by prefix. */
 export function binanceOrderFlowSubscription(path: string, futures: boolean): Subscription | null {
-  const m = /^(\/market|\/public)?\/ws\/([^@/]+)@(aggTrade|depth@100ms)(?:$|\?)/.exec(path);
+  const m = /^(\/market|\/public)?\/ws\/([^@/]+)@(aggTrade|depth@100ms|forceOrder)(?:$|\?)/.exec(path);
   if (!m) return null;
   const [, route, raw, stream] = m;
-  const wanted = futures ? (stream === 'aggTrade' ? '/market' : '/public') : undefined;
-  if (route !== wanted) return null;
+  const wanted = futures ? (stream === 'depth@100ms' ? '/public' : '/market') : undefined;
+  if (route !== wanted || (stream === 'forceOrder' && !futures)) return null;
   const symbol = raw.toUpperCase();
+  if (stream === 'forceOrder') return binanceForceOrderStream(symbol);
   return stream === 'aggTrade' ? binanceTradeStream(symbol) : binanceDepthStream(symbol, futures);
 }
 

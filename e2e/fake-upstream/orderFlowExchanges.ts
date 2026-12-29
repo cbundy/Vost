@@ -8,7 +8,7 @@
 import { crc32 } from 'node:zlib';
 import type { Subscription } from './live.ts';
 import { bytesField, intField } from './live.ts';
-import { changes, GAP_AT_DIFF, IDS_PER_DIFF, lastId, mid, priceAt, side, size } from './orderFlow.ts';
+import { changes, GAP_AT_DIFF, IDS_PER_DIFF, lastId, liquidates, mid, priceAt, side, size } from './orderFlow.ts';
 
 type Rows = Array<[string, string]>;
 
@@ -33,6 +33,16 @@ export function bybitOrderFlowSubscription(msg: unknown, again: boolean): Subscr
   const m = msg as { op?: string; args?: string[] };
   const topic = m?.op === 'subscribe' ? m.args?.[0] : undefined;
   if (!topic) return null;
+  if (topic.startsWith('allLiquidation.')) {
+    const symbol = topic.slice('allLiquidation.'.length);
+    return counted(symbol, (n, nowSec) => {
+      if (!liquidates(n)) return [];
+      // `S` is the side of the closed position: `Buy` is a long, closed below the mid.
+      const long = n % 10 === 1;
+      const data = [{ T: nowSec * 1000, s: symbol, S: long ? 'Buy' : 'Sell', v: size(n), p: priceAt(symbol, long ? -6 : 6) }];
+      return JSON.stringify({ topic, type: 'snapshot', ts: nowSec * 1000, data });
+    });
+  }
   if (topic.startsWith('publicTrade.')) {
     const symbol = topic.slice('publicTrade.'.length);
     return counted(symbol, (n, nowSec) => {
@@ -70,11 +80,30 @@ function ownBook() {
   };
 }
 
+/** The swaps the liquidation channel reports: it names no instrument, so every one whose order flow was asked for. */
+const okxSwaps = new Set(['BTC-USDT-SWAP']);
+
+/** `liquidation-orders`: every swap's, now and then, longs and shorts in turn, sizes in contracts. */
+function okxLiquidations(arg: object): Subscription {
+  return counted('', (n, nowSec) => {
+    if (!liquidates(n)) return [];
+    const long = n % 10 === 1;
+    const data = [...okxSwaps].map((instId) => ({
+      instId,
+      instType: 'SWAP',
+      details: [{ side: long ? 'sell' : 'buy', posSide: long ? 'long' : 'short', bkPx: priceAt(instId, long ? -6 : 6), sz: String(10 + (n % 90)), bkLoss: '0', ccy: '', ts: String(nowSec * 1000) }],
+    }));
+    return JSON.stringify({ arg, data });
+  });
+}
+
 export function okxOrderFlowSubscription(msg: unknown, again: boolean): Subscription | null {
-  const m = msg as { op?: string; args?: Array<{ channel?: string; instId?: string }> };
+  const m = msg as { op?: string; args?: Array<{ channel?: string; instId?: string; instType?: string }> };
   const arg = m?.op === 'subscribe' ? m.args?.[0] : undefined;
+  if (arg?.channel === 'liquidation-orders' && arg.instType === 'SWAP') return okxLiquidations(arg);
   const symbol = arg?.instId;
   if (!symbol) return null;
+  if (symbol.endsWith('-SWAP')) okxSwaps.add(symbol);
   if (arg.channel === 'trades') {
     return counted(symbol, (n, nowSec) => {
       const t = trade(symbol, n);

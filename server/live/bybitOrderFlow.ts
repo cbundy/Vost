@@ -1,10 +1,10 @@
 /**
  * Bybit v5 spot and linear: `publicTrade.<symbol>` for trades and
  * `orderbook.200.<symbol>` for the book, a `snapshot` then `delta`s whose update
- * id `u` rises by one.
+ * id `u` rises by one. Linear also has `allLiquidation.<symbol>`.
  */
 import type { BybitMarket } from '../providers/bybit.ts';
-import { parseLevels, tradeItems, type OrderFlowFeedDeps, type OrderFlowFeeds, type OrderFlowItem } from './orderFlowFeeds.ts';
+import { liquidationItems, parseLevels, tradeItems, type OrderFlowFeedDeps, type OrderFlowFeeds, type OrderFlowItem } from './orderFlowFeeds.ts';
 import { resubscribingBook, type BookFrame } from './resubscribingBook.ts';
 
 export function parseBybitTrades(raw: string, symbol: string): OrderFlowItem[] {
@@ -12,6 +12,14 @@ export function parseBybitTrades(raw: string, symbol: string): OrderFlowItem[] {
   if (m.topic !== `publicTrade.${symbol}` || !Array.isArray(m.data)) return [];
   // `S` is the taker's side: https://bybit-exchange.github.io/docs/v5/websocket/public/trade
   return m.data.flatMap((d) => (d.S === 'Buy' || d.S === 'Sell' ? tradeItems(Number(d.T), d.p, d.v, d.S === 'Buy' ? 'buy' : 'sell') : []));
+}
+
+/** `allLiquidation` frames: https://bybit-exchange.github.io/docs/v5/websocket/public/all-liquidation */
+export function parseBybitLiquidations(raw: string, symbol: string): OrderFlowItem[] {
+  const m = JSON.parse(raw) as { topic?: string; data?: Array<{ T?: number; S?: string; v?: string; p?: string }> };
+  if (m.topic !== `allLiquidation.${symbol}` || !Array.isArray(m.data)) return [];
+  // `S` is the side of the position that was closed, the other side of the forced order: `Buy` is a long liquidated.
+  return m.data.flatMap((d) => (d.S === 'Buy' || d.S === 'Sell' ? liquidationItems(Number(d.T), d.p, d.v, d.S === 'Buy' ? 'sell' : 'buy') : []));
 }
 
 /** Reads one connection's `orderbook` frames: https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook */
@@ -43,5 +51,8 @@ export function bybitOrderFlowFeeds(market: BybitMarket, symbol: string, deps: O
   return {
     trades: { ...socket, subscribe: message('subscribe', 'publicTrade'), parse: (raw) => parseBybitTrades(raw, symbol) },
     book: { ...socket, subscribe, ...resubscribingBook({ deps, subscribe, unsubscribe: message('unsubscribe', 'orderbook.200'), reader: () => bybitBookReader(symbol) }) },
+    ...(market === 'linear' && {
+      liquidations: { ...socket, subscribe: message('subscribe', 'allLiquidation'), parse: (raw: string) => parseBybitLiquidations(raw, symbol) },
+    }),
   };
 }

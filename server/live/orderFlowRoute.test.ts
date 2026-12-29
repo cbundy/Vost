@@ -81,6 +81,17 @@ describe('GET /api/orderflow', () => {
     expect(evs[4].data).toEqual({ bids: [[1, 4]], asks: [], seq: 1, sub });
   });
 
+  it('streams liquidations, tagged with their sub', async () => {
+    const res = await fetch(q('binance-perps:BTCUSDT'));
+    await waitFor(() => FakeWS.instances.length === 3);
+    const liquidations = FakeWS.instances[2];
+    liquidations.open();
+    liquidations.message('{"e":"forceOrder","o":{"s":"BTCUSDT","S":"BUY","q":"2","p":"1.5","ap":"1.5","T":5}}');
+    timers.advance(100);
+    const evs = events(await readUntil(res, (t) => t.includes('event: liquidations')));
+    expect(evs.at(-1)).toEqual({ event: 'liquidations', data: { liquidations: [{ time: 5, price: 1.5, size: 2, side: 'buy' }], sub: 'binance-perps:BTCUSDT' } });
+  });
+
   it('gives an unsupported and a malformed key one fatal status each while the others keep streaming', async () => {
     const res = await fetch(q('yahoo:AAPL', 'garbage', 'binance:BTCUSDT'));
     await waitFor(() => FakeWS.instances.length === 2);

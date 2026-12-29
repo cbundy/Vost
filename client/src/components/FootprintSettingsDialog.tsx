@@ -129,7 +129,7 @@ function ImbalanceTab() {
   );
 }
 
-function ProfileTab() {
+function ProfileTab({ liquidations }: { liquidations: boolean }) {
   const { settings, set, toggle } = useTab();
   return (
     <>
@@ -168,6 +168,11 @@ function ProfileTab() {
       <Row help="highlightRows">
         <OptionListbox label="Highlight" value={settings.highlightRows} options={HIGHLIGHT_ROW_OPTIONS} onChange={(highlightRows) => set({ highlightRows })} />
       </Row>
+      <h3 className="ds-section">Liquidations</h3>
+      <Row help="liquidations">
+        {!liquidations && <span className="fp-note">Not available for this market</span>}
+        <Switch label="Liquidation markers" on={liquidations && settings.liquidations} disabled={!liquidations} onToggle={() => set({ liquidations: !settings.liquidations })} />
+      </Row>
     </>
   );
 }
@@ -191,8 +196,11 @@ function SplitPicture({ split }: { split: RowSplit }) {
   );
 }
 
-/** The settings of the chart's Volume Footprint. Every edit shows on the chart at once and closing keeps it. */
-export function FootprintSettingsDialog({ autoTicks, onClose }: { autoTicks(): number | null; onClose(): void }) {
+/**
+ * The settings of the chart's Volume Footprint. Every edit shows on the chart at once and closing keeps it.
+ * `liquidations`: whether the chart's market has liquidations to mark.
+ */
+export function FootprintSettingsDialog({ autoTicks, liquidations, onClose }: { autoTicks(): number | null; liquidations: boolean; onClose(): void }) {
   const settings = useChart((s) => s.footprintSettings);
   const set = useChart((s) => s.setFootprintSettings);
   const [tab, setTab] = useState<Tab>('General');
@@ -218,7 +226,7 @@ export function FootprintSettingsDialog({ autoTicks, onClose }: { autoTicks(): n
         })}
       </div>
       <div className="ds-panel" role="tabpanel" aria-label={tab} key={tab}>
-        {tab === 'Profile' && <ProfileTab />}
+        {tab === 'Profile' && <ProfileTab liquidations={liquidations} />}
         {tab === 'Imbalance' && <ImbalanceTab />}
         {tab === 'General' && (
           <>

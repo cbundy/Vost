@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { orderFlowSupport } from '../../shared/orderFlow.ts';
+import { liquidationSupport, orderFlowSupport } from '../../shared/orderFlow.ts';
 import { PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { SNAPSHOT_SPACING_MS } from './binanceOrderFlow.ts';
@@ -111,6 +111,42 @@ describe('orderFlowFeeds', () => {
     expect([coinbase.trades.url, coinbase.book.url]).toEqual(['wss://ws-feed.exchange.coinbase.com', 'wss://ws-feed.exchange.coinbase.com']);
     expect(JSON.parse(coinbase.trades.subscribe as string)).toEqual({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['matches'] });
     expect(JSON.parse(coinbase.book.subscribe as string)).toEqual({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['level2_batch'] });
+  });
+});
+
+describe('liquidation feeds', () => {
+  it('exist exactly for the providers the client is told have liquidations', () => {
+    const supported = PROVIDER_CATALOG.filter((p) => orderFlowSupport(p.id)).map((p) => p.id);
+    const withFeed = supported.filter((id) => feedsFor(id, id === 'okx-perps' ? 'BTC-USDT-SWAP' : 'BTCUSDT').liquidations !== undefined);
+    expect(withFeed).toEqual(supported.filter(liquidationSupport));
+    expect(withFeed.sort()).toEqual(['binance-perps', 'bybit-perps', 'okx-perps']);
+  });
+});
+
+describe('Binance liquidations', () => {
+  // The messages of `<symbol>@forceOrder` as Binance documents their fields; the first is its old docs' example.
+  const raw = frames('binance-perps-forceorder');
+
+  it('reads the order side, the order quantity and the average fill price from the /market route', () => {
+    const feed = feedsFor('binance-perps', 'BTCUSDT').liquidations!;
+    expect(feed.url).toBe('wss://fstream.binance.com/market/ws/btcusdt@forceOrder');
+    const t = run(feed);
+    t.push(...raw);
+    // The second order's last fill `l` is 0.1 of its 0.5, and it filled below its price of 9950.
+    expect(t.items).toEqual([
+      { kind: 'liquidation', liquidation: { time: 1568014460893, price: 9910, size: 0.014, side: 'sell' } },
+      { kind: 'liquidation', liquidation: { time: 1568014461890, price: 9948.5, size: 0.5, side: 'buy' } },
+    ]);
+  });
+
+  it('takes the order price before a fill, and ignores other symbols and malformed frames', () => {
+    const t = run(feedsFor('binance-perps', 'BTCUSDT').liquidations!);
+    const order = (JSON.parse(raw[0]) as { o: Record<string, unknown> }).o;
+    const frame = (o: object) => JSON.stringify({ e: 'forceOrder', o: { ...order, ...o } });
+    t.push('not json', '{"result":null,"id":1}', frames('binance-perps-aggtrade')[0], frame({ s: 'ETHUSDT' }), frame({ S: 'HOLD' }), frame({ q: 'x' }), frame({ p: '0', ap: '0' }), '{"e":"forceOrder"}');
+    expect(t.items).toEqual([]);
+    t.push(frame({ ap: '0', p: '9900' }));
+    expect(t.items).toEqual([{ kind: 'liquidation', liquidation: { time: 1568014460893, price: 9900, size: 0.014, side: 'sell' } }]);
   });
 });
 

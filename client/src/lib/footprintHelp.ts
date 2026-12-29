@@ -46,6 +46,11 @@ export const FOOTPRINT_HELP = {
   unfinishedAuctions: h('Unfinished auctions', 'Marks the top or bottom of a bar where its highest or lowest price row had both buying and selling.', 'footprint-profile'),
   auctionColor: h('Color', 'The color of the unfinished auction marks.', 'footprint-profile'),
   highlightRows: h('Highlight', 'Picks out each bar’s price row with the most volume, the one with the least, or both.', 'footprint-profile'),
+  liquidations: h(
+    'Liquidation markers',
+    'Dots at the prices where the exchange closed positions by force: the down colour for a long closed (a forced sell), the up colour for a short (a forced buy), larger for a larger value in USD. Only liquidations from the moment you open the chart are shown. Binance Perps, Bybit Perps and OKX Perps have them.',
+    'footprint-profile',
+  ),
   imbalance: h('Imbalance', 'Picks out the price rows where buying or selling outweighs the other side by the ratio below: a strip in the buy color at the right edge, in the sell color at the left.', 'footprint-imbalance'),
   stackedMin: h('Stacked imbalances', 'Draws a zone where at least this many price rows next to each other are imbalanced on the same side. 0 draws none; up to 20.', 'footprint-imbalance'),
   imbalanceColorText: h('Color text', 'Writes the numbers of imbalanced cells in the buy or sell color.', 'footprint-imbalance'),

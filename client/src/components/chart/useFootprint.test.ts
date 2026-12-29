@@ -73,6 +73,20 @@ describe('the footprint feed', () => {
     f.feed.stop();
   });
 
+  it('keeps the liquidations it hears by bar, whatever the trade filter, and re-buckets them with the trades', () => {
+    const f = open();
+    f.feed.model.setFilter({ minSize: 1e9, unit: 'usd' });
+    const forced = { time: (T + 60) * 1000, price: 100, size: 2, side: 'sell' as const };
+    f.listener().onLiquidations!([forced]);
+    expect(f.feed.liquidations.bar(T + 60)).toEqual([forced]);
+    expect(f.onData).toHaveBeenCalled();
+    f.feed.setGrid({ interval: '5m', anchor: null });
+    expect(f.feed.liquidations.bar(T)).toEqual([forced]);
+    f.feed.stop();
+    f.listener().onLiquidations!([forced]);
+    expect(f.feed.liquidations.bar(T)).toEqual([forced]);
+  });
+
   it('says a refused market has no order flow, with no retry', () => {
     const f = open();
     f.listener().onStatus!('error', NO_ORDER_FLOW);
@@ -281,6 +295,17 @@ describe('useFootprint', () => {
     expect(hook.subscribe).toHaveBeenCalledExactlyOnceWith('binance', 'BTCUSDT', expect.anything());
     unmount();
     expect(handle.stop).toHaveBeenCalledOnce();
+  });
+
+  it('says whether the market has liquidations to mark', () => {
+    const supported = (providerId: string) => {
+      hook.chart = { providerId, symbol: 'BTCUSDT', timeframe: '1m', activeDatasetId: null, chartType: 'volume-footprint', setChartType: vi.fn(), footprintSettings: DEFAULT_FOOTPRINT_SETTINGS };
+      let found: boolean | undefined;
+      const Probe = () => ((found = useFootprint(null, null, [], () => undefined).liquidationsSupported), null);
+      renderToString(createElement(Probe));
+      return found;
+    };
+    expect(['binance-perps', 'bybit-perps', 'okx-perps', 'binance', 'hyperliquid-perps'].map(supported)).toEqual([true, true, true, false, false]);
   });
 
   it('subscribes to no order flow on a market without it', () => {

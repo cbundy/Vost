@@ -1206,7 +1206,7 @@ export function ChartPanel({
       {drawings.settings && <DrawingSettingsDialog key={drawings.settings.drawing.id} model={drawings.settings} />}
       {active && favorites.length > 0 && <FavoritesBar {...drawingControls} />}
       {footprint.inspected && <FootprintInspector {...footprint.inspected} unit={footprintUnit} container={containerRef} />}
-      {settingsId === 'volume-footprint' && footprint.legend && <FootprintSettingsDialog autoTicks={footprint.autoTicks} onClose={() => setSettingsId(null)} />}
+      {settingsId === 'volume-footprint' && footprint.legend && <FootprintSettingsDialog autoTicks={footprint.autoTicks} liquidations={footprint.liquidationsSupported} onClose={() => setSettingsId(null)} />}
       {settingsId === 'tpo' && tpo.legend && <TpoSettingsDialog autoTicks={tpo.autoTicks} onClose={() => setSettingsId(null)} />}
       <ChartRangeBar chartApi={chartApi} />
       <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} trading={trading.menu} />

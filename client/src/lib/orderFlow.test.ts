@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_BOOK_LEVELS, type OrderFlowBook, type OrderFlowTrade } from '../../../shared/orderFlow';
-import { MAX_TRADES, SLOW_RETRY_MS, TOO_MANY, createOrderFlowMux, subscribeOrderFlow, type OrderFlowMux } from './orderFlow';
+import { MAX_BOOK_LEVELS, type OrderFlowBook, type OrderFlowLiquidation, type OrderFlowTrade } from '../../../shared/orderFlow';
+import { MAX_LIQUIDATIONS, MAX_TRADES, SLOW_RETRY_MS, TOO_MANY, createOrderFlowMux, subscribeOrderFlow, type OrderFlowMux } from './orderFlow';
 import type { LiveStatus } from './providers/http';
 
 type Listener = (ev: { data: string }) => void;
@@ -324,5 +324,53 @@ describe('order flow store', () => {
     await flush();
     last().emit('trades', 'not json');
     expect(a.trades).toEqual([]);
+  });
+});
+
+describe('liquidations', () => {
+  const forced = (n: number): OrderFlowLiquidation => ({ time: n, price: n, size: 1, side: 'sell' });
+
+  function listen() {
+    const got: OrderFlowLiquidation[][] = [];
+    const handle = mux.subscribe('binance-perps', 'AAA', { onLiquidations: (l) => got.push([...l]) });
+    return { got, stop: () => handle.stop() };
+  }
+  const sub = 'binance-perps:AAA';
+
+  it('reach every listener, and one that joins later gets the ones kept', async () => {
+    const a = listen();
+    await flush();
+    last().open();
+    last().emit('liquidations', { sub, liquidations: [forced(1)] });
+    last().emit('liquidations', { sub, liquidations: [forced(2), forced(3)] });
+    expect(a.got).toEqual([[forced(1)], [forced(2), forced(3)]]);
+    expect(listen().got).toEqual([[forced(1), forced(2), forced(3)]]);
+  });
+
+  it('are delivered once when two streams carry the same batch', async () => {
+    const a = listen();
+    await flush();
+    const first = last();
+    first.open();
+    mux.subscribe('binance-perps', 'BBB', {});
+    await flush();
+    const next = last();
+    expect(next).not.toBe(first);
+    first.emit('liquidations', { sub, liquidations: [forced(1)] });
+    next.open();
+    next.emit('liquidations', { sub, liquidations: [forced(1)] });
+    next.emit('liquidations', { sub, liquidations: [forced(2)] });
+    expect(a.got).toEqual([[forced(1)], [forced(2)]]);
+  });
+
+  it('are kept up to the cap, the oldest dropped', async () => {
+    listen();
+    await flush();
+    last().open();
+    last().emit('liquidations', { sub, liquidations: Array.from({ length: MAX_LIQUIDATIONS }, (_, i) => forced(i)) });
+    last().emit('liquidations', { sub, liquidations: [forced(MAX_LIQUIDATIONS)] });
+    const [kept] = listen().got;
+    expect(kept).toHaveLength(MAX_LIQUIDATIONS);
+    expect([kept[0].price, kept.at(-1)!.price]).toEqual([1, MAX_LIQUIDATIONS]);
   });
 });

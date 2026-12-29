@@ -1,8 +1,9 @@
 /**
  * Wire types of the order flow feed, shared by the server and the client:
  * `GET /api/orderflow?sub=<key>&sub=<key>...` is a server-sent-events stream of
- * `status` (a `LiveStatusEvent`), `trades`, `book` and `bookDelta`, each tagged
- * with the `sub` key it belongs to.
+ * `status` (a `LiveStatusEvent`), `trades`, `book`, `bookDelta` and, for the
+ * markets of `liquidationSupport`, `liquidations`, each tagged with the `sub`
+ * key it belongs to.
  */
 
 /** Most distinct markets one `/api/orderflow` stream serves. */
@@ -25,6 +26,17 @@ export interface OrderFlowTrade {
   side: OrderFlowSide;
 }
 
+/** A position the exchange closed by force. */
+export interface OrderFlowLiquidation {
+  /** UNIX time in **milliseconds**. */
+  time: number;
+  price: number;
+  /** In the base coin. */
+  size: number;
+  /** The side of the forced order: `sell` closed a long position, `buy` a short one. */
+  side: OrderFlowSide;
+}
+
 export type BookLevel = [price: number, size: number];
 
 /** The whole book, each side best first. A new `seq` follows every (re)sync with the exchange. */
@@ -44,6 +56,12 @@ export interface OrderFlowBookDelta {
 /** Event `trades`: what traded since the previous one, oldest first. */
 export interface OrderFlowTradesEvent {
   trades: OrderFlowTrade[];
+  sub?: string;
+}
+
+/** Event `liquidations`: what was liquidated since the previous one, in the order it arrived. */
+export interface OrderFlowLiquidationsEvent {
+  liquidations: OrderFlowLiquidation[];
   sub?: string;
 }
 
@@ -87,4 +105,11 @@ const SUPPORTED = new Set([
 /** Whether this provider's markets have live trades and an order book. */
 export function orderFlowSupport(provider: string): boolean {
   return SUPPORTED.has(provider);
+}
+
+const WITH_LIQUIDATIONS = new Set(['binance-perps', 'bybit-perps', 'okx-perps']);
+
+/** Whether this provider's exchange publishes the liquidations of its markets. */
+export function liquidationSupport(provider: string): boolean {
+  return WITH_LIQUIDATIONS.has(provider);
 }

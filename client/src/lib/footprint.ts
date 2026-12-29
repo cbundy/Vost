@@ -36,7 +36,7 @@ export function barOpen(t: number, { interval, anchor }: FootprintGrid): number 
 }
 
 /** Grids with the same key put every trade in the same bar. */
-function gridKey({ interval, anchor }: FootprintGrid): string {
+export function gridKey({ interval, anchor }: FootprintGrid): string {
   const unit = parseInterval(interval)?.unit;
   const phase = anchor !== null && (unit === 'd' || unit === 'w') ? barOpen(0, { interval, anchor }) : '';
   return `${interval}|${phase}`;

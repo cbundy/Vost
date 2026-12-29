@@ -21,6 +21,7 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     font: 'sans-serif',
     coveredFrom: null,
     barSeconds: 60,
+    liquidations: null,
   };
   const view = { from: 0, to: bars - 1, spacing, pxPerPrice };
   const y = (price: number) => 600 - (price - 80) * view.pxPerPrice;
@@ -45,10 +46,13 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
   } as never);
   /** The colour each text of the last paint was written in. */
   const inks: { text: string; fill: string }[] = [];
+  /** The circles of the last paint. */
+  const arcs: { x: number; y: number; r: number; fill: string }[] = [];
   const paint = () => {
     const rects: { fill: string; x: number; y: number; w: number; h: number }[] = [];
     const texts: { text: string; x: number; y: number; align: string }[] = [];
     inks.length = 0;
+    arcs.length = 0;
     /** The widths of the areas clipped to, from the pane's left edge. */
     const clips: number[] = [];
     const ctx = {
@@ -64,6 +68,10 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
       moveTo: () => {},
       lineTo: () => {},
       stroke: () => {},
+      fill: () => {},
+      arc(x: number, y: number, r: number) {
+        arcs.push({ x, y, r, fill: this.fillStyle });
+      },
       fillRect(x: number, y: number, w: number, h: number) {
         rects.push({ fill: this.fillStyle, x, y, w, h });
       },
@@ -77,7 +85,7 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     for (const v of prim.paneViews()) v.renderer()!.draw(target as never);
     return { rects, texts, clips };
   };
-  return { drawing, model, prim, paint, inks, view, x, y, frames, after, requestUpdate };
+  return { drawing, model, prim, paint, inks, arcs, view, x, y, frames, after, requestUpdate };
 }
 
 describe('FootprintPrimitive', () => {
@@ -150,7 +158,7 @@ describe('FootprintPrimitive', () => {
 
   it('draws nothing and owns nothing without a model', () => {
     const s = setup();
-    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: { buy: '', sell: '', text: '', background: '', line: '', poc: '', valueArea: '' }, font: '', coveredFrom: null, barSeconds: 60 }));
+    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: { buy: '', sell: '', text: '', background: '', line: '', poc: '', valueArea: '' }, font: '', coveredFrom: null, barSeconds: 60, liquidations: null }));
     expect(prim.owns(T)).toBe(false);
     expect(s.paint().rects).toEqual([]);
   });
@@ -173,6 +181,57 @@ describe('FootprintPrimitive', () => {
     expect(s.after).toHaveBeenCalledOnce();
     s.prim.update();
     expect(s.frames).toHaveLength(2);
+  });
+});
+
+describe('the liquidation markers', () => {
+  const forced = (price: number, size: number, side: 'buy' | 'sell') => ({ time: T * 1000, price, size, side });
+
+  /** Bar 0 traded, with three liquidations; bar 1 has one and no trades. */
+  function marked(liquidations = true) {
+    const s = setup();
+    s.model.add([trade(0, 100, 1, 'buy'), trade(0, 101, 2, 'sell')]);
+    const heard = new Map([
+      [T, [forced(100.4, 4, 'sell'), forced(101.2, 1, 'buy'), forced(104, 0.001, 'buy')]],
+      [T + 60, [forced(99, 2, 'sell')]],
+    ]);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, liquidations };
+    s.drawing.liquidations = (time) => heard.get(time) ?? [];
+    return s;
+  }
+
+  it('are one dot each at the middle of its price row, sells left and buys right, sized by value', () => {
+    const { paint, arcs, y } = marked();
+    paint();
+    expect(arcs).toHaveLength(4);
+    const at = (price: number) => arcs.find((a) => a.y === y(price + 0.5))!;
+    const [big, small, tiny, other] = [at(100), at(101), at(104), at(99)];
+    expect([big.fill, small.fill, tiny.fill, other.fill].map((f) => f === 'rgba(255,0,0,0.8)')).toEqual([true, false, false, true]);
+    expect(small.fill).toBe('rgba(0,255,0,0.8)');
+    // The largest value on screen takes the largest radius, the area following the value, down to the least.
+    expect(big.r).toBe(10);
+    expect(small.r).toBeCloseTo(10 * Math.sqrt(101.2 / 401.6));
+    expect(tiny.r).toBe(3);
+    // Inside the bar's column (centred at 60, 120 px to the next), on their sides of its middle.
+    expect(big.x - big.r).toBeGreaterThanOrEqual(0);
+    expect(big.x).toBeLessThan(60);
+    expect(small.x).toBeGreaterThan(60);
+    expect(small.x + small.r).toBeLessThanOrEqual(120);
+    // A bar no counted trade is in still shows its own.
+    expect(other.x).toBeGreaterThan(120);
+    expect(other.x).toBeLessThan(180);
+  });
+
+  it('are not drawn with the setting off, on a market without them, or in bars too narrow to read', () => {
+    const off = marked(false);
+    const none = marked();
+    none.drawing.liquidations = null;
+    const narrow = marked();
+    narrow.view.spacing = MIN_BAR_PX - 1;
+    for (const s of [off, none, narrow]) {
+      s.paint();
+      expect(s.arcs).toEqual([]);
+    }
   });
 });
 

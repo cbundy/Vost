@@ -21,7 +21,7 @@ import { liveSymbols } from '../../server/providers/hyperliquid.ts';
 import { createTradeHistory } from '../../server/live/tradeHistory.ts';
 import { handleTrades } from '../../server/live/tradeHistoryRoute.ts';
 import { decodeTradeHistory, type TradeHistoryPage } from '../../shared/tradeHistory.ts';
-import type { OrderFlowBook, OrderFlowBookDelta, OrderFlowTrade } from '../../shared/orderFlow.ts';
+import { liquidationSupport, type OrderFlowBook, type OrderFlowBookDelta, type OrderFlowLiquidation, type OrderFlowTrade } from '../../shared/orderFlow.ts';
 import { advanceTick } from './data.ts';
 import { BOOK_LEVELS, GAP_AT_DIFF, binanceOrderFlowSubscription } from './orderFlow.ts';
 import { coinbaseSubscription, binanceSubscription } from './live.ts';
@@ -404,6 +404,9 @@ describe('fake upstream order flow', () => {
     expect(binanceOrderFlowSubscription('/market/ws/btcusdt@depth@100ms', true)).toBeNull();
     expect(binanceOrderFlowSubscription('/ws/btcusdt@aggTrade', true)).toBeNull();
     expect(binanceOrderFlowSubscription('/market/ws/btcusdt@aggTrade', true)).not.toBeNull();
+    expect(binanceOrderFlowSubscription('/market/ws/btcusdt@forceOrder', true)).not.toBeNull();
+    expect(binanceOrderFlowSubscription('/public/ws/btcusdt@forceOrder', true)).toBeNull();
+    expect(binanceOrderFlowSubscription('/ws/btcusdt@forceOrder', false)).toBeNull();
   });
 
   it('leaves the kline frames as they were, and alternates the side of Coinbase matches', () => {
@@ -431,7 +434,7 @@ describe('fake upstream order flow', () => {
     ['hyperliquid-perps', 'BTC', 1, 20],
     ['hyperliquid-spot', 'HYPE/USDC', 1, 20],
   ])('%s: the real relay gets trades and a book that survives the gap', async (provider, symbol, books, levels) => {
-    const got = { books: [] as OrderFlowBook[], deltas: [] as OrderFlowBookDelta[], trades: [] as OrderFlowTrade[] };
+    const got = { books: [] as OrderFlowBook[], deltas: [] as OrderFlowBookDelta[], trades: [] as OrderFlowTrade[], liquidations: [] as OrderFlowLiquidation[] };
     const warnings: string[] = [];
     const relay = createOrderFlowRelay({ log: (line) => warnings.push(line) });
     try {
@@ -440,11 +443,16 @@ describe('fake upstream order flow', () => {
         onTrades: (t) => got.trades.push(...t),
         onBook: (b) => got.books.push(b),
         onBookDelta: (d) => got.deltas.push(d),
+        onLiquidations: (l) => got.liquidations.push(...l),
         onEnd: () => undefined,
       });
       await expect
         .poll(() => got.books.length >= books && got.deltas.some((d) => d.seq === got.books.at(-1)!.seq) && new Set(got.trades.map((t) => t.side)).size, { timeout: 15_000, interval: 100 })
         .toBe(2);
+      // The perpetuals with a liquidation feed get liquidations through it, the rest none.
+      if (liquidationSupport(provider)) await expect.poll(() => got.liquidations.length, { timeout: 5000, interval: 100 }).toBeGreaterThan(0);
+      else expect(got.liquidations).toEqual([]);
+      expect(got.liquidations.every((l) => l.size > 0 && l.price > 0)).toBe(true);
       expect(got.books, warnings.join('\n')).toHaveLength(books);
       expect(warnings, warnings.join('\n')).toHaveLength(books - 1);
       expect(got.books[0].bids).toHaveLength(levels);

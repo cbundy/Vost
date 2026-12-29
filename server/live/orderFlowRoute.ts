@@ -1,6 +1,6 @@
 /**
  * `GET /api/orderflow?sub=<key>&sub=<key>...`: a server-sent-events stream of
- * `status`, `trades`, `book` and `bookDelta` events (wire types in
+ * `status`, `trades`, `liquidations`, `book` and `bookDelta` events (wire types in
  * shared/orderFlow.ts), each tagged `sub: <key>`, fed by the shared order flow
  * relay. A key that cannot be served gets one fatal status and the others keep
  * streaming. A `: ping` comment every 15 s keeps proxies from closing it.
@@ -50,6 +50,7 @@ export function handleOrderFlow(req: IncomingMessage, res: ServerResponse, url: 
     const result = relay.subscribe(parsed.provider, parsed.symbol, {
       onStatus: (ev) => send('status', { ...ev, sub }),
       onTrades: (trades) => send('trades', { trades, sub }),
+      onLiquidations: (liquidations) => send('liquidations', { liquidations, sub }),
       onBook: (book) => send('book', { ...book, sub }),
       onBookDelta: (delta) => send('bookDelta', { ...delta, sub }),
       onEnd: () => res.end(),

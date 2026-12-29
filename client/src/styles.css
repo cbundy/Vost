@@ -10287,6 +10287,11 @@ fieldset.settings-row + fieldset.settings-row {
 .fp-group {
   margin-top: 16px;
 }
+.fp-note {
+  color: var(--muted-2);
+  font-size: 11px;
+  text-align: right;
+}
 .fp-pictures {
   display: grid;
   grid-template-columns: 1fr 1fr;

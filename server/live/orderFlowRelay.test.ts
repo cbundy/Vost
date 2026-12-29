@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { LiveStatusEvent } from '../../shared/market.ts';
-import { MAX_BOOK_LEVELS, type OrderFlowBook, type OrderFlowBookDelta, type OrderFlowTrade } from '../../shared/orderFlow.ts';
+import { MAX_BOOK_LEVELS, type OrderFlowBook, type OrderFlowBookDelta, type OrderFlowLiquidation, type OrderFlowTrade } from '../../shared/orderFlow.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { createOrderFlowRelay, FLUSH_MS, type OrderFlowRelay, type OrderFlowSubscriber } from './orderFlowRelay.ts';
 import { FakeWS, FakeWebSocket, fakeTimers } from './testing.ts';
@@ -34,12 +34,14 @@ function listener() {
     statuses: [] as LiveStatusEvent[],
     trades: [] as Array<{ at: number; trades: OrderFlowTrade[] }>,
     books: [] as OrderFlowBook[],
+    liquidations: [] as Array<{ at: number; liquidations: OrderFlowLiquidation[] }>,
     deltas: [] as Array<OrderFlowBookDelta & { at: number }>,
     ended: false,
   };
   const sub: OrderFlowSubscriber = {
     onStatus: (e) => got.statuses.push(e),
     onTrades: (trades) => got.trades.push({ at: timers.elapsed, trades }),
+    onLiquidations: (liquidations) => got.liquidations.push({ at: timers.elapsed, liquidations }),
     onBook: (b) => got.books.push(b),
     onBookDelta: (d) => got.deltas.push({ ...d, at: timers.elapsed }),
     onEnd: () => (got.ended = true),
@@ -126,6 +128,47 @@ describe('order flow relay', () => {
     expect(a.got.statuses).toContainEqual({ status: 'error', detail: 'Order flow connection lost' });
     expect(a.got.statuses.some((s) => s.detail?.includes('Giving up on live data for BTCUSDT order flow book'))).toBe(true);
     expect(lines.some((l) => l.startsWith('[orderflow] binance BTCUSDT error: Giving up'))).toBe(true);
+  });
+
+  const joinPerps = () => {
+    const l = listener();
+    const result = relay.subscribe('binance-perps', 'BTCUSDT', l.sub);
+    if ('error' in result) throw new Error(result.error);
+    const [trades, book, liquidations] = FakeWS.instances;
+    return { ...l, leave: result.unsubscribe, trades, book, liquidations };
+  };
+  const forced = (p: number) => JSON.stringify({ e: 'forceOrder', o: { s: 'BTCUSDT', S: 'SELL', q: '2', p: String(p), ap: String(p), T: 1000 + p } });
+
+  it('opens a third socket for a market with liquidations, and sends them in one batch per window', () => {
+    const a = joinPerps();
+    expect(FakeWS.instances.map((w) => w.url)).toEqual([
+      'wss://fstream.binance.com/market/ws/btcusdt@aggTrade',
+      'wss://fstream.binance.com/public/ws/btcusdt@depth@100ms',
+      'wss://fstream.binance.com/market/ws/btcusdt@forceOrder',
+    ]);
+    a.liquidations.open();
+    a.liquidations.message(forced(5));
+    a.liquidations.message(forced(6));
+    timers.advance(FLUSH_MS - 1);
+    expect(a.got.liquidations).toEqual([]);
+    timers.advance(1);
+    timers.advance(FLUSH_MS * 3);
+    expect(a.got.liquidations).toEqual([
+      { at: FLUSH_MS, liquidations: [{ time: 1005, price: 5, size: 2, side: 'sell' }, { time: 1006, price: 6, size: 2, side: 'sell' }] },
+    ]);
+    a.leave();
+    expect(FakeWS.instances.every((w) => w.closed)).toBe(true);
+  });
+
+  it('counts the liquidations socket in the status: live only with it, and reconnecting when it drops', () => {
+    const a = joinPerps();
+    a.trades.open();
+    a.book.open();
+    expect(a.got.statuses.at(-1)!.status).toBe('connecting');
+    a.liquidations.open();
+    expect(a.got.statuses.at(-1)).toEqual({ status: 'live' });
+    a.liquidations.drop();
+    expect(a.got.statuses.filter((s) => !s.detail).map((s) => s.status)).toEqual(['connecting', 'live', 'reconnecting']);
   });
 
   it('batches trades, at most one event per 100 ms and none for an empty window', async () => {

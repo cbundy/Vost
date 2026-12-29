@@ -6,7 +6,7 @@ import { orderFlowFeeds, type OrderFlowFeeds, type OrderFlowItem } from './order
 import { createOrderFlowRelay, FLUSH_MS } from './orderFlowRelay.ts';
 import { openUpstream } from './socket.ts';
 import { FakeWS, FakeWebSocket, fakeTimers } from './testing.ts';
-import type { OrderFlowBook, OrderFlowBookDelta, OrderFlowTrade } from '../../shared/orderFlow.ts';
+import type { OrderFlowBook, OrderFlowBookDelta, OrderFlowLiquidation, OrderFlowTrade } from '../../shared/orderFlow.ts';
 
 export const fixture = (name: string): string => readFileSync(new URL(`./fixtures/orderflow/${name}`, import.meta.url), 'utf8').trim();
 export const lines = (name: string): string[] => fixture(name).split('\n');
@@ -67,11 +67,12 @@ export function harness(rest = fakeRest(() => undefined)) {
 
   /** The order flow relay over the same doubles, with one subscriber. */
   const relay = (provider: string, symbol: string) => {
-    const got = { books: [] as OrderFlowBook[], deltas: [] as OrderFlowBookDelta[], trades: [] as OrderFlowTrade[] };
+    const got = { books: [] as OrderFlowBook[], deltas: [] as OrderFlowBookDelta[], trades: [] as OrderFlowTrade[], liquidations: [] as OrderFlowLiquidation[][] };
     const r = createOrderFlowRelay({ WebSocket: FakeWebSocket, timers, fetch: rest.fetch, now: () => timers.elapsed, log: () => undefined });
     r.subscribe(provider, symbol, {
       onStatus: () => undefined,
       onTrades: (t) => got.trades.push(...t),
+      onLiquidations: (l) => got.liquidations.push(l),
       onBook: (b) => got.books.push(b),
       onBookDelta: (d) => got.deltas.push(d),
       onEnd: () => undefined,
@@ -88,3 +89,4 @@ export const bytes = (hex: string): ArrayBuffer => {
 };
 
 export const trades = (items: OrderFlowItem[]): OrderFlowTrade[] => items.flatMap((i) => (i.kind === 'trade' ? [i.trade] : []));
+export const liquidations = (items: OrderFlowItem[]): OrderFlowLiquidation[] => items.flatMap((i) => (i.kind === 'liquidation' ? [i.liquidation] : []));

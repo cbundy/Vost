@@ -11,7 +11,9 @@ import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../../lib/fo
 import { withOpacity } from '../../lib/plotStyle';
 import type { BarLevel, LevelId } from '../../lib/footprintLevels';
 import type { Candle } from '../../types';
+import type { OrderFlowLiquidation } from '../../../../shared/orderFlow';
 import { imbalancesOf, paintImbalanceStrips, paintImbalanceZones, paintNakedZones } from './footprintImbalance';
+import { paintLiquidations } from './footprintLiquidations';
 import { levelColor, levelsOf, paintBackground, paintBarLevels, paintNakedLevels, paintTotalProfile } from './footprintLevels';
 import { paintStats, signedVolumeText, statsHeight, volumeText } from './footprintStats';
 import type { MainSeriesApi } from './mainSeries';
@@ -211,6 +213,8 @@ export interface FootprintDrawing {
   coveredFrom: number | null;
   /** The length of a bar in seconds, for where the last one ends. */
   barSeconds: number;
+  /** The liquidations of the bar at a time; null while there are none to collect. */
+  liquidations: ((time: number) => readonly OrderFlowLiquidation[]) | null;
 }
 
 export interface Inspected {
@@ -529,6 +533,17 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       });
     }
     if (settings.totalProfile) paintTotalProfile(ctx, shown.map((s) => s.bar), width, scales);
+    const { liquidations } = view.drawing;
+    if (!settings.liquidations || !liquidations) return;
+    // Every bar in view, with rows or not: the trade filter may have left a bar without any.
+    const half = rowsHalf(view.spacing, settings);
+    const columns = this.visible(view).flatMap((candle) => {
+      const x = view.x(candle.time);
+      const heard = liquidations(candle.time);
+      if (x === null || heard.length === 0 || x + view.spacing / 2 < 0 || x - view.spacing / 2 > width) return [];
+      return [{ left: x - half, right: x + 1 + half, liquidations: heard }];
+    });
+    paintLiquidations(ctx, columns, scales);
   }
 
   private paintStrip(ctx: CanvasRenderingContext2D, width: number, height: number): void {

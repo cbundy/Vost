@@ -1,5 +1,6 @@
 import type { Locator, Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
+import { pickTimeframe } from '../topbar.ts';
 
 const PREFS = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1m', sidePanelCollapsed: true };
 /** The bars the scripted trades fill: the newest one live, those before it from the trade history. */
@@ -13,18 +14,32 @@ const WICK_PRICE = 550;
 const SELL_PRICE = 60;
 const RUN_PRICE = 260;
 const RATE_LIMITED = 'Binance is rate limiting trade history; retry in 30 s';
+/** The liquidations scripted on the perpetual: how many bars before the newest, where in the bar's range (0 low, 1 high), the value in USD and the side. */
+const LIQUIDATIONS: ReadonlyArray<readonly [back: number, at: number, usd: number, side: 'buy' | 'sell']> = [
+  [0, 0.15, 90_000, 'sell'],
+  [1, 0.85, 400_000, 'buy'],
+  [1, 0.4, 25_000, 'buy'],
+  [2, 0.1, 1_200_000, 'sell'],
+  [2, 0.35, 300_000, 'sell'],
+  [3, 0.7, 8_000, 'buy'],
+  [4, 0.05, 650_000, 'sell'],
+  [5, 0.9, 150_000, 'buy'],
+  [7, 0.2, 60_000, 'sell'],
+  [8, 0.75, 500_000, 'buy'],
+];
 
 /**
  * Answers the order flow stream with trades in the chart's newest bar, and the trade history with two pages over the bars
  * before it: the fake exchange's trades stay at one price, so they cannot show a footprint that follows the candles. The
  * history ends `FILLED_BARS` bars back, as an exchange's depth does, so that older bars are inside the loaded range. With
- * `failOlder` the second page is rate limited. The book only tells the price step.
+ * `failOlder` the second page is rate limited. The book only tells the price step. On the perpetual (`binance-perps`)
+ * the stream also carries `LIQUIDATIONS`.
  */
-async function scriptTrades(ctx: ScenarioContext, { failOlder = false } = {}): Promise<void> {
+async function scriptTrades(ctx: ScenarioContext, { failOlder = false, provider = 'binance' } = {}): Promise<void> {
   const { page } = ctx;
   await page.unroute('**/api/orderflow?*');
   await page.unroute(TRADES_ROUTE);
-  const res = await page.request.get('/api/history?provider=binance&symbol=BTCUSDT&timeframe=1m&bars=500');
+  const res = await page.request.get(`/api/history?provider=${provider}&symbol=BTCUSDT&timeframe=1m&bars=500`);
   if (!res.ok()) throw new Error(`/api/history answered ${res.status()}`);
   const candles = (await res.json()) as { time: number; open: number; high: number; low: number; close: number }[];
   // One closed bar gets a long lower wick, below anything the bars after it reach, in the chart's history as in the trades.
@@ -58,13 +73,22 @@ async function scriptTrades(ctx: ScenarioContext, { failOlder = false } = {}): P
     bars[bars.length - 1 - BARS_AFTER_WICK].push({ time: start + above, price: wicked.low + above, size, side });
   }
   const last = Math.round(candles[candles.length - 1].close);
-  const sub = 'binance:BTCUSDT';
+  const sub = `${provider}:BTCUSDT`;
   const event = (name: string, data: object) => `event: ${name}\ndata: ${JSON.stringify({ sub, ...data })}\n\n`;
   const body =
     'retry: 3600000\n\n' +
     event('status', { status: 'live' }) +
     event('book', { bids: [[last - 1, 1], [last - 2, 1]], asks: [[last + 1, 1], [last + 2, 1]], seq: 1 }) +
-    event('trades', { trades: bars[bars.length - 1] });
+    event('trades', { trades: bars[bars.length - 1] }) +
+    (provider === 'binance-perps'
+      ? event('liquidations', {
+          liquidations: LIQUIDATIONS.map(([back, at, usd, side]) => {
+            const c = candles[candles.length - 1 - back];
+            const price = c.low + (c.high - c.low) * at;
+            return { time: c.time * 1000 + 30_000, price, size: usd / price, side };
+          }),
+        })
+      : '');
   await page.route('**/api/orderflow?*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body }));
 
   const past = bars.slice(0, -1);
@@ -226,6 +250,11 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
     await ctx.screenshot('profile-levels');
     await dialog.getByRole('combobox', { name: 'Highlight', exact: true }).scrollIntoViewIfNeeded();
     await ctx.screenshot('profile-auctions');
+    const liquidations = dialog.getByRole('switch', { name: 'Liquidation markers' });
+    await liquidations.scrollIntoViewIfNeeded();
+    await dialog.getByText('Not available for this market').waitFor();
+    if ((await liquidations.isEnabled()) || (await liquidations.isChecked())) throw new Error('liquidation markers are offered on a spot market');
+    await ctx.screenshot('liquidations-unavailable');
     await closeSettings();
     await ctx.screenshot('levels');
     const highlight = async (option: string) => {
@@ -317,7 +346,7 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
 export const orderFlowFootprint: Scenario = {
   name: 'order-flow-footprint',
   description:
-    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, the Profile tab with its levels, unfinished auctions and highlighted rows on the chart, the Imbalance tab with imbalances and stacked zones on the chart, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, and the note on the demo symbol',
+    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, the Profile tab with its levels, unfinished auctions and highlighted rows on the chart and its liquidation switch unavailable on spot, the Imbalance tab with imbalances and stacked zones on the chart, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, liquidation markers turned on and drawn on the perpetual, and the note on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {
@@ -332,6 +361,13 @@ export const orderFlowFootprint: Scenario = {
       await menu.getByRole('menuitemradio', { name: 'Volume Footprint', exact: true }).click();
       await menu.waitFor({ state: 'detached' });
       if (narrow && (await page.getByRole('dialog', { name: 'More' }).count()) > 0) await page.keyboard.press('Escape');
+    };
+    const chooseProvider = async (id: string) => {
+      if (narrow) await page.getByRole('button', { name: 'More', exact: true }).click();
+      const select = narrow ? page.getByRole('dialog', { name: 'More' }).locator('select').first() : page.getByLabel('Provider', { exact: true });
+      await select.selectOption(id);
+      if (narrow) await page.keyboard.press('Escape');
+      await page.locator('.chart-container[data-switching]').waitFor({ state: 'detached' });
     };
     let pointed: { x: number; y: number } | undefined;
     const chip = row.locator('.footprint-chip');
@@ -452,13 +488,42 @@ export const orderFlowFootprint: Scenario = {
       await row.waitFor({ state: 'detached' });
     });
 
-    await ctx.step('a market without order flow says so, on plain candles', async () => {
-      await chooseFootprint();
-      if (narrow) await page.getByRole('button', { name: 'More', exact: true }).click();
-      const select = narrow ? page.getByRole('dialog', { name: 'More' }).locator('select').first() : page.getByLabel('Provider', { exact: true });
-      await select.selectOption('demo');
-      if (narrow) await page.keyboard.press('Escape');
+    await ctx.step('on the perpetual, the Profile tab turns on liquidation markers and the chart marks them', async () => {
+      await scriptTrades(ctx, { provider: 'binance-perps' });
+      await open(ctx);
+      await chooseProvider('binance-perps');
+      // The new provider opens on its own default timeframe.
+      await pickTimeframe(page, PREFS.timeframe);
       await page.locator('.chart-container[data-switching]').waitFor({ state: 'detached' });
+      await chooseFootprint();
+      // The prefs are saved a moment after the last change; reloaded, the chart opens at the view `zoomIn` expects.
+      await page.waitForTimeout(1500);
+      await page.reload();
+      await chip.filter({ hasText: /^Since / }).waitFor();
+      await zoomIn();
+      await row.hover();
+      await row.getByRole('button', { name: 'Volume Footprint - Settings' }).click();
+      const dialog = page.locator('.fp-settings');
+      await dialog.getByRole('tab', { name: 'Profile' }).click();
+      const liquidations = dialog.getByRole('switch', { name: 'Liquidation markers' });
+      await liquidations.click();
+      await dialog.getByRole('switch', { name: 'Liquidation markers', checked: true }).waitFor();
+      await liquidations.scrollIntoViewIfNeeded();
+      // The tab's underline fades in.
+      await page.waitForTimeout(300);
+      await ctx.screenshot('profile-liquidations');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(300);
+      await ctx.screenshot('liquidations');
+    });
+
+    await ctx.step('a market without order flow says so, on plain candles', async () => {
+      await open(ctx);
+      await chooseFootprint();
+      await chip.filter({ hasText: /^Since / }).waitFor();
+      await chooseProvider('demo');
       await row.locator('.legend-row-note', { hasText: 'No order flow for this market' }).waitFor();
     });
     await ctx.screenshot('unavailable');

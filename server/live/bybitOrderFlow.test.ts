@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createOrderBook } from './orderBook.ts';
-import { harness, lines, trades } from './orderFlowTesting.ts';
+import { harness, lines, liquidations, trades } from './orderFlowTesting.ts';
 import { SNAPSHOT_SPACING_MS } from './syncedBook.ts';
 
 /* Frames recorded from stream.bybit.com on 2026-12-29 (level and trade lists cut short, ids and fields as sent). */
@@ -11,6 +11,34 @@ const message = (op: string) => ({ op, args: ['orderbook.200.BTCUSDT'] });
 /** A recorded frame with another type or update id. */
 const edited = (i: number, u: number, type = book[i].type) => ({ ...book[i], topic: 'orderbook.200.BTCUSDT', type, data: { ...book[i].data, u } });
 const nums = (rows: string[][]) => rows.map(([p, q]) => [Number(p), Number(q)] as [number, number]);
+
+describe('Bybit liquidations', () => {
+  // The first frame is the example of Bybit's docs; the second has its shape with both position sides.
+  const raw = lines('bybit-linear-liquidation.jsonl');
+
+  it('subscribes "allLiquidation" on the linear socket; "S" is the closed position, so "Buy" is a forced sell', async () => {
+    const h = harness();
+    const t = await h.run(h.feeds('bybit-perps', 'ROSEUSDT').liquidations!);
+    expect(t.ws.url).toBe('wss://stream.bybit.com/v5/public/linear');
+    h.timers.advance(20000);
+    expect(t.sent()).toEqual([{ op: 'subscribe', args: ['allLiquidation.ROSEUSDT'] }, { op: 'ping' }]);
+    t.push('{"success":true,"op":"subscribe"}', ...raw);
+    expect(liquidations(t.items)).toEqual([
+      { time: 1739502302929, price: 0.04499, size: 20000, side: 'buy' },
+      { time: 1739502303501, price: 0.04412, size: 150, side: 'sell' },
+      { time: 1739502303650, price: 0.04501, size: 75, side: 'buy' },
+    ]);
+  });
+
+  it('ignores other symbols and malformed frames, and spot has no such feed', async () => {
+    const h = harness();
+    expect(h.feeds('bybit', 'ROSEUSDT').liquidations).toBeUndefined();
+    const t = await h.run(h.feeds('bybit-perps', 'BTCUSDT').liquidations!);
+    const bad = (row: object) => ({ topic: 'allLiquidation.BTCUSDT', data: [{ T: 1, s: 'BTCUSDT', S: 'Buy', v: '1', p: '2', ...row }] });
+    t.push('not json', ...raw, bad({ S: 'Hold' }), bad({ v: 'x' }), bad({ p: '0' }), { topic: 'allLiquidation.BTCUSDT' });
+    expect(t.items).toEqual([]);
+  });
+});
 
 describe('Bybit order flow', () => {
   it.each([
