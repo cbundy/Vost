@@ -7,7 +7,11 @@ import {
   DISPLAY_MODE_OPTIONS,
   FOOTPRINT_STAT_ROWS,
   HIGHLIGHT_ROW_OPTIONS,
+  IMBALANCE_METHOD_OPTIONS,
+  isImbalanceRatio,
+  MAX_IMBALANCE_RATIO,
   MAX_POC_THICKNESS,
+  MAX_STACKED_MIN,
   MAX_VALUE_AREA_PCT,
   ROW_SPLIT_OPTIONS,
   ROW_TICKS,
@@ -26,7 +30,7 @@ import { OptionListbox } from './OptionListbox';
 const TABS = ['General', 'Profile', 'Imbalance', 'Filters', 'Colors'] as const;
 type Tab = (typeof TABS)[number];
 /** The tabs with settings; the rest are shown disabled. */
-const READY: readonly Tab[] = ['General', 'Profile'];
+const READY: readonly Tab[] = ['General', 'Profile', 'Imbalance'];
 /** How often the automatic row size is asked for: the chart under the dialog moves with its trades. */
 const TICKS_MS = 500;
 
@@ -55,12 +59,12 @@ function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean;
   );
 }
 
-function WholeField({ label, value, max, disabled, onCommit }: { label: string; value: number; max: number; disabled?: boolean; onCommit(n: number): void }) {
+function WholeField({ label, value, min = 1, max, disabled, onCommit }: { label: string; value: number; min?: number; max: number; disabled?: boolean; onCommit(n: number): void }) {
   return (
     <NumField
       label={label}
       value={value}
-      min={1}
+      min={min}
       max={max}
       step={1}
       disabled={disabled}
@@ -76,11 +80,57 @@ function WholeField({ label, value, max, disabled, onCommit }: { label: string; 
 /** The settings that are on or off, by their key. */
 type Flag = { [K in keyof FootprintSettings]: FootprintSettings[K] extends boolean ? K : never }[keyof FootprintSettings];
 
-function ProfileTab() {
+/** The chart's settings, how to change them, and a switch for one that is on or off. */
+function useTab() {
   const settings = useChart((s) => s.footprintSettings);
   const set = useChart((s) => s.setFootprintSettings);
   /** `label` names the switch where the row's title is not enough to tell it from another. */
   const toggle = (key: Flag, label: string, disabled = false) => <Switch label={label} on={settings[key]} disabled={disabled} onToggle={() => set({ [key]: !settings[key] })} />;
+  return { settings, set, toggle };
+}
+
+function ImbalanceTab() {
+  const { settings, set, toggle } = useTab();
+  const off = !settings.imbalance;
+  return (
+    <>
+      <Row help="imbalance">{toggle('imbalance', 'Imbalance')}</Row>
+      <Row help="stackedMin">
+        <WholeField label="Stacked imbalances" value={settings.stackedMin} min={0} max={MAX_STACKED_MIN} disabled={off} onCommit={(stackedMin) => set({ stackedMin })} />
+      </Row>
+      <Row help="imbalanceColorText">{toggle('imbalanceColorText', 'Color text', off)}</Row>
+      <Row help="imbalanceNaked">{toggle('imbalanceNaked', 'Imbalance naked extension', off || settings.stackedMin === 0)}</Row>
+      <h3 className="ds-section">Detection</h3>
+      <Row help="imbalanceRatio">
+        <NumField
+          label="Ratio"
+          value={settings.imbalanceRatio}
+          disabled={off}
+          refusal={`Enter a number above 1, up to ${MAX_IMBALANCE_RATIO}.`}
+          onCommit={(imbalanceRatio) => {
+            if (!isImbalanceRatio(imbalanceRatio)) return false;
+            set({ imbalanceRatio });
+          }}
+        />
+      </Row>
+      <Row help="skipZero">{toggle('skipZero', 'Skip zero values', off)}</Row>
+      <Row help="imbalanceMethod">
+        <OptionListbox label="Method" options={IMBALANCE_METHOD_OPTIONS} value={settings.imbalanceMethod} disabled={off} onChange={(imbalanceMethod) => set({ imbalanceMethod })} />
+      </Row>
+      <Row help="imbalanceMinVolume">
+        <NumField label="Minimum Volume" value={settings.imbalanceMinVolume} min={0} disabled={off} onCommit={(imbalanceMinVolume) => set({ imbalanceMinVolume })} />
+      </Row>
+      <Row help="clusterSearch">
+        <button type="button" disabled title="Coming soon">
+          Open scanner
+        </button>
+      </Row>
+    </>
+  );
+}
+
+function ProfileTab() {
+  const { settings, set, toggle } = useTab();
   return (
     <>
       <h3 className="ds-section">Display</h3>
@@ -169,6 +219,7 @@ export function FootprintSettingsDialog({ autoTicks, onClose }: { autoTicks(): n
       </div>
       <div className="ds-panel" role="tabpanel" aria-label={tab} key={tab}>
         {tab === 'Profile' && <ProfileTab />}
+        {tab === 'Imbalance' && <ImbalanceTab />}
         {tab === 'General' && (
           <>
             <h3 className="ds-section">Data</h3>

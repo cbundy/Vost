@@ -334,6 +334,18 @@ describe('options studies', () => {
     expect([clamped(0), clamped(20)]).toEqual([{ expiries: 1 }, { expiries: 8 }]);
   });
 
+  it('starts Strike Lanes split, with paint-only Calls, Puts and Total rows', () => {
+    const spec = defaultIndicator('strike-lanes');
+    expect(spec.params).toEqual({ merge: 0 });
+    expect(indicatorTitle(spec)).toBe('Strike Lanes');
+    expect(plotRowsBuiltin(spec).map((r) => [r.key, r.title, r.paintOnly])).toEqual([
+      ['strike-lanes_Calls', 'Calls', true],
+      ['strike-lanes_Puts', 'Puts', true],
+      ['strike-lanes_Total', 'Total', true],
+    ]);
+    expect(cleanIndicatorDefault('strike-lanes', { params: { merge: 1 } }, [])?.params).toEqual({ merge: 1 });
+  });
+
   it('starts IV Term Structure top right with paint-only ATM IV, Risk reversal and Background rows', () => {
     const spec = defaultIndicator('iv-term-structure');
     expect(spec.params).toEqual({ position: 1 });

@@ -56,6 +56,7 @@ const byName = (a: { instrument: string }, b: { instrument: string }): number =>
 export function buildFlow(trades: readonly OptionTrade[], window: Pick<OptionsFlow, 'from' | 'to' | 'complete'>): OptionsFlow {
   const contracts = new Map<string, FlowContract>();
   const minutes = new Map<number, [number, number, number]>();
+  const strikeMinutes = new Map<string, OptionsFlow['strikeMinutes'][number]>();
   for (const t of trades) {
     let contract = contracts.get(t.instrument);
     if (!contract) {
@@ -76,6 +77,11 @@ export function buildFlow(trades: readonly OptionTrade[], window: Pick<OptionsFl
     const net = bullish ? t.premium : -t.premium;
     minute[1] += net;
     if (!t.combo) minute[2] += net;
+    const key = `${start} ${contract.strike}`;
+    let traded = strikeMinutes.get(key);
+    if (!traded) strikeMinutes.set(key, (traded = [start, contract.strike, 0, 0]));
+    const side = contract.type === 'call' ? 2 : 3;
+    traded[side] = exact(traded[side] + t.size);
   }
   // A sweep has no combo leg, so it counts the same in both.
   for (const fills of sweeps(trades)) {
@@ -93,6 +99,7 @@ export function buildFlow(trades: readonly OptionTrade[], window: Pick<OptionsFl
     complete: window.complete,
     contracts: [...contracts.values()].sort(byName),
     minutes: [...minutes.values()].sort((a, b) => a[0] - b[0]),
+    strikeMinutes: [...strikeMinutes.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
   };
 }
 

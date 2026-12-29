@@ -141,7 +141,7 @@ Volumes are in the base coin, or in USD with **Unit** set to USD.
 
 ### Footprint settings
 
-Press the gear on the **Volume Footprint** row of the chart legend. Every change shows on the chart at once, is saved with the chart and its layouts, and each setting has a **?** that explains it. The **General** and **Profile** tabs hold the settings below; the Imbalance, Filters and Colors tabs are not available yet.
+Press the gear on the **Volume Footprint** row of the chart legend. Every change shows on the chart at once, is saved with the chart and its layouts, and each setting has a **?** that explains it. The **General**, **Profile** and **Imbalance** tabs hold the settings below; the Filters and Colors tabs are not available yet.
 
 ![The General tab of the footprint settings](../evidence/order-flow-footprint/order-flow-footprint-settings-desktop.png)
 
@@ -159,7 +159,7 @@ Press the gear on the **Volume Footprint** row of the chart legend. Every change
 - **Row size** - **Auto** follows the zoom; or fix it at 1 to 1000 ticks. When the rows of a fixed size get too low to read, the chart shows plain candles.
 - **Show hover inspector** - turns the card of a hovered row on or off.
 - **Candle** and **Candle Position** - the chart's candle, a thin one or none; at the left, at the right, or faintly behind the rows.
-- **Classic Presets** - **Apply** sets Split, no time split, automatic rows, the chart candle at the left and no stats rows. Unit, big trades, the inspector and the Profile tab stay.
+- **Classic Presets** - **Apply** sets Split, no time split, automatic rows, the chart candle at the left and no stats rows. Unit, big trades, the inspector and the Profile and Imbalance tabs stay.
 
 ![Delta mode: one bar per price](../evidence/order-flow-footprint/order-flow-footprint-delta-desktop.png)
 
@@ -208,6 +208,30 @@ The **Profile** tab marks where each bar traded most. A bar's **point of control
 ![A footprint with unfinished auctions marked in orange and each bar's largest and smallest rows highlighted](../evidence/order-flow-footprint/order-flow-footprint-auctions-desktop.png)
 
 Levels and marks follow the row size, so zooming on prices can move them by a row.
+
+#### Footprint imbalance
+
+An **imbalance** is buying or selling at a price that far outweighs the other side. A strip marks it: in the up colour at the right edge of the row for buying, in the down colour at the left edge for selling. In **Split** mode the imbalanced side's cell also takes its strongest shade.
+
+![A footprint with imbalance strips and stacked imbalance zones](../evidence/order-flow-footprint/order-flow-footprint-imbalance-desktop.png)
+
+![The Imbalance tab of the footprint settings](../evidence/order-flow-footprint/order-flow-footprint-imbalance-tab-desktop.png)
+
+- **Imbalance** - on by default. Off, none of it is drawn.
+- **Stacked imbalances** - where at least this many rows next to each other in price are imbalanced on the same side, a faint zone in that side's colour covers them. 0 (the default) draws none; up to 20.
+- **Color text** - writes the numbers of imbalanced cells in the buy or sell colour. Outside Split mode a row has one number, which keeps the text colour when both sides are imbalanced.
+- **Naked extension** - extends each stacked zone to the right until a later bar returns to any of its prices, and otherwise to the newest bar. It needs **Stacked imbalances** above 0.
+- **Ratio** - how many times larger one side must be; 3 by default, above 1 and up to 100.
+- **Skip zero values** - on by default: a price with nothing on the other side is never imbalanced. Off, any volume over nothing counts.
+- **Method** - **Diagonal** (the default) compares buying at a price with selling one row below, and selling with buying one row above. **Horizontal** compares the two sides of the same row.
+- **Minimum Volume** - the least volume an imbalanced side needs, in the **Unit** of the General tab (coin or USD). Changing the unit does not convert the number.
+- **Cluster search** - not available yet.
+
+Rows split by time are judged by the whole row's figures.
+
+![Color text on: the numbers of imbalanced cells in the buy and sell colours](../evidence/order-flow-footprint/order-flow-footprint-imbalance-text-desktop.png)
+
+![Naked extension on: stacked zones carried to the right until price returns](../evidence/order-flow-footprint/order-flow-footprint-imbalance-naked-desktop.png)
 
 ### While it is waiting
 

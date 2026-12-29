@@ -69,7 +69,7 @@ export class OptionsPrimitive implements ISeriesPrimitive<Time> {
     const logo = this.chart?.panes().length === 1;
     // A boxed study goes on last, so no other study's lines cross it.
     for (const spec of [...studies].sort((a, b) => Number(PAINTERS[a.kind].onTop ?? false) - Number(PAINTERS[b.kind].onTop ?? false))) {
-      PAINTERS[spec.kind][layer]?.({ ctx, width, height, spec, snapshot, logo, priceToY: this.priceToY, timeToX: (t) => timeToX(this.chart, times, t) });
+      PAINTERS[spec.kind][layer]?.({ ctx, width, height, spec, snapshot, times, logo, priceToY: this.priceToY, timeToX: (t) => timeToX(this.chart, times, t) });
     }
   }
 }

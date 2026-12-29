@@ -5,6 +5,13 @@ const PREFS = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1m', sideP
 /** The bars the scripted trades fill: the newest one live, those before it from the trade history. */
 const FILLED_BARS = 40;
 const TRADES_ROUTE = '**/api/trades?*';
+const HISTORY_ROUTE = '**/api/history?*';
+/** The bar with the long wick has this many bars after it, and the wick ends this far below them. */
+const BARS_AFTER_WICK = 4;
+const WICK_PRICE = 550;
+/** The heights, in price, of the selling at the end of the wick and of the run of buying above it. */
+const SELL_PRICE = 60;
+const RUN_PRICE = 260;
 const RATE_LIMITED = 'Binance is rate limiting trade history; retry in 30 s';
 
 /**
@@ -20,6 +27,18 @@ async function scriptTrades(ctx: ScenarioContext, { failOlder = false } = {}): P
   const res = await page.request.get('/api/history?provider=binance&symbol=BTCUSDT&timeframe=1m&bars=500');
   if (!res.ok()) throw new Error(`/api/history answered ${res.status()}`);
   const candles = (await res.json()) as { time: number; open: number; high: number; low: number; close: number }[];
+  // One closed bar gets a long lower wick, below anything the bars after it reach, in the chart's history as in the trades.
+  const wicked = candles[candles.length - 1 - BARS_AFTER_WICK];
+  wicked.low = Math.floor(Math.min(...candles.slice(-BARS_AFTER_WICK).map((c) => c.low))) - WICK_PRICE;
+  await page.unroute(HISTORY_ROUTE);
+  await page.route(HISTORY_ROUTE, async (route) => {
+    const answer = await route.fetch();
+    const served: unknown = await answer.json();
+    // An error answer is not a list of candles.
+    if (!Array.isArray(served)) return route.fulfill({ response: answer });
+    for (const c of served as { time: number; low: number }[]) if (c.time === wicked.time) c.low = wicked.low;
+    await route.fulfill({ response: answer, json: served });
+  });
   let seed = 7;
   const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
   const bars = candles.slice(-FILLED_BARS).map((c) =>
@@ -31,6 +50,13 @@ async function scriptTrades(ctx: ScenarioContext, { failOlder = false } = {}): P
       side: random() < (c.close >= c.open ? 0.57 : 0.43) ? 'buy' : 'sell',
     })),
   );
+  // Heavy buying at every price near the bottom of that wick, over a little selling at its very end (diagonal compares
+  // with the row below): a stacked buy zone that no later bar returns to.
+  const start = wicked.time * 1000 + 55_000;
+  for (let above = 0; above < SELL_PRICE + RUN_PRICE; above++) {
+    const [size, side] = above < SELL_PRICE ? [0.05, 'sell'] : [4, 'buy'];
+    bars[bars.length - 1 - BARS_AFTER_WICK].push({ time: start + above, price: wicked.low + above, size, side });
+  }
   const last = Math.round(candles[candles.length - 1].close);
   const sub = 'binance:BTCUSDT';
   const event = (name: string, data: object) => `event: ${name}\ndata: ${JSON.stringify({ sub, ...data })}\n\n`;
@@ -91,7 +117,7 @@ async function open(ctx: ScenarioContext): Promise<void> {
 
 /**
  * The settings dialog behind the gear of the legend row, from the zoomed-in chart: its General tab, lists and help, then
- * the chart in each mode, and the settings still there after a reload.
+ * the chart in each mode, the settings still there after a reload, and the Imbalance tab with its marks on the chart.
  */
 async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> {
   const { page, viewport } = ctx;
@@ -140,7 +166,7 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
   await ctx.step('the gear on the legend row opens the General tab', async () => {
     await openSettings();
     await dialog.getByRole('combobox', { name: 'Row size' }).getByText(/^Auto \(\d+ ticks?\)$/).waitFor();
-    for (const tab of ['Imbalance', 'Filters', 'Colors']) {
+    for (const tab of ['Filters', 'Colors']) {
       if (await dialog.getByRole('tab', { name: tab }).isEnabled()) throw new Error(`the ${tab} tab is enabled`);
     }
     await ctx.screenshot('settings');
@@ -248,12 +274,50 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
     await scaleBars(page, 18);
     await scaleBars(page, viewport === 'narrow' ? 7 : 6);
   });
+
+  await ctx.step('the Imbalance tab marks imbalances, stacks them into zones and extends them', async () => {
+    const openImbalance = async () => {
+      await openSettings();
+      await dialog.getByRole('tab', { name: 'Imbalance' }).click();
+      await dialog.getByRole('switch', { name: 'Imbalance', exact: true }).waitFor();
+    };
+    await openImbalance();
+    if (await dialog.getByRole('button', { name: 'Open scanner' }).isEnabled()) throw new Error('Cluster search is enabled');
+    for (const tab of ['Filters', 'Colors']) {
+      if (await dialog.getByRole('tab', { name: tab }).isEnabled()) throw new Error(`the ${tab} tab is enabled`);
+    }
+    const ratio = dialog.getByRole('spinbutton', { name: 'Ratio' });
+    await ratio.fill('1');
+    await dialog.getByRole('alert').getByText('Enter a number above 1, up to 100.').waitFor();
+    await ratio.fill('3');
+    await dialog.getByRole('alert').waitFor({ state: 'detached' });
+    await ratio.blur();
+    // The tab's underline fades in.
+    await page.waitForTimeout(300);
+    await ctx.screenshot('imbalance-tab');
+    await dialog.getByRole('spinbutton', { name: 'Stacked imbalances' }).fill('3');
+    await closeSettings();
+    await ctx.screenshot('imbalance');
+    await openImbalance();
+    await toggle('Color text');
+    await closeSettings();
+    await ctx.screenshot('imbalance-text');
+    await openImbalance();
+    await toggle('Color text');
+    await toggle('Imbalance naked extension');
+    await closeSettings();
+    await ctx.screenshot('imbalance-naked');
+    await openImbalance();
+    await toggle('Imbalance naked extension');
+    await dialog.getByRole('spinbutton', { name: 'Stacked imbalances' }).fill('0');
+    await closeSettings();
+  });
 }
 
 export const orderFlowFootprint: Scenario = {
   name: 'order-flow-footprint',
   description:
-    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, the Profile tab with its levels, unfinished auctions and highlighted rows on the chart, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, and the note on the demo symbol',
+    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, the Profile tab with its levels, unfinished auctions and highlighted rows on the chart, the Imbalance tab with imbalances and stacked zones on the chart, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, and the note on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {

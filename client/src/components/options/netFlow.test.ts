@@ -7,7 +7,7 @@ const HOUR = 3_600_000;
 /** 10:00 on the first day, in ms; the window starts half a minute after 10:00. */
 const TEN = 10 * HOUR;
 const minute = (at: number, net: number): [number, number, number] => [at, net, 0];
-const flow = (minutes: Array<[number, number, number]>, to = TEN + 3 * HOUR): OptionsFlow => ({ from: TEN + 30_000, to, complete: true, contracts: [], minutes });
+const flow = (minutes: Array<[number, number, number]>, to = TEN + 3 * HOUR): OptionsFlow => ({ from: TEN + 30_000, to, complete: true, contracts: [], minutes, strikeMinutes: [] });
 const bars = (times: number[]) => times.map((time) => ({ time, open: 1, high: 1, low: 1, close: 1, volume: 1 }));
 const points = (f: OptionsFlow | null, times: number[], barSeconds: number) => netFlowSeries(f, bars(times), barSeconds)[0].data.map((p) => [p.time, p.value]);
 

@@ -279,6 +279,21 @@ describe('chart layouts in the app store', () => {
     expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'strike-matrix', params, visible: true, style }]);
   });
 
+  it('saves and loads Strike Lanes merged, with its style', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const id = chartOf(app).getState().addIndicator('strike-lanes');
+    const params = { merge: 1 };
+    const style = { plots: { 'strike-lanes_Total': { color: '#112233' } } };
+    chartOf(app).getState().updateIndicator(id, { params, style });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'strike-lanes', params, visible: true, style }]);
+  });
+
   it.each([
     ['iv-term-structure', { position: 3 }, { plots: { 'iv-term-structure_ATM IV': { color: '#112233' } } }],
     ['iv-smile', { expiry: 3 }, { plots: { 'iv-smile_Forward': { visible: false } } }],

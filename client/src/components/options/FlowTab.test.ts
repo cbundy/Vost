@@ -37,7 +37,7 @@ const B = contract(
   { volume: 12.5, premium: 50_000, bullish: 45_000, bearish: 5_000, sweeps: 1, sweepPremium: 4_000 },
   { volume: 12, premium: 40_000, bullish: 35_000, bearish: 5_000, sweeps: 1, sweepPremium: 4_000 },
 );
-const FLOW: OptionsFlow = { from: NOW - 86_400_000, to: NOW, complete: true, contracts: [A, B], minutes: [] };
+const FLOW: OptionsFlow = { from: NOW - 86_400_000, to: NOW, complete: true, contracts: [A, B], minutes: [], strikeMinutes: [] };
 const EMPTY: OptionsFlow = { ...FLOW, contracts: [] };
 
 const instrument = (name: string, strike: number, expiry: number, openInterest: number): OptionInstrument => ({ name, strike, expiry, openInterest, type: name.endsWith('C') ? 'call' : 'put' }) as OptionInstrument;

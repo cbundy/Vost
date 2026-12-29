@@ -18,6 +18,7 @@ import { drawnOdds, oddsBands, type EdgePoint } from './oddsCloud';
 import { breakdown, breakdownBars, breakdownNote, fewerExpiriesNote, LABEL_LINE, painLabel, painLabelRight, type TextSpan } from './strikeBreakdown';
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
 import { matrixCells, NO_GAMMA_EXPOSURE, strikeMatrix } from './strikeMatrix';
+import { laneBands, laneBuckets } from './strikeLanes';
 
 /** What a painter draws with: the pane, the study, the figures and the chart's coordinates. */
 export interface PaintArgs extends MoveView {
@@ -26,6 +27,8 @@ export interface PaintArgs extends MoveView {
   height: number;
   spec: OptionsStudySpec;
   snapshot: OptionsSnapshot;
+  /** The bar times, ascending. */
+  times: readonly number[];
   /** The pane carries the chart library's attribution mark, bottom left. */
   logo: boolean;
 }
@@ -333,6 +336,23 @@ const matrix: Painter = {
   note: (spec, snapshot) => (strikeMatrix(snapshot, spec.params.expiries).rows.length === 0 ? NO_GAMMA_EXPOSURE : null),
 };
 
+const lanes: Painter = {
+  fills({ ctx, width, spec, snapshot, times, timeToX, priceToY }) {
+    // Bars are evenly spaced, so any two neighbours tell how far apart.
+    const [first, second] = times.slice(0, 2).map(timeToX);
+    if (first == null || second == null) return;
+    const plots = STUDY_PLOTS['strike-lanes'];
+    const colors = { calls: paintOf(spec, plots.calls), puts: paintOf(spec, plots.puts), total: paintOf(spec, plots.total) };
+    const view = { width, spacing: second - first };
+    for (const band of laneBands(laneBuckets(snapshot.flow, times), spec.params.merge === 1, view, priceToY, timeToX)) {
+      const color = colors[band.plot];
+      if (!color) continue;
+      ctx.fillStyle = withOpacity(color, BAR_ALPHA);
+      ctx.fillRect(band.x, band.y, band.width, band.height);
+    }
+  },
+};
+
 const termStructure: Painter = {
   onTop: true,
   marks({ ctx, width, height, spec, snapshot, logo }) {
@@ -441,6 +461,7 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'odds-cloud': oddsCloud,
   'strike-breakdown': strikeBreakdown,
   'strike-matrix': matrix,
+  'strike-lanes': lanes,
   'iv-term-structure': termStructure,
   'iv-smile': ivSmile,
 };
