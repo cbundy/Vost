@@ -88,15 +88,31 @@ export function okxBookReader(symbol: string, coins: ToCoins = spot): (raw: stri
   };
 }
 
-/** How a swap's contracts turn into coins: `ctVal * ctMult` coins each, or that many USD for an inverse swap. */
-async function swapToCoins(symbol: string, deps: OrderFlowFeedDeps): Promise<ToCoins> {
-  const url = `https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${encodeURIComponent(symbol)}`;
-  const res = await upstreamJson<{ msg?: string; data?: Array<{ ctVal?: string; ctMult?: string; ctType?: string }> }>('OKX Perps', url, { fetch: deps.fetch });
+/** A reply of `GET /api/v5/public/instruments?instType=SWAP&instId=`. */
+export interface OkxInstrumentReply {
+  msg?: string;
+  data?: Array<{ ctVal?: string; ctMult?: string; ctType?: string }>;
+}
+
+export const okxInstrumentUrl = (symbol: string): string => `https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${encodeURIComponent(symbol)}`;
+
+/**
+ * How a swap's contracts turn into coins: `ctVal * ctMult` coins each, or that
+ * many USD for an inverse swap. Null when the reply holds no contract size.
+ */
+export function okxContractCoins(res: OkxInstrumentReply): ToCoins | null {
   const i = res.data?.[0];
   const value = Number(i?.ctVal) * Number(i?.ctMult);
-  if (!(value > 0)) throw new Error(`OKX has no contract size for ${symbol}${res.msg ? `: ${res.msg}` : ''}`);
+  if (!(value > 0)) return null;
   const rounded = (n: number): number => Number(n.toPrecision(12));
   return i!.ctType === 'inverse' ? (size, price) => rounded((size * value) / price) : (size) => rounded(size * value);
+}
+
+async function swapToCoins(symbol: string, deps: OrderFlowFeedDeps): Promise<ToCoins> {
+  const res = await upstreamJson<OkxInstrumentReply>('OKX Perps', okxInstrumentUrl(symbol), { fetch: deps.fetch });
+  const coins = okxContractCoins(res);
+  if (!coins) throw new Error(`OKX has no contract size for ${symbol}${res.msg ? `: ${res.msg}` : ''}`);
+  return coins;
 }
 
 export function okxOrderFlowFeeds(market: OkxMarket, symbol: string, deps: OrderFlowFeedDeps = {}): OrderFlowFeeds | { error: string } {

@@ -63,7 +63,6 @@ describe('GET /api/trades', () => {
   });
 
   it('404 for a provider without history and for an unknown symbol', async () => {
-    expect((await get(`provider=bybit&symbol=X&before=${NOW}`)).status).toBe(404);
     expect((await get(`provider=yahoo&symbol=X&before=${NOW}`)).status).toBe(404);
     expect((await get(`provider=binance&symbol=X&before=${NOW}`, { status: 400, body: { code: -1121 } })).status).toBe(404);
   });
