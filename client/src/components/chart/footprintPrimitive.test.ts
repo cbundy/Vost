@@ -43,9 +43,12 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     series: { priceToCoordinate: y, coordinateToPrice: (py: number) => (600 - py) / view.pxPerPrice + 80 },
     requestUpdate,
   } as never);
+  /** The colour each text of the last paint was written in. */
+  const inks: { text: string; fill: string }[] = [];
   const paint = () => {
     const rects: { fill: string; x: number; y: number; w: number; h: number }[] = [];
     const texts: { text: string; x: number; y: number; align: string }[] = [];
+    inks.length = 0;
     /** The widths of the areas clipped to, from the pane's left edge. */
     const clips: number[] = [];
     const ctx = {
@@ -66,6 +69,7 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
       },
       fillText(text: string, x: number, y: number) {
         texts.push({ text, x, y, align: this.textAlign });
+        inks.push({ text, fill: this.fillStyle });
       },
       measureText: (text: string) => ({ width: text.length * 6 }),
     };
@@ -73,7 +77,7 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     for (const v of prim.paneViews()) v.renderer()!.draw(target as never);
     return { rects, texts, clips };
   };
-  return { drawing, model, prim, paint, view, x, y, frames, after, requestUpdate };
+  return { drawing, model, prim, paint, inks, view, x, y, frames, after, requestUpdate };
 }
 
 describe('FootprintPrimitive', () => {
@@ -566,5 +570,121 @@ describe('the unfinished auctions and highlighted rows', () => {
     const fills = s.paint().rects.map((r) => r.fill);
     expect(fills.indexOf(FILL)).toBeLessThan(fills.indexOf('#ffaa00'));
     expect(fills.lastIndexOf('#ffaa00')).toBeLessThan(fills.indexOf(AUCTION));
+  });
+});
+
+describe('the footprint imbalances', () => {
+  const BUY = '#00ff00';
+  const SELL = '#ff0000';
+  const INK = '#ffffff';
+  const ZONE = 'rgba(0,255,0,0.18)';
+  const BAND = 'rgba(0,255,0,0.09)';
+  /**
+   * Bar 1, rows 100 to 103: buying at 101, 102 and 103 is over three times the selling one row below (a stacked buy run),
+   * and selling at 100 over three times the buying at 101 is not there, as 101 bought 9.
+   */
+  const trades = [trade(1, 100, 1, 'sell'), trade(1, 101, 1, 'sell'), trade(1, 101, 9, 'buy'), trade(1, 102, 1, 'sell'), trade(1, 102, 8, 'buy'), trade(1, 103, 7, 'buy')];
+  const marked = (patch: Partial<FootprintSettings> = {}) => {
+    const s = setup();
+    s.model.add(trades);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, poc: false, vah: false, val: false, candle: 'none', ...patch };
+    const layout = () => layoutBar(s.model.bar(T + 60, 1)!, candle(1), s.x(1), 120, 1, s.y, s.drawing.settings);
+    const flagged = () => layout().cells.filter((c) => c.imbalance).map((c) => `${c.text} ${c.imbalance}`);
+    const of = (fill: string) => s.paint().rects.filter((r) => r.fill === fill).map(({ x, y, w, h }) => ({ x, y, w, h }));
+    return { ...s, layout, flagged, of };
+  };
+
+  it('flags the imbalanced side’s cell in Split and fills it at full strength', () => {
+    const s = marked();
+    expect(s.flagged()).toEqual(['7.00 buy', '8.00 buy', '9.00 buy']);
+    expect(s.layout().cells.filter((c) => c.imbalance).map((c) => c.strength)).toEqual([1, 1, 1]);
+    expect(marked({ imbalance: false }).layout().cells.map((c) => c.strength)).toContain(7 / 9);
+  });
+
+  it('flags the row’s one figure in the other modes, unless both sides are imbalanced', () => {
+    expect(marked({ display: 'total' }).flagged()).toEqual(['7.00 buy', '9.00 buy', '10.0 buy']);
+    expect(marked({ display: 'cluster' }).flagged()).toEqual(['7.00 buy', '9.00 buy', '10.0 buy']);
+    expect(marked({ display: 'delta' }).flagged()).toHaveLength(3);
+    // Against zero, the 7 bought at 103 and every other side with nothing to compare counts: row 100 sells over buys.
+    const loose = marked({ display: 'cluster', skipZero: false, imbalanceMethod: 'horizontal', imbalanceRatio: 1.5 });
+    expect(loose.flagged().map((f) => f.split(' ')[1])).toEqual(['buy', 'buy', 'buy', 'sell']);
+    const two = marked({ display: 'cluster' });
+    two.model.add([trade(1, 105, 5, 'sell'), trade(1, 105, 5, 'buy'), trade(1, 104, 1, 'sell'), trade(1, 106, 1, 'buy')]);
+    // 105 outweighs on both sides: its number keeps the text colour.
+    expect(two.layout().cells.find((c) => c.text === '10.0' && c.y === two.y(106))!.imbalance).toBeUndefined();
+  });
+
+  it('follows the ratio, the method and Minimum Volume, and flags nothing with Imbalance off', () => {
+    expect(marked({ imbalanceRatio: 8 }).flagged()).toEqual(['8.00 buy', '9.00 buy']);
+    expect(marked({ imbalanceMinVolume: 8 }).flagged()).toEqual(['8.00 buy', '9.00 buy']);
+    expect(marked({ imbalanceMethod: 'horizontal', imbalanceRatio: 8.5 }).flagged()).toEqual(['9.00 buy']);
+    const off = marked({ imbalance: false, stackedMin: 2, imbalanceNaked: true });
+    expect(off.flagged()).toEqual([]);
+    expect([...off.of(BUY), ...off.of(SELL), ...off.of(ZONE), ...off.of(BAND)]).toEqual([]);
+  });
+
+  it('marks a buy imbalance with a strip at the right edge of its row and a sell one at the left, in every mode', () => {
+    for (const display of ['split', 'delta', 'total', 'cluster'] as const) {
+      const s = marked({ display });
+      const { rowsRight } = s.layout();
+      expect(s.of(BUY)).toEqual([103, 102, 101].map((p) => ({ x: rowsRight - 2, y: s.y(p + 1), w: 2, h: s.y(p) - s.y(p + 1) - 1 })));
+      expect(s.of(SELL)).toEqual([]);
+    }
+    const s = marked({ imbalanceMethod: 'horizontal', skipZero: false, display: 'delta' });
+    s.model.add([trade(1, 99, 4, 'sell')]);
+    // 100 sold with nothing bought, and so did 99.
+    expect(s.of(SELL)).toEqual([100, 99].map((p) => ({ x: s.layout().rowsLeft, y: s.y(p + 1), w: 2, h: s.y(p) - s.y(p + 1) - 1 })));
+  });
+
+  it('uses the whole row’s figures for rows split by time', () => {
+    const s = marked({ splitRows: 'time' });
+    expect(s.of(BUY)).toHaveLength(3);
+    const buys = s.layout().cells.filter((c) => c.imbalance);
+    expect([buys.length > 0, buys.every((c) => c.imbalance === 'buy' && c.strength === 1)]).toEqual([true, true]);
+  });
+
+  it('writes the imbalanced numbers in their side’s colour with Color text on, and in the text colour off', () => {
+    const colours = (patch: Partial<FootprintSettings>) => {
+      const s = marked(patch);
+      s.paint();
+      return Object.fromEntries(s.inks.map((t) => [t.text, t.fill]));
+    };
+    const on = colours({ imbalanceColorText: true });
+    expect([on['7.00'], on['8.00'], on['9.00'], on['1.00']]).toEqual([BUY, BUY, BUY, INK]);
+    expect(new Set(Object.values(colours({})))).toEqual(new Set([INK]));
+  });
+
+  it('draws a zone over a stacked run from its top row to its bottom one', () => {
+    expect(marked().of(ZONE)).toEqual([]);
+    expect(marked({ stackedMin: 4 }).of(ZONE)).toEqual([]);
+    const s = marked({ stackedMin: 3 });
+    const { rowsLeft, rowsRight } = s.layout();
+    expect(s.of(ZONE)).toEqual([{ x: rowsLeft, y: s.y(104), w: rowsRight - rowsLeft, h: s.y(101) - s.y(104) }]);
+  });
+
+  it('carries a zone to the newest bar, or to the column of the first later bar touching it', () => {
+    const s = marked({ stackedMin: 3, imbalanceNaked: true });
+    const at = (i: number, low: number) => ({ ...candle(i), low, high: low + 1 });
+    s.drawing.candles = [candle(0), candle(1), at(2, 110), at(3, 110)];
+    const { rowsRight } = s.layout();
+    const band = (to: number) => [{ x: rowsRight, y: s.y(104), w: expect.closeTo(to - rowsRight), h: s.y(101) - s.y(104) }];
+    expect(s.of(BAND)).toEqual(band(s.x(3) + 60 * 0.92));
+    s.drawing.candles = [candle(0), candle(1), at(2, 110), at(3, 103)];
+    expect(s.of(BAND)).toEqual(band(s.x(3) - 60 * 0.92));
+    // The band goes under the bars' own cells.
+    const fills = s.paint().rects.map((r) => r.fill);
+    expect(fills.indexOf(BAND)).toBeLessThan(fills.indexOf(ZONE));
+    s.drawing.settings = { ...s.drawing.settings, imbalanceNaked: false };
+    expect(s.of(BAND)).toEqual([]);
+  });
+
+  it('carries the zone of a bar that has scrolled off', () => {
+    const s = marked({ stackedMin: 3, imbalanceNaked: true });
+    s.drawing.candles = Array.from({ length: 30 }, (_, i) => (i === 1 ? candle(i) : { ...candle(i), low: 90, high: 95 }));
+    s.view.from = 10;
+    s.view.to = 17;
+    const [band] = s.of(BAND);
+    expect(band.x).toBeLessThan(0);
+    expect(band.x + band.w).toBeCloseTo(s.x(29) + 60 * 0.92);
   });
 });

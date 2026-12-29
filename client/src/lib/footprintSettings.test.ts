@@ -36,6 +36,14 @@ const changed: FootprintSettings = {
   unfinishedAuctions: false,
   auctionColor: '#abcdef',
   highlightRows: 'both',
+  imbalance: false,
+  stackedMin: 4,
+  imbalanceColorText: true,
+  imbalanceNaked: true,
+  imbalanceRatio: 2.5,
+  skipZero: false,
+  imbalanceMethod: 'horizontal',
+  imbalanceMinVolume: 12.5,
 };
 
 describe('footprint settings', () => {
@@ -68,6 +76,14 @@ describe('footprint settings', () => {
       unfinishedAuctions: true,
       auctionColor: '#f7931a',
       highlightRows: 'off',
+      imbalance: true,
+      stackedMin: 0,
+      imbalanceColorText: false,
+      imbalanceNaked: false,
+      imbalanceRatio: 3,
+      skipZero: true,
+      imbalanceMethod: 'diagonal',
+      imbalanceMinVolume: 0,
     });
     expect(DISPLAY_MODE_OPTIONS.map((o) => o.label)).toEqual(['Split', 'Delta', 'Total', 'Cluster']);
   });
@@ -119,13 +135,28 @@ describe('footprint settings', () => {
     expect(sanitizeFootprintSettings({ unfinishedAuctions: 'no' }).unfinishedAuctions).toBe(true);
   });
 
+  it('takes each Imbalance option only in its range', () => {
+    for (const imbalanceRatio of [1.01, 2.5, 100]) expect(sanitizeFootprintSettings({ imbalanceRatio }).imbalanceRatio).toBe(imbalanceRatio);
+    for (const imbalanceRatio of [1, 0.5, 101, Infinity, NaN, '4']) expect(sanitizeFootprintSettings({ imbalanceRatio }).imbalanceRatio).toBe(3);
+    for (const stackedMin of [0, 3, 20]) expect(sanitizeFootprintSettings({ stackedMin }).stackedMin).toBe(stackedMin);
+    for (const stackedMin of [-1, 1.5, 21, '3']) expect(sanitizeFootprintSettings({ stackedMin }).stackedMin).toBe(0);
+    for (const imbalanceMinVolume of [-1, Infinity, NaN, '5']) expect(sanitizeFootprintSettings({ imbalanceMinVolume }).imbalanceMinVolume).toBe(0);
+    expect(sanitizeFootprintSettings({ imbalanceMethod: 'vertical' }).imbalanceMethod).toBe('diagonal');
+    expect(sanitizeFootprintSettings({ imbalance: 0, imbalanceColorText: 1, imbalanceNaked: 'on', skipZero: null })).toEqual(DEFAULT_FOOTPRINT_SETTINGS);
+  });
+
+  it('keeps its keys in one order, however the record was written', () => {
+    const shuffled = Object.fromEntries(Object.entries(changed).reverse());
+    expect(Object.keys(sanitizeFootprintSettings(shuffled))).toEqual(Object.keys(DEFAULT_FOOTPRINT_SETTINGS));
+  });
+
   it('knows the defaults from anything else', () => {
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS })).toBe(true);
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS, inspector: false })).toBe(false);
     expect(isDefaultFootprintSettings({ ...DEFAULT_FOOTPRINT_SETTINGS, stats: ['buy'] })).toBe(false);
   });
 
-  it('Classic Presets resets how it draws and keeps the unit, big trades, the inspector and the Profile options', () => {
+  it('Classic Presets resets how it draws and keeps the unit, big trades, the inspector and the Profile and Imbalance options', () => {
     expect(classicPreset(changed)).toEqual({
       ...DEFAULT_FOOTPRINT_SETTINGS,
       showValue: false,
@@ -144,6 +175,14 @@ describe('footprint settings', () => {
       unfinishedAuctions: false,
       auctionColor: '#abcdef',
       highlightRows: 'both',
+      imbalance: false,
+      stackedMin: 4,
+      imbalanceColorText: true,
+      imbalanceNaked: true,
+      imbalanceRatio: 2.5,
+      skipZero: false,
+      imbalanceMethod: 'horizontal',
+      imbalanceMinVolume: 12.5,
 
       unit: 'usd',
       bigTrades: true,

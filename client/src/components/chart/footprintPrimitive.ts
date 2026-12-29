@@ -11,6 +11,7 @@ import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../../lib/fo
 import { withOpacity } from '../../lib/plotStyle';
 import type { BarLevel, LevelId } from '../../lib/footprintLevels';
 import type { Candle } from '../../types';
+import { imbalancesOf, paintImbalanceStrips, paintImbalanceZones, paintNakedZones } from './footprintImbalance';
 import { levelColor, levelsOf, paintBackground, paintBarLevels, paintNakedLevels, paintTotalProfile } from './footprintLevels';
 import { paintStats, signedVolumeText, statsHeight, volumeText } from './footprintStats';
 import type { MainSeriesApi } from './mainSeries';
@@ -46,6 +47,8 @@ export interface FootprintCell {
   height: number;
   /** 0..1 against the bar's largest figure of the kind the display mode draws. */
   strength: number;
+  /** The side whose colour the cell's number takes with Color text on. */
+  imbalance?: 'buy' | 'sell';
   /** The volume written in the cell, in number mode, and where. */
   text?: string;
   textX: number;
@@ -111,8 +114,13 @@ export function layoutBar(
   const measure = MEASURE[display];
   const most = bar.rows.reduce((m, row) => parts.reduce((n, _, i) => Math.max(n, measure(valuesOf(row, i))), m), 0) || 1;
 
+  const flags = imbalancesOf(bar, rowSize, settings)?.rows;
+
   const cells: FootprintCell[] = [];
-  for (const row of bar.rows) {
+  for (const [r, row] of bar.rows.entries()) {
+    const flag = flags?.[r];
+    // A figure of both sides takes an imbalanced row's colour only when one side alone is imbalanced.
+    const only = flag && flag.buy !== flag.sell ? (flag.buy ? 'buy' : 'sell') : undefined;
     const top = y(row.price + rowSize);
     const height = Math.max(1, y(row.price) - top - 1);
     parts.forEach((part, i) => {
@@ -130,7 +138,9 @@ export function layoutBar(
           y: top,
           width,
           height,
-          strength,
+          // Split draws each side by itself, and an imbalanced one at full strength.
+          strength: display === 'split' && flag?.[side] ? 1 : strength,
+          ...(display === 'split' ? flag?.[side] && { imbalance: side } : only && { imbalance: only }),
           ...(numbers && { text }),
           // Against the centre: sells end there, buys begin there.
           textX: side === 'sell' ? centre - 3 : centre + 4,
@@ -160,6 +170,7 @@ export function layoutBar(
           width: grid ? full : Math.max(1, (full * total) / most),
           height,
           strength: total / most,
+          ...(only && { imbalance: only }),
           ...(numbers && { text: volumeText(total, unit) }),
           textX: grid ? part.left + full / 2 : part.left + 3,
           textAlign: grid ? 'center' : 'left',
@@ -496,7 +507,7 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     const scales = { rowSize: view.rowSize, y: view.y, settings, colors };
     if (settings.background) for (const { bar, layout } of shown) paintBackground(ctx, bar, layout, scales);
     // Under the bars, so that an extension never crosses a number.
-    paintNakedLevels(ctx, {
+    const extensions = {
       ...scales,
       model: view.model,
       unit: settings.unit,
@@ -506,9 +517,16 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       barRight: (view.spacing * SLOT) / 2,
       rowsRight: 1 + rowsHalf(view.spacing, settings),
       width,
-    });
+    };
+    paintNakedZones(ctx, extensions);
+    paintNakedLevels(ctx, extensions);
     for (const { candle, bar, layout } of shown) {
-      this.drawBar(ctx, layout, colors, font, view.drawing.barColor?.(candle.time), settings.showValue, () => paintBarLevels(ctx, bar, layout, scales));
+      this.drawBar(ctx, layout, colors, font, view.drawing.barColor?.(candle.time), settings, () => {
+        // Zones under the levels, strips over them: a point of control's frame runs along the same edges.
+        paintImbalanceZones(ctx, bar, layout, scales);
+        paintBarLevels(ctx, bar, layout, scales);
+        paintImbalanceStrips(ctx, bar, layout, scales);
+      });
     }
     if (settings.totalProfile) paintTotalProfile(ctx, shown.map((s) => s.bar), width, scales);
   }
@@ -534,7 +552,7 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     colors: FootprintDrawing['colors'],
     font: string,
     barColor: string | undefined,
-    showValue: boolean,
+    { showValue, imbalanceColorText }: Readonly<FootprintSettings>,
     /** Draws over the cells and under their numbers. */
     levels: () => void,
   ): void {
@@ -554,9 +572,9 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     }
     levels();
     if (!numbers || !showValue) return;
-    ctx.fillStyle = colors.text;
     ctx.font = `500 10px ${font}`;
     for (const cell of cells) {
+      ctx.fillStyle = imbalanceColorText && cell.imbalance ? colors[cell.imbalance] : colors.text;
       ctx.textAlign = cell.textAlign;
       ctx.fillText(cell.text!, cell.textX, cell.y + cell.height / 2, cell.textWidth);
     }

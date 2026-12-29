@@ -6,6 +6,7 @@ export type RowSplit = 'none' | 'time';
 export type CandleStyle = 'chart' | 'thin' | 'none';
 export type CandlePosition = 'left' | 'right' | 'behind';
 export type HighlightRows = 'off' | 'largest' | 'smallest' | 'both';
+export type ImbalanceMethod = 'diagonal' | 'horizontal';
 
 /** The stats rows, in the order of their chips and of the rows of the strip. */
 export const FOOTPRINT_STAT_ROWS = [
@@ -59,6 +60,10 @@ export const CANDLE_POSITION_OPTIONS: readonly Option<CandlePosition>[] = [
   { value: 'right', label: 'Right' },
   { value: 'behind', label: 'Behind' },
 ];
+export const IMBALANCE_METHOD_OPTIONS: readonly Option<ImbalanceMethod>[] = [
+  { value: 'diagonal', label: 'Diagonal' },
+  { value: 'horizontal', label: 'Horizontal' },
+];
 
 export const HIGHLIGHT_ROW_OPTIONS: readonly Option<HighlightRows>[] = [
   { value: 'off', label: 'Off' },
@@ -108,6 +113,20 @@ export interface FootprintSettings {
   auctionColor: string;
   /** Which of each bar's rows stand out: the one with the most volume, the one with the least, both or neither. */
   highlightRows: HighlightRows;
+  /** Picks out buying or selling that is `imbalanceRatio` times the side it is compared with. */
+  imbalance: boolean;
+  /** Runs of at least this many imbalanced rows are drawn as zones; 0 draws none. */
+  stackedMin: number;
+  /** Numbers of imbalanced cells in their side's colour. */
+  imbalanceColorText: boolean;
+  /** Each zone extended right until a later bar touches it. */
+  imbalanceNaked: boolean;
+  imbalanceRatio: number;
+  /** A side compared with zero is never imbalanced. */
+  skipZero: boolean;
+  imbalanceMethod: ImbalanceMethod;
+  /** The least volume of an imbalanced side, in `unit`. */
+  imbalanceMinVolume: number;
 }
 
 export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
@@ -138,27 +157,41 @@ export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
   unfinishedAuctions: true,
   auctionColor: '#f7931a',
   highlightRows: 'off',
+  imbalance: true,
+  stackedMin: 0,
+  imbalanceColorText: false,
+  imbalanceNaked: false,
+  imbalanceRatio: 3,
+  skipZero: true,
+  imbalanceMethod: 'diagonal',
+  imbalanceMinVolume: 0,
 };
 
 export const MAX_VALUE_AREA_PCT = 100;
 export const MAX_POC_THICKNESS = 4;
+export const MAX_STACKED_MIN = 20;
+export const MAX_IMBALANCE_RATIO = 100;
 
 export function oneOf<T>(options: readonly Option<T>[], value: unknown, fallback: T): T {
   return options.some((o) => o.value === value) ? (value as T) : fallback;
 }
+
+/** A ratio is above 1, up to `MAX_IMBALANCE_RATIO`. */
+export const isImbalanceRatio = (v: unknown): v is number => typeof v === 'number' && v > 1 && v <= MAX_IMBALANCE_RATIO;
 
 /** Reads saved settings field by field: an unknown or wrong-typed field takes its default. */
 export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const d = DEFAULT_FOOTPRINT_SETTINGS;
   const flag = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
-  const whole = (v: unknown, max: number, fallback: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max ? v : fallback);
+  const whole = (v: unknown, max: number, fallback: number, min = 1) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : fallback);
+  const volume = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback);
   const stats: unknown[] = Array.isArray(r.stats) ? r.stats : [];
   // The key order is fixed: `isDefaultFootprintSettings` and the comparison of layouts read it.
   return {
     unit: oneOf(UNIT_OPTIONS, r.unit, d.unit),
     bigTrades: flag(r.bigTrades, d.bigTrades),
-    minVolume: typeof r.minVolume === 'number' && Number.isFinite(r.minVolume) && r.minVolume >= 0 ? r.minVolume : d.minVolume,
+    minVolume: volume(r.minVolume, d.minVolume),
     thresholdUnit: oneOf(THRESHOLD_UNIT_OPTIONS, r.thresholdUnit, d.thresholdUnit),
     display: oneOf(DISPLAY_MODE_OPTIONS, r.display, d.display),
     splitRows: oneOf(ROW_SPLIT_OPTIONS, r.splitRows, d.splitRows),
@@ -183,12 +216,20 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
     unfinishedAuctions: flag(r.unfinishedAuctions, d.unfinishedAuctions),
     auctionColor: typeof r.auctionColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.auctionColor) ? r.auctionColor.toLowerCase() : d.auctionColor,
     highlightRows: oneOf(HIGHLIGHT_ROW_OPTIONS, r.highlightRows, d.highlightRows),
+    imbalance: flag(r.imbalance, d.imbalance),
+    stackedMin: whole(r.stackedMin, MAX_STACKED_MIN, d.stackedMin, 0),
+    imbalanceColorText: flag(r.imbalanceColorText, d.imbalanceColorText),
+    imbalanceNaked: flag(r.imbalanceNaked, d.imbalanceNaked),
+    imbalanceRatio: isImbalanceRatio(r.imbalanceRatio) ? r.imbalanceRatio : d.imbalanceRatio,
+    skipZero: flag(r.skipZero, d.skipZero),
+    imbalanceMethod: oneOf(IMBALANCE_METHOD_OPTIONS, r.imbalanceMethod, d.imbalanceMethod),
+    imbalanceMinVolume: volume(r.imbalanceMinVolume, d.imbalanceMinVolume),
   };
 }
 
 export const isDefaultFootprintSettings = (s: FootprintSettings): boolean => JSON.stringify(sanitizeFootprintSettings(s)) === JSON.stringify(DEFAULT_FOOTPRINT_SETTINGS);
 
-/** The classic footprint: how it draws goes back to the start; what it counts, the inspector and the Profile options stay. */
+/** The classic footprint: how it draws goes back to the start; what it counts, the inspector and the Profile and Imbalance options stay. */
 export function classicPreset(s: FootprintSettings): FootprintSettings {
   const { display, splitRows, rowTicks, candle, candlePosition, stats } = DEFAULT_FOOTPRINT_SETTINGS;
   return { ...s, display, splitRows, rowTicks, candle, candlePosition, stats };
