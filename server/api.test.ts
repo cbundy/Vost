@@ -848,3 +848,73 @@ describe('GET /api/options', () => {
     expect((await get('/api/whatever')).body.error).toMatch(/\/api\/options/);
   });
 });
+
+describe('GET /api/quotes', () => {
+  const hourly = (open: string, close: string) => [
+    [0, open, '3', '0.5', '2', '9'],
+    [3_600_000, '2', '3', '0.5', close, '9'],
+  ];
+
+  it('answers one entry per item in order, a failed one with its error, and 200', async () => {
+    upstream = (u) => (u.searchParams.get('symbol') === 'BTCUSDT' ? hourly('100', '101.5') : []);
+    const r = await get('/api/quotes?items=binance:NOPE,binance:BTCUSDT');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual([
+      { provider: 'binance', symbol: 'NOPE', error: 'No data returned for NOPE. Check the symbol (e.g. BTCUSDT).' },
+      { provider: 'binance', symbol: 'BTCUSDT', last: 101.5, changePct: 1.5, points: [2, 101.5] },
+    ]);
+    for (const u of current.urls) expect(u).toContain('interval=1h&limit=24');
+  });
+
+  it.each([
+    ['no items', '', /^Missing items$/],
+    ['empty items', '?items=', /^Missing items$/],
+    ['41 items', `?items=${Array.from({ length: 41 }, () => 'binance:BTCUSDT').join(',')}`, /at most 40/],
+    ['an item without a colon', '?items=nocolon', /"nocolon"/],
+    ['an unknown provider', '?items=binance:BTCUSDT,nope:BTC', /Unknown provider in items entry "nope:BTC"/],
+  ])('answers 400 for %s, without calling upstream', async (_name, qs, message) => {
+    const r = await get(`/api/quotes${qs}`);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(message);
+    expect(current.urls).toEqual([]);
+  });
+
+  it('is named by the unknown-route message, with /api/venues', async () => {
+    const { error } = (await get('/api/whatever')).body;
+    expect(error).toMatch(/\/api\/quotes/);
+    expect(error).toMatch(/\/api\/venues/);
+  });
+});
+
+describe('GET /api/venues', () => {
+  it('lists the dollar venues of a coin, names the exchanges that failed and fetches no candles', async () => {
+    upstream = (u) => (u.hostname === 'api.binance.com' ? binanceInfo : new Response('down', { status: 451 }));
+    const r = await get('/api/venues?base=%20btc%20');
+    expect(r.status).toBe(200);
+    expect(r.body.base).toBe('BTC');
+    expect(r.body.venues).toEqual([{ provider: 'binance', symbol: 'BTCUSDT', kind: 'spot', name: 'BINANCE:BTCUSDT' }]);
+    expect(r.body.failed).toEqual(['coinbase', 'kraken', 'bybit', 'okx', 'mexc', 'gate', 'binance-perps', 'bybit-perps', 'okx-perps', 'hyperliquid-perps', 'hyperliquid-spot']);
+    expect(current.urls.join()).not.toMatch(/kline|candle|OHLC/i);
+    expect(outcomes).toContainEqual({ provider: 'binance', feed: 'symbols', ok: true });
+    expect(outcomes).toContainEqual(expect.objectContaining({ provider: 'kraken', feed: 'symbols', ok: false }));
+  });
+
+  it.each([
+    ['a missing base', ''],
+    ['an empty base', '?base='],
+    ['a pair', '?base=BTC/USDT'],
+    ['a long base', `?base=${'A'.repeat(21)}`],
+  ])('answers 400 for %s, without calling upstream', async (_name, qs) => {
+    const r = await get(`/api/venues${qs}`);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toBe('base must be a coin such as BTC');
+    expect(current.urls).toEqual([]);
+  });
+
+  it('leaves /api/symbols refusing the exchanges without a symbol list', async () => {
+    const r = await get('/api/symbols?provider=bybit');
+    expect(r.status).toBe(400);
+    expect(r.body.error).toBe('Bybit has no symbol list; use /api/search');
+    expect(current.urls).toEqual([]);
+  });
+});

@@ -121,6 +121,47 @@ export interface PerpStats {
   fundingIntervalHours: number | null;
 }
 
+/** One symbol of one provider, as `GET /api/quotes` is asked for it. */
+export interface QuoteKey {
+  provider: string;
+  symbol: string;
+}
+
+/** The numbers of a quote, from the last 24 hourly bars. */
+export interface QuoteValues {
+  /** The last close. */
+  last: number;
+  /** Percent from the first bar's open to `last`, to 2 decimals; null when that open is 0. */
+  changePct: number | null;
+  /** The closes, oldest first. */
+  points: number[];
+}
+
+export type Quote = QuoteKey & QuoteValues;
+
+/** A symbol whose quote could not be loaded. */
+export type QuoteError = QuoteKey & { error: string };
+
+/** One entry of the `GET /api/quotes` answer. */
+export type QuoteResult = Quote | QuoteError;
+
+/** One listing of a coin against a US dollar quote. */
+export interface Venue {
+  provider: string;
+  symbol: string;
+  kind: 'spot' | 'perp';
+  /** The `PREFIX:TICKER` name, such as `BINANCE:BTCUSDT.P`. */
+  name: string;
+}
+
+/** The `GET /api/venues` answer. */
+export interface VenuesResult {
+  base: string;
+  venues: Venue[];
+  /** Ids of the providers whose symbol list could not be loaded. */
+  failed: string[];
+}
+
 /** What a symbol's market is, as `GET /api/market-info` sends it: the legend's currency and feed badge. */
 export interface MarketInfo {
   /** Display name of the exchange. */

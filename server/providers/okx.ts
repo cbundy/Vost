@@ -103,16 +103,18 @@ async function fetchOkxStats(ctx: AdapterContext, raw: string): Promise<PerpStat
 function makeAdapter(market: OkxMarket): ProviderAdapter {
   const { id, provider } = MARKETS[market];
   const { popularSymbols: popular, defaultSymbol } = catalogEntry(id)!;
+  const listSymbols = (ctx: AdapterContext): Promise<SymbolSuggestion[]> =>
+    ctx.symbols.get(id, async () =>
+      parseOkxInstruments(await upstreamJson(provider, `${HOST}/api/v5/public/instruments?instType=${market}`, { fetch: ctx.fetch }), market),
+    );
   return {
     id,
+    listSymbols,
     ...(market === 'SWAP' ? { perpStats: fetchOkxStats } : {}),
 
     async search(ctx, query) {
       if (!query.trim()) return popular;
-      const all = await ctx.symbols.get(id, async () =>
-        parseOkxInstruments(await upstreamJson(provider, `${HOST}/api/v5/public/instruments?instType=${market}`, { fetch: ctx.fetch }), market),
-      );
-      return filterSymbols(all, query);
+      return filterSymbols(await listSymbols(ctx), query);
     },
 
     async history(ctx, req) {

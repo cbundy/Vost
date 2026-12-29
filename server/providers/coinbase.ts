@@ -8,7 +8,7 @@ import { InputError, NotFoundError } from './errors.ts';
 import { filterSymbols, paginateBackwards, sortCandles, sortSuggestions } from './exchange.ts';
 import { MAX_BARS } from '../../shared/market.ts';
 import { cropToSpan, noDataInSpan } from './range.ts';
-import type { ProviderAdapter } from './types.ts';
+import type { AdapterContext, ProviderAdapter } from './types.ts';
 import { upstreamJson } from './upstream.ts';
 
 const PROVIDER = 'Coinbase';
@@ -49,15 +49,16 @@ export function parseCoinbaseProducts(products: Product[]): SymbolSuggestion[] {
   );
 }
 
+const listSymbols = (ctx: AdapterContext): Promise<SymbolSuggestion[]> =>
+  ctx.symbols.get('coinbase', async () => parseCoinbaseProducts(await upstreamJson<Product[]>(PROVIDER, `${HOST}/products`, { fetch: ctx.fetch })));
+
 export const coinbaseAdapter: ProviderAdapter = {
   id: 'coinbase',
+  listSymbols,
 
   async search(ctx, query) {
     if (!query.trim()) return POPULAR;
-    const all = await ctx.symbols.get('coinbase', async () =>
-      parseCoinbaseProducts(await upstreamJson<Product[]>(PROVIDER, `${HOST}/products`, { fetch: ctx.fetch })),
-    );
-    return filterSymbols(all, query);
+    return filterSymbols(await listSymbols(ctx), query);
   },
 
   async history(ctx, req) {

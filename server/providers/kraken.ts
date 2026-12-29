@@ -8,7 +8,7 @@ import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
 import { filterSymbols, sortCandles, sortSuggestions } from './exchange.ts';
 import { cropToSpan, isoTime, noDataInSpan } from './range.ts';
-import type { ProviderAdapter } from './types.ts';
+import type { AdapterContext, ProviderAdapter } from './types.ts';
 import { upstreamJson } from './upstream.ts';
 
 const PROVIDER = 'Kraken';
@@ -68,15 +68,16 @@ export function parseKrakenPairs(res: KrakenResponse<Record<string, AssetPair>>)
   );
 }
 
+const listSymbols = (ctx: AdapterContext): Promise<SymbolSuggestion[]> =>
+  ctx.symbols.get('kraken', async () => parseKrakenPairs(await upstreamJson(PROVIDER, `${HOST}/0/public/AssetPairs`, { fetch: ctx.fetch })));
+
 export const krakenAdapter: ProviderAdapter = {
   id: 'kraken',
+  listSymbols,
 
   async search(ctx, query) {
     if (!query.trim()) return POPULAR;
-    const all = await ctx.symbols.get('kraken', async () =>
-      parseKrakenPairs(await upstreamJson(PROVIDER, `${HOST}/0/public/AssetPairs`, { fetch: ctx.fetch })),
-    );
-    return filterSymbols(all, query);
+    return filterSymbols(await listSymbols(ctx), query);
   },
 
   async history(ctx, req) {

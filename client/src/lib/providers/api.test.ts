@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TIMEFRAMES } from '../../../../shared/market.ts';
 import { PROVIDER_CATALOG } from '../../../../shared/providerCatalog.ts';
 import { demoProvider, providers } from './index';
-import { ApiHttpError } from './api';
+import { ApiHttpError, fetchQuotesApi, fetchVenuesApi } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -103,5 +103,16 @@ describe('history from/to', () => {
     expect(urls[1]).toMatch(/to=200/);
     expect(urls[2]).not.toMatch(/from=/);
     expect(urls[2]).toMatch(/to=200/);
+  });
+});
+
+describe('quotes and venues', () => {
+  it('asks for the items and the base in one request each, passing the signal on', async () => {
+    const urls = stubFetch(() => json([]));
+    const ac = new AbortController();
+    await fetchQuotesApi([{ provider: 'binance', symbol: 'BTCUSDT' }, { provider: 'cn-hk', symbol: 'SSE:600519' }], ac.signal);
+    await fetchVenuesApi('BTC', ac.signal);
+    expect(urls).toEqual(['/api/quotes?items=binance%3ABTCUSDT%2Ccn-hk%3ASSE%3A600519', '/api/venues?base=BTC']);
+    for (const call of (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls) expect(call[1]).toMatchObject({ signal: ac.signal });
   });
 });

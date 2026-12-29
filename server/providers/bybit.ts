@@ -101,13 +101,15 @@ async function fetchBybitStats(ctx: AdapterContext, raw: string): Promise<PerpSt
 function makeAdapter(market: BybitMarket): ProviderAdapter {
   const { id, provider } = MARKETS[market];
   const popular = catalogEntry(id)!.popularSymbols;
+  const listSymbols = (ctx: AdapterContext): Promise<SymbolSuggestion[]> => ctx.symbols.get(id, () => loadInstruments(market, ctx.fetch));
   return {
     id,
+    listSymbols,
     ...(market === 'linear' ? { perpStats: fetchBybitStats } : {}),
 
     async search(ctx, query) {
       if (!query.trim()) return popular;
-      return filterSymbols(await ctx.symbols.get(id, () => loadInstruments(market, ctx.fetch)), query);
+      return filterSymbols(await listSymbols(ctx), query);
     },
 
     async history(ctx, req) {

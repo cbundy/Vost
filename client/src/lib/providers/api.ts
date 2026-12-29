@@ -4,7 +4,7 @@
  * upstream calls, so the browser never meets an upstream host or its CORS rules.
  */
 import type { OptionsCurrency, OptionsSnapshot } from '../../../../shared/options.ts';
-import type { ApiError, Candle, MarketInfo, PerpStats, ProviderInfo, SymbolSuggestion } from '../../../../shared/market.ts';
+import type { ApiError, Candle, MarketInfo, PerpStats, ProviderInfo, QuoteKey, QuoteResult, SymbolSuggestion, VenuesResult } from '../../../../shared/market.ts';
 import type { HistoryRequest } from './http';
 
 /** A failed `/api/*` call: the message is the server's own text (or `HTTP <status>`); `status` is the HTTP status. */
@@ -45,6 +45,15 @@ export function fetchPerpStatsApi(provider: string, symbol: string, signal?: Abo
 
 export function fetchOptionsApi(currency: OptionsCurrency, signal?: AbortSignal): Promise<OptionsSnapshot> {
   return getJson<OptionsSnapshot>('options', { currency }, signal);
+}
+
+/** One entry per item, in order (at most 40); a symbol that failed carries `error`. */
+export function fetchQuotesApi(items: QuoteKey[], signal?: AbortSignal): Promise<QuoteResult[]> {
+  return getJson<QuoteResult[]>('quotes', { items: items.map((i) => `${i.provider}:${i.symbol}`).join(',') }, signal);
+}
+
+export function fetchVenuesApi(base: string, signal?: AbortSignal): Promise<VenuesResult> {
+  return getJson<VenuesResult>('venues', { base }, signal);
 }
 
 export function searchSymbolsApi(provider: string, q: string, signal?: AbortSignal): Promise<SymbolSuggestion[]> {

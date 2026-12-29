@@ -1,7 +1,7 @@
 /**
  * The market-data API: `GET /api/providers`, `/api/history`, `/api/symbols`,
- * `/api/search`, `/api/market-info`, `/api/perp-stats` and `/api/options`. Handlers take their dependencies as a parameter so tests
- * can inject a fake fetch and never touch the network.
+ * `/api/search`, `/api/market-info`, `/api/perp-stats`, `/api/options`, `/api/quotes` and `/api/venues`.
+ * Handlers take their dependencies as a parameter so tests can inject a fake fetch and never touch the network.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { MAX_BARS, canonicalInterval, parseInterval, rangeBarCount, type ApiError, type Candle, type MarketInfo, type ProviderInfo, type Timeframe } from '../shared/market.ts';
@@ -18,6 +18,8 @@ import type { CandleStore } from './candles/store.ts';
 import { createMarketInfoCache, type MarketInfoCache } from './providers/marketInfoCache.ts';
 import { createPerpStatsCache, type PerpStatsCache } from './providers/perpStatsCache.ts';
 import { createOptionsCache, type OptionsCache } from './options/cache.ts';
+import { createQuoteCache, loadQuotes, parseQuoteItems, QUOTE_BARS, type QuoteCache } from './providers/quoteCache.ts';
+import { findVenues, parseBase } from './providers/venues.ts';
 import { loadOptionsSnapshot } from './options/snapshot.ts';
 import { OPTIONS_CURRENCIES } from '../shared/options.ts';
 import { streamingMarketInfo } from '../shared/markets.ts';
@@ -43,15 +45,17 @@ export interface ApiDeps {
   perpStats: PerpStatsCache;
   /** The Deribit options snapshot per currency for `/api/options`, shared by every client. */
   options: OptionsCache;
+  /** The quote per `provider:symbol` for `/api/quotes`, shared by every client. */
+  quotes: QuoteCache;
   /** Optional CoinMarketCap key (a secret): with it CoinMarketCap is tried before CoinGecko for the crypto lists. */
   coinMarketCapKey?: string;
 }
 
 export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
-  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), ...overrides };
+  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), quotes: createQuoteCache(), ...overrides };
 }
 
-const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/live', '/api/orderflow', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
+const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/quotes', '/api/venues', '/api/live', '/api/orderflow', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
 
 function provider(url: URL) {
   return providerById(url.searchParams.get('provider') ?? '');
@@ -226,6 +230,16 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
       // No abort signal: the load is shared, as for perp stats.
       return deps.options.get(currency, () => loadOptionsSnapshot(currency, { fetch: deps.fetch }));
     }
+    case '/api/quotes':
+      // No abort signal: the loads are shared, as for perp stats.
+      return loadQuotes(deps.quotes, parseQuoteItems(url.searchParams.get('items')), (item) =>
+        providerHistory(deps, item.provider, { symbol: item.symbol, timeframe: '1h', bars: QUOTE_BARS }),
+      );
+    case '/api/venues':
+      return findVenues(parseBase(url.searchParams.get('base')), async (id) => {
+        const { adapter } = providerById(id);
+        return tracked(deps, id, 'symbols', () => adapter.listSymbols!({ fetch: deps.fetch, symbols: deps.symbols }));
+      });
     case '/api/market-lists':
       return { lists: await deps.marketLists.get({ fetch: deps.fetch, symbols: deps.symbols, coinMarketCapKey: deps.coinMarketCapKey }) };
     default:

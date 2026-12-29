@@ -10,7 +10,7 @@ import { catalogEntry } from '../../shared/providerCatalog.ts';
 import { InputError, NotFoundError, UpstreamError } from './errors.ts';
 import { filterSymbols, paginateBackwards, sortSuggestions } from './exchange.ts';
 import { noDataInSpan } from './range.ts';
-import type { ProviderAdapter } from './types.ts';
+import type { AdapterContext, ProviderAdapter } from './types.ts';
 import { upstreamJson, type UpstreamContext } from './upstream.ts';
 
 const PROVIDER = 'Gate';
@@ -81,13 +81,16 @@ async function candlesticks(url: string, symbol: string, ctx: UpstreamContext): 
   }
 }
 
+const listSymbols = (ctx: AdapterContext): Promise<SymbolSuggestion[]> =>
+  ctx.symbols.get('gate', async () => parseGatePairs(await upstreamJson(PROVIDER, `${HOST}/api/v4/spot/currency_pairs`, { fetch: ctx.fetch })));
+
 export const gateAdapter: ProviderAdapter = {
   id: 'gate',
+  listSymbols,
 
   async search(ctx, query) {
     if (!query.trim()) return POPULAR;
-    const all = await ctx.symbols.get('gate', async () => parseGatePairs(await upstreamJson(PROVIDER, `${HOST}/api/v4/spot/currency_pairs`, { fetch: ctx.fetch })));
-    return filterSymbols(all, query);
+    return filterSymbols(await listSymbols(ctx), query);
   },
 
   async history(ctx, req) {

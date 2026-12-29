@@ -121,17 +121,21 @@ export function parseHyperliquidCandle(r: HlCandle): Candle {
   return { time: Math.floor(Number(r.t) / 1000), open: Number(r.o), high: Number(r.h), low: Number(r.l), close: Number(r.c), volume: Number(r.v) };
 }
 
+/** The markets as suggestions, without the delisted ones. */
+function tradable(all: HyperliquidMarket[]): SymbolSuggestion[] {
+  return all.filter((m) => !m.delisted).map(({ symbol, label, exchange, type }) => ({ symbol, label, exchange, type }));
+}
+
 /** Case-insensitive search on symbol and label; delisted markets are left out. Prefix matches first. */
 export function searchMarkets(all: HyperliquidMarket[], query: string): SymbolSuggestion[] {
   const q = query.trim().toUpperCase();
-  const direct: HyperliquidMarket[] = [];
-  const rest: HyperliquidMarket[] = [];
-  for (const m of all) {
-    if (m.delisted) continue;
+  const direct: SymbolSuggestion[] = [];
+  const rest: SymbolSuggestion[] = [];
+  for (const m of tradable(all)) {
     if (m.symbol.toUpperCase().startsWith(q)) direct.push(m);
     else if (m.symbol.toUpperCase().includes(q) || (m.label ?? '').toUpperCase().includes(q)) rest.push(m);
   }
-  return [...direct, ...rest].slice(0, MAX_SEARCH).map(({ symbol, label, exchange, type }) => ({ symbol, label, exchange, type }));
+  return [...direct, ...rest].slice(0, MAX_SEARCH);
 }
 
 type AssetCtxs = [PerpMeta, Array<{ markPx?: string; funding?: string }>];
@@ -155,6 +159,7 @@ function makeAdapter(kind: HyperliquidKind): ProviderAdapter {
   const popular = catalogEntry(id)!.popularSymbols;
   return {
     id,
+    listSymbols: async (ctx) => tradable(await loadMarkets(kind, ctx, ctx.symbols)),
     ...(kind === 'perps' ? { perpStats: fetchHyperliquidStats } : {}),
 
     async search(ctx, query) {

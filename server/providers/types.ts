@@ -40,7 +40,7 @@ export interface ProviderAdapter {
   localMarketInfo?(symbol: string): MarketInfo;
   /** Mark price and funding, for providers with `hasPerpStats`. Throws NotFoundError or UpstreamError. */
   perpStats?(ctx: AdapterContext, symbol: string): Promise<PerpStats>;
-  /** The full tradable list, for providers with `hasSymbolList`. */
+  /** The full tradable list. `/api/symbols` serves it only for providers with `hasSymbolList`; `/api/venues` reads every exchange's. */
   listSymbols?(ctx: AdapterContext): Promise<SymbolSuggestion[]>;
   /** Suggestions for `query`; an empty query returns the provider's default list. */
   search(ctx: AdapterContext, query: string): Promise<SymbolSuggestion[]>;
