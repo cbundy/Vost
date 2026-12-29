@@ -2,13 +2,42 @@
 
 ## The picker
 
-The timeframe picker in the top bar lists the timeframes the current provider serves (for example 1m, 5m, 1h, 1d, 1w). Pick one and the chart reloads. Each chart in a [layout](layouts.md) has its own timeframe, and the picker acts on the active chart.
+The top bar has a button for each favourite interval (1m and 1h to start with). The chart's own interval is highlighted, and gets a button of its own when it is not a favourite. The caret beside them opens the grid of intervals. On a phone the bar shows just the chart's interval and the caret.
 
-![The timeframe picker](../evidence/built-timeframe/built-timeframe-picker-desktop.png)
+![The interval grid](../evidence/interval-picker/interval-picker-grid-desktop.png)
+
+Click an interval and the chart reloads on it. Each chart in a [layout](layouts.md) has its own interval, and the top bar acts on the active chart. `1Y` is twelve months. Escape or a click outside closes the grid.
+
+### Favourites
+
+Point at an interval in the grid and click its star to keep it on the top bar; click the star again to take it off. Up to 8 favourites are kept and saved on the server.
+
+![A favourite added](../evidence/interval-picker/interval-picker-starred-desktop.png)
+
+### Typing an interval
+
+Pick **Custom** in the grid, or just start typing a number while the grid is open. Type the number, then the unit: `m` minutes, `h` hours, `d` days, `w` weeks or `M` (capital) months, for example `125m`, `2h`, `3d` or `3M`. The line under it says whether the provider serves it or what it is built from, or why it cannot be used. Press Enter or **Use** to set it. **‹ Sizes** goes back to the grid.
+
+![Typing an interval](../evidence/interval-picker/interval-picker-type-minute-desktop.png)
+
+### The list in the chart legend
+
+Click the interval at the end of a chart's legend title to pick from a list with full names. It sets the interval of that chart. It lists the provider's intervals and your saved ones.
+
+![The list from the legend](../evidence/interval-picker/interval-picker-list-desktop.png)
+
+### Greyed-out entries
+
+Point at a greyed-out entry to see why:
+
+- **s** (seconds) and **T** (tick) bars need trade data Vost does not load yet.
+- **R** (range) bars are not available yet.
+- **Tape** comes with order flow.
+- Any other interval is one the current provider can neither serve nor build.
 
 ## Built timeframes (marked `*`)
 
-Some providers lack timeframes that others have. Vost offers them anyway, built on the server from a lower native timeframe, and marks them `*` (hover to see what it is built from). Today that is Coinbase 30m, 4h, 1w and 1M, Kraken 1M and Yahoo 4h. A built timeframe has history and works with **Live**.
+Some providers lack timeframes that others have. Vost offers them anyway, built on the server from a lower native timeframe, and marks them `*` in the grid and the list (hover to see what it is built from). Today that is Coinbase 30m, 4h, 1w and 1M, Kraken 1M and Yahoo 4h. A built timeframe has history and works with **Live**.
 
 ![A chart on a built timeframe](../evidence/built-timeframe/built-timeframe-chart-desktop.png)
 
@@ -20,10 +49,10 @@ The **Build** switch in the **Chart data** pop-up (the database icon in the top 
 
 ## Custom intervals
 
-Pick **Add interval...** at the end of the picker. Enter a number and a unit (minutes, hours, days, weeks or months, for example `2h`, `10m`, `3d`, `2w` or `3M`). The dialog previews what the interval is built from and refuses one that is outside the limits, already listed, or that the provider cannot serve or build.
+An interval you [type](#typing-an-interval) that the provider does not list is saved. Saved intervals are on the **Saved** line of the grid and in their unit's group of the legend's list, and each can be removed there with **✕**.
 
-Up to 20 custom intervals are kept. They are listed in the picker by bar length and marked `*`, and are hidden (not removed) on a provider that cannot serve them. Remove one from the picker and every chart on it moves to the provider's default timeframe. The Demo provider generates any interval. Custom intervals are saved on the server.
+Up to 20 are kept, saved on the server. One the provider cannot serve is greyed out on the **Saved** line and left out of the list. Removing one moves every chart on it to the provider's default timeframe. The Demo provider generates any interval.
 
-![Adding a custom interval](../evidence/custom-timeframe/custom-timeframe-added-desktop.png)
+![A saved interval](../evidence/custom-timeframe/custom-timeframe-added-desktop.png)
 
 For how the server builds bars, see [Data sources](../DATA-SOURCES.md).
