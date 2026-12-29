@@ -185,7 +185,7 @@ The clock at the right of the bar under the chart shows the time in a chosen zon
 
 The price scale of the main chart has four modes: **Linear**, **Logarithmic**, **Percent** (the scale shows the change from the first visible bar) and **Indexed to 100** (the first visible bar is 100). Right-click the chart, empty area or price scale, and pick one under **Price scale**; the same group has **Auto (fits data to screen)**. Drawings, alert lines, price lines, the countdown and **Add alert at** stay at the right price in every mode (the price under the pointer, never a percentage). Indicator panes stay linear.
 
-While the pointer is over the price scale, two small buttons show at its bottom: **A** (auto fit, lit while on; dragging the scale turns it off) and **L** (logarithmic, lit while on). They hide when the pointer leaves. On a touch screen, tap the price scale to show them and tap elsewhere to hide them. The mode is remembered per chart, in each saved layout and after a reload; **Reset view** keeps it and turns auto fit on.
+While the pointer is over the price scale, two small buttons show at its bottom: **A** (auto fit, lit while on; dragging the scale turns it off) and **L** (logarithmic, lit while on). They hide when the pointer leaves. On a touch screen, tap the price scale to show them and tap elsewhere to hide them. Switching between linear and logarithmic keeps a range you set by hand; switching to or from a percent mode fits the data again. The mode is remembered per chart, in each saved layout and after a reload; **Reset view** keeps it and turns auto fit on.
 
 ![The A and L buttons over the price scale](../evidence/price-scale/price-scale-buttons-desktop.png)
 

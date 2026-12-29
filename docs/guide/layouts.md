@@ -1,14 +1,23 @@
 # Layouts
 
-Vost can show 1 to 16 charts at once in 55 arrangements.
+Vost can show 1 to 16 charts at once in 56 arrangements.
 
 ![Four charts in a 2 by 2 layout](../evidence/layouts/layouts-grid-2x2-desktop.png)
 
 ## Arrangements
 
-The **Select layout** button in the chart toolbar opens the arrangements, grouped by chart count. Going to more charts copies the active chart's market, timeframe and bars into the new ones; going to fewer keeps the first ones and stops the rest.
+The **Select layout** button in the chart toolbar opens the layout menu, which scrolls when it is taller than the window:
+
+- **Splits**: every arrangement, grouped by chart count.
+- **Trinity**: three columns, or three columns by two rows.
+- **Custom**: a 4 by 4 grid. Point at a cell (or reach it with the keyboard) to light the block from the top-left, and click to get that many columns and rows.
+- **Sync**: the [sync switches](#sync-in-layout).
+
+Going to more charts copies the active chart's market, timeframe and bars into the new ones; going to fewer keeps the first ones and stops the rest.
 
 ![The layout picker](../evidence/layouts/layouts-picker-desktop.png)
+
+![Choosing a 3 by 2 grid under Custom](../evidence/layouts/layouts-custom-hover-desktop.png)
 
 ## Active chart
 
@@ -28,7 +37,11 @@ On narrow screens only the active chart shows, with a switcher: the position ("2
 
 ## Sync in layout
 
-Five switches at the bottom of the layout picker: **Symbol**, **Interval**, **Crosshair**, **Time** and **Date range**. With one on, a change on one chart follows on every other chart. Crosshair is on by default, the others off. A chart whose provider does not serve a synced interval keeps its own, with a toast naming it.
+Six switches at the bottom of the layout picker: **Symbol**, **Interval**, **Crosshair**, **Time**, **Price scale** and **Date range**. With one on, a change on one chart follows on every other chart. Crosshair is on by default, the others off. A chart whose provider does not serve a synced interval keeps its own, with a toast naming it.
+
+**Price scale** carries the [scale mode](charts.md#price-scale) (linear, logarithmic, percent, indexed) to every chart. It also carries the price range: drag, scroll or double-click a price scale, or press its **A** button, and the other charts showing the same symbol in the same mode follow. Charts of other symbols keep their own range.
+
+![Two charts of one market sharing a logarithmic price scale](../evidence/layouts/layouts-price-scale-sync-desktop.png)
 
 ![The Sync in layout switches](../evidence/layouts/layouts-sync-picker-desktop.png)
 

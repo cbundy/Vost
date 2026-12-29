@@ -33,6 +33,32 @@ describe('named layouts in the app store', () => {
     expect(app.getState().layoutDirty).toBe(false);
   });
 
+  it('a named layout saved before Price scale sync opens unchanged and is not marked unsaved', async () => {
+    const first = await fresh();
+    first.getState().init();
+    first.getState().setArrangement('stacks-1-2');
+    first.getState().flushPersist();
+    // exactly what an earlier version wrote: five sync flags, no priceScale
+    const before = { symbol: false, interval: true, crosshair: true, time: false, dateRange: false };
+    const saved = stored('savedLayouts.v1');
+    saved.autosave = false;
+    saved.layouts[0].layout.sync = before;
+    seedRaw('savedLayouts.v1', JSON.stringify(saved));
+    seedRaw('layout.v1', JSON.stringify(saved.layouts[0].layout));
+
+    const app = await fresh();
+    app.getState().init();
+    expect(app.getState().sync).toEqual({ ...before, priceScale: false });
+    expect(app.getState().layoutDirty).toBe(false);
+    expect(layoutSnapshot(app.getState()).sync).toStrictEqual(before);
+
+    app.getState().setSync('priceScale', true);
+    expect(layoutSnapshot(app.getState()).sync).toStrictEqual({ ...before, priceScale: true });
+    expect(app.getState().layoutDirty).toBe(true);
+    app.getState().setSync('priceScale', false);
+    expect(app.getState().layoutDirty).toBe(false);
+  });
+
   it('a corrupt savedLayouts.v1 is replaced by a seed and layout.v1 is left alone', async () => {
     seedRaw('savedLayouts.v1', '{oops');
     const layoutRaw = JSON.stringify({ nonsense: true });

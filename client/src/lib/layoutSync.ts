@@ -1,15 +1,17 @@
 /**
  * Pure helpers for "Sync in layout": the change a chart announces, the bar lookup the crosshair sync needs, and a
- * small in-memory bus that carries the view syncs (crosshair, visible time range) between the mounted charts.
+ * small in-memory bus that carries the view syncs (crosshair, visible time range, price range) between the mounted charts.
  */
 import type { Candle, Interval } from '../types';
+import type { PriceScaleModeId } from './priceScaleMode';
 import type { TimeRange } from './timeRange';
 
 /** A committed change on one chart that other charts may follow. */
 export type SyncChange =
   | { kind: 'symbol'; providerId: string; symbol: string }
   | { kind: 'interval'; timeframe: Interval }
-  | { kind: 'range'; range: TimeRange | null };
+  | { kind: 'range'; range: TimeRange | null }
+  | { kind: 'priceScale'; mode: PriceScaleModeId };
 
 /** Opt-out for the actions a sync applies to the receiving charts: they must never announce again. */
 export interface BroadcastOpt {
@@ -47,9 +49,33 @@ export interface TimeRangeSync {
   to: number;
 }
 
+/** The main price scale's state: auto fit, or the price range `from`..`to` it holds. */
+export interface PriceScaleState {
+  auto: boolean;
+  from: number;
+  to: number;
+}
+
+export interface PriceRangeSync extends PriceScaleState {
+  providerId: string;
+  symbol: string;
+  mode: PriceScaleModeId;
+}
+
+/** Whether a gesture changed the scale: auto fit switched, or a held range moved (an auto range moves with the data). */
+export function priceScaleChanged(before: PriceScaleState, after: PriceScaleState): boolean {
+  return before.auto !== after.auto || (!after.auto && (before.from !== after.from || before.to !== after.to));
+}
+
+/** A price range only means the same on a chart of the same market in the same scale mode. */
+export function followsPriceRange(range: PriceRangeSync, chart: { providerId: string; symbol: string; priceScaleMode: PriceScaleModeId }): boolean {
+  return range.providerId === chart.providerId && range.symbol === chart.symbol && range.mode === chart.priceScaleMode;
+}
+
 export interface ViewHandlers {
   crosshair?(pos: CrosshairSync | null): void;
   timeRange?(range: TimeRangeSync): void;
+  priceRange?(range: PriceRangeSync): void;
 }
 
 const subscribers = new Map<string, ViewHandlers>();
@@ -70,6 +96,11 @@ export function publishCrosshair(sourceId: string, pos: CrosshairSync | null): v
 /** Delivers a visible time range to every chart but the source. */
 export function publishTimeRange(sourceId: string, range: TimeRangeSync): void {
   for (const [id, h] of [...subscribers]) if (id !== sourceId) h.timeRange?.(range);
+}
+
+/** Delivers a price scale's state to every chart but the source. */
+export function publishPriceRange(sourceId: string, range: PriceRangeSync): void {
+  for (const [id, h] of [...subscribers]) if (id !== sourceId) h.priceRange?.(range);
 }
 
 let hovered: string | null = null;

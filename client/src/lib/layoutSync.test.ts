@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Candle } from '../types';
-import { barTimeAt, publishCrosshair, publishTimeRange, subscribe } from './layoutSync';
+import {
+  barTimeAt,
+  followsPriceRange,
+  priceScaleChanged,
+  publishCrosshair,
+  publishPriceRange,
+  publishTimeRange,
+  subscribe,
+  type PriceRangeSync,
+} from './layoutSync';
 
 const bars = (times: number[]): Candle[] => times.map((time) => ({ time, open: 1, high: 2, low: 0, close: 1, volume: 1 }));
 
@@ -42,5 +51,39 @@ describe('view bus', () => {
     offB();
     publishCrosshair('a', pos);
     expect(b.crosshair).toHaveBeenCalledTimes(2);
+  });
+  it('delivers a price range to every chart but the source', () => {
+    const handlers = ['a', 'b', 'c'].map((id) => {
+      const h = { priceRange: vi.fn() };
+      offs.push(subscribe(id, h));
+      return h;
+    });
+    const range: PriceRangeSync = { providerId: 'demo', symbol: 'X', mode: 'log', auto: false, from: 1, to: 2 };
+    publishPriceRange('b', range);
+    expect(handlers[0].priceRange).toHaveBeenCalledWith(range);
+    expect(handlers[1].priceRange).not.toHaveBeenCalled();
+    expect(handlers[2].priceRange).toHaveBeenCalledWith(range);
+  });
+});
+
+describe('price range sync', () => {
+  const range: PriceRangeSync = { providerId: 'demo', symbol: 'X', mode: 'linear', auto: false, from: 1, to: 2 };
+  const chart = { providerId: 'demo', symbol: 'X', priceScaleMode: 'linear' as const };
+
+  it('applies only to a chart of the same provider, symbol and mode', () => {
+    expect(followsPriceRange(range, chart)).toBe(true);
+    expect(followsPriceRange(range, { ...chart, providerId: 'other' })).toBe(false);
+    expect(followsPriceRange(range, { ...chart, symbol: 'Y' })).toBe(false);
+    expect(followsPriceRange(range, { ...chart, priceScaleMode: 'log' })).toBe(false);
+  });
+
+  it('sends a gesture that switched auto or moved a held range, not one that changed neither', () => {
+    const held = { auto: false, from: 1, to: 2 };
+    expect(priceScaleChanged(held, { ...held })).toBe(false);
+    expect(priceScaleChanged(held, { ...held, from: 0 })).toBe(true);
+    expect(priceScaleChanged(held, { ...held, to: 3 })).toBe(true);
+    expect(priceScaleChanged(held, { ...held, auto: true })).toBe(true);
+    // an auto range follows the data by itself
+    expect(priceScaleChanged({ auto: true, from: 1, to: 2 }, { auto: true, from: 5, to: 9 })).toBe(false);
   });
 });

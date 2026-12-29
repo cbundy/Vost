@@ -1,4 +1,4 @@
-import { PriceScaleMode } from 'lightweight-charts';
+import { PriceScaleMode, type IPriceScaleApi } from 'lightweight-charts';
 
 /** How the main chart's price scale maps prices to height. */
 export type PriceScaleModeId = 'linear' | 'log' | 'percent' | 'indexed';
@@ -32,4 +32,38 @@ export function sanitizePriceScaleMode(v: unknown): PriceScaleModeId {
 /** What the "L" button sets: linear when logarithmic is on, otherwise logarithmic. */
 export function toggleLogMode(current: PriceScaleModeId): PriceScaleModeId {
   return current === 'log' ? 'linear' : 'log';
+}
+
+/* lightweight-charts 5.2.1 reads a log scale's range as prices but writes it unconverted, and switching modes through
+ * `applyOptions` converts nothing. These two keep a range held by hand meaning the same prices. */
+
+type RangeScale = Pick<IPriceScaleApi, 'options' | 'applyOptions' | 'getVisibleRange' | 'setVisibleRange' | 'setAutoScale'>;
+
+/** Holds the scale at the prices `from`..`to` (in a percent mode: at those percent values). */
+export function setPriceRange(scale: RangeScale, from: number, to: number): void {
+  if (scale.options().mode !== PriceScaleMode.Logarithmic) {
+    scale.setVisibleRange({ from, to });
+    return;
+  }
+  // A log scale stores sign(p) * (log10(|p| + 10^-offset) + offset); the offset depends on the data it last fitted,
+  // so it is read back from a known stored value.
+  scale.setVisibleRange({ from: 29, to: 30 });
+  const probe = scale.getVisibleRange();
+  if (!probe) return;
+  const offset = Math.round(30 - Math.log10(probe.to));
+  const stored = (p: number) => (p === 0 ? 0 : Math.sign(p) * (Math.log10(Math.abs(p) + 10 ** -offset) + offset));
+  scale.setVisibleRange({ from: stored(from), to: stored(to) });
+}
+
+const holdsPrices = (mode: PriceScaleMode) => mode === PriceScaleMode.Normal || mode === PriceScaleMode.Logarithmic;
+
+/** Switches the scale's mode. A range held by hand stays between linear and log; into or out of percent it fits the data again. */
+export function applyScaleMode(scale: RangeScale, id: PriceScaleModeId): void {
+  const { mode: from, autoScale } = scale.options();
+  const to = lightweightMode(id);
+  if (from === to) return;
+  const held = !autoScale && holdsPrices(from) && holdsPrices(to) ? scale.getVisibleRange() : null;
+  scale.applyOptions({ mode: to });
+  if (held) setPriceRange(scale, held.from, held.to);
+  else if (!autoScale) scale.setAutoScale(true);
 }
