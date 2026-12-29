@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { INDICATOR_META } from '../lib/indicatorCompute';
 import { isPaintedStudy } from '../lib/paintedStudies';
-import { ParamSelect } from './ParamSelect';
+import { IndicatorInlineParams } from './IndicatorParamRows';
 import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
 import { fmtNum, fmtTime } from '../lib/format';
 import { AlertsPanel } from './AlertsPanel';
@@ -266,30 +266,7 @@ export function Sidebar({
                   ✕
                 </button>
               </div>
-              {meta.params.length > 0 && (
-                <div className="indicator-params">
-                  {meta.params.map((p) => (
-                    <label className="param-field" key={p.key}>
-                      {p.label}
-                      {p.choices ? (
-                        <ParamSelect param={p} value={spec.params[p.key]} onChange={(v) => updateIndicator(spec.id, { params: { [p.key]: v } })} />
-                      ) : (
-                        <input
-                          type="number"
-                          value={spec.params[p.key] ?? p.default}
-                          min={p.min}
-                          max={p.max}
-                          step={p.step ?? (p.type === 'int' ? 1 : 0.1)}
-                          onChange={(ev) => {
-                            const v = Number(ev.target.value);
-                            if (Number.isFinite(v)) updateIndicator(spec.id, { params: { [p.key]: v } });
-                          }}
-                        />
-                      )}
-                    </label>
-                  ))}
-                </div>
-              )}
+              {meta.params.length > 0 && <IndicatorInlineParams spec={spec} onParam={(k, v) => updateIndicator(spec.id, { params: { [k]: v } })} />}
             </div>
           );
         })}

@@ -328,14 +328,94 @@ export const indicatorSettings: Scenario = {
       await closeDialog();
     });
 
-    await ctx.step('the Source tab of VWAP', async () => {
-      await addIndicatorFromBrowser(page, 'vwap', false);
+    const choose = async (name: string, option: string | RegExp) => {
+      await dlg.getByRole('combobox', { name, exact: true }).click();
+      await page.getByRole('listbox', { name, exact: true }).getByRole('option', { name: option }).click();
+    };
+    const openVwap = async () => {
       await page.getByRole('button', { name: 'Settings VWAP' }).click();
       await dlg.waitFor();
-      check('one Rolling bars field', (await dlg.getByLabel('Rolling bars*', { exact: true }).count()) === 1);
-      await ctx.screenshot('vwap');
+    };
+    const sectionHeads = () => dlg.locator('.ds-panel .ds-section').evaluateAll((els) => els.map((e) => (e.firstChild?.textContent ?? '').trim()));
+    const vwapRows = (name: string) => dlg.getByRole('spinbutton', { name, exact: true }).count();
+    const vwapLegend = async () => (await page.locator('.legend-row').allTextContents()).find((r) => r.startsWith('VWAP'))?.replace(/\s+/g, ' ').trim() ?? '';
+
+    /** Hides or shows every indicator but the VWAP, so that its captures show it alone. */
+    const others = async (title: 'Hide' | 'Show') => {
+      for (const item of await page.locator('.indicator-item').filter({ hasNotText: 'VWAP' }).all()) await item.getByTitle(title, { exact: true }).click();
+    };
+    await ctx.step('the Source tab of VWAP', async () => {
+      await timeframe('1h');
+      await addIndicatorFromBrowser(page, 'vwap', false);
+      await others('Hide');
+      await page.getByRole('button', { name: '5D', exact: true }).click();
+      await openVwap();
+      const heads = await sectionHeads();
+      check('the four sections', heads.join(',') === 'Calculation,Display,Bands', heads.join(','));
+      check('no Momentum length in Line style with direction off', (await vwapRows('Momentum length')) === 0);
+      check('no band multipliers with Bands off', (await vwapRows('Band 1')) === 0);
+      check('a new VWAP reads Session Typical', /^VWAP Session Typical/.test(await vwapLegend()), await vwapLegend());
+      await choose('Style', 'Momentum fill');
+      await dlg.getByRole('switch', { name: 'Color by direction', exact: true }).click();
+      const all = await sectionHeads();
+      check('Calculation, Display, Colors, Bands', all.join(',') === 'Calculation,Display,Colors,Bands', all.join(','));
+      check('Momentum length 9', (await dlg.getByRole('spinbutton', { name: 'Momentum length' }).inputValue()) === '9');
+      await page.waitForTimeout(500);
+      await ctx.screenshot('vwap-source');
+    });
+
+    await ctx.step('the Source and Anchor period lists', async () => {
+      await dlg.getByRole('combobox', { name: 'Source', exact: true }).click();
+      const sources = page.getByRole('listbox', { name: 'Source', exact: true });
+      check('five sources', (await sources.getByRole('option').count()) === 5);
+      check('Typical is described and ticked', (await sources.getByRole('option', { selected: true }).textContent()) === 'TypicalAverage of the high, low and close✓');
+      await ctx.screenshot('vwap-source-list');
+      await page.keyboard.press('Escape');
+      await sources.waitFor({ state: 'detached' });
+      check('Escape closed the list alone', await dlg.isVisible());
+      await dlg.getByRole('combobox', { name: 'Anchor period', exact: true }).click();
+      const anchors = page.getByRole('listbox', { name: 'Anchor period', exact: true });
+      check('ten anchor periods', (await anchors.getByRole('option').count()) === 10);
+      await page.keyboard.press('End');
+      await page.waitForTimeout(300);
+      const box = (await anchors.boundingBox())!;
+      check('the list is inside the window', box.y >= 0 && box.y + box.height <= page.viewportSize()!.height, JSON.stringify(box));
+      await ctx.screenshot('vwap-anchor-list');
+      await page.keyboard.press('Escape');
+      await anchors.waitFor({ state: 'detached' });
+    });
+
+    await ctx.step('the Style tab while the colour follows the direction', async () => {
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      check('the note', (await dlg.getByText('Line color follows color by direction').count()) === 1);
+      check('no colour button', (await dlg.getByRole('button', { name: 'VWAP colour' }).count()) === 0);
+      await page.waitForTimeout(400);
+      await ctx.screenshot('vwap-style-direction');
       await closeDialog();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(800);
+      await ctx.screenshot('vwap-momentum');
+    });
+
+    await ctx.step('the Line style with bands at 1 and 2', async () => {
+      await openVwap();
+      await choose('Style', 'Line');
+      await dlg.getByRole('switch', { name: 'Color by direction', exact: true }).click();
+      await dlg.getByRole('switch', { name: 'Show bands', exact: true }).click();
+      check('band multipliers 1, 2, 0', (await Promise.all([1, 2, 3].map((k) => dlg.getByRole('spinbutton', { name: `Band ${k}` }).inputValue()))).join() === '1,2,0');
+      await dlg.getByRole('button', { name: 'Help: Bands', exact: true }).click();
+      const pop = page.getByRole('dialog', { name: 'Bands', exact: true });
+      await pop.waitFor();
+      await ctx.screenshot('vwap-bands-help');
+      await page.keyboard.press('Escape');
+      await pop.waitFor({ state: 'detached' });
+      await closeDialog();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(800);
+      await ctx.screenshot('vwap-bands');
       await row('VWAP').getByTitle('Remove').click();
+      await others('Show');
+      await timeframe('1d');
     });
 
     const legendRows = () => page.locator('.legend-row').evaluateAll((els) => els.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));

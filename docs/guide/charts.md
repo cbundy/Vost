@@ -101,7 +101,7 @@ The gear opens the settings dialog, titled with the indicator's short name (for 
 
 ![The popped-out panel beside the chart](../evidence/indicator-settings/indicator-settings-popped-out-desktop.png)
 
-The dialog has three tabs: **Source**, **Style** and **Visibility**. **Source** holds the inputs: one field per parameter of a built-in indicator (a value outside the allowed range, or text that is not a number, is refused in place with a message), or a Pine script's inputs once it has run. A Pine input with a tooltip in its script shows it behind its **?**.
+The dialog has three tabs: **Source**, **Style** and **Visibility**. **Source** holds the inputs: one control per parameter of a built-in indicator (a value outside the allowed range, or text that is not a number, is refused in place with a message), or a Pine script's inputs once it has run. A Pine input with a tooltip in its script shows it behind its **?**.
 
 #### Templates
 
@@ -122,9 +122,52 @@ The **Template** row shows **No template**, or the name of the saved template wh
 
 **Length** is the number of bars behind the middle average and the standard deviation; **Std dev** is how many standard deviations the upper and lower bands sit from the middle.
 
-#### VWAP rolling bars
+#### VWAP settings
 
-Intraday charts anchor VWAP to the UTC day. Daily and longer charts average over the last **Rolling bars** bars.
+VWAP is the average price weighted by volume, counted from an anchor. Its **Source** tab is grouped into **Calculation**, **Display**, **Colors** and **Bands**, and shows only the rows that apply. A new VWAP uses **Session** and **Typical**; one saved before these settings existed uses **Auto** and looks as it did.
+
+![The VWAP settings with Momentum fill and Color by direction](../evidence/indicator-settings/indicator-settings-vwap-source-desktop.png)
+
+##### VWAP anchor period
+
+The **Anchor period** is where the average starts again. All times are UTC.
+
+| Anchor period | The average starts |
+| --- | --- |
+| **Auto** | each UTC day on intraday charts; on daily and longer charts it runs over the last **Bars** candles |
+| **Session** | each UTC day |
+| **Week** | Monday at 00:00 |
+| **Month** | on the 1st |
+| **Quarter** | on 1 January, April, July and October |
+| **Year** | on 1 January |
+| **Custom** | every **Bars** candles; loading older history does not move these points |
+| **Highest high** | at the bar with the highest high among the last **Lookback** bars |
+| **Lowest low** | at the bar with the lowest low among the last **Lookback** bars |
+| **Highest volume** | at the bar with the most volume among the last **Lookback** bars |
+
+![The Anchor period list](../evidence/indicator-settings/indicator-settings-vwap-anchor-list-desktop.png)
+
+##### VWAP source
+
+**Source** is the price of each bar that is averaged: **Typical** (the average of the high, low and close), **Open**, **High**, **Low** or **Close**.
+
+![The Source list](../evidence/indicator-settings/indicator-settings-vwap-source-list-desktop.png)
+
+##### VWAP momentum and direction
+
+**Style** is **Line** or **Momentum fill**. Momentum fill shades the area between the VWAP and its value **Momentum length** bars earlier, in the **Rising** colour where the VWAP is at or above that value and in the **Falling** colour where it is below. **Color by direction** colours the line itself by the same rule; the **Style** tab then offers no line colour for it.
+
+![A VWAP with Momentum fill and Color by direction](../evidence/indicator-settings/indicator-settings-vwap-momentum-desktop.png)
+
+![The Style tab: the line colour follows the direction](../evidence/indicator-settings/indicator-settings-vwap-style-direction-desktop.png)
+
+##### VWAP bands
+
+**Show bands** draws lines above and below the VWAP, at up to three multiples of the volume-weighted standard deviation of the source since the anchor. A multiplier of 0 draws no band. Only the **Line** style draws them.
+
+![A VWAP with bands at 1 and 2 standard deviations](../evidence/indicator-settings/indicator-settings-vwap-bands-desktop.png)
+
+![The Bands help](../evidence/indicator-settings/indicator-settings-vwap-bands-help-desktop.png)
 
 #### RSI length
 

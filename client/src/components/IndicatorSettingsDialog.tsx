@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { INDICATOR_META, type IndicatorSpec } from '../lib/indicatorCompute';
+import { INDICATOR_META, shownParams, type IndicatorSpec } from '../lib/indicatorCompute';
 import {
   applyTemplate,
   indicatorShortName,
@@ -11,18 +11,15 @@ import {
 } from '../lib/indicatorSettings';
 import { declaresTimeframe } from '../lib/pine/declaredTimeframe';
 import { pineIndicatorName } from '../lib/pine/title';
-import { paramHelpId } from '../lib/settingHelp';
 import { useStore } from '../state/store';
 import { useChart } from '../state/chartContext';
 import type { PineRunState } from '../state/chart';
-import { SettingHelpButton } from './HelpPopover';
 import { PanelRightIcon, SearchIcon } from './Icons';
 import { IndicatorStyleTab } from './IndicatorStyleTab';
+import { IndicatorParamRows } from './IndicatorParamRows';
 import { IndicatorTemplateMenu } from './IndicatorTemplateMenu';
 import { IndicatorVisibilityTab } from './IndicatorVisibilityTab';
 import { Modal } from './Modal';
-import { NumField } from './NumField';
-import { ParamSelect } from './ParamSelect';
 import { PineCalculationSection, PineInputList } from './PineInputControl';
 
 type Tab = 'source' | 'style' | 'visibility';
@@ -144,40 +141,9 @@ export function IndicatorSettingsDialog({ id, onClose }: { id: string; onClose: 
 }
 
 function BuiltinSource({ spec, match, onParam }: { spec: IndicatorSpec; match: Match; onParam: (key: string, n: number) => void }) {
-  const params = INDICATOR_META[spec.kind].params;
-  if (params.length === 0) return <p className="muted-2 ds-hint">This indicator has no inputs.</p>;
-  const shown = params.filter((p) => match(p.label));
-  if (shown.length === 0) return NO_MATCH;
-  return (
-    <>
-      <h3 className="ds-section">Inputs</h3>
-      {shown.map((p) => {
-        const help = paramHelpId(spec.kind, p.key);
-        return (
-          <div className="ds-row" key={p.key}>
-            <span className="ds-label">
-              {p.label}
-              {help && <SettingHelpButton id={help} />}
-            </span>
-            <span className="ds-control">
-              {p.choices ? (
-                <ParamSelect param={p} value={spec.params[p.key]} onChange={(n) => onParam(p.key, n)} />
-              ) : (
-                <NumField
-                  label={p.label}
-                  value={spec.params[p.key] ?? p.default}
-                  min={p.min}
-                  max={p.max}
-                  step={p.step ?? (p.type === 'int' ? 1 : 0.1)}
-                  onCommit={(n) => onParam(p.key, n)}
-                />
-              )}
-            </span>
-          </div>
-        );
-      })}
-    </>
-  );
+  if (INDICATOR_META[spec.kind].params.length === 0) return <p className="muted-2 ds-hint">This indicator has no inputs.</p>;
+  if (!shownParams(spec.kind, spec.params).some((p) => match(p.label))) return NO_MATCH;
+  return <IndicatorParamRows spec={spec} match={match} onParam={onParam} />;
 }
 
 function PineSource({ id, spec, run, match }: { id: string; spec: IndicatorSpec; run: PineRunState | undefined; match: Match }) {

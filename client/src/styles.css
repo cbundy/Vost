@@ -567,12 +567,19 @@ button.icon {
   color: var(--muted-2);
 }
 
-.param-field input,
+.param-field input:not([type='color']),
 .param-field select {
   width: 58px;
   padding: 3px 6px;
   font-size: 12px;
   font-family: var(--mono);
+}
+
+/* a choice shows its whole label */
+.indicator-params .param-field select {
+  width: auto;
+  max-width: 150px;
+  font-family: inherit;
 }
 
 .pine-inputs {
@@ -4925,6 +4932,7 @@ a:hover {
 .layout-menu .layout-cell:focus-visible,
 .layout-menu .layout-pill:focus-visible,
 .lm-menu .switch:focus-visible,
+.indicator-params .switch:focus-visible,
 .ind-settings .switch:focus-visible,
 .ind-settings .ind-segment:focus-visible,
 .ind-settings .ind-section-reset:focus-visible {
@@ -4940,6 +4948,7 @@ a:hover {
 }
 
 .lm-menu .switch,
+.indicator-params .switch,
 .ind-settings .switch {
   position: relative;
   box-sizing: border-box;
@@ -4956,6 +4965,7 @@ a:hover {
 }
 
 .lm-menu .switch::after,
+.indicator-params .switch::after,
 .ind-settings .switch::after {
   content: '';
   position: absolute;
@@ -4969,12 +4979,14 @@ a:hover {
 }
 
 .lm-menu .switch[aria-checked='true'],
+.indicator-params .switch[aria-checked='true'],
 .ind-settings .switch[aria-checked='true'] {
   background: var(--accent);
   border-color: var(--accent);
 }
 
 .lm-menu .switch[aria-checked='true']::after,
+.indicator-params .switch[aria-checked='true']::after,
 .ind-settings .switch[aria-checked='true']::after {
   background: var(--on-accent, #fff);
   transform: translateX(16px);
@@ -6661,6 +6673,89 @@ fieldset.settings-row + fieldset.settings-row {
 }
 .ind-interval:hover {
   background: var(--panel-3);
+}
+
+/* a param's controls: the colour swatch, the dialog's choice list and the side panel's small switch */
+.param-field input.ind-swatch,
+.ds-control input.ind-swatch {
+  width: 30px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.indicator-params .switch {
+  margin-left: 0;
+}
+.ind-settings .ind-param-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ind-settings .ds-panel > div:first-child > .ds-section {
+  margin-top: 0;
+}
+.ind-settings .ind-choice {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 190px;
+  max-width: 100%;
+}
+.ind-choice-list {
+  position: fixed;
+  z-index: 240;
+  box-sizing: border-box;
+  width: 230px;
+  max-height: min(280px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-floating, 0 4px 16px rgba(0, 0, 0, 0.35));
+}
+.ind-choice-list .ind-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 30px;
+  height: auto;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+}
+.ind-choice-list .ind-option:hover,
+.ind-choice-list .ind-option[aria-selected='true'] {
+  background: var(--panel-3);
+}
+.ind-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ind-option-note {
+  color: var(--muted-2);
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+}
+.ind-option-tick {
+  flex: none;
+  width: 12px;
+}
+.ind-follows {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* the "?" beside a setting's label and its popover */

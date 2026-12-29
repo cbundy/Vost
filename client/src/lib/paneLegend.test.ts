@@ -174,3 +174,18 @@ describe('priceLegendRows', () => {
     expect(priceLegendRows([p], '1d', mixed)).toHaveLength(1);
   });
 });
+
+describe('the VWAP legend', () => {
+  const name = (params: Record<string, number>) => priceLegendRows([spec('vwap', { params })], '1d', {})[0].name;
+
+  it('lists choices by label and leaves out bools, colours and hidden params', () => {
+    expect(name(defaultIndicator('vwap').params)).toBe('VWAP Session Typical');
+    expect(name({ rolling: 20 })).toBe('VWAP Auto 20');
+    expect(name({ anchor: 7, source: 4, lookback: 30, display: 1, momentum: 5, byDirection: 1, rising: 255, bands: 1 })).toBe('VWAP Highest high Close 30 5 1 2 0');
+  });
+
+  it('is the bare name with the inputs off', () => {
+    const style = { inputsInStatusLine: false };
+    expect(priceLegendRows([spec('vwap', { style })], '1d', {})[0].name).toBe('VWAP');
+  });
+});

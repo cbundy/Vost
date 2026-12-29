@@ -4,6 +4,7 @@ import { plotRowsBuiltin } from './plotStyle';
 import {
   applyTemplate,
   cleanIndicatorDefault,
+  cleanIndicatorTemplate,
   indicatorDrawn,
   indicatorShortName,
   indicatorTemplateKey,
@@ -295,5 +296,28 @@ describe('order book heatmap', () => {
     expect(sanitizeIndicatorDefaults({ 'order-book-heatmap': { params: {}, style } }, [])['order-book-heatmap']).toMatchObject({ style });
     expect(plotRowsBuiltin(spec).map((r) => [r.title, r.paintOnly])).toEqual([['Heat', true]]);
     expect(computeIndicator(spec, [])).toEqual([]);
+  });
+});
+
+describe('params added after a set was saved', () => {
+  it('keep the old meaning (Auto) in a saved default, a template and an indicator it is applied to', () => {
+    const clean = cleanIndicatorDefault('vwap', { params: { rolling: 30 } }, [])!;
+    expect(clean.params).toMatchObject({ anchor: 0, source: 0, display: 0, byDirection: 0, bands: 0, rolling: 30 });
+    expect(defaultIndicator('vwap', { params: { rolling: 30 } }).params.anchor).toBe(0);
+    const fresh = defaultIndicator('vwap');
+    expect(applyTemplate(fresh, { name: 'Old', params: { rolling: 30 } }).params).toMatchObject({ anchor: 0, rolling: 30 });
+    expect(resetIndicator(fresh, { params: { rolling: 30 } }).params.anchor).toBe(0);
+    expect(resetIndicator(fresh, null).params.anchor).toBe(1);
+  });
+
+  it('count an indicator that lacks them as matching a template of them', () => {
+    const old = { ...defaultIndicator('vwap'), params: { rolling: 30 } };
+    expect(matchesTemplate(old, cleanIndicatorTemplate('vwap', { name: 'Old', params: { rolling: 30 } }, [])!)).toBe(true);
+    expect(matchesTemplate(old, templateOf(defaultIndicator('vwap'), 'New'))).toBe(false);
+  });
+
+  it('round and clamp bools and colours, and drop a bad choice', () => {
+    const clean = cleanIndicatorDefault('vwap', { params: { anchor: 42, source: 1.5, byDirection: 3, bands: 0.6, rising: -5, falling: 2 ** 30, band1: 1.25, momentum: 4.6 } }, [])!;
+    expect(clean.params).toMatchObject({ anchor: 0, source: 0, byDirection: 1, bands: 1, rising: 0, falling: 0xffffff, band1: 1.25, momentum: 5 });
   });
 });

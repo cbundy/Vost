@@ -139,9 +139,13 @@ export function IndicatorStyleTab({
               <SettingHelpButton id="style.plot" />
             </span>
             <span className="ds-control ind-plot-controls">
-              <button type="button" className="ind-color" aria-label={`${row.title} colour`} aria-expanded={open?.key === row.key && open.what === 'color'} onClick={() => toggle('color', row.key)}>
-                <span className="dt-chip" style={{ background: r.color }} />
-              </button>
+              {row.followsDirection ? (
+                <span className="ind-follows">Line color follows color by direction</span>
+              ) : (
+                <button type="button" className="ind-color" aria-label={`${row.title} colour`} aria-expanded={open?.key === row.key && open.what === 'color'} onClick={() => toggle('color', row.key)}>
+                  <span className="dt-chip" style={{ background: r.color }} />
+                </button>
+              )}
               {!row.hline && !row.paintOnly && (
                 <button type="button" className="ind-type" aria-label={`${row.title} plot type`} aria-haspopup="listbox" aria-expanded={open?.key === row.key && open.what === 'type'} onClick={() => toggle('type', row.key)}>
                   {TYPE_LABEL[r.type]} ▾
@@ -157,7 +161,7 @@ export function IndicatorStyleTab({
                 </span>
               )}
             </span>
-            {open?.key === row.key && open.what === 'color' && (
+            {open?.key === row.key && open.what === 'color' && !row.followsDirection && (
               <PlotStylePopover
                 title={row.title}
                 color={r.color}
