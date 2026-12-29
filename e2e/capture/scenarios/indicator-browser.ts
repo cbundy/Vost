@@ -52,6 +52,12 @@ const amberBox = (page: Page): Promise<{ y: number } | null> =>
     return { y: rows[Math.floor(rows.length / 2)] };
   });
 
+/** A screenshot once the buttons' colour transitions have ended: mid-fade, the picked tab and card look wrong. */
+async function shot(ctx: ScenarioContext, name: string): Promise<void> {
+  await ctx.page.waitForTimeout(300);
+  await ctx.screenshot(name);
+}
+
 /** Regenerates client/public/indicator-previews (the next build serves them): the bottom of a small chart, legends off. */
 async function capturePreviews(ctx: ScenarioContext): Promise<void> {
   const { page } = ctx;
@@ -132,13 +138,13 @@ export const indicatorBrowserScenario: Scenario = {
       await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('img.ib-card-preview')].every((i) => i.complete && i.naturalWidth > 0));
       await noSideScroll('open');
     });
-    await ctx.screenshot('popular');
+    await shot(ctx, 'popular');
 
     await ctx.step('search narrows as you type', async () => {
       await browser.getByRole('searchbox', { name: 'Search indicators' }).pressSequentially('rsi', { delay: 80 });
       check('only RSI is left', (await cards.count()) === 1 && (await card('rsi').count()) === 1);
       check('the detail pane follows', (await detail.getByRole('heading', { level: 3 }).textContent()) === 'RSI');
-      await ctx.screenshot('search');
+      await shot(ctx, 'search');
       await browser.getByRole('searchbox', { name: 'Search indicators' }).fill('order flow');
       check('the category is searched', (await cards.count()) === 1 && (await card('order-book-heatmap').count()) === 1);
       await browser.getByRole('searchbox', { name: 'Search indicators' }).fill('');
@@ -154,18 +160,18 @@ export const indicatorBrowserScenario: Scenario = {
       await added.click({ force: true });
       check(`Added adds and removes nothing (${before})`, (await count()) === before);
     });
-    await ctx.screenshot('added');
+    await shot(ctx, 'added');
 
     await ctx.step('Active in workspace lists it, with a settings button', async () => {
       await browser.getByRole('button', { name: /^Active in workspace/ }).click();
       const list = browser.getByRole('region', { name: 'Active in workspace' });
       await list.getByRole('button', { name: 'Settings VWAP' }).waitFor();
-      await ctx.screenshot('active');
+      await shot(ctx, 'active');
       await list.getByRole('button', { name: 'Settings VWAP' }).click();
       await browser.waitFor({ state: 'detached' });
       await page.locator('.ind-settings').waitFor();
     });
-    await ctx.screenshot('settings');
+    await shot(ctx, 'settings');
     await page.keyboard.press('Escape');
     await page.locator('.ind-settings').waitFor({ state: 'detached' });
 
@@ -174,12 +180,12 @@ export const indicatorBrowserScenario: Scenario = {
       await tab('New').click();
       check('Order Book Heatmap is first', (await cards.first().getAttribute('data-entry')) === 'order-book-heatmap');
     });
-    await ctx.screenshot('new');
+    await shot(ctx, 'new');
 
     await ctx.step('Favorites: empty, then a starred entry', async () => {
       await tab('Favorites').click();
       await browser.getByText('Star an indicator to keep it here.').waitFor();
-      await ctx.screenshot('favorites-empty');
+      await shot(ctx, 'favorites-empty');
       await tab('Popular').click();
       await card('bb').click();
       const star = detail.getByRole('button', { name: 'Favorite Bollinger Bands' });
@@ -188,7 +194,7 @@ export const indicatorBrowserScenario: Scenario = {
       await tab('Favorites').click();
       check('only the starred entry', (await cards.count()) === 1 && (await card('bb').count()) === 1);
     });
-    await ctx.screenshot('favorites');
+    await shot(ctx, 'favorites');
     await page.keyboard.press('Escape');
     await browser.waitFor({ state: 'detached' });
 
@@ -202,12 +208,12 @@ export const indicatorBrowserScenario: Scenario = {
       await tab('Mine').click();
       await card(`tv:${OPEN_INDICATOR_ID}`).click();
       check('its author is the maker', (await detail.locator('.ib-info dd').first().textContent()) === 'alice');
-      await ctx.screenshot('mine');
+      await shot(ctx, 'mine');
       await detail.getByRole('button', { name: '+ Add to chart' }).click();
       await browser.waitFor({ state: 'detached' });
       await page.locator('.pine-pane .pine-editor .cm-content').getByText('ta.supertrend').waitFor();
     });
-    await ctx.screenshot('mine-added');
+    await shot(ctx, 'mine-added');
     await page.getByRole('button', { name: 'Close Pine editor' }).click();
     // The server keeps the copy, so remove it: the next viewport (and a rerun) starts empty.
     await page.evaluate(async (id) => void (await fetch(`/api/pine/indicators/${encodeURIComponent(id)}`, { method: 'DELETE' })), OPEN_INDICATOR_ID);
@@ -228,7 +234,7 @@ export const indicatorBrowserScenario: Scenario = {
       await tab('Mine').click();
       await browser.getByRole('alert').filter({ hasText: 'Could not reach the Vost server' }).waitFor();
       check('New Pine script is still there', (await card('pine:new').count()) === 1);
-      await ctx.screenshot('mine-unreachable');
+      await shot(ctx, 'mine-unreachable');
       await page.unroute('**/api/pine/indicators', away);
     });
 
@@ -251,7 +257,7 @@ export const indicatorBrowserScenario: Scenario = {
 
     await ctx.step('the side panel\'s Add indicator opens it', async () => {
       await showSideSection(page, 'Indicators', narrow);
-      await ctx.screenshot('panel');
+      await shot(ctx, 'panel');
       await page.locator('#sidebar').getByRole('button', { name: 'Add indicator', exact: true }).click();
       await browser.waitFor();
       if (narrow) check('the drawer closed first', (await page.getByRole('dialog', { name: 'Sidebar' }).count()) === 0);
@@ -267,7 +273,7 @@ export const indicatorBrowserScenario: Scenario = {
       await openIndicatorBrowser(page);
       const ask = browser.getByRole('region', { name: 'Ask in your own words' });
       await ask.waitFor();
-      await ctx.screenshot('ask');
+      await shot(ctx, 'ask');
       await ask.getByRole('button', { name: 'Hide suggestions' }).click();
       check('the close button hides the row', (await ask.count()) === 0);
       await page.keyboard.press('Escape');
@@ -276,7 +282,7 @@ export const indicatorBrowserScenario: Scenario = {
       await browser.waitFor({ state: 'detached' });
       await page.locator('#sidebar').getByText('Where are the big resting orders?').waitFor();
     });
-    await ctx.screenshot('assistant');
+    await shot(ctx, 'assistant');
 
     await ctx.step('at 360px the list and the detail stack and nothing scrolls sideways', async () => {
       await page.setViewportSize({ width: 360, height: 740 });
@@ -291,7 +297,7 @@ export const indicatorBrowserScenario: Scenario = {
         const b = (await locator.boundingBox())!;
         check(`360px: ${what} is within the screen`, b.x >= 0 && b.y >= 0 && b.x + b.width <= 360 && b.y + b.height <= 740);
       }
-      await ctx.screenshot('360');
+      await shot(ctx, '360');
       await page.keyboard.press('Escape');
     });
     await ctx.writeText('checks', `${notes.join('\n')}\n`);
