@@ -12,8 +12,10 @@ import { greekRows } from './greekExposure';
 import { moveSteps, type MoveView } from './expectedMove';
 import { dashboardLayout, dashboardTiles, TOOLBAR_HEIGHT } from './optionsDashboard';
 import { curveRuns, gexCurve, NO_GAMMA_FLIP } from './gexCurve';
+import { forwardLabel, smileCurve, smileFigures } from './ivSmile';
+import { TERM_TITLE, termLayout, termPoints } from './ivTermStructure';
 import { drawnOdds, oddsBands, type EdgePoint } from './oddsCloud';
-import { breakdown, breakdownBars, breakdownNote, LABEL_LINE, painLabel, painLabelRight, type TextSpan } from './strikeBreakdown';
+import { breakdown, breakdownBars, breakdownNote, fewerExpiriesNote, LABEL_LINE, painLabel, painLabelRight, type TextSpan } from './strikeBreakdown';
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
 import { matrixCells, NO_GAMMA_EXPOSURE, strikeMatrix } from './strikeMatrix';
 
@@ -331,6 +333,102 @@ const matrix: Painter = {
   note: (spec, snapshot) => (strikeMatrix(snapshot, spec.params.expiries).rows.length === 0 ? NO_GAMMA_EXPOSURE : null),
 };
 
+const termStructure: Painter = {
+  onTop: true,
+  marks({ ctx, width, height, spec, snapshot, logo }) {
+    const plots = STUDY_PLOTS['iv-term-structure'];
+    const background = paintOf(spec, plots.background);
+    const atm = paintOf(spec, plots.atm);
+    const reversal = paintOf(spec, plots.reversal);
+    const points = termPoints(snapshot);
+    if ((!background && !atm && !reversal) || !points.some((p) => p.atm !== null || p.reversal !== null)) return;
+    // The scale figures and the days are measured in the font they are written in.
+    ctx.font = `10px ${themeFont().ui}`;
+    const box = termLayout(points, { width, height }, spec.params.position, logo, (text) => ctx.measureText(text).width);
+    if (background) {
+      ctx.fillStyle = background;
+      ctx.fillRect(box.x, box.y, box.width, box.height);
+    }
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(box.x, box.y, box.width, box.height);
+    const write = (text: string, x: number, y: number, color: string, align: CanvasTextAlign) => {
+      ctx.textAlign = align;
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+    };
+    if (reversal) {
+      // In the muted ink: the border's is lost on the box's ground.
+      ctx.strokeStyle = withOpacity(theme.muted, BAR_ALPHA);
+      ctx.beginPath();
+      ctx.moveTo(box.zero.from, box.zero.y);
+      ctx.lineTo(box.zero.to, box.zero.y);
+      ctx.stroke();
+      ctx.fillStyle = withOpacity(reversal, BAR_ALPHA);
+      for (const bar of box.bars) ctx.fillRect(bar.x, bar.y, bar.width, bar.height);
+      if (box.reversalScale) write(box.reversalScale.text, box.reversalScale.x, box.reversalScale.y, reversal, 'right');
+    }
+    if (atm) {
+      ctx.strokeStyle = atm;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      trace(ctx, box.dots);
+      ctx.stroke();
+      ctx.fillStyle = atm;
+      for (const { x, y } of box.dots) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      for (const { text, x, y } of box.atmScale) write(text, x, y, atm, 'right');
+    }
+    for (const { text, x, y } of box.days) write(text, x, y, theme.muted, 'center');
+    ctx.font = `600 11px ${themeFont().ui}`;
+    write(TERM_TITLE, box.title.x, box.title.y, theme.text, 'left');
+  },
+  note: (_spec, snapshot) => (termPoints(snapshot).some((p) => p.atm !== null) ? null : NO_IMPLIED_VOLATILITY),
+};
+
+const ivSmile: Painter = {
+  marks({ ctx, width, height, spec, snapshot, priceToY }) {
+    const figures = smileFigures(snapshot, spec.params.expiry);
+    if (!figures || figures.points.length < 2) return;
+    const plots = STUDY_PLOTS['iv-smile'];
+    const strip = width * (1 - GEX_BAR_SHARE);
+    const forward = paintOf(spec, plots.forward);
+    const y = priceToY(figures.forward);
+    const mark = forward && y !== null && y >= 0 && y <= height ? { color: forward, y } : null;
+    // The forward's line first: the curve and its figures lie over it, not under.
+    if (mark) {
+      ctx.strokeStyle = mark.color;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(strip, mark.y);
+      ctx.lineTo(width, mark.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const smile = paintOf(spec, plots.smile);
+    if (smile) {
+      const { line, labels } = smileCurve(figures.points, width, height, priceToY);
+      ctx.strokeStyle = smile;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      trace(ctx, line);
+      ctx.stroke();
+      for (const { text, x, y } of labels) label(ctx, text, x - LABEL_PAD, y, smile);
+    }
+    // Left of the strip the curve takes.
+    if (mark) label(ctx, forwardLabel(figures), strip - LABEL_PAD, mark.y - 8, mark.color);
+  },
+  note(spec, snapshot) {
+    const figures = smileFigures(snapshot, spec.params.expiry);
+    if (!figures) return fewerExpiriesNote(snapshot);
+    return figures.points.length < 2 ? NO_IMPLIED_VOLATILITY : null;
+  },
+};
+
 export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'gex-profile': profile,
   'expected-move': band,
@@ -343,6 +441,8 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'odds-cloud': oddsCloud,
   'strike-breakdown': strikeBreakdown,
   'strike-matrix': matrix,
+  'iv-term-structure': termStructure,
+  'iv-smile': ivSmile,
 };
 
 /** The notes of the studies drawn from these figures, by study id. */

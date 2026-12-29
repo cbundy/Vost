@@ -259,6 +259,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 
 [Strike Breakdown](options.md#studies-on-the-chart) shows one expiry, which its **Expiry** input counts from the nearest: **Nearest expiry** (the start), **2nd expiry** and so on to **8th expiry**. The choice keeps its place when an expiry passes: **2nd expiry** always means the one after the next. When fewer expiries lie ahead, nothing is drawn and the legend row says how many there are.
 
+#### IV Smile expiry
+
+[IV Smile](options.md#studies-on-the-chart) shows one expiry, which its **Expiry** input counts from the nearest: **Nearest expiry** (the start), **2nd expiry** and so on to **8th expiry**. When fewer expiries lie ahead, nothing is drawn and the legend row says how many there are.
+
 #### Greek Exposure greek
 
 [Greek Exposure](options.md#studies-on-the-chart) also has **Greek**: **Delta**, **Gamma**, **Vanna** or **Charm**, the dealer exposure its bars show at each strike.
@@ -274,6 +278,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 #### Options Dashboard position
 
 [Options Dashboard](options.md#studies-on-the-chart) has **Position**: **Top left**, **Top right**, **Bottom left** (the start) or **Bottom right**, the corner of the chart its table stands in.
+
+#### IV Term Structure position
+
+[IV Term Structure](options.md#studies-on-the-chart) has **Position**: **Top left**, **Top right** (the start), **Bottom left** or **Bottom right**, the corner of the chart its small chart stands in.
 
 #### Calculation settings
 

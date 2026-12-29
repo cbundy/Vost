@@ -466,6 +466,106 @@ async function strikeMatrix(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options?*');
 }
 
+/** IV Term Structure and IV Smile, each added from the Volatility tab to the daily BTC chart, and the smile's 2nd expiry. */
+async function volatilityStudies(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = (name: string) => page.locator('.legend-row', { hasText: name });
+  const closeSheet = async () => {
+    if (!narrow) return;
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+  };
+  const add = async (name: string) => {
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.getByRole('tab', { name: 'Volatility' }).click();
+    await panel.getByRole('button', { name: `Add ${name}`, exact: true }).click();
+    await closeSheet();
+    await row(name).waitFor();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300);
+    if ((await row(name).locator('.legend-row-note').count()) > 0) throw new Error(`${name} has a note`);
+  };
+  const remove = async (name: string) => {
+    await row(name).hover();
+    await page.getByRole('button', { name: new RegExp(`^${name}( .*)? - Remove$`) }).click();
+    await row(name).waitFor({ state: 'detached' });
+  };
+  const reads = async () => {
+    const texts = await paintedTexts(page, (await page.locator('.chart-container').boundingBox())!);
+    if (texts.some((t) => /NaN|undefined/.test(t))) throw new Error(`the chart reads ${texts.join(' | ')}`);
+    return texts;
+  };
+  /** The dates of the expiries ahead, as the chart writes them. */
+  const expiryDays = () =>
+    page.evaluate(() =>
+      fetch('/api/options?currency=BTC')
+        .then((r) => r.json())
+        .then((s: { expiries: number[]; asOf: number }) => s.expiries.filter((e) => e > s.asOf).map((e) => new Date(e).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))),
+    );
+
+  await ctx.step('the + of IV Term Structure draws the three expiries in a corner of the BTC chart', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await pricedLikeTheChart(page);
+    await open(ctx, { sidePanel: 'options', timeframe: '1d' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.locator('.options-move-value', { hasText: '±' }).waitFor();
+    await add('IV Term Structure');
+    const texts = await reads();
+    const days = await expiryDays();
+    const absent = ['IV Term Structure', ...days].filter((text) => !texts.includes(text));
+    if (days.length !== 3 || absent.length > 0) throw new Error(`the chart reads ${texts.join(' | ')}`);
+  });
+  await ctx.screenshot('iv-term-structure');
+  await remove('IV Term Structure');
+
+  const forward = async (day: string) => {
+    const labels = (await reads()).filter((t) => t.startsWith('Fwd '));
+    if (labels.length !== 1 || !labels[0].endsWith(` · ${day}`)) throw new Error(`the forward reads ${labels.join(' | ')}, not of ${day}`);
+  };
+  await ctx.step('the + of IV Smile draws the nearest expiry’s curve and forward against the price axis', async () => {
+    await add('IV Smile');
+    // The fake chain's strikes reach 20% either side of spot: show more prices.
+    for (let i = 0; i < 2; i++) await squeezePriceScale(page);
+    await forward((await expiryDays())[0]);
+  });
+  await ctx.screenshot('iv-smile');
+
+  await ctx.step('its Expiry setting picks the 2nd expiry', async () => {
+    await row('IV Smile').hover();
+    await page.getByRole('button', { name: 'IV Smile - Settings' }).click();
+        const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Expiry' }).click();
+    await page.getByRole('listbox', { name: 'Expiry' }).getByRole('option', { name: '2nd expiry' }).click();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300);
+    await forward((await expiryDays())[1]);
+  });
+  await ctx.screenshot('iv-smile-second-expiry');
+
+  await ctx.step('on a symbol without options both rows note it', async () => {
+    await add('IV Term Structure');
+    // Back to the automatic price scale, or the demo's candles would lie below the range squeezed for BTC.
+    const box = (await page.locator('.chart-container').boundingBox())!;
+    await page.mouse.dblclick(box.x + box.width - 30, box.y + box.height / 2);
+    if (narrow) await page.getByRole('button', { name: 'More', exact: true }).click();
+    const select = narrow ? page.getByRole('dialog', { name: 'More' }).locator('select').first() : page.getByLabel('Provider', { exact: true });
+    await select.selectOption('demo');
+    if (narrow) await page.keyboard.press('Escape');
+    await ctx.waitForChart();
+    for (const name of ['IV Term Structure', 'IV Smile']) await row(name).locator('.legend-row-note', { hasText: 'No options data for this symbol' }).waitFor();
+  });
+  await ctx.screenshot('iv-studies-unavailable');
+  // The steps after start from a chart without them.
+  await page.goto('about:blank');
+  await ctx.settings.put('layout.v1', {});
+  await page.unroute('**/api/options?*');
+}
+
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
 async function squeezePriceScale(page: Page) {
   const box = (await page.locator('.chart-container').boundingBox())!;
@@ -542,7 +642,7 @@ async function flowTab(ctx: ScenarioContext): Promise<void> {
   await page.waitForTimeout(300);
   await ctx.screenshot('flow-chain');
 
-  await ctx.step('back on Flow, then the Volatility tab lists its studies, none to add yet', async () => {
+  await ctx.step('back on Flow, then the Volatility tab lists its studies, two of them to add', async () => {
     await panel.getByRole('tab', { name: 'Flow', exact: true }).click();
     await flow.getByRole('button', { name: 'Single leg', pressed: true }).waitFor();
     await panel.getByRole('tab', { name: 'Volatility' }).click();
@@ -557,7 +657,8 @@ async function volatility(ctx: ScenarioContext): Promise<void> {
   const panel = page.locator('.options-panel');
   const studies = panel.locator('.options-study');
   if ((await studies.count()) !== 7) throw new Error(`the Volatility tab lists ${await studies.count()} studies`);
-  if ((await panel.locator('.options-add:enabled').count()) > 0) throw new Error('a + of the Volatility tab can be pressed');
+  const addable = await panel.locator('.options-add:enabled').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('title')));
+  if (addable.join() !== 'Add IV Term Structure to the chart,Add IV Smile to the chart') throw new Error(`the Volatility tab can add ${addable.join()}`);
   await page.mouse.move(0, 0);
   await page.waitForTimeout(300);
   await fits(page, 'Volatility tab');
@@ -692,7 +793,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, IV Term Structure and IV Smile added from the Volatility tab with the smile’s 2nd expiry and their note on a symbol without options, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -773,6 +874,7 @@ export const options: Scenario = {
       await oddsCloud(ctx);
       await strikeBreakdown(ctx);
       await strikeMatrix(ctx);
+      await volatilityStudies(ctx);
       await heatmap(ctx);
       await exposureHistory(ctx);
       return;
@@ -975,6 +1077,7 @@ export const options: Scenario = {
     await oddsCloud(ctx);
     await strikeBreakdown(ctx);
     await strikeMatrix(ctx);
+    await volatilityStudies(ctx);
     await heatmap(ctx);
     await exposureHistory(ctx);
   },

@@ -279,6 +279,22 @@ describe('chart layouts in the app store', () => {
     expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'strike-matrix', params, visible: true, style }]);
   });
 
+  it.each([
+    ['iv-term-structure', { position: 3 }, { plots: { 'iv-term-structure_ATM IV': { color: '#112233' } } }],
+    ['iv-smile', { expiry: 3 }, { plots: { 'iv-smile_Forward': { visible: false } } }],
+  ] as const)('saves and loads %s with its params and style', async (kind, params, style) => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const id = chartOf(app).getState().addIndicator(kind);
+    chartOf(app).getState().updateIndicator(id, { params: { ...params }, style });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind, params, visible: true, style }]);
+  });
+
   it('each chart keeps its own price scale mode through layout.v1, and a linear chart writes no key', async () => {
     vi.useFakeTimers();
     const app = await fresh();

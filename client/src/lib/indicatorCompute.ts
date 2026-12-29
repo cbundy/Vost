@@ -15,7 +15,7 @@ import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/opt
 import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'iv-term-structure' | 'iv-smile' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -70,6 +70,24 @@ function nthExpiryParam(): IndicatorParamSpec {
     type: 'int',
     default: EXPIRY_NEAREST,
     choices: ['Nearest', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'].map((nth, value) => ({ value, label: `${nth} expiry` })),
+  };
+}
+
+/** The corner of the chart a boxed study stands in. */
+function positionParam(value: number): IndicatorParamSpec {
+  return {
+    key: 'position',
+    label: 'Position',
+    type: 'int',
+    default: value,
+    choices: [
+      { value: DASHBOARD_POSITION.topLeft, label: 'Top left' },
+      { value: DASHBOARD_POSITION.topRight, label: 'Top right' },
+      { value: DASHBOARD_POSITION.bottomLeft, label: 'Bottom left' },
+      { value: DASHBOARD_POSITION.bottomRight, label: 'Bottom right' },
+    ],
+    // Where the box stands is not part of what it says.
+    legendWhen: () => false,
   };
 }
 
@@ -319,22 +337,7 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     kind: 'options-dashboard',
     name: 'Options Dashboard',
     pane: 'main',
-    params: [
-      {
-        key: 'position',
-        label: 'Position',
-        type: 'int',
-        default: DASHBOARD_POSITION.bottomLeft,
-        choices: [
-          { value: DASHBOARD_POSITION.topLeft, label: 'Top left' },
-          { value: DASHBOARD_POSITION.topRight, label: 'Top right' },
-          { value: DASHBOARD_POSITION.bottomLeft, label: 'Bottom left' },
-          { value: DASHBOARD_POSITION.bottomRight, label: 'Bottom right' },
-        ],
-        // Where the table stands is not part of what it says.
-        legendWhen: () => false,
-      },
-    ],
+    params: [positionParam(DASHBOARD_POSITION.bottomLeft)],
     defaultColor: '#23d18b',
     description: 'Nine figures of the options market in a table on the chart (BTC and ETH)',
   },
@@ -361,6 +364,22 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [{ key: 'expiries', label: 'Expiries', type: 'int', default: 4, min: 1, max: 8, step: 1 }],
     defaultColor: '#23d18b',
     description: 'Dealer gamma exposure per strike and expiry, as a board on the price axis (BTC and ETH)',
+  },
+  'iv-term-structure': {
+    kind: 'iv-term-structure',
+    name: 'IV Term Structure',
+    pane: 'main',
+    params: [positionParam(DASHBOARD_POSITION.topRight)],
+    defaultColor: '#3b82f6',
+    description: 'ATM implied volatility and the 25 delta risk reversal of each expiry (BTC and ETH)',
+  },
+  'iv-smile': {
+    kind: 'iv-smile',
+    name: 'IV Smile',
+    pane: 'main',
+    params: [nthExpiryParam()],
+    defaultColor: '#06b6d4',
+    description: 'Implied volatility across the strikes of one expiry, against the price axis (BTC and ETH)',
   },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',

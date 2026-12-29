@@ -51,13 +51,16 @@ export function breakdown(snapshot: OptionsSnapshot, nth: number): Breakdown | n
   return figures;
 }
 
+/** What a study of one expiry notes when the chosen one is not there. */
+export function fewerExpiriesNote(snapshot: OptionsSnapshot): string {
+  const ahead = expiriesAhead(snapshot).length;
+  return `Only ${ahead} ${ahead === 1 ? 'expiry' : 'expiries'} ahead`;
+}
+
 /** Why nothing of the `nth` expiry is drawn, for the legend row; null when it is. */
 export function breakdownNote(snapshot: OptionsSnapshot, nth: number): string | null {
   const figures = breakdown(snapshot, nth);
-  if (!figures) {
-    const ahead = expiriesAhead(snapshot).length;
-    return `Only ${ahead} ${ahead === 1 ? 'expiry' : 'expiries'} ahead`;
-  }
+  if (!figures) return fewerExpiriesNote(snapshot);
   return figures.rows.some((r) => r.call > 0 || r.put > 0) ? null : `No open interest for ${formatExpiryDay(figures.expiry)}`;
 }
 
