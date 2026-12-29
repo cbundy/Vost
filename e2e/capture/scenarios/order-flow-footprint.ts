@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 
 const PREFS = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1m', sidePanelCollapsed: true };
@@ -69,10 +69,126 @@ async function open(ctx: ScenarioContext): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/**
+ * The settings dialog behind the gear of the legend row, from the zoomed-in chart: its General tab, lists and help, then
+ * the chart in each mode, and the settings still there after a reload.
+ */
+async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> {
+  const { page, viewport } = ctx;
+  const dialog = page.locator('.fp-settings');
+  const openSettings = async () => {
+    await row.hover();
+    await row.getByRole('button', { name: 'Volume Footprint - Settings' }).click();
+    await dialog.waitFor();
+  };
+  const closeSettings = async () => {
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300);
+  };
+  const toggle = (name: string) => dialog.getByRole('switch', { name }).click();
+  const pick = async (list: string, option: string) => {
+    await dialog.getByRole('combobox', { name: list, exact: true }).click();
+    await page.getByRole('listbox', { name: list }).getByRole('option', { name: option }).click();
+  };
+  const showTop = () => dialog.locator('.modal-body').evaluate((el) => el.scrollTo(0, 0));
+  /** Opens a list, captures it and closes it again. */
+  const captureList = async (list: string, name: string) => {
+    await dialog.getByRole('combobox', { name: list, exact: true }).click();
+    const listbox = page.getByRole('listbox', { name: list });
+    await listbox.locator('[aria-selected="true"]').waitFor();
+    await ctx.screenshot(name);
+    await page.keyboard.press('Escape');
+    await listbox.waitFor({ state: 'detached' });
+  };
+  const captureHelp = async (title: string, name: string) => {
+    await dialog.getByRole('button', { name: `Help: ${title}`, exact: true }).click();
+    const help = page.getByRole('dialog', { name: title, exact: true });
+    await help.getByRole('link', { name: 'Learn more' }).waitFor();
+    await ctx.screenshot(name);
+    await page.keyboard.press('Escape');
+    await help.waitFor({ state: 'detached' });
+  };
+  const chart = async (name: string, change: () => Promise<void>) => {
+    await openSettings();
+    await change();
+    await closeSettings();
+    await ctx.screenshot(name);
+  };
+
+  await ctx.step('the gear on the legend row opens the General tab', async () => {
+    await openSettings();
+    await dialog.getByRole('combobox', { name: 'Row size' }).getByText(/^Auto \(\d+ ticks?\)$/).waitFor();
+    for (const tab of ['Profile', 'Imbalance', 'Filters', 'Colors']) {
+      if (await dialog.getByRole('tab', { name: tab }).isEnabled()) throw new Error(`the ${tab} tab is enabled`);
+    }
+    await ctx.screenshot('settings');
+    await captureList('Unit', 'unit-list');
+    await toggle('Big trades only');
+    await dialog.getByRole('spinbutton', { name: 'Min cell volume' }).waitFor();
+    await ctx.screenshot('big-trades');
+    await toggle('Big trades only');
+    await dialog.getByRole('button', { name: 'Vol Above POC' }).scrollIntoViewIfNeeded();
+    await ctx.screenshot('settings-stats');
+    await captureHelp('Stats rows', 'help-stats');
+    await showTop();
+    await captureList('Display mode', 'display-list');
+    await captureHelp('Display mode', 'help-display');
+    await closeSettings();
+  });
+
+  await ctx.step('each display mode draws on the chart', async () => {
+    await chart('delta', () => pick('Display mode', 'Delta'));
+    await chart('total', () => pick('Display mode', 'Total'));
+    await chart('cluster', () => pick('Display mode', 'Cluster'));
+    await chart('time', async () => {
+      await pick('Display mode', 'Split');
+      await dialog.getByRole('radio', { name: 'Time' }).click();
+    });
+  });
+
+  await ctx.step('a thin candle behind the rows, in USD', async () => {
+    await chart('behind-usd', async () => {
+      await dialog.getByRole('radio', { name: 'None' }).click();
+      await pick('Unit', 'USD');
+      await pick('Candle', 'Thin');
+      await pick('Candle Position', 'Behind');
+    });
+  });
+
+  await ctx.step('Classic Presets, then the Delta and Cum delta stats rows', async () => {
+    await chart('stats', async () => {
+      await dialog.getByRole('button', { name: 'Apply' }).click();
+      await showTop();
+      await pick('Unit', 'Coin');
+      await dialog.getByRole('button', { name: 'Delta', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Cum delta', exact: true }).click();
+    });
+  });
+
+  await ctx.step('the settings are still there after a reload', async () => {
+    // The prefs are saved a moment after the last change.
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await row.waitFor();
+    await openSettings();
+    for (const name of ['Delta', 'Cum delta']) {
+      await dialog.locator('.fp-chip[aria-pressed="true"]', { hasText: new RegExp(`^${name}$`) }).waitFor();
+    }
+    await dialog.getByRole('button', { name: 'Delta', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Cum delta', exact: true }).click();
+    await closeSettings();
+    // The reload left the chart zoomed out; the steps that follow go on from the zoom they had.
+    await scaleBars(page, 18);
+    await scaleBars(page, viewport === 'narrow' ? 7 : 6);
+  });
+}
+
 export const orderFlowFootprint: Scenario = {
   name: 'order-flow-footprint',
   description:
-    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with trades scripted over the newest bars) price rows with numbers when zoomed in, the hover inspector, plain candles when zoomed out, Switch to Candle from the popover, and the note on the demo symbol',
+    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with trades scripted over the newest bars) price rows with numbers when zoomed in, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, plain candles when zoomed out, Switch to Candle from the popover, and the note on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {
@@ -142,6 +258,8 @@ export const orderFlowFootprint: Scenario = {
       for (const label of ['Buy', 'Sell', 'Delta', 'Trades']) await card.getByText(label, { exact: true }).waitFor();
     });
     await ctx.screenshot('inspector');
+
+    await settingsSteps(ctx, row);
 
     await ctx.step('zoomed out, the bars are plain candles with no rows to point at', async () => {
       await page.mouse.move(0, 0);

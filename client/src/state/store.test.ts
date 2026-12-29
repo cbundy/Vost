@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DOM_SETTINGS } from '../lib/domSettings';
+import { DEFAULT_FOOTPRINT_SETTINGS } from '../lib/footprintSettings';
 import { DEFAULT_TAPE_SETTINGS } from '../lib/tapeSettings';
 import { afterEachCleanup, chartOf, markUsed, stubStorage, seedRaw, stored, storedRaw, track, snap } from './stateTestKit';
 
@@ -1047,6 +1048,33 @@ describe('chart registry and flat prefs', () => {
       useStore.getState().init();
       expect(getActiveChart().getState().chartType).toBe('candle');
     }
+  });
+
+  it('saves the footprint settings, restores them, and writes them only when not the defaults', async () => {
+    seedRaw('prefs.v1', JSON.stringify(seed()));
+    const { useStore, getActiveChart, layoutSnapshot } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    // Nothing saved yet: the defaults, which the layout leaves out, so one saved without them compares equal.
+    expect(getActiveChart().getState().footprintSettings).toEqual(DEFAULT_FOOTPRINT_SETTINGS);
+    expect(layoutSnapshot(useStore.getState()).charts[0]).not.toHaveProperty('footprintSettings');
+
+    getActiveChart().getState().setFootprintSettings({ display: 'delta', stats: ['cumDelta', 'delta'] });
+    const saved = { ...DEFAULT_FOOTPRINT_SETTINGS, display: 'delta', stats: ['delta', 'cumDelta'] };
+    expect(layoutSnapshot(useStore.getState()).charts[0].footprintSettings).toEqual(saved);
+    await vi.waitFor(() => expect(JSON.parse(storedRaw('prefs.v1')!).footprintSettings).toEqual(saved), { timeout: 3000 });
+
+    getActiveChart().getState().setFootprintSettings(DEFAULT_FOOTPRINT_SETTINGS);
+    expect(layoutSnapshot(useStore.getState()).charts[0]).not.toHaveProperty('footprintSettings');
+    await vi.waitFor(() => expect(JSON.parse(storedRaw('prefs.v1')!)).not.toHaveProperty('footprintSettings'), { timeout: 3000 });
+  });
+
+  it('loads saved footprint settings, each bad field as its default', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...seed(), footprintSettings: { unit: 'usd', display: 'pie', rowTicks: '5', candle: 'none' } }));
+    const { useStore, getActiveChart } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    expect(getActiveChart().getState().footprintSettings).toEqual({ ...DEFAULT_FOOTPRINT_SETTINGS, unit: 'usd', candle: 'none' });
   });
 
   it('restores a saved Volume Footprint chart type', async () => {

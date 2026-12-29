@@ -96,7 +96,7 @@ The heatmap's settings (the gear in its legend row) have one row, **Heat**, on t
 
 ## Volume Footprint
 
-Press the chart type button in the chart toolbar (**More** first on a small phone) and choose **Volume Footprint**, below the other types. Each candle then becomes a column of price rows: the volume **sold** in each row left of the bar's centre and the volume **bought** right of it, with a thin candle at the left. Buy and sell go by whoever crossed the spread. It only shows data.
+Press the chart type button in the chart toolbar (**More** first on a small phone) and choose **Volume Footprint**, below the other types. Each candle then becomes a column of price rows: the volume **sold** in each row left of the bar's centre and the volume **bought** right of it, with a thin candle at the left (the [footprint settings](#footprint-settings) change how it draws). Buy and sell go by whoever crossed the spread. It only shows data.
 
 ![Volume Footprint on a 1-minute BTC chart: rows of sell and buy volume beside each candle](../evidence/order-flow-footprint/order-flow-footprint-rows-desktop.png)
 
@@ -111,7 +111,51 @@ Press the chart type button in the chart toolbar (**More** first on a small phon
 
 ![The details of a hovered row](../evidence/order-flow-footprint/order-flow-footprint-inspector-desktop.png)
 
-Volumes are in the base coin.
+Volumes are in the base coin, or in USD with **Unit** set to USD.
+
+### Footprint settings
+
+Press the gear on the **Volume Footprint** row of the chart legend. Every change shows on the chart at once, is saved with the chart and its layouts, and each setting has a **?** that explains it. The **General** tab holds the settings below; the Profile, Imbalance, Filters and Colors tabs are not available yet.
+
+![The General tab of the footprint settings](../evidence/order-flow-footprint/order-flow-footprint-settings-desktop.png)
+
+#### Footprint data
+
+- **Unit** - count volume in the base coin (the default) or in USD, the value of each trade at its price. Rows, cells, stats rows and the hover card all follow it.
+- **Big trades only** - off by default. On, only single trades of at least **Min cell volume** are counted, measured by **Threshold unit**: their value (Notional (USD)) or their size (Coin). Turning it off brings every collected trade back.
+
+![Big trades only, with its threshold](../evidence/order-flow-footprint/order-flow-footprint-big-trades-desktop.png)
+
+#### Footprint display
+
+- **Display mode** - **Split** (the default) puts selling and buying side by side. **Delta** draws one bar per price, buying minus selling: right in the up colour when positive, left in the down colour when negative. **Total** draws one bar per price for buying and selling together. **Cluster** prints that total in a grid of shaded cells.
+- **Split rows by** - **Time** divides each row into four parts, left to right, by when in the bar the trades happened. Numbers are left out; point at a row for its figures.
+- **Row size** - **Auto** follows the zoom; or fix it at 1 to 1000 ticks. When the rows of a fixed size get too low to read, the chart shows plain candles.
+- **Show hover inspector** - turns the card of a hovered row on or off.
+- **Candle** and **Candle Position** - the chart's candle, a thin one or none; at the left, at the right, or faintly behind the rows.
+- **Classic Presets** - **Apply** sets Split, no time split, automatic rows, the chart candle at the left and no stats rows. Unit, big trades and the inspector stay.
+
+![Delta mode: one bar per price](../evidence/order-flow-footprint/order-flow-footprint-delta-desktop.png)
+
+![Total mode](../evidence/order-flow-footprint/order-flow-footprint-total-desktop.png)
+
+![Cluster mode](../evidence/order-flow-footprint/order-flow-footprint-cluster-desktop.png)
+
+![Rows split by time](../evidence/order-flow-footprint/order-flow-footprint-time-desktop.png)
+
+#### Footprint stats rows
+
+Each chip turned on adds one row of numbers at the bottom of the price pane, under every footprint bar. All are off by default.
+
+- **Volume**, **Buy**, **Sell** - the bar's traded volume, and each side of it.
+- **Mid**, **Range** - halfway between the candle's high and low, and the distance between them.
+- **Delta**, **Delta %** - buying minus selling, and that as a share of the volume.
+- **Cum delta** - the running total of delta from the first bar collected.
+- **Delta change** - delta minus the previous collected bar's.
+- **POC Price** - the price of the row with the most volume.
+- **Vol Above POC** - the volume of the rows above that one.
+
+![The Delta and Cum delta stats rows](../evidence/order-flow-footprint/order-flow-footprint-stats-desktop.png)
 
 ### While it is waiting
 

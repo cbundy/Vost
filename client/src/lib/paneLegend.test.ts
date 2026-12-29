@@ -197,7 +197,11 @@ describe('the Volume Footprint legend row', () => {
   it('follows the indicators, with a status chip and what the wait offers', () => {
     const [ema, row] = rows({ note: 'Waiting on network 3s', wait });
     expect(ema.chartType).toBeUndefined();
-    expect(row).toEqual({ id: 'volume-footprint', kind: 'builtin', name: 'Volume Footprint', params: [], hidden: false, pending: false, chartType: true, note: 'Waiting on network 3s', chip: true, wait });
+    expect(row).toEqual({ id: 'volume-footprint', kind: 'builtin', name: 'Volume Footprint', params: [], hidden: false, pending: false, chartType: true, settings: true, note: 'Waiting on network 3s', chip: true, wait });
+  });
+
+  it('offers its settings, as no other chart type row does', () => {
+    expect(rows({ note: null }).map((r) => r.settings)).toEqual([undefined, true]);
   });
 
   it('has no chip once trades arrive, and nothing to open without order flow', () => {

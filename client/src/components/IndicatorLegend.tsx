@@ -142,7 +142,7 @@ export function PriceLegendRows({
         return (
           <div key={r.id} className={`legend-row${r.hidden ? ' is-hidden' : ''}`} data-ind-id={r.id} {...(r.nameHidden && { role: 'group', 'aria-label': label })}>
             {!r.nameHidden && (
-              <span className="legend-row-name" onDoubleClick={r.chartType ? undefined : () => onSettings(r.id)}>
+              <span className="legend-row-name" onDoubleClick={r.chartType && !r.settings ? undefined : () => onSettings(r.id)}>
                 {r.name}
               </span>
             )}{' '}
@@ -162,6 +162,13 @@ export function PriceLegendRows({
             ))}
             {r.hidden && <b className="legend-row-na">-</b>}{' '}
             {!r.chartType && <LegendActions id={r.id} label={label} hidden={r.hidden} pine={r.kind === 'pine'} onSettings={onSettings} />}
+            {r.settings && (
+              <span className="legend-actions" onPointerDown={(e) => e.stopPropagation()}>
+                <button type="button" className="legend-btn" aria-label={`${label} - Settings`} title={`Settings ${label}`} onClick={() => onSettings(r.id)}>
+                  {GEAR}
+                </button>
+              </span>
+            )}
           </div>
         );
       })}
