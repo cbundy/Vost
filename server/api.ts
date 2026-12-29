@@ -1,6 +1,7 @@
 /**
  * The market-data API: `GET /api/providers`, `/api/history`, `/api/symbols`,
- * `/api/search`, `/api/market-info`, `/api/perp-stats`, `/api/options`, `/api/quotes` and `/api/venues`.
+ * `/api/search`, `/api/market-info`, `/api/perp-stats`, `/api/options`,
+ * `/api/options/history`, `/api/quotes` and `/api/venues`.
  * Handlers take their dependencies as a parameter so tests can inject a fake fetch and never touch the network.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -21,7 +22,9 @@ import { createOptionsCache, type OptionsCache } from './options/cache.ts';
 import { createQuoteCache, loadQuotes, parseQuoteItems, QUOTE_BARS, type QuoteCache } from './providers/quoteCache.ts';
 import { findVenues, parseBase } from './providers/venues.ts';
 import { loadOptionsSnapshot } from './options/snapshot.ts';
-import { OPTIONS_CURRENCIES } from '../shared/options.ts';
+import { optionsHistory } from './options/historyQuery.ts';
+import type { OptionsHistoryStore } from './options/historyStore.ts';
+import { OPTIONS_CURRENCIES, type OptionsCurrency } from '../shared/options.ts';
 import { streamingMarketInfo } from '../shared/markets.ts';
 import { readThroughHistory } from './candles/history.ts';
 import { builtHistory } from './providers/built.ts';
@@ -45,6 +48,8 @@ export interface ApiDeps {
   perpStats: PerpStatsCache;
   /** The Deribit options snapshot per currency for `/api/options`, shared by every client. */
   options: OptionsCache;
+  /** The recorded options history for `/api/options/history`; without it the answer holds no rows. */
+  optionsHistory?: OptionsHistoryStore;
   /** The quote per `provider:symbol` for `/api/quotes`, shared by every client. */
   quotes: QuoteCache;
   /** Optional CoinMarketCap key (a secret): with it CoinMarketCap is tried before CoinGecko for the crypto lists. */
@@ -55,7 +60,7 @@ export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
   return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), quotes: createQuoteCache(), ...overrides };
 }
 
-const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/quotes', '/api/venues', '/api/live', '/api/orderflow', '/api/trades', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
+const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/options/history', '/api/quotes', '/api/venues', '/api/live', '/api/orderflow', '/api/trades', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
 
 function provider(url: URL) {
   return providerById(url.searchParams.get('provider') ?? '');
@@ -82,6 +87,13 @@ function parseTime(name: string, raw: string | null): number | undefined {
   if (raw === null) return undefined;
   if (!/^\d+$/.test(raw.trim())) throw new InputError(`${name} must be a unix time in seconds (a non-negative integer)`);
   return Number(raw);
+}
+
+function parseCurrency(url: URL): OptionsCurrency {
+  const raw = (url.searchParams.get('currency') ?? '').trim().toUpperCase();
+  const currency = OPTIONS_CURRENCIES.find((c) => c === raw);
+  if (!currency) throw new InputError(`currency must be ${OPTIONS_CURRENCIES.join(' or ')}`);
+  return currency;
 }
 
 /** Runs a provider call and reports its outcome: a success, or an `UpstreamError` (a caller's mistake is not the provider's health). */
@@ -224,12 +236,21 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
       return deps.perpStats.get(info.id, symbol, () => ask.call(adapter, { fetch: deps.fetch, symbols: deps.symbols }, symbol));
     }
     case '/api/options': {
-      const raw = (url.searchParams.get('currency') ?? '').trim().toUpperCase();
-      const currency = OPTIONS_CURRENCIES.find((c) => c === raw);
-      if (!currency) throw new InputError(`currency must be ${OPTIONS_CURRENCIES.join(' or ')}`);
+      const currency = parseCurrency(url);
       // No abort signal: the load is shared, as for perp stats.
       return deps.options.get(currency, () => loadOptionsSnapshot(currency, { fetch: deps.fetch }));
     }
+    case '/api/options/history':
+      return optionsHistory(
+        deps.optionsHistory,
+        {
+          currency: parseCurrency(url),
+          from: parseTime('from', url.searchParams.get('from')),
+          to: parseTime('to', url.searchParams.get('to')),
+          step: url.searchParams.get('step'),
+        },
+        Math.floor(Date.now() / 1000),
+      );
     case '/api/quotes':
       // No abort signal: the loads are shared, as for perp stats.
       return loadQuotes(deps.quotes, parseQuoteItems(url.searchParams.get('items')), (item) =>

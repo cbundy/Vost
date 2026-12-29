@@ -99,3 +99,33 @@ export interface OptionsSnapshot {
   /** Hourly closes of Deribit's DVOL index over the last 7 days, oldest first: `[time, index points]` (55 is 55% a year). */
   dvol: Array<[number, number]>;
 }
+
+/** One recorded moment of the options history. */
+export interface OptionsHistoryRow {
+  /** Unix seconds, the start of the recording interval. */
+  time: number;
+  /** Deribit's index price. */
+  spot: number;
+  /** As `totalGex`, `aboveSpot` and `belowSpot` of the snapshot. */
+  total: number;
+  above: number;
+  below: number;
+  /** `[strike, net GEX]` over all expiries, ascending by strike. */
+  strikes: Array<[number, number]>;
+}
+
+/**
+ * The answer of `GET /api/options/history`. Its times (`from`, `to`, `since` and each row's `time`) are
+ * unix seconds, as `/api/history` uses them, unlike the snapshot's milliseconds.
+ */
+export interface OptionsHistory {
+  currency: OptionsCurrency;
+  /** Seconds between two recordings. */
+  interval: number;
+  from: number;
+  to: number;
+  /** The oldest recorded time of the currency; null when nothing is recorded. */
+  since: number | null;
+  /** Ascending by time, one row per time. A time the server was not recording has no row. */
+  rows: OptionsHistoryRow[];
+}

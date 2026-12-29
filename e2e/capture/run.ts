@@ -141,6 +141,8 @@ async function main(): Promise<string[]> {
         VOST_STATUS_INTERVAL: '0',
         // The recorder would contact exchanges and change the fake upstream's request logs.
         VOST_RECORD: 'off',
+        // It would call Deribit on every 5-minute boundary, for the same reason.
+        VOST_OPTIONS_RECORD: 'off',
         VOST_DATA_DIR: dataDir,
         VOST_TEST_UPSTREAM: upstream.url,
         // Telegram on, but only ever the fake service's sendMessage.

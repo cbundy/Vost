@@ -6,6 +6,7 @@ import { DEFAULT_POLL_SECONDS } from '../server/live/priceWatch.ts';
 import { SYMBOL_CACHE_MS } from '../server/providers/symbolCache.ts';
 import { QUOTE_MIN_AGE_MS } from '../client/src/lib/quotes.ts';
 import { PERP_STATS_CACHE_MS } from '../server/providers/perpStatsCache.ts';
+import { OPTIONS_RECORD_MS } from '../server/options/recorder.ts';
 
 // These client modules pull in the browser provider registry, so their constants are read from source.
 const fromSource = (file: string, name: string): number => Number(new RegExp(`export const ${name} = ([\\d_]+);`).exec(readFileSync(file, 'utf8'))?.[1].replace(/_/g, ''));
@@ -27,6 +28,7 @@ describe('guide: How often data updates', () => {
     ['SYMBOL_CACHE_MS', `${SYMBOL_CACHE_MS / 3_600_000} hours`],
     ['PERP_STATS_POLL_MS', `every ${PERP_STATS_POLL_MS / 1000} s`],
     ['PERP_STATS_CACHE_MS', `cached for ${PERP_STATS_CACHE_MS / 1000} s`],
+    ['OPTIONS_RECORD_MS', `every ${OPTIONS_RECORD_MS / 60_000} minutes`],
   ])('states %s as "%s"', (_name, text) => {
     expect(section).toContain(text);
   });
