@@ -23,9 +23,15 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for nine of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud and Strike Matrix](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Chain** shows the [option chain](#the-chain). **Volatility** is coming.
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for nine of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud and Strike Matrix](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Volatility** lists [the studies of implied volatility](#volatility). **Chain** shows the [option chain](#the-chain).
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
+
+## Volatility
+
+The **Volatility** tab asks whether volatility is cheap or expensive: how big a move option prices allow for. It lists seven studies: **IV Term Structure**, **Risk Reversal Skew**, **Implied Volatility**, **DVOL**, **IV Smile**, **Volatility Surface** and **IV Rank**. They are on the way; their **+** buttons cannot be used yet.
+
+![The Volatility tab](../evidence/options/options-volatility-desktop.png)
 
 ## The chain
 

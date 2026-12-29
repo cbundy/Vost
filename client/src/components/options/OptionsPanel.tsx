@@ -11,6 +11,7 @@ import { LevelsTab } from './LevelsTab';
 import { tabTarget } from './tabKeys';
 import { headerFigures } from './optionsDashboard';
 import { useOptions } from './useOptions';
+import { VolatilityTab } from './VolatilityTab';
 
 const TABS = ['Levels', 'Flow', 'Volatility', 'Chain'] as const;
 type Tab = (typeof TABS)[number];
@@ -157,10 +158,10 @@ function Tabs({
           <LevelsTab />
         ) : tab === 'Flow' ? (
           <FlowTab snapshot={snapshot} choice={flow} onChoice={onFlow} onOpenExpiry={openChain} />
-        ) : tab === 'Chain' ? (
-          <ChainTab snapshot={snapshot} choice={chain} onChoice={onChain} />
+        ) : tab === 'Volatility' ? (
+          <VolatilityTab />
         ) : (
-          <p className="options-note-sub options-soon">{tab} is coming soon.</p>
+          <ChainTab snapshot={snapshot} choice={chain} onChoice={onChain} />
         )}
       </div>
     </>

@@ -1,5 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import http from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -989,7 +990,16 @@ describe('GET /api/options/history', () => {
 
   it('answers 400 for more rows than the cap, and 200 for the cap or a larger step', async () => {
     const first = NOW - OPTIONS_HISTORY_MAX_ROWS * 300;
-    for (let i = 0; i <= OPTIONS_HISTORY_MAX_ROWS; i++) store.upsert('BTC', row(first + i * 300));
+    // Seeded in one transaction: a commit per row outlasts the test's time limit on a slow (network) temp directory.
+    const db = new DatabaseSync(store.file);
+    const insert = db.prepare('INSERT INTO history (currency, time, spot, total, above, below, strikes) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    db.exec('BEGIN');
+    for (let i = 0; i <= OPTIONS_HISTORY_MAX_ROWS; i++) {
+      const r = row(first + i * 300);
+      insert.run('BTC', r.time, r.spot, r.total, r.above, r.below, JSON.stringify(r.strikes));
+    }
+    db.exec('COMMIT');
+    db.close();
     const over = await ask(`currency=BTC&from=${first}`);
     expect(over.status).toBe(400);
     expect(over.body.error).toMatch(/limit of 2000 rows; pick a shorter span or a larger step/);
