@@ -413,6 +413,59 @@ async function strikeBreakdown(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options?*');
 }
 
+/** Strike Matrix on the daily BTC chart: a column for each of the fake chain's three expiries, then zoomed out in price. */
+async function strikeMatrix(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = page.locator('.legend-row', { hasText: 'Strike Matrix' });
+  const box = async () => (await page.locator('.chart-container').boundingBox())!;
+  const reads = async () => {
+    const expiries = await page.evaluate(() =>
+      fetch('/api/options?currency=BTC')
+        .then((r) => r.json())
+        .then((s: { expiries: number[]; asOf: number }) =>
+          s.expiries.filter((e) => e > s.asOf).slice(0, 4).map((e) => new Date(e).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))),
+    );
+    const texts = await paintedTexts(page, await box());
+    const absent = expiries.filter((day) => !texts.includes(day));
+    const stars = texts.filter((t) => t.startsWith('★')).length;
+    if (expiries.length !== 3 || absent.length > 0 || stars !== 1 || texts.some((t) => t.includes('NaN'))) throw new Error(`the chart reads ${texts.join(' | ')}`);
+    if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('Strike Matrix has a note');
+  };
+
+  await ctx.step('the + of Strike Matrix draws a column per expiry at the right of the BTC chart', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await pricedLikeTheChart(page);
+    await open(ctx, { sidePanel: 'options', timeframe: '1d' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.locator('.options-move-value', { hasText: '±' }).waitFor();
+    await panel.getByRole('button', { name: 'Add Strike Matrix' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await row.waitFor();
+    // The fake chain's strikes lie far apart: show more prices, so that several rows are on screen.
+    await squeezePriceScale(page);
+    await reads();
+  });
+  await ctx.screenshot('strike-matrix');
+
+  if (!narrow) {
+    await ctx.step('zoomed out in price, the rows thin without running into each other', async () => {
+      for (let i = 0; i < 2; i++) await squeezePriceScale(page);
+      await reads();
+    });
+    await ctx.screenshot('strike-matrix-zoomed-out');
+  }
+  await row.hover();
+  await page.getByRole('button', { name: 'Strike Matrix - Remove' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options?*');
+}
+
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
 async function squeezePriceScale(page: Page) {
   const box = (await page.locator('.chart-container').boundingBox())!;
@@ -639,7 +692,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -719,6 +772,7 @@ export const options: Scenario = {
       await dashboard(ctx);
       await oddsCloud(ctx);
       await strikeBreakdown(ctx);
+      await strikeMatrix(ctx);
       await heatmap(ctx);
       await exposureHistory(ctx);
       return;
@@ -920,6 +974,7 @@ export const options: Scenario = {
     await dashboard(ctx);
     await oddsCloud(ctx);
     await strikeBreakdown(ctx);
+    await strikeMatrix(ctx);
     await heatmap(ctx);
     await exposureHistory(ctx);
   },

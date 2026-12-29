@@ -5,7 +5,7 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { downColor, theme, upColor } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -66,6 +66,10 @@ export const STUDY_PLOTS = {
     calls: { key: 'strike-breakdown_Calls', title: 'Calls', color: () => upColor() },
     puts: { key: 'strike-breakdown_Puts', title: 'Puts', color: () => downColor() },
     pain: { key: 'strike-breakdown_Max pain', title: 'Max pain', color: () => theme.amber },
+  },
+  'strike-matrix': {
+    positive: { key: 'strike-matrix_Positive', title: 'Positive', color: () => theme.green },
+    negative: { key: 'strike-matrix_Negative', title: 'Negative', color: () => theme.red },
   },
 } satisfies Record<OptionsStudyKind, Record<string, StudyPlot>>;
 

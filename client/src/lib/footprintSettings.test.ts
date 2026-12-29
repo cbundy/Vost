@@ -33,6 +33,9 @@ const changed: FootprintSettings = {
   vahNaked: true,
   val: false,
   valNaked: true,
+  unfinishedAuctions: false,
+  auctionColor: '#abcdef',
+  highlightRows: 'both',
   imbalance: false,
   stackedMin: 4,
   imbalanceColorText: true,
@@ -70,6 +73,9 @@ describe('footprint settings', () => {
       vahNaked: false,
       val: true,
       valNaked: false,
+      unfinishedAuctions: true,
+      auctionColor: '#f7931a',
+      highlightRows: 'off',
       imbalance: true,
       stackedMin: 0,
       imbalanceColorText: false,
@@ -121,6 +127,14 @@ describe('footprint settings', () => {
     expect(sanitizeFootprintSettings({ showValue: 'no', poc: 0, valNaked: 'yes' })).toEqual(DEFAULT_FOOTPRINT_SETTINGS);
   });
 
+  it('takes the auction colour only as #rrggbb, in lower case, and the highlight only from its list', () => {
+    expect(sanitizeFootprintSettings({ auctionColor: '#ABCDEF' }).auctionColor).toBe('#abcdef');
+    for (const auctionColor of ['orange', '#fff', '#abcdef0', 'text', 0xf7931a, null]) expect(sanitizeFootprintSettings({ auctionColor }).auctionColor).toBe('#f7931a');
+    for (const highlightRows of ['off', 'largest', 'smallest', 'both'] as const) expect(sanitizeFootprintSettings({ highlightRows }).highlightRows).toBe(highlightRows);
+    expect(sanitizeFootprintSettings({ highlightRows: 'huge' }).highlightRows).toBe('off');
+    expect(sanitizeFootprintSettings({ unfinishedAuctions: 'no' }).unfinishedAuctions).toBe(true);
+  });
+
   it('takes each Imbalance option only in its range', () => {
     for (const imbalanceRatio of [1.01, 2.5, 100]) expect(sanitizeFootprintSettings({ imbalanceRatio }).imbalanceRatio).toBe(imbalanceRatio);
     for (const imbalanceRatio of [1, 0.5, 101, Infinity, NaN, '4']) expect(sanitizeFootprintSettings({ imbalanceRatio }).imbalanceRatio).toBe(3);
@@ -158,6 +172,9 @@ describe('footprint settings', () => {
       vahNaked: true,
       val: false,
       valNaked: true,
+      unfinishedAuctions: false,
+      auctionColor: '#abcdef',
+      highlightRows: 'both',
       imbalance: false,
       stackedMin: 4,
       imbalanceColorText: true,

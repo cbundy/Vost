@@ -10238,6 +10238,7 @@ fieldset.settings-row + fieldset.settings-row {
 }
 .fp-settings .ind-choice:disabled,
 .fp-settings .dom-switch:disabled,
+.fp-settings .ind-swatch:disabled,
 .fp-settings .ds-num input:disabled {
   opacity: 0.4;
   cursor: default;

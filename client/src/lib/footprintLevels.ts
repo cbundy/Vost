@@ -20,6 +20,29 @@ export function footprintValueArea(bar: Pick<FootprintBar, 'rows' | 'poc'>, pct:
   return { poc: bar.poc, vah: rows[high].price, val: rows[low].price };
 }
 
+/** Whether the auction at each end of a bar is unfinished: its highest or lowest row had both buying and selling. */
+export function unfinishedAuctions({ rows }: Pick<FootprintBar, 'rows'>): { top: boolean; bottom: boolean } {
+  const both = (row: FootprintBar['rows'][number] | undefined) => row !== undefined && row.buy > 0 && row.sell > 0;
+  return { top: both(rows[0]), bottom: both(rows[rows.length - 1]) };
+}
+
+/**
+ * The rows of a bar with the most and the least volume, each by its lowest price (the lower of equals, as the point of
+ * control); null for a bar without rows.
+ */
+export function extremeRows({ rows }: Pick<FootprintBar, 'rows'>): { largest: number; smallest: number } | null {
+  if (rows.length === 0) return null;
+  let largest = rows[0];
+  let smallest = rows[0];
+  // Highest price first, so an equal later row is the lower one.
+  for (const row of rows) {
+    const volume = row.buy + row.sell;
+    if (volume >= largest.buy + largest.sell) largest = row;
+    if (volume <= smallest.buy + smallest.sell) smallest = row;
+  }
+  return { largest: largest.price, smallest: smallest.price };
+}
+
 export type LevelId = 'poc' | 'vah' | 'val';
 
 export interface BarLevel {

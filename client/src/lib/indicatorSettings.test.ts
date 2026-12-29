@@ -322,6 +322,18 @@ describe('options studies', () => {
     expect(cleanIndicatorDefault('strike-breakdown', { params: { expiry: 9 } }, [])?.params).toEqual({ expiry: 0 });
   });
 
+  it('starts Strike Matrix on four expiries with paint-only Positive and Negative rows', () => {
+    const spec = defaultIndicator('strike-matrix');
+    expect(spec.params).toEqual({ expiries: 4 });
+    expect(indicatorTitle(spec)).toContain('Strike Matrix');
+    expect(plotRowsBuiltin(spec).map((r) => [r.key, r.title, r.paintOnly])).toEqual([
+      ['strike-matrix_Positive', 'Positive', true],
+      ['strike-matrix_Negative', 'Negative', true],
+    ]);
+    const clamped = (expiries: number) => cleanIndicatorDefault('strike-matrix', { params: { expiries } }, [])?.params;
+    expect([clamped(0), clamped(20)]).toEqual([{ expiries: 1 }, { expiries: 8 }]);
+  });
+
   it('gives Exposure History three line rows, broken at gaps, and no inputs', () => {
     expect(defaultIndicator('exposure-history').params).toEqual({});
     expect(plotRowsBuiltin(defaultIndicator('exposure-history')).map((r) => [r.title, r.type, r.paintOnly])).toEqual([

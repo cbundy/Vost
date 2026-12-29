@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderFlowTrade } from '../../../shared/orderFlow';
 import { createFootprint, type FootprintBar } from './footprint';
-import { barLevels, coveredRange, footprintValueArea, nakedEnds, totalProfile } from './footprintLevels';
+import { barLevels, coveredRange, extremeRows, footprintValueArea, nakedEnds, totalProfile, unfinishedAuctions } from './footprintLevels';
 
 /** A bar with these volumes by price, built by the model. */
 function barOf(volumes: Record<number, number>, rowSize = 1): FootprintBar {
@@ -9,6 +9,53 @@ function barOf(volumes: Record<number, number>, rowSize = 1): FootprintBar {
   model.add(Object.entries(volumes).map(([price, size]): OrderFlowTrade => ({ time: 60_000, price: Number(price), size, side: 'buy' })));
   return model.bar(60, rowSize)!;
 }
+
+/** A bar with these [price, sell, buy] rows, built by the model. */
+function twoSided(...rows: [number, number, number][]): FootprintBar {
+  const model = createFootprint({ interval: '1m', anchor: null });
+  model.add(
+    rows.flatMap(([price, sell, buy]) =>
+      (['sell', 'buy'] as const).flatMap((side): OrderFlowTrade[] => {
+        const size = side === 'sell' ? sell : buy;
+        return size > 0 ? [{ time: 60_000, price, size, side }] : [];
+      }),
+    ),
+  );
+  return model.bar(60, 1)!;
+}
+
+describe('unfinishedAuctions', () => {
+  it('is unfinished at each end whose row had both buying and selling', () => {
+    expect(unfinishedAuctions(twoSided([100, 1, 0], [101, 1, 1], [102, 1, 1]))).toEqual({ top: true, bottom: false });
+    expect(unfinishedAuctions(twoSided([100, 1, 1], [101, 1, 1], [102, 0, 1]))).toEqual({ top: false, bottom: true });
+    expect(unfinishedAuctions(twoSided([100, 1, 1], [102, 1, 1]))).toEqual({ top: true, bottom: true });
+    expect(unfinishedAuctions(twoSided([100, 0, 1], [101, 1, 1], [102, 1, 0]))).toEqual({ top: false, bottom: false });
+  });
+
+  it('answers the same for both ends of a one-row bar, and for neither of an empty one', () => {
+    expect(unfinishedAuctions(twoSided([100, 1, 1]))).toEqual({ top: true, bottom: true });
+    expect(unfinishedAuctions(twoSided([100, 0, 1]))).toEqual({ top: false, bottom: false });
+    expect(unfinishedAuctions({ rows: [] })).toEqual({ top: false, bottom: false });
+  });
+});
+
+describe('extremeRows', () => {
+  it('names the rows with the most and the least volume of both sides together', () => {
+    // 100 holds 5, 101 holds 6 and 102 holds 2: neither side alone says so.
+    expect(extremeRows(twoSided([100, 5, 0], [101, 3, 3], [102, 1, 1]))).toEqual({ largest: 101, smallest: 102 });
+  });
+
+  it('takes the lower price on a tie, the largest being the point of control', () => {
+    const bar = twoSided([100, 1, 0], [101, 5, 0], [102, 0, 1], [103, 0, 5]);
+    expect(extremeRows(bar)).toEqual({ largest: 101, smallest: 100 });
+    expect(extremeRows(bar)!.largest).toBe(bar.poc);
+  });
+
+  it('is the one row of a one-row bar twice, and nothing for an empty one', () => {
+    expect(extremeRows(twoSided([100, 1, 1]))).toEqual({ largest: 100, smallest: 100 });
+    expect(extremeRows({ rows: [] })).toBeNull();
+  });
+});
 
 describe('footprintValueArea', () => {
   it('takes the lower price as point of control on a tie', () => {

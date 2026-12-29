@@ -314,8 +314,46 @@ describe('OptionsPrimitive', () => {
     expect(studyNotes([study], interest)).toEqual({ s: 'Only 1 expiry ahead' });
   });
 
+  // Gamma x OI x size x spot^2 x 0.01 = gamma x 1000: the near call at 110 is +2M, the far put at 90 is -4M.
+  const quoted = (type: 'call' | 'put', strike: number, days: number, gamma: number | null) => ({ ...option(type, strike), expiry: snapshot.asOf + days * 86_400_000, gamma });
+  const board = { ...snapshot, instruments: [quoted('call', 110, 1, 2000), quoted('put', 90, 8, 4000)] } as unknown as OptionsSnapshot;
+  const [green, red] = [rgb(theme.green), rgb(theme.red)];
+
+  it('paints one Strike Matrix cell per strike and expiry, shaded by size, under the expiry names, the strongest starred', () => {
+    const { fills, written } = paint('strike-matrix', undefined, board);
+    // Two columns of 44 at the right of a pane of 400, rows at 500 - strike.
+    expect(fills).toEqual([
+      [`rgba(${red},1)`, 357, 403, 43, 14],
+      [`rgba(${green},0.5)`, 313, 383, 43, 14],
+    ]);
+    expect(written.map((w) => [w.text, w.x, w.y])).toEqual([
+      ['Jan 2', 334, 56],
+      ['Jan 9', 378, 56],
+      ['★ -$4.0M', 308, 410],
+    ]);
+    expect(written[2].color).toBe(theme.red);
+  });
+
+  it('hides the cells of a turned off Strike Matrix row and scales the rest without them', () => {
+    const plots = STUDY_PLOTS['strike-matrix'];
+    const off = paint('strike-matrix', { plots: { [plots.negative.key]: { visible: false } } }, board);
+    expect(off.fills.map((f) => f[0])).toEqual([`rgba(${green},1)`]);
+    expect(off.texts).toEqual(['Jan 2', 'Jan 9', '★ +$2.0M']);
+    const none = paint('strike-matrix', { plots: { [plots.negative.key]: { visible: false }, [plots.positive.key]: { visible: false } } }, board);
+    expect([none.fills, none.texts]).toEqual([[], []]);
+  });
+
+  it('notes a Strike Matrix without any gamma exposure, and draws nothing of it', () => {
+    const empty = { ...snapshot, instruments: [quoted('call', 110, 1, null)] } as unknown as OptionsSnapshot;
+    const [study] = optionsStudies([{ ...defaultIndicator('strike-matrix'), id: 'm' }]);
+    expect(studyNotes([study], empty).m).toBe('No gamma exposure to draw');
+    expect(studyNotes([study], board).m).toBeUndefined();
+    const { fills, texts } = paint('strike-matrix', undefined, empty);
+    expect([fills, texts]).toEqual([[], []]);
+  });
+
   it('paints nothing without figures', () => {
-    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud', 'strike-breakdown'] as const) {
+    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud', 'strike-breakdown', 'strike-matrix'] as const) {
       const none = paint(kind, undefined, null);
       expect([none.fills, none.areas, none.texts, none.strokes]).toEqual([[], [], [], 0]);
     }

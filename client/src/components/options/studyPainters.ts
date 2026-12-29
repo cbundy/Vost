@@ -3,7 +3,7 @@
  * touches no other.
  */
 import type { GexRow, OptionsSnapshot } from '../../../../shared/options.ts';
-import { formatExpiryDay, formatStrike } from '../../lib/options';
+import { compactMoney, formatExpiryDay, formatStrike } from '../../lib/options';
 import { FLOW_SIDE, STUDY_PLOTS, type OptionsStudyKind, type OptionsStudySpec, type StudyPlot } from '../../lib/optionsStudies';
 import { resolveRow, withOpacity } from '../../lib/plotStyle';
 import { chartTheme, theme, themeFont } from '../../lib/theme';
@@ -15,6 +15,7 @@ import { curveRuns, gexCurve, NO_GAMMA_FLIP } from './gexCurve';
 import { drawnOdds, oddsBands, type EdgePoint } from './oddsCloud';
 import { breakdown, breakdownBars, breakdownNote, LABEL_LINE, painLabel, painLabelRight, type TextSpan } from './strikeBreakdown';
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
+import { matrixCells, NO_GAMMA_EXPOSURE, strikeMatrix } from './strikeMatrix';
 
 /** What a painter draws with: the pane, the study, the figures and the chart's coordinates. */
 export interface PaintArgs extends MoveView {
@@ -311,6 +312,25 @@ const strikeBreakdown: Painter = {
   note: (spec, snapshot) => breakdownNote(snapshot, spec.params.expiry),
 };
 
+const matrix: Painter = {
+  marks({ ctx, width, height, spec, snapshot, priceToY }) {
+    const plots = STUDY_PLOTS['strike-matrix'];
+    const colors = { positive: paintOf(spec, plots.positive), negative: paintOf(spec, plots.negative) };
+    if (!colors.positive && !colors.negative) return;
+    const board = matrixCells(strikeMatrix(snapshot, spec.params.expiries), width, height, priceToY, (row) => colors[row] !== null);
+    for (const cell of board.cells) {
+      ctx.fillStyle = withOpacity(colors[cell.row]!, cell.alpha * 100);
+      ctx.fillRect(cell.x, cell.y, cell.width, cell.height);
+    }
+    for (const { expiry, x, y } of board.headers) label(ctx, formatExpiryDay(expiry), x, y, theme.muted, 'center');
+    const { top } = board;
+    if (!top) return;
+    const y = Math.min(height - LABEL_LINE / 2, top.y + top.height / 2);
+    label(ctx, `★ ${compactMoney(top.value)}`, board.left - LABEL_PAD, y, colors[top.row]!);
+  },
+  note: (spec, snapshot) => (strikeMatrix(snapshot, spec.params.expiries).rows.length === 0 ? NO_GAMMA_EXPOSURE : null),
+};
+
 export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'gex-profile': profile,
   'expected-move': band,
@@ -322,6 +342,7 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'flow-by-strike': flowByStrike,
   'odds-cloud': oddsCloud,
   'strike-breakdown': strikeBreakdown,
+  'strike-matrix': matrix,
 };
 
 /** The notes of the studies drawn from these figures, by study id. */

@@ -1,9 +1,9 @@
 /**
  * What the Volume Footprint draws beside its rows and figures: each bar's point of control and value area, their naked
- * extensions, the shade behind a bar and the total profile at the pane's right edge.
+ * extensions, its largest and smallest rows, its unfinished auctions, the shade behind a bar and the total profile at the pane's right edge.
  */
 import type { Footprint, FootprintBar } from '../../lib/footprint';
-import { barLevels, coveredRange, footprintValueArea, nakedEnds, totalProfile, type BarLevel, type LevelId } from '../../lib/footprintLevels';
+import { barLevels, coveredRange, extremeRows, footprintValueArea, nakedEnds, totalProfile, unfinishedAuctions, type BarLevel, type LevelId } from '../../lib/footprintLevels';
 import type { FootprintSettings, FootprintUnit } from '../../lib/footprintSettings';
 import { withOpacity } from '../../lib/plotStyle';
 import type { Candle } from '../../types';
@@ -23,6 +23,8 @@ export interface LevelScales {
 
 const BACKGROUND_OPACITY = 8;
 const EXTENSION_OPACITY = 75;
+const LARGEST_ROW_OPACITY = 16;
+const AUCTION_PX = 2;
 const PROFILE_OPACITY = 28;
 const PROFILE_POC_OPACITY = 65;
 /** The share of the pane's width the total profile takes, and its most in pixels. */
@@ -57,8 +59,60 @@ export function paintBackground(ctx: CanvasRenderingContext2D, bar: FootprintBar
   ctx.fillRect(left, top, right - left, y(bar.rows[bar.rows.length - 1].price) - top);
 }
 
-/** One bar's own levels, across its rows. */
-export function paintBarLevels(ctx: CanvasRenderingContext2D, bar: FootprintBar, { rowsLeft, rowsRight }: { rowsLeft: number; rowsRight: number }, { rowSize, y, settings, colors }: LevelScales): void {
+interface RowsSpan {
+  rowsLeft: number;
+  rowsRight: number;
+}
+
+/** A frame `size` pixels thick inside a box. */
+function frame(ctx: CanvasRenderingContext2D, left: number, top: number, width: number, height: number, size: number): void {
+  ctx.fillRect(left, top, width, size);
+  ctx.fillRect(left, top + height - size, width, size);
+  ctx.fillRect(left, top, size, height);
+  ctx.fillRect(left + width - size, top, size, height);
+}
+
+/** The whole pixels of the row at a price, at least `min` tall. */
+function rowBox(price: number, { rowSize, y }: LevelScales, min: number): { top: number; height: number } {
+  const top = Math.round(y(price + rowSize));
+  return { top, height: Math.max(min, Math.round(y(price)) - top) };
+}
+
+/** Picks out the bar's largest row with a faint fill and its smallest with an outline; a row that is both is filled. */
+function paintExtremeRows(ctx: CanvasRenderingContext2D, bar: FootprintBar, { rowsLeft, rowsRight }: RowsSpan, scales: LevelScales): void {
+  const { highlightRows } = scales.settings;
+  const rows = highlightRows === 'off' ? null : extremeRows(bar);
+  if (!rows) return;
+  const largest = highlightRows === 'smallest' ? null : rows.largest;
+  if (largest !== null) {
+    const { top, height } = rowBox(largest, scales, 1);
+    ctx.fillStyle = withOpacity(scales.colors.text, LARGEST_ROW_OPACITY);
+    ctx.fillRect(rowsLeft, top, rowsRight - rowsLeft, height);
+  }
+  if (highlightRows !== 'largest' && rows.smallest !== largest) {
+    const { top, height } = rowBox(rows.smallest, scales, 2);
+    ctx.fillStyle = scales.colors.text;
+    frame(ctx, rowsLeft, top, rowsRight - rowsLeft, height, 1);
+  }
+}
+
+/** Marks each unfinished end with a bar along the outer edge of its row; a one-row bar once. */
+function paintAuctions(ctx: CanvasRenderingContext2D, bar: FootprintBar, { rowsLeft, rowsRight }: RowsSpan, { rowSize, y, settings }: LevelScales): void {
+  if (!settings.unfinishedAuctions) return;
+  const { top, bottom } = unfinishedAuctions(bar);
+  ctx.fillStyle = settings.auctionColor;
+  if (top) ctx.fillRect(rowsLeft, Math.round(y(bar.rows[0].price + rowSize)), rowsRight - rowsLeft, AUCTION_PX);
+  if (bottom && !(top && bar.rows.length === 1)) ctx.fillRect(rowsLeft, Math.round(y(bar.rows[bar.rows.length - 1].price)) - AUCTION_PX, rowsRight - rowsLeft, AUCTION_PX);
+}
+
+/**
+ * One bar's own marks, across its rows: the highlighted rows, the levels over them and the unfinished auctions on top.
+ * Only the levels are cached: the rest is a pass over the bar's few rows.
+ */
+export function paintBarLevels(ctx: CanvasRenderingContext2D, bar: FootprintBar, span: RowsSpan, scales: LevelScales): void {
+  const { rowSize, y, settings, colors } = scales;
+  const { rowsLeft, rowsRight } = span;
+  paintExtremeRows(ctx, bar, span, scales);
   // The POC last, so that it stays on top where the value area ends at its row.
   const levels = [...levelsOf(bar, settings.valueAreaPct, rowSize)].reverse();
   for (const { id, price, label } of levels) {
@@ -69,13 +123,10 @@ export function paintBarLevels(ctx: CanvasRenderingContext2D, bar: FootprintBar,
       line(ctx, rowsLeft, rowsRight, y(price), size);
       continue;
     }
-    const top = Math.round(y(label + rowSize));
-    const height = Math.max(size * 2, Math.round(y(label)) - top);
-    ctx.fillRect(rowsLeft, top, rowsRight - rowsLeft, size);
-    ctx.fillRect(rowsLeft, top + height - size, rowsRight - rowsLeft, size);
-    ctx.fillRect(rowsLeft, top, size, height);
-    ctx.fillRect(rowsRight - size, top, size, height);
+    const { top, height } = rowBox(label, scales, size * 2);
+    frame(ctx, rowsLeft, top, rowsRight - rowsLeft, height, size);
   }
+  paintAuctions(ctx, bar, span, scales);
 }
 
 export interface NakedDrawing extends LevelScales {

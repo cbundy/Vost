@@ -5,6 +5,7 @@ export type DisplayMode = 'split' | 'delta' | 'total' | 'cluster';
 export type RowSplit = 'none' | 'time';
 export type CandleStyle = 'chart' | 'thin' | 'none';
 export type CandlePosition = 'left' | 'right' | 'behind';
+export type HighlightRows = 'off' | 'largest' | 'smallest' | 'both';
 export type ImbalanceMethod = 'diagonal' | 'horizontal';
 
 /** The stats rows, in the order of their chips and of the rows of the strip. */
@@ -64,6 +65,13 @@ export const IMBALANCE_METHOD_OPTIONS: readonly Option<ImbalanceMethod>[] = [
   { value: 'horizontal', label: 'Horizontal' },
 ];
 
+export const HIGHLIGHT_ROW_OPTIONS: readonly Option<HighlightRows>[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'largest', label: 'Largest' },
+  { value: 'smallest', label: 'Smallest' },
+  { value: 'both', label: 'Both' },
+];
+
 export interface FootprintSettings {
   /** What rows, cells, stats and the hover card measure volume in. */
   unit: FootprintUnit;
@@ -100,6 +108,11 @@ export interface FootprintSettings {
   vahNaked: boolean;
   val: boolean;
   valNaked: boolean;
+  /** Marks a bar's top or bottom row that had both buying and selling, in `auctionColor` (`#rrggbb`). */
+  unfinishedAuctions: boolean;
+  auctionColor: string;
+  /** Which of each bar's rows stand out: the one with the most volume, the one with the least, both or neither. */
+  highlightRows: HighlightRows;
   /** Picks out buying or selling that is `imbalanceRatio` times the side it is compared with. */
   imbalance: boolean;
   /** Runs of at least this many imbalanced rows are drawn as zones; 0 draws none. */
@@ -141,6 +154,9 @@ export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
   vahNaked: false,
   val: true,
   valNaked: false,
+  unfinishedAuctions: true,
+  auctionColor: '#f7931a',
+  highlightRows: 'off',
   imbalance: true,
   stackedMin: 0,
   imbalanceColorText: false,
@@ -197,6 +213,9 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
     vahNaked: flag(r.vahNaked, d.vahNaked),
     val: flag(r.val, d.val),
     valNaked: flag(r.valNaked, d.valNaked),
+    unfinishedAuctions: flag(r.unfinishedAuctions, d.unfinishedAuctions),
+    auctionColor: typeof r.auctionColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.auctionColor) ? r.auctionColor.toLowerCase() : d.auctionColor,
+    highlightRows: oneOf(HIGHLIGHT_ROW_OPTIONS, r.highlightRows, d.highlightRows),
     imbalance: flag(r.imbalance, d.imbalance),
     stackedMin: whole(r.stackedMin, MAX_STACKED_MIN, d.stackedMin, 0),
     imbalanceColorText: flag(r.imbalanceColorText, d.imbalanceColorText),

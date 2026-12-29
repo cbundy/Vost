@@ -263,6 +263,10 @@ The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Clou
 
 [Greek Exposure](options.md#studies-on-the-chart) also has **Greek**: **Delta**, **Gamma**, **Vanna** or **Charm**, the dealer exposure its bars show at each strike.
 
+#### Strike Matrix expiries
+
+[Strike Matrix](options.md#studies-on-the-chart) has **Expiries** (4 at the start, 1 to 8): how many columns its board has, the nearest expiry first.
+
 #### Flow by Strike side
 
 [Flow by Strike](options.md#studies-on-the-chart) has **Side**: **Right** (the start) or **Left**, the chart edge its bars grow from. **Move to left** and **Move to right** in the legend row's menu change the same setting.

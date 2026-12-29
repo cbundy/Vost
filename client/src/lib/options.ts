@@ -164,4 +164,4 @@ export const VOL_STUDIES: ReadonlyArray<OptionsStudy> = [
 ];
 
 /** The studies of the lists that can be put on a chart, each with the indicator it adds. The others are yet to come. */
-export const STUDY_KINDS: Partial<Record<StudyId, IndicatorKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'greek-exposure': 'greek-exposure', 'options-heatmap': 'options-heatmap', 'exposure-history': 'exposure-history', 'options-dashboard': 'options-dashboard', 'odds-cloud': 'odds-cloud', 'strike-breakdown': 'strike-breakdown' };
+export const STUDY_KINDS: Partial<Record<StudyId, IndicatorKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'greek-exposure': 'greek-exposure', 'options-heatmap': 'options-heatmap', 'exposure-history': 'exposure-history', 'options-dashboard': 'options-dashboard', 'odds-cloud': 'odds-cloud', 'strike-breakdown': 'strike-breakdown', 'strike-matrix': 'strike-matrix' };
