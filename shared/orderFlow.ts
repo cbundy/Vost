@@ -11,6 +11,9 @@ export const MAX_ORDER_FLOW_SUBS = 8;
 /** Most levels per side a `book` event carries (the ones nearest the touch). */
 export const MAX_BOOK_LEVELS = 1000;
 
+/** What a market without a trade and order book feed is told, by the server and by the panels. */
+export const NO_ORDER_FLOW = 'No order flow for this market';
+
 export type OrderFlowSide = 'buy' | 'sell';
 
 export interface OrderFlowTrade {

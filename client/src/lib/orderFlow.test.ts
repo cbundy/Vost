@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_BOOK_LEVELS, type OrderFlowBook, type OrderFlowTrade } from '../../../shared/orderFlow';
-import { MAX_TRADES, SLOW_RETRY_MS, TOO_MANY, createOrderFlowMux, type OrderFlowMux } from './orderFlow';
+import { MAX_TRADES, SLOW_RETRY_MS, TOO_MANY, createOrderFlowMux, subscribeOrderFlow, type OrderFlowMux } from './orderFlow';
 import type { LiveStatus } from './providers/http';
 
 type Listener = (ev: { data: string }) => void;
@@ -72,6 +72,22 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('shared order flow', () => {
+  it('gives every subscriber of the tab one stream, closed when the last stops', async () => {
+    const a = subscribeOrderFlow('binance', 'btcusdt', {});
+    const b = subscribeOrderFlow('binance', 'BTCUSDT', {});
+    await flush();
+    expect(FakeES.instances).toHaveLength(1);
+    expect(subs(last())).toEqual(['binance:BTCUSDT']);
+    a.stop();
+    await flush();
+    expect(last().closed).toBe(false);
+    b.stop();
+    await flush();
+    expect(last().closed).toBe(true);
+  });
 });
 
 describe('order flow store', () => {

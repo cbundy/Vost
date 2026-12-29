@@ -3,7 +3,7 @@
  * and a book feed, each on its own socket. `orderFlowFeeds()` is the only entry
  * point the order flow relay needs.
  */
-import type { BookLevel, OrderFlowTrade } from '../../shared/orderFlow.ts';
+import { NO_ORDER_FLOW, type BookLevel, type OrderFlowTrade } from '../../shared/orderFlow.ts';
 import type { FetchFn } from '../providers/upstream.ts';
 import { binanceOrderFlowFeeds } from './binanceOrderFlow.ts';
 import { bybitOrderFlowFeeds } from './bybitOrderFlow.ts';
@@ -15,7 +15,7 @@ import { krakenOrderFlowFeeds } from './krakenOrderFlow.ts';
 import { mexcOrderFlowFeeds } from './mexcOrderFlow.ts';
 import { okxOrderFlowFeeds } from './okxOrderFlow.ts';
 
-export const NO_ORDER_FLOW = 'No order flow for this market';
+export { NO_ORDER_FLOW };
 
 /** What a feed reports, in the order it happened. */
 export type OrderFlowItem =

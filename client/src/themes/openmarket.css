@@ -970,11 +970,11 @@
 :root[data-theme='openmarket'] .sidebar .drawer-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   flex: none;
   box-sizing: border-box;
   min-height: 44px;
-  padding: 0 8px 0 14px;
+  padding: 0 4px 0 12px;
   border-bottom: 1px solid var(--border-2);
 }
 
@@ -1007,7 +1007,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
+  width: 18px;
   height: 28px;
   padding: 0;
 }
@@ -1019,7 +1019,7 @@
 
 :root[data-theme='openmarket'] .sidebar .drawer-close {
   flex: none;
-  min-width: 44px;
+  min-width: 36px;
   min-height: 44px;
   border-radius: 4px;
 }
@@ -1191,6 +1191,11 @@
 
 /* Narrow: the overlay drawer starts under the two-row top area. */
 @media (max-width: 900px) {
+  /* A touch target; the desktop panel's is narrower so seven sections sit beside the title. */
+  :root[data-theme='openmarket'] .sidebar.drawer .drawer-close {
+    min-width: 44px;
+  }
+
   :root[data-theme='openmarket'] .sidebar.drawer {
     top: 84px;
   }
@@ -1219,7 +1224,7 @@
   }
 
   :root[data-theme='openmarket'] .sidebar.drawer .drawer-sections .rail-btn {
-    width: 36px;
+    width: 34px;
     height: 36px;
   }
 }

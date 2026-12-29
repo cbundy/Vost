@@ -73,7 +73,7 @@ function binanceDepthStream(symbol: string, futures: boolean): Subscription {
   };
 }
 
-/** `/ws/<symbol>@aggTrade` (futures: `/market/ws/...`): one trade per push, buys and sells in turn. */
+/** `/ws/<symbol>@aggTrade` (futures: `/market/ws/...`): one trade per push, buys and sells in turn, sweeping up to 12 levels. */
 function binanceTradeStream(symbol: string): Subscription {
   let count = 0;
   return {
@@ -82,7 +82,8 @@ function binanceTradeStream(symbol: string): Subscription {
     frame(nowSec) {
       count++;
       const buyerIsMaker = count % 2 === 0;
-      return JSON.stringify({ e: 'aggTrade', E: nowSec * 1000, s: symbol, a: count, p: priceAt(symbol, buyerIsMaker ? -1 : 1), q: size(count), f: count, l: count, T: nowSec * 1000, m: buyerIsMaker });
+      const level = 1 + ((count * 5) % 12);
+      return JSON.stringify({ e: 'aggTrade', E: nowSec * 1000, s: symbol, a: count, p: priceAt(symbol, buyerIsMaker ? -level : level), q: size(count), f: count, l: count, T: nowSec * 1000, m: buyerIsMaker });
     },
   };
 }

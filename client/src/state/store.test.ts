@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_DOM_SETTINGS } from '../lib/domSettings';
 import { afterEachCleanup, chartOf, markUsed, stubStorage, seedRaw, stored, storedRaw, track, snap } from './stateTestKit';
 
 // Compile the store's module graph once, outside any test's time limit: from cold that takes most of 5 s on a loaded machine.
@@ -262,6 +263,40 @@ describe('pane size prefs', () => {
     useStore.getState().setSidePanel('data');
     useStore.getState().setSidePanel('options');
     expect(useStore.getState().sidePanel).toBe('options');
+  });
+
+  it('loads the orderbook section', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...base, sidePanel: 'orderbook' }));
+    const useStore = await fresh();
+    useStore.getState().init();
+    expect(useStore.getState().sidePanel).toBe('orderbook');
+    useStore.getState().setSidePanel('data');
+    useStore.getState().setSidePanel('orderbook');
+    expect(useStore.getState().sidePanel).toBe('orderbook');
+  });
+
+  it('saves the DOM settings and grouping for a fresh store to read, and resets the settings', async () => {
+    seedRaw('prefs.v1', JSON.stringify(base));
+    const first = await fresh();
+    first.getState().init();
+    first.getState().setDomSettings({ svp: false, theme: 'storm' });
+    first.getState().setDomGrouping('binance:BTCUSDT', 25);
+    first.getState().flushPersist();
+    const second = await fresh();
+    second.getState().init();
+    expect(second.getState().domSettings).toMatchObject({ svp: false, delta: true, theme: 'storm' });
+    expect(second.getState().domGrouping).toEqual({ 'binance:BTCUSDT': 25 });
+    second.getState().resetDomSettings();
+    expect(second.getState().domSettings).toMatchObject({ svp: true, theme: 'candles' });
+    expect(second.getState().domGrouping).toEqual({ 'binance:BTCUSDT': 25 });
+  });
+
+  it('drops bad stored DOM settings and groupings', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...base, domSettings: { ps: 'x', theme: 'neon' }, domGrouping: { 'binance:BTCUSDT': 7 } }));
+    const useStore = await fresh();
+    useStore.getState().init();
+    expect(useStore.getState().domSettings).toMatchObject({ ps: true, theme: 'candles' });
+    expect(useStore.getState().domGrouping).toEqual({});
   });
 
   it('loads the object tree section', async () => {
@@ -820,6 +855,8 @@ describe('chart registry and flat prefs', () => {
     indicatorDefaults: { ema: { params: { length: 55 }, hideOn: ['minutes'] } },
     indicatorTemplates: { ema: [{ name: 'Swing', params: { length: 21 }, hideOn: [] }] },
     drawingFavorites: ['ray', 'eraser'],
+    domSettings: { ...DEFAULT_DOM_SETTINGS, svp: false, theme: 'ocean' },
+    domGrouping: { 'binance:BTCUSDT': 10 },
     drawingLastTool: { lines: 'ray', cursors: 'cursor.dot' },
     glyphArmed: { emoji: '1f600' },
     glyphRecent: { emoji: ['1f600'] },

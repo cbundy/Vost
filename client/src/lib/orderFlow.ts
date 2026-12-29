@@ -278,3 +278,10 @@ export function createOrderFlowMux(deps: OrderFlowMuxDeps = {}): OrderFlowMux {
     },
   };
 }
+
+const shared = createOrderFlowMux();
+
+/** Subscribes on the tab's one order flow stream. */
+export function subscribeOrderFlow(providerId: string, symbol: string, listener: OrderFlowListener): { stop(): void } {
+  return shared.subscribe(providerId, symbol, listener);
+}

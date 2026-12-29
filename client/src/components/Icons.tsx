@@ -53,6 +53,16 @@ export const OptionsIcon = () => (
   </Svg>
 );
 
+export const OrderbookIcon = () => (
+  <Svg size={16}>
+    <path d="M4 4v16" />
+    <path d="M4 6h8" />
+    <path d="M4 10h13" />
+    <path d="M4 14h16" />
+    <path d="M4 18h10" />
+  </Svg>
+);
+
 export const ChatIcon = () => (
   <Svg size={16}>
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -291,5 +301,26 @@ export const NotesIcon = () => (
   <Svg>
     <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
     <path d="M14 3v5h5M9 13h6M9 17h6" />
+  </Svg>
+);
+
+export const CloseIcon = () => (
+  <Svg>
+    <path d="M6 6l12 12" />
+    <path d="M18 6 6 18" />
+  </Svg>
+);
+
+/** An anticlockwise arrow: recentre and reset to defaults. */
+export const ResetIcon = () => (
+  <Svg>
+    <path d="M3 12a9 9 0 1 0 2.64-6.36" />
+    <path d="M3 3v6h6" />
+  </Svg>
+);
+
+export const ChevronDownIcon = () => (
+  <Svg size={12}>
+    <path d="m6 9 6 6 6-6" />
   </Svg>
 );
