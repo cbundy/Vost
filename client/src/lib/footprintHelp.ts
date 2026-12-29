@@ -24,7 +24,7 @@ export const FOOTPRINT_HELP = {
   inspector: h('Show hover inspector', 'Shows the figures of the row under the pointer in a card.', 'footprint-display'),
   candle: h('Candle', 'How the candle beside each footprint draws: as on the chart, thin, or not at all.', 'footprint-display'),
   candlePosition: h('Candle Position', 'Where the candle stands: left or right of the rows, or faintly behind them.', 'footprint-display'),
-  preset: h('Classic Presets', 'Puts display mode, rows, candle and stats rows back to the classic footprint. Unit, big trades, the inspector and the Profile tab stay.', 'footprint-display'),
+  preset: h('Classic Presets', 'Puts display mode, rows, candle and stats rows back to the classic footprint. Unit, big trades, the inspector and the Profile and Imbalance tabs stay.', 'footprint-display'),
   stats: h(
     'Stats rows',
     'Adds a strip of numbers to every bar, one row per chip you turn on, such as Volume, Delta (buying minus selling) and Cum Delta (its running total). All are off by default.',
@@ -43,6 +43,15 @@ export const FOOTPRINT_HELP = {
   vahNaked: h('Naked extension', 'Extends a value area high to the right until a later bar trades at it.', 'footprint-profile'),
   val: h('Value Area Low (VAL)', 'Draws a line at the bottom of each bar’s value area.', 'footprint-profile'),
   valNaked: h('Naked extension', 'Extends a value area low to the right until a later bar trades at it.', 'footprint-profile'),
+  imbalance: h('Imbalance', 'Picks out the price rows where buying or selling outweighs the other side by the ratio below: a strip in the buy color at the right edge, in the sell color at the left.', 'footprint-imbalance'),
+  stackedMin: h('Stacked imbalances', 'Draws a zone where at least this many price rows next to each other are imbalanced on the same side. 0 draws none; up to 20.', 'footprint-imbalance'),
+  imbalanceColorText: h('Color text', 'Writes the numbers of imbalanced cells in the buy or sell color.', 'footprint-imbalance'),
+  imbalanceNaked: h('Naked extension', 'Extends each stacked zone to the right until a later bar returns to it. Needs Stacked imbalances above 0.', 'footprint-imbalance'),
+  imbalanceRatio: h('Ratio', 'How many times larger one side must be than the other to count. Above 1, up to 100.', 'footprint-imbalance'),
+  skipZero: h('Skip zero values', 'On, a price with nothing on the other side is never imbalanced. Off, any volume over nothing counts.', 'footprint-imbalance'),
+  imbalanceMethod: h('Method', 'Diagonal compares buying at a price with selling one row below, and selling with buying one row above. Horizontal compares the two sides of the same row.', 'footprint-imbalance'),
+  imbalanceMinVolume: h('Minimum Volume', 'The least volume an imbalanced side needs, in the Unit set on the General tab (coin or USD).', 'footprint-imbalance'),
+  clusterSearch: h('Cluster search', 'A scanner for clusters of volume across bars. Not available yet.', 'footprint-imbalance'),
 } satisfies Record<string, FootprintHelp>;
 
 export type FootprintHelpId = keyof typeof FOOTPRINT_HELP;
