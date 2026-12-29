@@ -1,15 +1,9 @@
 import { useState } from 'react';
 import type { PaperOrder, PaperOrderEdit, TradeSettings, TradingSnapshot } from '../../../../shared/trading.ts';
-import { cancelAllOrders, cancelOrder, editOrder, fmtSize, latestPrice, openOrders } from '../../lib/trading';
+import { cancelAllOrders, cancelOrder, describeOrder, editOrder, FIELD_LABEL, fmtSize, latestPrice, openOrders, type OrderField } from '../../lib/trading';
 import { useStore } from '../../state/store';
-import { Empty, message, providerName, sideText, TradeTable, TYPE_LABEL, typeText, useBusy, useCanTrade, useTimeText } from './common';
+import { Empty, message, providerName, sideText, TradeTable, typeText, useBusy, useCanTrade, useTimeText } from './common';
 import { confirmOrder, confirmTrade } from './confirmTrade';
-
-type Field = 'price' | 'stopPrice' | 'quantity';
-
-const FIELD_LABEL: Record<Field, string> = { price: 'price', stopPrice: 'stop price', quantity: 'size' };
-
-const describe = (o: PaperOrder): string => `${TYPE_LABEL[o.type].toLowerCase()} ${o.side} of ${fmtSize(o.quantity)} ${o.symbol}`;
 
 /** A number that turns into an input when clicked: Enter saves, Escape or leaving drops the edit. */
 function EditableValue({ value, label, disabled, onSave }: { value: number; label: string; disabled: boolean; onSave: (next: number) => void }) {
@@ -50,9 +44,9 @@ function OrderRow({ order, settings, canTrade }: { order: PaperOrder; settings: 
   const busy = isBusy('row');
   const disabled = !canTrade || busy;
 
-  const save = async (field: Field, next: number) => {
+  const save = async (field: OrderField, next: number) => {
     setError(null);
-    const question = { title: 'Change order?', text: `Change the ${FIELD_LABEL[field]} of the ${describe(order)} to ${fmtSize(next)}.`, confirmLabel: 'Change order' };
+    const question = { title: 'Change order?', text: `Change the ${FIELD_LABEL[field]} of the ${describeOrder(order)} to ${fmtSize(next)}.`, confirmLabel: 'Change order' };
     await run('row', 'Could not change the order', async () => {
       const changed = { ...order, [field]: next };
       // A stop-limit that already triggered is a resting limit, as the server sees it.
@@ -70,12 +64,12 @@ function OrderRow({ order, settings, canTrade }: { order: PaperOrder; settings: 
 
   const cancel = async () => {
     setError(null);
-    const question = { title: 'Cancel order?', text: `Cancel the ${describe(order)}.`, confirmLabel: 'Cancel order' };
+    const question = { title: 'Cancel order?', text: `Cancel the ${describeOrder(order)}.`, confirmLabel: 'Cancel order' };
     if (!(await confirmTrade('cancel', settings, question))) return;
     await run('row', 'Could not cancel the order', () => cancelOrder(order.id).then(() => undefined));
   };
 
-  const value = (field: Field, v: number) => <EditableValue value={v} label={FIELD_LABEL[field]} disabled={disabled} onSave={(n) => void save(field, n)} />;
+  const value = (field: OrderField, v: number) => <EditableValue value={v} label={FIELD_LABEL[field]} disabled={disabled} onSave={(n) => void save(field, n)} />;
   const hasStop = order.stopPrice !== undefined && order.triggeredAt === undefined;
 
   return (

@@ -3,9 +3,12 @@ import { useState, type ReactNode } from 'react';
 import type { OrderSide, PaperOrder } from '../../../../shared/trading.ts';
 import { fmtTime } from '../../lib/format';
 import { providers } from '../../lib/providers';
+import { TYPE_LABEL } from '../../lib/trading';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
 import { useTrading } from '../../state/trading';
+
+export { TYPE_LABEL };
 
 export const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -29,8 +32,6 @@ export function useTimeText(): (ms: number) => string {
 }
 
 export const sideText = (side: OrderSide) => <span className={side === 'buy' ? 'up' : 'down'}>{side === 'buy' ? 'Buy' : 'Sell'}</span>;
-
-export const TYPE_LABEL: Record<PaperOrder['type'], string> = { market: 'Market', limit: 'Limit', stop: 'Stop', 'stop-limit': 'Stop limit' };
 
 /** The order type, with a tag on the orders an agent placed. */
 export const typeText = (order: PaperOrder) => (

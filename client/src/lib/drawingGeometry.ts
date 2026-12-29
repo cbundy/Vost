@@ -36,7 +36,7 @@ function computeMedianInterval(times: readonly number[]): number {
 }
 
 /** Index of the last time <= t in an ascending array, or -1. */
-function lastAtOrBefore(times: readonly number[], t: number): number {
+export function lastAtOrBefore(times: readonly number[], t: number): number {
   let lo = 0;
   let hi = times.length - 1;
   let ans = -1;

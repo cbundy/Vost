@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { INDICATOR_META, type IndicatorKind } from '../lib/indicatorCompute';
-import { isOptionsStudy } from '../lib/optionsStudies';
+import { isPaintedStudy } from '../lib/paintedStudies';
 import { ParamSelect } from './ParamSelect';
 import { downloadFile, candlesToCsv, sanitizeFileName } from '../lib/export';
 import { fmtNum, fmtTime } from '../lib/format';
@@ -222,8 +222,8 @@ export function Sidebar({
           return (
             <div className="indicator-item" key={spec.id}>
               <div className="indicator-head">
-                {/* An options study takes its colours from its Style tab rows: the swatch would change nothing. */}
-                {!isOptionsStudy(spec.kind) && (
+                {/* A study the chart paints itself takes its colours from its Style tab rows: the swatch would change nothing. */}
+                {!isPaintedStudy(spec.kind) && (
                   <button
                     className="indicator-color"
                     style={{ background: spec.color }}
@@ -316,7 +316,7 @@ export function Sidebar({
 }
 
 function AddIndicator({ onAdd }: { onAdd: (kind: IndicatorKind) => void }) {
-  const kinds: IndicatorKind[] = ['sma', 'ema', 'bb', 'vwap', 'volume', 'rsi', 'macd', 'pine'];
+  const kinds: IndicatorKind[] = ['sma', 'ema', 'bb', 'vwap', 'volume', 'rsi', 'macd', 'order-book-heatmap', 'pine'];
   return (
     <div className="add-indicator-row">
       <select

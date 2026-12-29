@@ -5,6 +5,7 @@ import { drawingMenuItems } from './chart/drawingMenuItems';
 import { PRICE_SCALE_MODES, type PriceScaleModeId } from '../lib/priceScaleMode';
 import type { DrawingActions, DrawingInfo } from './chart/useDrawingActions';
 import type { MainSeriesApi } from './chart/mainSeries';
+import type { ChartTradeMenu } from './chart/useTradingLines';
 
 interface Menu {
   x: number;
@@ -31,6 +32,7 @@ export function ChartContextMenu({
   onPriceScaleMode,
   autoScale,
   onAutoScale,
+  trading,
 }: {
   containerRef: RefObject<HTMLDivElement | null>;
   seriesRef: RefObject<MainSeriesApi | null>;
@@ -43,6 +45,8 @@ export function ChartContextMenu({
   onPriceScaleMode: (m: PriceScaleModeId) => void;
   autoScale: boolean;
   onAutoScale: (on: boolean) => void;
+  /** Buy and sell at the clicked price; absent where the chart's market cannot be traded. */
+  trading?: ChartTradeMenu;
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -195,6 +199,17 @@ export function ChartContextMenu({
       >
         Remove drawings
       </button>
+      {trading && (
+        <>
+          <div className="chart-context-menu-sep" role="separator" />
+          <div className="chart-context-menu-group">{trading.title}</div>
+          {trading.items(menu.price).map((item) => (
+            <button key={item.key} role="menuitem" disabled={item.disabled} onClick={run(item.run)}>
+              {item.label}
+            </button>
+          ))}
+        </>
+      )}
       <div className="chart-context-menu-sep" role="separator" />
       <div className="chart-context-menu-group" id="chart-context-menu-price-scale">
         Price scale

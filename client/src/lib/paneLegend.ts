@@ -56,6 +56,10 @@ export interface LegendRow {
   pending: boolean;
   /** Why a shown study draws nothing. */
   note?: string;
+  /** The note is a status, drawn as a chip. */
+  chip?: boolean;
+  /** A button after the note. */
+  action?: { label: string; onClick: () => void };
 }
 
 /** A Pine script's input values, in declaration order, as its legend shows them. */
@@ -85,6 +89,8 @@ export function priceLegendRows(
   pineRuns: Record<string, PineRunState>,
   /** Why the chart's options studies have nothing to draw, or null. */
   optionsNote: string | null = null,
+  /** The order book heatmap's status and its retry, or null. */
+  heatmap: { note: string | null; retry?: () => void } | null = null,
 ): LegendRow[] {
   const rows: LegendRow[] = [];
   for (const spec of indicators) {
@@ -121,7 +127,18 @@ export function priceLegendRows(
     // With the inputs off the row is named without them ("EMA", not "EMA 20").
     const name = spec.style?.inputsInStatusLine === false ? indicatorShortName(spec.kind, '') : indicatorTitle(spec);
     const note = !hidden && optionsNote && isOptionsStudy(spec.kind) ? optionsNote : undefined;
-    rows.push({ id: spec.id, kind: 'builtin', name, params: [], hidden, pending: false, ...(note && { note }) });
+    const status = !hidden && spec.kind === 'order-book-heatmap' && heatmap?.note ? heatmap : null;
+    rows.push({
+      id: spec.id,
+      kind: 'builtin',
+      name,
+      params: [],
+      hidden,
+      pending: false,
+      ...(note && { note }),
+      ...(status && { note: status.note!, chip: true }),
+      ...(status?.retry && { action: { label: 'Retry', onClick: status.retry } }),
+    });
   }
   return rows;
 }

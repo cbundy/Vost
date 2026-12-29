@@ -87,7 +87,7 @@ Open them from the menu beside **Trade**. Each change is saved at once, on the s
 | | Show on chart... | Orders, Positions, Fills and PnL: what the chart is to draw of the account |
 | | Drag an order line to move it, Quick trade pill, One-click ladder orders | For order lines on the chart and the price ladder |
 
-The chart does not draw the account yet and there is no price ladder yet: the Show on chart, Drag an order line, Quick trade pill and One-click ladder orders choices are saved for them.
+There is no price ladder yet: the One-click ladder orders choice is saved for it. The others are described under [Trading on the chart](#trading-on-the-chart).
 
 ![Show on chart](../evidence/trading-settings/trading-settings-show-on-chart-desktop.png)
 
@@ -97,6 +97,38 @@ One-click orders come with the price ladder. Whether they are turned on belongs 
 
 - With **Keep the trading key on this browser** on, it is remembered across visits for up to 180 days. With it off, you turn it on again each time you open or reload Vost.
 - It turns off after the **Pause one-click after** time with no activity (mouse or keyboard) in any Vost tab. Time with Vost closed counts too.
+
+## Trading on the chart
+
+A chart of a server market shows the Paper account's rows for that market. Each chart in a [layout](layouts.md) shows its own. Nothing is drawn with the Demo provider or a CSV dataset.
+
+- **Order lines** are dashed, one for each open order, with its side, type, size and an **x**. An order placed by an AI app or the Assistant says **Agent**. A stop-limit order has two lines, its stop and its limit, until the stop is reached.
+- The **position line** is solid, at the average entry price, with Long or Short, the size and the unrealized profit or loss. In [replay](replay.md) the profit or loss is the live one, not that of the replayed price.
+- **Fill marks** are small triangles on the bar of each fill: pointing up under the price for a buy, down above it for a sell.
+
+Turn each of these on or off under **Show on chart** in Trade settings.
+
+![Order lines, the position line and fill marks](../evidence/trading-chart/trading-chart-lines-desktop.png)
+
+### Moving and cancelling an order
+
+Drag an order line, or its label, up or down to change its price. **Escape** during the drag puts it back. When you let go, Vost asks before changing the order (if **Changes** is on under Ask before sending). Turn **Drag an order line to move it** off to keep the lines in place. Press the **x** on a label to cancel its order.
+
+![Confirming an order moved on the chart](../evidence/trading-chart/trading-chart-move-confirm-desktop.png)
+
+### Buying and selling at a price
+
+Right-click the chart to place an order at the price under the pointer, sized with your first size preset. Below the latest price the menu offers a **buy limit** and a **sell stop**, above it a **sell limit** and a **buy stop**: the other two would fill at once.
+
+![The Trade items of the right-click menu](../evidence/trading-chart/trading-chart-menu-below-desktop.png)
+
+### The quick trade pill
+
+Turn on **Quick trade pill** in Trade settings to get **Sell** and **Buy** buttons under the chart's legend. Pick one of your four size presets, then press a button to send a market order at the current price.
+
+![The quick trade pill](../evidence/trading-chart/trading-chart-pill-desktop.png)
+
+The menu and the pill ask before sending as your [confirmations](#confirmations) say.
 
 ## The Paper menu and reset
 

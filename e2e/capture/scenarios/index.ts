@@ -3,6 +3,7 @@ import { indicatorLegend } from './indicator-legend.ts';
 import { alerts } from './alerts.ts';
 import { tradingDock } from './trading-dock.ts';
 import { tradingSettings } from './trading-settings.ts';
+import { tradingChart } from './trading-chart.ts';
 import { appearance } from './appearance.ts';
 import { assistant } from './assistant.ts';
 import { customTimeframe } from './custom-timeframe.ts';
@@ -77,6 +78,7 @@ import { monteCarlo } from './monte-carlo.ts';
 import { optimizer } from './optimizer.ts';
 import { options } from './options.ts';
 import { orderFlowDom } from './order-flow-dom.ts';
+import { orderFlowHeatmap } from './order-flow-heatmap.ts';
 import { outage } from './outage.ts';
 import { serverJobs } from './server-jobs.ts';
 import { intervalPicker } from './interval-picker.ts';
@@ -89,7 +91,7 @@ import { uiAudit } from './ui-audit.ts';
 import { watchlist } from './watchlist.ts';
 
 // Add a scenario: create a file in this folder and list it here.
-const all: Scenario[] = [intervalPicker, alerts, appearance, tradingDock, tradingSettings, assistant, barCountdown, benchmark, highLow, drawingBars, btPineRole, btProgress, btRange, btResults, builtTimeframe, chart, chartHistory, chartPan, chartPanes, chartPerf, chartRange, chartReset, chartTypes, cnHk, compare, connStatus, customTimeframe, docs, drawingChannels, drawingCycles, drawingElliott, drawingFib, drawingFibTrend, drawingForecast, drawingGann, drawingIcons, drawingImage, drawingPitchforks, drawingLines, drawingManage, drawingNotes, drawingPatterns, drawingPositions, drawingPriceMarkers, drawingRail, drawingRanges, drawingShapes, drawingTable, drawingText, drawingToolbar, drawingVolume, drawings, drawingSettings, indicatorLegend, indicatorSettings, layouts, marketInfo, marketsSearch, monteCarlo, networkAudit, optimizer, options, orderFlowDom, outage, paneResize, pineConvert, pineDrawings, pineIndicators, pineLibraries, pinePane, pineRender, pineSecurity, priceScale, replay, responsive, serverJobs, serverSettings, settings, strategyMaker, strategyMakerServer, strategySearch, symbolView, theme, themeScreens, topbar, uiAudit, watchlist, zoneClock];
+const all: Scenario[] = [intervalPicker, alerts, appearance, tradingDock, tradingSettings, tradingChart, assistant, barCountdown, benchmark, highLow, drawingBars, btPineRole, btProgress, btRange, btResults, builtTimeframe, chart, chartHistory, chartPan, chartPanes, chartPerf, chartRange, chartReset, chartTypes, cnHk, compare, connStatus, customTimeframe, docs, drawingChannels, drawingCycles, drawingElliott, drawingFib, drawingFibTrend, drawingForecast, drawingGann, drawingIcons, drawingImage, drawingPitchforks, drawingLines, drawingManage, drawingNotes, drawingPatterns, drawingPositions, drawingPriceMarkers, drawingRail, drawingRanges, drawingShapes, drawingTable, drawingText, drawingToolbar, drawingVolume, drawings, drawingSettings, indicatorLegend, indicatorSettings, layouts, marketInfo, marketsSearch, monteCarlo, networkAudit, optimizer, options, orderFlowDom, orderFlowHeatmap, outage, paneResize, pineConvert, pineDrawings, pineIndicators, pineLibraries, pinePane, pineRender, pineSecurity, priceScale, replay, responsive, serverJobs, serverSettings, settings, strategyMaker, strategyMakerServer, strategySearch, symbolView, theme, themeScreens, topbar, uiAudit, watchlist, zoneClock];
 
 
 export const scenarios = new Map<string, Scenario>();
