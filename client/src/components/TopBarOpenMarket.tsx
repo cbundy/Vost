@@ -20,6 +20,28 @@ import { BRAND_TITLE, BrandMark, type TopBarControls } from './topBarControls';
 
 const paletteCaps = `${keyCap('Mod', IS_MAC)} K`;
 
+/** Opens the indicator browser, and says how many studies the active chart has (there is no limit). */
+export function IndicatorsButton({ count, compact, onOpen }: { count: number; compact: boolean; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`ghost tb-opener tb-opener-indicators${compact ? ' icon' : ''}`}
+      title={`Indicators - ${count} on this chart`}
+      aria-label="Indicators"
+      aria-haspopup="dialog"
+      onClick={(e) => {
+        // Safari does not focus a clicked button; the browser gives the focus back to it.
+        e.currentTarget.focus();
+        onOpen();
+      }}
+    >
+      <IndicatorIcon />
+      {!compact && <span className="btn-label">Indicators</span>}
+      {count > 0 && <span className={compact ? 'badge' : 'tb-count'}>{count}</span>}
+    </button>
+  );
+}
+
 /**
  * The OpenMarket top of the app: a global nav row over a chart toolbar row (docs/spikes/openmarket-theme/tokens.md, "Frame
  * layout" and the placement map). The controls come from the shared hook; what folds into More is `topBarOmSlots`. Undo, Redo, GitHub,
@@ -120,21 +142,7 @@ export function TopBarOpenMarket({
           <div className="topbar-chart-controls">
             <LayoutPicker />
           </div>
-          <button
-            type="button"
-            className={`ghost tb-opener tb-opener-indicators${compact ? ' icon' : ''}`}
-            title="Indicators"
-            aria-label="Indicators"
-            aria-haspopup="dialog"
-            onClick={(e) => {
-              // Safari does not focus a clicked button; the browser gives the focus back to it.
-              e.currentTarget.focus();
-              openIndicatorBrowser();
-            }}
-          >
-            <IndicatorIcon />
-            {!compact && <span className="btn-label">Indicators</span>}
-          </button>
+          <IndicatorsButton count={c.studyCount} compact={compact} onOpen={openIndicatorBrowser} />
           <PanelOpener section="options" label="Options" compact={compact} {...panels} />
           <PanelOpener section="objects" label="Layers" compact={compact} {...panels} />
         </div>

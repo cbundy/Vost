@@ -6,6 +6,12 @@ import { showSideSection } from '../side-panel.ts';
 
 const PREFS = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h' };
 
+/** The study count the toolbar's Indicators button shows; none is shown for a chart without studies. */
+async function studyCount(page: Page): Promise<number> {
+  const count = page.locator('.tb-opener-indicators').locator('.tb-count, .badge');
+  return (await count.count()) === 0 ? 0 : Number(await count.innerText());
+}
+
 /** What must hold of the panel at any width: no sideways scroll, and each study's line cut to one line. */
 async function fits(page: Page, where: string): Promise<void> {
   const l = await page.locator('.options-panel').evaluate((panel) => ({
@@ -192,6 +198,8 @@ export const options: Scenario = {
       else await page.locator('.topbar-toolbar').getByRole('button', { name: 'Options', exact: true }).click();
       await figures.waitFor();
       await fits(page, 'default width');
+      const caption = await panel.locator('.options-caption').innerText();
+      if (caption !== 'GEX Profile and Expected Move · 2 studies') throw new Error(`the caption reads ${caption}`);
       // Seven section buttons still sit beside the title: the header stays one 44px row.
       if (!narrow) {
         const height = await page.locator('#sidebar .drawer-head').evaluate((e) => e.getBoundingClientRect().height);
@@ -363,9 +371,12 @@ export const options: Scenario = {
     await page.locator('.legend-row', { hasText: 'Greek Exposure' }).waitFor({ state: 'detached' });
 
     await ctx.step('“Show levels on chart” puts both studies on the BTC chart', async () => {
+      const before = await studyCount(page);
       await panel.getByRole('button', { name: 'Show levels on chart' }).click();
       await panel.getByRole('button', { name: 'Levels on chart', pressed: true }).waitFor();
       for (const name of ['GEX Profile', 'Expected Move']) await page.locator('.legend-row', { hasText: name }).waitFor();
+      const after = await studyCount(page);
+      if (after !== before + 2) throw new Error(`Indicators counts ${after} studies after ${before}`);
       // The band lies ahead of the last bar and is wider than the bars' range: squeeze the price scale and scroll on.
       const box = await squeezePriceScale(page);
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

@@ -302,6 +302,8 @@ export interface LayoutChartRecord {
   priceScaleMode?: unknown;
   /** Written only when not Candle, for the same reason. */
   chartType?: unknown;
+  /** Written only when not the defaults, for the same reason. */
+  footprintSettings?: unknown;
 }
 
 /** The record `layout.v1` holds, and each named layout keeps as its snapshot. */

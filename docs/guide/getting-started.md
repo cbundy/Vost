@@ -20,7 +20,7 @@ The **chart toolbar** row under it holds, from left to right:
 
 - **Symbol search**, the **Provider** menu and the **timeframe picker**. See [Timeframes](timeframes.md).
 - **Select layout**: how many charts to show. See [Layouts](layouts.md).
-- **Indicators**, which opens the [indicator browser](charts.md#indicators), and **Options** and **Layers**, which open the side panel on its [Options](options.md) and Objects sections.
+- **Indicators**, which opens the [indicator browser](charts.md#indicators) and shows how many studies the chart has, and **Options** and **Layers**, which open the side panel on its [Options](options.md) and Objects sections.
 - At the right, **Chart data** (the database icon, which shows a spinner while loading): a small pop-up with the loaded date range and bar count, the **Build** switch ([Timeframes](timeframes.md)), the **Number of bars** menu when history loads all at once instead of by scrolling (500 to 20k bars; see [Data](data.md#how-history-loads)) and **Load**, which reloads the data.
 - A **Watchlist** button.
 - **Live**, a dot that streams new candles and is on by default for markets that support it: green when live, amber while connecting or reconnecting, red on an error (click it to open the inbox) and grey when off. Hover it for the state in words. See [Charts](charts.md).

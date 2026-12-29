@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { FootprintRow } from '../lib/footprint';
 import { stepDecimals } from '../lib/domLadder';
-import { formatVolume } from '../lib/format';
+import type { FootprintUnit } from '../lib/footprintSettings';
 import { downColor, upColor } from '../lib/theme';
+import { signedVolumeText, volumeText } from './chart/footprintStats';
 
 /** The card of the footprint row under the pointer, in the chart's colours, beside it and kept inside the chart. `x` and `y` are in the price pane. */
-export function FootprintInspector({ row, rowSize, x, y, container }: { row: FootprintRow; rowSize: number; x: number; y: number; container: RefObject<HTMLDivElement | null> }) {
+export function FootprintInspector({ row, rowSize, unit, x, y, container }: { row: FootprintRow; rowSize: number; unit: FootprintUnit; x: number; y: number; container: RefObject<HTMLDivElement | null> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
 
@@ -27,13 +28,12 @@ export function FootprintInspector({ row, rowSize, x, y, container }: { row: Foo
       </div>
       <dl>
         <dt>Buy</dt>
-        <dd style={{ color: upColor() }}>{formatVolume(row.buy)}</dd>
+        <dd style={{ color: upColor() }}>{volumeText(row.buy, unit)}</dd>
         <dt>Sell</dt>
-        <dd style={{ color: downColor() }}>{formatVolume(row.sell)}</dd>
+        <dd style={{ color: downColor() }}>{volumeText(row.sell, unit)}</dd>
         <dt>Delta</dt>
         <dd style={{ color: row.delta >= 0 ? upColor() : downColor() }}>
-          {row.delta > 0 ? '+' : ''}
-          {formatVolume(row.delta)}
+          {signedVolumeText(row.delta, unit)}
         </dd>
         <dt>Trades</dt>
         <dd>{row.trades}</dd>

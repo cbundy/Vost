@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OrderFlowTrade } from '../../../../shared/orderFlow';
 import { createFootprint } from '../../lib/footprint';
+import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../../lib/footprintSettings';
 import { FootprintPrimitive, layoutBar, MIN_BAR_PX, MIN_ROW_PX, type FootprintDrawing } from './footprintPrimitive';
+import { STAT_ROW_PX } from './footprintStats';
 
 const T = 1_699_999_200;
 const trade = (bar: number, price: number, size: number, side: 'buy' | 'sell'): OrderFlowTrade => ({ time: (T + bar * 60) * 1000 + 500, price, size, side });
@@ -14,7 +16,8 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     model,
     candles: Array.from({ length: bars }, (_, i) => candle(i)),
     tick: 1,
-    colors: { buy: '#00ff00', sell: '#ff0000', text: '#ffffff' },
+    settings: DEFAULT_FOOTPRINT_SETTINGS,
+    colors: { buy: '#00ff00', sell: '#ff0000', text: '#ffffff', background: '#000000', line: '#333333' },
     font: 'sans-serif',
   };
   const view = { from: 0, to: bars - 1, spacing, pxPerPrice };
@@ -39,22 +42,23 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     requestUpdate,
   } as never);
   const paint = () => {
-    const rects: { fill: string; x: number; w: number }[] = [];
-    const texts: { text: string; x: number; align: string }[] = [];
+    const rects: { fill: string; x: number; y: number; w: number }[] = [];
+    const texts: { text: string; x: number; y: number; align: string }[] = [];
     const ctx = {
       fillStyle: '',
       textAlign: '',
       save: () => {},
       restore: () => {},
-      fillRect(x: number, _y: number, w: number) {
-        rects.push({ fill: this.fillStyle, x, w });
+      fillRect(x: number, y: number, w: number) {
+        rects.push({ fill: this.fillStyle, x, y, w });
       },
-      fillText(text: string, x: number) {
-        texts.push({ text, x, align: this.textAlign });
+      fillText(text: string, x: number, y: number) {
+        texts.push({ text, x, y, align: this.textAlign });
       },
+      measureText: (text: string) => ({ width: text.length * 6 }),
     };
     const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 1000, height: 600 } }) };
-    prim.paneViews()[0].renderer()!.draw(target as never);
+    for (const v of prim.paneViews()) v.renderer()!.draw(target as never);
     return { rects, texts };
   };
   return { drawing, model, prim, paint, view, x, y, frames, after, requestUpdate };
@@ -74,7 +78,7 @@ describe('FootprintPrimitive', () => {
     s.model.add([trade(1, 100, 4, 'sell'), trade(1, 100, 2, 'buy')]);
     const centre = s.x(1);
     const { rects, texts } = s.paint();
-    expect(texts).toEqual([
+    expect(texts).toMatchObject([
       { text: '4.00', x: centre - 3, align: 'right' },
       { text: '2.00', x: centre + 4, align: 'left' },
     ]);
@@ -130,7 +134,7 @@ describe('FootprintPrimitive', () => {
 
   it('draws nothing and owns nothing without a model', () => {
     const s = setup();
-    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, colors: { buy: '', sell: '', text: '' }, font: '' }));
+    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: { buy: '', sell: '', text: '', background: '', line: '' }, font: '' }));
     expect(prim.owns(T)).toBe(false);
     expect(s.paint().rects).toEqual([]);
   });
@@ -139,7 +143,7 @@ describe('FootprintPrimitive', () => {
     const s = setup();
     s.model.add([trade(1, 100, 4, 'sell'), trade(1, 100, 1, 'buy')]);
     // 20 px a price and a 14 px target: one tick a row.
-    expect(s.prim.inspect(s.x(1) + 10, s.y(100.5))).toEqual({ time: T + 60, rowSize: 1, row: { price: 100, buy: 1, sell: 4, delta: -3, trades: 2 } });
+    expect(s.prim.inspect(s.x(1) + 10, s.y(100.5))).toEqual({ time: T + 60, rowSize: 1, row: { price: 100, buy: 1, sell: 4, delta: -3, trades: 2, slices: [{ buy: 1, sell: 4 }, { buy: 0, sell: 0 }, { buy: 0, sell: 0 }, { buy: 0, sell: 0 }] } });
     expect(s.prim.inspect(s.x(1), s.y(103))).toBeNull();
     expect(s.prim.inspect(s.x(2), s.y(100.5))).toBeNull();
   });
@@ -153,5 +157,177 @@ describe('FootprintPrimitive', () => {
     expect(s.after).toHaveBeenCalledOnce();
     s.prim.update();
     expect(s.frames).toHaveLength(2);
+  });
+});
+
+describe('the footprint settings in the layout', () => {
+  const X = 500;
+  const SPACING = 200;
+  const y = (p: number) => 3000 - p * 20;
+  /** Two rows: 100 sells 4 and buys 1, 101 sells 1 and buys 2. */
+  const model = createFootprint({ interval: '1m', anchor: null });
+  model.add([trade(1, 100, 4, 'sell'), trade(1, 100, 1, 'buy'), trade(1, 101, 1, 'sell'), trade(1, 101, 2, 'buy')]);
+  const lay = (patch: Partial<FootprintSettings>) => {
+    const settings = { ...DEFAULT_FOOTPRINT_SETTINGS, ...patch };
+    return layoutBar(model.bar(T + 60, 1, settings.unit)!, candle(1), X, SPACING, 1, y, settings);
+  };
+  const split = lay({});
+  /** The rows' room: from the left edge of a full sell cell to the right edge of a full buy cell. */
+  const area = { left: Math.min(...split.cells.map((c) => c.x)), right: Math.max(...split.cells.map((c) => c.x + c.width)) };
+  const half = X - area.left;
+
+  it('Delta draws one bar a row from the centre, right and up when positive, left and down when negative', () => {
+    const { cells, numbers } = lay({ display: 'delta' });
+    expect(numbers).toBe(true);
+    expect(cells.map((c) => [c.side, c.text, c.textAlign])).toEqual([
+      ['buy', '+1.00', 'left'],
+      ['sell', '-3.00', 'right'],
+    ]);
+    const [up, down] = cells;
+    expect(up.x).toBe(X + 1);
+    expect(up.width).toBeCloseTo(half / 3);
+    expect(down.x + down.width).toBeCloseTo(X);
+    expect(down.width).toBeCloseTo(half);
+  });
+
+  it('Total draws one neutral bar a row from the left, as long as both sides together', () => {
+    const { cells } = lay({ display: 'total' });
+    expect(cells.map((c) => [c.side, c.text, c.x])).toEqual([
+      ['neutral', '3.00', area.left],
+      ['neutral', '5.00', area.left],
+    ]);
+    expect(cells[1].width).toBeCloseTo(area.right - area.left);
+    expect(cells[0].width).toBeCloseTo((area.right - area.left) * (3 / 5));
+  });
+
+  it('Cluster fills the row with one cell, shaded by volume, the total centred on it', () => {
+    const { cells } = lay({ display: 'cluster' });
+    expect(cells.map((c) => [c.text, c.x, c.strength, c.textAlign])).toEqual([
+      ['3.00', area.left, 3 / 5, 'center'],
+      ['5.00', area.left, 1, 'center'],
+    ]);
+    for (const c of cells) {
+      expect(c.width).toBeCloseTo(area.right - area.left);
+      expect(c.textX).toBeCloseTo((area.left + area.right) / 2);
+    }
+  });
+
+  it('writes its numbers in the unit', () => {
+    expect(lay({ unit: 'usd' }).cells.map((c) => c.text)).toEqual(['$101', '$202', '$400', '$100']);
+    expect(lay({ unit: 'usd', display: 'delta' }).cells.map((c) => c.text)).toEqual(['+$101', '-$300']);
+  });
+
+  it('Split by Time gives each row four parts, left to right, without numbers', () => {
+    const timed = createFootprint({ interval: '1m', anchor: null });
+    timed.add([1, 16, 31, 46].map((s, i) => ({ time: (T + s) * 1000, price: 100, size: i + 1, side: 'buy' as const })));
+    const settings = { ...DEFAULT_FOOTPRINT_SETTINGS, splitRows: 'time' as const, display: 'cluster' as const };
+    const cluster = layoutBar(timed.bar(T, 1)!, candle(0), X, SPACING, 1, y, settings);
+    expect(cluster.numbers).toBe(false);
+    expect(cluster.cells.map((c) => [c.strength, c.text])).toEqual([[0.25, undefined], [0.5, undefined], [0.75, undefined], [1, undefined]]);
+    const width = cluster.cells[0].width;
+    expect(width).toBeCloseTo((area.right - area.left) / 4 - 1);
+    cluster.cells.forEach((c, i) => expect(c.x).toBeCloseTo(area.left + (i * (area.right - area.left)) / 4));
+    // In Split each part has its own centre: buys run right from it.
+    const sides = layoutBar(timed.bar(T, 1)!, candle(0), X, SPACING, 1, y, { ...settings, display: 'split' });
+    expect(sides.cells.map((c) => c.side)).toEqual(['buy', 'buy', 'buy', 'buy']);
+    sides.cells.forEach((c, i) => {
+      expect(c.x).toBeCloseTo(cluster.cells[i].x + (width - 1) / 2 + 1);
+      expect(c.width).toBeCloseTo(((width - 1) / 2) * ((i + 1) / 4));
+    });
+  });
+
+  it('places the candle as the style and the position say', () => {
+    const slot = { left: split.left, right: split.right };
+    expect(split.candle!.x - split.candle!.width / 2).toBeCloseTo(slot.left);
+    expect(split.candle!.x + split.candle!.width / 2).toBeLessThan(area.left);
+
+    const thin = lay({ candle: 'thin' });
+    expect(thin.candle!.width).toBe(2);
+
+    const right = lay({ candlePosition: 'right' });
+    expect(right.candle!.x + right.candle!.width / 2).toBeCloseTo(X + (SPACING * 0.92) / 2);
+    expect(right.candle!.x - right.candle!.width / 2).toBeGreaterThan(Math.max(...right.cells.map((c) => c.x + c.width)));
+    expect(right.candle!.behind).toBe(false);
+
+    const behind = lay({ candlePosition: 'behind' });
+    expect(behind.candle).toMatchObject({ x: X, behind: true });
+    expect(behind.candle!.width).toBeCloseTo(SPACING * 0.92);
+    // With no room to leave for a candle the rows are wider.
+    const none = lay({ candle: 'none' });
+    expect(none.candle).toBeNull();
+    for (const wide of [behind, none]) expect(Math.min(...wide.cells.map((c) => c.x))).toBeLessThan(area.left);
+  });
+
+  it('draws the candle behind the rows faintly', () => {
+    const s = setup();
+    s.model.add([trade(1, 100, 4, 'sell')]);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, candlePosition: 'behind' };
+    const [wick, body] = s.paint().rects;
+    expect([wick.fill, body.fill]).toEqual(['rgba(0,255,0,0.22)', 'rgba(0,255,0,0.22)']);
+    expect(body.w).toBeCloseTo(120 * 0.92);
+  });
+});
+
+describe('FootprintPrimitive with settings', () => {
+  it('uses a fixed row size instead of the automatic one, and plain candles when its rows are too low', () => {
+    const s = setup();
+    s.model.add([trade(1, 100, 4, 'sell'), trade(1, 103, 2, 'buy')]);
+    expect(s.prim.inspect(s.x(1), s.y(100.5))!.rowSize).toBe(1);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, rowTicks: 5 };
+    expect(s.prim.inspect(s.x(1), s.y(104.5))).toMatchObject({ rowSize: 5, row: { price: 100, buy: 2, sell: 4 } });
+    // The label of Auto still says what Auto would use.
+    expect(s.prim.autoTicks()).toBe(1);
+    s.view.pxPerPrice = 1;
+    expect(s.prim.owns(T + 60)).toBe(false);
+    expect(s.prim.autoTicks()).toBe(20);
+  });
+
+  it('knows no automatic row size before a price step', () => {
+    const s = setup();
+    s.drawing.tick = null;
+    expect(s.prim.autoTicks()).toBeNull();
+  });
+
+  it('gives the inspector the row in the unit', () => {
+    const s = setup();
+    s.model.add([trade(1, 100, 4, 'sell')]);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, unit: 'usd' };
+    expect(s.prim.inspect(s.x(1), s.y(100.5))!.row).toMatchObject({ buy: 0, sell: 400 });
+  });
+
+  it('reserves one strip row for each stat, under the visible bars with a footprint', () => {
+    const s = setup();
+    s.model.add([trade(1, 100, 4, 'sell'), trade(2, 101, 2, 'buy')]);
+    expect(s.prim.autoscaleInfo()).toBeNull();
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, stats: ['delta', 'cumDelta'] };
+    const height = 2 * STAT_ROW_PX + 1;
+    expect(s.prim.autoscaleInfo()).toEqual({ priceRange: null, margins: { above: 0, below: height } });
+    const { texts } = s.paint();
+    const strip = texts.filter((t) => t.y > 600 - height);
+    const first = 600 - height + 1 + STAT_ROW_PX / 2;
+    expect(strip.map((t) => [t.text, t.x, t.y])).toEqual([
+      ['-4.00', s.x(1), first],
+      ['-4.00', s.x(1), first + STAT_ROW_PX],
+      ['+2.00', s.x(2), first],
+      ['-2.00', s.x(2), first + STAT_ROW_PX],
+      ['Delta', 48, first],
+      ['Cum delta', 48, first + STAT_ROW_PX],
+    ]);
+    // The strip hides the rows under it, so nothing there is pointed at.
+    s.view.pxPerPrice = 30;
+    const low = 600 - height + 2;
+    expect((600 - low) / s.view.pxPerPrice + 80).toBeGreaterThanOrEqual(81);
+    s.model.add([trade(1, 81, 1, 'buy')]);
+    expect(s.prim.inspect(s.x(1), low)).toBeNull();
+    s.drawing.settings = DEFAULT_FOOTPRINT_SETTINGS;
+    expect(s.prim.inspect(s.x(1), low)).not.toBeNull();
+  });
+
+  it('takes no room for the strip while the chart shows plain candles', () => {
+    const s = setup({ spacing: MIN_BAR_PX - 1 });
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, stats: ['volume'] };
+    s.model.add([trade(1, 100, 4, 'sell')]);
+    expect(s.prim.autoscaleInfo()).toBeNull();
+    expect(s.paint().texts).toEqual([]);
   });
 });

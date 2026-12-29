@@ -7,6 +7,7 @@ import { intervalSeconds, parseInterval, type Interval } from '../../../shared/m
 import type { OrderFlowTrade } from '../../../shared/orderFlow.ts';
 import { bucketStart } from '../../../shared/timeframes.ts';
 import { stepDecimals } from './domLadder';
+import type { FootprintUnit } from './footprintSettings';
 
 /** Most raw trades kept for re-bucketing; the oldest are dropped. */
 export const MAX_FOOTPRINT_TRADES = 200_000;
@@ -14,6 +15,8 @@ export const MAX_FOOTPRINT_TRADES = 200_000;
 export const MAX_FOOTPRINT_BARS = 2000;
 /** The row height the automatic row size aims for, in pixels. */
 export const TARGET_ROW_PX = 14;
+/** The parts a row's time is split into, left to right. */
+export const FOOTPRINT_TIME_SLICES = 4;
 
 /** How trade times fall into bars: the chart's timeframe, and the open time of one of its bars when one is known. */
 export interface FootprintGrid {
@@ -39,6 +42,12 @@ function gridKey({ interval, anchor }: FootprintGrid): string {
   return `${interval}|${phase}`;
 }
 
+/** Volume bought and sold. */
+export interface FootprintSides {
+  buy: number;
+  sell: number;
+}
+
 export interface FootprintRow {
   /** The row's lowest price; it reaches up to `price + rowSize`. */
   price: number;
@@ -46,6 +55,14 @@ export interface FootprintRow {
   sell: number;
   delta: number;
   trades: number;
+  /** The row's volume by when in the bar it traded, `FOOTPRINT_TIME_SLICES` equal parts of it in time order. */
+  slices: FootprintSides[];
+}
+
+/** Only trades at least this large are counted: by size (coin) or by price times size (USD). */
+export interface TradeFilter {
+  minSize: number;
+  unit: FootprintUnit;
 }
 
 /** One bar at one row size. */
@@ -67,23 +84,35 @@ export interface Footprint {
   add(trades: readonly OrderFlowTrade[]): void;
   /** Buckets the kept trades again when the grid puts them in other bars. */
   setGrid(grid: FootprintGrid): void;
+  /** Counts only the trades the filter lets through, folding the kept trades again when it changes; none are lost. */
+  setFilter(filter: TradeFilter | null): void;
   has(barTime: number): boolean;
-  bar(barTime: number, rowSize: number): FootprintBar | null;
+  /** The open times of the bars with counted trades, ascending. */
+  times(): number[];
+  /** Volumes are the size in the base coin, or price times size in USD. */
+  bar(barTime: number, rowSize: number, unit?: FootprintUnit): FootprintBar | null;
   /** The finest decimal step the traded prices are written with, or null before a trade. */
   priceStep(): number | null;
 }
 
+/** Coin and USD volume bought and sold. */
+interface Sums extends FootprintSides {
+  buyUsd: number;
+  sellUsd: number;
+}
+
 interface Level {
-  buy: number;
-  sell: number;
   trades: number;
+  slices: Sums[];
 }
 
 interface Store {
   levels: Map<number, Level>;
-  /** Built rows, until the next trade of this bar or another row size. */
-  built: { rowSize: number; bar: FootprintBar } | null;
+  /** Built rows, until the next trade of this bar, another row size or another unit. */
+  built: { rowSize: number; unit: FootprintUnit; bar: FootprintBar } | null;
 }
+
+const emptyLevel = (): Level => ({ trades: 0, slices: Array.from({ length: FOOTPRINT_TIME_SLICES }, () => ({ buy: 0, sell: 0, buyUsd: 0, sellUsd: 0 })) });
 
 /** The index of the row a price belongs to; the nudge keeps a price on a row's edge in that row despite float division. */
 export const rowIndex = (price: number, rowSize: number): number => Math.floor(price / rowSize + 1e-6);
@@ -91,23 +120,31 @@ export const rowIndex = (price: number, rowSize: number): number => Math.floor(p
 /** The price of row `index`, without the noise of float multiplication. */
 const rowPrice = (index: number, rowSize: number): number => Number((index * rowSize).toFixed(stepDecimals(rowSize)));
 
-function group(levels: ReadonlyMap<number, Level>, rowSize: number): FootprintBar {
-  const byRow = new Map<number, Level>();
+function group(levels: ReadonlyMap<number, Level>, rowSize: number, unit: FootprintUnit): FootprintBar {
+  const buyKey = unit === 'usd' ? 'buyUsd' : 'buy';
+  const sellKey = unit === 'usd' ? 'sellUsd' : 'sell';
+  const byRow = new Map<number, { trades: number; slices: FootprintSides[] }>();
   for (const [price, level] of levels) {
     const index = rowIndex(price, rowSize);
-    const row = byRow.get(index);
-    if (!row) byRow.set(index, { ...level });
-    else {
-      row.buy += level.buy;
-      row.sell += level.sell;
-      row.trades += level.trades;
+    let row = byRow.get(index);
+    if (!row) byRow.set(index, (row = { trades: 0, slices: level.slices.map(() => ({ buy: 0, sell: 0 })) }));
+    row.trades += level.trades;
+    for (let i = 0; i < level.slices.length; i++) {
+      row.slices[i].buy += level.slices[i][buyKey];
+      row.slices[i].sell += level.slices[i][sellKey];
     }
   }
   const out: FootprintBar = { rows: [], buy: 0, sell: 0, volume: 0, delta: 0, trades: 0, poc: 0, maxSide: 0 };
   let most = -1;
-  for (const [index, { buy, sell, trades }] of [...byRow].sort((a, b) => b[0] - a[0])) {
+  for (const [index, { trades, slices }] of [...byRow].sort((a, b) => b[0] - a[0])) {
     const price = rowPrice(index, rowSize);
-    out.rows.push({ price, buy, sell, delta: buy - sell, trades });
+    let buy = 0;
+    let sell = 0;
+    for (const slice of slices) {
+      buy += slice.buy;
+      sell += slice.sell;
+    }
+    out.rows.push({ price, buy, sell, delta: buy - sell, trades, slices });
     out.buy += buy;
     out.sell += sell;
     out.trades += trades;
@@ -129,8 +166,12 @@ export function createFootprint(first: FootprintGrid, limits = { trades: MAX_FOO
   let head = 0;
   const bars = new Map<number, Store>();
   let decimals = -1;
+  let filter: TradeFilter | null = null;
 
   const fold = ({ time, price, size, side }: OrderFlowTrade): void => {
+    // The price step is the market's, whatever is counted.
+    decimals = Math.max(decimals, stepDecimals(price));
+    if (filter && (filter.unit === 'usd' ? price * size : size) < filter.minSize) return;
     const barTime = barOpen(Math.floor(time / 1000), grid);
     let store = bars.get(barTime);
     if (!store) {
@@ -142,13 +183,18 @@ export function createFootprint(first: FootprintGrid, limits = { trades: MAX_FOO
       }
     }
     let level = store.levels.get(price);
-    if (!level) {
-      store.levels.set(price, (level = { buy: 0, sell: 0, trades: 0 }));
-      decimals = Math.max(decimals, stepDecimals(price));
-    }
-    level[side] += size;
+    if (!level) store.levels.set(price, (level = emptyLevel()));
+    const at = Math.floor(((time / 1000 - barTime) / intervalSeconds(grid.interval)) * FOOTPRINT_TIME_SLICES);
+    const slice = level.slices[Math.min(FOOTPRINT_TIME_SLICES - 1, Math.max(0, at))];
+    slice[side] += size;
+    slice[side === 'buy' ? 'buyUsd' : 'sellUsd'] += price * size;
     level.trades++;
     store.built = null;
+  };
+
+  const refold = (): void => {
+    bars.clear();
+    for (let i = head; i < kept.length; i++) fold(kept[i]);
   };
 
   return {
@@ -167,15 +213,21 @@ export function createFootprint(first: FootprintGrid, limits = { trades: MAX_FOO
     setGrid(next) {
       const same = gridKey(next) === gridKey(grid);
       grid = next;
-      if (same) return;
-      bars.clear();
-      for (let i = head; i < kept.length; i++) fold(kept[i]);
+      if (!same) refold();
+    },
+    setFilter(next) {
+      // A threshold of 0 lets every trade through, as no filter does.
+      const wanted = next && next.minSize > 0 ? next : null;
+      if (wanted?.minSize === filter?.minSize && wanted?.unit === filter?.unit) return;
+      filter = wanted;
+      refold();
     },
     has: (barTime) => bars.has(barTime),
-    bar(barTime, rowSize) {
+    times: () => [...bars.keys()].sort((a, b) => a - b),
+    bar(barTime, rowSize, unit = 'coin') {
       const store = bars.get(barTime);
       if (!store) return null;
-      if (store.built?.rowSize !== rowSize) store.built = { rowSize, bar: group(store.levels, rowSize) };
+      if (store.built?.rowSize !== rowSize || store.built.unit !== unit) store.built = { rowSize, unit, bar: group(store.levels, rowSize, unit) };
       return store.built.bar;
     },
     priceStep: () => (decimals < 0 ? null : 1 / 10 ** decimals),
@@ -196,4 +248,60 @@ export function autoRowSize(pricePerPixel: number, tick: number): number {
     }
   }
   return Number((ticks * tick).toPrecision(12));
+}
+
+/** The figures of one bar in the stats strip. */
+export interface BarStats {
+  volume: number;
+  buy: number;
+  sell: number;
+  /** (high + low) / 2 of the bar's candle; null without the candle, as `range` is. */
+  mid: number | null;
+  delta: number;
+  deltaPct: number;
+  /** The running sum of delta from the first collected bar. */
+  cumDelta: number;
+  pocPrice: number;
+  range: number | null;
+  /** Delta minus the previous collected bar's; null for the first. */
+  deltaChange: number | null;
+  /** The volume of the rows above the row with the most. */
+  volAbovePoc: number;
+}
+
+/** The stats of those of `times` that have a footprint. `candles` are the chart's bars at those times. */
+export function barStats(
+  model: Footprint,
+  times: readonly number[],
+  rowSize: number,
+  unit: FootprintUnit,
+  candles: readonly { time: number; high: number; low: number }[],
+): Map<number, BarStats> {
+  const wanted = new Set(times);
+  const candleAt = new Map(candles.filter((c) => wanted.has(c.time)).map((c) => [c.time, c]));
+  const out = new Map<number, BarStats>();
+  let cumDelta = 0;
+  let previous: number | null = null;
+  for (const time of model.times()) {
+    const { rows, buy, sell, volume, delta, poc } = model.bar(time, rowSize, unit)!;
+    cumDelta += delta;
+    if (wanted.has(time)) {
+      const candle = candleAt.get(time);
+      out.set(time, {
+        volume,
+        buy,
+        sell,
+        mid: candle ? (candle.high + candle.low) / 2 : null,
+        delta,
+        deltaPct: volume === 0 ? 0 : (delta / volume) * 100,
+        cumDelta,
+        pocPrice: poc,
+        range: candle ? candle.high - candle.low : null,
+        deltaChange: previous === null ? null : delta - previous,
+        volAbovePoc: rows.reduce((sum, r) => (r.price > poc ? sum + r.buy + r.sell : sum), 0),
+      });
+    }
+    previous = delta;
+  }
+  return out;
 }

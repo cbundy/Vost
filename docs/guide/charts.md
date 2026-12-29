@@ -52,6 +52,8 @@ The one-line legend at the top of the chart shows the symbol, the open, high, lo
 
 Press **Indicators** in the chart toolbar to open the indicator browser over the chart, or press **Add indicator** in the side panel's Indicators section. Type to search by name, category or description, pick a card, and press **+ Add to chart**. The browser stays open so you can add more; close it with Escape, its close button or a click outside it.
 
+The **Indicators** button shows how many studies the active chart has: built-in indicators, options studies and Pine scripts, hidden ones and ones off on this timeframe included. A chart has no limit on how many it can hold.
+
 ![The indicator browser: preview cards on the left, the selected indicator's details on the right](../evidence/indicator-browser/indicator-browser-popular-desktop.png)
 
 - **Popular** has the built-in indicators: SMA, EMA and Bollinger Bands (Trend), VWAP and Volume (Volume), RSI and MACD (Momentum) and the [Order Book Heatmap](order-flow.md#order-book-heatmap) (Order flow). One that is already on the chart reads **Added**.

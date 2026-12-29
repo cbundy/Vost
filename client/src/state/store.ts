@@ -24,6 +24,7 @@ import { sanitizeIndicatorFavorites } from '../lib/indicatorCatalog';
 import * as wl from '../lib/watchlist';
 import { sanitizePriceScaleMode } from '../lib/priceScaleMode';
 import { sanitizeChartType } from '../lib/chartTypes';
+import { isDefaultFootprintSettings, sanitizeFootprintSettings } from '../lib/footprintSettings';
 import { DOCK_DEFAULT, PINE_DEFAULT, SIDEBAR_DEFAULT, sanitizeStoredSize } from '../lib/paneSizes';
 import {
   DEFAULT_ARRANGEMENT_ID,
@@ -94,6 +95,7 @@ interface Prefs {
   btRange?: TimeRange;
   priceScaleMode?: unknown;
   chartType?: unknown;
+  footprintSettings?: unknown;
   sidebarWidth?: number;
   pineWidth?: number;
   dockHeight?: number;
@@ -204,6 +206,7 @@ function chartInitialFrom(p: Partial<Prefs>, custom: readonly Interval[]): Chart
     btRange: sanitizeTimeRange(p.btRange),
     priceScaleMode: sanitizePriceScaleMode(p.priceScaleMode),
     chartType: sanitizeChartType(p.chartType),
+    footprintSettings: sanitizeFootprintSettings(p.footprintSettings),
   };
 }
 
@@ -247,6 +250,7 @@ export function layoutSnapshot(s: Pick<AppState, 'arrangementId' | 'activeChartI
         btRange: c.btRange,
         ...(c.priceScaleMode === 'linear' ? {} : { priceScaleMode: c.priceScaleMode }),
         ...(c.chartType === 'candle' ? {} : { chartType: c.chartType }),
+        ...(isDefaultFootprintSettings(c.footprintSettings) ? {} : { footprintSettings: c.footprintSettings }),
       };
     }),
     sizes: s.layoutSizes,
@@ -501,6 +505,7 @@ export const useStore = create<AppState>()((set, get) => {
       btRange: c.btRange,
       priceScaleMode: c.priceScaleMode,
       ...(c.chartType === 'candle' ? {} : { chartType: c.chartType }),
+      ...(isDefaultFootprintSettings(c.footprintSettings) ? {} : { footprintSettings: c.footprintSettings }),
       sidebarWidth: s.sidebarWidth,
       pineWidth: s.pineWidth,
       dockHeight: s.dockHeight,

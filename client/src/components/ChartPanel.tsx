@@ -55,6 +55,7 @@ import { useOptionsStudies } from './options/useOptionsStudies';
 import { useBookHeatmap } from './chart/useBookHeatmap';
 import { useFootprint } from './chart/useFootprint';
 import { FootprintInspector } from './FootprintInspector';
+import { FootprintSettingsDialog } from './FootprintSettingsDialog';
 import { useTradingLines } from './chart/useTradingLines';
 import { chartPaint } from './chart/chartPaint';
 import { useTapeMarket } from './chart/useTapeMarket';
@@ -405,6 +406,7 @@ export function ChartPanel({
             });
           }
         }
+        if (cs.pane === 'volume') series.attachPrimitive(footprint.stripRoom);
         indMapRef.current.set(`${spec.id}|${cs.key}`, { series, kind: cs.kind });
         const entry = { title: cs.title, color: st.color, series: series as never, ...(cs.pane === 'volume' && { compact: true }) };
         if (cs.pane === 'sub') legendEntries.push(entry);
@@ -466,6 +468,11 @@ export function ChartPanel({
   const optionsNotes = useOptionsStudies(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const footprint = useFootprint(chartApi, chartApi ? mainSeriesRef.current : null, candles, (time) => itemAt(itemsRef.current, time)?.barColor);
+  const footprintUnit = useChart((s) => s.footprintSettings.unit);
+  // Leaving the chart type closes its dialog for good.
+  useEffect(() => {
+    if (!footprint.legend && settingsId === 'volume-footprint') setSettingsId(null);
+  }, [footprint.legend, settingsId, setSettingsId]);
   const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own, footprint.legend), [indicators, timeframe, pineRuns, optionsNotes, heatmap, footprint.legend]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   /* Tape covers the chart, which stays mounted: what it shows is as it was when Tape goes off. */
@@ -1154,7 +1161,8 @@ export function ChartPanel({
       {drawings.picker && isGlyphKind(drawings.picker) && <IconPicker key={drawings.picker} kind={drawings.picker} onPick={drawings.choosePick} onClose={drawings.closePicker} />}
       {drawings.settings && <DrawingSettingsDialog key={drawings.settings.drawing.id} model={drawings.settings} />}
       {active && favorites.length > 0 && <FavoritesBar {...drawingControls} />}
-      {footprint.inspected && <FootprintInspector {...footprint.inspected} container={containerRef} />}
+      {footprint.inspected && <FootprintInspector {...footprint.inspected} unit={footprintUnit} container={containerRef} />}
+      {settingsId === 'volume-footprint' && footprint.legend && <FootprintSettingsDialog autoTicks={footprint.autoTicks} onClose={() => setSettingsId(null)} />}
       <ChartRangeBar chartApi={chartApi} />
       <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} trading={trading.menu} />
       <PriceScaleButtons control={priceScale} mode={priceScaleMode} onMode={setPriceScaleMode} disabled={candles.length === 0} />

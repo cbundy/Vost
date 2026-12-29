@@ -89,6 +89,7 @@ export function useTopBarControls({ onImportCsv, onOpenInbox }: TopBarControlsPr
   const unread = useStore((s) => unreadCount(s.messages));
   const pineOpen = useStore((s) => s.pineOpen);
   const pineCount = useChart((s) => s.indicators.filter((i) => i.kind === 'pine').length);
+  const studyCount = useChart((s) => s.indicators.length);
   const pineRunning = useChart((s) => Object.values(s.pineRuns).some((r) => r.running));
   const togglePineEditor = useStore((s) => s.togglePineEditor);
   const live = useChart((s) => s.live);
@@ -171,6 +172,7 @@ export function useTopBarControls({ onImportCsv, onOpenInbox }: TopBarControlsPr
     activeAlerts,
     pineOpen,
     pineCount,
+    studyCount,
     pineRunning,
     togglePineEditor,
   };

@@ -1,10 +1,11 @@
 /** Feeds and draws the Volume Footprint of one chart, and says what its legend row and hover card show. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { IChartApi, MouseEventParams, Time } from 'lightweight-charts';
+import type { IChartApi, ISeriesPrimitive, MouseEventParams, Time } from 'lightweight-charts';
 import type { Interval } from '../../../../shared/market.ts';
 import { NO_ORDER_FLOW, orderFlowSupport } from '../../../../shared/orderFlow.ts';
 import { inferTick } from '../../lib/domLadder';
-import { createFootprint, type Footprint, type FootprintGrid } from '../../lib/footprint';
+import { createFootprint, type Footprint, type FootprintGrid, type TradeFilter } from '../../lib/footprint';
+import type { FootprintSettings } from '../../lib/footprintSettings';
 import { subscribeOrderFlow, TOO_MANY } from '../../lib/orderFlow';
 import type { FootprintWait } from '../../lib/paneLegend';
 import { chartTheme, downColor, themeFont, upColor } from '../../lib/theme';
@@ -121,9 +122,16 @@ export function openFootprintFeed(
 export interface Footprinting {
   /** The legend row while the chart type is Volume Footprint, else null. */
   legend: { note: string | null; wait?: FootprintWait } | null;
-  /** The row under the pointer, with the pointer's place in the price pane. */
+  /** The row under the pointer, with the pointer's place in the price pane; null with the hover inspector off. */
   inspected: (Inspected & { x: number; y: number }) | null;
+  /** The automatic row size in ticks at the chart's present scale, or null before a price step is known. */
+  autoTicks(): number | null;
+  /** For the other series that reach to the bottom of the price pane (the volume bars): lifts them above the stats strip. */
+  stripRoom: ISeriesPrimitive<Time>;
 }
+
+/** The trades the settings let into the footprint. */
+const filterOf = ({ bigTrades, minVolume, thresholdUnit }: Readonly<FootprintSettings>): TradeFilter | null => (bigTrades ? { minSize: minVolume, unit: thresholdUnit } : null);
 
 /**
  * Trades are collected only while the chart type is Volume Footprint; they belong to the market, so another timeframe
@@ -141,6 +149,7 @@ export function useFootprint(
   const activeDatasetId = useChart((s) => s.activeDatasetId);
   const active = useChart((s) => s.chartType === 'volume-footprint');
   const setChartType = useChart((s) => s.setChartType);
+  const settings = useChart((s) => s.footprintSettings);
   const datasets = useStore((s) => s.datasets);
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
   const supported = orderFlowSupport(market.providerId);
@@ -154,11 +163,11 @@ export function useFootprint(
   const primRef = useRef<FootprintPrimitive | null>(null);
   /** The pointer's place in the price pane, so that the card follows new trades under a still pointer. */
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const live = useRef({ candles, grid, barColor });
-  live.current = { candles, grid, barColor };
+  const live = useRef({ candles, grid, barColor, settings });
+  live.current = { candles, grid, barColor, settings };
 
   const inspect = useRef(() => {
-    const at = pointer.current;
+    const at = live.current.settings.inspector ? pointer.current : null;
     const found = at && primRef.current?.inspect(at.x, at.y);
     setInspected(at && found ? { ...found, ...at } : null);
   }).current;
@@ -169,7 +178,8 @@ export function useFootprint(
       model: feedRef.current?.model ?? null,
       candles: live.current.candles,
       tick: feedRef.current?.tick() ?? null,
-      colors: { buy: upColor(), sell: downColor(), text: chartTheme.text },
+      settings: live.current.settings,
+      colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, line: chartTheme.scaleBorder },
       barColor: (time) => live.current.barColor(time),
       font: themeFont().ui,
     });
@@ -202,6 +212,7 @@ export function useFootprint(
       onStatus: (next) => setStatus({ ...next, key }),
       onData: () => primRef.current?.update(),
     });
+    feed.model.setFilter(filterOf(live.current.settings));
     feedRef.current = feed;
     primRef.current?.update();
     return () => {
@@ -219,6 +230,14 @@ export function useFootprint(
     primRef.current?.update();
   }, [grid.interval, grid.anchor, candles]);
 
+  useEffect(() => {
+    feedRef.current?.model.setFilter(filterOf(settings));
+    primRef.current?.update();
+  }, [settings]);
+
+  const autoTicks = useRef(() => primRef.current?.autoTicks() ?? null).current;
+  const stripRoom = useRef<ISeriesPrimitive<Time>>({ autoscaleInfo: () => primRef.current?.autoscaleInfo() ?? null }).current;
+
   const legend = useMemo((): Footprinting['legend'] => {
     if (!active) return null;
     if (!supported) return { note: NO_ORDER_FLOW };
@@ -227,5 +246,5 @@ export function useFootprint(
     return { note, ...(retry && { wait: { elapsed: elapsed ?? 0, detail, retry, switchToCandle: () => setChartType('candle') } }) };
   }, [active, supported, status, key, setChartType]);
 
-  return { legend, inspected };
+  return { legend, inspected: settings.inspector ? inspected : null, autoTicks, stripRoom };
 }
