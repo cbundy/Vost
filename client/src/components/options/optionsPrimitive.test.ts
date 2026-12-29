@@ -21,7 +21,7 @@ const snapshot = {
 } as unknown as OptionsSnapshot;
 
 /** What a paint of both layers filled, stroked and wrote. */
-function paint(kind: 'gex-profile' | 'expected-move', style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot) {
+function paint(kind: 'gex-profile' | 'expected-move' | 'gex-curve', style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot) {
   const drawing: OptionsDrawing = { studies: optionsStudies([{ ...defaultIndicator(kind), ...(style && { style }) }]), snapshot: held, times: [0, 100, 200] };
   const prim = new OptionsPrimitive(() => drawing);
   const requestUpdate = vi.fn();
@@ -34,6 +34,9 @@ function paint(kind: 'gex-profile' | 'expected-move', style?: IndicatorStyle, he
   const fills: [string, ...number[]][] = [];
   const texts: string[] = [];
   let strokes = 0;
+  /** Each stroked path with its colour, as `[x, y]` points. */
+  const paths: Array<{ color: string; points: number[][] }> = [];
+  let path: number[][] = [];
   const ctx = {
     fillStyle: '',
     save: () => undefined,
@@ -43,15 +46,19 @@ function paint(kind: 'gex-profile' | 'expected-move', style?: IndicatorStyle, he
     },
     fillText: (text: string) => void texts.push(text),
     strokeText: () => undefined,
-    beginPath: () => undefined,
-    moveTo: () => undefined,
-    lineTo: () => undefined,
-    stroke: () => void strokes++,
+    strokeStyle: '',
+    beginPath: () => void (path = []),
+    moveTo: (x: number, y: number) => void path.push([x, y]),
+    lineTo: (x: number, y: number) => void path.push([x, y]),
+    stroke() {
+      strokes++;
+      paths.push({ color: this.strokeStyle, points: path });
+    },
   };
   const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 400, height: 500 } }) };
   for (const view of prim.paneViews()) view.renderer()!.draw(target as never);
   prim.update();
-  return { fills, texts, strokes, requestUpdate };
+  return { fills, texts, strokes, paths, requestUpdate };
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
@@ -79,8 +86,34 @@ describe('OptionsPrimitive', () => {
     expect([texts, strokes]).toEqual([['±10'], 1]);
   });
 
+  const option = (type: 'call' | 'put', strike: number) => ({ type, strike, expiry: snapshot.asOf + 365 * 86_400_000, markIv: 0.2, forward: 100, openInterest: 10, contractSize: 1 });
+  const chain = { ...snapshot, instruments: [option('call', 110), option('put', 90)] } as unknown as OptionsSnapshot;
+
+  it('strokes the GEX curve by sign and the flip across the pane with its price, and no band', () => {
+    const { fills, texts, paths } = paint('gex-curve', undefined, chain);
+    expect(fills).toEqual([]);
+    expect(paths.map((p) => p.color)).toEqual([theme.red, theme.green, '#a855f7']);
+    const [below, above, flip] = paths.map((p) => p.points);
+    // Both runs meet at the right edge, where net GEX is zero, at the flip's height; the largest takes a quarter width.
+    const y = 500 - Math.sqrt(110 * 90) * Math.exp(-0.02);
+    expect(below[below.length - 1]).toEqual(above[0]);
+    expect(above[0][0]).toBe(400);
+    expect(above[0][1]).toBeCloseTo(y, 1);
+    expect(Math.min(...[...below, ...above].map(([x]) => x))).toBeCloseTo(300, 8);
+    expect(flip).toEqual([[0, expect.closeTo(y, 1)], [400, expect.closeTo(y, 1)]]);
+    expect(texts).toEqual(['Gamma flip 98']);
+  });
+
+  it('leaves out the flip with no crossing, and each turned off row of the curve', () => {
+    const calls = { ...snapshot, instruments: [option('call', 110)] } as unknown as OptionsSnapshot;
+    const none = paint('gex-curve', undefined, calls);
+    expect([none.paths.map((p) => p.color), none.texts]).toEqual([[theme.green], []]);
+    const off = paint('gex-curve', { plots: { [STUDY_PLOTS['gex-curve'].flip.key]: { visible: false }, [STUDY_PLOTS['gex-curve'].negative.key]: { visible: false } } }, chain);
+    expect([off.paths.map((p) => p.color), off.texts]).toEqual([[theme.green], []]);
+  });
+
   it('paints nothing without figures', () => {
-    for (const kind of ['gex-profile', 'expected-move'] as const) {
+    for (const kind of ['gex-profile', 'expected-move', 'gex-curve'] as const) {
       const none = paint(kind, undefined, null);
       expect([none.fills, none.texts, none.strokes]).toEqual([[], [], 0]);
     }

@@ -23,7 +23,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** beside each of the two adds one more of it. The other studies' **+** buttons cannot be used yet. **Chain** shows the [option chain](#the-chain). **Flow** and **Volatility** are coming.
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** beside each of the two, and beside [GEX Curve](#studies-on-the-chart), adds one more of it. The other studies' **+** buttons cannot be used yet. **Chain** shows the [option chain](#the-chain). **Flow** and **Volatility** are coming.
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
 
@@ -49,14 +49,18 @@ The **Chain** tab lists what calls and puts cost at each strike around the curre
 
 ## Studies on the chart
 
-GEX Profile and Expected Move are indicators: each has a row in the price legend with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel. They follow the chart's symbol and refresh every 30 seconds, also with the panel closed.
+GEX Profile, Expected Move and GEX Curve are indicators: each has a row in the price legend with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel. They follow the chart's symbol and refresh every 30 seconds, also with the panel closed.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
 
-Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile starts on all expiries. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move.
+- **GEX Curve** shows how the net gamma exposure of all strikes together would change if price moved. For each of many prices above and below the current one, every option's gamma is worked out as though the coin traded there, turned into dollars of exposure as in GEX Profile, and added up, calls plus and puts minus. The result is a curve against the price axis, from the right edge of the chart leftwards: the further left, the larger the exposure at that price, in one colour where it is positive (moves calmer) and another where it is negative (moves bigger). The price where it changes sign, nearest the current price, is the **gamma flip**, drawn as a line across the chart with its price. When the curve does not change sign, there is no line and the legend row says **No gamma flip near spot**. The curve covers at least 15% either side of the current price.
+
+Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile and GEX Curve start on all expiries. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move, **Positive**, **Negative** and **Flip** for the curve.
 
 ![GEX Profile and Expected Move on a BTC chart](../evidence/options/options-studies-desktop.png)
+
+![GEX Curve and the gamma flip on a BTC chart](../evidence/options/options-studies-gex-curve-desktop.png)
 
 ![Expected Move on all expiries, one step per expiry](../evidence/options/options-studies-cone-desktop.png)
 

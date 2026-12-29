@@ -197,11 +197,15 @@ Time 12:40-13:38. Child issue: [#565](https://github.com/cbundy/Vost/issues/565)
 Time 14:18-15:00 and 17:50. Child issue: [#566](https://github.com/cbundy/Vost/issues/566).
 
 - [1420-options-levels](stills/1420-options-levels.png): Options panel, Levels tab
+- [1424-options-levels-list](stills/1424-options-levels-list.png): the Levels list scrolled to its studies, from GEX Profile to Options Dashboard
+- [1427-options-levels-list](stills/1427-options-levels-list.png): the end of the list, from Options Heatmap to Strike Matrix
 - [1436-chart-slots-full-dialog](stills/1436-chart-slots-full-dialog.png): "Your charts are full" dialog after adding a study
 - [1448-options-flow](stills/1448-options-flow.png): Flow tab with top contracts
 - [1454-options-chart-hint](stills/1454-options-chart-hint.png): One-time hint popover on the chart
 - [1457-options-volatility](stills/1457-options-volatility.png): Volatility tab
 - [1750-options-chain](stills/1750-options-chain.png): Chain tab, loaded
+
+The list shows the start of each study's description. The video never shows GEX Curve or a study listed after it drawn on the chart, so their form in Vost comes from their descriptions.
 
 The video never opens **Full chain** or **Flow Tape** (checked frame by frame at 14:59-15:04 and 17:46-17:52; 15:00 shows the Chain tab loading), so their form in Vost comes from [#627](https://github.com/cbundy/Vost/issues/627), not from the video.
 

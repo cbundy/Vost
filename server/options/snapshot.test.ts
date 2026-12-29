@@ -39,7 +39,7 @@ describe('options snapshot', () => {
     // Only A-C counts: gamma x 10 x 100^2 x 0.01.
     expect(snapshot.summary.totalGex).toBeCloseTo(0.01985 * 1000, 1);
     expect(snapshot.asOf).toBe(NOW);
-    expect(JSON.stringify(snapshot)).not.toContain('contractSize');
+    expect(snapshot.instruments.map((i) => i.contractSize)).toEqual([1, 1, 1]);
   });
 
   it('gives each instrument the forward its book prices were converted at, not spot', async () => {

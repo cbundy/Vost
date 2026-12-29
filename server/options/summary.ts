@@ -4,11 +4,8 @@
  */
 import type { ExpectedMove, GexRow, OptionInstrument, OptionsSummary } from '../../shared/options.ts';
 
-/** One option as the figures read it: the answered instrument plus what only the server needs. */
-export interface ChainOption extends OptionInstrument {
-  forward: number;
-  contractSize: number;
-}
+/** One option as the figures read it: the answered instrument. */
+export type ChainOption = OptionInstrument;
 
 /** The expiries after `now`, nearest first, each with its options. */
 function futureExpiries(chain: ChainOption[], now: number): Array<[number, ChainOption[]]> {

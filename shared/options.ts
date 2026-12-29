@@ -24,6 +24,8 @@ export interface OptionInstrument {
   /** The USD forward of the option's expiry (Deribit's `underlying_price`): a price over it is the price in the coin. */
   forward: number;
   openInterest: number;
+  /** Coins of the underlying one contract is for (Deribit's `contract_size`). */
+  contractSize: number;
   /** Contracts traded in the last 24 hours. */
   volume: number;
   /** Forward delta and gamma from the mark IV; null for an expired or zero-IV instrument. */

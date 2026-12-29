@@ -96,6 +96,8 @@ export function priceLegendRows(
   optionsNote: string | null = null,
   /** The order book heatmap's status and its retry, or null. */
   heatmap: { note: string | null; retry?: () => void } | null = null,
+  /** What one options study has to say about its own figures, by id; `optionsNote` wins. */
+  studyNotes: Readonly<Record<string, string>> = {},
 ): LegendRow[] {
   const rows: LegendRow[] = [];
   for (const spec of indicators) {
@@ -134,7 +136,7 @@ export function priceLegendRows(
     }
     // With the inputs off the row is named without them ("EMA", not "EMA 20").
     const name = spec.style?.inputsInStatusLine === false ? indicatorShortName(spec.kind, '') : indicatorTitle(spec);
-    const note = !hidden && optionsNote && isOptionsStudy(spec.kind) ? optionsNote : undefined;
+    const note = !hidden && isOptionsStudy(spec.kind) ? (optionsNote ?? studyNotes[spec.id]) : undefined;
     const status = !hidden && spec.kind === 'order-book-heatmap' && heatmap?.note ? heatmap : null;
     rows.push({
       id: spec.id,

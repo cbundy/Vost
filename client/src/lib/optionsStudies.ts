@@ -5,7 +5,7 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { theme } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -27,6 +27,11 @@ export const STUDY_PLOTS = {
   },
   'expected-move': {
     band: { key: 'expected-move_Band', title: 'Band', color: () => '#3b82f6' },
+  },
+  'gex-curve': {
+    positive: { key: 'gex-curve_Positive', title: 'Positive', color: () => theme.green },
+    negative: { key: 'gex-curve_Negative', title: 'Negative', color: () => theme.red },
+    flip: { key: 'gex-curve_Flip', title: 'Flip', color: () => '#a855f7' },
   },
 } satisfies Record<OptionsStudyKind, Record<string, StudyPlot>>;
 
