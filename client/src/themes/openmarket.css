@@ -744,10 +744,6 @@
     flex: none;
     width: 84px;
   }
-
-  :root[data-theme='openmarket'] .topbar-om .topbar-scroll .field select {
-    width: 64px;
-  }
 }
 
 /* frame: left toolbar (docs/spikes/openmarket-theme/tokens.md "Left tool sidebar") */
