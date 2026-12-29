@@ -82,6 +82,13 @@ export interface FootprintBar {
 
 export interface Footprint {
   add(trades: readonly OrderFlowTrade[]): void;
+  /**
+   * Adds past trades, ascending and all older than every past trade already held; the trade cap drops past trades
+   * first. Returns how many were kept: the newest ones.
+   */
+  addHistory(trades: readonly OrderFlowTrade[]): number;
+  /** Drops the past trades at or after `time` (ms); live ones stay. */
+  cutHistory(time: number): void;
   /** Buckets the kept trades again when the grid puts them in other bars. */
   setGrid(grid: FootprintGrid): void;
   /** Counts only the trades the filter lets through, folding the kept trades again when it changes; none are lost. */
@@ -164,6 +171,8 @@ export function createFootprint(first: FootprintGrid, limits = { trades: MAX_FOO
   /** The kept trades are `kept` from `head` on. */
   let kept: OrderFlowTrade[] = [];
   let head = 0;
+  /** The first this many of them are past trades (`addHistory`), in time order. */
+  let past = 0;
   const bars = new Map<number, Store>();
   let decimals = -1;
   let filter: TradeFilter | null = null;
@@ -201,7 +210,10 @@ export function createFootprint(first: FootprintGrid, limits = { trades: MAX_FOO
     add(trades) {
       for (const trade of trades) {
         kept.push(trade);
-        if (kept.length - head > limits.trades) head++;
+        if (kept.length - head > limits.trades) {
+          head++;
+          if (past > 0) past--;
+        }
         fold(trade);
       }
       // Compacted now and then, so that dropping costs nothing per trade.
@@ -209,6 +221,24 @@ export function createFootprint(first: FootprintGrid, limits = { trades: MAX_FOO
         kept = kept.slice(head);
         head = 0;
       }
+    },
+    addHistory(trades) {
+      const room = Math.max(0, limits.trades - (kept.length - head));
+      const taken = trades.slice(Math.max(0, trades.length - room));
+      kept = taken.concat(kept.slice(head));
+      head = 0;
+      past += taken.length;
+      for (const trade of taken) fold(trade);
+      return taken.length;
+    },
+    cutHistory(time) {
+      let from = head + past;
+      while (from > head && kept[from - 1].time >= time) from--;
+      const cut = head + past - from;
+      if (cut === 0) return;
+      kept.splice(from, cut);
+      past -= cut;
+      refold();
     },
     setGrid(next) {
       const same = gridKey(next) === gridKey(grid);

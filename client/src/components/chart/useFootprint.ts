@@ -1,13 +1,16 @@
 /** Feeds and draws the Volume Footprint of one chart, and says what its legend row and hover card show. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IChartApi, ISeriesPrimitive, MouseEventParams, Time } from 'lightweight-charts';
-import type { Interval } from '../../../../shared/market.ts';
+import { intervalSeconds, type Interval } from '../../../../shared/market.ts';
 import { NO_ORDER_FLOW, orderFlowSupport } from '../../../../shared/orderFlow.ts';
+import { catalogEntry } from '../../../../shared/providerCatalog.ts';
 import { inferTick } from '../../lib/domLadder';
 import { createFootprint, type Footprint, type FootprintGrid, type TradeFilter } from '../../lib/footprint';
 import type { FootprintSettings } from '../../lib/footprintSettings';
 import { subscribeOrderFlow, TOO_MANY } from '../../lib/orderFlow';
 import type { FootprintWait } from '../../lib/paneLegend';
+import { fetchTradeHistoryApi } from '../../lib/providers/api';
+import { createTradeHistoryPager, describeHistory, type FootprintHistoryNote, type TradeHistoryPagerOptions, type TradeHistoryState } from '../../lib/tradeHistory';
 import { chartTheme, downColor, themeFont, upColor } from '../../lib/theme';
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
@@ -18,25 +21,40 @@ import type { MainSeriesApi } from './mainSeries';
 
 /** How often the clock is looked at while no trade has arrived, and the book at the price step. */
 const CLOCK_MS = 250;
+/** How long the history waits for the first live trade, to end where the live trades begin. */
+export const HISTORY_WAIT_MS = 3000;
 
-/** What the footprint's legend row says while nothing has traded, and how to try again. */
+/**
+ * What the footprint's legend row says while nothing has traded and how to try again, and where the history stands.
+ */
 export interface FootprintFeedStatus {
   note: string | null;
   elapsed?: number;
   detail?: string;
   retry?: () => void;
+  history?: TradeHistoryState;
 }
 
 export interface FootprintFeed {
   model: Footprint;
+  /** The open time (ms) of the chart's oldest bar, which the history reaches back to. */
+  setRangeStart(time: number): void;
+  /** Every trade from this time (ms) on is held; null while the history is not yet known or still loading. */
+  coveredFrom(): number | null;
+  retryHistory(): void;
   /** The market's price step from its order book, or null before one. */
   tick(): number | null;
   stop(): void;
 }
 
 /**
- * Collects one market's trades into a footprint until stopped. `onStatus` is told the legend whenever it changes,
- * `onData` whenever the footprint or the price step does.
+ * Collects one market's trades into a footprint until stopped: the live ones and, before them, the exchange's recent
+ * history. `onStatus` is told the legend whenever it changes, `onData` whenever the footprint, its coverage or the price
+ * step does.
+ *
+ * The history ends before the seam and the live trades take over there, so that each trade counts once. The seam is the
+ * earliest live trade seen when the history is asked for, or the moment of subscribing when none has come in
+ * `HISTORY_WAIT_MS`; an older live trade arriving later moves it down, cutting the history it covers.
  */
 export function openFootprintFeed(
   providerId: string,
@@ -44,9 +62,13 @@ export function openFootprintFeed(
   grid: FootprintGrid,
   on: { onStatus(status: FootprintFeedStatus): void; onData(): void },
   subscribe: typeof subscribeOrderFlow = subscribeOrderFlow,
+  fetchPage: TradeHistoryPagerOptions['fetchPage'] = (start, signal) => fetchTradeHistoryApi(providerId, symbol, start, signal),
 ): FootprintFeed {
   const model = createFootprint(grid);
-  let since = Date.now();
+  const subscribed = Date.now();
+  let since = subscribed;
+  let seam: number | null = null;
+  let waitForLive: ReturnType<typeof setTimeout> | undefined;
   let tick: number | null = null;
   let traded = false;
   let refused = false;
@@ -58,12 +80,16 @@ export function openFootprintFeed(
 
   const say = (): void => {
     const elapsed = Math.floor((Date.now() - since) / 1000);
-    const status: FootprintFeedStatus = refused
-      ? { note: NO_ORDER_FLOW }
-      : traded
-        ? { note: null }
-        : { note: limited ? TOO_MANY : `Waiting on network ${elapsed}s`, elapsed, ...(detail !== undefined && { detail }), retry };
-    const key = `${status.note}|${status.detail}|${status.elapsed}`;
+    const history = refused ? null : pager.state();
+    const status: FootprintFeedStatus = {
+      ...(refused
+        ? { note: NO_ORDER_FLOW }
+        : traded
+          ? { note: null }
+          : { note: limited ? TOO_MANY : `Waiting on network ${elapsed}s`, elapsed, ...(detail !== undefined && { detail }), retry }),
+      ...(history && { history }),
+    };
+    const key = `${status.note}|${status.detail}|${status.elapsed}|${JSON.stringify(history)}`;
     if (key === said) return;
     said = key;
     on.onStatus(status);
@@ -78,12 +104,33 @@ export function openFootprintFeed(
     say();
   };
 
+  const pager = createTradeHistoryPager({
+    fetchPage,
+    onPage: (trades) => {
+      const older = trades.filter((t) => t.time < seam!);
+      const dropped = older.length - model.addHistory(older);
+      on.onData();
+      return dropped;
+    },
+    onState: () => {
+      say();
+      on.onData();
+    },
+  });
+  const startHistory = (at: number): void => {
+    clearTimeout(waitForLive);
+    seam = at;
+    pager.start(at);
+  };
+
   const handle = subscribe(providerId, symbol, {
     onStatus: (status, next) => {
       if (stopped) return;
       if (next === NO_ORDER_FLOW) {
         refused = true;
         stopClock();
+        clearTimeout(waitForLive);
+        pager.stop();
       }
       limited = next === TOO_MANY;
       detail = status === 'error' || status === 'reconnecting' ? next : undefined;
@@ -96,7 +143,13 @@ export function openFootprintFeed(
     },
     onTrades: (trades) => {
       if (stopped) return;
+      const earliest = trades.reduce((min, t) => Math.min(min, t.time), Infinity);
+      if (seam !== null && earliest < seam) {
+        seam = earliest;
+        model.cutHistory(seam);
+      }
       model.add(trades);
+      if (seam === null && trades.length > 0) startHistory(earliest);
       if (!traded && trades.length > 0) {
         traded = true;
         stopClock();
@@ -106,13 +159,23 @@ export function openFootprintFeed(
     },
   });
   say();
+  if (seam === null && !refused) waitForLive = setTimeout(() => startHistory(subscribed), HISTORY_WAIT_MS);
   if (!traded && !refused) clock = setInterval(say, CLOCK_MS);
 
   return {
     model,
     tick: () => tick,
+    setRangeStart: (time) => pager.setRangeStart(time),
+    coveredFrom() {
+      const history = pager.state();
+      if (seam === null || !history || history.status === 'loading') return null;
+      return history.status === 'unavailable' ? seam : Math.min(history.coveredFrom ?? seam, seam);
+    },
+    retryHistory: () => pager.retry(),
     stop() {
       stopped = true;
+      clearTimeout(waitForLive);
+      pager.stop();
       stopClock();
       handle.stop();
     },
@@ -121,7 +184,7 @@ export function openFootprintFeed(
 
 export interface Footprinting {
   /** The legend row while the chart type is Volume Footprint, else null. */
-  legend: { note: string | null; wait?: FootprintWait } | null;
+  legend: { note: string | null; wait?: FootprintWait; history?: FootprintHistoryNote } | null;
   /** The row under the pointer, with the pointer's place in the price pane; null with the hover inspector off. */
   inspected: (Inspected & { x: number; y: number }) | null;
   /** The automatic row size in ticks at the chart's present scale, or null before a price step is known. */
@@ -151,6 +214,7 @@ export function useFootprint(
   const setChartType = useChart((s) => s.setChartType);
   const settings = useChart((s) => s.footprintSettings);
   const datasets = useStore((s) => s.datasets);
+  const timeZone = useStore((s) => s.timeZone);
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
   const supported = orderFlowSupport(market.providerId);
   const key = `${market.providerId}:${market.symbol.toUpperCase()}`;
@@ -180,6 +244,8 @@ export function useFootprint(
       tick: feedRef.current?.tick() ?? null,
       settings: live.current.settings,
       colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, line: chartTheme.scaleBorder },
+      coveredFrom: feedRef.current?.coveredFrom() ?? null,
+      barSeconds: intervalSeconds(live.current.grid.interval),
       barColor: (time) => live.current.barColor(time),
       font: themeFont().ui,
     });
@@ -206,6 +272,12 @@ export function useFootprint(
     };
   }, [chart, series, active, inspect]);
 
+  /** The history reaches back to the oldest loaded bar. */
+  const reachBack = (): void => {
+    const first = live.current.candles[0];
+    if (first) feedRef.current?.setRangeStart(first.time * 1000);
+  };
+
   useEffect(() => {
     if (!active || !supported) return;
     const feed = openFootprintFeed(market.providerId, market.symbol, live.current.grid, {
@@ -214,6 +286,7 @@ export function useFootprint(
     });
     feed.model.setFilter(filterOf(live.current.settings));
     feedRef.current = feed;
+    reachBack();
     primRef.current?.update();
     return () => {
       feed.stop();
@@ -227,6 +300,7 @@ export function useFootprint(
 
   useEffect(() => {
     feedRef.current?.model.setGrid(live.current.grid);
+    reachBack();
     primRef.current?.update();
   }, [grid.interval, grid.anchor, candles]);
 
@@ -242,9 +316,13 @@ export function useFootprint(
     if (!active) return null;
     if (!supported) return { note: NO_ORDER_FLOW };
     if (status?.key !== key) return { note: null };
-    const { note, elapsed, detail, retry } = status;
-    return { note, ...(retry && { wait: { elapsed: elapsed ?? 0, detail, retry, switchToCandle: () => setChartType('candle') } }) };
-  }, [active, supported, status, key, setChartType]);
+    const { note, elapsed, detail, retry, history } = status;
+    return {
+      note,
+      ...(retry && { wait: { elapsed: elapsed ?? 0, detail, retry, switchToCandle: () => setChartType('candle') } }),
+      ...(history && { history: describeHistory(history, catalogEntry(market.providerId)?.name ?? market.providerId, timeZone, () => feedRef.current?.retryHistory()) }),
+    };
+  }, [active, supported, status, key, setChartType, market.providerId, timeZone]);
 
   return { legend, inspected: settings.inspector ? inspected : null, autoTicks, stripRoom };
 }

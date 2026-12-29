@@ -69,15 +69,24 @@ The server keeps one pair of exchange sockets (trades, book) per market, shared 
 
 ### Trade history
 
-`GET /api/trades?provider=<id>&symbol=<sym>&before=<ms>` answers one page of the trades before that moment, and `GET /api/trades?provider=<id>&symbol=<sym>&cursor=<next>` each older page. It serves Binance, Binance Perps and Coinbase. Exactly one of `before` (a non-negative integer in milliseconds; a later value counts as now) and `cursor` is given. The symbol is trimmed and upper-cased. Only GET and HEAD are allowed (anything else is a JSON 405).
+`GET /api/trades?provider=<id>&symbol=<sym>&before=<ms>` answers one page of the trades before that moment, and `GET /api/trades?provider=<id>&symbol=<sym>&cursor=<next>` each older page. It serves every provider with order flow: Binance, Binance Perps, Coinbase, Bybit, Bybit Perps, OKX, OKX Perps, Kraken, Gate, MEXC, Hyperliquid Perps and Hyperliquid Spot. Exactly one of `before` (a non-negative integer in milliseconds; a later value counts as now) and `cursor` is given. The symbol is trimmed and upper-cased. Only GET and HEAD are allowed (anything else is a JSON 405).
 
-The answer is JSON without indentation, in columns: `{ t: number[], p: number[], q: number[], s: string, next: string | null, depthMs: number }`. Trade `i` is time `t[i]` (ms), price `p[i]`, size `q[i]` and aggressor `s[i]` (`b` buy, `s` sell). Trades ascend by time, then by the exchange's trade id, and all are strictly before `before`. `shared/tradeHistory.ts` has the type and `decodeTradeHistory`.
+The answer is JSON without indentation, in columns: `{ t: number[], p: number[], q: number[], s: string, next: string | null, depthMs: number }`. Trade `i` is time `t[i]` (ms), price `p[i]`, size `q[i]` and aggressor `s[i]` (`b` buy, `s` sell). Trades ascend by time, then by the exchange's trade id (MEXC and Bybit Perps have none that grows with time, so the order of their reply stands in), and all are strictly before `before`. Sizes are in the base coin (OKX Perps contracts are converted as the live feed converts them). `shared/tradeHistory.ts` has the type and `decodeTradeHistory`.
 
-- **Cursor**: `next` is an opaque string that the server makes and reads. It pages by exchange trade id, so trades sharing a millisecond at a page edge are neither lost nor repeated. It is null when the exchange has nothing older or the page reached `depthMs`.
-- **Depth**: `depthMs` is how far back from now the server serves an exchange's trades: 24 hours for all three. A `before` or cursor older than that answers an empty page with `next: null`.
-- **Bounds**: at most 5000 trades and 6 exchange calls per page, within 10 s in all. A page can hold fewer trades than 5000, or none, and still have a `next`: the call limit was reached (Coinbase has no way to jump to a moment, so a `before` hours back is walked to from the newest trade), and the next page goes on from there.
-- **Cache**: in memory, by provider, symbol and `before` or cursor. A page whose window ends more than 60 s ago is kept until 200 newer pages push it out; a newer one for 3 s. Identical requests in flight share one load, and failures are not kept.
-- **Errors**: 400 for a bad query or an unknown provider; 404 for an exchange without history yet, a provider without order flow, or a symbol the exchange does not have; 502 naming the exchange for an upstream failure or "trade history timed out". After HTTP 429 or 418 from an exchange, its history answers 502 "is rate limiting trade history" for 30 s without calling it; the start of each pause is logged with `[trades]`.
+- **Cursor**: `next` is an opaque string that the server makes and reads. It pages by exchange trade id (MEXC, whose rows have no id and whole-second times, by second and place in it), so trades sharing a millisecond or second at a page edge are neither lost nor repeated. It is null when the exchange has nothing older, the page reached `depthMs`, or the exchange gives its latest trades only. The one loss: a second in which MEXC has 1000 trades or more gives its latest 1000.
+- **Depth**: `depthMs` is how far back from now the server serves an exchange's trades. A `before` or cursor older than that answers an empty page with `next: null`.
+
+  | Exchange | Depth (found 2026-12-29) |
+  |---|---|
+  | Binance, Binance Perps, Coinbase, OKX, OKX Perps, Kraken, Gate, MEXC | 24 hours |
+  | Bybit (spot) | the latest 60 trades only |
+  | Bybit Perps | the latest 1000 trades only |
+  | Hyperliquid Perps, Hyperliquid Spot | the latest 10 trades only |
+
+  For Bybit and Hyperliquid that is all their public interfaces give. Each answer is one page with `next: null`, and its `depthMs` is now minus the oldest trade the exchange returned (0 when it returned none). A `before` older than that answers an empty page.
+- **Bounds**: at most 5000 trades and 6 exchange calls per page, within 10 s in all. A page can hold fewer trades than 5000, or none, and still have a `next`: the call limit was reached (Coinbase has no way to jump to a moment, so a `before` hours back is walked to from the newest trade), and the next page goes on from there. OKX gives 100 trades a call, so its pages hold a few hundred.
+- **Cache**: in memory, by provider, symbol and `before` or cursor. A page whose window ends more than 60 s ago is kept until 200 newer pages push it out; a newer one, and every page of latest trades only, for 3 s. Identical requests in flight share one load, and failures are not kept.
+- **Errors**: 400 for a bad query or an unknown provider; 404 for a provider without order flow, or a symbol the exchange does not have; 502 naming the exchange for an upstream failure or "trade history timed out". After HTTP 429 or 418 from an exchange, or a rate limit reported in the body of a 200 reply (Kraken, Bybit, OKX), its history answers 502 "is rate limiting trade history" for 30 s without calling it; the start of each pause is logged with `[trades]`.
 
 Things to know with the setting on:
 - Built daily bars for stocks (Yahoo) can differ slightly from the exchange's official daily bars.
@@ -294,6 +303,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Rate limits: public calls share a counter per IP; roughly 1 call per second sustained. [Docs](https://docs.kraken.com/api/docs/guides/spot-rest-ratelimits).
 - Server hosts: `api.kraken.com` (no CORS headers seen).
 - Live: websocket v2 `wss://ws.kraken.com/v2`. [Docs](https://docs.kraken.com/api/docs/websocket-v2/ohlc). The built 1M streams live from the 1d feed.
+- Trade history: `GET /0/public/Trades?pair=&count=1000&since=<ns>`: rows `[price, volume, time (s), "b"|"s", type, misc, trade_id]` with the taker's side. Without `since` the latest trades; with it (exclusive) the ones after that moment, ascending, going back years. A rate limit or unknown pair is HTTP 200 with an `error` list. [Docs](https://docs.kraken.com/api/docs/rest-api/get-recent-trades). See [trade history](#trade-history). Checked 2026-12-29.
 - Key: none for public data.
 - ToS: [Kraken terms](https://www.kraken.com/legal); redistribution not permitted without agreement.
 - Docs: [REST API](https://docs.kraken.com/api/).
@@ -309,6 +319,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Rate limits: 600 requests per 5 seconds per IP across HTTP. [Docs](https://bybit-exchange.github.io/docs/v5/rate-limit).
 - Server hosts: `api.bybit.com` (the server echoes the request origin in `access-control-allow-origin`, but the Vost server makes the call). Bybit blocks some regions (for example the US); use `api.bytick.com` as the alternate host (verify).
 - Live: websocket `wss://stream.bybit.com/v5/public/spot`. [Docs](https://bybit-exchange.github.io/docs/v5/ws/connect).
+- Trade history: `GET /v5/market/recent-trade?category=spot&symbol=&limit=1000`: the latest 60 trades only, whatever `limit` asks, with no paging. `side` is the taker's. An unknown symbol is HTTP 200 with retCode 10001. [Docs](https://bybit-exchange.github.io/docs/v5/market/recent-trade). See [trade history](#trade-history). Checked 2026-12-29.
 - Key: none for market data.
 - ToS: [Bybit terms](https://www.bybit.com/en/help-center/article/Terms-of-Service); personal use.
 - Docs: [V5 API](https://bybit-exchange.github.io/docs/v5/intro).
@@ -327,6 +338,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Rate limits: shared with spot, 600 requests per 5 seconds per IP. [Docs](https://bybit-exchange.github.io/docs/v5/rate-limit).
 - Server hosts: `api.bybit.com`, region blocked as for spot.
 - Live: websocket `wss://stream.bybit.com/v5/public/linear`, subscribe `{"op":"subscribe","args":["kline.60.BTCUSDT"]}`, ping `{"op":"ping"}` every 20 s. [Docs](https://bybit-exchange.github.io/docs/v5/websocket/public/kline).
+- Trade history: `GET /v5/market/recent-trade?category=linear&symbol=&limit=1000`: the latest 1000 trades only, with no paging; `execId` is a UUID. [Docs](https://bybit-exchange.github.io/docs/v5/market/recent-trade). See [trade history](#trade-history). Checked 2026-12-29.
 - Key: none for market data.
 - ToS: as Bybit spot. [Terms](https://www.bybit.com/en/help-center/article/Terms-of-Service).
 - Docs: [V5 instruments](https://bybit-exchange.github.io/docs/v5/market/instrument).
@@ -342,6 +354,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Rate limits: 20 requests per 2 seconds per IP for candle endpoints. [Docs](https://www.okx.com/docs-v5/en/#overview-rate-limits).
 - Server hosts: `www.okx.com` (origin is echoed, but the Vost server makes the call).
 - Live: websocket `wss://ws.okx.com/ws/v5/business` (port 443) for candles; OKX announces on connect that port 8443 is being retired. [Docs](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel).
+- Trade history: `GET /api/v5/market/history-trades?instId=&limit=100`: newest first; `type=2&after=<ms>` gives the trades before a moment, `after=<tradeId>` those below an id, about 3 months back. `side` is the taker's. An unknown instrument is HTTP 200 with code 51001. [Docs](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-trades-history). See [trade history](#trade-history). Checked 2026-12-29.
 - Key: none for public data.
 - ToS: [OKX terms](https://www.okx.com/help/terms-of-service); personal use.
 - Docs: [API v5](https://www.okx.com/docs-v5/en/).
@@ -360,6 +373,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Rate limits: 20 requests per 2 seconds per IP for candle endpoints. [Docs](https://www.okx.com/docs-v5/en/#overview-rate-limits).
 - Server hosts: `www.okx.com`.
 - Live: websocket `wss://ws.okx.com/ws/v5/business`, subscribe `{"op":"subscribe","args":[{"channel":"candle1H","instId":"BTC-USDT-SWAP"}]}`, send `ping` every 20 s. [Docs](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-candlesticks-channel).
+- Trade history: as OKX spot, with `sz` in contracts: Vost turns it into coins with the instrument's `ctVal * ctMult`, as the live feed does. [Docs](https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-trades-history). See [trade history](#trade-history). Checked 2026-12-29.
 - Key: none for public data.
 - ToS: as OKX spot. [Terms](https://www.okx.com/help/terms-of-service).
 - Docs: [API v5](https://www.okx.com/docs-v5/en/).
@@ -375,6 +389,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Rate limits: 500 weight per 10 seconds per IP for each endpoint; a klines call weighs 1. [Docs](https://mexcdevelop.github.io/apidocs/spot_v3_en/#limits).
 - Server hosts: `api.mexc.com`.
 - Live: websocket `wss://wbs-api.mexc.com/ws`. Subscribe with `{"method":"SUBSCRIPTION","params":["spot@public.kline.v3.api.pb@BTCUSDT@Min1"]}` (intervals `Min1`, `Min5`, `Min15`, `Min30`, `Min60`, `Hour4`, `Day1`, `Week1`, `Month1`), keepalive `{"method":"PING"}` every 20 s. Acks and pongs are JSON; candles are pushed as binary protobuf (`PushDataV3ApiWrapper` with a `PublicSpotKlineV3Api`, [schemas](https://github.com/mexcdevelop/websocket-proto)). That is the only format MEXC pushes, so Vost decodes it with a small wire-format reader (no dependency) rather than poll REST, which would be slower and spend the rate limit. There is no close flag: Vost marks a candle closed when a frame with a newer `windowStart` arrives. Per the docs: at most 30 subscriptions per connection, a connection lives at most 24 h, and an idle one is dropped after a minute.
+- Trade history: `GET /api/v3/aggTrades?symbol=&startTime=&endTime=&limit=1000`: both bounds required and less than an hour apart; the latest 1000 of the window, newest first, with no ids and times in whole seconds (`m: true` is a sell). Data reached 24 h back. [Docs](https://mexcdevelop.github.io/apidocs/spot_v3_en/#compressed-aggregate-trades-list). See [trade history](#trade-history). Checked 2026-12-29.
 - Key: none for market data.
 - ToS: [MEXC terms](https://www.mexc.com/terms); personal use.
 - Docs: [Spot v3 API](https://mexcdevelop.github.io/apidocs/spot_v3_en/).
@@ -390,6 +405,7 @@ Dropped on 2026-10-29: its CSV download is behind a browser challenge that a ser
 - Rate limits: about 200 requests per 10 seconds per IP for each public spot endpoint (verify). [Docs](https://www.gate.com/docs/developers/apiv4/en/).
 - Server hosts: `api.gateio.ws`.
 - Live: websocket `wss://api.gateio.ws/ws/v4/`. Subscribe with `{"channel":"spot.candlesticks","event":"subscribe","payload":["1m","BTC_USDT"]}`; each `update` carries `result` `{t,o,h,l,c,v,a,n,w}`, where `a` is the base volume, `v` the quote volume and `w` marks a closed window. Keepalive `{"channel":"spot.ping"}` every 20 s. [Docs](https://www.gate.com/docs/developers/apiv4/ws/en/).
+- Trade history: `GET /api/v4/spot/trades?currency_pair=&limit=1000`, with `from`/`to` (s) for the latest trades of a range or `last_id=<id>&reverse=true` for those below an id; `side` is the taker's. The last 30 days are served. [Docs](https://www.gate.com/docs/developers/apiv4/en/#retrieve-market-trades). See [trade history](#trade-history). Checked 2026-12-29.
 - Key: none for market data.
 - ToS: [Gate user agreement](https://www.gate.com/legal/user-agreement); personal use.
 - Docs: [API v4](https://www.gate.com/docs/developers/apiv4/en/).
@@ -409,6 +425,7 @@ Two providers share one adapter file: "Hyperliquid Perps" (`hyperliquid-perps`) 
 - Retention: only the latest 5000 candles per timeframe are kept (a 1h request from time 0 returned 5003 candles, the oldest in 2026-04), so 1m history covers about 3.5 days. A span starts at `endTime = to*1000 + 999` and pages back in windows of at most 5000 candles until `from` or an empty window.
 - Rate limits: about 1200 weight per minute per IP across REST (per the docs; `candleSnapshot` costs extra weight per 60 candles returned). [Docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits).
 - Live: websocket `wss://api.hyperliquid.xyz/ws`. Subscribe with `{"method":"subscribe","subscription":{"type":"candle","coin":"BTC","interval":"1m"}}`; the reply is a `subscriptionResponse` frame, then `{"channel":"candle","data":{t,T,s,i,o,c,h,l,v,n}}` frames where `s` is the coin and `i` the interval. There is no close flag: Vost marks a candle closed when a frame with a newer `t` arrives. Keepalive: send `{"method":"ping"}` (answered with `{"channel":"pong"}`) every 20 s, (per the docs, the server closes a socket silent for 60 s). Limits per IP (per the docs): 100 connections, 1000 subscriptions, 2000 messages per minute.
+- Trade history: `{"type":"recentTrades","coin":...}` returns the latest 10 trades only (`side` `B` buy, `A` sell, `tid`, `time` ms); there is no public call for older ones. [Docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint). See [trade history](#trade-history). Checked 2026-12-29.
 - Key: none for market data.
 - ToS: personal use; check [Hyperliquid terms](https://app.hyperliquid.xyz/terms).
 - Docs: [Info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint), [Websocket](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket).

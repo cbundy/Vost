@@ -1,4 +1,5 @@
 import { fmtCompact, fmtPrice } from './format';
+import type { FootprintHistoryNote } from './tradeHistory';
 import { escapeHtml } from './legend';
 import { INDICATOR_META, indicatorTitle, isSubPaneKind, legendParams, type IndicatorSpec } from './indicatorCompute';
 import { indicatorDrawn, indicatorShortName } from './indicatorSettings';
@@ -77,6 +78,8 @@ export interface LegendRow {
   settings?: boolean;
   /** The chip opens a popover about the wait, with these. */
   wait?: FootprintWait;
+  /** The same popover's account of the history. */
+  history?: FootprintHistoryNote;
 }
 
 /** What the Volume Footprint is waiting for, and what can be done about it. */
@@ -119,7 +122,7 @@ export function priceLegendRows(
   /** What one options study has to say about its own figures, by id; `optionsNote` wins. */
   studyNotes: Readonly<Record<string, string>> = {},
   /** The chart type's row while it is Volume Footprint: its status and what the wait offers, or null. */
-  footprint: { note: string | null; wait?: FootprintWait } | null = null,
+  footprint: { note: string | null; wait?: FootprintWait; history?: FootprintHistoryNote } | null = null,
 ): LegendRow[] {
   const rows: LegendRow[] = [];
   for (const spec of indicators) {
@@ -174,7 +177,9 @@ export function priceLegendRows(
     });
   }
   if (footprint) {
-    const { note, wait } = footprint;
+    const { wait, history } = footprint;
+    // What is waited for comes first; once live trades arrive the chip says where the history stands.
+    const note = footprint.note ?? history?.chip;
     rows.push({
       id: 'volume-footprint',
       kind: 'builtin',
@@ -186,6 +191,7 @@ export function priceLegendRows(
       settings: true,
       ...(note && { note, chip: true }),
       ...(note && wait && { wait }),
+      ...(note && history && { history }),
     });
   }
   return rows;

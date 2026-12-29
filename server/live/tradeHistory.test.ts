@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_ORDER_FLOW } from '../../shared/orderFlow.ts';
+import { NO_ORDER_FLOW, orderFlowSupport } from '../../shared/orderFlow.ts';
+import { PROVIDER_CATALOG } from '../../shared/providerCatalog.ts';
 import { decodeTradeHistory, type TradeHistoryPage } from '../../shared/tradeHistory.ts';
 import { InputError, NotFoundError, UpstreamError } from '../providers/errors.ts';
+import { liveSymbols } from '../providers/hyperliquid.ts';
 import { parseBinanceTrades } from './binanceTradeHistory.ts';
 import { parseCoinbaseTrades } from './coinbaseTradeHistory.ts';
 import {
@@ -35,16 +37,51 @@ function series(count: number, { end = NOW - 1000, stepMs = 100, perMs = 1, firs
 
 const isSell = (id: number): boolean => id % 3 === 0;
 
-/** Both exchanges' trade endpoints over one history, honouring every parameter the sources send. */
+/** The paged exchanges' trade endpoints over one history, honouring every parameter the sources send. */
 function fakeExchange(trades: Fake[]) {
   const calls: URL[] = [];
   const fetch = vi.fn(async (input: string | URL | Request): Promise<Response> => {
     const url = new URL(String(input));
     calls.push(url);
     const q = url.searchParams;
-    const limit = Number(q.get('limit'));
+    const limit = Number(q.get(url.hostname === 'api.kraken.com' ? 'count' : 'limit'));
+    if (url.pathname === '/api/v5/public/instruments') return Response.json({ code: '0', data: [{ ctVal: '0.01', ctMult: '1', ctType: 'linear' }] });
     expect(limit).toBeGreaterThan(0);
     expect(limit).toBeLessThanOrEqual(1000);
+    if (url.hostname === 'www.okx.com') {
+      expect(limit).toBeLessThanOrEqual(100);
+      const after = Number(q.get('after'));
+      const rows = trades.filter((t) => (q.get('type') === '2' ? t.time : t.id) < after).slice(-limit).reverse();
+      // A swap counts contracts of 0.01 coin.
+      const sz = q.get('instId')!.endsWith('-SWAP') ? '100' : '1';
+      return Response.json({ code: '0', msg: '', data: rows.map((t) => ({ tradeId: String(t.id), px: '10', sz, side: isSell(t.id) ? 'sell' : 'buy', ts: String(t.time) })) });
+    }
+    if (url.hostname === 'api.kraken.com') {
+      const since = q.get('since');
+      // In ns, and exclusive.
+      if (since !== null) expect(since).toMatch(/^\d+000000$|^0$/);
+      const rows = since === null ? trades.slice(-limit) : trades.filter((t) => t.time > Number(since) / 1e6).slice(0, limit);
+      return Response.json({ error: [], result: { XXBTZUSD: rows.map((t) => ['10', '1', t.time / 1000, isSell(t.id) ? 's' : 'b', 'm', '', t.id]), last: '0' } });
+    }
+    if (url.hostname === 'api.gateio.ws') {
+      let found: Fake[];
+      if (q.has('last_id')) {
+        expect(q.get('reverse')).toBe('true');
+        // A real trade's id, never the server's own stand-in for "none known yet".
+        expect(Number(q.get('last_id'))).toBeLessThan(Number.MAX_SAFE_INTEGER);
+        found = trades.filter((t) => t.id < Number(q.get('last_id')));
+      } else found = trades.filter((t) => t.time >= Number(q.get('from')) * 1000 && t.time < (Number(q.get('to')) + 1) * 1000);
+      const rows = found.slice(-limit).reverse();
+      return Response.json(rows.map((t) => ({ id: String(t.id), create_time_ms: `${t.time}.500000`, side: isSell(t.id) ? 'sell' : 'buy', amount: '1', price: '10' })));
+    }
+    if (url.hostname === 'api.mexc.com') {
+      const [start, end] = [Number(q.get('startTime')), Number(q.get('endTime'))];
+      expect(end - start).toBeLessThan(HOUR);
+      // Like the real service: whole seconds, the bounds included, no ids, the newest rows of the window.
+      const second = (ms: number) => Math.floor(ms / 1000);
+      const rows = trades.filter((t) => second(t.time) >= second(start) && second(t.time) <= second(end)).slice(-limit).reverse();
+      return Response.json(rows.map((t) => ({ a: null, p: '10', q: '1', T: second(t.time) * 1000, m: isSell(t.id) })));
+    }
     if (url.hostname === 'api.exchange.coinbase.com') {
       const after = q.has('after') ? Number(q.get('after')) : Infinity;
       const rows = trades.filter((t) => t.id < after).slice(-limit).reverse();
@@ -71,12 +108,14 @@ function setup(trades: Fake[]) {
   return { history, clock, log, ...fake };
 }
 
+const SYMBOLS: Record<string, string> = { 'okx-perps': 'BTC-USDT-SWAP' };
+
 /** Every page from `before` down to `next: null`, joined oldest first. */
-async function walk(history: TradeHistory, provider: string, before: number) {
+async function walk(history: TradeHistory, provider: string, before: number, symbol = SYMBOLS[provider] ?? 'BTC') {
   const pages: TradeHistoryPage[] = [];
   let start: TradeHistoryStart = { before };
   for (let i = 0; i < 100; i++) {
-    const page = await loadTradeHistory(history, provider, 'BTC', start);
+    const page = await loadTradeHistory(history, provider, symbol, start);
     pages.push(page);
     if (page.next === null) return { pages, trades: [...pages].reverse().flatMap(decodeTradeHistory) };
     start = { cursor: page.next };
@@ -85,6 +124,9 @@ async function walk(history: TradeHistory, provider: string, before: number) {
 }
 
 const expected = (trades: Fake[], before: number) => trades.filter((t) => t.time < before).map((t) => ({ time: t.time, price: 10, size: 1, side: isSell(t.id) ? 'sell' : 'buy' }));
+
+/** The history as `provider` tells it: MEXC gives whole seconds only. */
+const toldBy = (provider: string, trades: Fake[]): Fake[] => (provider === 'mexc' ? trades.map((t) => ({ id: t.id, time: Math.floor(t.time / 1000) * 1000 })) : trades);
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/trades/${name}`, import.meta.url), 'utf8'));
 
@@ -139,6 +181,164 @@ describe('paging', () => {
       expect(walked.pages[1].t.at(-1)).toBe(edge);
     });
   }
+
+  for (const provider of ['okx', 'okx-perps', 'kraken', 'gate', 'mexc']) {
+    it(`${provider}: walking next from now or from mid-history yields every trade once, in order`, async () => {
+      // Three trades a millisecond and thirty a second, so page edges fall inside both.
+      const trades = series(13_000, { perMs: 3 });
+      for (const before of [NOW, trades[9_001].time]) {
+        const { history } = setup(trades);
+        const walked = await walk(history, provider, before);
+        expect(walked.pages.length).toBeGreaterThan(1);
+        expect(walked.trades).toEqual(expected(toldBy(provider, trades), before));
+        for (const page of walked.pages) {
+          expect(page.t.length).toBeLessThanOrEqual(MAX_HISTORY_TRADES);
+          expect(page.depthMs).toBe(24 * HOUR);
+        }
+      }
+    });
+
+    it(`${provider}: a gap longer than one page can search resumes from the next cursor`, async () => {
+      const early = series(1500, { end: NOW - 20 * HOUR });
+      const late = series(1500, { end: NOW - 1000, firstId: early.at(-1)!.id + 1 });
+      const before = NOW - 10 * HOUR;
+      const { history } = setup([...early, ...late]);
+      const walked = await walk(history, provider, before, `GAP${provider === 'okx-perps' ? '-USDT-SWAP' : ''}`);
+      expect(walked.trades).toEqual(expected(toldBy(provider, early), before));
+    });
+
+    it(`${provider}: stops at depthMs, with nothing older offered`, async () => {
+      const trades = series(3000, { end: NOW - 24 * HOUR + 100_000 });
+      const { history } = setup(trades);
+      const walked = await walk(history, provider, NOW - 23 * HOUR);
+      const served = toldBy(provider, trades).filter((t) => t.time >= NOW - 24 * HOUR);
+      expect(walked.trades).toEqual(expected(served, NOW));
+      expect(served.length).toBeGreaterThan(900);
+      expect(served.length).toBeLessThan(trades.length);
+    });
+  }
+
+  it('kraken: a since that falls short is moved later, leaving no gap', async () => {
+    // Thirty trades a second: the first guess of five minutes holds far more than one reply.
+    const trades = series(13_000, { perMs: 3 });
+    const { history, calls } = setup(trades);
+    const before = trades[11_000].time;
+    const page = await loadTradeHistory(history, 'kraken', 'SHORT', { before });
+    const since = calls.map((url) => Number(url.searchParams.get('since')!.slice(0, -6)));
+    expect(since[0]).toBe(before - 300_000);
+    expect(since[1]).toBeGreaterThan(since[0]);
+    const got = decodeTradeHistory(page);
+    expect(got.length).toBeGreaterThan(1000);
+    expect(got).toEqual(expected(trades, before).slice(-got.length));
+  });
+
+  it('kraken: a quiet stretch between a burst and before is crossed', async () => {
+    const burst = series(6000, { end: NOW - 3 * HOUR, stepMs: 5 });
+    const after = series(3, { end: NOW - 2 * HOUR, firstId: burst.at(-1)!.id + 1 });
+    const trades = [...burst, ...after];
+    const before = NOW - HOUR;
+    const { history } = setup(trades);
+    expect((await walk(history, 'kraken', before, 'BURST')).trades).toEqual(expected(trades, before));
+  });
+
+  it('kraken: a page that got nowhere is not kept, so its cursor is tried again', async () => {
+    const at = NOW - HOUR;
+    // Every full reply ends half way to `at`: none reaches the trade asked for.
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      const since = Number(new URL(String(input)).searchParams.get('since')!.slice(0, -6));
+      const rows = Array.from({ length: 1000 }, (_, i) => ['10', '1', (since + 1 + ((at - since) / 2) * (i / 999)) / 1000, 'b', 'm', '', i + 2]);
+      return Response.json({ error: [], result: { XXBTZUSD: rows, last: '0' } });
+    });
+    const history = createTradeHistory({ fetch, now: () => NOW });
+    const cursor = Buffer.from(`5000000.${at}.${at}`).toString('base64url');
+    const page = await loadTradeHistory(history, 'kraken', 'STUCK', { cursor });
+    expect(page).toMatchObject({ t: [], next: cursor });
+    expect(fetch).toHaveBeenCalledTimes(MAX_HISTORY_CALLS);
+    await loadTradeHistory(history, 'kraken', 'STUCK', { cursor });
+    expect(fetch).toHaveBeenCalledTimes(2 * MAX_HISTORY_CALLS);
+  });
+
+  it('gate: slow calls end the page early instead of timing it out', async () => {
+    const trades = series(13_000);
+    const fake = fakeExchange(trades);
+    const clock = { now: NOW };
+    const slow: typeof globalThis.fetch = async (input) => {
+      clock.now += 3000;
+      return fake.fetch(input);
+    };
+    const history = createTradeHistory({ fetch: slow, now: () => clock.now });
+    const page = await loadTradeHistory(history, 'gate', 'BTC', { before: NOW });
+    // The fourth call would have ended after the deadline.
+    expect(fake.calls).toHaveLength(3);
+    expect(decodeTradeHistory(page)).toEqual(expected(trades, NOW).slice(-3000));
+    expect(page.next).not.toBeNull();
+  });
+
+  it('kraken: a reply that stops a little short is continued, not asked for again', async () => {
+    // 1050 trades in the first guess of five minutes: one reply ends just below `before`.
+    const trades = series(4000, { stepMs: 285 });
+    const before = trades[3500].time;
+    const { history, calls } = setup(trades);
+    const page = await loadTradeHistory(history, 'kraken', 'PACE', { before });
+    const since = calls.map((url) => Number(url.searchParams.get('since')!.slice(0, -6)));
+    const firstReply = trades.filter((t) => t.time > since[0]).slice(0, 1000);
+    expect(since[0]).toBe(before - 300_000);
+    expect(since[1]).toBe(firstReply.at(-1)!.time - 1);
+    // Both replies are in the page, without the repeated trades.
+    const got = decodeTradeHistory(page);
+    expect(got).toEqual(expected(trades, before).slice(-got.length));
+    // The next step goes below the first reply: its trades were kept.
+    expect(since[2]).toBeLessThan(since[0]);
+  });
+
+  it('gate: an hour without trades before `before` is stepped back over', async () => {
+    const early = series(1500, { end: NOW - 8 * HOUR });
+    const before = NOW - 5 * HOUR;
+    const { history, calls } = setup(early);
+    const page = await loadTradeHistory(history, 'gate', 'BTC', { before });
+    expect(decodeTradeHistory(page)).toEqual(expected(early, before));
+    const ranges = calls.filter((url) => url.searchParams.has('from'));
+    expect(ranges.length).toBeGreaterThan(1);
+    expect(ranges[1].searchParams.get('to')).toBe(ranges[0].searchParams.get('from'));
+  });
+
+  it('mexc: the oldest second of a full reply is left out and asked for again', async () => {
+    // Seven a second: 1000 rows end inside a second.
+    const trades = series(2500, { stepMs: 1000, perMs: 7 });
+    const { history, calls } = setup(trades);
+    const page = await loadTradeHistory(history, 'mexc', 'BTC', { before: NOW });
+    expect(decodeTradeHistory(page)).toEqual(expected(toldBy('mexc', trades), NOW));
+    const firstKept = Math.floor(trades[trades.length - 1000].time / 1000) + 1;
+    expect(Number(calls[1].searchParams.get('endTime'))).toBe((firstKept - 1) * 1000 + 999);
+  });
+
+  it('mexc: a cursor from a trim inside a second resumes there', async () => {
+    const trades = series(13_000, { perMs: 3 });
+    const { history, calls } = setup(trades);
+    const first = await loadTradeHistory(history, 'mexc', 'BTC', { before: NOW });
+    const second = await loadTradeHistory(history, 'mexc', 'BTC', { cursor: first.next! });
+    expect(first.t).toHaveLength(MAX_HISTORY_TRADES);
+    expect(second.t.at(-1)).toBe(first.t[0]);
+    expect(calls.length).toBeLessThanOrEqual(2 * MAX_HISTORY_CALLS);
+    expect([...decodeTradeHistory(second), ...decodeTradeHistory(first)]).toEqual(expected(toldBy('mexc', trades), NOW).slice(-(first.t.length + second.t.length)));
+  });
+
+  it('mexc: a quiet hour is stepped back over', async () => {
+    const early = series(1500, { end: NOW - 8 * HOUR });
+    const before = NOW - 5 * HOUR;
+    const { history, calls } = setup(early);
+    const walked = await walk(history, 'mexc', before);
+    expect(walked.trades).toEqual(expected(toldBy('mexc', early), before));
+    expect(Number(calls[1].searchParams.get('endTime'))).toBe(Number(calls[0].searchParams.get('startTime')) - 1);
+  });
+
+  it('mexc: a second with more than 1000 trades gives its latest 1000, the one accepted loss', async () => {
+    const older = series(10, { end: NOW - 60_000 });
+    const crowded = series(1500, { end: NOW - 30_000, perMs: 1500, firstId: older.at(-1)!.id + 1 });
+    const { history } = setup([...older, ...crowded]);
+    const walked = await walk(history, 'mexc', NOW);
+    expect(walked.trades).toEqual(expected(toldBy('mexc', [...older, ...crowded.slice(-1000)]), NOW));
+  });
 
   it('binance: before at now, with nothing later, takes the latest trades in the first call', async () => {
     const trades = series(7000);
@@ -270,8 +470,10 @@ describe('bounds', () => {
     for (const [provider, label] of [
       ['binance', 'Binance'],
       ['coinbase', 'Coinbase'],
+      ['hyperliquid-perps', 'Hyperliquid Perps'],
     ]) {
       it(`${provider}: an exchange that never answers is a timeout after HISTORY_TIMEOUT_MS`, async () => {
+        liveSymbols.clear();
         const history = createTradeHistory({ fetch: hang });
         let settled: unknown;
         void loadTradeHistory(history, provider, 'BTC', { before: NOW }).catch((err: unknown) => (settled = err));
@@ -362,8 +564,10 @@ describe('errors', () => {
 
   it('names the providers it can serve, and why it cannot serve another', async () => {
     const { history, fetch } = answering(200);
-    await expect(ask(history, 'nope')).rejects.toThrow(new InputError('Unknown provider "nope". Use one of: binance, binance-perps, coinbase.'));
-    await expect(ask(history, 'bybit')).rejects.toThrow(new NotFoundError('Trade history for Bybit is not available yet'));
+    const served = 'binance, binance-perps, coinbase, bybit, bybit-perps, okx, okx-perps, kraken, gate, mexc, hyperliquid-perps, hyperliquid-spot';
+    await expect(ask(history, 'nope')).rejects.toThrow(new InputError(`Unknown provider "nope". Use one of: ${served}.`));
+    // The message names the sources there are: one for every provider with order flow.
+    expect(served.split(', ').sort()).toEqual(PROVIDER_CATALOG.map((p) => p.id).filter(orderFlowSupport).sort());
     await expect(ask(history, 'yahoo')).rejects.toThrow(new NotFoundError(NO_ORDER_FLOW));
     expect(fetch).not.toHaveBeenCalled();
   });

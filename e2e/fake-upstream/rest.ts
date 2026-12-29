@@ -9,7 +9,7 @@ import { binanceDepth } from './orderFlow.ts';
 import { gateDepth, krakenDecimals, mexcDepth, OKX_CONTRACT } from './orderFlowExchanges.ts';
 import { indicatorFacade, indicatorSearch, scriptPage } from './pine-indicators.ts';
 import { tradingViewFacade, tradingViewSearch } from './pine-libraries.ts';
-import { binanceAggTrades, coinbaseTrades } from './tradeHistory.ts';
+import { binanceAggTrades, bybitRecentTrades, coinbaseTrades, gateTrades, krakenTrades, mexcAggTrades, okxHistoryTrades } from './tradeHistory.ts';
 
 export interface RestReply {
   status?: number;
@@ -137,6 +137,10 @@ const kraken: Handler = (url, nowSec) => {
   if (url.pathname === '/0/public/AssetPairs') {
     return json({ error: [], result: Object.fromEntries(KRAKEN_PAIRS.map(([key, altname, wsname]) => [key, { altname, wsname, status: 'online' }])) });
   }
+  if (url.pathname === '/0/public/Trades') {
+    const pair = url.searchParams.get('pair');
+    return krakenTrades(url, nowSec, KRAKEN_PAIRS.some(([, altname]) => altname === pair));
+  }
   if (url.pathname === '/0/public/OHLC') {
     const pair = url.searchParams.get('pair') ?? '';
     const step = (num(url.searchParams.get('interval')) ?? 1) * 60;
@@ -162,6 +166,9 @@ const bybit: Handler = (url, nowSec) => {
   }
   if (url.pathname === '/v5/market/instruments-info') {
     return json({ retCode: 0, retMsg: 'OK', result: { category: 'spot', list: COINS.map((c) => ({ symbol: `${c}USDT`, baseCoin: c, quoteCoin: 'USDT', status: 'Trading' })) } });
+  }
+  if (url.pathname === '/v5/market/recent-trade') {
+    return bybitRecentTrades(url, nowSec, COINS.some((c) => url.searchParams.get('symbol') === `${c}USDT`));
   }
   if (url.pathname === '/v5/market/tickers') {
     const symbol = url.searchParams.get('symbol') ?? '';
@@ -192,7 +199,9 @@ const okx: Handler = (url, nowSec) => {
   if (url.pathname === '/api/v5/public/instruments' && url.searchParams.get('instType') === 'SWAP') {
     const wanted = url.searchParams.get('instId');
     const data = COINS.map((c) => ({ instId: `${c}-USDT-SWAP`, baseCcy: '', quoteCcy: '', ctValCcy: c, settleCcy: 'USDT', ctType: 'linear', state: 'live', ...OKX_CONTRACT }));
-    return json({ code: '0', msg: '', data: data.filter((i) => !wanted || i.instId === wanted) });
+    const found = data.filter((i) => !wanted || i.instId === wanted);
+    if (wanted && found.length === 0) return json({ code: '51001', msg: "Instrument ID doesn't exist.", data: [] });
+    return json({ code: '0', msg: '', data: found });
   }
   if (url.pathname === '/api/v5/public/instruments') {
     return json({ code: '0', msg: '', data: COINS.map((c) => ({ instId: `${c}-USDT`, baseCcy: c, quoteCcy: 'USDT', state: 'live' })) });
@@ -204,6 +213,10 @@ const okx: Handler = (url, nowSec) => {
   if (url.pathname === '/api/v5/public/mark-price') {
     const instId = url.searchParams.get('instId') ?? '';
     return json({ code: '0', msg: '', data: [{ instId, instType: 'SWAP', markPx: markPrice(instId, nowSec), ts: String(nowSec * 1000) }] });
+  }
+  if (url.pathname === '/api/v5/market/history-trades') {
+    const instId = url.searchParams.get('instId');
+    return okxHistoryTrades(url, nowSec, COINS.some((c) => instId === `${c}-USDT` || instId === `${c}-USDT-SWAP`));
   }
   if (url.pathname === '/api/v5/market/history-candles') {
     const step = OKX_STEPS[url.searchParams.get('bar') ?? ''];
@@ -230,6 +243,7 @@ const mexc: Handler = (url, nowSec) => {
   if (url.pathname === '/api/v3/exchangeInfo') {
     return json({ symbols: COINS.map((c) => ({ symbol: `${c}USDT`, status: '1', baseAsset: c, quoteAsset: 'USDT', isSpotTradingAllowed: true })) });
   }
+  if (url.pathname === '/api/v3/aggTrades') return mexcAggTrades(url, nowSec, COINS.some((c) => url.searchParams.get('symbol') === `${c}USDT`));
   if (url.pathname === '/api/v3/depth') return json(mexcDepth(url.searchParams.get('symbol') ?? ''));
   if (url.pathname === '/api/v3/klines') {
     const step = MEXC_STEPS[url.searchParams.get('interval') ?? ''];
@@ -257,6 +271,7 @@ const gate: Handler = (url, nowSec) => {
   if (url.pathname === '/api/v4/spot/currency_pairs') {
     return json(COINS.map((c) => ({ id: `${c}_USDT`, base: c, quote: 'USDT', trade_status: 'tradable' })));
   }
+  if (url.pathname === '/api/v4/spot/trades') return gateTrades(url, nowSec, COINS.some((c) => url.searchParams.get('currency_pair') === `${c}_USDT`));
   if (url.pathname === '/api/v4/spot/order_book') return json(gateDepth(url.searchParams.get('currency_pair') ?? ''));
   if (url.pathname === '/api/v4/spot/candlesticks') {
     const step = GATE_STEPS[url.searchParams.get('interval') ?? ''];

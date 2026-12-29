@@ -2,23 +2,27 @@ import type { Locator, Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 
 const PREFS = { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1m', sidePanelCollapsed: true };
-/** The bars the scripted trades fill. */
-const FILLED_BARS = 16;
+/** The bars the scripted trades fill: the newest one live, those before it from the trade history. */
+const FILLED_BARS = 40;
+const TRADES_ROUTE = '**/api/trades?*';
+const RATE_LIMITED = 'Binance is rate limiting trade history; retry in 30 s';
 
 /**
- * Answers the order flow stream with trades spread over each of the chart's newest bars, as if the chart had been open
- * that long: the fake exchange's trades stay at one price and only start now, so they cannot show a footprint that
- * follows the candles. The book only tells the price step.
+ * Answers the order flow stream with trades in the chart's newest bar, and the trade history with two pages over the bars
+ * before it: the fake exchange's trades stay at one price, so they cannot show a footprint that follows the candles. The
+ * history ends `FILLED_BARS` bars back, as an exchange's depth does, so that older bars are inside the loaded range. With
+ * `failOlder` the second page is rate limited. The book only tells the price step.
  */
-async function scriptTrades(ctx: ScenarioContext): Promise<void> {
+async function scriptTrades(ctx: ScenarioContext, { failOlder = false } = {}): Promise<void> {
   const { page } = ctx;
   await page.unroute('**/api/orderflow?*');
+  await page.unroute(TRADES_ROUTE);
   const res = await page.request.get('/api/history?provider=binance&symbol=BTCUSDT&timeframe=1m&bars=500');
   if (!res.ok()) throw new Error(`/api/history answered ${res.status()}`);
   const candles = (await res.json()) as { time: number; open: number; high: number; low: number; close: number }[];
   let seed = 7;
   const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
-  const trades = candles.slice(-FILLED_BARS).flatMap((c) =>
+  const bars = candles.slice(-FILLED_BARS).map((c) =>
     Array.from({ length: 500 }, (_, i) => ({
       time: c.time * 1000 + i * 100,
       // More trade near the middle of a bar than at its ends.
@@ -34,8 +38,24 @@ async function scriptTrades(ctx: ScenarioContext): Promise<void> {
     'retry: 3600000\n\n' +
     event('status', { status: 'live' }) +
     event('book', { bids: [[last - 1, 1], [last - 2, 1]], asks: [[last + 1, 1], [last + 2, 1]], seq: 1 }) +
-    event('trades', { trades });
+    event('trades', { trades: bars[bars.length - 1] });
   await page.route('**/api/orderflow?*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body }));
+
+  const past = bars.slice(0, -1);
+  const half = Math.floor(past.length / 2);
+  const pageOf = (trades: (typeof bars)[number], next: string | null) => ({
+    t: trades.map((t) => t.time),
+    p: trades.map((t) => t.price),
+    q: trades.map((t) => t.size),
+    s: trades.map((t) => (t.side === 'buy' ? 'b' : 's')).join(''),
+    next,
+    depthMs: Date.now() - bars[0][0].time,
+  });
+  await page.route(TRADES_ROUTE, (route) => {
+    const older = new URL(route.request().url()).searchParams.has('cursor');
+    if (older && failOlder) return route.fulfill({ status: 502, json: { error: RATE_LIMITED } });
+    return route.fulfill({ json: older ? pageOf(past.slice(0, half).flat(), null) : pageOf(past.slice(half).flat(), 'older') });
+  });
 }
 
 /** The price pane, without the price scale. */
@@ -188,7 +208,7 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
 export const orderFlowFootprint: Scenario = {
   name: 'order-flow-footprint',
   description:
-    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with trades scripted over the newest bars) price rows with numbers when zoomed in, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, plain candles when zoomed out, Switch to Candle from the popover, and the note on the demo symbol',
+    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, and the note on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {
@@ -205,6 +225,22 @@ export const orderFlowFootprint: Scenario = {
       if (narrow && (await page.getByRole('dialog', { name: 'More' }).count()) > 0) await page.keyboard.press('Escape');
     };
     let pointed: { x: number; y: number } | undefined;
+    const chip = row.locator('.footprint-chip');
+    const zoomIn = async () => {
+      // The chart opens on a day of minutes, about a pixel a bar.
+      await scaleBars(page, 18);
+      await scaleBars(page, narrow ? 7 : 6);
+    };
+    /** Opens the chip's popover, whole on screen. */
+    const openPopover = async (name: RegExp) => {
+      await row.getByRole('button', { name }).click();
+      await popover.waitFor();
+      const box = (await popover.boundingBox())!;
+      const size = page.viewportSize()!;
+      if (box.x < 0 || box.y < 0 || box.x + box.width > size.width || box.y + box.height > size.height) throw new Error('the popover is off screen');
+    };
+    // The history is never answered while waiting, so that it stays loading.
+    await page.route(TRADES_ROUTE, () => undefined);
     // Only the first request is never answered: that stream stays connecting until Retry or a new one.
     let hold = true;
     await page.route('**/api/orderflow?*', (route) => {
@@ -216,29 +252,36 @@ export const orderFlowFootprint: Scenario = {
       if (!narrow) await page.setViewportSize({ width: 1600, height: 900 });
       await open(ctx);
       await chooseFootprint();
-      await row.getByRole('button', { name: /^Waiting on network [3-9]s$/ }).click();
+      await openPopover(/^Waiting on network [3-9]s$/);
       await popover.getByRole('button', { name: 'Retry' }).waitFor();
       await popover.getByRole('button', { name: 'Switch to Candle' }).waitFor();
-      const box = (await popover.boundingBox())!;
-      const size = page.viewportSize()!;
-      if (box.x < 0 || box.y < 0 || box.x + box.width > size.width || box.y + box.height > size.height) throw new Error('the popover is off screen');
+      await popover.getByText("Filling earlier bars from the exchange's recent trades.").waitFor();
     });
     await ctx.screenshot('waiting');
 
     await ctx.step('Retry opens the stream again, and the trades arrive', async () => {
       await popover.getByRole('button', { name: 'Retry' }).click();
+      await popover.getByText('Waiting for trades').waitFor({ state: 'detached' });
+      await chip.filter({ hasText: 'Loading history' }).waitFor();
+      await page.keyboard.press('Escape');
       await popover.waitFor({ state: 'detached' });
-      if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('still waiting after Retry');
     });
 
-    await ctx.step('zoomed in, each filled bar shows rows of sells and buys with numbers', async () => {
+    await ctx.step('the bars from before the chart was opened are filled from the history, with numbers zoomed in', async () => {
       await scriptTrades(ctx);
       await open(ctx);
       await chooseFootprint();
-      // The chart opens on a day of minutes, about a pixel a bar.
-      await scaleBars(page, 18);
-      await scaleBars(page, narrow ? 7 : 6);
+      await chip.filter({ hasText: /^Since / }).waitFor();
+      await zoomIn();
       await ctx.screenshot('rows');
+    });
+
+    await ctx.step('the legend says how far back the footprint goes', async () => {
+      await openPopover(/^Since /);
+      await popover.getByText(/Binance serves its last (\d+ hours|hour) of trades; older bars are shaded\./).waitFor();
+      await ctx.screenshot('history');
+      await page.keyboard.press('Escape');
+      await popover.waitFor({ state: 'detached' });
     });
 
     await ctx.step('pointing at a row shows its figures', async () => {
@@ -261,7 +304,7 @@ export const orderFlowFootprint: Scenario = {
 
     await settingsSteps(ctx, row);
 
-    await ctx.step('zoomed out, the bars are plain candles with no rows to point at', async () => {
+    await ctx.step('zoomed out, the bars are plain candles with no rows to point at, the older ones shaded', async () => {
       await page.mouse.move(0, 0);
       await scaleBars(page, narrow ? 1 / 7 : 1 / 6);
       await scaleBars(page, 1 / 4);
@@ -269,10 +312,28 @@ export const orderFlowFootprint: Scenario = {
       await page.mouse.move(pointed!.x, pointed!.y);
       await page.waitForTimeout(300);
       if ((await page.locator('.footprint-inspector').count()) > 0) throw new Error('a row is still pointed at');
+      await page.mouse.move(0, 0);
+    });
+
+    await ctx.step('a history page that fails leaves the live bars and offers Retry', async () => {
+      await scriptTrades(ctx, { failOlder: true });
+      await open(ctx);
+      await chooseFootprint();
+      await chip.filter({ hasText: 'History incomplete' }).waitFor();
+      await scaleBars(page, narrow ? 7 : 6);
+      await openPopover(/^History incomplete$/);
+      await popover.getByText(`${RATE_LIMITED}.`).waitFor();
+      await popover.getByRole('button', { name: 'Retry' }).waitFor();
+      await ctx.screenshot('history-incomplete');
+      await scriptTrades(ctx);
+      await popover.getByRole('button', { name: 'Retry' }).click();
+      await chip.filter({ hasText: /^Since / }).waitFor();
+      await page.keyboard.press('Escape');
     });
 
     await ctx.step('Switch to Candle from the popover', async () => {
       await page.unroute('**/api/orderflow?*');
+      await page.unroute(TRADES_ROUTE);
       // A stream that never answers.
       await page.route('**/api/orderflow?*', () => undefined);
       await open(ctx);

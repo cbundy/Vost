@@ -1,0 +1,82 @@
+[
+  {
+    "id": "245848573",
+    "create_time": "1798556611",
+    "create_time_ms": "1798556611291.386000",
+    "currency_pair": "BTC_USDT",
+    "side": "buy",
+    "amount": "0.003",
+    "price": "48374.2",
+    "sequence_id": "245848573"
+  },
+  {
+    "id": "245848572",
+    "create_time": "1798556611",
+    "create_time_ms": "1798556611238.906000",
+    "currency_pair": "BTC_USDT",
+    "side": "buy",
+    "amount": "0.000069",
+    "price": "48373.8",
+    "sequence_id": "245848572"
+  },
+  {
+    "id": "245848571",
+    "create_time": "1798556611",
+    "create_time_ms": "1798556611238.903000",
+    "currency_pair": "BTC_USDT",
+    "side": "buy",
+    "amount": "0.000063",
+    "price": "48372.6",
+    "sequence_id": "245848571"
+  },
+  {
+    "id": "245848570",
+    "create_time": "1798556611",
+    "create_time_ms": "1798556611116.109000",
+    "currency_pair": "BTC_USDT",
+    "side": "buy",
+    "amount": "0.32001",
+    "price": "48372.6",
+    "sequence_id": "245848570"
+  },
+  {
+    "id": "245848569",
+    "create_time": "1798556611",
+    "create_time_ms": "1798556611024.155000",
+    "currency_pair": "BTC_USDT",
+    "side": "buy",
+    "amount": "0.005",
+    "price": "48369.8",
+    "sequence_id": "245848569"
+  },
+  {
+    "id": "245848568",
+    "create_time": "1798556609",
+    "create_time_ms": "1798556609595.132000",
+    "currency_pair": "BTC_USDT",
+    "side": "buy",
+    "amount": "0.0001",
+    "price": "48365.9",
+    "sequence_id": "245848568"
+  },
+  {
+    "id": "245848567",
+    "create_time": "1798556608",
+    "create_time_ms": "1798556608696.785000",
+    "currency_pair": "BTC_USDT",
+    "side": "buy",
+    "amount": "0.000069",
+    "price": "48362.7",
+    "sequence_id": "245848567"
+  },
+  {
+    "id": "245848566",
+    "create_time": "1798556608",
+    "create_time_ms": "1798556608594.407000",
+    "currency_pair": "BTC_USDT",
+    "side": "sell",
+    "amount": "0.028615",
+    "price": "48362.6",
+    "sequence_id": "245848566"
+  }
+]

@@ -3,7 +3,7 @@
  * id (`fromId`, ascending) and finds a moment by `startTime`/`endTime`.
  */
 import { UpstreamError } from '../providers/errors.ts';
-import { historyTrades, type TradeBatch, type TradeCalls, type TradeSource } from './tradeSource.ts';
+import { historyTrades, type TradeBatch, type PagedTradeSource, type TradeCalls } from './tradeSource.ts';
 
 /** Most rows one `aggTrades` call returns. */
 const LIMIT = 1000;
@@ -32,7 +32,7 @@ export function parseBinanceTrades(label: string, url: string, body: unknown): R
 }
 
 /** `bases` are tried in turn: the first is used until it fails, then the next for the rest of the page. */
-export function binanceTradeSource(label: string, depthMs: number, bases: string[]): TradeSource {
+export function binanceTradeSource(label: string, depthMs: number, bases: string[]): PagedTradeSource {
   const unknownSymbol = (err: UpstreamError): boolean => err.status === 400 && err.body.includes('-1121');
 
   /** The host that last answered, kept for the page's remaining calls. */
