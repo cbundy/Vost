@@ -69,6 +69,23 @@ describe('option flow', () => {
     expect(flow).toMatchObject({ from: M0 - 1, to: M2 + 1000, complete: true });
   });
 
+  it('sums contracts per minute and strike, calls and puts apart, combo legs counted', () => {
+    expect(flow.strikeMinutes).toEqual([
+      [M0, 80000, 0, 4],
+      [M0, 90000, 3, 0],
+      // The combo's two legs, and the block.
+      [M1, 70000, 0, 5],
+      [M1, 100000, 15, 0],
+      [M2, 70000, 0, 1],
+      [M2, 90000, 5, 0],
+    ]);
+  });
+
+  it('adds a call and a put of one strike apart in their minute, without a rounding tail', () => {
+    const rows = [...Array.from({ length: 10 }, (_, i) => trade(C90, 'buy', 0.1, 1, M0 + i)), trade('BTC-29JAN27-90000-P', 'sell', 2, 1, M0), trade('ODD', 'buy', 1, 5, M0)];
+    expect(buildFlow(rows, { from: 0, to: M1, complete: true }).strikeMinutes).toEqual([[M0, 90000, 1, 2]]);
+  });
+
   it('takes fills of one instrument, side and millisecond as a sweep, never a combo leg or a block', () => {
     expect(sweeps(TRADES).map((g) => g.map((t) => t.premium))).toEqual([[11, 12, 27]]);
     const twin = (over: Partial<OptionTrade>) => [trade(C90, 'buy', 1, 1, M0, over), trade(C90, 'buy', 1, 1, M0, over)];
@@ -80,7 +97,7 @@ describe('option flow', () => {
 
   it('leaves a trade whose instrument name it cannot read out of every total', () => {
     const odd = buildFlow([trade('ODD', 'buy', 1, 5, M0), trade('ODD', 'buy', 1, 5, M0)], { from: 0, to: M1, complete: false });
-    expect(odd).toEqual({ from: 0, to: M1, complete: false, contracts: [], minutes: [] });
+    expect(odd).toEqual({ from: 0, to: M1, complete: false, contracts: [], minutes: [], strikeMinutes: [] });
   });
 
   it('adds decimal sizes without a rounding tail', () => {

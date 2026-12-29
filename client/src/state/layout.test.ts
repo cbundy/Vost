@@ -279,6 +279,21 @@ describe('chart layouts in the app store', () => {
     expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'strike-matrix', params, visible: true, style }]);
   });
 
+  it('saves and loads Strike Lanes merged, with its style', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const id = chartOf(app).getState().addIndicator('strike-lanes');
+    const params = { merge: 1 };
+    const style = { plots: { 'strike-lanes_Total': { color: '#112233' } } };
+    chartOf(app).getState().updateIndicator(id, { params, style });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'strike-lanes', params, visible: true, style }]);
+  });
+
   it('each chart keeps its own price scale mode through layout.v1, and a linear chart writes no key', async () => {
     vi.useFakeTimers();
     const app = await fresh();

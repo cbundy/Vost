@@ -83,6 +83,33 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
 
 describe('OptionsPrimitive', () => {
+  const traded = (strikeMinutes: Array<[number, number, number, number]>) => ({ ...snapshot, flow: { from: 0, to: 300_000, strikeMinutes } }) as unknown as OptionsSnapshot;
+  // 100s bars 10 px apart; strikes 90 and 110 lie at y 410 and 390.
+  const trades = traded([
+    [0, 90, 4, 2],
+    [120_000, 110, 0, 1],
+  ]);
+  const [calls, puts, total] = [upColor(), downColor(), '#3b82f6'].map((c) => `rgba(${rgb(c)},0.6)`);
+
+  it('paints Strike Lanes’ calls above and puts below each strike, a bar wide', () => {
+    expect(paint('strike-lanes', undefined, trades).fills).toEqual([
+      [calls, -5, 402, 10, 8],
+      [puts, -5, 410, 10, 4],
+      [puts, 5, 390, 10, 2],
+    ]);
+  });
+
+  it('paints one Total band a bar when Strike Lanes are merged, and nothing for a turned off plot or an empty flow', () => {
+    expect(paint('strike-lanes', undefined, trades, { merge: 1 }).fills.map((f) => [f[0], f[4]])).toEqual([
+      [total, 16],
+      [total, expect.closeTo(16 / 6)],
+    ]);
+    const plots = STUDY_PLOTS['strike-lanes'];
+    expect(paint('strike-lanes', { plots: { [plots.puts.key]: { visible: false } } }, trades).fills.map((f) => f[0])).toEqual([calls]);
+    expect(paint('strike-lanes', { plots: { [plots.total.key]: { visible: false } } }, trades, { merge: 1 }).fills).toEqual([]);
+    expect(paint('strike-lanes', undefined, traded([])).fills).toEqual([]);
+  });
+
   it('paints the bars by sign with the top node in its own colour, starred', () => {
     const { fills, texts, requestUpdate } = paint('gex-profile');
     expect(fills.map((f) => [f[0], f[1], f[3]])).toEqual([

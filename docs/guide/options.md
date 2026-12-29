@@ -23,7 +23,7 @@ A figure that cannot be worked out shows as `-`. Money is in US dollars, with K,
 
 ## The tabs
 
-**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for ten of them: [GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown and Strike Matrix](#studies-on-the-chart). The other studies' **+** buttons cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Volatility** lists [the studies of implied volatility](#volatility). **Chain** shows the [option chain](#the-chain).
+**Levels** lists the studies that put options levels on the chart. **Show levels on chart** adds [GEX Profile and Expected Move](#studies-on-the-chart) to the active chart, whichever of the two it does not have yet; with both there the button reads **Levels on chart**. The **+** adds one more of a study to the chart for eleven of them: [GEX Profile, Expected Move, GEX Curve, Strike Lanes, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown and Strike Matrix](#studies-on-the-chart). The other study's **+** button cannot be used yet. **Flow** shows [what has traded in the last 24 hours](#the-flow). **Volatility** lists [the studies of implied volatility](#volatility). **Chain** shows the [option chain](#the-chain).
 
 ![The Options panel as a bottom sheet on a phone](../evidence/options/options-levels-narrow.png)
 
@@ -81,7 +81,7 @@ Press a row to open its expiry in the **Chain** tab. An expiry that has passed i
 
 ## Studies on the chart
 
-GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
+GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Heatmap, Exposure History, Options Dashboard, Options Odds Cloud, Strike Breakdown, Strike Matrix, Strike Lanes, Flow by Strike and Net Flow are indicators: each has a row in the price legend (Exposure History and Net Flow in the legend of their own pane) with the eye, settings and remove buttons, is saved with the layout, and follows the [indicator settings](charts.md#indicator-settings). Add them from the Options panel: Flow by Strike and Net Flow with [Show flow on chart](#the-flow), the others from **Levels**. They follow the chart's symbol and refresh with the panel closed too: the Options Heatmap and Exposure History every 5 minutes, the others every 30 seconds.
 
 - **GEX Profile** draws one bar per strike at the strike's price, from the right edge of the chart leftwards. A longer bar is a larger net gamma exposure; its colour says whether it is positive or negative. The largest is the top node, marked with a star and its value.
 - **Expected Move** draws two lines, the price now plus and minus the expected move, with a light fill between, from now until the expiry. The expiry usually lies to the right of the last bar: scroll the chart to the left to see more of the band.
@@ -166,7 +166,15 @@ An expiry with fewer than 5 strikes that have an IV says too little about the sh
 
 ![Strike Matrix on a narrow screen](../evidence/options/options-strike-matrix-narrow.png)
 
-Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile, GEX Curve, Greek Exposure and Options Odds Cloud start on all expiries. Options Odds Cloud on the nearest expiry draws its bands to that expiry alone. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move, **Positive**, **Negative** and **Flip** for the curve, **Positive**, **Negative** and **Top node** for Greek Exposure, **Cloud** for Options Odds Cloud, **Positive** and **Negative** for Strike Matrix.
+**Strike Lanes** draws a lane at the price of each strike whose options have traded, bar by bar: the thicker the lane on a bar, the more contracts traded at that strike within it, combo legs and block trades included, over all expiries. Calls grow up from the strike's line and puts down from it. Every bar and strike is measured on one scale, the largest of them the thickest, so a lane keeps its thickness as you scroll; where strikes lie close together all lanes are drawn thinner, so they stay apart. It draws from the same trades as [the flow](#the-flow), the last 24 hours: older bars are empty, and the legend row says since when (**Lanes from** and the time, in the chart's time zone). Until trades arrive it reads **Options flow: awaiting Deribit trade data**. [**Merge calls and puts**](charts.md#strike-lanes-merge) draws one band per bar for both together.
+
+![Strike Lanes on an hourly BTC chart](../evidence/options/options-strike-lanes-desktop.png)
+
+![Strike Lanes with calls and puts merged](../evidence/options/options-strike-lanes-merged-desktop.png)
+
+![Strike Lanes on a narrow screen](../evidence/options/options-strike-lanes-narrow.png)
+
+Under **Source**, **Expiry** picks **Nearest expiry** or **All expiries**. GEX Profile, GEX Curve, Greek Exposure and Options Odds Cloud start on all expiries. Options Odds Cloud on the nearest expiry draws its bands to that expiry alone. Expected Move starts on the nearest; on all expiries it draws one step per expiry, a widening cone. Under **Style**, set the colour and opacity of each part or turn it off: **Positive**, **Negative** and **Top node** for the profile, **Band** for the expected move, **Positive**, **Negative** and **Flip** for the curve, **Positive**, **Negative** and **Top node** for Greek Exposure, **Cloud** for Options Odds Cloud, **Positive** and **Negative** for Strike Matrix, **Calls**, **Puts** and **Total** (used when merged) for Strike Lanes.
 
 ![GEX Profile and Expected Move on a BTC chart](../evidence/options/options-studies-desktop.png)
 

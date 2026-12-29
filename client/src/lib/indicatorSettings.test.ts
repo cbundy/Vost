@@ -334,6 +334,18 @@ describe('options studies', () => {
     expect([clamped(0), clamped(20)]).toEqual([{ expiries: 1 }, { expiries: 8 }]);
   });
 
+  it('starts Strike Lanes split, with paint-only Calls, Puts and Total rows', () => {
+    const spec = defaultIndicator('strike-lanes');
+    expect(spec.params).toEqual({ merge: 0 });
+    expect(indicatorTitle(spec)).toBe('Strike Lanes');
+    expect(plotRowsBuiltin(spec).map((r) => [r.key, r.title, r.paintOnly])).toEqual([
+      ['strike-lanes_Calls', 'Calls', true],
+      ['strike-lanes_Puts', 'Puts', true],
+      ['strike-lanes_Total', 'Total', true],
+    ]);
+    expect(cleanIndicatorDefault('strike-lanes', { params: { merge: 1 } }, [])?.params).toEqual({ merge: 1 });
+  });
+
   it('gives Exposure History three line rows, broken at gaps, and no inputs', () => {
     expect(defaultIndicator('exposure-history').params).toEqual({});
     expect(plotRowsBuiltin(defaultIndicator('exposure-history')).map((r) => [r.title, r.type, r.paintOnly])).toEqual([

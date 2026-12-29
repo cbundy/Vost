@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import type { OptionsHistory, OptionsHistoryRow, OptionsSnapshot } from '../../../shared/options.ts';
 import { MODE_IDS } from '../../../shared/themes.ts';
+import { CHART_PALETTES } from '../../../client/src/lib/chartPalettes.ts';
 import { VIEWPORTS, type Scenario, type ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 
@@ -47,6 +48,7 @@ async function pricedLikeTheChart(page: Page): Promise<void> {
     for (const m of [summary.expectedMove, ...summary.expectedMoves]) if (m) m.move *= scale;
     if (summary.topNode) summary.topNode.strike = Math.round(summary.topNode.strike * scale);
     for (const c of snapshot.flow.contracts) c.strike = Math.round(c.strike * scale);
+    for (const row of snapshot.flow.strikeMinutes) row[1] = Math.round(row[1] * scale);
     await route.fulfill({ response: answer, json: snapshot });
   });
 }
@@ -466,6 +468,108 @@ async function strikeMatrix(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options?*');
 }
 
+/**
+ * The heights at which the chart shows runs of a colour near `rgb`: a lane is a translucent band over the chart's
+ * ground, so a pixel counts when its hue is that colour's and it is well off the ground.
+ */
+async function laneLines(page: Page, box: { x: number; y: number; width: number; height: number }, color: string): Promise<number[]> {
+  const shot = await page.screenshot({ clip: box });
+  return page.evaluate(
+    async ({ data, color }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+      const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      // The lane's colour as it is painted: 60% over the ground.
+      const under = hex(ground);
+      const target = hex(color).map((v, i) => 0.6 * v + 0.4 * under[i]);
+      const lines: number[] = [];
+      let last = -10;
+      // Past the legend at the top and short of the price scale, whose text holds the put colour's grey.
+      for (let y = 120; y < image.height - 40; y++) {
+        let hits = 0;
+        for (let x = 0; x < image.width - 90; x++) {
+          const at = (y * image.width + x) * 4;
+          if (target.every((v, i) => Math.abs(pixels[at + i] - v) < 12)) hits++;
+        }
+        if (hits < 3) continue;
+        // Rows that touch are one lane.
+        if (y - last > 2) lines.push(y);
+        last = y;
+      }
+      return lines;
+    },
+    { data: shot.toString('base64'), color },
+  );
+}
+
+/** Strike Lanes on the hourly BTC chart, split and merged. */
+async function strikeLanes(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = page.locator('.legend-row', { hasText: 'Strike Lanes' });
+  // The Calls and Puts colours of the default appearance.
+  const { up, down } = CHART_PALETTES.terracotta.dark;
+  const box = async () => (await page.locator('.chart-container').boundingBox())!;
+  const settle = async () => {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+  };
+  const lanesAt = async (color: string, what: string) => {
+    const lines = await laneLines(page, await box(), color);
+    if (lines.length < 3) throw new Error(`${what} lanes are seen at ${lines.join(', ') || 'no height'}`);
+  };
+
+  await ctx.step('the + of Strike Lanes draws lanes on the hourly BTC chart', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await pricedLikeTheChart(page);
+    await open(ctx, { sidePanel: 'options', timeframe: '1h' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.locator('.options-move-value', { hasText: '±' }).waitFor();
+    await panel.getByRole('button', { name: 'Add Strike Lanes' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await row.locator('.legend-row-note', { hasText: /^Lanes from \d/ }).waitFor();
+    // Zoom in beside the last bar, which keeps the day of the trade window in view and widens it; then show more strikes.
+    const at = await box();
+    await page.mouse.move(at.x + at.width - 100, at.y + at.height / 2);
+    for (let i = 0; i < (narrow ? 1 : 4); i++) await page.mouse.wheel(0, -100);
+    await page.waitForTimeout(300);
+    await squeezePriceScale(page);
+    await settle();
+    await lanesAt(up, 'call');
+    await lanesAt(down, 'put');
+  });
+  await ctx.screenshot('strike-lanes');
+
+  if (!narrow) {
+    await ctx.step('Merge calls and puts draws one band of their sum on each strike', async () => {
+      await row.hover();
+      await page.getByRole('button', { name: 'Strike Lanes - Settings' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('switch', { name: 'Merge calls and puts' }).click();
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      await settle();
+      await lanesAt('#3b82f6', 'merged');
+    });
+    await ctx.screenshot('strike-lanes-merged');
+  }
+  await row.hover();
+  await page.getByRole('button', { name: 'Strike Lanes - Remove' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options?*');
+}
+
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
 async function squeezePriceScale(page: Page) {
   const box = (await page.locator('.chart-container').boundingBox())!;
@@ -674,7 +778,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
     await page.route('**/api/options?*', async (route) => {
       const answer = await route.fetch();
       const snapshot = (await answer.json()) as OptionsSnapshot;
-      snapshot.flow = { ...snapshot.flow, contracts: [], minutes: [] };
+      snapshot.flow = { ...snapshot.flow, contracts: [], minutes: [], strikeMinutes: [] };
       await route.fulfill({ response: answer, json: snapshot });
     });
     await open(ctx, narrow ? {} : { palette: 'volt' });
@@ -692,7 +796,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Strike Lanes on the hourly chart, split and merged, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -773,6 +877,7 @@ export const options: Scenario = {
       await oddsCloud(ctx);
       await strikeBreakdown(ctx);
       await strikeMatrix(ctx);
+      await strikeLanes(ctx);
       await heatmap(ctx);
       await exposureHistory(ctx);
       return;
@@ -975,6 +1080,7 @@ export const options: Scenario = {
     await oddsCloud(ctx);
     await strikeBreakdown(ctx);
     await strikeMatrix(ctx);
+    await strikeLanes(ctx);
     await heatmap(ctx);
     await exposureHistory(ctx);
   },

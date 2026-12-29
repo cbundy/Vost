@@ -125,6 +125,11 @@ export interface OptionsFlow {
   contracts: FlowContract[];
   /** `[minute start, net of all trades, net of single leg trades]`, net = bullish - bearish, ascending; only minutes with trades. */
   minutes: Array<[number, number, number]>;
+  /**
+   * `[minute start, strike, call contracts, put contracts]` over all trades, ascending by minute, then strike; one row for
+   * each minute and strike that traded.
+   */
+  strikeMinutes: Array<[number, number, number, number]>;
 }
 
 export interface OptionsSnapshot {
