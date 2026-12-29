@@ -8978,6 +8978,17 @@ fieldset.settings-row + fieldset.settings-row {
   background: var(--panel-3);
 }
 
+.tape-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.interval-pop .tape-name .help-button {
+  border: 1px solid var(--border-3);
+  border-radius: 50%;
+}
+
 .tape-field {
   display: flex;
   flex-direction: column;

@@ -3,11 +3,16 @@ import { useEffect, useState } from 'react';
 import { MAX_PRINT_SCALE, MIN_PRINT_SCALE, TAPE_SPEEDS, TAPE_STYLES } from '../lib/tapeSettings';
 import { useChart } from '../state/chartContext';
 import { useStore } from '../state/store';
+import { HelpPopover } from './HelpPopover';
 
-function Switch({ label, on, onToggle }: { label: string; on: boolean; onToggle(): void }) {
+/** `help` is one line about the row, behind a help mark beside its label. */
+function Switch({ label, help, on, onToggle }: { label: string; help?: string; on: boolean; onToggle(): void }) {
   return (
     <div className="tape-row">
-      <span>{label}</span>
+      <span className="tape-name">
+        {label}
+        {help && <HelpPopover title={label} text={help} />}
+      </span>
       <button type="button" role="switch" aria-checked={on} aria-label={label} className="dom-switch" onClick={onToggle}>
         <span aria-hidden="true">{on ? 'ON' : 'OFF'}</span>
       </button>
@@ -82,8 +87,14 @@ export function TapeSettings({ symbol }: { symbol: string }) {
       </div>
       <MinSize symbol={symbol} value={settings.minSize} onCommit={(minSize) => set({ minSize })} />
       <div className="tape-section">ON THE CHART</div>
-      <Switch label="Candles" on={settings.showCandles} onToggle={() => set({ showCandles: !settings.showCandles })} />
+      <Switch label="Bid/ask lines" help="Lines at the best bid and the best ask." on={settings.bidAsk} onToggle={() => set({ bidAsk: !settings.bidAsk })} />
       <Switch label="Size labels" on={settings.labels} onToggle={() => set({ labels: !settings.labels })} />
+      <Switch label="Live edge strip" help="Buy and sell volume of the last 5 seconds, against the busiest 5 seconds so far." on={settings.edgeStrip} onToggle={() => set({ edgeStrip: !settings.edgeStrip })} />
+      <Switch label="Candles" help="The one-second bars under the prints." on={settings.showCandles} onToggle={() => set({ showCandles: !settings.showCandles })} />
+      <Switch label="Depth curves" help="Resting size added up from the best bid and ask outwards." on={settings.depthCurves} onToggle={() => set({ depthCurves: !settings.depthCurves })} />
+      <Switch label="Delta and pull/stack slivers" help="Per price: buys minus sells, and size stacked minus pulled, since Tape turned on." on={settings.slivers} onToggle={() => set({ slivers: !settings.slivers })} />
+      <div className="tape-section">WORKSPACE</div>
+      <Switch label="Auto-open DOM panel" help="Turning Tape on opens the Orderbook panel if the side panel is closed." on={settings.autoOpenDom} onToggle={() => set({ autoOpenDom: !settings.autoOpenDom })} />
       <button type="button" className="tape-reset" onClick={reset}>
         Reset all
       </button>

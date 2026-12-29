@@ -14,9 +14,11 @@ import {
 } from 'lightweight-charts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fmtCompact, fmtPrice, fmtTime } from '../lib/format';
+import { DRAWER_QUERY } from '../lib/paneSizes';
 import { getProvider } from '../lib/providers';
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import type { TapeBar } from '../lib/tapeBars';
+import { bestPrices, shouldOpenDom } from '../lib/tapeBook';
 import { TAPE_SPEEDS } from '../lib/tapeSettings';
 import {
   borderDownColor,
@@ -34,6 +36,7 @@ import {
 import { fmtTick } from '../lib/time';
 import { useStore } from '../state/store';
 import { chartPaint } from './chart/chartPaint';
+import { tapeRightOffset } from './chart/tapeBookDraw';
 import { TapePrimitive } from './chart/tapePrimitive';
 import { useTapeFeed } from './chart/useTapeFeed';
 
@@ -67,6 +70,8 @@ interface Series {
   volume: ISeriesApi<'Histogram'>;
   /** The last price while the candles are hidden. */
   lastPrice: IPriceLine | null;
+  bid: IPriceLine | null;
+  ask: IPriceLine | null;
 }
 
 export function TapeView({ providerId, symbol }: { providerId: string; symbol: string }) {
@@ -122,6 +127,22 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
       precision.current = precisionOf(last.close);
       s.candles.applyOptions({ priceFormat: { type: 'price', precision: precision.current, minMove: Number(`1e-${precision.current}`) } });
     }
+    const best = bestPrices(useStore.getState().tapeSettings.bidAsk ? (feed.current?.lastBook ?? null) : null);
+    for (const [side, color] of [
+      ['bid', upColor()],
+      ['ask', downColor()],
+    ] as const) {
+      const price = best[side];
+      const old = s[side];
+      if (price === null) {
+        if (old) s.candles.removePriceLine(old);
+        s[side] = null;
+        continue;
+      }
+      const line = { price, color, lineWidth: 1 as const, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: '' };
+      if (old) old.applyOptions(line);
+      else s[side] = s.candles.createPriceLine(line);
+    }
     showLegend();
   };
   const syncRef = useRef(sync);
@@ -141,17 +162,18 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
     candles.priceScale().applyOptions({ scaleMargins: { top: 0.2, bottom: 0.25 } });
     const bars = chart.addSeries(HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    series.current = { chart, candles, volume: bars, lastPrice: null };
+    series.current = { chart, candles, volume: bars, lastPrice: null, bid: null, ask: null };
     const prim = new TapePrimitive(
       () => {
         const f = feed.current;
-        const first = f?.bars.bars[0];
-        if (!f || !first) return null;
+        if (!f) return null;
+        const settings = useStore.getState().tapeSettings;
         return {
           trades: f.trades,
-          firstSecond: first.time,
+          firstSecond: f.bars.bars[0]?.time ?? 0,
           version: f.version,
-          settings: useStore.getState().tapeSettings,
+          book: { book: f.lastBook, ladder: settings.slivers ? f.ladder() : null, pace: f.pace },
+          settings,
           colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background },
           font: themeFont().ui,
         };
@@ -193,9 +215,19 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
     primitive.current?.update();
   }, [appearance, settings.showCandles]);
 
+  const spacing = TAPE_SPEEDS.find((s) => s.id === settings.speed)!.spacing;
+  const rightOffset = tapeRightOffset(spacing, settings, RIGHT_OFFSET);
   useEffect(() => {
-    series.current?.chart.timeScale().applyOptions({ barSpacing: TAPE_SPEEDS.find((s) => s.id === settings.speed)!.spacing });
-  }, [settings.speed]);
+    series.current?.chart.timeScale().applyOptions({ barSpacing: spacing, rightOffset });
+  }, [spacing, rightOffset]);
+
+  /* Mounting is Tape being turned on. */
+  useEffect(() => {
+    const store = useStore.getState();
+    if (!shouldOpenDom(store.tapeSettings, store.sidePanelCollapsed, window.matchMedia(DRAWER_QUERY).matches)) return;
+    store.setSidePanel('orderbook');
+    store.setSidePanelCollapsed(false);
+  }, []);
 
   useEffect(() => {
     primitive.current?.update();
