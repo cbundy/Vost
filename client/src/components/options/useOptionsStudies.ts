@@ -13,6 +13,8 @@ import type { Candle } from '../../types';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
 import { lanesNote } from './strikeLanes';
 import { PAINTERS, studyNotes } from './studyPainters';
+import { NOT_ENOUGH_DVOL, rankFigures } from './ivRank';
+import { NO_DVOL, useDvol, useDvolYear, type DvolState } from './useDvol';
 import { VOL_HISTORY_FIELD, type VolHistoryKind } from './volHistory';
 import { useOptions, type OptionsState } from './useOptions';
 import { AWAITING_FLOW } from './flowByStrike';
@@ -42,13 +44,31 @@ export function historyNote({ data, error }: HistoryState): string | null {
   return data ? NO_OPTIONS_HISTORY : null;
 }
 
-/** The studies by what feeds them: the heatmap is painted from the recorded history, the others from the snapshot. */
+/** Why IV Rank shows no figure, or null. */
+export function rankNote({ data, error }: DvolState): string | null {
+  if (!data) return error ? OPTIONS_UNAVAILABLE : null;
+  if (rankFigures(data.rows)) return null;
+  return error && data.rows.length === 0 ? OPTIONS_UNAVAILABLE : NOT_ENOUGH_DVOL;
+}
+
+/** Why a drawn DVOL has no line, or null. */
+export function dvolNote(drawn: readonly IndicatorSpec[], feedNote: string | null, { data, error }: DvolState): string | null {
+  if (dvolReaders(drawn) === 0) return null;
+  return feedNote ?? (error && !data?.rows.length ? OPTIONS_UNAVAILABLE : null);
+}
+
+export const dvolReaders = (drawn: readonly IndicatorSpec[]): number => drawn.filter((s) => s.kind === 'dvol').length;
+
+/** The painted studies fed by the year of DVOL: IV Rank. */
+export const rankStudies = (studies: readonly OptionsStudySpec[]): OptionsStudySpec[] => studies.filter((s) => s.kind === 'iv-rank');
+
+/** The studies by what feeds them: the heatmap is painted from the recorded history, IV Rank from a year of DVOL, the others from the snapshot. */
 export function splitStudies(studies: readonly OptionsStudySpec[]): { live: OptionsStudySpec[]; heatmaps: OptionsStudySpec[] } {
-  return { live: studies.filter((s) => s.kind !== 'options-heatmap'), heatmaps: studies.filter((s) => s.kind === 'options-heatmap') };
+  return { live: studies.filter((s) => s.kind !== 'options-heatmap' && s.kind !== 'iv-rank'), heatmaps: studies.filter((s) => s.kind === 'options-heatmap') };
 }
 
 /** Each study's own note, by id: a failed or empty feed is noted on the studies it feeds alone. */
-export function ownNotes(studies: readonly OptionsStudySpec[], snapshot: OptionsState, history: HistoryState, timeZone: string): Record<string, string> {
+export function ownNotes(studies: readonly OptionsStudySpec[], snapshot: OptionsState, history: HistoryState, timeZone: string, year: DvolState = NO_DVOL): Record<string, string> {
   const { live, heatmaps } = splitStudies(studies);
   const notes = studyNotes(live, snapshot.data);
   for (const spec of live) {
@@ -58,6 +78,8 @@ export function ownNotes(studies: readonly OptionsStudySpec[], snapshot: Options
   for (const [fed, note] of [[live, fetchNote(snapshot)], [heatmaps, historyNote(history)]] as const) {
     if (note) for (const spec of fed) notes[spec.id] = note;
   }
+  const rank = rankNote(year);
+  if (rank) for (const spec of rankStudies(studies)) notes[spec.id] = rank;
   return notes;
 }
 
@@ -134,17 +156,24 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   const market = marketOf({ providerId, symbol, timeframe, activeDatasetId }, datasets);
   const snapshotFeed = studyFeed(snapshotReaders(drawn), market);
   const historyFeed = studyFeed(historyReaders(drawn), market);
+  const ranks = useMemo(() => rankStudies(studies), [studies]);
+  const dvolFeed = studyFeed(dvolReaders(drawn), market);
+  const rankFeed = studyFeed(ranks.length, market);
+  const year = useDvolYear(rankFeed.currency);
+  const rank = useMemo(() => (year.data ? rankFigures(year.data.rows) : null), [year.data]);
   const options = useOptions(snapshotFeed.currency);
   // A dataset has bars of its own, whatever the chart's timeframe says.
   const barSeconds = market.interval ? intervalSeconds(market.interval as Interval) : (market.barSeconds ?? intervalSeconds(timeframe));
   const history = useOptionsHistory(historyFeed.currency, barSeconds, candles[0]?.time ?? null);
+  const dvol = useDvol(dvolFeed.currency, barSeconds, candles[0]?.time ?? null);
   // Called before the effect below, so the heatmap lies under the other studies' fills.
   useOptionsHeatmap(chart, series, heatmaps, history, candles, barSeconds);
   const times = useMemo(() => (liveStudies.length > 0 ? candles.map((c) => c.time) : []), [liveStudies.length, candles]);
 
+  const painted = useMemo(() => [...liveStudies, ...ranks], [liveStudies, ranks]);
   const pointer = useRef<OptionsDrawing['pointer']>(null);
-  const live = useRef<Omit<OptionsDrawing, 'pointer'>>({ studies: liveStudies, snapshot: options.data, times });
-  live.current = { studies: liveStudies, snapshot: options.data, times };
+  const live = useRef<Omit<OptionsDrawing, 'pointer'>>({ studies: painted, snapshot: options.data, times, rank });
+  live.current = { studies: painted, snapshot: options.data, times, rank };
   const primRef = useRef<OptionsPrimitive | null>(null);
 
   useEffect(() => {
@@ -182,22 +211,26 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   // The colours are read at each paint, and a change of appearance repaints the chart (ChartPanel).
   useEffect(() => {
     primRef.current?.update();
-  }, [liveStudies, options.data, times]);
+  }, [painted, options.data, times, rank]);
 
-  const shared = snapshotFeed.note ?? historyFeed.note;
-  const own = useMemo(() => ownNotes(studies, options, history, timeZone), [studies, options.data, options.error, history.data, history.error, timeZone]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shared = snapshotFeed.note ?? historyFeed.note ?? rankFeed.note;
+  const own = useMemo(() => ownNotes(studies, options, history, timeZone, year), [studies, options.data, options.error, history.data, history.error, timeZone, year.data, year.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = drawn.some(drawsHistoryLines) ? (history.data?.rows ?? NO_OPTIONS_INPUTS.optionsRows) : NO_OPTIONS_INPUTS.optionsRows;
   const step = historyStep(barSeconds);
   const flow = drawn.some((s) => s.kind === 'net-flow') ? (options.data?.flow ?? null) : null;
-  const inputs = useMemo(() => ({ optionsRows: rows, step, flow, barSeconds }), [rows, step, flow, barSeconds]);
+  const drawsDvol = dvolReaders(drawn) > 0;
+  const dvolRows = (drawsDvol && dvol.data?.rows) || NO_OPTIONS_INPUTS.dvolRows;
+  const dvolStep = dvol.data?.resolution ?? NO_OPTIONS_INPUTS.dvolResolution;
+  const inputs = useMemo(() => ({ optionsRows: rows, step, flow, barSeconds, dvolRows, dvolResolution: dvolStep }), [rows, step, flow, barSeconds, dvolRows, dvolStep]);
+  const index = dvolNote(drawn, dvolFeed.note, dvol);
   const exposure = exposureNote(drawn, historyFeed.note, history);
   const implied = volHistoryNote('implied-volatility', drawn, historyFeed.note, history);
   const skew = volHistoryNote('risk-reversal-skew', drawn, historyFeed.note, history);
   const net = netFlowNote(drawn, snapshotFeed.note, options);
   const fed = useMemo(
-    () => ({ inputs, notes: { 'exposure-history': exposure, 'implied-volatility': implied, 'risk-reversal-skew': skew, 'net-flow': net } }),
-    [inputs, exposure, implied, skew, net],
+    () => ({ inputs, notes: { 'exposure-history': exposure, 'implied-volatility': implied, 'risk-reversal-skew': skew, 'net-flow': net, dvol: index } }),
+    [inputs, exposure, implied, skew, net, index],
   );
   return useMemo(() => ({ shared, own, fed }), [shared, own, fed]);
 }

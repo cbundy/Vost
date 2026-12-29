@@ -3,7 +3,8 @@ import { defaultIndicator } from '../../lib/indicatorCompute';
 import { optionsStudies } from '../../lib/optionsStudies';
 import { priceLegendRows } from '../../lib/paneLegend';
 import { AWAITING_FLOW } from './flowByStrike';
-import { exposureNote, fetchNote, historyNote, historyReaders, netFlowNote, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, snapshotReaders, splitStudies, studyFeed, volHistoryNote } from './useOptionsStudies';
+import { NOT_ENOUGH_DVOL } from './ivRank';
+import { dvolNote, dvolReaders, rankNote, rankStudies, exposureNote, fetchNote, historyNote, historyReaders, netFlowNote, NO_OPTIONS_FOR_SYMBOL, NO_OPTIONS_HISTORY, OPTIONS_UNAVAILABLE, ownNotes, snapshotReaders, splitStudies, studyFeed, volHistoryNote } from './useOptionsStudies';
 
 const btc = { providerId: 'binance', symbol: 'BTCUSDT' };
 const demo = { providerId: 'demo', symbol: 'DEMO' };
@@ -167,5 +168,43 @@ describe('legend rows of options studies', () => {
       ['SMA 50', false, undefined],
     ]);
     expect(priceLegendRows(specs, '1h', {}).some((r) => r.note)).toBe(false);
+  });
+});
+
+describe('the DVOL studies’ feed', () => {
+  const dvol = defaultIndicator('dvol');
+  const rank = defaultIndicator('iv-rank');
+  const none = { data: null, error: null };
+  const failed = { data: null, error: 'HTTP 502' };
+  const closes = (...values: number[]) => ({ data: { rows: values.map((v, i) => [i, v]) } as never, error: null });
+
+  it('reads no snapshot and no recorded history', () => {
+    expect(snapshotReaders([dvol, rank])).toBe(0);
+    expect(historyReaders([dvol, rank])).toBe(0);
+    expect([dvolReaders([dvol, rank]), rankStudies(optionsStudies([dvol, rank])).length]).toEqual([1, 1]);
+  });
+
+  it('notes the DVOL pane: no options for the symbol, or a failed fetch with nothing drawn', () => {
+    expect(dvolNote([dvol], NO_OPTIONS_FOR_SYMBOL, none)).toBe(NO_OPTIONS_FOR_SYMBOL);
+    expect(dvolNote([dvol], null, none)).toBeNull();
+    expect(dvolNote([dvol], null, failed)).toBe(OPTIONS_UNAVAILABLE);
+    expect(dvolNote([dvol], null, { ...closes(50), error: 'HTTP 502' })).toBeNull();
+    expect(dvolNote([rank], null, failed)).toBeNull();
+  });
+
+  it('notes on IV Rank a failed fetch, or a year with no range', () => {
+    expect(rankNote(none)).toBeNull();
+    expect(rankNote(failed)).toBe(OPTIONS_UNAVAILABLE);
+    expect(rankNote(closes())).toBe(NOT_ENOUGH_DVOL);
+    expect(rankNote(closes(55, 55))).toBe(NOT_ENOUGH_DVOL);
+    expect(rankNote(closes(40, 60))).toBeNull();
+  });
+
+  it('puts IV Rank’s note on it alone, and the other feeds’ notes not on it', () => {
+    const studies = optionsStudies([rank, defaultIndicator('gex-profile')]);
+    const [mine, profile] = studies;
+    const history = { data: null, error: null };
+    expect(ownNotes(studies, failed, history, 'UTC', closes(55))).toEqual({ [profile.id]: OPTIONS_UNAVAILABLE, [mine.id]: NOT_ENOUGH_DVOL });
+    expect(ownNotes(studies, failed, history, 'UTC', closes(40, 60))).toEqual({ [profile.id]: OPTIONS_UNAVAILABLE });
   });
 });

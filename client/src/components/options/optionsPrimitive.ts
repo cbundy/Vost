@@ -4,6 +4,8 @@ import type { OptionsSnapshot } from '../../../../shared/options.ts';
 import type { OptionsStudySpec } from '../../lib/optionsStudies';
 import { themeFont } from '../../lib/theme';
 import { PAINTERS } from './studyPainters';
+import type { RankFigures } from './ivRank';
+import { paintIvRank } from './ivRankPainter';
 import type { MainSeriesApi } from '../chart/mainSeries';
 import { timeToX } from '../chart/timeToX';
 
@@ -14,6 +16,8 @@ export interface OptionsDrawing {
   snapshot: OptionsSnapshot | null;
   /** The bar times, ascending. */
   times: readonly number[];
+  /** What IV Rank is painted from, with or without a snapshot. */
+  rank?: RankFigures | null;
   /** The crosshair's place in the price pane; null off it. */
   pointer: { x: number; y: number } | null;
 }
@@ -63,15 +67,17 @@ export class OptionsPrimitive implements ISeriesPrimitive<Time> {
   private priceToY = (price: number): number | null => this.series?.priceToCoordinate(price) ?? null;
 
   private paint(layer: 'fills' | 'marks', ctx: CanvasRenderingContext2D, { width, height }: { width: number; height: number }): void {
-    const { studies, snapshot, times, pointer } = this.get();
-    if (!snapshot) return;
+    const { studies, snapshot, times, rank, pointer } = this.get();
     ctx.font = `11px ${themeFont().ui}`;
     ctx.textBaseline = 'middle';
     // The chart library marks the lowest pane: with no pane under the price's, that is this one.
     const logo = this.chart?.panes().length === 1;
     // A boxed study goes on last, so no other study's lines cross it.
-    for (const spec of [...studies].sort((a, b) => Number(PAINTERS[a.kind].onTop ?? false) - Number(PAINTERS[b.kind].onTop ?? false))) {
+    if (snapshot) for (const spec of [...studies].sort((a, b) => Number(PAINTERS[a.kind].onTop ?? false) - Number(PAINTERS[b.kind].onTop ?? false))) {
       PAINTERS[spec.kind][layer]?.({ ctx, width, height, spec, snapshot, times, logo, pointer, priceToY: this.priceToY, timeToX: (t) => timeToX(this.chart, times, t) });
+    }
+    if (rank && layer === 'marks') {
+      for (const spec of studies) if (spec.kind === 'iv-rank') paintIvRank(ctx, { width, height }, spec, rank, logo ?? false);
     }
   }
 }

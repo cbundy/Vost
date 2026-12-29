@@ -54,6 +54,11 @@ export const TPO_HELP = {
   valLabel: h('Show label', 'Writes the VAL price left of the profile.', 'tpo-profile'),
   initialBalance: h('Initial balance', 'A bar left of the profile over the price range of its first two blocks.', 'tpo-profile'),
   singlePrints: h('Single prints', 'Marks the rows only one block traded.', 'tpo-profile'),
+  volumeProfile: h('Volume profile', 'A bar of each row’s traded volume beside every profile. The row with the most is the brightest.', 'tpo-volume'),
+  volumeThreshold: h('Volume threshold', 'Rows with less volume than this draw no bar. 0 shows every row that has volume.', 'tpo-volume'),
+  pocAxisLabel: h('Axis label', 'The newest profile’s POC price on the price scale.', 'tpo-style'),
+  pocNameLabel: h('Name label', 'Writes POC at the right edge of the chart, level with the axis label. Needs the axis label.', 'tpo-style'),
+  pocPriceLine: h('Price line', 'A dotted line across the chart at the newest profile’s POC.', 'tpo-style'),
 } satisfies Record<string, TpoHelp>;
 
 export type TpoHelpId = keyof typeof TPO_HELP;

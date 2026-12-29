@@ -808,6 +808,8 @@ export function ChartPanel({
   }, [fed.inputs.optionsRows, fed.inputs.step]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => resendFed('net-flow'), [fed.inputs.flow, fed.inputs.barSeconds]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => resendFed('dvol'), [fed.inputs.dvolRows, fed.inputs.dvolResolution]);
 
   /* The volume bars carry palette colours in their data: another appearance sends them again, the view kept. */
   useEffect(() => {

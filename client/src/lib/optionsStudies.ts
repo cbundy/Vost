@@ -5,7 +5,7 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { downColor, theme, upColor } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'volatility-surface'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'volatility-surface' | 'iv-rank'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -17,7 +17,7 @@ export const FLOW_SIDE = { right: 0, left: 1 } as const;
 /** The values of Greek Exposure's `greek` param. */
 export const GREEK = { delta: 0, gamma: 1, vanna: 2, charm: 3 } as const;
 
-/** The values of the `position` param of the boxed studies: Options Dashboard and IV Term Structure. */
+/** The values of the `position` param of the boxed studies: Options Dashboard, IV Term Structure and IV Rank. */
 export const DASHBOARD_POSITION = { topLeft: 0, topRight: 1, bottomLeft: 2, bottomRight: 3 } as const;
 
 export interface StudyPlot {
@@ -88,6 +88,10 @@ export const STUDY_PLOTS = {
   'volatility-surface': {
     low: { key: 'volatility-surface_Low', title: 'Low', color: () => '#3b82f6' },
     high: { key: 'volatility-surface_High', title: 'High', color: () => theme.amber },
+  },
+  'iv-rank': {
+    gauge: { key: 'iv-rank_Gauge', title: 'Gauge', color: () => '#3b82f6' },
+    background: { key: 'iv-rank_Background', title: 'Background', color: () => theme.panel2 },
   },
 } satisfies Record<OptionsStudyKind, Record<string, StudyPlot>>;
 

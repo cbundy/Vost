@@ -10,6 +10,7 @@ const cache = new WeakMap<readonly Candle[], WeakMap<IndicatorSpec, { appearance
 function fedBy(kind: IndicatorSpec['kind'], inputs: OptionsInputs): readonly unknown[] {
   if (kind === 'exposure-history' || kind === 'implied-volatility' || kind === 'risk-reversal-skew') return [inputs.optionsRows, inputs.step];
   if (kind === 'net-flow') return [inputs.flow, inputs.barSeconds];
+  if (kind === 'dvol') return [inputs.dvolRows, inputs.dvolResolution];
   return [];
 }
 

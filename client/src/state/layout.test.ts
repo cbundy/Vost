@@ -330,6 +330,8 @@ describe('chart layouts in the app store', () => {
   it.each([
     ['iv-term-structure', { position: 3 }, { plots: { 'iv-term-structure_ATM IV': { color: '#112233' } } }],
     ['iv-smile', { expiry: 3 }, { plots: { 'iv-smile_Forward': { visible: false } } }],
+    ['dvol', {}, { plots: { 'dvol_DVOL': { color: '#112233', width: 3 } } }],
+    ['iv-rank', { position: 0 }, { plots: { 'iv-rank_Gauge': { color: '#112233' } } }],
   ] as const)('saves and loads %s with its params and style', async (kind, params, style) => {
     vi.useFakeTimers();
     const app = await fresh();

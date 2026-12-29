@@ -489,6 +489,8 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'strike-lanes': lanes,
   'iv-term-structure': termStructure,
   'iv-smile': ivSmile,
+  // Painted from a year of DVOL, not the snapshot: ivRankPainter.
+  'iv-rank': {},
   'volatility-surface': surface,
 };
 

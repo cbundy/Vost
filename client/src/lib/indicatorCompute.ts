@@ -9,6 +9,7 @@ import type { Candle } from '../types';
 import type { PineCalculation, PineInputValue } from './pine/types';
 import type { Interval } from '../../../shared/market.ts';
 import type { IndicatorStyle, PlotType } from './plotStyle';
+import { dvolSeries } from '../components/options/dvol';
 import { exposureSeries } from '../components/options/exposureHistory';
 import { volHistorySeries } from '../components/options/volHistory';
 import { netFlowSeries } from '../components/options/netFlow';
@@ -16,7 +17,7 @@ import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/opt
 import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'implied-volatility' | 'risk-reversal-skew' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'volatility-surface' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'implied-volatility' | 'risk-reversal-skew' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'dvol' | 'volatility-surface' | 'iv-rank' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -414,6 +415,22 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     defaultColor: '#06b6d4',
     description: 'Implied volatility across the strikes of one expiry, against the price axis (BTC and ETH)',
   },
+  dvol: {
+    kind: 'dvol',
+    name: 'DVOL',
+    pane: 'sub',
+    params: [],
+    defaultColor: '#f97316',
+    description: "Deribit's DVOL volatility index over time (BTC and ETH)",
+  },
+  'iv-rank': {
+    kind: 'iv-rank',
+    name: 'IV Rank',
+    pane: 'main',
+    params: [positionParam(DASHBOARD_POSITION.bottomRight)],
+    defaultColor: '#3b82f6',
+    description: "Where today's DVOL sits between its one-year low and high (BTC and ETH)",
+  },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',
     name: 'Order Book Heatmap',
@@ -598,6 +615,8 @@ export function computeIndicator(spec: IndicatorSpec, candles: Candle[], inputs:
     case 'implied-volatility':
     case 'risk-reversal-skew':
       return volHistorySeries(spec.kind, inputs.optionsRows, candles, inputs.step);
+    case 'dvol':
+      return dvolSeries(inputs.dvolRows, candles, inputs.dvolResolution);
     case 'net-flow':
       return netFlowSeries(inputs.flow, candles, inputs.barSeconds);
     case 'volume': {

@@ -22,9 +22,9 @@ const snapshot = {
 } as unknown as OptionsSnapshot;
 
 /** What a paint of both layers filled, stroked and wrote. */
-function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot, params?: Record<string, number>, panes = 1) {
+function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnapshot | null = snapshot, params?: Record<string, number>, panes = 1, rank: OptionsDrawing['rank'] = null) {
   const spec = defaultIndicator(kind);
-  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...spec, params: { ...spec.params, ...params }, ...(style && { style }) }]), snapshot: held, times: [0, 100, 200], pointer: null };
+  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...spec, params: { ...spec.params, ...params }, ...(style && { style }) }]), snapshot: held, times: [0, 100, 200], pointer: null, rank };
   const prim = new OptionsPrimitive(() => drawing);
   const requestUpdate = vi.fn();
   prim.attached({
@@ -460,6 +460,21 @@ describe('OptionsPrimitive', () => {
       const none = paint(kind, undefined, held, params);
       expect([none.fills, none.texts, none.strokes, none.boxes]).toEqual([[], [], 0, []]);
     }
+  });
+
+  it('paints IV Rank from the year’s figures alone, with no snapshot, and its rows apply', () => {
+    const rank = { rank: 25, low: 40, high: 80 };
+    const drawn = paint('iv-rank', undefined, null, undefined, 1, rank);
+    // Bottom right of a pane of 400 by 500, clear of the High and Low tags at its edge.
+    expect(drawn.boxes).toEqual([[172, 404, 184, 92]]);
+    expect(drawn.texts).toEqual(['IV Rank', '25%', '1Y low', '40.0', '1Y high', '80.0']);
+    expect(drawn.paths.map((p) => p.color).at(-1)).toBe('#3b82f6');
+    expect(drawn.fills.map((f) => f[0])).toEqual([theme.panel2]);
+    const noGauge = paint('iv-rank', { plots: { [STUDY_PLOTS['iv-rank'].gauge.key]: { visible: false } } }, null, undefined, 1, rank);
+    expect([noGauge.strokes, noGauge.texts.length]).toEqual([0, 6]);
+    const off = paint('iv-rank', { plots: Object.fromEntries(Object.values(STUDY_PLOTS['iv-rank']).map((p) => [p.key, { visible: false }])) }, null, undefined, 1, rank);
+    expect([off.fills, off.texts, off.boxes]).toEqual([[], [], []]);
+    expect(paint('iv-rank', undefined, null).texts).toEqual([]);
   });
 
   it('paints nothing without figures', () => {

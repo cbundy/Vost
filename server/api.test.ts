@@ -1018,3 +1018,65 @@ describe('GET /api/options/history', () => {
     expect((await get('/api/whatever')).body.error).toMatch(/\/api\/options\/history/);
   });
 });
+
+describe('GET /api/options/dvol', () => {
+  const NOW = 1_800_000_000;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW * 1000);
+    upstream = () => ({ result: { data: [[(NOW - 3600) * 1000, 50, 51, 49, 50.5]], continuation: null } });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  async function ask(qs: string, deps: ApiDeps = createApiDeps({ fetch: current.fetch })): Promise<{ status: number; body: any }> {
+    let status = 0;
+    let body = '';
+    const res = { on: () => res, writeHead: (code: number) => ((status = code), res), setHeader: () => res, end: (chunk: string) => void (body = chunk) };
+    await handleApi({ method: 'GET' } as http.IncomingMessage, res as unknown as http.ServerResponse, new URL(`http://x/api/options/dvol?${qs}`), deps);
+    return { status, body: JSON.parse(body) };
+  }
+
+  it.each([
+    ['BTC', 'BTC'],
+    ['eth', 'ETH'],
+  ])('answers the rows in seconds for %s', async (asked, currency) => {
+    const r = await ask(`currency=${asked}&from=${NOW - 7200}&resolution=3600`);
+    expect(r).toEqual({ status: 200, body: { currency, resolution: 3600, from: NOW - 7200, to: NOW, rows: [[NOW - 3600, 50.5]] } });
+  });
+
+  it.each([
+    ['another currency', `currency=SOL&from=${NOW - 60}&resolution=60`, /currency must be BTC or ETH/],
+    ['a from that is no time', `currency=BTC&from=yesterday&resolution=60`, /from must be a unix time/],
+    ['from after to', `currency=BTC&from=${NOW - 60}&to=${NOW - 120}&resolution=60`, /from must not be after to/],
+    ['a span over the row cap', `currency=BTC&from=0&resolution=60`, /limit of 10000 rows/],
+    ['no resolution', `currency=BTC&from=${NOW - 60}`, /resolution must be/],
+  ])('answers 400 for %s', async (_name, qs, message) => {
+    const r = await ask(qs);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(message);
+    expect(current.urls).toEqual([]);
+  });
+
+  it('asks Deribit once for the same range twice within a minute, and once for two requests at the same time', async () => {
+    const deps = createApiDeps({ fetch: current.fetch });
+    const qs = `currency=BTC&from=${NOW - 7200}&resolution=3600`;
+    await Promise.all([ask(qs, deps), ask(qs, deps)]);
+    await ask(qs, deps);
+    expect(current.urls).toHaveLength(1);
+  });
+
+  it('answers a Deribit failure as other upstream errors are, and does not keep it', async () => {
+    const deps = createApiDeps({ fetch: current.fetch });
+    const qs = `currency=BTC&from=${NOW - 7200}&resolution=3600`;
+    upstream = () => ({ error: { code: 10028, message: 'too_many_requests' } });
+    const failed = await ask(qs, deps);
+    expect(failed.status).toBe(502);
+    expect(failed.body.error).toMatch(/too_many_requests/);
+    upstream = () => ({ result: { data: [], continuation: null } });
+    expect((await ask(qs, deps)).status).toBe(200);
+  });
+
+  it('is named by the unknown-route message', async () => {
+    expect((await get('/api/whatever')).body.error).toContain('/api/options/dvol');
+  });
+});

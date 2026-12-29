@@ -149,6 +149,26 @@ export interface OptionsSnapshot {
   dvol: Array<[number, number]>;
 }
 
+/** The bar lengths, in seconds, Deribit publishes DVOL candles at, ascending. */
+export const DVOL_RESOLUTIONS = [1, 60, 3600, 43_200, 86_400] as const;
+export type DvolResolution = (typeof DVOL_RESOLUTIONS)[number];
+/** The most rows `GET /api/options/dvol` answers. */
+export const DVOL_MAX_ROWS = 10_000;
+
+/** The coarsest DVOL resolution not longer than a bar of `barSeconds` (at least 1), so every bar gets a point. */
+export const dvolResolution = (barSeconds: number): DvolResolution => DVOL_RESOLUTIONS.filter((r) => r <= barSeconds).pop() ?? DVOL_RESOLUTIONS[0];
+
+/** The answer of `GET /api/options/dvol`. Its times are unix seconds. */
+export interface OptionsDvol {
+  currency: OptionsCurrency;
+  /** Seconds each row's candle lasts. */
+  resolution: DvolResolution;
+  from: number;
+  to: number;
+  /** `[start of the candle, DVOL close in index points]`, ascending, no time twice. */
+  rows: Array<[number, number]>;
+}
+
 /** One recorded moment of the options history. */
 export interface OptionsHistoryRow {
   /** Unix seconds, the start of the recording interval. */

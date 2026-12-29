@@ -849,6 +849,64 @@ async function volatilityStudies(ctx: ScenarioContext): Promise<void> {
   await page.unroute('**/api/options?*');
 }
 
+/** DVOL and IV Rank, each added from the Volatility tab to the hourly BTC chart, and their note on a symbol without options. */
+async function dvolStudies(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const rank = page.locator('.legend-row', { hasText: 'IV Rank' });
+  const dvol = page.locator('.pane-legend', { hasText: 'DVOL' });
+  const add = async (name: string) => {
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.getByRole('tab', { name: 'Volatility' }).click();
+    await panel.getByRole('button', { name: `Add ${name}`, exact: true }).click();
+    if (!narrow) return;
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+  };
+  const settle = async () => {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+  };
+
+  await ctx.step('the + of DVOL and IV Rank draw the index in its pane and the gauge in the corner', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await open(ctx, { sidePanel: 'options' });
+    await add('DVOL');
+    await dvol.waitFor();
+    await add('IV Rank');
+    await rank.waitFor();
+    await settle();
+    const box = (await page.locator('.chart-container').boundingBox())!;
+    const texts = await paintedTexts(page, box);
+    const absent = ['IV Rank', '1Y low', '1Y high'].filter((text) => !texts.includes(text));
+    if (absent.length > 0 || !texts.some((t) => /^\d{1,3}%$/.test(t))) throw new Error(`the chart reads ${texts.join(' | ')}`);
+    // The crosshair on a bar: the pane's legend reads its value.
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.82);
+    await dvol.locator('.pane-legend-entry b', { hasText: /^\d+\.\d+$/ }).waitFor();
+    await page.waitForTimeout(400);
+    if ((await dvol.locator('.pane-legend-note').count()) + (await rank.locator('.legend-row-note').count()) > 0) throw new Error('DVOL or IV Rank has a note');
+  });
+  await ctx.screenshot('dvol-iv-rank');
+
+  await ctx.step('on a symbol without options both note it', async () => {
+    await settle();
+    if (narrow) await page.getByRole('button', { name: 'More', exact: true }).click();
+    const select = narrow ? page.getByRole('dialog', { name: 'More' }).locator('select').first() : page.getByLabel('Provider', { exact: true });
+    await select.selectOption('demo');
+    if (narrow) await page.keyboard.press('Escape');
+    await ctx.waitForChart();
+    await rank.locator('.legend-row-note', { hasText: 'No options data for this symbol' }).waitFor();
+    await dvol.locator('.pane-legend-note', { hasText: 'No options data for this symbol' }).waitFor();
+    await settle();
+  });
+  await ctx.screenshot('dvol-iv-rank-unavailable');
+  // The steps after start from a chart without them.
+  await page.goto('about:blank');
+  await ctx.settings.put('layout.v1', {});
+}
+
 /** Drags the price scale down, so more prices fit the pane. Returns the chart's box. */
 async function squeezePriceScale(page: Page) {
   const box = (await page.locator('.chart-container').boundingBox())!;
@@ -941,7 +999,7 @@ async function volatility(ctx: ScenarioContext): Promise<void> {
   const studies = panel.locator('.options-study');
   if ((await studies.count()) !== 7) throw new Error(`the Volatility tab lists ${await studies.count()} studies`);
   const addable = await panel.locator('.options-add:enabled').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('title')));
-  if (addable.join() !== 'Add IV Term Structure to the chart,Add Risk Reversal Skew to the chart,Add Implied Volatility to the chart,Add IV Smile to the chart,Add Volatility Surface to the chart') throw new Error(`the Volatility tab can add ${addable.join()}`);
+  if (addable.join() !== 'Add IV Term Structure to the chart,Add Risk Reversal Skew to the chart,Add Implied Volatility to the chart,Add DVOL to the chart,Add IV Smile to the chart,Add Volatility Surface to the chart,Add IV Rank to the chart') throw new Error(`the Volatility tab can add ${addable.join()}`);
   await page.mouse.move(0, 0);
   await page.waitForTimeout(300);
   await fits(page, 'Volatility tab');
@@ -1076,7 +1134,7 @@ async function flowOnChart(ctx: ScenarioContext): Promise<void> {
 export const options: Scenario = {
   name: 'options',
   description:
-    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Strike Lanes on the hourly chart, split and merged, IV Term Structure and IV Smile added from the Volatility tab with the smile’s 2nd expiry and their note on a symbol without options, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, Implied Volatility and Risk Reversal Skew added from the Volatility tab to the daily chart over seeded days, with their Style rows and empty notes, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
+    'The Options side panel on a BTC chart, fed by the fake Deribit: the toolbar opener, the header figures and Levels tab at the default width and at the width of the 14:20 still, each of the four modes, the Flow tab (arrow keys, a repaint on a new color theme, every Top contracts view, Single leg, a row’s jump to the Chain tab, the Volatility tab’s list of studies and its end, and at the width of the 14:57 still), Show flow on chart (the one-time hint, Flow by Strike and Net Flow, the Move to menu, the profile on the left, the awaiting-trades note), the Chain tab at the width of the 17:50 still with puts alone, its settings menu, Full chain and Flow Tape, the end of the Levels list, GEX Curve on the chart, Greek Exposure with each of its four greeks, Options Dashboard with its nine tiles beside the panel and in the top right corner, Options Odds Cloud on the daily chart, Strike Matrix on the daily chart and zoomed out in price, Strike Lanes on the hourly chart, split and merged, IV Term Structure and IV Smile added from the Volatility tab with the smile’s 2nd expiry and their note on a symbol without options, DVOL in its pane and IV Rank’s gauge on the hourly chart with their note on a symbol without options, Options Heatmap over a seeded history with its Style rows and empty note, Exposure History in its own pane with the heatmap and with nothing recorded, Implied Volatility and Risk Reversal Skew added from the Volatility tab to the daily chart over seeded days, with their Style rows and empty notes, GEX Profile and Expected Move on the chart with their settings and legend note, the empty state on the demo symbol, a server error with Retry, and the narrow-screen sheet',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -1160,6 +1218,7 @@ export const options: Scenario = {
       await volatilitySurface(ctx);
       await strikeLanes(ctx);
       await volatilityStudies(ctx);
+      await dvolStudies(ctx);
       await heatmap(ctx);
       await exposureHistory(ctx);
       await volatilityHistory(ctx);
@@ -1366,6 +1425,7 @@ export const options: Scenario = {
     await volatilitySurface(ctx);
     await strikeLanes(ctx);
     await volatilityStudies(ctx);
+    await dvolStudies(ctx);
     await heatmap(ctx);
     await exposureHistory(ctx);
     await volatilityHistory(ctx);

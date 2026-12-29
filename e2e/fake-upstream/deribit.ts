@@ -55,6 +55,10 @@ function summaryRow(o: FakeOption, spot: number) {
   };
 }
 
+/** Deribit's DVOL resolutions, in seconds. */
+const DVOL_STEPS: Record<string, number> = { '1': 1, '60': 60, '3600': 3600, '43200': 43_200, '1D': 86_400 };
+const DVOL_PAGE = 1000;
+
 /** One trade, or one group of trades, every two minutes: about 800 a day, so a day fits one page of 1000. */
 const TRADE_SLOT_MS = 120_000;
 
@@ -109,14 +113,20 @@ export function deribit(url: URL, nowSec: number): RestReply {
     return result({ trades: all.slice(0, count), has_more: all.length > count });
   }
   if (method === 'get_volatility_index_data') {
-    const start = Number(url.searchParams.get('start_timestamp'));
-    const end = Number(url.searchParams.get('end_timestamp'));
+    const resolution = DVOL_STEPS[url.searchParams.get('resolution') ?? ''];
+    if (!resolution) return { status: 400, body: { jsonrpc: '2.0', error: { code: -32602, message: 'Invalid params' } } };
+    const step = resolution * 1000;
+    const first = Math.ceil(Number(url.searchParams.get('start_timestamp')) / step) * step;
+    const last = Math.floor(Math.min(Number(url.searchParams.get('end_timestamp')), nowMs) / step) * step;
+    // The newest page first, as Deribit answers it; `continuation` ends the next older one.
+    const from = Math.max(first, last - (DVOL_PAGE - 1) * step);
     const data: number[][] = [];
-    for (let t = Math.ceil(start / 3_600_000) * 3_600_000; t <= end; t += 3_600_000) {
-      const close = Number((55 + 5 * Math.sin(t / 36_000_000)).toFixed(2));
+    for (let t = from; t <= last; t += step) {
+      // A wave of a few days on a slower one of some months, so a year has a range to rank in.
+      const close = Number((55 + 5 * Math.sin(t / 36_000_000) + 8 * Math.sin(t / 4_000_000_000)).toFixed(2));
       data.push([t, close, close + 0.5, close - 0.5, close]);
     }
-    return result({ data, continuation: null });
+    return result({ data, continuation: from > first ? from - step : null });
   }
   return { status: 404, body: { error: `the fake upstream has nothing at ${url.pathname}` } };
 }

@@ -1,7 +1,7 @@
 /**
  * The market-data API: `GET /api/providers`, `/api/history`, `/api/symbols`,
  * `/api/search`, `/api/market-info`, `/api/perp-stats`, `/api/options`,
- * `/api/options/history`, `/api/quotes` and `/api/venues`.
+ * `/api/options/history`, `/api/options/dvol`, `/api/quotes` and `/api/venues`.
  * Handlers take their dependencies as a parameter so tests can inject a fake fetch and never touch the network.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -24,6 +24,8 @@ import { findVenues, parseBase } from './providers/venues.ts';
 import { loadOptionsSnapshot } from './options/snapshot.ts';
 import { createTradeWindow, type TradeWindow } from './options/tradeWindow.ts';
 import { optionsHistory } from './options/historyQuery.ts';
+import { createDvolCache, type DvolCache } from './options/dvolCache.ts';
+import { optionsDvol } from './options/dvolQuery.ts';
 import type { OptionsHistoryStore } from './options/historyStore.ts';
 import { OPTIONS_CURRENCIES, type OptionsCurrency } from '../shared/options.ts';
 import { streamingMarketInfo } from '../shared/markets.ts';
@@ -49,6 +51,8 @@ export interface ApiDeps {
   perpStats: PerpStatsCache;
   /** The Deribit options snapshot per currency for `/api/options`, shared by every client. */
   options: OptionsCache;
+  /** DVOL ranges for `/api/options/dvol`, shared by every client. */
+  dvol: DvolCache;
   /** The last 24 hours of option trades per currency, which every options snapshot is loaded through. */
   tradeWindow: TradeWindow;
   /** The recorded options history for `/api/options/history`; without it the answer holds no rows. */
@@ -60,10 +64,10 @@ export interface ApiDeps {
 }
 
 export function createApiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
-  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), tradeWindow: createTradeWindow(), quotes: createQuoteCache(), ...overrides };
+  return { symbols: createSymbolCache(), marketLists: createMarketListCache(), markets: createMarketInfoCache(), perpStats: createPerpStatsCache(), options: createOptionsCache(), dvol: createDvolCache(), tradeWindow: createTradeWindow(), quotes: createQuoteCache(), ...overrides };
 }
 
-const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/options/history', '/api/quotes', '/api/venues', '/api/live', '/api/orderflow', '/api/trades', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
+const ROUTES = ['/api/health', '/api/providers', '/api/history', '/api/symbols', '/api/search', '/api/market-info', '/api/perp-stats', '/api/options', '/api/options/history', '/api/options/dvol', '/api/quotes', '/api/venues', '/api/live', '/api/orderflow', '/api/trades', '/api/status', '/api/alerts', '/api/pine/libraries', '/api/market-lists', '/api/mcp'];
 
 function provider(url: URL) {
   return providerById(url.searchParams.get('provider') ?? '');
@@ -251,6 +255,19 @@ async function route(url: URL, deps: ApiDeps, signal: AbortSignal): Promise<unkn
           from: parseTime('from', url.searchParams.get('from')),
           to: parseTime('to', url.searchParams.get('to')),
           step: url.searchParams.get('step'),
+        },
+        Math.floor(Date.now() / 1000),
+      );
+    case '/api/options/dvol':
+      // No abort signal: the load is shared, as for perp stats.
+      return optionsDvol(
+        deps.dvol,
+        { fetch: deps.fetch },
+        {
+          currency: parseCurrency(url),
+          from: parseTime('from', url.searchParams.get('from')),
+          to: parseTime('to', url.searchParams.get('to')),
+          resolution: url.searchParams.get('resolution'),
         },
         Math.floor(Date.now() / 1000),
       );

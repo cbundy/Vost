@@ -1,5 +1,5 @@
-/** What the series studies fed by the server (Exposure History, Net Flow) are computed from, beside the candles. */
-import type { OptionsFlow, OptionsHistoryRow } from '../../../../shared/options.ts';
+/** What the series studies fed by the server (Exposure History, Net Flow, DVOL) are computed from, beside the candles. */
+import type { OptionsDvol, OptionsFlow, OptionsHistoryRow } from '../../../../shared/options.ts';
 
 export interface OptionsInputs {
   /** The recorded history, ascending by time. */
@@ -10,6 +10,9 @@ export interface OptionsInputs {
   flow: OptionsFlow | null;
   /** The length of the chart's bars. */
   barSeconds: number;
+  /** `[time, DVOL close]`, ascending by time, and the seconds each row's candle lasts. */
+  dvolRows: OptionsDvol['rows'];
+  dvolResolution: number;
 }
 
-export const NO_OPTIONS_INPUTS: OptionsInputs = { optionsRows: [], step: 300, flow: null, barSeconds: 60 };
+export const NO_OPTIONS_INPUTS: OptionsInputs = { optionsRows: [], step: 300, flow: null, barSeconds: 60, dvolRows: [], dvolResolution: 60 };
