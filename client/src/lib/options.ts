@@ -134,4 +134,4 @@ export const OPTIONS_STUDIES: ReadonlyArray<{ id: StudyId; name: string; descrip
 ];
 
 /** The studies of the list that can be put on a chart, each with the indicator it adds. The others are yet to come. */
-export const STUDY_KINDS: Partial<Record<StudyId, OptionsStudyKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'options-heatmap': 'options-heatmap' };
+export const STUDY_KINDS: Partial<Record<StudyId, OptionsStudyKind>> = { 'gex-profile': 'gex-profile', 'expected-move': 'expected-move', 'gex-curve': 'gex-curve', 'greek-exposure': 'greek-exposure', 'options-heatmap': 'options-heatmap' };

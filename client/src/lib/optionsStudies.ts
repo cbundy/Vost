@@ -5,11 +5,14 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { theme } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'options-heatmap'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
 export const EXPIRY_ALL = 1;
+
+/** The values of Greek Exposure's `greek` param. */
+export const GREEK = { delta: 0, gamma: 1, vanna: 2, charm: 3 } as const;
 
 export interface StudyPlot {
   /** The key of the plot's settings in `style.plots`. */
@@ -32,6 +35,11 @@ export const STUDY_PLOTS = {
     positive: { key: 'gex-curve_Positive', title: 'Positive', color: () => theme.green },
     negative: { key: 'gex-curve_Negative', title: 'Negative', color: () => theme.red },
     flip: { key: 'gex-curve_Flip', title: 'Flip', color: () => '#a855f7' },
+  },
+  'greek-exposure': {
+    positive: { key: 'greek-exposure_Positive', title: 'Positive', color: () => theme.green },
+    negative: { key: 'greek-exposure_Negative', title: 'Negative', color: () => theme.red },
+    top: { key: 'greek-exposure_Top node', title: 'Top node', color: () => theme.amber },
   },
   'options-heatmap': {
     positive: { key: 'options-heatmap_Positive', title: 'Positive', color: () => theme.green },

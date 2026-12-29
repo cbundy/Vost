@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeIndicator, defaultIndicator } from './indicatorCompute';
+import { computeIndicator, defaultIndicator, indicatorTitle } from './indicatorCompute';
 import { plotRowsBuiltin } from './plotStyle';
 import {
   applyTemplate,
@@ -274,6 +274,11 @@ describe('options studies', () => {
     expect(defaultIndicator('expected-move').params).toEqual({ expiry: 0 });
   });
 
+  it('starts Greek Exposure on delta over all expiries, its legend row naming both', () => {
+    expect(defaultIndicator('greek-exposure').params).toEqual({ greek: 0, expiry: 1 });
+    expect(indicatorTitle({ ...defaultIndicator('greek-exposure'), params: { greek: 2, expiry: 1 } })).toBe('Greek Exposure Vanna All expiries');
+  });
+
   it('drops a saved default whose choice is not one of the choices', () => {
     const read = sanitizeIndicatorDefaults({ 'gex-profile': { params: { expiry: 7 } }, 'expected-move': { params: { expiry: 1 } } }, []);
     expect(read['gex-profile'].params).toEqual({ expiry: 1 });
@@ -284,6 +289,7 @@ describe('options studies', () => {
   it('lists its colour rows for the Style tab', () => {
     expect(plotRowsBuiltin(defaultIndicator('gex-profile')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true], ['Top node', true]]);
     expect(plotRowsBuiltin(defaultIndicator('expected-move')).map((r) => r.title)).toEqual(['Band']);
+    expect(plotRowsBuiltin(defaultIndicator('greek-exposure')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true], ['Top node', true]]);
     expect(defaultIndicator('options-heatmap').params).toEqual({});
     expect(plotRowsBuiltin(defaultIndicator('options-heatmap')).map((r) => [r.title, r.paintOnly])).toEqual([['Positive', true], ['Negative', true]]);
   });
