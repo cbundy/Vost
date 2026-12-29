@@ -3095,7 +3095,7 @@ a:hover {
   background: var(--menu-bg);
   border: 1px solid var(--floating-border);
   border-radius: 12px;
-  box-shadow: var(--shadow-floating);
+  box-shadow: var(--shadow-floating, 0 12px 32px rgba(0, 0, 0, 0.55));
 }
 
 /* Closed, the head is only the box in the top bar. */
