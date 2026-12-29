@@ -5,7 +5,7 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { theme } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'options-dashboard'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -13,6 +13,9 @@ export const EXPIRY_ALL = 1;
 
 /** The values of Greek Exposure's `greek` param. */
 export const GREEK = { delta: 0, gamma: 1, vanna: 2, charm: 3 } as const;
+
+/** The values of Options Dashboard's `position` param. */
+export const DASHBOARD_POSITION = { topLeft: 0, topRight: 1, bottomLeft: 2, bottomRight: 3 } as const;
 
 export interface StudyPlot {
   /** The key of the plot's settings in `style.plots`. */
@@ -44,6 +47,10 @@ export const STUDY_PLOTS = {
   'options-heatmap': {
     positive: { key: 'options-heatmap_Positive', title: 'Positive', color: () => theme.green },
     negative: { key: 'options-heatmap_Negative', title: 'Negative', color: () => theme.red },
+  },
+  'options-dashboard': {
+    background: { key: 'options-dashboard_Background', title: 'Background', color: () => theme.panel2 },
+    text: { key: 'options-dashboard_Text', title: 'Text', color: () => theme.text },
   },
 } satisfies Record<OptionsStudyKind, Record<string, StudyPlot>>;
 

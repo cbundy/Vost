@@ -10,10 +10,10 @@ import type { PineCalculation, PineInputValue } from './pine/types';
 import type { Interval } from '../../../shared/market.ts';
 import type { IndicatorStyle, PlotType } from './plotStyle';
 import { exposureSeries, NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/exposureHistory';
-import { EXPIRY_ALL, EXPIRY_NEAREST, GREEK } from './optionsStudies';
+import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'options-dashboard' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -269,6 +269,29 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [],
     defaultColor: '#a855f7',
     description: 'Recorded total, above-spot and below-spot gamma exposure over time (BTC and ETH)',
+  },
+  'options-dashboard': {
+    kind: 'options-dashboard',
+    name: 'Options Dashboard',
+    pane: 'main',
+    params: [
+      {
+        key: 'position',
+        label: 'Position',
+        type: 'int',
+        default: DASHBOARD_POSITION.bottomLeft,
+        choices: [
+          { value: DASHBOARD_POSITION.topLeft, label: 'Top left' },
+          { value: DASHBOARD_POSITION.topRight, label: 'Top right' },
+          { value: DASHBOARD_POSITION.bottomLeft, label: 'Bottom left' },
+          { value: DASHBOARD_POSITION.bottomRight, label: 'Bottom right' },
+        ],
+        // Where the table stands is not part of what it says.
+        legendWhen: () => false,
+      },
+    ],
+    defaultColor: '#23d18b',
+    description: 'Nine figures of the options market in a table on the chart (BTC and ETH)',
   },
   'order-book-heatmap': {
     kind: 'order-book-heatmap',

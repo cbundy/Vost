@@ -43,6 +43,7 @@ export const SETTING_HELP = {
   'param.gex-curve.expiry': h('Expiry', 'Which options the curve counts: every expiry together, or only the next one to expire.', 'options-study-expiry'),
   'param.greek-exposure.greek': h('Greek', 'Which dealer exposure the bars show at each strike: delta, gamma, vanna or charm.', 'greek-exposure-greek'),
   'param.greek-exposure.expiry': h('Expiry', 'Which options the bars count: every expiry together, or only the next one to expire.', 'options-study-expiry'),
+  'param.options-dashboard.position': h('Position', 'The corner of the chart the table of figures stands in.', 'options-dashboard-position'),
 
   'calculation.timeframe': h('Timeframe', 'The timeframe whose bars the script runs on. Its values are shown on the chart’s own bars.', 'calculation-settings'),
   'calculation.gaps': h('Wait for timeframe closes', 'On: a value shows only where its higher bar closes. Off: the last value holds on every chart bar.', 'calculation-settings'),
