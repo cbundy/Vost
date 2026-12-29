@@ -5,6 +5,7 @@ import { GREEK, optionsStudies, STUDY_PLOTS, type OptionsStudyKind } from '../..
 import type { IndicatorStyle } from '../../lib/plotStyle';
 import { theme } from '../../lib/theme';
 import { OptionsPrimitive, type OptionsDrawing } from './optionsPrimitive';
+import { studyNotes } from './studyPainters';
 
 const snapshot = {
   asOf: 250_000,
@@ -40,6 +41,8 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
   /** Each stroked path with its colour, as `[x, y]` points. */
   const paths: Array<{ color: string; points: number[][] }> = [];
   let path: number[][] = [];
+  /** Each filled path with its colour. */
+  const areas: Array<{ color: string; points: number[][] }> = [];
   const ctx = {
     fillStyle: '',
     save: () => undefined,
@@ -62,6 +65,10 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
     beginPath: () => void (path = []),
     moveTo: (x: number, y: number) => void path.push([x, y]),
     lineTo: (x: number, y: number) => void path.push([x, y]),
+    closePath: () => undefined,
+    fill() {
+      areas.push({ color: this.fillStyle, points: path });
+    },
     stroke() {
       strokes++;
       paths.push({ color: this.strokeStyle, points: path });
@@ -70,7 +77,7 @@ function paint(kind: OptionsStudyKind, style?: IndicatorStyle, held: OptionsSnap
   const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: { width: 400, height: 500 } }) };
   for (const view of prim.paneViews()) view.renderer()!.draw(target as never);
   prim.update();
-  return { fills, texts, written, boxes, strokes, paths, requestUpdate };
+  return { fills, texts, written, boxes, strokes, paths, areas, requestUpdate };
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
@@ -205,10 +212,65 @@ describe('OptionsPrimitive', () => {
     expect(texts.at(-1)).toBe('all expiries');
   });
 
+  // Ten days out, nine strikes at one IV: enough for a smile, around the spot of 100.
+  const DAY = 86_400_000;
+  const smile = (days: number, strikes: number[]) => strikes.map((strike) => ({ type: 'call', strike, expiry: snapshot.asOf + days * DAY, markIv: 0.5, forward: 100 }));
+  const cloudy = { ...snapshot, instruments: smile(10, [80, 85, 90, 95, 100, 105, 110, 115, 120]) } as unknown as OptionsSnapshot;
+  const cloud = `rgba(${rgb('#06b6d4')},0.14)`;
+
+  it('fills the Odds Cloud’s three bands from the widest in, strokes their edges from spot and names each chance', () => {
+    const { areas, paths, written } = paint('odds-cloud', undefined, cloudy);
+    expect(areas.map((a) => a.color)).toEqual([cloud, cloud, cloud]);
+    expect(paths.map((p) => p.color)).toEqual(Array(6).fill('#06b6d4'));
+    // Every edge starts at spot, at the snapshot's time.
+    for (const p of paths) expect(p.points[0]).toEqual([expect.closeTo(25, 6), 400]);
+    // Upper and lower edges of each band by turns: the widest band reaches furthest from spot.
+    const ends = paths.map((p) => p.points.at(-1)![1]);
+    expect(ends[0]).toBeLessThan(ends[2]);
+    expect(ends[2]).toBeLessThan(ends[4]);
+    expect(ends[4]).toBeLessThan(400);
+    expect(ends[1]).toBeGreaterThan(ends[3]);
+    expect(ends[3]).toBeGreaterThan(ends[5]);
+    expect(written.map((w) => w.text)).toEqual(['95%', '68%', '50%']);
+    expect(written.every((w) => w.x <= 396 && w.y > 0 && w.y < 500)).toBe(true);
+    expect(written[1].y - written[0].y).toBeGreaterThanOrEqual(12);
+    expect(written[2].y - written[1].y).toBeGreaterThanOrEqual(12);
+  });
+
+  it('keeps the Odds Cloud’s labels below the chart’s buttons when an edge leaves the top of the pane', () => {
+    // A spot of 600 stands above this pane of 500, and so does every upper edge.
+    const high = { ...snapshot, spot: 600, instruments: smile(10, [600]).map((o) => ({ ...o, forward: 600 })) } as unknown as OptionsSnapshot;
+    const { paths, written } = paint('odds-cloud', undefined, high);
+    expect(Math.max(...paths[0].points.map(([, y]) => y))).toBeLessThan(0);
+    expect(written[0].text).toBe('95%');
+    expect(written[0].y).toBe(54);
+  });
+
+  it('draws nothing of the Odds Cloud with its Cloud row off, and applies the row’s colour', () => {
+    const key = STUDY_PLOTS['odds-cloud'].cloud.key;
+    const off = paint('odds-cloud', { plots: { [key]: { visible: false } } }, cloudy);
+    expect([off.areas, off.paths, off.texts]).toEqual([[], [], []]);
+    const red = paint('odds-cloud', { plots: { [key]: { color: '#ff0000' } } }, cloudy);
+    expect(new Set([...red.areas.map((a) => a.color), ...red.paths.map((p) => p.color)])).toEqual(new Set(['rgba(255,0,0,0.14)', '#ff0000']));
+  });
+
+  it('notes the Odds Cloud’s expiries with too few strikes, and no implied volatility at all', () => {
+    const note = (instruments: unknown[], params?: Record<string, number>) => {
+      const spec = defaultIndicator('odds-cloud');
+      const [study] = optionsStudies([{ ...spec, id: 'o', params: { ...spec.params, ...params } }]);
+      return studyNotes([study], { ...snapshot, instruments } as unknown as OptionsSnapshot).o ?? null;
+    };
+    const thin = [...smile(10, [80, 90, 100, 110, 120]), ...smile(20, [90, 110]), ...smile(30, [100])];
+    expect(note(thin)).toBe('Lognormal (few strikes): Jan 21, Jan 31');
+    // The nearest expiry alone is drawn, and it has a smile.
+    expect(note(thin, { expiry: 0 })).toBeNull();
+    expect(note([])).toBe('No implied volatility to draw');
+  });
+
   it('paints nothing without figures', () => {
-    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard'] as const) {
+    for (const kind of ['gex-profile', 'expected-move', 'gex-curve', 'greek-exposure', 'options-dashboard', 'odds-cloud'] as const) {
       const none = paint(kind, undefined, null);
-      expect([none.fills, none.texts, none.strokes]).toEqual([[], [], 0]);
+      expect([none.fills, none.areas, none.texts, none.strokes]).toEqual([[], [], [], 0]);
     }
   });
 });
