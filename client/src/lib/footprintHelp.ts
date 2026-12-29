@@ -43,6 +43,9 @@ export const FOOTPRINT_HELP = {
   vahNaked: h('Naked extension', 'Extends a value area high to the right until a later bar trades at it.', 'footprint-profile'),
   val: h('Value Area Low (VAL)', 'Draws a line at the bottom of each bar’s value area.', 'footprint-profile'),
   valNaked: h('Naked extension', 'Extends a value area low to the right until a later bar trades at it.', 'footprint-profile'),
+  unfinishedAuctions: h('Unfinished auctions', 'Marks the top or bottom of a bar where its highest or lowest price row had both buying and selling.', 'footprint-profile'),
+  auctionColor: h('Color', 'The color of the unfinished auction marks.', 'footprint-profile'),
+  highlightRows: h('Highlight', 'Picks out each bar’s price row with the most volume, the one with the least, or both.', 'footprint-profile'),
 } satisfies Record<string, FootprintHelp>;
 
 export type FootprintHelpId = keyof typeof FOOTPRINT_HELP;

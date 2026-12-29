@@ -6,6 +6,7 @@ import {
   classicPreset,
   DISPLAY_MODE_OPTIONS,
   FOOTPRINT_STAT_ROWS,
+  HIGHLIGHT_ROW_OPTIONS,
   MAX_POC_THICKNESS,
   MAX_VALUE_AREA_PCT,
   ROW_SPLIT_OPTIONS,
@@ -107,6 +108,16 @@ function ProfileTab() {
         <Row help="val">{toggle('val', 'Value Area Low (VAL)')}</Row>
         <Row help="valNaked">{toggle('valNaked', 'VAL naked extension', !settings.val)}</Row>
       </div>
+      <div className="fp-group" role="group" aria-label="Unfinished auctions">
+        <Row help="unfinishedAuctions">{toggle('unfinishedAuctions', 'Unfinished auctions')}</Row>
+        <Row help="auctionColor">
+          <input type="color" className="ind-swatch" aria-label="Unfinished auction color" value={settings.auctionColor} disabled={!settings.unfinishedAuctions} onChange={(e) => set({ auctionColor: e.target.value })} />
+        </Row>
+      </div>
+      <h3 className="ds-section">Largest &amp; Smallest Row</h3>
+      <Row help="highlightRows">
+        <OptionListbox label="Highlight" value={settings.highlightRows} options={HIGHLIGHT_ROW_OPTIONS} onChange={(highlightRows) => set({ highlightRows })} />
+      </Row>
     </>
   );
 }

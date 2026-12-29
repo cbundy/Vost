@@ -198,8 +198,19 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
     for (const name of ['Show total profile', 'Show levels on price scale', 'POC naked extension', 'VAH naked extension', 'VAL naked extension']) await toggle(name);
     await dialog.getByRole('switch', { name: 'VAL naked extension' }).scrollIntoViewIfNeeded();
     await ctx.screenshot('profile-levels');
+    await dialog.getByRole('combobox', { name: 'Highlight', exact: true }).scrollIntoViewIfNeeded();
+    await ctx.screenshot('profile-auctions');
     await closeSettings();
     await ctx.screenshot('levels');
+    const highlight = async (option: string) => {
+      await openSettings();
+      await dialog.getByRole('tab', { name: 'Profile' }).click();
+      await pick('Highlight', option);
+      await closeSettings();
+    };
+    await highlight('Both');
+    await ctx.screenshot('auctions');
+    await highlight('Off');
     await openSettings();
     await dialog.getByRole('tab', { name: 'Profile' }).click();
     for (const name of ['Show Value', 'Outline']) await toggle(name);
@@ -242,7 +253,7 @@ async function settingsSteps(ctx: ScenarioContext, row: Locator): Promise<void> 
 export const orderFlowFootprint: Scenario = {
   name: 'order-flow-footprint',
   description:
-    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, the Profile tab with its levels on the chart, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, and the note on the demo symbol',
+    'Volume Footprint on a 1-minute BTC chart, fed by the fake Binance: chosen from the chart type menu while the feed is held back (Waiting on network, its popover), Retry bringing the trades, then (with a live bar and a trade history before it scripted) the back-filled price rows with numbers when zoomed in, the History popover, the hover inspector, the settings dialog with its lists and help and the chart in each display mode and with stats rows, the Profile tab with its levels, unfinished auctions and highlighted rows on the chart, plain candles when zoomed out with the bars older than the history shaded, History incomplete with Retry, Switch to Candle from the popover, and the note on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {

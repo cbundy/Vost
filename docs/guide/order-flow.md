@@ -185,7 +185,7 @@ Each chip turned on adds one row of numbers at the bottom of the price pane, und
 
 #### Footprint profile
 
-The **Profile** tab marks where each bar traded most. A bar's **point of control** (POC) is its price row with the most volume, the lowest of equals. Its **value area** is the rows around the point of control holding a share of the bar's volume: **value area high** (VAH) is its top and **value area low** (VAL) its bottom. By default the POC row is outlined in amber, and VAH and VAL are lines.
+The **Profile** tab marks where each bar traded most. A bar's **point of control** (POC) is its price row with the most volume, the lowest of equals. Its **value area** is the rows around the point of control holding a share of the bar's volume: **value area high** (VAH) is its top and **value area low** (VAL) its bottom. By default the POC row is outlined in amber, VAH and VAL are lines, and unfinished auctions are marked in orange.
 
 ![A footprint with each bar's point of control and value area, naked extensions, the total profile at the right and the latest levels on the price scale](../evidence/order-flow-footprint/order-flow-footprint-levels-desktop.png)
 
@@ -200,7 +200,14 @@ The **Profile** tab marks where each bar traded most. A bar's **point of control
 - **Value Area High (VAH)** and **Value Area Low (VAL)** - show each line or not.
 - **Naked extension**, one each for POC, VAH and VAL - a level no later bar has traded at is "naked". It is extended to the right until the first later bar that trades at it (for the POC, anywhere in its row), and otherwise to the newest bar.
 
-Levels follow the row size, so zooming on prices can move them by a row.
+- **Unfinished auctions** - on by default. A bar's auction is unfinished at an end when its highest or lowest price row had both buying and selling; a solid mark runs along that edge of the bar. **Color** sets the color of the marks, orange by default.
+- **Highlight**, under **Largest & Smallest Row** - picks out in each bar the price row with the most volume (**Largest**, a faint fill), the one with the least (**Smallest**, an outline) or **Both**; **Off** by default. Of rows with equal volume the lowest is taken, and a row that is both is filled.
+
+![The lower part of the Profile tab, with the unfinished auction and highlight settings](../evidence/order-flow-footprint/order-flow-footprint-profile-auctions-desktop.png)
+
+![A footprint with unfinished auctions marked in orange and each bar's largest and smallest rows highlighted](../evidence/order-flow-footprint/order-flow-footprint-auctions-desktop.png)
+
+Levels and marks follow the row size, so zooming on prices can move them by a row.
 
 ### While it is waiting
 

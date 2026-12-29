@@ -5,6 +5,7 @@ export type DisplayMode = 'split' | 'delta' | 'total' | 'cluster';
 export type RowSplit = 'none' | 'time';
 export type CandleStyle = 'chart' | 'thin' | 'none';
 export type CandlePosition = 'left' | 'right' | 'behind';
+export type HighlightRows = 'off' | 'largest' | 'smallest' | 'both';
 
 /** The stats rows, in the order of their chips and of the rows of the strip. */
 export const FOOTPRINT_STAT_ROWS = [
@@ -59,6 +60,13 @@ export const CANDLE_POSITION_OPTIONS: readonly Option<CandlePosition>[] = [
   { value: 'behind', label: 'Behind' },
 ];
 
+export const HIGHLIGHT_ROW_OPTIONS: readonly Option<HighlightRows>[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'largest', label: 'Largest' },
+  { value: 'smallest', label: 'Smallest' },
+  { value: 'both', label: 'Both' },
+];
+
 export interface FootprintSettings {
   /** What rows, cells, stats and the hover card measure volume in. */
   unit: FootprintUnit;
@@ -95,6 +103,11 @@ export interface FootprintSettings {
   vahNaked: boolean;
   val: boolean;
   valNaked: boolean;
+  /** Marks a bar's top or bottom row that had both buying and selling, in `auctionColor` (`#rrggbb`). */
+  unfinishedAuctions: boolean;
+  auctionColor: string;
+  /** Which of each bar's rows stand out: the one with the most volume, the one with the least, both or neither. */
+  highlightRows: HighlightRows;
 }
 
 export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
@@ -122,6 +135,9 @@ export const DEFAULT_FOOTPRINT_SETTINGS: Readonly<FootprintSettings> = {
   vahNaked: false,
   val: true,
   valNaked: false,
+  unfinishedAuctions: true,
+  auctionColor: '#f7931a',
+  highlightRows: 'off',
 };
 
 export const MAX_VALUE_AREA_PCT = 100;
@@ -164,6 +180,9 @@ export function sanitizeFootprintSettings(raw: unknown): FootprintSettings {
     vahNaked: flag(r.vahNaked, d.vahNaked),
     val: flag(r.val, d.val),
     valNaked: flag(r.valNaked, d.valNaked),
+    unfinishedAuctions: flag(r.unfinishedAuctions, d.unfinishedAuctions),
+    auctionColor: typeof r.auctionColor === 'string' && /^#[0-9a-f]{6}$/i.test(r.auctionColor) ? r.auctionColor.toLowerCase() : d.auctionColor,
+    highlightRows: oneOf(HIGHLIGHT_ROW_OPTIONS, r.highlightRows, d.highlightRows),
   };
 }
 
