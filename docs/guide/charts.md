@@ -48,7 +48,7 @@ Pick **Time Price Opportunity** in the chart type menu to see each session as a 
 How to read a profile:
 
 - **POC** (point of control), the light row: the price range with the most letters.
-- **Value area**, the coloured rows from **VAL** to **VAH**: the rows around the POC holding 70% of the day's letters. With the default colors, orange blocks are earlier in the day, gold ones later. Rows outside the value area are grey.
+- **Value area**, the coloured rows from **VAL** to **VAH**: the rows around the POC holding 70% of the day's letters (the [Profile tab](#tpo-profile) changes that). With the default colors, orange blocks are earlier in the day, gold ones later. Rows outside the value area are grey.
 - The three dashed lines carry their prices at the left of the profile. They are left out when the days are too close together to read them.
 
 Zoom in (drag the time scale) to read the letters; zoomed out, the cells are plain blocks. By default the row size follows the price scale.
@@ -59,7 +59,7 @@ By default a day is a UTC day on a market that trades around the clock, and the 
 
 ### TPO settings
 
-Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. The **General** and [**Color**](#tpo-colors) tabs are available; the others are coming.
+Press the gear on the **Time Price Opportunity** row of the legend. Every edit shows on the chart at once. The settings are kept with the chart and in saved layouts. The **General**, [**Color**](#tpo-colors) and [**Profile**](#tpo-profile) tabs are available; the others are coming.
 
 ![The General tab of the TPO settings](../evidence/tpo/tpo-settings-general-desktop.png)
 
@@ -102,7 +102,24 @@ The **Color** tab.
 
 #### TPO level lines
 
-- **Line style**: draws the POC, VAH and VAL lines **Solid**, **Dashed** or **Dotted**.
+- **Line style**: draws the POC, VAH, VAL and midpoint lines **Solid**, **Dashed** or **Dotted**.
+
+#### TPO profile
+
+The **Profile** tab: how the value area is found and how its levels are drawn.
+
+![The Profile tab of the TPO settings](../evidence/tpo/tpo-settings-profile-desktop.png)
+
+- **Value Area**: the share of each profile's letters (or volume) inside the value area, from 1 to 100%.
+- **Value area method**: **Two rows** grows it from the POC by whichever pair of rows, above or below, holds more. **One row** adds the larger neighbouring row at a time.
+- **Value area from volume**: the POC becomes the row with the most volume, and the value area grows over the rows' volumes. Each candle's volume is spread over the rows it covers. A session without volume uses its letters.
+- **Extend lines**: **Profile** ends the lines with the profile, **Session** at the end of its session, **To right edge** at the edge of the chart. **None** draws no lines; the price labels stay.
+- **Midpoint**: a line at the middle of the profile's price range.
+- **Point of Control (POC)**, **Value Area High (VAH)** and **Value Area Low (VAL)**: each can be switched off (its line and label go, the cells keep their colours) and has its own **Color**, **Thickness** (0 to 10 pixels; 0 is a hairline) and **Show label**.
+- **Initial balance**: a bar left of the profile over the price range of its first two blocks.
+- **Single prints**: a mark beside each row only one block traded.
+
+![Lines extended to the right edge, the midpoint, a thick coloured POC and the initial balance](../evidence/tpo/tpo-profile-levels-desktop.png)
 
 ## In the OpenMarket theme
 
