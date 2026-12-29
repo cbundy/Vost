@@ -4600,7 +4600,7 @@ a:hover {
 }
 .alert-create-chips {
   display: grid;
-  grid-template-columns: repeat(5, minmax(max-content, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
 .alert-create-chips .alert-create-chip {
