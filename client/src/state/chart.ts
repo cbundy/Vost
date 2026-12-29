@@ -9,6 +9,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { DEFAULT_PRICE_SCALE_MODE, type PriceScaleModeId } from '../lib/priceScaleMode';
 import { DEFAULT_CHART_TYPE, type ChartTypeId } from '../lib/chartTypes';
+import { DEFAULT_FOOTPRINT_SETTINGS, sanitizeFootprintSettings, type FootprintSettings } from '../lib/footprintSettings';
 import { applyKline, mergeCandles } from '../lib/applyKline';
 import { MAX_BARS, intervalSeconds, parseInterval } from '../../../shared/market.ts';
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
@@ -129,6 +130,7 @@ export interface ChartInitial {
   btRange: TimeRange;
   priceScaleMode: PriceScaleModeId;
   chartType: ChartTypeId;
+  footprintSettings: FootprintSettings;
 }
 
 export function defaultChartInitial(): ChartInitial {
@@ -146,6 +148,7 @@ export function defaultChartInitial(): ChartInitial {
     btRange: { from: null, to: null },
     priceScaleMode: DEFAULT_PRICE_SCALE_MODE,
     chartType: DEFAULT_CHART_TYPE,
+    footprintSettings: { ...DEFAULT_FOOTPRINT_SETTINGS },
   };
 }
 
@@ -189,6 +192,8 @@ export interface ChartState {
   priceScaleMode: PriceScaleModeId;
   /** How the main price series is drawn (persisted per chart). */
   chartType: ChartTypeId;
+  /** The Volume Footprint's settings (persisted per chart). */
+  footprintSettings: FootprintSettings;
   /** Pine run state by indicator id (not persisted). */
   pineRuns: Record<string, PineRunState>;
   selectedPineId: string | null;
@@ -319,6 +324,7 @@ export interface ChartState {
   setShowTrades(v: boolean): void;
   setPriceScaleMode(mode: PriceScaleModeId, opts?: BroadcastOpt): void;
   setChartType(type: ChartTypeId): void;
+  setFootprintSettings(patch: Partial<FootprintSettings>): void;
   setBtConfig(patch: Partial<BacktestConfig>): void;
   setBtRange(range: TimeRange): void;
   /**
@@ -1198,6 +1204,11 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
 
     setChartType(type) {
       set({ chartType: type });
+      env.onPrefsChange();
+    },
+
+    setFootprintSettings(patch) {
+      set({ footprintSettings: sanitizeFootprintSettings({ ...get().footprintSettings, ...patch }) });
       env.onPrefsChange();
     },
 

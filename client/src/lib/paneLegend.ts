@@ -67,6 +67,8 @@ export interface LegendRow {
   action?: { label: string; onClick: () => void };
   /** The row is the chart type's, not an indicator's: it has no indicator buttons. */
   chartType?: boolean;
+  /** A chart type row with its own settings dialog: it has a gear. */
+  settings?: boolean;
   /** The chip opens a popover about the wait, with these. */
   wait?: FootprintWait;
 }
@@ -177,6 +179,7 @@ export function priceLegendRows(
       hidden: false,
       pending: false,
       chartType: true,
+      settings: true,
       ...(note && { note, chip: true }),
       ...(note && wait && { wait }),
     });

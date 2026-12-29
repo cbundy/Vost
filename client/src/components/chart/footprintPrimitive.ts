@@ -1,13 +1,15 @@
 /**
- * The series primitive of the Volume Footprint chart type: for each visible bar with footprint data, a thin candle at
- * the left and its price rows split around the bar's centre, sells left and buys right. Where a bar is too narrow or a
- * row too low to read, it draws nothing and says so (`owns`), and the main series draws its plain candle there.
+ * The series primitive of the Volume Footprint chart type: for each visible bar with footprint data, its price rows and
+ * a candle, as the chart's footprint settings say (see lib/footprintSettings), and the stats strip under the bars. Where
+ * a bar is too narrow or a row too low to read, it draws nothing and says so (`owns`), and the main series draws its
+ * plain candle there.
  */
-import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
-import { autoRowSize, type Footprint, type FootprintBar, type FootprintRow } from '../../lib/footprint';
-import { formatVolume } from '../../lib/format';
+import type { AutoscaleInfo, IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
+import { autoRowSize, barStats, FOOTPRINT_TIME_SLICES, type Footprint, type FootprintBar, type FootprintRow, type FootprintSides } from '../../lib/footprint';
+import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../../lib/footprintSettings';
 import { withOpacity } from '../../lib/plotStyle';
 import type { Candle } from '../../types';
+import { paintStats, signedVolumeText, statsHeight, volumeText } from './footprintStats';
 import type { MainSeriesApi } from './mainSeries';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
@@ -21,54 +23,137 @@ export const TEXT_ROW_PX = 11;
 export const TEXT_HALF_PX = 30;
 /** The share of the bar spacing a footprint takes. */
 const SLOT = 0.92;
+/** The opacity of a candle behind the rows. */
+const BEHIND_OPACITY = 22;
 
 export interface FootprintCell {
-  side: 'buy' | 'sell';
+  /** `neutral` for a figure of both sides together. */
+  side: 'buy' | 'sell' | 'neutral';
   x: number;
   y: number;
   width: number;
   height: number;
-  /** 0..1 against the bar's largest side of a row. */
+  /** 0..1 against the bar's largest figure of the kind the display mode draws. */
   strength: number;
-  /** The volume written in the cell, in number mode. */
+  /** The volume written in the cell, in number mode, and where. */
   text?: string;
+  textX: number;
+  textAlign: 'left' | 'right' | 'center';
+  textWidth: number;
 }
 
 export interface BarLayout {
   /** The bar's whole footprint, for the hover. */
   left: number;
   right: number;
-  candle: { x: number; width: number; open: number; high: number; low: number; close: number; up: boolean };
+  /** Null with the candle off. `behind` draws it faintly under the rows. */
+  candle: { x: number; width: number; open: number; high: number; low: number; close: number; up: boolean; behind: boolean } | null;
   numbers: boolean;
   cells: FootprintCell[];
 }
 
+/** The figure a display mode sizes and shades a row (or a part of one) by; split takes each side on its own. */
+const MEASURE: Record<FootprintSettings['display'], (v: FootprintSides) => number> = {
+  split: (v) => Math.max(v.buy, v.sell),
+  delta: (v) => Math.abs(v.buy - v.sell),
+  total: (v) => v.buy + v.sell,
+  cluster: (v) => v.buy + v.sell,
+};
+
 /** One bar's footprint in pane pixels: `x` is the bar's centre. */
-export function layoutBar(bar: FootprintBar, candle: Candle, x: number, spacing: number, rowSize: number, y: (price: number) => number): BarLayout {
+export function layoutBar(
+  bar: FootprintBar,
+  candle: Candle,
+  x: number,
+  spacing: number,
+  rowSize: number,
+  y: (price: number) => number,
+  settings: Readonly<FootprintSettings> = DEFAULT_FOOTPRINT_SETTINGS,
+): BarLayout {
+  const { display, unit } = settings;
+  const byTime = settings.splitRows === 'time';
+  const behind = settings.candlePosition === 'behind';
   const left = x - (spacing * SLOT) / 2;
   const right = x + (spacing * SLOT) / 2;
-  const candleWidth = Math.max(3, Math.min(7, Math.round(spacing * 0.06)));
-  const half = x - (left + candleWidth + 2);
+  const candleWidth = settings.candle === 'thin' ? 2 : Math.max(3, Math.min(7, Math.round(spacing * 0.06)));
+  // The rows leave room beside them for a candle, on the same side of the centre or mirrored for one at the right.
+  const half = x - left - (settings.candle === 'none' || behind ? 1 : candleWidth + 2);
   const lowest = bar.rows[bar.rows.length - 1].price;
   const rowPx = Math.abs(y(lowest) - y(lowest + rowSize));
-  const numbers = rowPx >= TEXT_ROW_PX && half >= TEXT_HALF_PX;
+  const numbers = !byTime && rowPx >= TEXT_ROW_PX && half >= TEXT_HALF_PX;
+  // A row is one part, or split by time, equal parts left to right with a pixel between them.
+  const partWidth = (2 * half + 1) / (byTime ? FOOTPRINT_TIME_SLICES : 1);
+  const parts = Array.from({ length: byTime ? FOOTPRINT_TIME_SLICES : 1 }, (_, i) => ({ left: x - half + i * partWidth, half: byTime ? Math.max(0, (partWidth - 2) / 2) : half }));
+  const valuesOf = (row: FootprintRow, i: number): FootprintSides => (byTime ? row.slices[i] : row);
+  const measure = MEASURE[display];
+  const most = bar.rows.reduce((m, row) => parts.reduce((n, _, i) => Math.max(n, measure(valuesOf(row, i))), m), 0) || 1;
+
   const cells: FootprintCell[] = [];
   for (const row of bar.rows) {
     const top = y(row.price + rowSize);
     const height = Math.max(1, y(row.price) - top - 1);
-    for (const side of ['sell', 'buy'] as const) {
-      const value = row[side];
-      if (value === 0 && !numbers) continue;
-      const strength = value / bar.maxSide;
-      // Numbers sit on full-width cells; without them the width is the volume, out from the centre.
-      const width = numbers ? half : Math.max(1, half * strength);
-      cells.push({ side, x: side === 'sell' ? x - width : x + 1, y: top, width, height, strength, ...(numbers && { text: formatVolume(value) }) });
-    }
+    parts.forEach((part, i) => {
+      const { buy, sell } = valuesOf(row, i);
+      // A part of the bar's time in which nothing traded here.
+      if (byTime && buy + sell === 0) return;
+      const centre = part.left + part.half;
+      const full = 2 * part.half + 1;
+      /** A cell from the centre of its part, sells to the left of it and buys to the right. */
+      const sided = (side: 'buy' | 'sell', width: number, strength: number, text: string): void => {
+        const at = side === 'sell' ? centre - width : centre + 1;
+        cells.push({
+          side,
+          x: at,
+          y: top,
+          width,
+          height,
+          strength,
+          ...(numbers && { text }),
+          // Against the centre: sells end there, buys begin there.
+          textX: side === 'sell' ? centre - 3 : centre + 4,
+          textAlign: side === 'sell' ? 'right' : 'left',
+          textWidth: part.half - 4,
+        });
+      };
+      if (display === 'split') {
+        for (const side of ['sell', 'buy'] as const) {
+          const value = side === 'sell' ? sell : buy;
+          if (value === 0 && !numbers) continue;
+          // Numbers sit on full-width cells; without them the width is the volume, out from the centre.
+          sided(side, numbers ? part.half : Math.max(1, (part.half * value) / most), value / most, volumeText(value, unit));
+        }
+      } else if (display === 'delta') {
+        const delta = buy - sell;
+        if (delta === 0 && !numbers) return;
+        const strength = Math.abs(delta) / most;
+        sided(delta < 0 ? 'sell' : 'buy', delta === 0 ? 0 : Math.max(1, part.half * strength), strength, signedVolumeText(delta, unit));
+      } else {
+        const total = buy + sell;
+        const grid = display === 'cluster';
+        cells.push({
+          side: 'neutral',
+          x: part.left,
+          y: top,
+          width: grid ? full : Math.max(1, (full * total) / most),
+          height,
+          strength: total / most,
+          ...(numbers && { text: volumeText(total, unit) }),
+          textX: grid ? part.left + full / 2 : part.left + 3,
+          textAlign: grid ? 'center' : 'left',
+          textWidth: full - 6,
+        });
+      }
+    });
   }
+
+  const style = () => {
+    if (behind) return { x, width: right - left };
+    return { x: settings.candlePosition === 'right' ? right - candleWidth / 2 : left + candleWidth / 2, width: candleWidth };
+  };
   return {
     left,
     right: Math.max(right, x + 1 + half),
-    candle: { x: left + candleWidth / 2, width: candleWidth, open: y(candle.open), high: y(candle.high), low: y(candle.low), close: y(candle.close), up: candle.close >= candle.open },
+    candle: settings.candle === 'none' ? null : { ...style(), open: y(candle.open), high: y(candle.high), low: y(candle.low), close: y(candle.close), up: candle.close >= candle.open, behind },
     numbers,
     cells,
   };
@@ -81,7 +166,8 @@ export interface FootprintDrawing {
   candles: readonly Candle[];
   /** The market's price step from its order book, or null before one. */
   tick: number | null;
-  colors: { buy: string; sell: string; text: string };
+  settings: Readonly<FootprintSettings>;
+  colors: { buy: string; sell: string; text: string; background: string; line: string };
   /** Pine `barcolor()` of the bar at a time, which the thin candle takes as the plain one would. */
   barColor?: (time: number) => string | undefined;
   font: string;
@@ -120,6 +206,7 @@ interface View {
   drawing: FootprintDrawing;
   model: Footprint;
   spacing: number;
+  tick: number;
   rowSize: number;
   y(price: number): number;
   x(time: number): number | null;
@@ -138,15 +225,36 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     private readonly afterUpdate: () => void = () => undefined,
     private readonly frames: FrameClock = browserFrames,
   ) {
-    const renderer: IPrimitivePaneRenderer = {
-      draw: (target: RenderTarget) =>
-        target.useMediaCoordinateSpace(({ context, mediaSize }) => {
-          context.save();
-          this.paint(context, mediaSize.width);
-          context.restore();
-        }),
+    const view = (zOrder: 'normal' | 'top', paint: (ctx: CanvasRenderingContext2D, width: number, height: number) => void): IPrimitivePaneView => {
+      const renderer: IPrimitivePaneRenderer = {
+        draw: (target: RenderTarget) =>
+          target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+            context.save();
+            paint(context, mediaSize.width, mediaSize.height);
+            context.restore();
+          }),
+      };
+      return { zOrder: () => zOrder, renderer: () => renderer };
     };
-    this.views = [{ zOrder: () => 'normal', renderer: () => renderer }];
+    // The strip goes over every series: the volume bars reach into it.
+    this.views = [view('normal', (ctx, width) => this.paint(ctx, width)), view('top', (ctx, width, height) => this.paintStrip(ctx, width, height))];
+  }
+
+  /** Keeps the autoscaled candles above the stats strip while it shows. */
+  autoscaleInfo(): AutoscaleInfo | null {
+    const { stats } = this.get().settings;
+    const { model } = this.get();
+    const spacing = this.spacing();
+    if (stats.length === 0 || model?.priceStep() == null || spacing === null || spacing < MIN_BAR_PX) return null;
+    return { priceRange: null, margins: { above: 0, below: statsHeight(stats.length) } };
+  }
+
+  /** The automatic row size in ticks at the chart's present scale, or null before a price step is known. */
+  autoTicks(): number | null {
+    const drawing = this.get();
+    const tick = drawing.tick ?? drawing.model?.priceStep() ?? null;
+    const perPixel = this.pricePerPixel();
+    return tick === null || perPixel === null ? null : Math.round(autoRowSize(perPixel, tick) / tick);
   }
 
   attached(p: SeriesAttachedParameter<Time>): void {
@@ -189,6 +297,9 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     const at = this.chart?.timeScale().coordinateToTime(px);
     const price = this.series?.coordinateToPrice(py);
     if (!view || at == null || price == null) return null;
+    // Nothing is pointed at under the stats strip.
+    const strip = statsHeight(view.drawing.settings.stats.length);
+    if (strip > 0 && py >= this.chart!.paneSize(0).height - strip) return null;
     const time = at as number;
     const bar = this.readable(view, time);
     const x = view.x(time);
@@ -197,29 +308,44 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     return row ? { time, rowSize: view.rowSize, row } : null;
   }
 
+  /** The pixels from one bar to the next, or null without a chart or bars. */
+  private spacing(): number | null {
+    const scale = this.chart?.timeScale();
+    const range = scale?.getVisibleLogicalRange();
+    if (!scale || !range) return null;
+    const at = Math.floor(range.from);
+    const x0 = scale.logicalToCoordinate(at as never);
+    const x1 = scale.logicalToCoordinate((at + 1) as never);
+    return x0 === null || x1 === null ? null : x1 - x0;
+  }
+
+  private pricePerPixel(): number | null {
+    const chart = this.chart;
+    const series = this.series;
+    if (!chart || !series) return null;
+    const { height } = chart.paneSize(0);
+    const top = series.coordinateToPrice(0);
+    const bottom = series.coordinateToPrice(height);
+    return top === null || bottom === null || height <= 0 ? null : Math.abs(top - bottom) / height;
+  }
+
   private view(): View | null {
     const chart = this.chart;
     const series = this.series;
     const drawing = this.get();
-    const { model } = drawing;
+    const { model, settings } = drawing;
     if (!chart || !series || !model) return null;
     const scale = chart.timeScale();
-    const range = scale.getVisibleLogicalRange();
-    if (!range) return null;
-    const at = Math.floor(range.from);
-    const x0 = scale.logicalToCoordinate(at as never);
-    const x1 = scale.logicalToCoordinate((at + 1) as never);
-    if (x0 === null || x1 === null || x1 - x0 < MIN_BAR_PX) return null;
-    const { height } = chart.paneSize(0);
-    const top = series.coordinateToPrice(0);
-    const bottom = series.coordinateToPrice(height);
+    const spacing = this.spacing();
+    const perPixel = this.pricePerPixel();
     const tick = drawing.tick ?? model.priceStep();
-    if (top === null || bottom === null || tick === null || height <= 0) return null;
+    if (spacing === null || spacing < MIN_BAR_PX || perPixel === null || tick === null) return null;
     return {
       drawing,
       model,
-      spacing: x1 - x0,
-      rowSize: autoRowSize(Math.abs(top - bottom) / height, tick),
+      spacing,
+      tick,
+      rowSize: settings.rowTicks === null ? autoRowSize(perPixel, tick) : Number((settings.rowTicks * tick).toPrecision(12)),
       y: (price) => series.priceToCoordinate(price) ?? 0,
       x: (time) => scale.timeToCoordinate(time as UTCTimestamp),
     };
@@ -227,48 +353,71 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
 
   /** The bar's footprint when it has one and its rows are tall enough to read. */
   private readable(view: View, time: number): FootprintBar | null {
-    const bar = view.model.bar(time, view.rowSize);
+    const bar = view.model.bar(time, view.rowSize, view.drawing.settings.unit);
     if (!bar) return null;
     const low = bar.rows[bar.rows.length - 1].price;
     return Math.abs(view.y(low) - view.y(low + view.rowSize)) >= MIN_ROW_PX ? bar : null;
   }
 
-  private paint(ctx: CanvasRenderingContext2D, width: number): void {
-    const view = this.view();
+  /** The chart's bars in view, with one beyond each end: its footprint may reach into the pane. */
+  private visible(view: View): readonly Candle[] {
     const range = this.chart?.timeScale().getVisibleRange();
-    if (!view || !range) return;
-    const { candles, colors, font } = view.drawing;
-    // One bar beyond each end: its footprint may reach into the pane.
+    if (!range) return [];
+    const { candles } = view.drawing;
     const start = Math.max(0, firstFrom(candles, range.from as number) - 1);
     const end = Math.min(candles.length, firstFrom(candles, (range.to as number) + 1) + 1);
+    return candles.slice(start, end);
+  }
+
+  private paint(ctx: CanvasRenderingContext2D, width: number): void {
+    const view = this.view();
+    if (!view) return;
+    const { colors, font, settings } = view.drawing;
     ctx.textBaseline = 'middle';
-    for (let i = start; i < end; i++) {
-      const candle = candles[i];
+    for (const candle of this.visible(view)) {
       const bar = this.readable(view, candle.time);
       const x = bar && view.x(candle.time);
       if (!bar || x === null || x + view.spacing / 2 < 0 || x - view.spacing / 2 > width) continue;
-      this.drawBar(ctx, layoutBar(bar, candle, x, view.spacing, view.rowSize, view.y), colors, font, view.drawing.barColor?.(candle.time));
+      this.drawBar(ctx, layoutBar(bar, candle, x, view.spacing, view.rowSize, view.y, settings), colors, font, view.drawing.barColor?.(candle.time));
     }
+  }
+
+  private paintStrip(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+    const view = this.view();
+    if (!view) return;
+    const { settings, colors, font } = view.drawing;
+    if (settings.stats.length === 0) return;
+    const shown = this.visible(view).filter((c) => view.model.has(c.time));
+    if (shown.length === 0) return;
+    const stats = barStats(view.model, shown.map((c) => c.time), view.rowSize, settings.unit, shown);
+    const columns = shown.flatMap((c) => {
+      const x = view.x(c.time);
+      return x === null ? [] : [{ x, stats: stats.get(c.time)! }];
+    });
+    paintStats(ctx, { rows: settings.stats, columns, spacing: view.spacing, width, height, unit: settings.unit, tick: view.tick, colors, font });
   }
 
   private drawBar(ctx: CanvasRenderingContext2D, layout: BarLayout, colors: FootprintDrawing['colors'], font: string, barColor: string | undefined): void {
     const { candle, cells, numbers } = layout;
-    ctx.fillStyle = barColor ?? (candle.up ? colors.buy : colors.sell);
-    ctx.fillRect(candle.x - 0.5, candle.high, 1, candle.low - candle.high);
-    ctx.fillRect(candle.x - candle.width / 2, Math.min(candle.open, candle.close), candle.width, Math.max(1, Math.abs(candle.close - candle.open)));
+    if (candle) {
+      const color = barColor ?? (candle.up ? colors.buy : colors.sell);
+      ctx.fillStyle = candle.behind ? withOpacity(color, BEHIND_OPACITY) : color;
+      ctx.fillRect(candle.x - 0.5, candle.high, 1, candle.low - candle.high);
+      ctx.fillRect(candle.x - candle.width / 2, Math.min(candle.open, candle.close), candle.width, Math.max(1, Math.abs(candle.close - candle.open)));
+    }
     for (const cell of cells) {
-      // Under numbers the fill stays faint enough to read them on.
-      const opacity = numbers ? 10 + 45 * cell.strength : 35 + 50 * cell.strength;
-      ctx.fillStyle = withOpacity(colors[cell.side], Math.round(opacity));
+      if (cell.width === 0) continue;
+      // Under numbers the fill stays faint enough to read them on; the neutral shade is the text's own colour, fainter still.
+      const [floor, span] = cell.side === 'neutral' ? (numbers ? [8, 27] : [20, 45]) : numbers ? [10, 45] : [35, 50];
+      ctx.fillStyle = withOpacity(cell.side === 'neutral' ? colors.text : colors[cell.side], Math.round(floor + span * cell.strength));
       ctx.fillRect(cell.x, cell.y, cell.width, cell.height);
     }
     if (!numbers) return;
     ctx.fillStyle = colors.text;
     ctx.font = `500 10px ${font}`;
     for (const cell of cells) {
-      // Against the centre: sells end there, buys begin there.
-      ctx.textAlign = cell.side === 'sell' ? 'right' : 'left';
-      ctx.fillText(cell.text!, cell.side === 'sell' ? cell.x + cell.width - 3 : cell.x + 3, cell.y + cell.height / 2, cell.width - 4);
+      ctx.textAlign = cell.textAlign;
+      ctx.fillText(cell.text!, cell.textX, cell.y + cell.height / 2, cell.textWidth);
     }
   }
 }
