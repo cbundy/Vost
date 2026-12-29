@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drawingKeyAction, type KeyLike } from './drawingKeys';
 import { helpKeyAction } from './helpKey';
 import { layoutKeyAction } from './layoutKeys';
+import { paletteKeyAction } from './paletteKey';
 import { strategyKeyAction } from './strategyKeys';
 import { chordEvent, keyCap, SHORTCUT_GROUPS, SHORTCUTS, type Shortcut } from './shortcuts';
 
@@ -14,6 +15,7 @@ const RUN: Record<Handler, (e: KeyLike, mac: boolean) => (string | null)[]> = {
   layout: (e, mac) => [layoutKeyAction(e, { editable: false, dialogOpen: false, mac })],
   help: (e) => [helpKeyAction(e) ? 'manual' : null],
   strategy: (e) => [strategyKeyAction(e)],
+  palette: (e, mac) => [paletteKeyAction(e, mac) ? 'toggle' : null],
 };
 
 /** The context a listed chord is pressed in: a selection, and a path being drawn only for the path actions. */
@@ -53,8 +55,8 @@ describe('keyboard shortcut list', () => {
     expect(new Set(SHORTCUTS.filter((s) => s.handler === handler).map((s) => s.action))).toEqual(actions);
   });
 
-  it('puts every row in one of the four groups, in the order the page shows them', () => {
-    expect(SHORTCUT_GROUPS).toEqual(['Chart and drawings', 'Layouts', 'Help', 'Strategy maker']);
+  it('puts every row in one of the five groups, in the order the page shows them', () => {
+    expect(SHORTCUT_GROUPS).toEqual(['General', 'Chart and drawings', 'Layouts', 'Help', 'Strategy maker']);
     expect([...new Set(SHORTCUTS.map((s) => s.group))]).toEqual([...SHORTCUT_GROUPS]);
   });
 

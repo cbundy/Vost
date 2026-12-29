@@ -1,7 +1,9 @@
 import type { Ref } from 'react';
 import { APP_VERSION } from '../lib/constants';
 import { topBarOmSlots } from '../lib/topBarSlots';
-import { AlarmIcon, BellIcon, GearIcon, IndicatorIcon, PersonIcon } from './Icons';
+import { IS_MAC } from '../lib/layoutKeys';
+import { keyCap } from '../lib/shortcuts';
+import { AlarmIcon, BellIcon, GearIcon, IndicatorIcon, PersonIcon, SearchIcon } from './Icons';
 import { AppearanceMenu } from './AppearanceMenu';
 import { IntervalPicker } from './IntervalPicker';
 import { LayoutDialogs } from './LayoutDialogs';
@@ -16,6 +18,8 @@ import { TopBarData } from './TopBarData';
 import { TopBarMore, TopBarPopover } from './TopBarMore';
 import { BRAND_TITLE, BrandMark, type TopBarControls } from './topBarControls';
 
+const paletteCaps = `${keyCap('Mod', IS_MAC)} K`;
+
 /**
  * The OpenMarket top of the app: a global nav row over a chart toolbar row (docs/spikes/openmarket-theme/tokens.md, "Frame
  * layout" and the placement map). The controls come from the shared hook; what folds into More is `topBarOmSlots`. Undo, Redo, GitHub,
@@ -27,6 +31,7 @@ export function TopBarOpenMarket({
   onOpenAlerts,
   alertsRef,
   onOpenSettings,
+  onOpenPalette,
   pineToggleRef,
   panels,
 }: {
@@ -35,6 +40,7 @@ export function TopBarOpenMarket({
   onOpenAlerts: () => void;
   alertsRef?: Ref<HTMLButtonElement>;
   onOpenSettings: () => void;
+  onOpenPalette: () => void;
   pineToggleRef?: Ref<HTMLButtonElement>;
   panels: PanelOpenersProps;
 }) {
@@ -55,6 +61,26 @@ export function TopBarOpenMarket({
         <LayoutMenu />
         <LayoutDialogs />
         <div className="topbar-nav-right">
+          <button
+            type="button"
+            className={`ghost palette-box${compact ? ' icon' : ''}`}
+            title={`Search or ask anything (${paletteCaps})`}
+            aria-label="Search or ask anything"
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              // Safari does not focus a clicked button; the palette gives the focus back to it.
+              e.currentTarget.focus();
+              onOpenPalette();
+            }}
+          >
+            <SearchIcon />
+            {!compact && (
+              <>
+                <span className="palette-box-text">Search or ask anything</span>
+                <kbd className="kbd">{paletteCaps}</kbd>
+              </>
+            )}
+          </button>
           <TradeButton />
           <button className="ghost icon inbox-btn" onClick={onOpenInbox} title="Inbox (messages and errors)" aria-label="Inbox">
             <BellIcon />

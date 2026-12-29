@@ -14,7 +14,7 @@ Vost opens on a chart. To see something at once, pick the **Demo (offline)** pro
 
 ### The top bar in OpenMarket
 
-Vost has one layout, OpenMarket, named after the look it follows; the [Mode](#the-settings-popup) only changes its colours. The top of the app is two rows. The **global nav** row holds the Vost logo, the **layout name** menu ([Layouts](layouts.md)) and, at its right end, the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings**, **Import CSV** (see [Data](data.md)) and the [**Appearance** rows](#appearance-in-the-profile-menu).
+Vost has one layout, OpenMarket, named after the look it follows; the [Mode](#the-settings-popup) only changes its colours. The top of the app is two rows. The **global nav** row holds the Vost logo, the **layout name** menu ([Layouts](layouts.md)) and, at its right end, the **Search or ask anything** box (the [command palette](#command-palette); a magnifier icon on narrow screens), the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings**, **Import CSV** (see [Data](data.md)) and the [**Appearance** rows](#appearance-in-the-profile-menu).
 
 The **chart toolbar** row under it holds, from left to right:
 
@@ -48,6 +48,29 @@ Under **Appearance**, **Mode** and **Color Theme** show what is in use; click a 
 On a phone the rows are 54px and 48px high:
 
 ![The top area on a phone](../evidence/theme/theme-openmarket-top-area-narrow.png)
+
+### Command palette
+
+Press **Ctrl+K** (**Cmd+K** on a Mac), or click **Search or ask anything** in the top bar, to find and run things without leaving the keyboard. It opens from anywhere, also while you type in a field or in the Pine editor, and the same keys close it. **Up** and **Down** move (and wrap), **Enter** runs the highlighted row, **Escape** closes it and puts the cursor back where it was, and a click outside closes it too.
+
+Before you type, it lists the current symbol and your active watchlist's symbols, your favorite drawing tools (or the ones with [shortcuts](drawings.md#tool-shortcuts)), **Alerts**, **Replay**, the **Pine Editor**, the **Assistant** and the manual.
+
+![The command palette as it opens](../evidence/command-palette/command-palette-home-desktop.png)
+
+Type to search everything, with a count per section:
+
+- **Drawing tools**: picking one arms it on the active chart, as on the drawing rail.
+- **Settings**: a page opens Settings there. **Countdown to bar close** and **High and low price labels** are switches that flip in place, with the palette still open.
+- **Layouts**: your recently used [layouts](layouts.md).
+- **Markets**: the same search as the symbol box; picking one opens it on the active chart.
+
+![Searching for a drawing tool](../evidence/command-palette/command-palette-tools-desktop.png)
+
+![A setting switched off from the palette](../evidence/command-palette/command-palette-toggle-off-desktop.png)
+
+When nothing matches, **Ask the assistant** sends your text to the [assistant](assistant.md).
+
+![The command palette on a phone](../evidence/command-palette/command-palette-home-narrow.png)
 
 ### The footer in OpenMarket
 
@@ -114,7 +137,7 @@ A choice repaints the app, the chart (its ground, grid, scales, crosshair, legen
 
 ### Keyboard shortcuts
 
-Every keyboard shortcut, grouped by where it works: the chart and drawings, layouts, help and the [strategy maker](strategy-maker.md). On a Mac the page shows Cmd for Ctrl and Option for Alt. The [drawing tool shortcuts](drawings.md#tool-shortcuts) are under the chart and drawings.
+Every keyboard shortcut, grouped by where it works: General (**Ctrl+K** opens the [command palette](#command-palette)), the chart and drawings, layouts, help and the [strategy maker](strategy-maker.md). On a Mac the page shows Cmd for Ctrl and Option for Alt. The [drawing tool shortcuts](drawings.md#tool-shortcuts) are under the chart and drawings.
 
 ![The Keyboard shortcuts page](../evidence/settings/settings-shortcuts-desktop.png)
 

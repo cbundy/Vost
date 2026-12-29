@@ -265,6 +265,8 @@ export interface ChartState {
 
   /** A one-shot request to show a time span on the chart (set after a run extended history); the chart applies it and clears it. */
   viewRequest: { from: number; to: number; id: string } | null;
+  /** A one-shot request to pick a drawing tool (the rail entry's key); the chart's panel consumes and clears it. */
+  toolRequest: { key: string; id: string } | null;
 
 
   /* actions */
@@ -288,6 +290,8 @@ export interface ChartState {
    */
   loadHistoryTo(time: number, opts?: { pageBars?: number; run?: boolean }): Promise<HistoryToResult>;
   clearViewRequest(): void;
+  requestTool(entryKey: string): void;
+  clearToolRequest(): void;
   clearData(): void;
   addDataset(input: { name: string; candles: Candle[]; source: string; description: string; barSeconds: number; barLabel: string }): string;
   saveCurrentDataset(name?: string): void;
@@ -837,6 +841,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     optStage: null,
     optResult: null,
     viewRequest: null,
+    toolRequest: null,
 
     setProvider(id, opts) {
       const provider = getProvider(id);
@@ -995,6 +1000,14 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
 
     clearViewRequest() {
       set({ viewRequest: null });
+    },
+
+    requestTool(entryKey) {
+      set({ toolRequest: { key: entryKey, id: uid('tool_') } });
+    },
+
+    clearToolRequest() {
+      set({ toolRequest: null });
     },
 
     clearData() {

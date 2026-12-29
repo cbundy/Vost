@@ -319,6 +319,15 @@ export function useDrawings(
     [pickTool, adoptPicture],
   );
 
+  /* A pick asked for from outside (the command palette). One this panel cannot take (the Tape view) is dropped, not kept for later. */
+  const toolRequest = useChart((s) => s.toolRequest);
+  useEffect(() => {
+    if (!toolRequest) return;
+    chartStore.getState().clearToolRequest();
+    const entry = allEntries().find((e) => e.key === toolRequest.key);
+    if (entry && active) pickEntry(entry);
+  }, [toolRequest, active, pickEntry, chartStore]);
+
   /** The picker's choice: the tool is armed with the entry and the item follows the pointer until it is placed. */
   const choosePick = useCallback(
     (id: string) => {

@@ -117,12 +117,12 @@ export const settings: Scenario = {
       if (saved !== 'all') throw new Error(`saved ${saved}`);
       if (history().length <= before) throw new Error('no new history request after the switch');
     });
-    await ctx.step('Keyboard shortcuts lists the four groups', async () => {
+    await ctx.step('Keyboard shortcuts lists the five groups', async () => {
       await page.keyboard.press('Escape');
       await openSettings(page, 'Keyboard shortcuts');
       const groups = await dialog.locator('h3').allInnerTexts();
       notes.push(`shortcut groups: ${groups.join(', ')}`);
-      if (groups.join() !== 'Chart and drawings,Layouts,Help,Strategy maker') throw new Error(groups.join());
+      if (groups.join() !== 'General,Chart and drawings,Layouts,Help,Strategy maker') throw new Error(groups.join());
       await fits('Keyboard shortcuts');
     });
     await ctx.screenshot('shortcuts');

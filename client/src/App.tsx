@@ -10,6 +10,13 @@ import { PinePane } from './components/PinePane';
 import { Sidebar } from './components/Sidebar';
 import { Toasts } from './components/Toasts';
 import { TopBar } from './components/TopBar';
+import { CommandPalette } from './components/CommandPalette';
+import type { SettingsPageId } from './components/SettingsDialog';
+import type { CommandActions } from './lib/commands';
+import { usePaletteKey } from './lib/paletteKey';
+import { openPick } from './lib/providers/searchAll';
+import { leaveLayout } from './state/layoutUi';
+import { askAssistant } from './state/assistant';
 import type { RailDrawer } from './components/sideSections';
 import { Splitter } from './components/Splitter';
 import { DRAWER_QUERY, PINE_DEFAULT, SIDEBAR_DEFAULT, clamp, frameSizes, pineLimits, sidebarLimits } from './lib/paneSizes';
@@ -102,6 +109,72 @@ export default function App() {
     [isDrawer, drawerShown, setSidePanel, setPanelCollapsed],
   );
 
+  const [settings, setSettings] = useState<{ page?: SettingsPageId } | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  /** What had the focus when the palette opened: it gets it back, before a picked command moves it on. */
+  const paletteOpener = useRef<HTMLElement | null>(null);
+  const openPalette = () => {
+    paletteOpener.current = document.activeElement as HTMLElement | null;
+    setPaletteOpen(true);
+  };
+  const closePalette = () => {
+    setPaletteOpen(false);
+    paletteOpener.current?.focus();
+  };
+  usePaletteKey(() => (paletteOpen ? closePalette() : openPalette()));
+
+  /** What a command shows must not open behind a dialog or the drawer. */
+  const uncover = () => {
+    setSettings(null);
+    setInboxOpen(false);
+    setCsvOpen(false);
+    setDrawerOpen(false);
+    useStore.getState().closeIndicatorBrowser();
+  };
+  const paletteActions: CommandActions = {
+    openMarket: (pick) => {
+      uncover();
+      openPick(chart.getState(), pick);
+    },
+    pickTool: (key) => {
+      uncover();
+      chart.getState().requestTool(key);
+    },
+    openSettings: (page) => {
+      uncover();
+      setSettings({ page });
+    },
+    openLink: (href) => void window.open(href, '_blank', 'noopener'),
+    openLayout: (id) => {
+      uncover();
+      leaveLayout(() => useStore.getState().openLayout(id));
+    },
+    openAlerts: () => {
+      uncover();
+      openAlerts();
+    },
+    toggleReplay: () => {
+      uncover();
+      const st = chart.getState();
+      if (st.replay) st.exitReplay();
+      else st.startReplayPick();
+    },
+    openPineEditor: () => {
+      uncover();
+      const app = useStore.getState();
+      if (!app.pineOpen) app.togglePineEditor();
+    },
+    openAssistant: () => {
+      uncover();
+      openAssistant();
+    },
+    ask: (text) => {
+      uncover();
+      openAssistant();
+      askAssistant(text);
+    },
+  };
+
   useEffect(() => {
     init();
     const taken = takeBacktestHandoff();
@@ -137,6 +210,10 @@ export default function App() {
           onOpenAlerts={() => openAlerts()}
           alertsRef={alertsButtonRef}
           panels={{ drawer: railDrawer, triggerRef: panelsTriggerRef }}
+          settings={settings}
+          onOpenSettings={() => setSettings({})}
+          onCloseSettings={() => setSettings(null)}
+          onOpenPalette={openPalette}
         />
         <div className="app-body">
           {drawerShown && <div className="drawer-backdrop" onMouseDown={(e) => { e.preventDefault(); closeDrawer(); }} />}
@@ -191,6 +268,7 @@ export default function App() {
         <TradeDialogs />
         <TradeConfirm />
         <Toasts />
+        {paletteOpen && <CommandPalette actions={paletteActions} onClose={closePalette} />}
       </div>
     </ChartStoreProvider>
   );

@@ -1,5 +1,6 @@
 /** Settings > Charts: how history loads, what the chart shows, and when a Pine script's higher timeframe updates. */
 import { useStore } from '../../state/store';
+import { CHART_TOGGLES, type ChartToggleState } from '../../lib/chartToggles';
 import type { HistoryLoading } from '../../lib/historyPaging';
 
 const PINE_OPTIONS: { value: 'forming' | 'finished'; label: string; hint: string }[] = [
@@ -15,10 +16,12 @@ const HISTORY_OPTIONS: { value: HistoryLoading; label: string; hint: string }[] 
 export function ChartsPage() {
   const historyLoading = useStore((s) => s.historyLoading);
   const setHistoryLoading = useStore((s) => s.setHistoryLoading);
-  const barCountdown = useStore((s) => s.barCountdown);
-  const setBarCountdown = useStore((s) => s.setBarCountdown);
-  const highLowLabels = useStore((s) => s.highLowLabels);
-  const setHighLowLabels = useStore((s) => s.setHighLowLabels);
+  const toggles: ChartToggleState = {
+    barCountdown: useStore((s) => s.barCountdown),
+    setBarCountdown: useStore((s) => s.setBarCountdown),
+    highLowLabels: useStore((s) => s.highLowLabels),
+    setHighLowLabels: useStore((s) => s.setHighLowLabels),
+  };
   const pineHigherBars = useStore((s) => s.pineHigherBars);
   const setPineHigherBars = useStore((s) => s.setPineHigherBars);
   return (
@@ -38,24 +41,17 @@ export function ChartsPage() {
             </label>
           ))}
         </fieldset>
-        <div className="settings-row">
-          <label className="settings-radio">
-            <input type="checkbox" checked={barCountdown} onChange={(e) => setBarCountdown(e.target.checked)} />
-            <span>
-              <span className="settings-radio-label">Countdown to bar close</span>
-              <span className="hint settings-radio-hint">Shows the time left in the current bar under the last price.</span>
-            </span>
-          </label>
-        </div>
-        <div className="settings-row">
-          <label className="settings-radio">
-            <input type="checkbox" checked={highLowLabels} onChange={(e) => setHighLowLabels(e.target.checked)} />
-            <span>
-              <span className="settings-radio-label">High and low price labels</span>
-              <span className="hint settings-radio-hint">Shows the highest and lowest price of the bars on screen on the price scale.</span>
-            </span>
-          </label>
-        </div>
+        {CHART_TOGGLES.map((t) => (
+          <div key={t.key} className="settings-row">
+            <label className="settings-radio">
+              <input type="checkbox" checked={toggles[t.key]} onChange={(e) => t.set(toggles, e.target.checked)} />
+              <span>
+                <span className="settings-radio-label">{t.label}</span>
+                <span className="hint settings-radio-hint">{t.hint}</span>
+              </span>
+            </label>
+          </div>
+        ))}
         </div>
       </section>
       <section className="settings-group">

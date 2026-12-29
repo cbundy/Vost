@@ -271,3 +271,20 @@ export function openPineDraft(code: string): void {
   chart.setPineDraft(id, code);
   useStore.getState().openPineEditor(id);
 }
+
+/**
+ * Sends a question from outside the panel (the command palette) once the server has said whether there is a model
+ * server. With none set nothing is sent: the panel shows how to set one.
+ */
+export function askAssistant(text: string, store: Pick<typeof useAssistant, 'getState' | 'subscribe'> = useAssistant): void {
+  const send = () => {
+    if (store.getState().status !== 'off') void store.getState().send(text);
+  };
+  if (store.getState().status !== 'loading') return send();
+  const stop = store.subscribe((s) => {
+    if (s.status === 'loading') return;
+    stop(); // before sending: send changes the state
+    send();
+  });
+  void store.getState().load();
+}
