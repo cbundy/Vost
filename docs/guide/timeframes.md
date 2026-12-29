@@ -32,7 +32,7 @@ Point at a greyed-out entry to see why:
 
 - **s** (seconds) and **T** (tick) bars need trade data Vost does not load yet.
 - **R** (range) bars are not available yet.
-- **Tape** comes with order flow.
+- **Tape** is greyed out on a market without order flow. Elsewhere it opens the [Tape view](order-flow.md#tape).
 - Any other interval is one the current provider can neither serve nor build.
 
 ## Built timeframes (marked `*`)

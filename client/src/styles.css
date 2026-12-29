@@ -7201,3 +7201,209 @@ fieldset.settings-row + fieldset.settings-row {
   height: 10px;
   border-radius: 2px;
 }
+
+/* Tape: the toolbar's toggle and gear. */
+.tape-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.tape-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* The toolbar row scrolls, so it clips a ring drawn outside the button. */
+.topbar .topbar-toolbar .tape-bar button:focus-visible {
+  outline-offset: -2px;
+}
+
+.tape-bar .tape-gear {
+  width: 28px;
+  padding: 0;
+}
+
+.tape-bar .tape-gear svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tape-bar button:hover,
+.tape-bar .tape-gear[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tape-bar .tape-toggle[aria-pressed='true'] {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+@media (max-width: 600px) {
+  .tape-bar {
+    gap: 0;
+  }
+
+  .tape-bar .tape-toggle {
+    padding: 0 4px;
+  }
+
+  .tape-bar .tape-gear {
+    width: 24px;
+  }
+
+  /* A phone's row has room for the chart's interval and the caret only: they come first, Tape is a swipe further. */
+  .topbar-scroll > .topbar-symbol {
+    order: -2;
+  }
+
+  .topbar-scroll > .ip-bar {
+    order: -1;
+  }
+}
+
+/* The Tape view covers the chart, which keeps its size underneath. */
+.chart-wrap.tape-on .chart-main > :not(.tape-view) {
+  visibility: hidden;
+}
+
+.tape-view {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+}
+
+.tape-container {
+  flex: 1;
+  min-height: 0;
+}
+
+.tape-legend {
+  right: 80px;
+}
+
+.tape-note {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  max-width: 80%;
+  padding: 6px 12px;
+  transform: translate(-50%, -50%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tape-menu {
+  width: 300px;
+}
+
+.tape-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  font-size: 12px;
+}
+
+.tape-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.tape-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+
+.interval-pop .tape-row .dom-switch {
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+}
+
+.interval-pop .tape-row .dom-switch[aria-checked='true'] {
+  background: var(--panel-3);
+}
+
+.tape-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tape-label {
+  display: flex;
+  justify-content: space-between;
+}
+
+.tape-symbol,
+.tape-help,
+.tape-section {
+  color: var(--muted-2);
+  font-size: 11px;
+}
+
+.tape-section {
+  font-weight: 600;
+}
+
+.tape-segments {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--panel-2);
+  border-radius: 8px;
+}
+
+.interval-pop .tape-segments .tape-segment {
+  flex: 1;
+  height: 28px;
+  padding: 0 4px;
+  color: var(--muted);
+}
+
+.interval-pop .tape-segments .tape-segment[aria-checked='true'] {
+  background: var(--panel-3);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tape-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tape-slider input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.interval-pop .tape-reset {
+  align-self: flex-start;
+  padding: 4px 8px;
+  margin-left: -8px;
+  color: var(--muted);
+}

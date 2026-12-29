@@ -79,11 +79,13 @@ function binanceTradeStream(symbol: string): Subscription {
   return {
     symbol,
     step: 60,
-    frame(nowSec) {
+    frame() {
       count++;
+      // Milliseconds, as the exchange sends: a trade's place within its second shows.
+      const now = Date.now();
       const buyerIsMaker = count % 2 === 0;
       const level = 1 + ((count * 5) % 12);
-      return JSON.stringify({ e: 'aggTrade', E: nowSec * 1000, s: symbol, a: count, p: priceAt(symbol, buyerIsMaker ? -level : level), q: size(count), f: count, l: count, T: nowSec * 1000, m: buyerIsMaker });
+      return JSON.stringify({ e: 'aggTrade', E: now, s: symbol, a: count, p: priceAt(symbol, buyerIsMaker ? -level : level), q: size(count), f: count, l: count, T: now, m: buyerIsMaker });
     },
   };
 }

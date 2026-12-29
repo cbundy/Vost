@@ -45,8 +45,8 @@ export function fmtNum(v: number | null | undefined, digits = 2): string {
 }
 
 /** Formats in the given IANA zone; undefined means the browser zone. */
-export function fmtTime(sec: number, opts: { dateOnly?: boolean; timeZone?: string } = {}): string {
-  return formatInZone(sec, opts.timeZone ?? browserTimeZone(), { dateOnly: opts.dateOnly });
+export function fmtTime(sec: number, opts: { dateOnly?: boolean; seconds?: boolean; timeZone?: string } = {}): string {
+  return formatInZone(sec, opts.timeZone ?? browserTimeZone(), { dateOnly: opts.dateOnly, seconds: opts.seconds });
 }
 
 export function fmtDurationBarCount(bars: number): string {

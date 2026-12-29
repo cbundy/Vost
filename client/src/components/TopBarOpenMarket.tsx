@@ -9,6 +9,7 @@ import { LayoutMenu } from './LayoutMenu';
 import { LayoutPicker } from './LayoutPicker';
 import { PanelOpener, PanelsMenu, type PanelOpenersProps } from './PanelOpeners';
 import { SymbolSearch } from './SymbolSearch';
+import { TapeToggle } from './TapeToggle';
 import { TradeButton } from './trading/TradeButton';
 import { TopBarData } from './TopBarData';
 import { TopBarMore, TopBarPopover } from './TopBarMore';
@@ -83,6 +84,7 @@ export function TopBarOpenMarket({
             <SymbolSearch />
             {toolbar.provider && c.providerSelect}
           </div>
+          <TapeToggle />
           <IntervalPicker />
           {toolbar.chartType && c.chartTypeMenu()}
           <div className="topbar-chart-controls">

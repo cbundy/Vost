@@ -61,6 +61,7 @@ import type { TimeRange } from '../lib/timeRange';
 import { sanitizeJobSetting, type JobSetting } from '../lib/benchmark';
 import type { Grouping } from '../lib/domLadder';
 import { DEFAULT_DOM_SETTINGS, sanitizeDomGroupings, sanitizeDomSettings, withDomGrouping, type DomGroupings, type DomSettings } from '../lib/domSettings';
+import { DEFAULT_TAPE_SETTINGS, sanitizeTapeSettings, type TapeSettings } from '../lib/tapeSettings';
 
 
 export interface Toast {
@@ -113,6 +114,8 @@ interface Prefs {
   intervalFavorites?: Interval[];
   /** The DOM ladder's columns, marks and theme (see lib/domSettings). */
   domSettings?: DomSettings;
+  /** The Tape view's speed, prints and what it shows (see lib/tapeSettings). */
+  tapeSettings?: TapeSettings;
   /** The DOM ladder's grouping per market. */
   domGrouping?: DomGroupings;
   drawingLastTool?: Record<string, string>;
@@ -264,6 +267,7 @@ export interface AppState {
   /** Favourite intervals, each a button on the toolbar. */
   intervalFavorites: Interval[];
   domSettings: DomSettings;
+  tapeSettings: TapeSettings;
   domGrouping: DomGroupings;
   /** The last entry used from each rail family, shown on the family's button. */
   drawingLastTool: Record<string, string>;
@@ -390,6 +394,8 @@ export interface AppState {
   setSidePanelCollapsed(collapsed: boolean): void;
   setDomSettings(patch: Partial<DomSettings>): void;
   resetDomSettings(): void;
+  setTapeSettings(patch: Partial<TapeSettings>): void;
+  resetTapeSettings(): void;
   setDomGrouping(market: string, grouping: Grouping): void;
   setAssistantModel(model: string): void;
   /** Sets the expanded dock height; the collapsed state is untouched. */
@@ -469,6 +475,7 @@ export const useStore = create<AppState>()((set, get) => {
       drawingFavorites: s.drawingFavorites,
       intervalFavorites: s.intervalFavorites,
       domSettings: s.domSettings,
+      tapeSettings: s.tapeSettings,
       domGrouping: s.domGrouping,
       drawingLastTool: s.drawingLastTool,
       glyphArmed: s.glyphArmed,
@@ -682,6 +689,7 @@ export const useStore = create<AppState>()((set, get) => {
     drawingFavorites: [],
     intervalFavorites: [...DEFAULT_INTERVAL_FAVORITES],
     domSettings: { ...DEFAULT_DOM_SETTINGS },
+    tapeSettings: { ...DEFAULT_TAPE_SETTINGS },
     domGrouping: {},
     drawingLastTool: {},
     glyphArmed: {},
@@ -801,6 +809,7 @@ export const useStore = create<AppState>()((set, get) => {
         drawingFavorites: sanitizeFavorites(prefs.drawingFavorites),
         intervalFavorites: sanitizeIntervalFavorites(prefs.intervalFavorites),
         domSettings: sanitizeDomSettings(prefs.domSettings),
+        tapeSettings: sanitizeTapeSettings(prefs.tapeSettings),
         domGrouping: sanitizeDomGroupings(prefs.domGrouping),
         drawingLastTool: sanitizeLastTool(prefs.drawingLastTool),
         glyphArmed: sanitizeArmed(prefs.glyphArmed),
@@ -1135,6 +1144,16 @@ export const useStore = create<AppState>()((set, get) => {
 
     setSidePanelCollapsed(collapsed) {
       set({ sidePanelCollapsed: collapsed === true });
+      persistPrefs();
+    },
+
+    setTapeSettings(patch) {
+      set({ tapeSettings: sanitizeTapeSettings({ ...get().tapeSettings, ...patch }) });
+      persistPrefs();
+    },
+
+    resetTapeSettings() {
+      set({ tapeSettings: { ...DEFAULT_TAPE_SETTINGS } });
       persistPrefs();
     },
 

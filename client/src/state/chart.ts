@@ -12,6 +12,7 @@ import { DEFAULT_CHART_TYPE, type ChartTypeId } from '../lib/chartTypes';
 import { applyKline, mergeCandles } from '../lib/applyKline';
 import { MAX_BARS, intervalSeconds, parseInterval } from '../../../shared/market.ts';
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
+import { orderFlowSupport } from '../../../shared/orderFlow.ts';
 import type { Candle, Dataset, Interval } from '../types';
 import { uid } from '../types';
 import type { BacktestResult, BacktestConfig, BacktestStage } from '../lib/backtest/types';
@@ -192,6 +193,9 @@ export interface ChartState {
   pineRuns: Record<string, PineRunState>;
   selectedPineId: string | null;
 
+  /** Whether the Tape view stands in the chart's place (not persisted, not synced). */
+  tape: boolean;
+
   /* market data */
   candles: Candle[];
   /** Changes whenever the full dataset is replaced (forces a chart rebuild). */
@@ -269,6 +273,8 @@ export interface ChartState {
   openWatchItem(providerId: string, symbol: string, opts?: BroadcastOpt): void;
   setSymbol(symbol: string, opts?: { load?: boolean } & BroadcastOpt): void;
   setTimeframe(tf: Interval, opts?: { load?: boolean } & BroadcastOpt): void;
+  /** Turns the Tape view on (only on a market with order flow) or off; the chart behind it is kept as it is. */
+  setTape(on: boolean): void;
   setBars(bars: number): void;
   loadData(): Promise<void>;
   /**
@@ -788,12 +794,16 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     });
   };
 
+  /** Tape stays on only where the new market has order flow. */
+  const tapeOn = (providerId: string) => ({ tape: get().tape && orderFlowSupport(providerId) });
+
   const state: ChartState = {
     id,
     ...initial,
     pineRuns: {},
     settingsId: null,
     selectedPineId: null,
+    tape: false,
     candles: [],
     dataKey: '',
     chartRange: null,
@@ -833,6 +843,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
         providerId: id,
         symbol: provider.defaultSymbol,
         timeframe: provider.defaultTimeframe,
+        ...tapeOn(id),
       });
       env.onPrefsChange();
       void get().loadData();
@@ -841,7 +852,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
 
     openWatchItem(providerId, symbol, opts) {
       stopLive();
-      set({ providerId, symbol });
+      set({ providerId, symbol, ...tapeOn(providerId) });
       env.onPrefsChange();
       void get().loadData();
       if (opts?.broadcast !== false) env.onSync(id0, { kind: 'symbol', providerId, symbol });
@@ -858,12 +869,15 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
 
     setTimeframe(tf, opts) {
       stopLive();
-      set({ timeframe: tf });
+      set({ timeframe: tf, tape: false });
       env.onPrefsChange();
       if (opts?.load !== false) {
         void get().loadData();
         if (opts?.broadcast !== false) env.onSync(id0, { kind: 'interval', timeframe: tf });
       }
+    },
+    setTape(on) {
+      set({ tape: on && orderFlowSupport(marketOf(get(), env.datasets()).providerId) });
     },
     setBars(bars) {
       set({ bars });
@@ -1011,7 +1025,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
         ...input,
       };
       env.addDataset(dataset);
-      set({ activeDatasetId: dataset.id });
+      set({ activeDatasetId: dataset.id, ...tapeOn(dataset.source || 'dataset') });
       setCandles(dataset.candles, `Local · ${dataset.name}`, dataset.id);
       return dataset.id;
     },
@@ -1042,6 +1056,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
       const ds = env.datasets().find((d) => d.id === id);
       if (!ds) return;
       stopLive();
+      set(tapeOn(ds.source || 'dataset'));
       setCandles(ds.candles, `Local · ${ds.name}`, ds.id);
       env.pushToast('info', `Loaded "${ds.name}" (${ds.candles.length} bars) — charting works fully offline.`);
     },

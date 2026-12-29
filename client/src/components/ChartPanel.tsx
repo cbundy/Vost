@@ -50,6 +50,9 @@ import { useBarCountdown } from './chart/useBarCountdown';
 import { useOptionsStudies } from './options/useOptionsStudies';
 import { useBookHeatmap } from './chart/useBookHeatmap';
 import { useTradingLines } from './chart/useTradingLines';
+import { chartPaint } from './chart/chartPaint';
+import { useTapeMarket } from './chart/useTapeMarket';
+import { TapeView } from './TapeView';
 import { QuickTradePill } from './trading/QuickTradePill';
 import { usePriceScale } from './chart/usePriceScale';
 import { usePriceScaleSync } from './chart/usePriceScaleSync';
@@ -244,17 +247,7 @@ export function ChartPanel({
   /* ---------------- theme change: repaint the chart in place (the main series follows in its own effect) ---------------- */
   const appearance = useAppearance();
   useEffect(() => {
-    const repaint = () => chartRef.current?.applyOptions({
-      layout: { background: { type: ColorType.Solid, color: chartTheme.background }, textColor: chartTheme.text, fontFamily: themeFont().ui,
-        panes: { separatorColor: chartTheme.paneSeparator, separatorHoverColor: chartTheme.paneSeparatorHover } },
-      grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
-      crosshair: {
-        vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshairLabel },
-        horzLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshairLabel },
-      },
-      rightPriceScale: { borderColor: chartTheme.scaleBorder },
-      timeScale: { borderColor: chartTheme.scaleBorder },
-    });
+    const repaint = () => chartRef.current?.applyOptions(chartPaint());
     repaint();
     // A bundled face may still be downloading: once it is ready, apply the options again so the axis text does
     // not stay on the fallback font.
@@ -457,7 +450,10 @@ export function ChartPanel({
   const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNote, heatmap), [indicators, timeframe, pineRuns, optionsNote, heatmap]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
-  const drawings = useDrawings(chartApi, chartApi ? mainSeriesRef.current : null, containerRef, active);
+  /* Tape covers the chart, which stays mounted: what it shows is as it was when Tape goes off. */
+  const tape = useChart((s) => s.tape);
+  const tapeMarket = useTapeMarket();
+  const drawings = useDrawings(chartApi, chartApi ? mainSeriesRef.current : null, containerRef, active && !tape);
   const trading = useTradingLines(chartApi, chartApi ? mainSeriesRef.current : null, containerRef, candles, precision);
 
   /* Entering replay: remember the view before the data effect cuts the bars. Exit restores it (below). */
@@ -1052,7 +1048,7 @@ export function ChartPanel({
     favorites,
     onToggleFavorite: toggleFavorite,
     lastTool,
-    disabled: !drawings.hasData,
+    disabled: !drawings.hasData || tape,
     imagesOff: !drawings.imagesAvailable,
     magnet: drawings.magnet,
     onMagnet: drawings.toggleMagnet,
@@ -1073,9 +1069,10 @@ export function ChartPanel({
   const pineIds = new Set(indicators.filter((i) => i.kind === 'pine').map((i) => i.id));
 
   return (
-    <div className="chart-wrap">
+    <div className={`chart-wrap${tape ? ' tape-on' : ''}`}>
       <DrawingRail {...drawingControls} />
       <div className="chart-main">
+      {tape && <TapeView providerId={tapeMarket.providerId} symbol={tapeMarket.symbol} />}
       <div className="chart-legend">
         <div
           className="legend-head"

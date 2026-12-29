@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DOM_SETTINGS } from '../lib/domSettings';
+import { DEFAULT_TAPE_SETTINGS } from '../lib/tapeSettings';
 import { afterEachCleanup, chartOf, markUsed, stubStorage, seedRaw, stored, storedRaw, track, snap } from './stateTestKit';
 
 // Compile the store's module graph once, outside any test's time limit: from cold that takes most of 5 s on a loaded machine.
@@ -297,6 +298,28 @@ describe('pane size prefs', () => {
     useStore.getState().init();
     expect(useStore.getState().domSettings).toMatchObject({ ps: true, theme: 'candles' });
     expect(useStore.getState().domGrouping).toEqual({});
+  });
+
+  it('saves the Tape settings for a fresh store to read, and resets them', async () => {
+    seedRaw('prefs.v1', JSON.stringify(base));
+    const first = await fresh();
+    first.getState().init();
+    expect(first.getState().tapeSettings).toEqual(DEFAULT_TAPE_SETTINGS);
+    first.getState().setTapeSettings({ speed: 'fast', style: 'comet', size: 9, minSize: 0.5, labels: false });
+    first.getState().flushPersist();
+    const second = await fresh();
+    second.getState().init();
+    expect(second.getState().tapeSettings).toEqual({ speed: 'fast', style: 'comet', size: 3, minSize: 0.5, showCandles: true, labels: false });
+    second.getState().resetTapeSettings();
+    second.getState().flushPersist();
+    expect(stored('prefs.v1').tapeSettings).toEqual(DEFAULT_TAPE_SETTINGS);
+  });
+
+  it('drops bad stored Tape settings', async () => {
+    seedRaw('prefs.v1', JSON.stringify({ ...base, tapeSettings: { speed: 'warp', style: 7, size: 'big', minSize: -1, showCandles: 'no', labels: false } }));
+    const useStore = await fresh();
+    useStore.getState().init();
+    expect(useStore.getState().tapeSettings).toEqual({ ...DEFAULT_TAPE_SETTINGS, labels: false });
   });
 
   it('loads the object tree section', async () => {
@@ -893,6 +916,7 @@ describe('chart registry and flat prefs', () => {
     drawingFavorites: ['ray', 'eraser'],
     intervalFavorites: ['5m', '1d'],
     domSettings: { ...DEFAULT_DOM_SETTINGS, svp: false, theme: 'ocean' },
+    tapeSettings: { ...DEFAULT_TAPE_SETTINGS, style: 'sphere', size: 2 },
     domGrouping: { 'binance:BTCUSDT': 10 },
     drawingLastTool: { lines: 'ray', cursors: 'cursor.dot' },
     glyphArmed: { emoji: '1f600' },
