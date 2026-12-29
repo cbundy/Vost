@@ -258,9 +258,10 @@ async function volatilityHistory(ctx: ScenarioContext): Promise<void> {
     for (const name of names) await legend(name).waitFor();
     const box = await chartBox();
     await page.mouse.move(box.x + box.width - 110, box.y + box.height / 4);
-    for (let i = 0; i < (narrow ? 1 : 6); i++) await page.mouse.wheel(0, -100);
+    // Zoomed out on a wide screen, so the recordings before the outage are in view.
+    for (let i = 0; i < (narrow ? 0 : 3); i++) await page.mouse.wheel(0, 100);
     // The crosshair on a recorded bar: each legend reads its value there.
-    await page.mouse.move(box.x + box.width * (narrow ? 0.72 : 0.84), box.y + box.height / 4);
+    await page.mouse.move(box.x + box.width * (narrow ? 0.62 : 0.75), box.y + box.height / 4);
     for (const name of names) {
       await legend(name).locator('.pane-legend-entry b', { hasText: /^-?\d+\.\d\d$/ }).waitFor();
       if ((await legend(name).locator('.pane-legend-note').count()) > 0) throw new Error(`${name} has a note over seeded rows`);
