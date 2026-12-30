@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getSnapshot, publish, subscribe, unpublish, type ActiveDrawings } from './activeDrawings';
+import { getSnapshot, publish, publishedLists, subscribe, unpublish, type ActiveDrawings } from './activeDrawings';
 
 const actions = {} as ActiveDrawings['actions'];
 const none: ActiveDrawings['drawings'] = [];
@@ -61,5 +61,25 @@ describe('activeDrawings registry', () => {
     expect(seen).toHaveBeenCalledTimes(2);
     off();
     unpublish(a);
+  });
+});
+
+describe('publishedLists', () => {
+  const here = { layout: 'l1', chart: 'chart-1' };
+  const d = (id: string, scope?: { layout: string; chart?: string }) => ({ id, tool: 'trendLine', anchors: [], ...(scope ? { scope } : {}) });
+  /** Like the primitive: off for another timeframe (`late`) and for a drawing that shows elsewhere. */
+  const prim = { shown: (x: { id?: string; scope?: { chart?: string } }) => x.id !== 'late' && x.scope?.chart !== 'chart-2' };
+
+  it('neither publishes another chart\'s drawings nor calls them off-timeframe', () => {
+    const list = [d('all'), d('mine', { layout: 'l1', chart: 'chart-1' }), d('theirs', { layout: 'l1', chart: 'chart-2' }), d('other', { layout: 'l2' }), d('late', { layout: 'l1' })];
+    const out = publishedLists(list, here, prim);
+    expect(out.drawings.map((x) => x.id)).toEqual(['all', 'mine', 'late']);
+    expect(out.offTimeframe).toEqual(['late']);
+  });
+
+  it('gives the same list while nothing changed, so a republish notifies no one', () => {
+    const list = [d('all'), d('theirs', { layout: 'l1', chart: 'chart-2' })];
+    expect(publishedLists(list, here, prim).drawings).toBe(publishedLists(list, { ...here }, prim).drawings);
+    expect(publishedLists(list, { ...here, chart: 'chart-2' }, prim).drawings.map((x) => x.id)).toEqual(['all', 'theirs']);
   });
 });

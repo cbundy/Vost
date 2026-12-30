@@ -19,6 +19,8 @@ import { breakdown, breakdownBars, breakdownNote, fewerExpiriesNote, LABEL_LINE,
 import { GEX_BAR_SHARE, gexBarHeight, gexBars, gexRows } from './gexProfile';
 import { matrixCells, NO_GAMMA_EXPOSURE, strikeMatrix } from './strikeMatrix';
 import { laneBands, laneBuckets } from './strikeLanes';
+import { fillByStrength } from './optionsHeatmap';
+import { exposureCells, heldTerms } from './spotExposures';
 import { cellAt, surfaceCells, surfaceColor, surfaceFigures, surfaceReadout } from './volSurface';
 
 /** What a painter draws with: the pane, the study, the figures and the chart's coordinates. */
@@ -30,6 +32,10 @@ export interface PaintArgs extends MoveView {
   snapshot: OptionsSnapshot;
   /** The bar times, ascending. */
   times: readonly number[];
+  /** Each bar's close, by the place of its time. */
+  closes: readonly number[];
+  /** The price at a height of the pane. */
+  yToPrice: (y: number) => number | null;
   /** The pane carries the chart library's attribution mark, bottom left. */
   logo: boolean;
   /** The crosshair's place in the price pane, followed while a study that reads it is on the chart. */
@@ -474,6 +480,25 @@ const surface: Painter = {
   note: (spec, snapshot) => (surfaceFigures(snapshot, spec.params.expiries).rows.length === 0 ? NO_IMPLIED_VOLATILITY : null),
 };
 
+const spotExposures: Painter = {
+  fills({ ctx, width, height, spec, snapshot, times, closes, timeToX, priceToY, yToPrice }) {
+    const plots = STUDY_PLOTS['spot-exposures'];
+    const colors = { positive: paintOf(spec, plots.positive), negative: paintOf(spec, plots.negative) };
+    const spot = paintOf(spec, plots.spot);
+    if (!colors.positive && !colors.negative && !spot) return;
+    const board = exposureCells({ snapshot, expiry: spec.params.expiry, times, closes, width, height, timeToX, priceToY, yToPrice });
+    fillByStrength(ctx, board.cells, colors);
+    if (!spot || board.spots.length === 0) return;
+    ctx.strokeStyle = spot;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    // Half a pixel in, so the line is one pixel wide and inside its cell.
+    for (const c of board.spots) ctx.rect(c.x + 0.5, c.y + 0.5, c.width - 1, c.height - 1);
+    ctx.stroke();
+  },
+  note: (spec, snapshot) => (heldTerms(snapshot, spec.params.expiry).length === 0 ? NO_GAMMA_EXPOSURE : null),
+};
+
 export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   'gex-profile': profile,
   'expected-move': band,
@@ -492,6 +517,7 @@ export const PAINTERS: Record<OptionsStudyKind, Painter> = {
   // Painted from a year of DVOL, not the snapshot: ivRankPainter.
   'iv-rank': {},
   'volatility-surface': surface,
+  'spot-exposures': spotExposures,
 };
 
 /** The notes of the studies drawn from these figures, by study id. */

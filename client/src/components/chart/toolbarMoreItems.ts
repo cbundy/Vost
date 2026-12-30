@@ -1,3 +1,4 @@
+import { SCOPE_CHOICES, type ScopeKind } from '../../lib/drawings';
 import { matchShowOnPreset, showOnPreset, SHOW_ON_PRESETS, type TimeframeKind } from '../../lib/drawingStyle';
 import type { DrawingActions } from './useDrawingActions';
 
@@ -14,7 +15,7 @@ export type ShowOn = {
 };
 
 /** The floating toolbar's "More" menu for one drawing, in order. The right-click menu has its own list. */
-export function toolbarMoreItems(id: string, actions: Pick<DrawingActions, 'clone' | 'copy' | 'reorder' | 'setHidden'>, showOn: ShowOn): ToolbarMoreEntry[] {
+export function toolbarMoreItems(id: string, actions: Pick<DrawingActions, 'clone' | 'copy' | 'reorder' | 'setHidden' | 'setScope'>, showOn: ShowOn, scope: ScopeKind): ToolbarMoreEntry[] {
   const current = matchShowOnPreset(showOn.values, showOn.kind);
   return [
     { type: 'item', key: 'duplicate', label: 'Duplicate', run: () => actions.clone([id]) },
@@ -28,6 +29,9 @@ export function toolbarMoreItems(id: string, actions: Pick<DrawingActions, 'clon
       const values = showOnPreset(showOn.kind, p.id);
       return { type: 'item', key: p.id, label: p.label, checked: current === p.id, disabled: !values, run: () => values && showOn.apply(values) };
     }),
+    { type: 'separator', key: 'sync' },
+    { type: 'header', key: 'syncHeader', label: 'Sync' },
+    ...SCOPE_CHOICES.map((c): ToolbarMoreEntry => ({ type: 'item', key: `sync-${c.kind}`, label: c.label, checked: scope === c.kind, run: () => actions.setScope(id, c.kind) })),
     { type: 'separator', key: 'end' },
     { type: 'item', key: 'hide', label: 'Hide', run: () => actions.setHidden([id], true) },
   ];

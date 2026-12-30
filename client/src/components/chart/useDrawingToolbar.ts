@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import type { Rect } from '../../lib/drawingSelection';
 import { CURSOR } from '../../lib/drawingRail';
-import type { DrawingsState } from '../../lib/drawings';
+import { scopeKind, type DrawingsState, type ScopeKind } from '../../lib/drawings';
 import { pickValid, VISIBILITY_FIELDS, type TimeframeKind } from '../../lib/drawingStyle';
 import type { Pt } from '../../lib/drawingGeometry';
 import { useStore } from '../../state/store';
@@ -28,6 +28,8 @@ export type ToolbarModel = {
   /** The kind of the chart's timeframe, and the drawing's visibility switches. */
   kind: TimeframeKind | null;
   visibility: Record<string, unknown>;
+  /** Where the drawing shows. */
+  scope: ScopeKind;
 };
 
 /** What the toolbar changes on a drawing. */
@@ -109,6 +111,7 @@ export function useDrawingToolbar({ getState, setState, selectedRef, primRef, co
         values,
         hasStyle: !!tool.settings,
         kind: prim.timeframeKind(),
+        scope: scopeKind(d),
         visibility: Object.fromEntries(VISIBILITY_FIELDS.map((f) => [f.key, style[f.key]])),
       };
     }

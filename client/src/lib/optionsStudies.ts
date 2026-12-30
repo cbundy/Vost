@@ -5,7 +5,7 @@
 import type { IndicatorKind, IndicatorSpec } from './indicatorCompute';
 import { downColor, theme, upColor } from './theme';
 
-export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'volatility-surface' | 'iv-rank'>;
+export type OptionsStudyKind = Extract<IndicatorKind, 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'flow-by-strike' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'volatility-surface' | 'iv-rank' | 'spot-exposures'>;
 
 /** The values of a study's `expiry` param. */
 export const EXPIRY_NEAREST = 0;
@@ -41,6 +41,11 @@ export const STUDY_PLOTS = {
     positive: { key: 'gex-curve_Positive', title: 'Positive', color: () => theme.green },
     negative: { key: 'gex-curve_Negative', title: 'Negative', color: () => theme.red },
     flip: { key: 'gex-curve_Flip', title: 'Flip', color: () => '#a855f7' },
+  },
+  'spot-exposures': {
+    positive: { key: 'spot-exposures_Positive', title: 'Positive', color: () => theme.green },
+    negative: { key: 'spot-exposures_Negative', title: 'Negative', color: () => theme.red },
+    spot: { key: 'spot-exposures_Spot', title: 'Spot', color: () => theme.amber },
   },
   'greek-exposure': {
     positive: { key: 'greek-exposure_Positive', title: 'Positive', color: () => theme.green },

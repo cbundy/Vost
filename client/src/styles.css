@@ -1410,6 +1410,23 @@ button.icon {
   color: var(--accent-2);
 }
 
+.opt-check {
+  display: inline-flex;
+  flex: 0 0 16px;
+  color: var(--accent-2);
+}
+
+.opt-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* the check column and label of a Drawing options item line up at the top, so the sub-line hangs under the label */
+.opt-item {
+  align-items: flex-start;
+}
+
 .fly-icon {
   display: inline-flex;
   flex: 0 0 18px;
@@ -5290,6 +5307,21 @@ a:hover {
   display: flex;
   flex-direction: column;
   padding: 2px 4px 4px;
+}
+
+.menu-options {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+}
+
+.menu-options > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-options .fly-item {
+  flex: 0 0 auto;
 }
 
 .menu-switches {

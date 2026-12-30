@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore, type MutableRefObject } from 'react';
-import type { Drawing, DrawingsState } from '../../lib/drawings';
+import { shownIn, type ChartPlace, type Drawing, type DrawingsState } from '../../lib/drawings';
 import type { DrawingActions } from './useDrawingActions';
 import type { DrawingPrimitive } from './drawingPrimitive';
 
@@ -71,11 +71,22 @@ type Source = {
   /** Changes with the chart's symbol or dataset. */
   sourceKey: string;
   getState(): DrawingsState;
+  /** Where the chart is: only the drawings it shows there are published. */
+  getHere(): ChartPlace;
   selectedRef: MutableRefObject<string[]>;
   primRef: MutableRefObject<DrawingPrimitive | null>;
   hiddenRef: MutableRefObject<boolean>;
   actions: DrawingActions;
 };
+
+/**
+ * What the chart publishes of its drawings: those it shows where it is, and which of them its timeframe leaves off.
+ * The same list object while neither the drawings nor the place change.
+ */
+export function publishedLists(drawings: Drawing[], here: ChartPlace, prim: Pick<DrawingPrimitive, 'shown'> | null): Pick<ActiveDrawings, 'drawings' | 'offTimeframe'> {
+  const list = shownIn(drawings, here);
+  return { drawings: list, offTimeframe: prim ? list.filter((d) => d.hidden !== true && !prim.shown(d)).map((d) => d.id) : [] };
+}
 
 /**
  * Publishes a chart's drawings while it is the active one. Returns the function the chart calls after every change
@@ -89,9 +100,7 @@ export function usePublishDrawings(src: Source): () => void {
     const s = ref.current;
     if (!s.active) return;
     const st = s.getState();
-    const prim = s.primRef.current;
-    const offTimeframe = prim ? st.drawings.filter((d) => d.hidden !== true && !prim.shown(d)).map((d) => d.id) : [];
-    publish({ owner, drawings: st.drawings, selected: [...s.selectedRef.current], hidden: s.hiddenRef.current, offTimeframe, canUndo: st.past.length > 0, canRedo: st.future.length > 0, actions: s.actions });
+    publish({ owner, ...publishedLists(st.drawings, s.getHere(), s.primRef.current), selected: [...s.selectedRef.current], hidden: s.hiddenRef.current, canUndo: st.past.length > 0, canRedo: st.future.length > 0, actions: s.actions });
   }, [owner]);
   useEffect(() => {
     if (src.active) push();

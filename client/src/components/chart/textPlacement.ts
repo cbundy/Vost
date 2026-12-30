@@ -15,6 +15,8 @@ export type EditorTarget = {
   key: number;
   /** Set when a cell of the existing table `id` is being typed in. */
   cell?: { row: number; col: number };
+  /** The cell of a table just placed: committing it selects the table only as placing a drawing would. */
+  fresh?: boolean;
 };
 
 /** The style a note is typed in: its own values, else the user's default for the tool, else the tool's. */

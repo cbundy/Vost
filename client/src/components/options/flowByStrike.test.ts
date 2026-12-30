@@ -53,7 +53,7 @@ describe('Flow by Strike', () => {
       fillText: (value: string, x: number) => calls.push(['text', value, x, ctx.textAlign, ctx.fillStyle]),
     };
     const spec = { ...defaultIndicator('flow-by-strike'), params: { side }, ...patch } as OptionsStudySpec;
-    PAINTERS['flow-by-strike'].marks!({ ctx: ctx as unknown as CanvasRenderingContext2D, width: 800, height: 600, spec, snapshot: { flow: FLOW } as OptionsSnapshot, times: [], priceToY, timeToX: () => null, logo: false, pointer: null } as PaintArgs);
+    PAINTERS['flow-by-strike'].marks!({ ctx: ctx as unknown as CanvasRenderingContext2D, width: 800, height: 600, spec, snapshot: { flow: FLOW } as OptionsSnapshot, times: [], closes: [], yToPrice: () => null, priceToY, timeToX: () => null, logo: false, pointer: null } as PaintArgs);
     return calls;
   };
 

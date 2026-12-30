@@ -302,7 +302,7 @@ The MACD line is the **Fast** average minus the **Slow** one; **Signal** is the 
 
 The [Order Book Heatmap](order-flow.md#order-book-heatmap) has no inputs.
 
-The [GEX Profile, Expected Move, GEX Curve, Greek Exposure and Options Odds Cloud](options.md#studies-on-the-chart) have an **Expiry** input: **Nearest expiry** or **All expiries**.
+The [GEX Profile, Expected Move, GEX Curve, Greek Exposure, Options Odds Cloud and Spot Exposures](options.md#studies-on-the-chart) have an **Expiry** input: **Nearest expiry** or **All expiries**.
 
 #### Options Odds Cloud bands
 

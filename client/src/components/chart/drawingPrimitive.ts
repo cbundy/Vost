@@ -10,7 +10,7 @@ import type {
 } from 'lightweight-charts';
 import { MOUSE_HIT, HANDLE_RADIUS, type HitOpts, type OhlcBar, barSlotTime, hitsHandle, logicalToTime, timeToLogical, type Pt } from '../../lib/drawingGeometry';
 import { cssColor, resolveStyle, timeframeKind, visibleOn, type ResolvedStyle, type TimeframeKind } from '../../lib/drawingStyle';
-import { anchorRange, type Anchor, type Drawing } from '../../lib/drawings';
+import { anchorRange, inScope, type Anchor, type ChartPlace, type Drawing } from '../../lib/drawings';
 import { inBox, type Rect } from '../../lib/drawingSelection';
 import { onGlyphLoaded } from '../../lib/iconSets';
 import { chartTheme, rgba, theme } from '../../lib/theme';
@@ -129,6 +129,14 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   setLockAll(on: boolean): void {
     if (this.lockAll === on) return;
     this.lockAll = on;
+    this.requestUpdate?.();
+  }
+
+  /** The chart these drawings are painted on: a drawing scoped elsewhere is not shown. Null: every scope shows. */
+  private here: ChartPlace | null = null;
+  setHere(here: ChartPlace): void {
+    if (this.here?.layout === here.layout && this.here.chart === here.chart) return;
+    this.here = here;
     this.requestUpdate?.();
   }
 
@@ -280,9 +288,9 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
     return timeframeKind(this.getTimeframe());
   }
 
-  /** Whether the drawing shows on the chart's current timeframe; a drawing of an unknown tool or a hidden one never does. */
-  shown(d: Pick<Drawing, 'tool' | 'style'> & Partial<Pick<Drawing, 'hidden'>>): boolean {
-    return d.hidden !== true && !!getTool(d.tool) && visibleOn(this.styleOf(d).values, this.timeframeKind());
+  /** Whether the drawing shows on this chart and its timeframe; a drawing of an unknown tool or a hidden one never does. */
+  shown(d: Pick<Drawing, 'tool' | 'style'> & Partial<Pick<Drawing, 'hidden' | 'scope'>>): boolean {
+    return d.hidden !== true && (!this.here || inScope(d, this.here)) && !!getTool(d.tool) && visibleOn(this.styleOf(d).values, this.timeframeKind());
   }
 
   /** The view context a tool sees for a drawing's anchors; the pane size comes from the chart unless given. */
