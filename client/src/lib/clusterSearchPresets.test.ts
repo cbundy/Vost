@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGroup, newRule, singleRuleQuery, type ClusterQuery } from './clusterSearch';
 import { CLUSTER_PRESETS_KEY, deletePreset, loadPresets, parsePresets, renamePreset, savePreset, savePresets } from './clusterSearchPresets';
+import { cleanName } from './savedLayouts';
 import { loadJson, seedStorageForTest } from './storage';
 
 const query: ClusterQuery = { mode: 'or', groups: [newGroup([newRule({ side: 'buy' })]), { ...newGroup([newRule({ type: 'delta', minDelta: 7 }), newRule({ type: 'auction' })]), mode: 'or' }] };
@@ -31,6 +32,12 @@ describe('cluster search presets', () => {
     expect(renamePreset(list, 'a', 'c').map((p) => p.name)).toEqual(['c', 'b']);
     expect(deletePreset(list, 'a').map((p) => p.name)).toEqual(['b']);
     expect(deletePreset(list, 'z')).toBe(list);
+  });
+
+  it('keeps a name that another one starts with apart, under the cleaned name', () => {
+    const list = savePreset(savePreset([], 'Buy', query, 'loaded'), ' Buy stacks ', query, 'visible');
+    expect(list.map((p) => p.name)).toEqual(['Buy', 'Buy stacks']);
+    expect(list.find((p) => p.name === cleanName(' Buy stacks '))?.range).toBe('visible');
   });
 
   it('drops bad entries, keeping the good ones', () => {

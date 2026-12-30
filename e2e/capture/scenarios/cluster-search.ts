@@ -138,8 +138,13 @@ export const clusterSearch: Scenario = {
       await results.waitFor({ state: 'detached' });
       await showTop();
       await button(/^Presets/).click();
-      await dialog.getByRole('textbox', { name: 'Preset name' }).fill('Buy stacks');
+      const name = dialog.getByRole('textbox', { name: 'Preset name' });
+      // A kept name that starts the next one: the picker must still land on the one just saved.
+      await name.fill('Buy');
       await button('Save').click();
+      await name.fill('Buy stacks');
+      await button('Save').click();
+      if ((await name.inputValue()) !== 'Buy stacks') throw new Error(`Save picked "${await name.inputValue()}", not the preset just saved`);
       await dialog.getByRole('combobox', { name: 'Preset' }).getByText('Buy stacks').waitFor();
       await ctx.screenshot('presets');
       // Saved a moment after the change.

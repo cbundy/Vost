@@ -15,6 +15,7 @@ import {
   newGroup,
   newRule,
   runScan,
+  scanEdge,
   singleRuleQuery,
   timesWithin,
   type ClusterImbalanceRules,
@@ -262,6 +263,14 @@ describe('extending', () => {
     expect(extensionTimes([60, 120, 180, 240], 180, false)).toEqual([60, 120]);
     expect(extensionTimes([60, 120, 180, 240], 180, true)).toEqual([60, 120, 180]);
     expect(extensionTimes([60, 120], null, false)).toEqual([60, 120]);
+  });
+
+  it('leaves out the bars a visible range scan had off screen: only newly covered ones are new', () => {
+    const edge = scanEdge([120, 180, 240], [240], 100_000);
+    expect(edge).toEqual({ oldest: 120, partly: false, counted: false });
+    expect(extensionTimes([60, 120, 180, 240], edge.oldest, edge.partly)).toEqual([60]);
+    expect(scanEdge([120, 180], [120, 180], 150_000)).toEqual({ oldest: 120, partly: true, counted: true });
+    expect(scanEdge([], [], null)).toEqual({ oldest: null, partly: false, counted: false });
   });
 
   it('puts the older hits first and counts a bar scanned again once', () => {

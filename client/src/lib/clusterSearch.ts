@@ -286,9 +286,25 @@ export async function runScan(
 /** The bars of `times` within the chart's visible time range. */
 export const timesWithin = (times: readonly number[], range: { from: number; to: number } | null): number[] => (range ? times.filter((t) => t >= range.from && t <= range.to) : []);
 
+/** How far back the footprint reached when a scan ran, which an extension goes on from. */
+export interface ScanEdge {
+  /** The oldest bar the footprint held, scanned or not; null when it held none. */
+  oldest: number | null;
+  /** That bar was only partly filled then. */
+  partly: boolean;
+  /** That bar was among those scanned. */
+  counted: boolean;
+}
+
+/** The edge of a scan of `times`, chosen from the `held` bars (ascending). */
+export function scanEdge(held: readonly number[], times: readonly number[], coveredFrom: number | null): ScanEdge {
+  const oldest = held[0] ?? null;
+  return { oldest, partly: oldest !== null && (coveredFrom === null || coveredFrom > oldest * 1000), counted: oldest !== null && times.includes(oldest) };
+}
+
 /**
- * The bars an extension adds to a scan whose oldest bar was `oldest` (null when it had none): those older, and that bar
- * too when it was only partly filled then.
+ * The newly covered bars an extension adds to a scan whose edge was `oldest`: those older, and that bar too when it was
+ * only partly filled then. Bars held but left off screen by a visible range scan are not new.
  */
 export const extensionTimes = (times: readonly number[], oldest: number | null, partly: boolean): number[] =>
   oldest === null ? [...times] : times.filter((t) => t < oldest || (partly && t === oldest));

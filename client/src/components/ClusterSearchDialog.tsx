@@ -15,6 +15,7 @@ import {
   newGroup,
   newRule,
   runScan,
+  scanEdge,
   singleRuleQuery,
   timesWithin,
   type ClusterGroup,
@@ -23,11 +24,13 @@ import {
   type ClusterQuery,
   type ClusterRange,
   type ClusterRule,
+  type ScanEdge,
   type ScanResult,
 } from '../lib/clusterSearch';
 import { copyQuery, deletePreset, loadPresets, renamePreset, savePreset, savePresets, type ClusterPreset } from '../lib/clusterSearchPresets';
 import { isImbalanceRatio, MAX_IMBALANCE_RATIO, MAX_STACKED_MIN, type FootprintUnit } from '../lib/footprintSettings';
 import { belowHistoryCap } from '../lib/historyPaging';
+import { cleanName } from '../lib/savedLayouts';
 import { browserTimeZone } from '../lib/time';
 import { useChart, useChartStore } from '../state/chartContext';
 import { useStore } from '../state/store';
@@ -55,14 +58,11 @@ const GROUP_MODES = [
 ] as const;
 
 /** The results and what they were found with, which an extension goes on with. */
-interface Results extends ScanResult {
+interface Results extends ScanResult, ScanEdge {
   query: ClusterQuery;
   rowSize: number;
   unit: FootprintUnit;
   detection: ClusterImbalanceRules;
-  /** The oldest bar scanned, and whether it was only partly filled then. */
-  oldest: number | null;
-  partly: boolean;
 }
 
 function Segments<T extends string>({ label, options, value, onChange }: { label: string; options: ReadonlyArray<{ value: T; label: string }>; value: T; onChange(value: T): void }) {
@@ -207,7 +207,7 @@ function Presets({ query, range, onLoad }: { query: ClusterQuery; range: Cluster
         onClick={() => {
           const next = savePreset(presets, name, query, range);
           // The name as it was kept: trimmed, and cut when too long.
-          keep(next, next.find((p) => typed.startsWith(p.name))?.name ?? '');
+          keep(next, cleanName(name) ?? '');
         }}
       >
         Save
@@ -304,13 +304,13 @@ export function ClusterSearchDialog({
     }
   };
 
-  const scanTimes = async (times: number[], on: Pick<Results, 'query' | 'rowSize' | 'unit' | 'detection'>, signal: AbortSignal) => {
+  /** Scans `times`, chosen from the `held` bars the footprint has now. */
+  const scanTimes = async (held: number[], times: number[], on: Pick<Results, 'query' | 'rowSize' | 'unit' | 'detection'>, signal: AbortSignal) => {
     const model = footprint.scanSource()?.model;
     if (!model) return null;
-    const coveredFrom = footprint.scanSource()!.coveredFrom;
+    const edge = scanEdge(held, times, footprint.scanSource()!.coveredFrom);
     const found = await runScan({ times, barAt: (time) => model.bar(time, on.rowSize, on.unit), ...on }, { signal });
-    const oldest = times[0] ?? null;
-    return found && { ...found, oldest, partly: oldest !== null && (coveredFrom === null || coveredFrom > oldest * 1000) };
+    return found && { ...found, ...edge };
   };
 
   const scan = () =>
@@ -320,7 +320,7 @@ export function ClusterSearchDialog({
       const all = source.model.times();
       const times = range === 'visible' ? timesWithin(all, visibleRange()) : all;
       const on = { query: copyQuery(query), rowSize: source.rowSize, unit: source.settings.unit, detection: detectionOf(source.settings) };
-      const found = await scanTimes(times, on, signal);
+      const found = await scanTimes(all, times, on, signal);
       if (found && !signal.aborted) setResults({ ...on, ...found });
     });
 
@@ -340,15 +340,13 @@ export function ClusterSearchDialog({
       }
       const source = footprint.scanSource()!;
       if (source.history?.status === 'partial') setProblem(source.history.reason);
-      const times = extensionTimes(source.model.times(), before.oldest, before.partly);
-      const found = await scanTimes(times, before, signal);
+      const held = source.model.times();
+      const times = extensionTimes(held, before.oldest, before.partly);
+      const found = await scanTimes(held, times, before, signal);
       if (!found || signal.aborted) return;
-      const again = before.oldest !== null && times.includes(before.oldest) ? before.oldest : null;
-      setResults({
-        ...before,
-        ...extendResult(before, found, again),
-        ...(found.oldest !== null && { oldest: found.oldest, partly: found.partly }),
-      });
+      const again = before.counted && before.oldest !== null && times.includes(before.oldest) ? before.oldest : null;
+      const edge = found.oldest === null ? before : found;
+      setResults({ ...before, ...extendResult(before, found, again), oldest: edge.oldest, partly: edge.partly, counted: edge.counted });
     });
 
   const source = footprint.scanSource();

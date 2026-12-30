@@ -273,7 +273,7 @@ The results list each hit's time, price and the condition it met, up to the firs
 
 ![The ringed cells of a picked hit, at the centre of the chart (the dialog is left out of this picture)](../evidence/cluster-search/cluster-search-jumped-desktop.png)
 
-**Extend scan (500 bars)** loads 500 older bars, fetches their trades and adds their hits. It is greyed out, with the reason under the results, when the exchange serves no older trades, the footprint is full or the chart cannot load older bars. How far back trades go depends on the exchange.
+**Extend scan (500 bars)** loads 500 older bars, fetches their trades and adds the hits of the newly covered bars. After a **Visible range** scan, bars that were already loaded off screen are not searched: scan the **Loaded range** for those. It is greyed out, with the reason under the results, when the exchange serves no older trades, the footprint is full or the chart cannot load older bars. How far back trades go depends on the exchange.
 
 ![After Extend scan: more bars scanned, and the exchange has no older trades](../evidence/cluster-search/cluster-search-extended-desktop.png)
 
