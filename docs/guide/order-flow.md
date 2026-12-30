@@ -314,10 +314,15 @@ Under **On the chart**, each part can be switched off:
 - **Bid/ask lines**, **Live edge strip**, **Depth curves** and **Delta and pull/stack slivers**: the order book parts described above.
 - **Size labels**: write the size beside the largest prints.
 - **Candles**: show the one-second bars under the prints.
+- **Microstructure mode**: off at first. Zoom in far enough (mouse wheel or pinch) and the chart marks the fractions of a second: faint lines with labels such as `.250` above the volume, in finer steps the further you zoom, from every half second down to every 10 ms. The legend shows a **Microstructure** tag, and the time under the pointer reads to the millisecond. The whole seconds have no line of their own.
 
 Under **Workspace**:
 
 - **Auto-open DOM panel**: turning Tape on opens the Orderbook panel if the side panel is closed.
+
+Under **Microstructure sensitivity**, the slider sets how far you must zoom in before Microstructure mode engages: **Low** only when zoomed far in, **High** already at a little zoom. The line under it says whether it is engaged at this zoom.
+
+![Microstructure engaged: lines at each quarter second, the Microstructure tag and the time to the millisecond in the legend](../evidence/order-flow-tape/order-flow-tape-micro-desktop.png)
 
 The **?** beside a setting says what it does.
 

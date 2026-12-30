@@ -53,10 +53,14 @@ export function formatSize(size: number): string {
   return String(Number(size.toPrecision(2)));
 }
 
-/** A trade's offset within its second places it across the bar's width. */
+/** A time's offset within its second places it across the bar's width. */
+export function xAtTime(time: number, g: Pick<PrintGeometry, 'firstSecond' | 'x0' | 'spacing'>): number {
+  return g.x0 + (time / 1000 - g.firstSecond - 0.5) * g.spacing;
+}
+
 function place(trade: OrderFlowTrade, g: PrintGeometry): Point | null {
   const y = g.y(trade.price);
-  return y === null ? null : { x: g.x0 + (trade.time / 1000 - g.firstSecond - 0.5) * g.spacing, y };
+  return y === null ? null : { x: xAtTime(trade.time, g), y };
 }
 
 /** The prints of `trades[start, end)`; `max` is the robust maximum they are sized against. */

@@ -19,7 +19,8 @@ import { getProvider } from '../lib/providers';
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import type { TapeBar } from '../lib/tapeBars';
 import { bestPrices, shouldOpenDom } from '../lib/tapeBook';
-import { TAPE_SPEEDS } from '../lib/tapeSettings';
+import { MICRO_MAX_BAR_SPACING, timeAtX } from '../lib/tapeMicro';
+import { microEngaged, TAPE_SPEEDS } from '../lib/tapeSettings';
 import {
   borderDownColor,
   borderUpColor,
@@ -34,10 +35,11 @@ import {
   wickUpColor,
 } from '../lib/theme';
 import { fmtTick } from '../lib/time';
+import { useChart } from '../state/chartContext';
 import { useStore } from '../state/store';
 import { chartPaint } from './chart/chartPaint';
 import { tapeRightOffset } from './chart/tapeBookDraw';
-import { TapePrimitive } from './chart/tapePrimitive';
+import { barGeometry, TapePrimitive, VOLUME_TOP } from './chart/tapePrimitive';
 import { useTapeFeed } from './chart/useTapeFeed';
 
 const RIGHT_OFFSET = 6;
@@ -86,6 +88,13 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
   const hovered = useRef<number | null>(null);
   const precision = useRef(0);
   const [shown, setShown] = useState<TapeBar | null>(null);
+  const micro = useChart((s) => s.tapeMicro);
+  const setMicro = useChart((s) => s.setTapeMicro);
+  const engaged = useRef(false);
+  /** The crosshair's x over a bar. */
+  const hoveredX = useRef<number | null>(null);
+  /** The time (ms) under the crosshair while microstructure is engaged. */
+  const [hoveredMs, setHoveredMs] = useState<number | null>(null);
 
   const { feed, note } = useTapeFeed(providerId, symbol, useCallback(() => primitive.current?.update(), []));
 
@@ -95,6 +104,19 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
     setShown((old) =>
       old && bar && old.time === bar.time && old.close === bar.close && old.volume === bar.volume ? old : bar && { ...bar },
     );
+    // Read again on every frame: the chart scrolls under a pointer that stays still.
+    const x = engaged.current ? hoveredX.current : null;
+    const geometry = x === null || !series.current ? null : barGeometry(series.current.chart.timeScale());
+    setHoveredMs(x === null || !geometry || !bars[0] ? null : Math.round(timeAtX(x, { firstSecond: bars[0].time, ...geometry })));
+  };
+
+  /* Zooming and the settings decide whether microstructure is engaged. */
+  const syncMicro = () => {
+    const s = series.current;
+    if (!s) return;
+    engaged.current = microEngaged(useStore.getState().tapeSettings, s.chart.timeScale().options().barSpacing);
+    setMicro(engaged.current);
+    showLegend();
   };
 
   /* Sends the series what changed since the last frame. */
@@ -161,7 +183,7 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
     const candles = chart.addSeries(CandlestickSeries, { priceLineStyle: LineStyle.Dotted });
     candles.priceScale().applyOptions({ scaleMargins: { top: 0.2, bottom: 0.25 } });
     const bars = chart.addSeries(HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-    chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    chart.priceScale('volume').applyOptions({ scaleMargins: { top: VOLUME_TOP, bottom: 0 } });
     series.current = { chart, candles, volume: bars, lastPrice: null, bid: null, ask: null };
     const prim = new TapePrimitive(
       () => {
@@ -174,7 +196,7 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
           version: f.version,
           book: { book: f.lastBook, ladder: settings.slivers ? f.ladder() : null, pace: f.pace },
           settings,
-          colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background },
+          colors: { buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, grid: chartTheme.grid },
           font: themeFont().ui,
         };
       },
@@ -184,10 +206,13 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
     primitive.current = prim;
     const onMove = (param: MouseEventParams<Time>) => {
       hovered.current = param.time === undefined ? null : (param.time as number);
+      hoveredX.current = param.time === undefined ? null : (param.point?.x ?? null);
       showLegend();
     };
     chart.subscribeCrosshairMove(onMove);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(syncMicro);
     return () => {
+      setMicro(false);
       candles.detachPrimitive(prim);
       primitive.current = null;
       series.current = null;
@@ -201,8 +226,10 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
   useEffect(() => {
     sent.current = 0;
     hovered.current = null;
+    hoveredX.current = null;
     precision.current = 0;
     setShown(null);
+    setHoveredMs(null);
     series.current?.candles.setData([]);
     series.current?.volume.setData([]);
     primitive.current?.update();
@@ -230,7 +257,11 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
   }, []);
 
   useEffect(() => {
+    // 0 is the chart's own limit.
+    series.current?.chart.timeScale().applyOptions({ maxBarSpacing: settings.microstructure ? MICRO_MAX_BAR_SPACING : 0 });
+    syncMicro();
     primitive.current?.update();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
 
   useEffect(() => {
@@ -256,7 +287,13 @@ export function TapeView({ providerId, symbol }: { providerId: string; symbol: s
         </div>
         {shown && (
           <div className="legend-sub">
-            V <b>{fmtCompact(shown.volume)}</b> <span>{fmtTime(shown.time, { timeZone, seconds: true })}</span>
+            V <b>{fmtCompact(shown.volume)}</b>{' '}
+            <span className="tape-time">
+              {hoveredMs === null
+                ? fmtTime(shown.time, { timeZone, seconds: true })
+                : `${fmtTime(Math.floor(hoveredMs / 1000), { timeZone, seconds: true })}.${String(hoveredMs % 1000).padStart(3, '0')}`}
+            </span>
+            {micro && <span className="tape-micro-tag">Microstructure</span>}
           </div>
         )}
         <div className="legend-sub tape-hint">Indicators and drawings are not shown in Tape.</div>

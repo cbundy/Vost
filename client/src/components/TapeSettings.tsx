@@ -1,6 +1,6 @@
 /** The Tape settings, in the popover of the toolbar's gear. */
 import { useEffect, useState } from 'react';
-import { MAX_PRINT_SCALE, MIN_PRINT_SCALE, TAPE_SPEEDS, TAPE_STYLES } from '../lib/tapeSettings';
+import { MAX_MICRO_SPACING, MAX_PRINT_SCALE, MIN_MICRO_SPACING, MIN_PRINT_SCALE, TAPE_SPEEDS, TAPE_STYLES } from '../lib/tapeSettings';
 import { useChart } from '../state/chartContext';
 import { useStore } from '../state/store';
 import { HelpPopover } from './HelpPopover';
@@ -65,6 +65,32 @@ function MinSize({ symbol, value, onCommit }: { symbol: string; value: number; o
   );
 }
 
+/** Low to High, so the slider runs against the stored width: High engages at the narrowest second. */
+function Sensitivity({ on, spacing, onCommit }: { on: boolean; spacing: number; onCommit(n: number): void }) {
+  const engaged = useChart((s) => s.tapeMicro);
+  const flip = (n: number) => MIN_MICRO_SPACING + MAX_MICRO_SPACING - n;
+  return (
+    <div className="tape-field">
+      <div className="tape-slider">
+        <span>Low</span>
+        <input
+          type="range"
+          aria-label="Microstructure sensitivity"
+          aria-valuetext={`Engages at ${spacing} pixels a second`}
+          min={MIN_MICRO_SPACING}
+          max={MAX_MICRO_SPACING}
+          step={10}
+          disabled={!on}
+          value={flip(spacing)}
+          onChange={(e) => onCommit(flip(Number(e.target.value)))}
+        />
+        <span>High</span>
+      </div>
+      <span className="tape-help">{!on ? 'Turn on Microstructure mode to use' : engaged ? 'Engaged at this zoom' : 'Zoom in until microstructure engages'}</span>
+    </div>
+  );
+}
+
 export function TapeSettings({ symbol }: { symbol: string }) {
   const tape = useChart((s) => s.tape);
   const setTape = useChart((s) => s.setTape);
@@ -90,11 +116,14 @@ export function TapeSettings({ symbol }: { symbol: string }) {
       <Switch label="Bid/ask lines" help="Lines at the best bid and the best ask." on={settings.bidAsk} onToggle={() => set({ bidAsk: !settings.bidAsk })} />
       <Switch label="Size labels" on={settings.labels} onToggle={() => set({ labels: !settings.labels })} />
       <Switch label="Live edge strip" help="Buy and sell volume of the last 5 seconds, against the busiest 5 seconds so far." on={settings.edgeStrip} onToggle={() => set({ edgeStrip: !settings.edgeStrip })} />
+      <Switch label="Microstructure mode" help="Zoomed in far enough, marks fractions of a second and shows the time to the millisecond." on={settings.microstructure} onToggle={() => set({ microstructure: !settings.microstructure })} />
       <Switch label="Candles" help="The one-second bars under the prints." on={settings.showCandles} onToggle={() => set({ showCandles: !settings.showCandles })} />
       <Switch label="Depth curves" help="Resting size added up from the best bid and ask outwards." on={settings.depthCurves} onToggle={() => set({ depthCurves: !settings.depthCurves })} />
       <Switch label="Delta and pull/stack slivers" help="Per price: buys minus sells, and size stacked minus pulled, since Tape turned on." on={settings.slivers} onToggle={() => set({ slivers: !settings.slivers })} />
       <div className="tape-section">WORKSPACE</div>
       <Switch label="Auto-open DOM panel" help="Turning Tape on opens the Orderbook panel if the side panel is closed." on={settings.autoOpenDom} onToggle={() => set({ autoOpenDom: !settings.autoOpenDom })} />
+      <div className="tape-section">MICROSTRUCTURE SENSITIVITY</div>
+      <Sensitivity on={settings.microstructure} spacing={settings.microSpacing} onCommit={(microSpacing) => set({ microSpacing })} />
       <button type="button" className="tape-reset" onClick={reset}>
         Reset all
       </button>

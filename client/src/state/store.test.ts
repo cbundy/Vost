@@ -340,18 +340,18 @@ describe('pane size prefs', () => {
     const first = await fresh();
     first.getState().init();
     expect(first.getState().tapeSettings).toEqual(DEFAULT_TAPE_SETTINGS);
-    first.getState().setTapeSettings({ speed: 'fast', style: 'comet', size: 9, minSize: 0.5, labels: false, bidAsk: false, autoOpenDom: false });
+    first.getState().setTapeSettings({ speed: 'fast', style: 'comet', size: 9, minSize: 0.5, labels: false, bidAsk: false, autoOpenDom: false, microstructure: true, microSpacing: 200 });
     first.getState().flushPersist();
     const second = await fresh();
     second.getState().init();
-    expect(second.getState().tapeSettings).toEqual({ speed: 'fast', style: 'comet', size: 3, minSize: 0.5, showCandles: true, labels: false, bidAsk: false, edgeStrip: true, depthCurves: true, slivers: true, autoOpenDom: false });
+    expect(second.getState().tapeSettings).toEqual({ speed: 'fast', style: 'comet', size: 3, minSize: 0.5, showCandles: true, labels: false, bidAsk: false, edgeStrip: true, depthCurves: true, slivers: true, autoOpenDom: false, microstructure: true, microSpacing: 200 });
     second.getState().resetTapeSettings();
     second.getState().flushPersist();
     expect(stored('prefs.v1').tapeSettings).toEqual(DEFAULT_TAPE_SETTINGS);
   });
 
   it('drops bad stored Tape settings', async () => {
-    seedRaw('prefs.v1', JSON.stringify({ ...base, tapeSettings: { speed: 'warp', style: 7, size: 'big', minSize: -1, showCandles: 'no', labels: false, bidAsk: 'yes', edgeStrip: 0, depthCurves: null, slivers: false, autoOpenDom: 1 } }));
+    seedRaw('prefs.v1', JSON.stringify({ ...base, tapeSettings: { speed: 'warp', style: 7, size: 'big', minSize: -1, showCandles: 'no', labels: false, bidAsk: 'yes', edgeStrip: 0, depthCurves: null, slivers: false, autoOpenDom: 1, microstructure: 'on', microSpacing: 'wide' } }));
     const useStore = await fresh();
     useStore.getState().init();
     expect(useStore.getState().tapeSettings).toEqual({ ...DEFAULT_TAPE_SETTINGS, labels: false, slivers: false });

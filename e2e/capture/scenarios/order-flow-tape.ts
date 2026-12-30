@@ -19,7 +19,7 @@ const colouredPixels = (page: Page): Promise<number> =>
 export const orderFlowTape: Scenario = {
   name: 'order-flow-tape',
   description:
-    'Tape on a 1-hour BTC chart, fed by the fake Binance, with the side panel closed: the toggle and gear, Tape on with one-second bars, prints and the order book parts and the Orderbook panel opening (wide screens), the settings popover and a help mark, each order book part switched off, the Sphere, Comet and Sizes print styles, the pixels the prints add, Tape off back on the same chart, turned on again from the interval picker, and no toggle on the demo symbol',
+    'Tape on a 1-hour BTC chart, fed by the fake Binance, with the side panel closed: the toggle and gear, Tape on with one-second bars, prints and the order book parts and the Orderbook panel opening (wide screens), the settings popover and a help mark, each order book part switched off, Microstructure mode and its sensitivity zoomed in and out, the Sphere, Comet and Sizes print styles, the pixels the prints add, Tape off back on the same chart, turned on again from the interval picker, and no toggle on the demo symbol',
   viewports: ['desktop', 'narrow'],
   video: true,
   async run(ctx) {
@@ -123,6 +123,52 @@ export const orderFlowTape: Scenario = {
       const without = await colouredPixels(page);
       if (withPrints - without < 500) throw new Error(`the prints add only ${withPrints - without} pixels (${withPrints} with, ${without} without)`);
       await sheet.getByRole('button', { name: 'Reset all' }).click();
+    });
+
+    await ctx.step('Microstructure mode on, not zoomed in yet', async () => {
+      if ((await sheet.count()) === 0) await gear.click();
+      await sheet.getByRole('switch', { name: 'Microstructure mode' }).click();
+      await sheet.getByText('Zoom in until microstructure engages').waitFor();
+      await sheet.getByLabel('Microstructure sensitivity').scrollIntoViewIfNeeded();
+    });
+    await ctx.screenshot('micro-settings');
+
+    const tag = view.locator('.tape-micro-tag');
+    await ctx.step('zoomed in: fractions of a second and the time to the millisecond', async () => {
+      await page.keyboard.press('Escape');
+      await sheet.waitFor({ state: 'detached' });
+      const box = (await page.locator('.tape-container').boundingBox())!;
+      // Toward the newest prints, which stay under the pointer as the chart zooms about it.
+      const x = box.x + box.width * 0.6;
+      const y = box.y + box.height * 0.45;
+      await page.mouse.move(x, y);
+      for (let i = 0; i < 80 && (await tag.count()) === 0; i++) {
+        await page.mouse.wheel(0, -120);
+        await page.waitForTimeout(50);
+      }
+      await tag.waitFor({ timeout: 2000 });
+      // Further in, so that the steps within a second show.
+      for (let i = 0; i < 9; i++) {
+        await page.mouse.wheel(0, -120);
+        await page.waitForTimeout(50);
+      }
+      await page.mouse.move(x + 7, y);
+      await view.locator('.tape-time', { hasText: /\d\d:\d\d:\d\d\.\d{3}$/ }).waitFor();
+    });
+    await ctx.screenshot('micro');
+
+    await ctx.step('the sensitivity at Low: engaged no longer', async () => {
+      await gear.click();
+      await sheet.getByText('Engaged at this zoom').waitFor();
+      // Home is the slider's low end.
+      await sheet.getByLabel('Microstructure sensitivity').press('Home');
+      await tag.waitFor({ state: 'detached' });
+      await sheet.getByText('Zoom in until microstructure engages').waitFor();
+      await sheet.getByRole('button', { name: 'Reset all' }).click();
+      await sheet.getByText('Turn on Microstructure mode to use').waitFor();
+      // The zoom goes back to the speed's own width for the steps after.
+      await sheet.getByRole('radio', { name: 'Fast' }).click();
+      await sheet.getByRole('radio', { name: 'Normal' }).click();
     });
 
     const styles = narrow ? (['Sizes'] as const) : (['Sphere', 'Comet', 'Sizes'] as const);

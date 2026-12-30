@@ -9929,6 +9929,19 @@ fieldset.settings-row + fieldset.settings-row {
   accent-color: var(--accent);
 }
 
+.tape-slider input:disabled {
+  opacity: 0.4;
+}
+
+.tape-micro-tag {
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 11px;
+}
+
 .interval-pop .tape-reset {
   align-self: flex-start;
   padding: 4px 8px;
