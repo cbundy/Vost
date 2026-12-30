@@ -27,7 +27,7 @@ export interface RowImbalance {
 }
 
 /** Volumes are sums of floats: without this, exactly the ratio (0.3 against 0.1 at 3) could fall just short. */
-const atLeast = (value: number, least: number): boolean => value >= least * (1 - 1e-9);
+export const atLeast = (value: number, least: number): boolean => value >= least * (1 - 1e-9);
 
 /**
  * For each row of the bar, in its order, whether its buying and its selling are imbalanced. Diagonal compares a row's

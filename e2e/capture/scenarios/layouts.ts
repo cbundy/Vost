@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 import { pickTimeframe } from '../topbar.ts';
+import { layoutTabs } from '../layout-tabs.ts';
 import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 
 interface Probe {
@@ -63,7 +64,7 @@ const AXES_ALIKE = (slack: number) => {
 
 export const layouts: Scenario = {
   name: 'layouts',
-  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync, the Look choice), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, the named layouts menu (search, save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload), the layout templates, the Clean look and Copy indicators to other splits',
+  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync, the Look choice), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, the layout tabs (new, rename, close, keyboard, overflow, reload), the named layouts menu (search, save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload), the layout templates, the Clean look and Copy indicators to other splits',
   keepPrefs: true,
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
@@ -78,7 +79,8 @@ export const layouts: Scenario = {
       await page.getByRole('dialog', { name: 'Select layout' }).waitFor();
     };
     const nameBtn = page.locator('.layout-name-btn');
-    const nameText = async () => ((await nameBtn.locator('.layout-name').innerText()) ?? '').trim();
+    // A phone shows the current layout's name in the menu button; wider screens show it on the selected tab.
+    const nameText = async () => (await (narrow ? nameBtn : page.locator('.layout-tab.selected')).locator('.layout-name').innerText()).trim();
     const menu = page.getByRole('menu', { name: 'Layout' });
     const openMenu = async () => {
       await nameBtn.click();
@@ -327,6 +329,22 @@ export const layouts: Scenario = {
         await page.getByRole('dialog').waitFor({ state: 'detached' });
         await page.waitForTimeout(300);
         log.push(`narrow created: ${JSON.stringify(await savedState())}`);
+      });
+      await ctx.step('a phone has no tab strip: the menu lists the open tabs and switches between them', async () => {
+        if (await page.getByRole('tablist', { name: 'Open layouts' }).count()) throw new Error('the tab strip is on the phone');
+        await openNarrowMenu();
+        const rows = (await menu.locator('.lm-tab').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+        const box = await menu.boundingBox();
+        log.push(`narrow tabs: ${rows.join(' | ')}`);
+        if (rows.map((r) => r.split(' ')[0]).join() !== 'Narrow,Fresh') throw new Error(`tabs ${rows.join('|')}`);
+        if (!box || box.x < 0 || box.x + box.width > page.viewportSize()!.width + 0.5 || (await probe(page)).overflowX) throw new Error('the layout menu overflows');
+        await ctx.screenshot('tabs-menu');
+        await menu.locator('.lm-tab', { hasText: 'Narrow' }).click();
+        await waitLoaded(4);
+        if ((await nameText()) !== 'Narrow') throw new Error(`name is ${await nameText()}`);
+        await openNarrowMenu();
+        await menu.locator('.lm-tab', { hasText: 'Fresh' }).click();
+        await waitLoaded(1);
       });
       await ctx.step('Open layout lists both layouts and fits the narrow screen', async () => {
         await openNarrowMenu();
@@ -653,10 +671,10 @@ export const layouts: Scenario = {
       if (solo.cells !== 1) throw new Error(`solo has ${solo.cells} charts`);
       log.push(`solo saved: ${JSON.stringify(await savedState())}`);
       await openMenu();
-      const recent = (await menu.getByRole('menuitem').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).filter((t) => t.startsWith('Grid'));
+      const recent = (await menu.locator('.lm-recent').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).filter((t) => t.startsWith('Grid'));
       log.push(`recent: ${recent.join(' | ')}`);
       if (!/^Grid DEMO[\w-]*, 1h$/.test(recent.join(''))) throw new Error(`recent ${recent.join('|')}`);
-      await menu.getByRole('menuitem', { name: /^Grid/ }).click();
+      await menu.locator('.lm-recent', { hasText: 'Grid' }).click();
       await page.locator('.chart-cell').nth(3).waitFor({ state: 'attached' });
       await waitLoaded(4);
       const grid = await probe(page);
@@ -714,7 +732,7 @@ export const layouts: Scenario = {
     await ctx.screenshot('unsaved');
     await ctx.step('opening Grid asks first; Cancel stays, Save writes Fresh and leaves', async () => {
       await openMenu();
-      await menu.getByRole('menuitem', { name: /^Grid/ }).click();
+      await menu.locator('.lm-recent', { hasText: 'Grid' }).click();
       const dialog = page.getByRole('dialog');
       const buttons = (await dialog.getByRole('button').allInnerTexts()).filter((t) => t !== '✕');
       log.push(`unsaved dialog: ${buttons.join('|')}`);
@@ -722,7 +740,7 @@ export const layouts: Scenario = {
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       if ((await nameText()) !== 'Fresh') throw new Error('Cancel left the layout');
       await openMenu();
-      await menu.getByRole('menuitem', { name: /^Grid/ }).click();
+      await menu.locator('.lm-recent', { hasText: 'Grid' }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
       await page.locator('.chart-cell').nth(3).waitFor({ state: 'attached' });
       await waitLoaded(4);
@@ -993,6 +1011,7 @@ export const layouts: Scenario = {
       await page.waitForTimeout(400);
     });
     await ctx.screenshot('copy-indicators');
+    await layoutTabs(ctx, log);
     await ctx.writeText('checks', `${log.join('\n')}\n`);
   },
 };

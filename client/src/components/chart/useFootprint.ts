@@ -4,6 +4,7 @@ import type { IChartApi, ISeriesPrimitive, MouseEventParams, Time } from 'lightw
 import { intervalSeconds, type Interval } from '../../../../shared/market.ts';
 import { liquidationSupport, NO_ORDER_FLOW, orderFlowSupport } from '../../../../shared/orderFlow.ts';
 import { catalogEntry } from '../../../../shared/providerCatalog.ts';
+import type { ClusterHit } from '../../lib/clusterSearch';
 import { inferTick } from '../../lib/domLadder';
 import { createFootprint, type Footprint, type FootprintGrid, type TradeFilter } from '../../lib/footprint';
 import { footprintColors, footprintThemeColors, type FootprintColors } from '../../lib/footprintColors';
@@ -47,6 +48,8 @@ export interface FootprintFeed {
   setRangeStart(time: number): void;
   /** Every trade from this time (ms) on is held; null while the history is not yet known or still loading. */
   coveredFrom(): number | null;
+  /** Where the history stands; null until both its start and the range are known. */
+  history(): TradeHistoryState | null;
   retryHistory(): void;
   /** The market's price step from its order book, or null before one. */
   tick(): number | null;
@@ -188,6 +191,7 @@ export function openFootprintFeed(
       if (seam === null || !history || history.status === 'loading') return null;
       return history.status === 'unavailable' ? seam : Math.min(history.coveredFrom ?? seam, seam);
     },
+    history: () => pager.state(),
     retryHistory: () => pager.retry(),
     stop() {
       stopped = true;
@@ -197,6 +201,17 @@ export function openFootprintFeed(
       handle.stop();
     },
   };
+}
+
+/** What a cluster search scans: the footprint as it is now. */
+export interface FootprintScanSource {
+  model: Footprint;
+  /** The row size the chart draws at now, or null before a price step is known. */
+  rowSize: number | null;
+  settings: Readonly<FootprintSettings>;
+  /** Every trade from this time (ms) on is held; null while that is not known. */
+  coveredFrom: number | null;
+  history: TradeHistoryState | null;
 }
 
 export interface Footprinting {
@@ -212,6 +227,12 @@ export interface Footprinting {
   liquidationsSupported: boolean;
   /** For the other series that reach to the bottom of the price pane (the volume bars): lifts them above the stats strip. */
   stripRoom: ISeriesPrimitive<Time>;
+  /** Null while nothing is collected. */
+  scanSource(): FootprintScanSource | null;
+  /** Asks the history to reach back to this time (seconds), on a fresh budget if it had stopped. */
+  reachHistory(time: number): void;
+  /** The cells to ring on the chart, or null for none. */
+  setHits(hits: readonly ClusterHit[] | null): void;
 }
 
 /** The trades the settings let into the footprint. */
@@ -249,6 +270,7 @@ export function useFootprint(
   const primRef = useRef<FootprintPrimitive | null>(null);
   /** The pointer's place in the price pane, so that the card follows new trades under a still pointer. */
   const pointer = useRef<{ x: number; y: number } | null>(null);
+  const hitsRef = useRef<FootprintDrawing['hits']>(null);
   const live = useRef({ candles, grid, barColor, settings });
   live.current = { candles, grid, barColor, settings };
 
@@ -271,6 +293,7 @@ export function useFootprint(
       barSeconds: intervalSeconds(live.current.grid.interval),
       barColor: (time) => live.current.barColor(time),
       font: themeFont().ui,
+      hits: hitsRef.current,
     });
     const prim = new FootprintPrimitive(drawing, inspect);
     series.attachPrimitive(prim);
@@ -335,6 +358,35 @@ export function useFootprint(
   const autoTicks = useRef(() => primRef.current?.autoTicks() ?? null).current;
   const stripRoom = useRef<ISeriesPrimitive<Time>>({ autoscaleInfo: () => primRef.current?.autoscaleInfo() ?? null }).current;
 
+  const search = useRef<Pick<Footprinting, 'scanSource' | 'reachHistory' | 'setHits'>>({
+    scanSource() {
+      const feed = feedRef.current;
+      if (!feed) return null;
+      return {
+        model: feed.model,
+        rowSize: primRef.current?.scanRowSize() ?? null,
+        settings: live.current.settings,
+        coveredFrom: feed.coveredFrom(),
+        history: feed.history(),
+      };
+    },
+    reachHistory(time) {
+      const feed = feedRef.current;
+      feed?.setRangeStart(time * 1000);
+      const history = feed?.history();
+      if (history?.status === 'partial' && !history.full) feed?.retryHistory();
+    },
+    setHits(hits) {
+      let byTime: Map<number, ClusterHit[]> | null = null;
+      if (hits) {
+        byTime = new Map();
+        for (const hit of hits) byTime.get(hit.time)?.push(hit) ?? byTime.set(hit.time, [hit]);
+      }
+      hitsRef.current = byTime;
+      primRef.current?.update();
+    },
+  }).current;
+
   const legend = useMemo((): Footprinting['legend'] => {
     if (!active) return null;
     if (!supported) return { note: NO_ORDER_FLOW };
@@ -349,5 +401,5 @@ export function useFootprint(
 
   const colors = footprintColors(footprintThemeColors(), settings);
 
-  return { legend, inspected: settings.inspector ? inspected : null, colors, autoTicks, liquidationsSupported, stripRoom };
+  return { legend, inspected: settings.inspector ? inspected : null, colors, autoTicks, liquidationsSupported, stripRoom, ...search };
 }

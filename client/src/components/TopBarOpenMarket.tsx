@@ -8,6 +8,7 @@ import { AppearanceMenu } from './AppearanceMenu';
 import { IntervalPicker } from './IntervalPicker';
 import { LayoutDialogs } from './LayoutDialogs';
 import { LayoutMenu } from './LayoutMenu';
+import { LayoutTabs } from './LayoutTabs';
 import { LayoutPicker } from './LayoutPicker';
 import { PanelOpener, PanelsMenu, type PanelOpenersProps } from './PanelOpeners';
 import { SymbolSearch } from './SymbolSearch';
@@ -71,6 +72,8 @@ export function TopBarOpenMarket({
   const { toolbar, more } = slots;
   /** Below the compact tier the openers are icon-only. */
   const compact = c.tier === 'narrow' || c.tier === 'tiny';
+  /** A phone's nav row has no room for the tab strip: the layout menu lists the tabs there. */
+  const phone = c.tier === 'tiny';
   return (
     <>
       <div className="topbar-nav">
@@ -80,7 +83,8 @@ export function TopBarOpenMarket({
           </span>
           <span className="brand-name">Vost</span>
         </div>
-        <LayoutMenu />
+        <LayoutMenu named={phone} />
+        {!phone && <LayoutTabs />}
         <LayoutDialogs />
         <div className="topbar-nav-right">
           <button

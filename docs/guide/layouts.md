@@ -65,22 +65,37 @@ Under Sync, pick how much each chart shows. The choice is saved with the layout.
 
 ## Named layouts
 
-The layout's name sits in the top row, beside the logo, and opens a menu. From the top:
+The layouts you have open sit as tabs in the top row, beside the logo. The button before them (**Layouts**) opens a menu; on a phone there are no tabs and that button carries the current layout's name. From the top:
 
 - **Search layouts**: type part of a name to list the matching layouts at the bottom of the menu; Enter opens the first.
-- **Open layout**: the layout on screen, with the active chart's market and timeframe.
+- **Open tabs**: every open tab in order, with its active chart's market and timeframe, the one on screen marked; click one to switch.
 - **New layout**: one chart on the active chart's market, under a name you give.
 - **Save as template**: keeps the layout on screen as a [template](#layout-templates).
 - **Open layout...**, also the `.` key (outside a text field): a searchable list where you can also delete layouts.
 - **Templates**: the [Templates dialog](#layout-templates).
 - **Save layout**: Ctrl+S, or Cmd+S on a Mac (the browser's save dialog does not open).
-- **Autosave**: on by default. With it off, a dot after the name marks unsaved changes, and switching layouts asks **Save**, **Don't save** or **Cancel**.
+- **Autosave**: on by default. With it off, a dot after the name (on the selected tab) marks unsaved changes, and switching layouts asks **Save**, **Don't save** or **Cancel**.
 - **Make a copy**, **Rename** and **Download chart data**.
 - Up to 5 **Recently used** layouts.
 
 ![The layout menu](../evidence/layouts/layouts-menu-desktop.png)
 
 ![The Open layout dialog](../evidence/layouts/layouts-open-dialog-desktop.png)
+
+### Tabs
+
+- Click a tab to switch to its layout; double-click it to rename the layout.
+- **+** opens a new tab after the current one: a layout named "Unnamed" with one chart on the active chart's market.
+- The **x** on a tab, or a middle click, closes the tab only. The layout stays saved: find it again under **Open layout...** or **Recently used**. The last tab cannot be closed.
+- Opening a layout any other way adds its tab; deleting a layout removes it.
+- With a tab focused, Left and Right move between tabs, Enter or Space selects one and Delete closes it.
+- When the tabs outgrow the row, scroll them with the mouse wheel; the selected tab stays in view.
+
+The open tabs and their order are saved with your layouts.
+
+![Three layout tabs, the selected one with unsaved changes](../evidence/layouts/layouts-tabs-desktop.png)
+
+![The layout menu listing the open tabs](../evidence/layouts/layouts-tabs-menu-desktop.png)
 
 ## Layout templates
 

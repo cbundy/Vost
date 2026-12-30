@@ -71,19 +71,21 @@ function ActiveDialog({ dialog }: { dialog: NonNullable<LayoutDialog> }) {
           }}
         />
       );
-    case 'rename':
+    case 'rename': {
+      const target = dialog.id ? saved.layouts.find((l) => l.id === dialog.id) : cur;
       return (
         <LayoutNameDialog
           title="Rename layout"
-          initial={name}
+          initial={target?.name ?? name}
           okLabel="OK"
           onClose={close}
           onSubmit={(n) => {
-            if (cur) renameLayout(cur.id, n);
+            if (target) renameLayout(target.id, n);
             close();
           }}
         />
       );
+    }
     case 'create':
       return <LayoutNameDialog title="Create new layout" initial="" okLabel="OK" onClose={close} onSubmit={(n) => leaveLayout(() => createLayout(n))} />;
     case 'download':

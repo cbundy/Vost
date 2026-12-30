@@ -7,9 +7,11 @@
  */
 import type { AutoscaleInfo, IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, ISeriesPrimitiveAxisView, SeriesAttachedParameter, Time, UTCTimestamp } from 'lightweight-charts';
 import { autoRowSize, barStats, FOOTPRINT_TIME_SLICES, type Footprint, type FootprintBar, type FootprintRow, type FootprintSides } from '../../lib/footprint';
+import type { ClusterHit } from '../../lib/clusterSearch';
 import type { FootprintColors } from '../../lib/footprintColors';
 import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../../lib/footprintSettings';
 import { withOpacity } from '../../lib/plotStyle';
+import { theme } from '../../lib/theme';
 import type { BarLevel, LevelId } from '../../lib/footprintLevels';
 import type { Candle } from '../../types';
 import type { OrderFlowLiquidation } from '../../../../shared/orderFlow';
@@ -217,6 +219,8 @@ export interface FootprintDrawing {
   barSeconds: number;
   /** The liquidations of the bar at a time; null while there are none to collect. */
   liquidations: ((time: number) => readonly OrderFlowLiquidation[]) | null;
+  /** The cells a cluster search found, by bar time: each is ringed. */
+  hits?: ReadonlyMap<number, readonly ClusterHit[]> | null;
 }
 
 export interface Inspected {
@@ -234,6 +238,10 @@ const browserFrames: FrameClock = {
   request: (fn) => requestAnimationFrame(fn),
   cancel: (id) => cancelAnimationFrame(id),
 };
+
+/** The settings' row size: the fixed number of ticks, or the automatic one for the scale. */
+const rowSizeAt = ({ rowTicks }: Readonly<FootprintSettings>, tick: number, perPixel: number): number =>
+  rowTicks === null ? autoRowSize(perPixel, tick) : Number((rowTicks * tick).toPrecision(12));
 
 /** The index of the first bar at or after `time`. */
 function firstFrom(candles: readonly Candle[], time: number): number {
@@ -300,6 +308,7 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       view('bottom', (ctx, width, height) => this.paintUncovered(ctx, width, height)),
       view('normal', (ctx, width) => this.paint(ctx, width)),
       view('top', (ctx, width, height) => this.paintStrip(ctx, width, height)),
+      view('top', (ctx, width, height) => this.paintHits(ctx, width, height)),
     ];
     const label = (id: LevelId): ISeriesPrimitiveAxisView => {
       const level = () => this.scaleLevels.find((l) => l.id === id);
@@ -344,6 +353,19 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
     const tick = drawing.tick ?? drawing.model?.priceStep() ?? null;
     const perPixel = this.pricePerPixel();
     return tick === null || perPixel === null ? null : Math.round(autoRowSize(perPixel, tick) / tick);
+  }
+
+  /**
+   * The row size a scan judges cells at: the one the chart draws at, or would at its present scale while the bars are
+   * too narrow to draw. Null before a price step is known.
+   */
+  scanRowSize(): number | null {
+    const drawing = this.get();
+    const tick = drawing.tick ?? drawing.model?.priceStep() ?? null;
+    const perPixel = this.pricePerPixel();
+    if (tick === null) return null;
+    if (drawing.settings.rowTicks === null && perPixel === null) return null;
+    return rowSizeAt(drawing.settings, tick, perPixel ?? 0);
   }
 
   attached(p: SeriesAttachedParameter<Time>): void {
@@ -434,7 +456,7 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       model,
       spacing,
       tick,
-      rowSize: settings.rowTicks === null ? autoRowSize(perPixel, tick) : Number((settings.rowTicks * tick).toPrecision(12)),
+      rowSize: rowSizeAt(settings, tick, perPixel),
       y: (price) => series.priceToCoordinate(price) ?? 0,
       x: (time) => scale.timeToCoordinate(time as UTCTimestamp),
     };
@@ -562,6 +584,33 @@ export class FootprintPrimitive implements ISeriesPrimitive<Time> {
       return x === null ? [] : [{ x, stats: stats.get(c.time)! }];
     });
     paintStats(ctx, { rows: settings.stats, columns, spacing: view.spacing, width, height, unit: settings.unit, tick: view.tick, colors, font });
+  }
+
+  /** Rings the cells a search found, at any zoom: each bar's that is on screen, clear of the stats strip. */
+  private paintHits(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+    const { hits, colors, settings } = this.get();
+    const scale = this.chart?.timeScale();
+    const series = this.series;
+    if (!hits || !scale || !series) return;
+    const bottom = height - (this.view() ? statsHeight(settings.stats.length) : 0);
+    for (const [time, cells] of hits) {
+      const x = scale.timeToCoordinate(time as UTCTimestamp);
+      if (x === null || x < 0 || x > width) continue;
+      for (const { price, rowSize } of cells) {
+        const y = series.priceToCoordinate(price + rowSize / 2);
+        const above = series.priceToCoordinate(price + rowSize);
+        if (y === null || above === null || y < 0 || y > bottom) continue;
+        const radius = Math.min(7, Math.max(4, Math.abs(y - above) + 1));
+        // A rim of the background keeps the ring apart from whatever is under it.
+        for (const [color, lineWidth] of [[colors.background, 4], [theme.amber, 2]] as const) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lineWidth;
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+      }
+    }
   }
 
   private drawBar(

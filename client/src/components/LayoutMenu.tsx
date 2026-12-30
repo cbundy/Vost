@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { activeMarket, currentEntry, recent, search } from '../lib/savedLayouts';
+import { activeMarket, currentEntry, openTabs, recent, search } from '../lib/savedLayouts';
 import { useTopKeydown } from '../lib/useDialogKeys';
 import { leaveLayout, useLayoutUi, type LayoutDialog } from '../state/layoutUi';
 import { layoutSnapshot, useStore } from '../state/store';
 import { IS_MAC } from '../lib/layoutKeys';
-import { CompassIcon, ListIcon, PlusIcon, SearchIcon, UploadIcon } from './Icons';
+import { ChevronDownIcon, CompassIcon, LayoutsIcon, ListIcon, PlusIcon, SearchIcon, UploadIcon } from './Icons';
 
 const SAVE_HINT = IS_MAC ? 'Cmd + S' : 'Ctrl + S';
 
 /**
- * The layout's name with its menu: search, the open layout, new, save as template, open, templates, then save,
- * autosave, copy, rename, download and the recent ones. It sits in the top bar.
+ * The layouts button with its menu: search, the open tabs, new, save as template, open, templates, then save,
+ * autosave, copy, rename, download and the recent ones. It sits in the top bar. Beside the tab strip it is an icon;
+ * without one (`named`, a phone) it shows the current layout's name.
  */
-export function LayoutMenu() {
+export function LayoutMenu({ named }: { named: boolean }) {
   const saved = useStore((s) => s.savedLayouts);
   const dirty = useStore((s) => s.layoutDirty);
   const saveLayout = useStore((s) => s.saveLayout);
@@ -70,18 +71,27 @@ export function LayoutMenu() {
         className="ghost layout-name-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Layout: ${name}`}
-        title={unsaved ? `${name} (unsaved changes)` : name}
+        aria-label={named ? `Layout: ${name}` : 'Layouts'}
+        title={!named ? 'Layouts' : unsaved ? `${name} (unsaved changes)` : name}
         onClick={() => {
           setQuery('');
           setOpen((v) => !v);
         }}
       >
-        <span className="layout-name">{name}</span>
-        {unsaved && <span className="layout-unsaved" role="img" aria-label="Unsaved changes" />}
-        <span className="layout-chevron" aria-hidden="true">
-          ▾
-        </span>
+        {named ? (
+          <>
+            <span className="layout-name">{name}</span>
+            {unsaved && <span className="layout-unsaved" role="img" aria-label="Unsaved changes" />}
+            <span className="layout-chevron" aria-hidden="true">
+              ▾
+            </span>
+          </>
+        ) : (
+          <>
+            <LayoutsIcon />
+            <ChevronDownIcon />
+          </>
+        )}
       </button>
       {open && (
         <div className="lm-menu" role="menu" aria-label="Layout">
@@ -101,12 +111,23 @@ export function LayoutMenu() {
               }}
             />
           </label>
-          <div className="lm-heading">Open layout</div>
-          <button role="menuitem" className="lm-item lm-current" aria-current="true" onClick={done}>
-            <span className="lm-recent-name">{name}</span>
-            {/* The charts as they are now: with autosave off the saved entry can lag behind them. */}
-            <span className="lm-sub">{activeMarket(layoutSnapshot(useStore.getState()))}</span>
-          </button>
+          <div className="lm-heading">Open tabs</div>
+          {openTabs(saved).map((l) => {
+            const current = l.id === saved.currentId;
+            return (
+              <button
+                key={l.id}
+                role="menuitem"
+                className={`lm-item lm-tab${current ? ' lm-current' : ''}`}
+                aria-current={current || undefined}
+                onClick={() => (current ? done() : go(l.id))}
+              >
+                <span className="lm-recent-name">{l.name}</span>
+                {/* The current one from the charts as they are now: with autosave off its saved entry can lag behind them. */}
+                <span className="lm-sub">{activeMarket(current ? layoutSnapshot(useStore.getState()) : l.layout)}</span>
+              </button>
+            );
+          })}
           {item('New layout...', pick('create'), { icon: <PlusIcon /> })}
           {item('Save as template...', pick('template'), { icon: <UploadIcon /> })}
           {item('Open layout...', pick('open'), { icon: <ListIcon />, hint: <kbd className="lm-hint lm-key">.</kbd> })}

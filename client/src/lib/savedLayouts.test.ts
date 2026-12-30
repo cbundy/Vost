@@ -129,3 +129,86 @@ describe('parsing the stored layouts', () => {
     });
   });
 });
+
+describe('open tabs', () => {
+  const names = (s: sl.SavedLayoutsState) => sl.openTabs(s).map((l) => l.name);
+  const idOf = (s: sl.SavedLayoutsState, name: string) => s.layouts.find((l) => l.name === name)!.id;
+  /** Tabs A B C, with C current. */
+  const abc = () => {
+    let s = sl.seedFrom(record(), 1);
+    s = sl.renameLayout(s, s.currentId, 'A');
+    s = sl.createLayout(s, 'B', record(), 2);
+    return sl.createLayout(s, 'C', record(), 3);
+  };
+
+  it('seeds one tab; a new layout and a copy open right after the current one', () => {
+    const seed = sl.seedFrom(record(), 1);
+    expect(seed.openIds).toEqual([seed.currentId]);
+    let s = abc();
+    expect(names(s)).toEqual(['A', 'B', 'C']);
+    s = sl.setCurrent(s, idOf(s, 'A'), 4);
+    s = sl.createLayout(s, 'D', record(), 5);
+    expect(names(s)).toEqual(['A', 'D', 'B', 'C']);
+    expect(names(sl.copyLayout(s, 'E', record(), 6))).toEqual(['A', 'D', 'E', 'B', 'C']);
+  });
+
+  it('opening a closed layout adds its tab after the current one; an open one keeps its place', () => {
+    let s = abc();
+    s = sl.closeTab(s, idOf(s, 'A'));
+    expect(names(s)).toEqual(['B', 'C']);
+    s = sl.setCurrent(s, idOf(s, 'B'), 4);
+    expect(names(s)).toEqual(['B', 'C']);
+    s = sl.setCurrent(s, idOf(s, 'A'), 5);
+    expect(names(s)).toEqual(['B', 'A', 'C']);
+  });
+
+  it('closing keeps the layout saved, and closing the current tab goes right, or left when it was last', () => {
+    let s = abc();
+    s = sl.setCurrent(s, idOf(s, 'B'), 4);
+    const other = sl.closeTab(s, idOf(s, 'A'), 5);
+    expect(names(other)).toEqual(['B', 'C']);
+    expect(other.currentId).toBe(idOf(s, 'B'));
+    expect(other.layouts).toBe(s.layouts);
+
+    const right = sl.closeTab(s, idOf(s, 'B'), 6);
+    expect(names(right)).toEqual(['A', 'C']);
+    expect(right.currentId).toBe(idOf(s, 'C'));
+    expect(sl.currentEntry(right)!.lastUsedAt).toBe(6);
+    expect(right.layouts.map((l) => l.name)).toEqual(['A', 'B', 'C']);
+
+    const left = sl.closeTab(right, idOf(s, 'C'), 7);
+    expect(names(left)).toEqual(['A']);
+    expect(left.currentId).toBe(idOf(s, 'A'));
+  });
+
+  it('refuses to close the last tab or one that is not open', () => {
+    const one = sl.seedFrom(record(), 1);
+    expect(sl.closeTab(one, one.currentId)).toBe(one);
+    const s = abc();
+    expect(sl.closeTab(s, 'nope')).toBe(s);
+  });
+
+  it('deleting a layout removes its tab', () => {
+    const s = abc();
+    const next = sl.deleteLayout(s, idOf(s, 'B'));
+    expect(names(next)).toEqual(['A', 'C']);
+    expect(next.openIds).toHaveLength(2);
+  });
+
+  it('loads a state stored before tabs existed with the current layout as its one tab', () => {
+    const { openIds: _, ...before } = abc();
+    const parsed = sl.parseSavedLayouts(JSON.parse(JSON.stringify(before)))!;
+    expect(parsed.layouts).toHaveLength(3);
+    expect(parsed.openIds).toEqual([parsed.currentId]);
+    expect(sl.parseSavedLayouts({ ...before, openIds: 'junk' })!.openIds).toEqual([parsed.currentId]);
+  });
+
+  it('drops unknown, duplicate and malformed tab ids and keeps the current layout among the tabs', () => {
+    const s = abc();
+    const [a, b, c] = s.layouts.map((l) => l.id);
+    expect(sl.parseSavedLayouts({ ...s, openIds: [b, 'gone', 7, b, c, null] })!.openIds).toEqual([b, c]);
+    expect(sl.parseSavedLayouts({ ...s, openIds: [b, a] })!.openIds).toEqual([b, a, c]);
+    expect(sl.parseSavedLayouts({ ...s, openIds: [] })!.openIds).toEqual([c]);
+    expect(sl.parseSavedLayouts(s)!.openIds).toEqual([a, b, c]);
+  });
+});

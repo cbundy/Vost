@@ -26,6 +26,8 @@ export interface SavedLayoutsState {
   currentId: string;
   autosave: boolean;
   layouts: SavedLayout[];
+  /** The layouts open as tabs, in strip order; the current one is always among them. */
+  openIds: string[];
 }
 
 /** Trims a name; null when it is empty. A longer one is cut to the cap. */
@@ -41,11 +43,37 @@ function entry(name: string, layout: LayoutRecord, now: number): SavedLayout {
 /** One layout named "Unnamed" from the working layout, current, autosave on. */
 export function seedFrom(layout: LayoutRecord, now = Date.now()): SavedLayoutsState {
   const e = entry(DEFAULT_LAYOUT_NAME, layout, now);
-  return { version: SAVED_LAYOUTS_VERSION, currentId: e.id, autosave: true, layouts: [e] };
+  return { version: SAVED_LAYOUTS_VERSION, currentId: e.id, autosave: true, layouts: [e], openIds: [e.id] };
 }
 
 export function currentEntry(s: SavedLayoutsState): SavedLayout | undefined {
   return s.layouts.find((l) => l.id === s.currentId);
+}
+
+/** The open tabs with this layout among them: one not open yet goes right after the current tab. */
+function withTab(s: SavedLayoutsState, id: string): string[] {
+  if (s.openIds.includes(id)) return s.openIds;
+  const at = s.openIds.indexOf(s.currentId) + 1;
+  return [...s.openIds.slice(0, at), id, ...s.openIds.slice(at)];
+}
+
+/** The layouts open as tabs, in strip order. */
+export function openTabs(s: SavedLayoutsState): SavedLayout[] {
+  return s.openIds.flatMap((id) => s.layouts.find((l) => l.id === id) ?? []);
+}
+
+/** The tab to show once this one closes: the one on its right, or on its left when it is last. */
+export function neighbourTab(s: SavedLayoutsState, id: string): string | undefined {
+  const at = s.openIds.indexOf(id);
+  return at < 0 ? undefined : (s.openIds[at + 1] ?? s.openIds[at - 1]);
+}
+
+/** Closes a tab; the layout stays saved. The last open tab is refused. Closing the current one makes its neighbour current. */
+export function closeTab(s: SavedLayoutsState, id: string, now = Date.now()): SavedLayoutsState {
+  const neighbour = neighbourTab(s, id);
+  if (!neighbour) return s;
+  const next = id === s.currentId ? setCurrent(s, neighbour, now) : s;
+  return { ...next, openIds: s.openIds.filter((x) => x !== id) };
 }
 
 /** A new layout from a snapshot; it becomes the current one. An empty name changes nothing. */
@@ -53,7 +81,7 @@ export function createLayout(s: SavedLayoutsState, name: string, layout: LayoutR
   const n = cleanName(name);
   if (!n) return s;
   const e = entry(n, layout, now);
-  return { ...s, currentId: e.id, layouts: [...s.layouts, e] };
+  return { ...s, currentId: e.id, layouts: [...s.layouts, e], openIds: withTab(s, e.id) };
 }
 
 /** A copy of the current layout, holding the given working snapshot, named and made current. */
@@ -70,13 +98,13 @@ export function renameLayout(s: SavedLayoutsState, id: string, name: string): Sa
 /** Removes a layout; the current one is refused (the state comes back unchanged). */
 export function deleteLayout(s: SavedLayoutsState, id: string): SavedLayoutsState {
   if (id === s.currentId || !s.layouts.some((l) => l.id === id)) return s;
-  return { ...s, layouts: s.layouts.filter((l) => l.id !== id) };
+  return { ...s, layouts: s.layouts.filter((l) => l.id !== id), openIds: s.openIds.filter((x) => x !== id) };
 }
 
-/** Makes a layout current and marks it used now. */
+/** Makes a layout current, opens its tab and marks it used now. */
 export function setCurrent(s: SavedLayoutsState, id: string, now = Date.now()): SavedLayoutsState {
   if (!s.layouts.some((l) => l.id === id)) return s;
-  return { ...s, currentId: id, layouts: s.layouts.map((l) => (l.id === id ? { ...l, lastUsedAt: now } : l)) };
+  return { ...s, currentId: id, layouts: s.layouts.map((l) => (l.id === id ? { ...l, lastUsedAt: now } : l)), openIds: withTab(s, id) };
 }
 
 /** Writes a snapshot into one entry and stamps `updatedAt`. */
@@ -134,7 +162,10 @@ export function parseSavedLayouts(raw: unknown): SavedLayoutsState | null {
   if (layouts.length === 0) return null;
   const latest = [...layouts].sort((a, b) => b.lastUsedAt - a.lastUsedAt)[0];
   const currentId = typeof r.currentId === 'string' && seen.has(r.currentId) ? r.currentId : latest.id;
-  return { version: SAVED_LAYOUTS_VERSION, currentId, autosave: r.autosave !== false, layouts };
+  // Stored before there were tabs, this has none: the current layout is then the one tab.
+  const openIds = [...new Set(Array.isArray(r.openIds) ? r.openIds : [])].filter((id): id is string => typeof id === 'string' && seen.has(id));
+  if (!openIds.includes(currentId)) openIds.push(currentId);
+  return { version: SAVED_LAYOUTS_VERSION, currentId, autosave: r.autosave !== false, layouts, openIds };
 }
 
 export function loadSavedLayouts(): SavedLayoutsState | null {

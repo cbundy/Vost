@@ -57,6 +57,7 @@ import { useBarCountdown } from './chart/useBarCountdown';
 import { useOptionsStudies, type FedSeries } from './options/useOptionsStudies';
 import { useBookHeatmap } from './chart/useBookHeatmap';
 import { useFootprint } from './chart/useFootprint';
+import { ClusterSearchDialog } from './ClusterSearchDialog';
 import { useTpo } from './chart/useTpo';
 import { FootprintInspector } from './FootprintInspector';
 import { FootprintSettingsDialog } from './FootprintSettingsDialog';
@@ -495,12 +496,16 @@ export function ChartPanel({
   const heatmap = useBookHeatmap(chartApi, chartApi ? mainSeriesRef.current : null, drawn, candles);
   const footprint = useFootprint(chartApi, chartApi ? mainSeriesRef.current : null, candles, (time) => itemAt(itemsRef.current, time)?.barColor);
   const footprintUnit = useChart((s) => s.footprintSettings.unit);
+  const [clusterSearch, setClusterSearch] = useState(false);
   const { info: marketInfo, now: marketNow } = useMarketInfo();
   const tpo = useTpo(chartApi, chartApi ? mainSeriesRef.current : null, candles, marketInfo);
   // Leaving the chart type closes its dialog for good.
   useEffect(() => {
     if ((!footprint.legend && settingsId === 'volume-footprint') || (!tpo.legend && settingsId === 'tpo')) setSettingsId(null);
   }, [footprint.legend, tpo.legend, settingsId, setSettingsId]);
+  useEffect(() => {
+    if (!footprint.legend) setClusterSearch(false);
+  }, [footprint.legend]);
   const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own, footprint.legend, tpo.legend), [indicators, timeframe, pineRuns, optionsNotes, heatmap, footprint.legend, tpo.legend]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   /* Tape covers the chart, which stays mounted: what it shows is as it was when Tape goes off. */
@@ -822,6 +827,16 @@ export function ChartPanel({
     // Only the appearance: new bars and indicators are sent by the data effect above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appearance]);
+
+  /* A cluster search hit was picked: its bar to the middle of the pane, the zoom kept. */
+  const revealBar = (time: number) => {
+    const scale = chartApi?.timeScale();
+    const range = scale?.getVisibleLogicalRange();
+    const index = scale?.timeToIndex(time as UTCTimestamp);
+    if (!scale || !range || index == null) return;
+    const half = (range.to - range.from) / 2;
+    scale.setVisibleLogicalRange({ from: index - half, to: index + half });
+  };
 
   /* A backtest or optimizer run that loaded older history asks the chart to show its range (once). */
   const viewRequest = useChart((s) => s.viewRequest);
@@ -1215,7 +1230,30 @@ export function ChartPanel({
       {drawings.settings && <DrawingSettingsDialog key={drawings.settings.drawing.id} model={drawings.settings} />}
       {active && favorites.length > 0 && <FavoritesBar {...drawingControls} />}
       {footprint.inspected && <FootprintInspector {...footprint.inspected} unit={footprintUnit} colors={footprint.colors} container={containerRef} />}
-      {settingsId === 'volume-footprint' && footprint.legend && <FootprintSettingsDialog autoTicks={footprint.autoTicks} liquidations={footprint.liquidationsSupported} onClose={() => setSettingsId(null)} />}
+      {settingsId === 'volume-footprint' && footprint.legend && (
+        <FootprintSettingsDialog
+          autoTicks={footprint.autoTicks}
+          liquidations={footprint.liquidationsSupported}
+          onClose={() => setSettingsId(null)}
+          onOpenScanner={
+            footprint.scanSource()
+              ? () => {
+                  setSettingsId(null);
+                  setClusterSearch(true);
+                }
+              : undefined
+          }
+        />
+      )}
+      {clusterSearch && footprint.legend && (
+        <ClusterSearchDialog
+          footprint={footprint}
+          visibleRange={() => (chartApi?.timeScale().getVisibleRange() as { from: number; to: number } | null | undefined) ?? null}
+          reveal={revealBar}
+          formatPrice={(price) => mainSeriesRef.current?.priceFormatter().format(price) ?? String(price)}
+          onClose={() => setClusterSearch(false)}
+        />
+      )}
       {settingsId === 'tpo' && tpo.legend && <TpoSettingsDialog autoTicks={tpo.autoTicks} onClose={() => setSettingsId(null)} />}
       <ChartRangeBar chartApi={chartApi} />
       <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} trading={trading.menu} />

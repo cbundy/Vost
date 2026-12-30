@@ -235,13 +235,51 @@ An **imbalance** is buying or selling at a price that far outweighs the other si
 - **Skip zero values** - on by default: a price with nothing on the other side is never imbalanced. Off, any volume over nothing counts.
 - **Method** - **Diagonal** (the default) compares buying at a price with selling one row below, and selling with buying one row above. **Horizontal** compares the two sides of the same row.
 - **Minimum Volume** - the least volume an imbalanced side needs, in the **Unit** of the General tab (coin or USD). Changing the unit does not convert the number.
-- **Cluster search** - not available yet.
+- **Cluster search** - **Open scanner** searches the footprint's cells. See [Footprint cluster search](#footprint-cluster-search).
 
 Rows split by time are judged by the whole row's figures.
 
 ![Color text on: the numbers of imbalanced cells in the imbalance colours](../evidence/order-flow-footprint/order-flow-footprint-imbalance-text-desktop.png)
 
 ![Naked extension on: stacked zones carried to the right until price returns](../evidence/order-flow-footprint/order-flow-footprint-imbalance-naked-desktop.png)
+
+#### Footprint cluster search
+
+Cluster search finds **cells** of the footprint (one price row of one bar) that meet your conditions, lists them and rings them on the chart. Open it with **Open scanner** on the Imbalance tab of the footprint settings.
+
+![Cluster search with one condition and the Try one examples](../evidence/cluster-search/cluster-search-one-condition-desktop.png)
+
+A new search starts with one condition. **Try one** fills in an example: stacked buy imbalances, stacked sell imbalances, unfinished auctions, or large delta cells (with a minimum taken from the cells now loaded). Each condition has a type and a side (**Any side**, **Buy** or **Sell**):
+
+- **Volume** - at least **Min volume** traded at the price, in the footprint's **Unit**: the buying for Buy, the selling for Sell, both together for Any side.
+- **Delta** - buying minus selling is at least **Min delta** for Buy, selling minus buying for Sell, either for Any side.
+- **Imbalance** - the cell is [imbalanced](#footprint-imbalance) at the condition's **Ratio**. **Method**, **Skip zero values** and **Minimum Volume** are those of the Imbalance tab.
+- **Stacked imbalances** - the cell is in a run of at least **Min stack** imbalanced rows next to each other on one side.
+- **Unfinished auction** - the bar's top row (Buy) or bottom row (Sell) traded on both sides.
+
+![The list of condition types](../evidence/cluster-search/cluster-search-type-list-desktop.png)
+
+**+ Condition** adds a condition and **+ OR group** adds a group. A group asks for all of its conditions (AND) or any of them (OR), and with two or more groups you also choose between all groups and any group. The sentence underneath reads your search back to you.
+
+![Two groups of conditions and the sentence that writes them out](../evidence/cluster-search/cluster-search-groups-desktop.png)
+
+Choose **Visible range** (the bars on screen) or **Loaded range** (every bar the footprint holds trades for, the default) and press **Scan**. Cells are judged at the row size the chart draws at when you press it. **Cancel** stops a long scan and keeps the earlier results.
+
+![A scan in progress with Cancel](../evidence/cluster-search/cluster-search-scanning-desktop.png)
+
+The results list each hit's time, price and the condition it met, up to the first 2000. Each hit is ringed on the chart. Click one to centre the chart on its bar. **Clear** removes the list and the rings, as does closing the dialog or changing the market or timeframe.
+
+![The hits of a scan](../evidence/cluster-search/cluster-search-results-desktop.png)
+
+![The ringed cells of a picked hit, at the centre of the chart (the dialog is left out of this picture)](../evidence/cluster-search/cluster-search-jumped-desktop.png)
+
+**Extend scan (500 bars)** loads 500 older bars, fetches their trades and adds the hits of the newly covered bars. After a **Visible range** scan, bars that were already loaded off screen are not searched: scan the **Loaded range** for those. It is greyed out, with the reason under the results, when the exchange serves no older trades, the footprint is full or the chart cannot load older bars. How far back trades go depends on the exchange.
+
+![After Extend scan: more bars scanned, and the exchange has no older trades](../evidence/cluster-search/cluster-search-extended-desktop.png)
+
+**Presets** keeps searches by name: type a name and **Save** (an existing name is overwritten), pick one to load it, **Rename** or **Delete** the picked one.
+
+![The presets panel](../evidence/cluster-search/cluster-search-presets-desktop.png)
 
 #### Footprint filters
 
