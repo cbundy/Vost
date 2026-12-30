@@ -107,6 +107,8 @@ export interface LadderView {
   bestAsk: number | null;
   /** The row of the last trade, or null before one. */
   last: number | null;
+  /** That trade's price. */
+  lastPrice: number | null;
   /** Session volume of every trade. */
   buy: number;
   sell: number;
@@ -381,6 +383,7 @@ export function createDomModel(startedAt: number): DomModel {
         bestBid: book?.bids[0] ? rowOf(book.bids[0][0], step, 'bid') : null,
         bestAsk: book?.asks[0] ? rowOf(book.asks[0][0], step, 'ask') : null,
         last: last ? rowOf(last.price, step, last.side) : null,
+        lastPrice: last?.price ?? null,
         buy: buyTotal,
         sell: sellTotal,
         threshold: threshold(),

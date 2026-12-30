@@ -23,6 +23,9 @@ interface TradingStore {
   connected: boolean;
   /** Why the account cannot be followed, or null. */
   error: string | null;
+  /** The size preset picked on the DOM ladder, kept for this page. */
+  ladderPreset: number;
+  setLadderPreset(index: number): void;
   start(deps?: TradingDeps): void;
   stop(): void;
   /** Puts a snapshot from an API reply in place; the next stream event replaces it. */
@@ -36,6 +39,11 @@ export const useTrading = create<TradingStore>((set, get) => ({
   snapshot: null,
   connected: false,
   error: null,
+  ladderPreset: 0,
+
+  setLadderPreset(ladderPreset) {
+    set({ ladderPreset });
+  },
 
   start(deps = {}) {
     get().stop();

@@ -9686,6 +9686,33 @@ fieldset.settings-row + fieldset.settings-row {
   position: relative;
 }
 
+.dom-tools .icon {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+}
+
+/* The theme styles ghost buttons with no border or ground of their own: the Trade switch says its own louder. */
+:root[data-theme] .dom-tools .dom-trade {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--border-2);
+  font-weight: 600;
+}
+
+:root[data-theme] .dom-tools .dom-trade[aria-pressed='true'],
+:root[data-theme] .dom-tools .dom-trade[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Pushes the price step to the far end, away from the order size. */
+.dom-tools-gap {
+  flex: 1;
+}
+
 .dom-size-trigger {
   display: inline-flex;
   align-items: center;

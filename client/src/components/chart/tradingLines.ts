@@ -53,7 +53,7 @@ export interface ChartLines {
 const sameMarket = (row: { provider: string; symbol: string }, m: ChartMarket): boolean => row.provider === m.provider && row.symbol.toUpperCase() === m.symbol.toUpperCase();
 
 /** The prices an open order is drawn at, each with the field a drag of that line changes. */
-function workingPrices(o: PaperOrder): Array<{ field: LineField; price: number; part?: string }> {
+export function workingPrices(o: PaperOrder): Array<{ field: LineField; price: number; part?: string }> {
   if (o.type === 'stop') return o.stopPrice === undefined ? [] : [{ field: 'stopPrice', price: o.stopPrice }];
   if (o.type === 'stop-limit' && o.triggeredAt === undefined) {
     return [

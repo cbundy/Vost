@@ -2,12 +2,14 @@
  * The ladder's canvas: it repaints at most once a frame when the model changes, scrolls with the wheel or a drag, and
  * reports the hovered row. It never follows the price by itself.
  */
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { inspectRow, type DomModel, type Inspection } from '../../lib/domLadder';
 import { DOM_THEMES, type DomSettings } from '../../lib/domSettings';
 import { chartTheme, downColor, onThemeChange, theme, themeFont, upColor } from '../../lib/theme';
 import { DomInspector } from './DomInspector';
+import { endGesture, layoutMarkers, markerAt, moveGesture, startGesture, type Gesture, type LadderGeometry, type LaidMarker, type Point } from './ladderOrders';
 import { paintLadder, rowAt, rowTop, ROW_HEIGHT } from './ladderPaint';
+import { useLadderTrading } from './useLadderTrading';
 
 export function ladderColors(id: DomSettings['theme']): readonly [string, string] {
   return DOM_THEMES.find((t) => t.id === id)?.colors ?? [upColor(), downColor()];
@@ -30,17 +32,29 @@ interface Hover {
   height: number;
 }
 
+/** A marker shown on the row it is dragged to, or waiting there for its move to be answered. */
+interface Moved {
+  key: string;
+  row: number;
+}
+
 export const DomLadderCanvas = forwardRef<
   DomLadderHandle,
-  { model: DomModel; step: number; settings: DomSettings; onTotals: (totals: LadderTotals) => void }
->(function DomLadderCanvas({ model, step, settings, onTotals }, ref) {
+  { provider: string; symbol: string; model: DomModel; step: number; settings: DomSettings; onTotals: (totals: LadderTotals) => void }
+>(function DomLadderCanvas({ provider, symbol, model, step, settings, onTotals }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** The price in the middle of the ladder, set once when the first one is known. */
   const center = useRef<number | null>(null);
   const pointerY = useRef<number | null>(null);
+  const pointerX = useRef(0);
+  /** The markers as last painted, which is what a press can hit, and the ladder's last trade with them. */
+  const laid = useRef<LaidMarker[]>([]);
+  const lastPrice = useRef<number | null>(null);
+  const [moved, setMoved] = useState<Moved | null>(null);
+  const trading = useLadderTrading({ provider, symbol }, step);
   const frame = useRef<number | null>(null);
-  const props = useRef({ model, step, settings, onTotals });
-  props.current = { model, step, settings, onTotals };
+  const props = useRef({ model, step, settings, onTotals, trading, moved });
+  props.current = { model, step, settings, onTotals, trading, moved };
   const [hover, setHover] = useState<Hover | null>(null);
   const shown = useRef('');
 
@@ -48,7 +62,7 @@ export const DomLadderCanvas = forwardRef<
     frame.current = null;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const { model, step, settings, onTotals } = props.current;
+    const { model, step, settings, onTotals, trading, moved } = props.current;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (width === 0 || height === 0) return; // hidden: the resize observer paints when it shows again
@@ -66,11 +80,20 @@ export const DomLadderCanvas = forwardRef<
     const view = model.view(step, Date.now());
     const row = pointerY.current === null ? null : rowAt(pointerY.current, middle, height);
     const [up, down] = ladderColors(settings.theme);
+    const font = themeFont().ui;
+    ctx.font = `600 10px ${font}`;
+    const markers = trading.markers.map((m) => (m.key === moved?.key ? { ...m, row: moved.row } : m));
+    laid.current = layoutMarkers(markers, middle, width, height, (text) => ctx.measureText(text).width, trading.canTrade);
+    lastPrice.current = view.lastPrice;
+    const over = pointerY.current === null ? null : markerAt(laid.current, pointerX.current, pointerY.current);
+    canvas.style.cursor = over ? (over.part === 'cancel' ? 'pointer' : over.marker.order && trading.rules().canDrag ? 'ns-resize' : 'default') : trading.armed ? 'pointer' : '';
     paintLadder(ctx, {
       view,
       step,
       center: middle,
       hover: row,
+      armed: trading.armed && !over && row !== null ? { x: pointerX.current } : null,
+      markers: laid.current,
       width,
       height,
       settings,
@@ -80,9 +103,10 @@ export const DomLadderCanvas = forwardRef<
       muted: theme.muted,
       ground: chartTheme.background,
       grid: theme.border,
-      font: themeFont().ui,
+      font,
     });
     canvas.dataset.center = String(middle);
+    canvas.dataset.markers = JSON.stringify(laid.current.map((l) => ({ key: l.marker.key, row: l.marker.row, x: l.x, y: l.y, width: l.width, height: l.height })));
     onTotals({ buy: view.buy, sell: view.sell });
     const next: Hover | null = row === null ? null : { inspection: inspectRow(view, row), top: rowTop(row, middle, height), height };
     const signature = JSON.stringify(next);
@@ -107,7 +131,7 @@ export const DomLadderCanvas = forwardRef<
     [invalidate],
   );
 
-  useEffect(invalidate, [invalidate, step, settings]);
+  useEffect(invalidate, [invalidate, step, settings, trading.markers, trading.armed, trading.canTrade, moved]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -156,9 +180,97 @@ export const DomLadderCanvas = forwardRef<
   }, [scroll]);
 
   const drag = useRef<{ y: number } | null>(null);
-  const point = (y: number | null) => {
-    pointerY.current = y;
+  /** The press that may become an order, or has hold of a marker. */
+  const gesture = useRef<{ id: number; now: Gesture } | null>(null);
+  const point = (at: Point | null) => {
+    pointerY.current = at?.y ?? null;
+    if (at) pointerX.current = at.x;
     invalidate();
+  };
+
+  const geometry = (): LadderGeometry | null => {
+    const canvas = canvasRef.current;
+    if (!canvas || center.current === null) return null;
+    const { step } = props.current;
+    return { width: canvas.clientWidth, height: canvas.clientHeight, center: Math.round(center.current / step), step, lastPrice: lastPrice.current, markers: laid.current };
+  };
+
+  const onEscape = useRef((ev: globalThis.KeyboardEvent) => {
+    if (ev.key !== 'Escape') return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    release();
+    setMoved(null);
+  }).current;
+  /** Forgets the press, with nothing sent. */
+  const release = () => {
+    gesture.current = null;
+    window.removeEventListener('keydown', onEscape, true);
+  };
+  useEffect(() => () => window.removeEventListener('keydown', onEscape, true), [onEscape]);
+
+  const onPointerDown = (ev: PointerEvent<HTMLCanvasElement>) => {
+    const at = { x: ev.nativeEvent.offsetX, y: ev.nativeEvent.offsetY };
+    const touch = ev.pointerType !== 'mouse';
+    const g = geometry();
+    release();
+    const now = g && ev.button === 0 && ev.isPrimary ? startGesture(g, at, touch, props.current.trading.rules()) : null;
+    if (now) {
+      gesture.current = { id: ev.pointerId, now };
+      ev.currentTarget.setPointerCapture(ev.pointerId);
+      if (now.kind === 'marker') window.addEventListener('keydown', onEscape, true);
+    }
+    // A finger on a marker takes the marker; anywhere else it may scroll the ladder.
+    if (touch && now?.kind !== 'marker') {
+      drag.current = { y: ev.clientY };
+      ev.currentTarget.setPointerCapture(ev.pointerId);
+    }
+    point(at);
+  };
+
+  const onPointerMove = (ev: PointerEvent<HTMLCanvasElement>) => {
+    const at = { x: ev.nativeEvent.offsetX, y: ev.nativeEvent.offsetY };
+    const held = gesture.current?.id === ev.pointerId ? gesture.current : null;
+    const g = geometry();
+    if (held && g) {
+      const next = moveGesture(held.now, g, at, props.current.trading.rules());
+      if (!next) release();
+      else {
+        held.now = next;
+        if (next.kind === 'marker') {
+          setMoved(next.toRow === null ? null : { key: next.hit.marker.key, row: next.toRow });
+          return point(at);
+        }
+      }
+    }
+    if (drag.current) {
+      const rows = Math.trunc((ev.clientY - drag.current.y) / ROW_HEIGHT);
+      if (rows !== 0) {
+        drag.current.y += rows * ROW_HEIGHT;
+        pointerY.current = null;
+        // A scrolled finger is no tap.
+        release();
+        scroll(rows);
+      }
+      return;
+    }
+    point(at);
+  };
+
+  const onPointerUp = (ev: PointerEvent<HTMLCanvasElement>) => {
+    drag.current = null;
+    const held = gesture.current?.id === ev.pointerId ? gesture.current : null;
+    if (!held) return;
+    release();
+    const g = geometry();
+    const action = g && endGesture(held.now, g, { x: ev.nativeEvent.offsetX, y: ev.nativeEvent.offsetY }, props.current.trading.rules());
+    const marker = held.now.kind === 'marker' ? held.now.hit.marker.key : null;
+    const settle = () => {
+      if (marker) setMoved((m) => (m?.key === marker ? null : m));
+    };
+    if (!action) return settle();
+    // A moved marker stays where it was dropped until the move is answered.
+    void props.current.trading.act(action, lastPrice.current).finally(settle);
   };
 
   const onKeyDown = (ev: KeyboardEvent) => {
@@ -176,33 +288,15 @@ export const DomLadderCanvas = forwardRef<
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        aria-label="DOM ladder. Arrow keys scroll, Home recentres."
+        aria-label={`DOM ladder.${trading.armed ? ' Click the left half of a row to buy, the right half to sell.' : ''} Arrow keys scroll, Home recentres.`}
         onKeyDown={onKeyDown}
-        onPointerDown={(ev) => {
-          const y = ev.nativeEvent.offsetY;
-          if (ev.pointerType !== 'mouse') {
-            drag.current = { y: ev.clientY };
-            ev.currentTarget.setPointerCapture(ev.pointerId);
-          }
-          point(y);
-        }}
-        onPointerMove={(ev) => {
-          if (drag.current) {
-            const rows = Math.trunc((ev.clientY - drag.current.y) / ROW_HEIGHT);
-            if (rows !== 0) {
-              drag.current.y += rows * ROW_HEIGHT;
-              pointerY.current = null;
-              scroll(rows);
-            }
-            return;
-          }
-          point(ev.nativeEvent.offsetY);
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
         onPointerCancel={() => {
           drag.current = null;
+          release();
+          setMoved(null);
           point(null);
         }}
         onPointerLeave={(ev) => {

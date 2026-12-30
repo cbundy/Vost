@@ -19,7 +19,7 @@ export interface ChartOrderDeps {
   toast: (type: 'success' | 'error', text: string) => void;
 }
 
-const DEPS: ChartOrderDeps = {
+export const CHART_ORDER_DEPS: ChartOrderDeps = {
   place: placeOrder,
   edit: editOrder,
   cancel: cancelOrder,
@@ -53,7 +53,7 @@ function applyOrder(order: PaperOrder): void {
   if (snapshot) replace({ ...snapshot, orders: snapshot.orders.map((o) => (o.id === order.id ? order : o)) });
 }
 
-export async function sendChartOrder(input: PaperOrderInput, settings: TradeSettings, deps: ChartOrderDeps = DEPS): Promise<void> {
+export async function sendChartOrder(input: PaperOrderInput, settings: TradeSettings, deps: ChartOrderDeps = CHART_ORDER_DEPS): Promise<void> {
   try {
     // A limit is checked against the market's latest price, not the chart's, which may show the past.
     const last = input.type === 'limit' ? await deps.latest(input.provider, input.symbol) : (input.referencePrice ?? null);
@@ -68,7 +68,7 @@ export async function sendChartOrder(input: PaperOrderInput, settings: TradeSett
 }
 
 /** A dragged line's new price. Nothing is sent while dragging order lines is off. */
-export async function moveOrder(order: PaperOrder, field: LineField, price: number, settings: TradeSettings, deps: ChartOrderDeps = DEPS): Promise<void> {
+export async function moveOrder(order: PaperOrder, field: LineField, price: number, settings: TradeSettings, deps: ChartOrderDeps = CHART_ORDER_DEPS): Promise<void> {
   if (!settings.dragOrderLine) return;
   const question = { title: 'Move order?', text: `Change the ${FIELD_LABEL[field]} of the ${describeOrder(order)} to ${fmtSize(price)}.`, confirmLabel: 'Move order' };
   try {
@@ -84,7 +84,7 @@ export async function moveOrder(order: PaperOrder, field: LineField, price: numb
   }
 }
 
-export async function cancelFromChart(order: PaperOrder, settings: TradeSettings, deps: ChartOrderDeps = DEPS): Promise<void> {
+export async function cancelFromChart(order: PaperOrder, settings: TradeSettings, deps: ChartOrderDeps = CHART_ORDER_DEPS): Promise<void> {
   const question = { title: 'Cancel order?', text: `Cancel the ${describeOrder(order)}.`, confirmLabel: 'Cancel order' };
   if (!(await confirmTrade('cancel', settings, question))) return;
   try {

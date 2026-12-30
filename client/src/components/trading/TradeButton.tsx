@@ -8,6 +8,8 @@ import { TradeSettingsDialog } from './TradeSettingsDialog';
 const useTradeDialog = create<{ open: 'ticket' | 'settings' | null }>(() => ({ open: null }));
 const show = (open: 'ticket' | 'settings' | null) => useTradeDialog.setState({ open });
 
+export const openTradeSettings = (): void => show('settings');
+
 export function TradeDialogs() {
   const open = useTradeDialog((s) => s.open);
   if (open === 'ticket') return <OrderTicket onClose={() => show(null)} />;

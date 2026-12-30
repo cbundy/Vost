@@ -5,11 +5,12 @@ import { cleanNumber, createDomModel, formatSigned, formatSize, GROUPINGS, stepD
 import { DOM_COLUMNS } from '../../lib/domSettings';
 import { subscribeOrderFlow } from '../../lib/orderFlow';
 import type { LiveStatus } from '../../lib/providers/http';
-import { useTopKeydown } from '../../lib/useDialogKeys';
 import { marketOf } from '../../state/chart';
 import { useChart } from '../../state/chartContext';
 import { useStore } from '../../state/store';
-import { ChevronDownIcon, GearIcon, ResetIcon } from '../Icons';
+import { GearIcon, ResetIcon } from '../Icons';
+import { DomMenu } from './DomMenu';
+import { DomTradeTools } from './DomTradeTools';
 import { DomLadderCanvas, type DomLadderHandle, type LadderTotals } from './DomLadderCanvas';
 import { DomSettingsSheet } from './DomSettingsSheet';
 import { shownColumns } from './ladderPaint';
@@ -111,7 +112,8 @@ function Ladder({ market, providerId, symbol }: { market: string; providerId: st
         </button>
       </div>
       <div className="dom-tools">
-        <SizeMenu tick={feed?.tick ?? null} grouping={grouping} onPick={(g) => setGrouping(market, g)} />
+        <DomTradeTools />
+        <StepMenu tick={feed?.tick ?? null} grouping={grouping} onPick={(g) => setGrouping(market, g)} />
       </div>
       <div className="dom-chips">
         {DOM_COLUMNS.map((c) =>
@@ -152,7 +154,7 @@ function Ladder({ market, providerId, symbol }: { market: string; providerId: st
         ))}
       </div>
       {feed && feed.hasBook && step !== null ? (
-        <DomLadderCanvas ref={ladder} model={feed.model} step={step} settings={settings} onTotals={onTotals} />
+        <DomLadderCanvas ref={ladder} provider={providerId} symbol={symbol.trim().toUpperCase()} model={feed.model} step={step} settings={settings} onTotals={onTotals} />
       ) : (
         <p className="dom-note" role="status">
           Waiting for the order book
@@ -164,65 +166,11 @@ function Ladder({ market, providerId, symbol }: { market: string; providerId: st
 }
 
 /** The grouping presets, each shown as its price step. */
-function SizeMenu({ tick, grouping, onPick }: { tick: number | null; grouping: Grouping; onPick: (g: Grouping) => void }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+function StepMenu({ tick, grouping, onPick }: { tick: number | null; grouping: Grouping; onPick: (g: Grouping) => void }) {
   const label = (g: Grouping): string => {
     if (tick === null) return `×${g}`;
     const step = cleanNumber(tick * g);
     return step.toFixed(Math.max(2, stepDecimals(step)));
   };
-  useTopKeydown(open, (ev) => {
-    if (ev.key !== 'Escape') return;
-    ev.preventDefault();
-    setOpen(false);
-    trigger.current?.focus();
-  });
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (ev: MouseEvent) => {
-      if (!wrap.current?.contains(ev.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
-  return (
-    <div className="dom-size" ref={wrap}>
-      <button
-        ref={trigger}
-        type="button"
-        className="ghost dom-size-trigger"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Price step ${label(grouping)}`}
-        title="Price step"
-        disabled={tick === null}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {label(grouping)}
-        <ChevronDownIcon />
-      </button>
-      {open && (
-        <div className="dom-size-menu" role="menu" aria-label="Price step">
-          {GROUPINGS.map((g) => (
-            <button
-              key={g}
-              type="button"
-              className="dom-size-item"
-              role="menuitemradio"
-              aria-checked={g === grouping}
-              onClick={() => {
-                onPick(g);
-                setOpen(false);
-                trigger.current?.focus();
-              }}
-            >
-              {label(g)}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return <DomMenu name="Price step" value={grouping} options={GROUPINGS} text={label} disabled={tick === null} onPick={onPick} />;
 }

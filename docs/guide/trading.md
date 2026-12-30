@@ -82,23 +82,25 @@ Open them from the menu beside **Trade**. Each change is saved at once, on the s
 | | Market slippage cap | An opening market order is refused when its price has moved further than this from the price you saw; closes allow 5% |
 | Sound | Sound on fill | A sound (Pluck, Ping, Siren, Ringtone, Techno or Pop) and its volume, played when an order fills while Vost is open. The triangle plays it now, even with the sound off |
 | Session | Keep the trading key on this browser, Pause one-click after | How long [one-click trading](#one-click-trading-session-rules) stays on |
-| Chart | Size presets | The four USD amounts on the order ticket |
+| Chart | Size presets | The four USD amounts of the order ticket, the [price ladder](order-flow.md#trading-from-the-ladder) and the [quick trade pill](#the-quick-trade-pill) |
 | | Futures size presets | Up to ten quantities, for futures |
 | | Show on chart... | Orders, Positions, Fills and PnL: what the chart is to draw of the account |
-| | Drag an order line to move it, Quick trade pill, One-click ladder orders | For order lines on the chart and the price ladder |
+| | Drag an order line to move it, Quick trade pill, One-click ladder orders | For order lines on the chart and orders on the [price ladder](order-flow.md#trading-from-the-ladder) |
 
-There is no price ladder yet: the One-click ladder orders choice is saved for it. The others are described under [Trading on the chart](#trading-on-the-chart).
+With **One-click ladder orders** off, the ladder asks before every order, whatever New orders says. The others are described under [Trading on the chart](#trading-on-the-chart).
 
 ![Show on chart](../evidence/trading-settings/trading-settings-show-on-chart-desktop.png)
 
 ### One-click trading session rules
 
-One-click orders come with the price ladder. Whether they are turned on belongs to one browser and is never sent to the server.
+One-click orders are turned on with the **Trade** switch of the [price ladder](order-flow.md#trading-from-the-ladder). Whether it is on belongs to one browser and is never sent to the server.
 
 - With **Keep the trading key on this browser** on, it is remembered across visits for up to 180 days. With it off, you turn it on again each time you open or reload Vost.
 - It turns off after the **Pause one-click after** time with no activity (mouse or keyboard) in any Vost tab. Time with Vost closed counts too.
 
 ## Trading on the chart
+
+You can also trade from the Orderbook panel: see [Trading from the ladder](order-flow.md#trading-from-the-ladder).
 
 A chart of a server market shows the Paper account's rows for that market. Each chart in a [layout](layouts.md) shows its own. Nothing is drawn with the Demo provider or a CSV dataset.
 

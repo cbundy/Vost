@@ -6,7 +6,7 @@ The [Orderbook panel](#orderbook-and-dom) shows both as a price ladder, the DOM.
 
 ## Orderbook and DOM
 
-Choose **Orderbook** in the **Panels** menu of the chart toolbar. It shows the chart's market as a ladder: one row per price step, resting sell orders (asks) above, resting buy orders (bids) below. It only shows data; you cannot place orders from it. Drag the panel's left edge to give the columns more room.
+Choose **Orderbook** in the **Panels** menu of the chart toolbar. It shows the chart's market as a ladder: one row per price step, resting sell orders (asks) above, resting buy orders (bids) below. You can also [trade from it](#trading-from-the-ladder) on the Paper account. Drag the panel's left edge to give the columns more room.
 
 ![The DOM ladder beside a BTC chart](../evidence/order-flow-dom/order-flow-dom-ladder-desktop.png)
 
@@ -45,6 +45,38 @@ The menu above the chips sets how much price one row covers: 1, 2, 5, 10, 25, 50
 The ladder starts centred on the last price and then stays where it is, so prices do not move under your pointer. Scroll with the wheel, by dragging on a touchscreen, or with the arrow and Page keys once the ladder has the focus. The **Recentre** button (or Home) brings the last price back to the middle.
 
 The ladder has its own price scale: its rows do not line up with the chart's price axis.
+
+### Trading from the ladder
+
+The row under the **DOM** title has a **Trade** switch, a menu with your four size presets and a gear that opens [Trade settings](trading.md#trade-settings). Every order placed here is a [Paper order](trading.md); nothing goes to an exchange.
+
+![The order size menu in the DOM header](../evidence/trading-dom/trading-dom-sizes-desktop.png)
+
+With **Trade** on, a click (or a tap) on the **left half** of a row buys at that row's price and on the **right half** sells, for the chosen amount in USD. The row under the pointer shows what each half sends:
+
+| Half | Below the last price | At the last price | Above the last price |
+|---|---|---|---|
+| Left | Buy limit | Buy limit | Buy stop |
+| Right | Sell stop | Sell limit | Sell limit |
+
+So a click never places a limit through the market. Before the first trade arrives there is no last price: the order is a limit and Vost always asks about it.
+
+![The two halves of a hovered row](../evidence/trading-dom/trading-dom-armed-desktop.png)
+
+A click sends at once only with **One-click ladder orders** on and **New orders** off under Ask before sending; otherwise Vost [asks first](trading.md#confirmations). On a touchscreen, dragging still scrolls the ladder and places nothing. **Trade** turns itself off under the [one-click session rules](trading.md#one-click-trading-session-rules). It and the size menu are unavailable while trading is.
+
+![Confirming an order clicked on the ladder](../evidence/trading-dom/trading-dom-confirm-desktop.png)
+
+#### Your orders and position on the ladder
+
+Each open order of the market shows on the row of its price, in the colour of its side, with its type and size; a stop-limit order shows on both its stop and its limit until the stop is reached. The position shows on the row of its average entry price as **Long** or **Short**, in a dashed box. With a wider [price step](#price-step), a row stands for every price in it.
+
+- Press the **x** on an order (or the order itself) to cancel it. It asks first if **Cancels** is on.
+- Drag an order to another row to change its price. It asks first if **Changes** is on; **Escape** during the drag puts it back. Turning **Drag an order line to move it** off stops this.
+
+Both work whether **Trade** is on or off.
+
+![An order on the ladder after it was moved, with the position](../evidence/trading-dom/trading-dom-moved-desktop.png)
 
 ### DOM settings and themes
 

@@ -8,8 +8,11 @@ import {
 } from '../../lib/domLadder';
 import { DOM_COLUMNS, type DomColumnId, type DomSettings } from '../../lib/domSettings';
 import { rgba } from '../../lib/theme';
+import { ladderOrder, orderLabel, paintMarkers, type LaidMarker } from './ladderOrders';
+import { ROW_HEIGHT, rowTop } from './ladderRows';
 
-export const ROW_HEIGHT = 14;
+export { ROW_HEIGHT, rowAt, rowTop } from './ladderRows';
+
 /** Kept free at the right of the COB column for the faint price labels. */
 const LABEL_GUTTER = 52;
 const SLIVER = 3;
@@ -20,6 +23,9 @@ export interface LadderPaint {
   /** The row drawn in the middle. */
   center: number;
   hover: number | null;
+  /** One-click is armed and the pointer is on the hovered row: tint its halves; `x` is the pointer's, null over a marker. */
+  armed: { x: number } | null;
+  markers: readonly LaidMarker[];
   width: number;
   height: number;
   settings: DomSettings;
@@ -35,15 +41,6 @@ export interface LadderPaint {
 
 export function shownColumns(settings: DomSettings): typeof DOM_COLUMNS {
   return DOM_COLUMNS.filter((c) => c.id === 'cob' || settings[c.id]);
-}
-
-/** The top of a row; higher prices are higher up. */
-export function rowTop(row: number, center: number, height: number): number {
-  return Math.round(height / 2 - ROW_HEIGHT / 2) - (row - center) * ROW_HEIGHT;
-}
-
-export function rowAt(y: number, center: number, height: number): number {
-  return center - Math.floor((y - Math.round(height / 2 - ROW_HEIGHT / 2)) / ROW_HEIGHT);
 }
 
 export function paintLadder(ctx: CanvasRenderingContext2D, p: LadderPaint): void {
@@ -68,8 +65,19 @@ export function paintLadder(ctx: CanvasRenderingContext2D, p: LadderPaint): void
   }
 
   if (p.hover !== null) {
-    ctx.fillStyle = rgba(p.ink, 0.07);
-    ctx.fillRect(0, rowTop(p.hover, center, height), width, ROW_HEIGHT);
+    const y = rowTop(p.hover, center, height);
+    if (p.armed) {
+      for (const [from, color, at] of [
+        [0, up, p.armed.x < width / 2],
+        [width / 2, down, p.armed.x >= width / 2],
+      ] as const) {
+        ctx.fillStyle = rgba(color, at ? 0.36 : 0.18);
+        ctx.fillRect(from, y, width / 2, ROW_HEIGHT);
+      }
+    } else {
+      ctx.fillStyle = rgba(p.ink, 0.07);
+      ctx.fillRect(0, y, width, ROW_HEIGHT);
+    }
   }
   ctx.fillStyle = p.grid;
   for (const c of columns.slice(1)) ctx.fillRect(Math.round(x.get(c.id)!.left), 0, 1, height);
@@ -208,6 +216,32 @@ export function paintLadder(ctx: CanvasRenderingContext2D, p: LadderPaint): void
     if (row % 5 !== 0 || row === view.last || row === p.hover) continue;
     ctx.fillText(formatRowPrice(row, p.step), cob.left + cob.width - 8, rowTop(row, center, height) + ROW_HEIGHT / 2 + 0.5);
   }
+
+  // What a click on each half sends, either side of the middle, moved left where the row's markers need the room.
+  if (p.armed && p.hover !== null) {
+    const y = rowTop(p.hover, center, height);
+    ctx.font = `600 10px ${p.font}`;
+    ctx.textAlign = 'left';
+    let edge = Math.min(width, ...p.markers.filter((m) => m.marker.row === p.hover).map((m) => m.x));
+    // Right to left: the sell label starts at the middle, the buy label ends there.
+    for (const [x, color, start] of [
+      [(width * 3) / 4, down, width / 2 + 2],
+      [width / 4, up, -1],
+    ] as const) {
+      const text = orderLabel(ladderOrder(x, width, p.hover, p.step, view.lastPrice));
+      const w = ctx.measureText(text).width + 8;
+      const left = start < 0 ? Math.min(width / 2 - 2, edge - 2) - w : Math.min(start, edge - 2 - w);
+      ctx.fillStyle = p.ground;
+      ctx.fillRect(left, y + 1, w, ROW_HEIGHT - 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(left, y + ROW_HEIGHT - 2, w, 2);
+      ctx.fillStyle = p.ink;
+      ctx.fillText(text, left + 4, y + ROW_HEIGHT / 2);
+      edge = left;
+    }
+  }
+
+  paintMarkers(ctx, p.markers, p);
 
   const tag = (row: number): void => {
     const y = rowTop(row, center, height);
