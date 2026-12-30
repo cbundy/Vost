@@ -6145,6 +6145,118 @@ a:hover {
   background: var(--accent);
 }
 
+/* the open layouts as tabs: the strip scrolls sideways under no scrollbar, "+" stays beside it */
+.layout-tabs {
+  display: flex;
+  flex: 0 1 auto;
+  align-self: stretch;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.layout-tabs-strip {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: flex-end;
+  min-width: 0;
+  padding: 0 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.layout-tabs-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.layout-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 5px 0 9px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  color: var(--muted);
+}
+
+.topbar .layout-tab-btn {
+  height: 100%;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+/* the tab lights up as a whole, not the button inside it */
+.topbar .layout-tab-btn:hover:not(:disabled) {
+  background: transparent;
+  border: 0;
+}
+
+.layout-tab .layout-name {
+  max-width: 150px;
+}
+
+.topbar button.layout-tab-close,
+.layout-tab-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.topbar button.layout-tab-close {
+  opacity: 0;
+}
+
+.topbar .layout-tab:hover button.layout-tab-close,
+.topbar .layout-tab:focus-within button.layout-tab-close,
+.topbar .layout-tab.selected button.layout-tab-close {
+  opacity: 1;
+}
+
+.topbar .layout-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.layout-tabs-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px 8px 0;
+  background: var(--border-2);
+}
+
+.topbar button.layout-tab-new {
+  flex: none;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
 .lm-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -6199,6 +6311,14 @@ a:hover {
   padding: 6px 10px 2px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.lm-menu .lm-current .lm-recent-name {
+  font-weight: 600;
+}
+
+.lm-menu .lm-tab .lm-sub {
+  flex: none;
 }
 
 .lm-menu .lm-recent {

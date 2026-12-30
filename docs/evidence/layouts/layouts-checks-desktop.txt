@@ -12,27 +12,27 @@ reloaded: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-C
 sync defaults: SYNC Symbol=false Interval=false Crosshair=true Time=false Price scale=false Date range=false
 interval synced: 1h|1h|1h|1h
 sync reloaded: Symbol=false Interval=true Crosshair=true Time=false Price scale=false Date range=false timeframes=1h|1h|1h|1h
-menu: name=Unnamed items=Unnamed DEMO-BEAR, 1h | New layout... | Save as template... | Open layout... . | Templates... | Save layout Ctrl + S | Make a copy... | Rename... | Download chart data... autosave=true state={"autosave":true,"current":"Unnamed","names":["Unnamed:4"],"updatedAt":1798549769965}
-renamed: {"autosave":true,"current":"Grid","names":["Grid:4"],"updatedAt":1798549769965}
-ctrl+s: defaultPrevented=true updatedAt 1798549769965 -> 1798549773175
+menu: name=Unnamed items=Unnamed DEMO-BEAR, 1h | New layout... | Save as template... | Open layout... . | Templates... | Save layout Ctrl + S | Make a copy... | Rename... | Download chart data... autosave=true state={"autosave":true,"current":"Unnamed","names":["Unnamed:4"],"updatedAt":1798593038866}
+renamed: {"autosave":true,"current":"Grid","names":["Grid:4"],"updatedAt":1798593038866}
+ctrl+s: defaultPrevented=true updatedAt 1798593038866 -> 1798593042685
 download: options=Active chart|All charts file=DEMO-BEAR_1h.csv
-copy: {"autosave":true,"current":"Solo","names":["Grid:4","Solo:4"],"updatedAt":1798549773798}
+copy: {"autosave":true,"current":"Solo","names":["Grid:4","Solo:4"],"updatedAt":1798593043430}
 solo: cells=1 shown=1 active=0 topbar=DEMO titles=DEMO overflowX=false
-solo saved: {"autosave":true,"current":"Solo","names":["Grid:4","Solo:1"],"updatedAt":1798549774379}
+solo saved: {"autosave":true,"current":"Solo","names":["Grid:4","Solo:1"],"updatedAt":1798593044142}
 recent: Grid DEMO-BEAR, 1h
 grid back: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false
 open dialog: Grid DEMO-BEAR, 1h - 4 charts - current 🗑 | Solo DEMO, 1h - 1 chart 🗑
 opened Solo: cells=1 shown=1 active=0 topbar=DEMO titles=DEMO overflowX=false
 created: cells=1 shown=1 active=0 topbar=DEMO titles=DEMO overflowX=false
-created: {"autosave":true,"current":"Fresh","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798549776486}
-unsaved: label=Unsaved changes title=Fresh (unsaved changes) state={"autosave":false,"current":"Fresh","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798549776486}
+created: {"autosave":true,"current":"Fresh","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798593046764}
+unsaved: label=Unsaved changes title=Layouts state={"autosave":false,"current":"Fresh","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798593046764}
 unsaved dialog: Cancel|Don't save|Save
 saved on leave: Fresh timeframe=4h
-named reloaded: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false name=Grid autosave=false state={"autosave":false,"current":"Grid","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798549773175}
+named reloaded: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false name=Grid autosave=false state={"autosave":false,"current":"Grid","names":["Grid:4","Solo:1","Fresh:1"],"updatedAt":1798593042685}
 menu search: Solo DEMO, 1h
 templates: Four charts DEMO-BEAR, 1h · 4 charts Use | Single chart DEMO, 1h Use
 my layouts: all=3 search=1
-template used: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false name=Four charts state={"autosave":false,"current":"Four charts","names":["Grid:4","Solo:1","Fresh:1","Four charts:4"],"updatedAt":1798549784027}
+template used: cells=4 shown=4 active=1 topbar=DEMO-BEAR titles=DEMO|DEMO-BEAR|DEMO-BEAR|DEMO-BEAR overflowX=false name=Four charts state={"autosave":false,"current":"Four charts","names":["Grid:4","Solo:1","Fresh:1","Four charts:4"],"updatedAt":1798593056163}
 custom hover: lit=6
 custom reloaded: cells=6 trinity pressed=true
 price scale: linear drag alike
@@ -41,3 +41,31 @@ price scale: auto again alike
 look standard: {"head":2,"rows":4,"panes":0,"toolbar":2,"axis":2} scaleButtons=1
 look clean: {"head":0,"rows":0,"panes":0,"toolbar":0,"axis":2} scaleButtons=0
 look clean, one chart: {"head":1,"rows":2,"panes":0,"toolbar":1,"axis":1}
+tabs fresh: Unnamed*
+tabs Delete on the only tab: Unnamed*
+tabs one tab: {"order":true,"selectedShown":true,"overflows":false,"scrollLeft":0,"scrollbar":0,"navHeight":40,"newShown":true,"pageOverflows":false}
+tabs after +: Unnamed Unnamed*
+tabs + from the first tab: Unnamed Unnamed* Swing
+tabs renamed: Unnamed Scalp* Swing
+tabs Cancel: Unnamed Scalp* Swing
+tabs Cancel: Unnamed Scalp* Swing
+tabs Cancel: Unnamed Scalp* Swing
+tabs close buttons with the pointer on the first tab: 110
+tabs hovered tab's button background: rgba(0, 0, 0, 0)
+tabs menu: OPEN TABS | Unnamed DEMO, 1d | Scalp DEMO, 1w | Swing DEMO, 1h | current=Scalp
+tabs from the menu: Unnamed Scalp Swing*
+tabs arrows only move the focus: Unnamed Scalp Swing*
+tabs Enter: Unnamed* Scalp Swing
+tabs Space: Unnamed Scalp Swing*
+tabs Delete: Unnamed Swing*
+tabs closed the current tab: Swing*
+tabs layouts still saved: Unnamed Swing Scalp
+tabs reopened: Swing Scalp*
+tabs the last tab picks its left neighbour: Swing Scalp*
+tabs middle click: Scalp*
+tabs many tabs, the last selected: {"order":true,"selectedShown":true,"overflows":true,"scrollLeft":402,"scrollbar":0,"navHeight":40,"newShown":true,"pageOverflows":false}
+tabs first tab selected from the menu: {"order":true,"selectedShown":true,"overflows":true,"scrollLeft":0,"scrollbar":0,"navHeight":40,"newShown":true,"pageOverflows":false}
+tabs scroll: end=402 wheel=300
+tabs tenth tab selected: {"order":true,"selectedShown":true,"overflows":true,"scrollLeft":300,"scrollbar":0,"navHeight":40,"newShown":true,"pageOverflows":false}
+tabs reloaded: Scalp Unnamed Unnamed Unnamed Unnamed Unnamed Unnamed Unnamed Unnamed Unnamed* Unnamed Unnamed Unnamed
+tabs reloaded: {"order":true,"selectedShown":true,"overflows":true,"scrollLeft":117,"scrollbar":0,"navHeight":40,"newShown":true,"pageOverflows":false}

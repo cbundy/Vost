@@ -562,6 +562,78 @@
   padding: 0 16px;
   min-width: 0;
   border-bottom: 1px solid var(--border);
+  /* a shade under the chart toolbar, so that the selected tab joins the toolbar (stills 0412 and 2110) */
+  background: var(--bg);
+}
+
+:root[data-theme='openmarket'][data-mode='light'] .topbar-om .topbar-nav,
+:root[data-theme='openmarket'][data-mode='cream'] .topbar-om .topbar-nav {
+  background: var(--panel-3);
+}
+
+/* the tab strip sits one nav gap after the layouts button and reaches over the nav row's bottom rule */
+:root[data-theme='openmarket'] .topbar-om .layout-tabs {
+  margin: 0 0 -1px -8px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .layout-tab:not(.selected):hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:root[data-theme='openmarket'] .topbar-om .layout-tab.selected {
+  border-color: var(--border);
+  background: var(--bg-2);
+  color: var(--text);
+}
+
+/* the selected tab's flared foot: a quarter circle of the tab's colour and rule on either side */
+:root[data-theme='openmarket'] .topbar-om .layout-tab.selected::before,
+:root[data-theme='openmarket'] .topbar-om .layout-tab.selected::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+}
+
+:root[data-theme='openmarket'] .topbar-om .layout-tab.selected::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 0, transparent 7px, var(--border) 7px, var(--border) 8px, var(--bg-2) 8px);
+}
+
+:root[data-theme='openmarket'] .topbar-om .layout-tab.selected::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 0, transparent 7px, var(--border) 7px, var(--border) 8px, var(--bg-2) 8px);
+}
+
+/* a rule between two tabs, neither of them selected */
+:root[data-theme='openmarket'] .topbar-om .layout-tab:not(.selected):not(:last-child):not(:has(+ .selected))::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: 7px;
+  width: 1px;
+  height: 16px;
+  background: var(--border-2);
+}
+
+:root[data-theme='openmarket'] .topbar-om button.layout-tab-close:hover,
+:root[data-theme='openmarket'] .topbar-om button.layout-tab-new:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:root[data-theme='openmarket'] .topbar-om .layout-name-btn[aria-expanded='true'] {
+  background: var(--hover);
+}
+
+:root[data-theme='openmarket'] .topbar-om .layout-name-btn[aria-expanded='true'] > .topbar-icon:last-child {
+  transform: rotate(180deg);
+}
+
+:root[data-theme='openmarket'] .lm-menu .lm-heading {
+  font-weight: 600;
 }
 
 :root[data-theme='openmarket'] .topbar-om .brand {
