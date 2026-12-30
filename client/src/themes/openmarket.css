@@ -341,6 +341,12 @@
   color: var(--ink-strong);
 }
 
+/* A chart corner toggle that is on (Show trades): the ghost rules above would hide it. */
+:root[data-theme='openmarket'] .chart-toolbar > button.ghost.active {
+  background: var(--active);
+  color: var(--text);
+}
+
 :root[data-theme='openmarket'] button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
@@ -655,6 +661,19 @@
   gap: 8px;
 }
 
+/* The symbol box and the provider select: one height. The open box is the search panel's input and keeps its own size. */
+:root[data-theme='openmarket'] .topbar-om .topbar-symbol .symbol-search:not(.open) input {
+  box-sizing: border-box;
+  width: 180px;
+  height: 32px;
+  text-overflow: ellipsis;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-symbol select {
+  box-sizing: border-box;
+  height: 32px;
+}
+
 :root[data-theme='openmarket'] .topbar-om .topbar-chart-controls {
   display: flex;
   align-items: center;
@@ -769,8 +788,7 @@
   margin-left: auto;
 }
 
-:root[data-theme='openmarket'] .topbar-om .topbar-pinned button,
-:root[data-theme='openmarket'] .topbar-om .topbar-pinned .badge {
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned button {
   height: 32px;
   min-width: 32px;
   border-radius: 8px;
@@ -786,9 +804,49 @@
   justify-content: center;
 }
 
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned .pine-toggle {
+  justify-content: center;
+  padding: 0 6px;
+}
+
 :root[data-theme='openmarket'] .topbar-om .topbar-pinned .pine-toggle:has(.btn-label) {
-  width: auto;
   padding: 0 10px;
+}
+
+/*
+ * One box for the group's controls, not for the rows of their pop-ups: flat until hovered, pressed or open.
+ * Live and Replay drop the badge look (Live's dot alone gives its state), Pine its pill.
+ */
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > * > button {
+  border-color: transparent;
+  background: transparent;
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button.badge,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button.pine-toggle {
+  color: var(--muted);
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button:hover:not(:disabled),
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > * > button:hover:not(:disabled) {
+  background: rgba(var(--ink-rgb, 255, 255, 255), 0.05);
+  color: var(--text);
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button.active,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button[aria-pressed='true'],
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button[aria-expanded='true'],
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > * > button.active,
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > * > button[aria-pressed='true'],
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > * > button[aria-expanded='true'] {
+  background: var(--active);
+  color: var(--text);
+}
+
+:root[data-theme='openmarket'] .topbar-om .topbar-pinned > button svg {
+  width: 16px;
+  height: 16px;
 }
 
 :root[data-theme='openmarket'] .topbar-om .topbar-pinned .topbar-more-pop {
@@ -852,6 +910,10 @@
     flex: none;
     width: 84px;
   }
+
+  :root[data-theme='openmarket'] .topbar-om .topbar-symbol .symbol-search:not(.open) input {
+    width: 100%;
+  }
 }
 
 /* frame: left toolbar (docs/spikes/openmarket-theme/tokens.md "Left tool sidebar") */
@@ -888,6 +950,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* The divider sits under the button column, which is left of the rail's middle: the arrows take its right side. */
+:root[data-theme='openmarket'] .drawing-rail > .rail-divider {
+  align-self: flex-start;
+  margin-left: 5px;
 }
 
 :root[data-theme='openmarket'] .drawing-rail .rail-btn svg {
@@ -998,19 +1066,22 @@
   border-bottom: 1px solid var(--border-2);
 }
 
-/* The section labels drop to a second line when a narrow panel has no room beside the title. */
+/* One row: the title gives way to the section buttons. The phone sheet below wraps instead. */
 :root[data-theme='openmarket'] .sidebar .drawer-head-main {
   flex: 1 1 0;
   min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  column-gap: 2px;
+  /* 1px: eight 24px buttons, their gaps and this fill the 264px panel's header exactly. */
+  column-gap: 1px;
 }
 
 :root[data-theme='openmarket'] .sidebar .drawer-title {
-  flex: 1 1 64px;
+  flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   /* The reference's 0.875rem of a 16px root; Vost's root is 14px, so the rem would come out too small. */
   font-size: 14px;
   font-weight: 600;
@@ -1020,19 +1091,18 @@
 :root[data-theme='openmarket'] .sidebar .drawer-sections {
   display: inline-flex;
   flex: none;
-  gap: 0;
+  gap: 2px;
 }
 
 :root[data-theme='openmarket'] .sidebar .drawer-sections .rail-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
+  width: 24px;
   height: 28px;
   padding: 0;
 }
 
-/* Eight sections and the longest one-word title share the 264px panel's header. */
 :root[data-theme='openmarket'] .sidebar .drawer-sections .rail-btn svg {
   width: 14px;
   height: 14px;
@@ -1293,6 +1363,14 @@
 
   :root[data-theme='openmarket'] .drawer-backdrop {
     top: 102px;
+  }
+
+  :root[data-theme='openmarket'] .sidebar.drawer .drawer-head-main {
+    flex-wrap: wrap;
+  }
+
+  :root[data-theme='openmarket'] .sidebar.drawer .drawer-title {
+    flex-basis: 64px;
   }
 
   :root[data-theme='openmarket'] .sidebar.drawer .drawer-sections .rail-btn {

@@ -1264,12 +1264,37 @@ button.icon {
   right: 10px;
   z-index: 6;
   display: flex;
+  align-items: center;
   gap: 4px;
   background: rgba(var(--wash-rgb), 0.85);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 3px;
   backdrop-filter: blur(6px);
+}
+
+/* One square box and one icon size for the corner's buttons. */
+.chart-toolbar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.chart-toolbar > button svg,
+.chart-toolbar .drawing-menu > button svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 600px) {
+  .chart-toolbar > button {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
 }
 
 .chart-empty {
@@ -1656,8 +1681,22 @@ button.icon {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  padding: 4px 9px;
+  padding: 0 9px;
   font-size: 13px;
+}
+
+/* The controls at the right of the dock's tab strip share one height and radius. */
+.dock-tabs > button {
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.dock-tabs > button.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  padding: 0;
 }
 
 .paper-mark {
