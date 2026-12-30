@@ -1,17 +1,21 @@
 /**
  * The series primitive that draws every kept trade of the Tape view, over its order book parts (`tapeBookDraw`). However
  * many trades and books arrive, `update` asks for one repaint per animation frame; a paint lays out only the trades in the
- * visible range.
+ * visible range. Zoomed in with microstructure mode on, it also marks the fractions of a second, under the prints.
  */
-import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, SeriesAttachedParameter, Time } from 'lightweight-charts';
+import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesApi, ISeriesPrimitive, ITimeScaleApi, SeriesAttachedParameter, Time } from 'lightweight-charts';
 import type { OrderFlowTrade } from '../../../../shared/orderFlow.ts';
 import { colorToHex } from '../../lib/plotStyle';
-import { layoutPrints, robustMax, type Print } from '../../lib/tapePrints';
-import type { TapeSettings } from '../../lib/tapeSettings';
+import { subSecondTicks, timeAtX } from '../../lib/tapeMicro';
+import { layoutPrints, robustMax, xAtTime, type Print, type PrintGeometry } from '../../lib/tapePrints';
+import { microEngaged, type TapeSettings } from '../../lib/tapeSettings';
 import { rgba } from '../../lib/theme';
 import { drawTapeBook, EDGE_WIDTH, hasEdge, type TapeBookData } from './tapeBookDraw';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
+
+/** Where the volume bars begin, as a share of the pane's height from the top. */
+export const VOLUME_TOP = 0.82;
 
 export interface TapeDrawing {
   /** Ascending by time, none older than `firstSecond`. */
@@ -23,7 +27,7 @@ export interface TapeDrawing {
   /** The order book parts; absent, none is drawn. */
   book?: TapeBookData;
   settings: TapeSettings;
-  colors: { buy: string; sell: string; text: string; background: string };
+  colors: { buy: string; sell: string; text: string; background: string; grid: string };
   font: string;
 }
 
@@ -36,6 +40,17 @@ const browserFrames: FrameClock = {
   request: (fn) => requestAnimationFrame(fn),
   cancel: (id) => cancelAnimationFrame(id),
 };
+
+/** Where the chart's bars stand now; null while it has none. */
+export function barGeometry(scale: Pick<ITimeScaleApi<Time>, 'getVisibleLogicalRange' | 'logicalToCoordinate'>): { x0: number; spacing: number } | null {
+  const range = scale.getVisibleLogicalRange();
+  if (!range) return null;
+  // lightweight-charts places whole bar indexes only.
+  const at = Math.floor(range.from);
+  const x = scale.logicalToCoordinate(at as never);
+  const next = scale.logicalToCoordinate((at + 1) as never);
+  return x === null || next === null ? null : { x0: x - at * (next - x), spacing: next - x };
+}
 
 /** The index of the first trade at or after `time` (ms). */
 function firstFrom(trades: readonly OrderFlowTrade[], time: number): number {
@@ -60,6 +75,35 @@ function ringedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
 
 /** A darker shade of `#rrggbb`, for the rim of a sphere. */
 const shade = (hex: string): string => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.5).toString(16).padStart(2, '0')).join('')}`;
+
+/** Microstructure: a faint line at each sub-second step left of `right`, its fraction of a second below it. */
+function drawSubSeconds(
+  ctx: CanvasRenderingContext2D,
+  right: number,
+  height: number,
+  geometry: Pick<PrintGeometry, 'firstSecond' | 'x0' | 'spacing'>,
+  drawing: TapeDrawing,
+): void {
+  const ticks = subSecondTicks(timeAtX(0, geometry), timeAtX(right, geometry), geometry.spacing);
+  const labelY = height * VOLUME_TOP - 7;
+  ctx.strokeStyle = drawing.colors.grid;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const t of ticks) {
+    // Whole pixel plus a half: a crisp hairline.
+    const x = Math.round(xAtTime(t, geometry)) + 0.5;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, labelY - 7);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 0.6;
+  ctx.fillStyle = drawing.colors.text;
+  ctx.font = `10px ${drawing.font}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const t of ticks) ctx.fillText(`.${String(t % 1000).padStart(3, '0')}`, xAtTime(t, geometry), labelY);
+  ctx.globalAlpha = 1;
+}
 
 function drawPrint(ctx: CanvasRenderingContext2D, p: Print, font: string, ground: string): void {
   const { x, y, radius, color } = p;
@@ -156,14 +200,13 @@ export class TapePrimitive implements ISeriesPrimitive<Time> {
     if (!drawing || !scale || !series) return;
     if (drawing.book) drawTapeBook(ctx, width, height, (price) => series.priceToCoordinate(price), drawing.book, drawing.settings, drawing.colors);
     const range = scale.getVisibleLogicalRange();
-    if (!range || drawing.trades.length === 0) return;
+    const bars = barGeometry(scale);
+    if (!range || !bars) return;
     const { trades, firstSecond } = drawing;
-    // lightweight-charts places whole bar indexes only.
-    const at = Math.floor(range.from);
-    const x = scale.logicalToCoordinate(at as never);
-    const next = scale.logicalToCoordinate((at + 1) as never);
-    if (x === null || next === null) return;
-    const spacing = next - x;
+    // The edge columns keep the right of the pane to themselves.
+    const edge = drawing.book && hasEdge(drawing.settings) ? width - EDGE_WIDTH : Infinity;
+    if (microEngaged(drawing.settings, scale.options().barSpacing)) drawSubSeconds(ctx, Math.min(width, edge), height, { firstSecond, ...bars }, drawing);
+    if (trades.length === 0) return;
     // Bar i reaches from i - 0.5 to i + 0.5.
     const start = firstFrom(trades, (firstSecond + Math.floor(range.from + 0.5)) * 1000);
     const end = firstFrom(trades, (firstSecond + Math.floor(range.to + 0.5) + 1) * 1000);
@@ -172,7 +215,7 @@ export class TapePrimitive implements ISeriesPrimitive<Time> {
       trades,
       start,
       end,
-      { firstSecond, x0: x - at * spacing, spacing, y: (price) => series.priceToCoordinate(price) },
+      { firstSecond, ...bars, y: (price) => series.priceToCoordinate(price) },
       drawing.settings,
       this.max.value,
       drawing.colors,
@@ -185,7 +228,6 @@ export class TapePrimitive implements ISeriesPrimitive<Time> {
     ctx.fillStyle = drawing.colors.text;
     ctx.font = `600 10px ${drawing.font}`;
     // A label that would reach into the edge columns goes to the left of its print.
-    const edge = drawing.book && hasEdge(drawing.settings) ? width - EDGE_WIDTH : Infinity;
     for (const p of seen) {
       if (p.label === undefined) continue;
       const x = p.x + p.radius + 3;

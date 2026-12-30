@@ -13,8 +13,10 @@ import {
   type RailGroup,
 } from '../lib/drawingRail';
 import { IMAGE_TOOL, MESSAGES } from '../lib/drawingImages';
+import type { ScopeKind } from '../lib/drawings';
 import { removeItems, type RemoveCounts, type RemoveKind } from '../lib/removeMenu';
 import { DrawingFlyout } from './DrawingFlyout';
+import { DrawingOptionsMenu, PhoneDrawingOptions } from './DrawingOptionsMenu';
 import { MAGNET_MODES, MagnetMenu, type MagnetMode } from './MagnetMenu';
 import { RemoveMenu } from './RemoveMenu';
 import {
@@ -29,6 +31,7 @@ import {
   LockIcon,
   MagnetIcon,
   PencilIcon,
+  SlidersIcon,
   StarIcon,
   StayIcon,
   TrashIcon,
@@ -61,6 +64,15 @@ export type DrawingControls = {
   onStayMode: () => void;
   hidden: boolean;
   onHidden: () => void;
+  /** Draw by holding. */
+  drawByHolding: boolean;
+  onDrawByHolding: () => void;
+  /** Toolbar after drawing. */
+  toolbarAfter: boolean;
+  onToolbarAfter: () => void;
+  /** Where new drawings show. */
+  newScope: ScopeKind;
+  onNewScope: (k: ScopeKind) => void;
   /** What the Remove menu's items would remove now; read on every render of the menu. */
   removeCounts: () => RemoveCounts;
   onRemove: (kind: RemoveKind) => void;
@@ -147,6 +159,43 @@ function RemoveButton({ c }: { c: DrawingControls }) {
           onClose={close}
         />
       )}
+    </div>
+  );
+}
+
+/** The sliders button: opens the Drawing options menu (click, or ArrowRight). */
+function OptionsButton({ c }: { c: DrawingControls }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const open = anchor !== null;
+  const openMenu = () => setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+  const close = useCallback((restoreFocus: boolean) => {
+    setAnchor(null);
+    if (restoreFocus) btnRef.current?.focus();
+  }, []);
+
+  return (
+    <div className="rail-group" ref={wrapRef} data-rail-group="options">
+      <button
+        ref={btnRef}
+        type="button"
+        className="ghost icon rail-btn"
+        title="Drawing options"
+        aria-label="Drawing options"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => (open ? close(false) : openMenu())}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            openMenu();
+          }
+        }}
+      >
+        <SlidersIcon />
+      </button>
+      {anchor && <DrawingOptionsMenu anchor={anchor} options={c} onPicked={() => close(true)} onClose={close} />}
     </div>
   );
 }
@@ -352,6 +401,7 @@ export function DrawingRail(c: DrawingControls) {
       <div className="rail-divider" role="separator" />
       <MagnetButton c={c} />
       {renderToggles(c)}
+      <OptionsButton c={c} />
       <RemoveButton c={c} />
     </div>
   );
@@ -486,6 +536,7 @@ export function DrawingMenu(c: DrawingControls) {
           })}
           <div className="rail-divider" role="separator" />
           <div className="menu-switches">{renderToggles(c)}</div>
+          <PhoneDrawingOptions options={c} />
           <div className="menu-remove" role="group" aria-label="Remove">
             {removeItems(c.removeCounts()).map((it) => (
               <button

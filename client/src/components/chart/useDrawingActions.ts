@@ -2,7 +2,8 @@ import { useMemo, type MutableRefObject, type RefObject } from 'react';
 import { prune } from '../../lib/drawingSelection';
 import { MOUSE_HIT } from '../../lib/drawingGeometry';
 import { copyDrawings, isClipboardEmpty, readDrawings } from '../../lib/drawingClipboard';
-import { cloneMany, paste, removeAll, removeMany, moveTo, redo, rename, reorderMany, setCells, setHidden, setLocked, setStyleFields, undo, type Drawing, type DrawingsState, type ReorderTo } from '../../lib/drawings';
+import { cloneMany, paste, removeMany, moveTo, redo, rename, reorderMany, scopeFor, setCells, setHidden, setLocked, setScope, setStyleFields, shownIn, undo, withScope, type ChartPlace, type Drawing, type DrawingsState, type ReorderTo, type ScopeKind } from '../../lib/drawings';
+import { useStore } from '../../state/store';
 import type { DrawingPrimitive } from './drawingPrimitive';
 import { TABLE_MAX, deleteColumn, deleteRow, insertColumn, insertRow, tableSize } from '../../lib/geometry/table';
 import { cellUnder } from './tableEditing';
@@ -33,6 +34,8 @@ export type TableEdit = 'addRow' | 'addColumn' | 'deleteRow' | 'deleteColumn';
 
 type Deps = {
   getState(): DrawingsState;
+  /** Where the chart is, which decides what it shows. */
+  getHere(): ChartPlace;
   setState(next: DrawingsState, persist: boolean): void;
   selectedRef: MutableRefObject<string[]>;
   primRef: MutableRefObject<DrawingPrimitive | null>;
@@ -50,7 +53,7 @@ type Deps = {
  * What the user can do to the selected drawing and to the chart's drawings: the keyboard shortcuts and the
  * right-click menu both go through these. Each edit is one undo step.
  */
-export function useDrawingActions({ getState, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, locate, deleteAll }: Deps) {
+export function useDrawingActions({ getState, getHere, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, locate, deleteAll }: Deps) {
   return useMemo(() => {
     const select = (ids: string[]) => {
       selectedRef.current = ids;
@@ -112,6 +115,8 @@ export function useDrawingActions({ getState, setState, selectedRef, primRef, co
       /** Writes style values of a drawing as one undo step (an `undefined` value removes its key). */
       setStyleFields: (id: string, partial: Readonly<Record<string, unknown>>) => apply(setStyleFields(getState(), id, partial)),
       rename: (id: string, name: string) => apply(rename(getState(), id, name)),
+      /** Changes where one drawing shows, seen from this chart, as one undo step. */
+      setScope: (id: string, kind: ScopeKind) => apply(setScope(getState(), id, scopeFor(kind, getHere()))),
       /** Locks them all, or unlocks them when every one is locked already. */
       toggleLock(ids: readonly string[]) {
         const list = getState().drawings.filter((d) => ids.includes(d.id));
@@ -123,14 +128,14 @@ export function useDrawingActions({ getState, setState, selectedRef, primRef, co
         const d = find(id);
         if (d) apply(setHidden(getState(), [id], d.hidden !== true));
       },
-      /** Moves a drawing to a paint-order index (0 is the bottom) as one undo step. */
-      moveTo: (id: string, index: number) => apply(moveTo(getState(), id, index)),
+      /** Moves a drawing to a paint-order index among those the chart shows (0 is the bottom) as one undo step. */
+      moveTo: (id: string, index: number) => apply(moveTo(getState(), id, index, getHere())),
       /** Selects exactly these drawings (the Objects panel's click). */
       selectIds(ids: readonly string[]) {
-        const live = new Set(getState().drawings.filter((d) => d.hidden !== true).map((d) => d.id));
+        const live = new Set(shownIn(getState().drawings, getHere()).filter((d) => d.hidden !== true).map((d) => d.id));
         select(ids.filter((id) => live.has(id)));
       },
-      reorder: (ids: readonly string[], to: ReorderTo) => apply(reorderMany(getState(), ids, to)),
+      reorder: (ids: readonly string[], to: ReorderTo) => apply(reorderMany(getState(), ids, to, getHere())),
       /** Copies drawings just above themselves and selects the copies. */
       clone(ids: readonly string[]) {
         const st = getState();
@@ -145,10 +150,11 @@ export function useDrawingActions({ getState, setState, selectedRef, primRef, co
         const list = ids ? getState().drawings.filter((d) => ids.includes(d.id)) : selected();
         if (list.length > 0) copyDrawings(list);
       },
-      /** Adds the clipboard's drawings to this chart's source and selects them. Returns whether anything was added. */
+      /** Adds the clipboard's drawings to this chart's source, shown where a new drawing would be, and selects them. Returns whether anything was added. */
       paste(): boolean {
         const st = getState();
-        const clip = readDrawings();
+        const scope = scopeFor(useStore.getState().drawingNewScope, getHere());
+        const clip = readDrawings().map((d) => withScope(d, scope));
         const next = paste(st, clip);
         if (next === st) return false;
         setState(next, true);
@@ -162,24 +168,24 @@ export function useDrawingActions({ getState, setState, selectedRef, primRef, co
       /** Steps the drawing history back or forward (Ctrl+Z / Ctrl+Shift+Z and the top bar's buttons), pruning the selection. */
       undo() {
         const st = getState();
-        const next = undo(st);
+        const next = undo(st, getHere());
         if (next === st) return;
         selectedRef.current = prune(selectedRef.current, next.drawings);
         setState(next, true);
       },
       redo() {
         const st = getState();
-        const next = redo(st);
+        const next = redo(st, getHere());
         if (next === st) return;
         selectedRef.current = prune(selectedRef.current, next.drawings);
         setState(next, true);
       },
       canPaste: () => !isClipboardEmpty(),
       /** Whether "Remove drawings" has anything to remove. */
-      canRemoveAll: () => removeAll(getState()) !== getState(),
+      canRemoveAll: () => shownIn(getState().drawings, getHere()).length > 0,
       removeAll: deleteAll,
     };
-  }, [getState, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, locate, deleteAll]);
+  }, [getState, getHere, setState, selectedRef, primRef, containerRef, hiddenRef, sync, edit, locate, deleteAll]);
 }
 
 export type DrawingActions = ReturnType<typeof useDrawingActions>;

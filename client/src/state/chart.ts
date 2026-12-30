@@ -204,6 +204,8 @@ export interface ChartState {
 
   /** Whether the Tape view stands in the chart's place (not persisted, not synced). */
   tape: boolean;
+  /** Whether the Tape view is zoomed in far enough for microstructure mode (not persisted, not synced). */
+  tapeMicro: boolean;
 
   /* market data */
   candles: Candle[];
@@ -286,6 +288,8 @@ export interface ChartState {
   setTimeframe(tf: Interval, opts?: { load?: boolean } & BroadcastOpt): void;
   /** Turns the Tape view on (only on a market with order flow) or off; the chart behind it is kept as it is. */
   setTape(on: boolean): void;
+  /** The Tape view reports whether microstructure is engaged. */
+  setTapeMicro(on: boolean): void;
   setBars(bars: number): void;
   loadData(): Promise<void>;
   /**
@@ -823,6 +827,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     settingsId: null,
     selectedPineId: null,
     tape: false,
+    tapeMicro: false,
     candles: [],
     dataKey: '',
     chartRange: null,
@@ -898,6 +903,9 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     },
     setTape(on) {
       set({ tape: on && orderFlowSupport(marketOf(get(), env.datasets()).providerId) });
+    },
+    setTapeMicro(on) {
+      set({ tapeMicro: on });
     },
     setBars(bars) {
       set({ bars });

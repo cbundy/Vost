@@ -25,7 +25,7 @@ export const drawingRail: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Drawing rail families: one button per family, flyouts with section headings, keyboard use, long press, last tool and favourites kept across a reload, the favourites bar (drag, clamp, kept position), Dot and Arrow cursors, the eraser with undo, and the phone menu with collapsible sections and stars',
+    'Drawing rail families: one button per family, flyouts with section headings, keyboard use, long press, last tool and favourites kept across a reload, the favourites bar (drag, clamp, kept position), Dot and Arrow cursors, the eraser with undo, the Drawing options menu (draw by holding, toolbar after drawing, a this-chart-only line on one of two charts), and the phone menu with collapsible sections and stars',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -91,6 +91,13 @@ export const drawingRail: Scenario = {
         check('the menu stays inside the screen', !!box && box.x >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box));
         await ctx.screenshot('menu-lines');
       });
+      await ctx.step('the phone menu has the Drawing options', async () => {
+        for (const name of ['Draw by holding', 'Toolbar after drawing']) check(`${name} is checked`, (await menu.getByRole('checkbox', { name, exact: true }).getAttribute('aria-checked')) === 'true');
+        for (const name of ['This chart only', 'All charts in this layout', 'All my layouts']) check(`${name} is listed`, (await menu.getByRole('radio', { name, exact: true }).count()) === 1);
+        check('This chart only is the default', (await menu.getByRole('radio', { name: 'This chart only', exact: true }).getAttribute('aria-checked')) === 'true');
+        await menu.getByRole('radio', { name: 'All my layouts', exact: true }).scrollIntoViewIfNeeded();
+        await ctx.screenshot('menu-options');
+      });
       await ctx.step('a star puts a tool in the favourites bar', async () => {
         await menu.getByRole('button', { name: 'Favorite Ray', exact: true }).tap();
         check('menu stays open after a star', (await menuBtn.getAttribute('aria-expanded')) === 'true');
@@ -127,9 +134,127 @@ export const drawingRail: Scenario = {
         check(`${f.label} has aria-pressed`, (await b.getAttribute('aria-pressed')) !== null);
       }
       check('Cross pressed at start', await pressedOf('Cross'));
-      for (const name of ['Magnet', 'Stay in drawing mode', 'Lock all drawings', 'Hide all drawings', 'Remove']) check(`${name} stays below the divider`, await groupBtn(name).isVisible());
+      for (const name of ['Magnet', 'Stay in drawing mode', 'Lock all drawings', 'Hide all drawings', 'Drawing options', 'Remove']) check(`${name} stays below the divider`, await groupBtn(name).isVisible());
     });
     await ctx.screenshot('rail');
+
+    const optionsBtn = groupBtn('Drawing options');
+    const options = page.getByRole('menu', { name: 'Drawing options' });
+    const option = (name: string) => options.getByRole(/holding|drawing/.test(name) ? 'menuitemcheckbox' : 'menuitemradio', { name, exact: true });
+    const checked = async (name: string) => (await option(name).getAttribute('aria-checked')) === 'true';
+    const choose = async (name: string) => {
+      await optionsBtn.click();
+      await option(name).click();
+    };
+    const clearDrawings = async () => {
+      await groupBtn('Remove').click();
+      const item = page.getByRole('menuitem', { name: /^Remove \d+ Tools?$/ });
+      if (await item.isDisabled()) return page.keyboard.press('Escape');
+      page.once('dialog', (d) => void d.accept());
+      await item.click();
+    };
+    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 12 });
+      await page.mouse.up();
+    };
+    const toolbar = page.locator('.drawing-toolbar');
+    const pickTrendLine = async () => {
+      await chevron('Lines').click();
+      await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
+    };
+
+    await ctx.step('Drawing options: the menu, its defaults, the keyboard', async () => {
+      await optionsBtn.focus();
+      await page.keyboard.press('ArrowRight');
+      await options.waitFor();
+      check('Draw by holding and Toolbar after drawing start checked', (await checked('Draw by holding')) && (await checked('Toolbar after drawing')));
+      check('new drawings start on This chart only', await checked('This chart only'));
+      const mb = (await options.boundingBox())!;
+      const vp = page.viewportSize()!;
+      check('the menu is inside the viewport', mb.x >= 0 && mb.y >= 0 && mb.x + mb.width <= vp.width && mb.y + mb.height <= vp.height, JSON.stringify(mb));
+      await ctx.screenshot('options');
+      await page.keyboard.press('Escape');
+      check('Escape closes it with focus back', (await options.count()) === 0 && (await optionsBtn.evaluate((el) => el === document.activeElement)));
+    });
+
+    await ctx.step('Draw by holding off and Toolbar after drawing off, kept across a reload', async () => {
+      await clearDrawings();
+      await choose('Draw by holding');
+      await choose('Toolbar after drawing');
+      await page.waitForTimeout(700);
+      await page.reload();
+      await ctx.waitForChart();
+      await optionsBtn.click();
+      check('both are off after a reload', !(await checked('Draw by holding')) && !(await checked('Toolbar after drawing')));
+      await page.keyboard.press('Escape');
+      await pickTrendLine();
+      const [a, b] = [await at(0.3, 0.6), await at(0.6, 0.4)];
+      await drag(a, b);
+      check('a press, drag and release places nothing', (await stored()).length === 0);
+      await page.mouse.click(b.x, b.y);
+      check('the next click places the line', (await stored()).length === 1);
+      await page.waitForTimeout(300);
+      check('nothing is selected, so no floating toolbar', (await toolbar.count()) === 0);
+      await choose('Draw by holding');
+      await choose('Toolbar after drawing');
+      await clearDrawings();
+      await pickTrendLine();
+      await drag(a, b);
+      check('with both on again, one drag places the line', (await stored()).length === 1);
+      await toolbar.waitFor();
+      check('and its toolbar shows', (await toolbar.count()) === 1);
+      await clearDrawings();
+    });
+
+    await ctx.step('This chart only: a line drawn on one of two charts is not on the other', async () => {
+      await page.getByRole('button', { name: 'Select layout' }).click();
+      await page.getByRole('button', { name: '2 charts side by side', exact: true }).click();
+      const cells = page.locator('.chart-cell');
+      await cells.nth(1).locator('.chart-container canvas').first().waitFor();
+      await page.waitForTimeout(1200);
+      const point = async (n: number, fx: number, fy: number) => {
+        const b = (await cells.nth(n).locator('.chart-container').boundingBox())!;
+        return { x: b.x + b.width * fx, y: b.y + b.height * fy };
+      };
+      const activate = async (n: number) => {
+        const p = await point(n, 0.1, 0.1);
+        await page.mouse.click(p.x, p.y);
+        await page.waitForTimeout(300);
+      };
+      // only the active chart's panel shows the rail's counts, and each chart has its own rail
+      const inCell = async (n: number) => {
+        await activate(n);
+        const cellRail = cells.nth(n).getByRole('toolbar', { name: 'Drawing tools', exact: true });
+        await cellRail.getByRole('button', { name: 'Remove', exact: true }).click();
+        const label = await page.getByRole('menuitem', { name: /^Remove \d+ Tools?$/ }).textContent();
+        await page.keyboard.press('Escape');
+        return label;
+      };
+      await activate(0);
+      const firstRail = cells.nth(0).getByRole('toolbar', { name: 'Drawing tools', exact: true });
+      await firstRail.getByRole('button', { name: 'Open Lines tools', exact: true }).click();
+      await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
+      await drag(await point(0, 0.25, 0.6), await point(0, 0.65, 0.35));
+      check('the line is stored for this chart only', (await stored()).length === 1 && JSON.stringify((await stored() as { scope?: { chart?: string } }[])[0].scope?.chart) === '"chart-1"');
+      check('the first chart has it', (await inCell(0)) === 'Remove 1 Tool');
+      check('the second chart does not', (await inCell(1)) === 'Remove 0 Tools');
+      const mid = await point(1, 0.45, 0.475);
+      await page.mouse.click(mid.x, mid.y);
+      await page.waitForTimeout(300);
+      check('a press where it would be selects nothing there', (await cells.nth(1).locator('.drawing-toolbar').count()) === 0);
+      await page.mouse.move(2, 2);
+      await ctx.screenshot('this-chart-only');
+      await activate(0);
+      await cells.nth(0).getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Remove', exact: true }).click();
+      page.once('dialog', (d) => void d.accept());
+      await page.getByRole('menuitem', { name: 'Remove 1 Tool', exact: true }).click();
+      await page.getByRole('button', { name: 'Select layout' }).click();
+      await page.getByRole('button', { name: '1 chart', exact: true }).click();
+      await page.waitForTimeout(800);
+      check('no drawings left', (await stored()).length === 0);
+    });
 
     await ctx.step('every family opens a flyout with section headings', async () => {
       for (const f of FAMILIES) {

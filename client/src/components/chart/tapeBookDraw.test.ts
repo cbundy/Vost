@@ -41,9 +41,9 @@ function paint(settings: TapeSettings, book: TapeBookData | undefined, labelled 
     measureText: (text: string) => ({ width: text.length * 6 }),
   };
   const trades = labelled ? [{ time: (S + 93) * 1000 + 500, price: 500, size: 1, side: 'buy' as const }] : [];
-  const prim = new TapePrimitive(() => ({ trades, firstSecond: S, version: 1, settings, book, colors: { buy: 'up', sell: 'down', text: 'text', background: 'ground' }, font: 'x' }));
+  const prim = new TapePrimitive(() => ({ trades, firstSecond: S, version: 1, settings, book, colors: { buy: 'up', sell: 'down', text: 'text', background: 'ground', grid: 'grid' }, font: 'x' }));
   prim.attached({
-    chart: { timeScale: () => ({ getVisibleLogicalRange: () => ({ from: 0, to: 100 }), logicalToCoordinate: (i: number) => i * 10 }) },
+    chart: { timeScale: () => ({ getVisibleLogicalRange: () => ({ from: 0, to: 100 }), logicalToCoordinate: (i: number) => i * 10, options: () => ({ barSpacing: 10 }) }) },
     series: { priceToCoordinate: (price: number) => (502 - price) * 10 + 100 },
     requestUpdate: () => {},
   } as never);

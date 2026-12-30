@@ -51,6 +51,15 @@ export const StayIcon = () => (
   </Svg>
 );
 
+export const SlidersIcon = () => (
+  <Svg>
+    <path d="M4 6h9M19 6h1M4 12h1M11 12h9M4 18h7M17 18h3" />
+    <circle cx="16" cy="6" r="2.5" />
+    <circle cx="8" cy="12" r="2.5" />
+    <circle cx="14" cy="18" r="2.5" />
+  </Svg>
+);
+
 export const EyeIcon = () => (
   <Svg>
     <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />

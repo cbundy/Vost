@@ -340,18 +340,18 @@ describe('pane size prefs', () => {
     const first = await fresh();
     first.getState().init();
     expect(first.getState().tapeSettings).toEqual(DEFAULT_TAPE_SETTINGS);
-    first.getState().setTapeSettings({ speed: 'fast', style: 'comet', size: 9, minSize: 0.5, labels: false, bidAsk: false, autoOpenDom: false });
+    first.getState().setTapeSettings({ speed: 'fast', style: 'comet', size: 9, minSize: 0.5, labels: false, bidAsk: false, autoOpenDom: false, microstructure: true, microSpacing: 200 });
     first.getState().flushPersist();
     const second = await fresh();
     second.getState().init();
-    expect(second.getState().tapeSettings).toEqual({ speed: 'fast', style: 'comet', size: 3, minSize: 0.5, showCandles: true, labels: false, bidAsk: false, edgeStrip: true, depthCurves: true, slivers: true, autoOpenDom: false });
+    expect(second.getState().tapeSettings).toEqual({ speed: 'fast', style: 'comet', size: 3, minSize: 0.5, showCandles: true, labels: false, bidAsk: false, edgeStrip: true, depthCurves: true, slivers: true, autoOpenDom: false, microstructure: true, microSpacing: 200 });
     second.getState().resetTapeSettings();
     second.getState().flushPersist();
     expect(stored('prefs.v1').tapeSettings).toEqual(DEFAULT_TAPE_SETTINGS);
   });
 
   it('drops bad stored Tape settings', async () => {
-    seedRaw('prefs.v1', JSON.stringify({ ...base, tapeSettings: { speed: 'warp', style: 7, size: 'big', minSize: -1, showCandles: 'no', labels: false, bidAsk: 'yes', edgeStrip: 0, depthCurves: null, slivers: false, autoOpenDom: 1 } }));
+    seedRaw('prefs.v1', JSON.stringify({ ...base, tapeSettings: { speed: 'warp', style: 7, size: 'big', minSize: -1, showCandles: 'no', labels: false, bidAsk: 'yes', edgeStrip: 0, depthCurves: null, slivers: false, autoOpenDom: 1, microstructure: 'on', microSpacing: 'wide' } }));
     const useStore = await fresh();
     useStore.getState().init();
     expect(useStore.getState().tapeSettings).toEqual({ ...DEFAULT_TAPE_SETTINGS, labels: false, slivers: false });
@@ -976,6 +976,9 @@ describe('chart registry and flat prefs', () => {
     drawingMagnetStrength: 'strong',
     drawingsLocked: true,
     drawingStayMode: true,
+    drawingDrawByHolding: false,
+    drawingToolbarAfter: false,
+    drawingNewScope: 'layout',
     drawingsHidden: true,
     drawingDefaults: { trendLine: { width: 3 } },
     drawingRecentColors: ['#112233', 'green'],
@@ -1026,6 +1029,7 @@ describe('chart registry and flat prefs', () => {
     expect(app.timeZone).toBe('Asia/Tehran');
     expect([app.sidebarWidth, app.pineWidth, app.dockHeight]).toEqual([333, 444, 255]);
     expect([app.drawingMagnetStrength, app.drawingsLocked, app.drawingStayMode]).toEqual(['strong', true, true]);
+    expect([app.drawingDrawByHolding, app.drawingToolbarAfter, app.drawingNewScope]).toEqual([false, false, 'layout']);
     expect([app.sidePanel, app.sidePanelCollapsed, app.drawingMagnet, app.drawingsHidden, app.buildTimeframes]).toEqual(['data', true, true, true, true]);
   });
 
@@ -1541,5 +1545,36 @@ describe('the drawing toolbar\'s recent colours', () => {
     useStore.getState().setDrawingRecentColors(['#abcdef', 'red']);
     useStore.getState().flushPersist();
     expect(stored('prefs.v1').drawingRecentColors).toEqual(['#abcdef', 'red']);
+  });
+});
+
+describe('drawing options prefs', () => {
+  const load = async (prefs: Record<string, unknown>) => {
+    vi.resetModules();
+    seedRaw('prefs.v1', JSON.stringify(prefs));
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    return useStore;
+  };
+  const read = (s: { drawingDrawByHolding: boolean; drawingToolbarAfter: boolean; drawingNewScope: string }) => [s.drawingDrawByHolding, s.drawingToolbarAfter, s.drawingNewScope];
+
+  // One load per test: each loads the whole store module graph anew.
+  it.each([{}, { drawingDrawByHolding: 'no', drawingToolbarAfter: 0, drawingNewScope: 'everywhere' }])('reads %j as hold, toolbar and this chart only', async (prefs) => {
+    expect(read((await load(prefs)).getState())).toEqual([true, true, 'chart']);
+  });
+
+  it('persists what is set and reads it back', async () => {
+    const first = await load({});
+    first.getState().setDrawingDrawByHolding(false);
+    first.getState().setDrawingToolbarAfter(false);
+    first.getState().setDrawingNewScope('all');
+    first.getState().flushPersist();
+    expect(stored('prefs.v1')).toMatchObject({ drawingDrawByHolding: false, drawingToolbarAfter: false, drawingNewScope: 'all' });
+    vi.resetModules();
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    expect(read(useStore.getState())).toEqual([false, false, 'all']);
   });
 });

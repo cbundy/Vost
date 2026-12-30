@@ -3,7 +3,7 @@ import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
 
 type Anchor = { time: number; price: number };
-type Stored = { id: string; tool: string; anchors: Anchor[]; style?: Record<string, unknown>; locked?: boolean };
+type Stored = { id: string; tool: string; anchors: Anchor[]; style?: Record<string, unknown>; locked?: boolean; scope?: { layout: string; chart?: string } };
 
 /** Where (canvas fractions) each drawing goes; x is scaled to stay in the plot, clear of the price axis. */
 const TREND = [{ x: 0.2, y: 0.6 }, { x: 0.6, y: 0.35 }];
@@ -13,7 +13,7 @@ export const drawingToolbar: Scenario = {
   name: 'drawing-toolbar',
   keepPrefs: true,
   description:
-    'The floating drawing toolbar: it shows above the one selected drawing (below it near the top of the chart) and follows a pan and a price-scale drag; recent colour swatches with add and remove, a typed and stepped width, line style, each as one undo step; the style template saves and applies the tool default; the gear opens the settings dialog and hides the toolbar; lock keeps quick edits working; the grip moves it, inside the chart; the more menu duplicates, orders, hides and sets which timeframes show the drawing; delete removes it; a horizontal line and a note get only their own pickers; two selected drawings show none; a press on it neither draws nor pans; brush, highlighter and path strokes; at 360 px it fits inside the chart',
+    'The floating drawing toolbar: it shows above the one selected drawing (below it near the top of the chart) and follows a pan and a price-scale drag; recent colour swatches with add and remove, a typed and stepped width, line style, each as one undo step; the style template saves and applies the tool default; the gear opens the settings dialog and hides the toolbar; lock keeps quick edits working; the grip moves it, inside the chart; the more menu duplicates, orders, hides and sets which timeframes and which charts show the drawing; delete removes it; a horizontal line and a note get only their own pickers; two selected drawings show none; a press on it neither draws nor pans; brush, highlighter and path strokes; at 360 px it fits inside the chart',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -210,9 +210,17 @@ export const drawingToolbar: Scenario = {
       const more = toolbar('Trend line').getByRole('button', { name: 'More', exact: true });
       await more.click();
       const names = (await page.getByRole('menu').locator('button').allTextContents()).join(',');
-      check('every item listed', names === 'Duplicate,Copy,Bring to front,Send to back,All intervals,This and above,This and below,Only this,Hide', names);
+      check('every item listed', names === 'Duplicate,Copy,Bring to front,Send to back,All intervals,This and above,This and below,Only this,This chart only,All charts in this layout,All my layouts,Hide', names);
       check('All intervals is checked', (await page.getByRole('menuitemradio', { name: 'All intervals' }).getAttribute('aria-checked')) === 'true');
+      // the line was drawn with the default "This chart only"
+      const sync = (name: string) => page.getByRole('menuitemradio', { name, exact: true });
+      check('This chart only is checked', (await sync('This chart only').getAttribute('aria-checked')) === 'true');
       await ctx.screenshot('more');
+      await sync('All my layouts').click();
+      check('All my layouts drops the scope', (await stored())[0].scope === undefined);
+      await undo();
+      check('one undo brings the scope back', (await stored())[0].scope?.chart === 'chart-1', JSON.stringify((await stored())[0].scope));
+      await more.click();
       await page.keyboard.press('Escape');
       check('Escape closes it', (await page.getByRole('menu').count()) === 0);
       check('focus returns to More', await more.evaluate((el) => el === document.activeElement));

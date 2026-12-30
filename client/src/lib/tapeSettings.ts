@@ -20,6 +20,9 @@ export const TAPE_STYLES: ReadonlyArray<{ id: TapeStyle; label: string; hint: st
 
 export const MIN_PRINT_SCALE = 0.5;
 export const MAX_PRINT_SCALE = 3;
+/** The range of the width in pixels a second must reach before microstructure engages. */
+export const MIN_MICRO_SPACING = 40;
+export const MAX_MICRO_SPACING = 400;
 
 export interface TapeSettings {
   speed: TapeSpeed;
@@ -39,6 +42,10 @@ export interface TapeSettings {
   slivers: boolean;
   /** Turning Tape on opens the Orderbook panel. */
   autoOpenDom: boolean;
+  /** Zoomed in far enough, mark fractions of a second and read out milliseconds. */
+  microstructure: boolean;
+  /** The width in pixels a second must reach before microstructure engages. */
+  microSpacing: number;
 }
 
 export const DEFAULT_TAPE_SETTINGS: Readonly<TapeSettings> = {
@@ -53,9 +60,11 @@ export const DEFAULT_TAPE_SETTINGS: Readonly<TapeSettings> = {
   depthCurves: true,
   slivers: true,
   autoOpenDom: true,
+  microstructure: false,
+  microSpacing: 120,
 };
 
-const SWITCHES = ['showCandles', 'labels', 'bidAsk', 'edgeStrip', 'depthCurves', 'slivers', 'autoOpenDom'] as const;
+const SWITCHES = ['showCandles', 'labels', 'bidAsk', 'edgeStrip', 'depthCurves', 'slivers', 'autoOpenDom', 'microstructure'] as const;
 
 export function sanitizeTapeSettings(value: unknown): TapeSettings {
   const stored = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
@@ -64,6 +73,12 @@ export function sanitizeTapeSettings(value: unknown): TapeSettings {
   if (TAPE_STYLES.some((s) => s.id === stored.style)) out.style = stored.style as TapeStyle;
   if (Number.isFinite(stored.size)) out.size = Math.min(MAX_PRINT_SCALE, Math.max(MIN_PRINT_SCALE, stored.size as number));
   if (Number.isFinite(stored.minSize) && (stored.minSize as number) > 0) out.minSize = stored.minSize as number;
+  if (Number.isFinite(stored.microSpacing)) out.microSpacing = Math.min(MAX_MICRO_SPACING, Math.max(MIN_MICRO_SPACING, stored.microSpacing as number));
   for (const key of SWITCHES) if (typeof stored[key] === 'boolean') out[key] = stored[key];
   return out;
+}
+
+/** Whether microstructure mode is on and the chart, at `barSpacing` pixels a second, is zoomed in far enough for it. */
+export function microEngaged(settings: TapeSettings, barSpacing: number): boolean {
+  return settings.microstructure && barSpacing >= settings.microSpacing;
 }

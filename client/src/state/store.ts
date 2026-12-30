@@ -45,6 +45,7 @@ import {
 } from '../lib/layouts';
 import type { HistoryLoading } from '../lib/historyPaging';
 import * as sl from '../lib/savedLayouts';
+import type { ScopeKind } from '../lib/drawings';
 import * as lt from '../lib/layoutTemplates';
 import { DEFAULT_SHOWN_TABS, sanitizeShownTabs, type DockTab, type OptionalDockTab } from '../lib/dockTabs';
 import { createChartStore, defaultChartInitial, type ChartEnv, type ChartInitial, type ChartStore } from './chart';
@@ -109,6 +110,9 @@ interface Prefs {
   drawingMagnetStrength?: 'weak' | 'strong';
   drawingsLocked?: boolean;
   drawingStayMode?: boolean;
+  drawingDrawByHolding?: boolean;
+  drawingToolbarAfter?: boolean;
+  drawingNewScope?: ScopeKind;
   drawingsHidden?: boolean;
   /** The style new drawings of a tool start with, per tool id (see lib/drawingStyle). */
   drawingDefaults?: Record<string, Record<string, unknown>>;
@@ -287,6 +291,12 @@ export interface AppState {
   drawingsLocked: boolean;
   /** Stay in drawing mode: the tool stays picked after each drawing. */
   drawingStayMode: boolean;
+  /** Draw by holding: a press, drag and release places a drawing's first two points. */
+  drawingDrawByHolding: boolean;
+  /** Toolbar after drawing: a new drawing is selected, so its floating toolbar shows. */
+  drawingToolbarAfter: boolean;
+  /** Where new drawings show. */
+  drawingNewScope: ScopeKind;
   drawingsHidden: boolean;
   drawingDefaults: Record<string, Record<string, unknown>>;
   /** The drawing toolbar's swatches: theme tokens or hex colours. */
@@ -460,6 +470,9 @@ export interface AppState {
   setDrawingMagnetStrength(v: 'weak' | 'strong'): void;
   setDrawingsLocked(v: boolean): void;
   setDrawingStayMode(v: boolean): void;
+  setDrawingDrawByHolding(v: boolean): void;
+  setDrawingToolbarAfter(v: boolean): void;
+  setDrawingNewScope(v: ScopeKind): void;
   setDrawingsHidden(v: boolean): void;
   /** Saves (or with null clears) the style new drawings of a tool start with. */
   setDrawingDefault(tool: string, style: Record<string, unknown> | null): void;
@@ -521,6 +534,9 @@ export const useStore = create<AppState>()((set, get) => {
       drawingMagnetStrength: s.drawingMagnetStrength,
       drawingsLocked: s.drawingsLocked,
       drawingStayMode: s.drawingStayMode,
+      drawingDrawByHolding: s.drawingDrawByHolding,
+      drawingToolbarAfter: s.drawingToolbarAfter,
+      drawingNewScope: s.drawingNewScope,
       drawingsHidden: s.drawingsHidden,
       drawingDefaults: s.drawingDefaults,
       drawingRecentColors: s.drawingRecentColors,
@@ -747,6 +763,9 @@ export const useStore = create<AppState>()((set, get) => {
     drawingMagnetStrength: 'weak',
     drawingsLocked: false,
     drawingStayMode: false,
+    drawingDrawByHolding: true,
+    drawingToolbarAfter: true,
+    drawingNewScope: 'chart',
     drawingsHidden: false,
     drawingDefaults: {},
     drawingRecentColors: sanitizeRecentColors(undefined),
@@ -873,6 +892,9 @@ export const useStore = create<AppState>()((set, get) => {
         drawingMagnetStrength: prefs.drawingMagnetStrength === 'strong' ? 'strong' : 'weak',
         drawingsLocked: prefs.drawingsLocked === true,
         drawingStayMode: prefs.drawingStayMode === true,
+        drawingDrawByHolding: prefs.drawingDrawByHolding !== false,
+        drawingToolbarAfter: prefs.drawingToolbarAfter !== false,
+        drawingNewScope: prefs.drawingNewScope === 'layout' || prefs.drawingNewScope === 'all' ? prefs.drawingNewScope : 'chart',
         drawingsHidden: prefs.drawingsHidden === true,
         drawingDefaults: sanitizeDefaults(prefs.drawingDefaults, toolSettings),
         drawingRecentColors: sanitizeRecentColors(prefs.drawingRecentColors),
@@ -1338,6 +1360,21 @@ export const useStore = create<AppState>()((set, get) => {
 
     setDrawingStayMode(v) {
       set({ drawingStayMode: v });
+      persistPrefs();
+    },
+
+    setDrawingDrawByHolding(v) {
+      set({ drawingDrawByHolding: v });
+      persistPrefs();
+    },
+
+    setDrawingToolbarAfter(v) {
+      set({ drawingToolbarAfter: v });
+      persistPrefs();
+    },
+
+    setDrawingNewScope(v) {
+      set({ drawingNewScope: v });
       persistPrefs();
     },
 

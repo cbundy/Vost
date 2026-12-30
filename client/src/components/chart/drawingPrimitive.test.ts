@@ -425,3 +425,20 @@ describe('updateAllViews', () => {
     spy.mockRestore();
   });
 });
+
+describe('scope', () => {
+  const line = { id: 'v', tool: 'verticalLine', anchors: [{ time: 200, price: 40 }], scope: { layout: 'l1', chart: 'chart-1' } };
+  it('neither hits nor box-selects a drawing that shows on another chart', () => {
+    const prim = make();
+    prim.set([line], [], null);
+    prim.setHere({ layout: 'l1', chart: 'chart-1' });
+    expect(prim.hit({ x: 10, y: 120 })).toEqual({ id: 'v', handle: null });
+    expect(prim.idsInBox({ left: 0, right: 50, top: 0, bottom: HEIGHT })).toEqual(['v']);
+    for (const here of [{ layout: 'l1', chart: 'chart-2' }, { layout: 'l2', chart: 'chart-1' }]) {
+      prim.setHere(here);
+      expect(prim.shown(line)).toBe(false);
+      expect(prim.hit({ x: 10, y: 120 })).toBeNull();
+      expect(prim.idsInBox({ left: 0, right: 50, top: 0, bottom: HEIGHT })).toEqual([]);
+    }
+  });
+});

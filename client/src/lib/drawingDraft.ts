@@ -54,10 +54,11 @@ export function pressDraft(draft: Draft, anchor: Anchor, total: AnchorSpec): Dra
 
 /**
  * The pointer is released after the press that started (or extended) the draft: a drag of {@link DRAG_PX} or more
- * places the moving anchor where it was dragged to; a click leaves it waiting for the next one.
+ * places the moving anchor where it was dragged to; a click leaves it waiting for the next one. With `hold` off (Draw
+ * by holding) every release is a click.
  */
-export function releaseDraft(draft: Draft, at: Pt, total: AnchorSpec): DraftStep {
-  const moved = Math.hypot(at.x - draft.start.x, at.y - draft.start.y) >= DRAG_PX;
+export function releaseDraft(draft: Draft, at: Pt, total: AnchorSpec, hold = true): DraftStep {
+  const moved = hold && Math.hypot(at.x - draft.start.x, at.y - draft.start.y) >= DRAG_PX;
   if (!moved) return { draft: { ...draft, phase: 'waiting' }, done: null };
   return place(draft, draft.anchors[draft.anchors.length - 1], total);
 }
