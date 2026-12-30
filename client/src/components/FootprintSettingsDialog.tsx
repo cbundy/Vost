@@ -89,7 +89,7 @@ function useTab() {
   return { settings, set, toggle };
 }
 
-function ImbalanceTab() {
+function ImbalanceTab({ onOpenScanner }: { onOpenScanner?: () => void }) {
   const { settings, set, toggle } = useTab();
   const off = !settings.imbalance;
   return (
@@ -121,7 +121,7 @@ function ImbalanceTab() {
         <NumField label="Minimum Volume" value={settings.imbalanceMinVolume} min={0} disabled={off} onCommit={(imbalanceMinVolume) => set({ imbalanceMinVolume })} />
       </Row>
       <Row help="clusterSearch">
-        <button type="button" disabled title="Coming soon">
+        <button type="button" disabled={!onOpenScanner} title={onOpenScanner ? undefined : 'Not available for this market'} onClick={onOpenScanner}>
           Open scanner
         </button>
       </Row>
@@ -242,9 +242,20 @@ function SplitPicture({ split }: { split: RowSplit }) {
 
 /**
  * The settings of the chart's Volume Footprint. Every edit shows on the chart at once and closing keeps it.
- * `liquidations`: whether the chart's market has liquidations to mark.
+ * `liquidations`: whether the chart's market has liquidations to mark. `onOpenScanner` opens Cluster search, absent
+ * while there is no footprint to search.
  */
-export function FootprintSettingsDialog({ autoTicks, liquidations, onClose }: { autoTicks(): number | null; liquidations: boolean; onClose(): void }) {
+export function FootprintSettingsDialog({
+  autoTicks,
+  liquidations,
+  onClose,
+  onOpenScanner,
+}: {
+  autoTicks(): number | null;
+  liquidations: boolean;
+  onClose(): void;
+  onOpenScanner?: () => void;
+}) {
   const settings = useChart((s) => s.footprintSettings);
   const set = useChart((s) => s.setFootprintSettings);
   const [tab, setTab] = useState<Tab>('General');
@@ -268,7 +279,7 @@ export function FootprintSettingsDialog({ autoTicks, liquidations, onClose }: { 
       </div>
       <div className="ds-panel" role="tabpanel" aria-label={tab} key={tab}>
         {tab === 'Profile' && <ProfileTab liquidations={liquidations} />}
-        {tab === 'Imbalance' && <ImbalanceTab />}
+        {tab === 'Imbalance' && <ImbalanceTab onOpenScanner={onOpenScanner} />}
         {tab === 'Filters' && <FiltersTab />}
         {tab === 'Colors' && <ColorsTab />}
         {tab === 'General' && (

@@ -10332,3 +10332,189 @@ fieldset.settings-row + fieldset.settings-row {
   background: var(--panel-3);
   color: var(--text);
 }
+
+/* ------------------------- cluster search --------------------------- */
+
+/* The chart stays readable behind it: a picked hit and the rings are seen around the dialog. */
+.modal-overlay:has(> .cs-dialog) {
+  backdrop-filter: none;
+  background: rgba(var(--backdrop-rgb), 0.5);
+}
+.cs-dialog h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.cs-dialog section + section,
+.cs-dialog section > h3 + .cs-add {
+  margin-top: 12px;
+}
+.cs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin-bottom: 8px;
+}
+.cs-push {
+  margin-left: auto;
+}
+.cs-segments {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--panel-2);
+  border-radius: 8px;
+}
+.cs-dialog .cs-segment {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.cs-dialog .cs-segment:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--text);
+}
+.cs-dialog .cs-segment[aria-checked='true'] {
+  background: var(--panel-3);
+  color: var(--text);
+  font-weight: 600;
+}
+.cs-head .cs-segments {
+  margin-left: auto;
+}
+.cs-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px 4px;
+}
+.cs-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cs-between {
+  width: max-content;
+  margin: 8px auto;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.cs-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 6px 8px 6px 12px;
+  background: var(--panel-2);
+  border-radius: var(--radius);
+}
+.cs-rule > .ind-choice {
+  width: 160px;
+}
+.cs-rule > .ind-choice + .ind-choice {
+  width: 110px;
+}
+.cs-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cs-field .ds-num input {
+  width: 76px;
+  height: 32px;
+}
+.cs-remove {
+  margin-left: auto;
+}
+.cs-add,
+.cs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cs-sentence {
+  margin: 12px 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.cs-note {
+  margin: 6px 0;
+  color: var(--muted-2);
+  font-size: 12px;
+}
+.cs-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  background: var(--panel-2);
+  border-radius: var(--radius);
+}
+.cs-presets .ind-choice {
+  width: 150px;
+}
+.cs-presets input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.cs-dialog section[aria-label='Results'] {
+  margin-top: 14px;
+}
+.cs-results {
+  max-height: 264px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--panel-2);
+  border-radius: var(--radius);
+}
+.cs-dialog .cs-hit {
+  display: grid;
+  grid-template-columns: 110px 100px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-dialog .cs-hit:hover {
+  background: var(--panel-3);
+}
+.cs-rule-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .cs-dialog .cs-hit {
+    grid-template-columns: auto auto auto;
+    justify-content: space-between;
+    gap: 2px 8px;
+  }
+  .cs-results .cs-rule-name {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cs-hit > [aria-hidden] {
+    display: none;
+  }
+}
