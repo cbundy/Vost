@@ -1,5 +1,6 @@
 import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Scenario } from '../scenario.ts';
+import { isListOpen, openSelectList } from '../select-list.ts';
 import { chartDataDialog, closeChartData, liveButton, openChartData, waitLive } from '../topbar.ts';
 
 export const topbar: Scenario = {
@@ -28,6 +29,30 @@ export const topbar: Scenario = {
     await ctx.step('switch to Binance', async () => {
       if (narrow) await more.click();
       await page.getByLabel('Provider', { exact: true }).selectOption('binance');
+      if (narrow) await page.keyboard.press('Escape');
+      await page.locator('.chart-legend .legend-title', { hasText: 'Binance' }).waitFor();
+      await page.locator('.chart-legend .legend-ohlc').waitFor();
+    });
+
+    await ctx.step('the Provider list opens in the app look; Escape closes it alone and the keyboard picks', async () => {
+      if (narrow) await more.click();
+      const select = page.getByLabel('Provider', { exact: true });
+      const width = async (): Promise<number> => (await select.boundingBox())!.width;
+      const before = await width();
+      await openSelectList(page, select, notes, 'Provider list');
+      await ctx.screenshot('provider-list');
+      await page.keyboard.press('Escape');
+      check('Escape closes the list', !(await isListOpen(select)));
+      if (narrow) check('More is still open', await page.getByRole('dialog', { name: 'More' }).isVisible());
+      check('focus stays on the field', await select.evaluate((e) => e === document.activeElement));
+      const next = await select.evaluate((e: HTMLSelectElement) => e.options[e.selectedIndex + 1].value);
+      await page.keyboard.press('Enter');
+      check('Enter opens the list', await isListOpen(select));
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      check('ArrowDown + Enter picks the next provider', (await select.inputValue()) === next, await select.inputValue());
+      check('the field keeps its width', Math.abs((await width()) - before) <= 1, `${before} > ${await width()}`);
+      await select.selectOption('binance');
       if (narrow) await page.keyboard.press('Escape');
       await page.locator('.chart-legend .legend-title', { hasText: 'Binance' }).waitFor();
       await page.locator('.chart-legend .legend-ohlc').waitFor();

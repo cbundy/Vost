@@ -6,6 +6,7 @@ import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { setPineSource } from '../pine-editor.ts';
 import { BIG_BARS, BIG_NAME, bigSet } from './strategy-maker.ts';
+import { openSelectList } from '../select-list.ts';
 import { expectStyle } from '../theme-checks.ts';
 import { pickTimeframe } from '../topbar.ts';
 
@@ -502,6 +503,13 @@ export const themeScreens: Scenario = {
         await page.locator('.chart-legend .legend-title').first().waitFor();
         await showSideSection(page, 'Watchlist', narrow);
         await screen('watchlist', '#sidebar');
+        await page.goto('/');
+        await page.locator('.chart-legend .legend-title').first().waitFor();
+        const provider = page.getByRole('combobox', { name: 'Provider' });
+        if (!(await provider.count())) await page.getByRole('button', { name: 'More', exact: true }).click();
+        await openSelectList(page, provider, w.notes, `${mode} list`);
+        await ctx.screenshot(`${mode}-select-list`);
+        await page.keyboard.press('Escape');
         await page.goto('/compare');
         await page.getByRole('textbox', { name: 'Code A', exact: true }).waitFor();
         await screen('compare', '.compare-page');

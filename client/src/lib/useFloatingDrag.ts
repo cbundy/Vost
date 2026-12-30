@@ -38,7 +38,7 @@ export function useFloatingDrag(active: boolean) {
   };
   const handle = {
     onPointerDown(e: PointerEvent<HTMLElement>) {
-      if (e.button !== 0 || !e.isPrimary || !pos || (e.target as HTMLElement).closest('button, input')) return;
+      if (e.button !== 0 || !e.isPrimary || !pos || (e.target as HTMLElement).closest('button, input, select')) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
       grab.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };

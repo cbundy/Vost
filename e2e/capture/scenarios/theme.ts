@@ -1,3 +1,4 @@
+import { isListOpen, openSelectList } from '../select-list.ts';
 import { openSettings, settingsDialog } from '../settings-dialog.ts';
 import type { Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
@@ -631,6 +632,23 @@ export const theme: Scenario = {
       expectStyle(notes, 'number input focus border', n.border.split('|')[0], OM.focus);
       expectStyle(notes, 'number input radius', n.radius, OM.radiusSm);
       expectStyle(notes, 'number input height', n.height, OM.controlH);
+      // A dropdown inside the dialog: its list wears the menu look, and Escape closes the list only.
+      await dlg.getByRole('tab', { name: 'Style' }).click();
+      const source = dlg.getByRole('combobox', { name: 'Precision' });
+      const chosen = await source.inputValue();
+      await openSelectList(page, source, notes, 'dialog list');
+      await ctx.screenshot('openmarket-select-list');
+      await page.keyboard.press('Escape');
+      expectStyle(notes, 'Escape closes the list', String(await isListOpen(source)), 'false');
+      expectStyle(notes, 'the dialog is still open', String(await dlg.isVisible()), 'true');
+      await source.click();
+      const other = source.locator('option:not(:checked)').first();
+      const picked = (await other.getAttribute('value')) ?? (await other.innerText());
+      await other.click();
+      expectStyle(notes, 'a click picks the choice', await source.inputValue(), picked);
+      expectStyle(notes, 'and closes the list', String(await isListOpen(source)), 'false');
+      expectStyle(notes, 'the dialog is still open', String(await dlg.isVisible()), 'true');
+      await source.selectOption(chosen);
       await dlg.getByRole('tab', { name: 'Visibility' }).click();
       // The checkboxes are in the Intervals list, which shows once "All intervals" is off.
       const all = dlg.getByRole('switch', { name: 'All intervals' });

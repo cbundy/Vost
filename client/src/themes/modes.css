@@ -240,3 +240,18 @@
     box-shadow: var(--shadow-floating);
   }
 }
+
+/* the dropdown arrow in each mode's --muted (an SVG cannot read a custom property); see "Dropdown lists" in openmarket.css */
+@supports (appearance: base-select) {
+  :root[data-theme='openmarket'][data-mode='gray'] select:not([multiple], [hidden]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23a0a5af' stroke-width='1.8'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  }
+
+  :root[data-theme='openmarket'][data-mode='light'] select:not([multiple], [hidden]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%235f5f62' stroke-width='1.8'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  }
+
+  :root[data-theme='openmarket'][data-mode='cream'] select:not([multiple], [hidden]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23526870' stroke-width='1.8'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  }
+}

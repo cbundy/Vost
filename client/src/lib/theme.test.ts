@@ -147,10 +147,34 @@ describe('openmarket controls', () => {
   });
 
   it('scopes every rule after @font-face to the OpenMarket theme', () => {
-    const body = omCss.replace(/@font-face\s*\{[^}]*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '');
+    const body = omCss.replace(/@font-face\s*\{[^}]*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@(media|supports)[^{]*\{/g, '');
     const rules = [...body.matchAll(/([^{}]+)\{[^}]*\}/g)].map((m) => m[1].trim());
     expect(rules.length).toBeGreaterThan(20);
     for (const sel of rules) for (const one of sel.split(/,\s*(?![^(]*\))/)) expect(one.trim().startsWith(":root[data-theme='openmarket']")).toBe(true);
+  });
+
+  it('draws the opened dropdown list from the menu tokens, only where the browser can theme it', () => {
+    const css = omCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    const at = css.indexOf('@supports (appearance: base-select)');
+    expect(at).toBeGreaterThan(0);
+    const block = css.slice(at);
+    // Outside the @supports block nothing changes a select's appearance, so other browsers keep their own.
+    expect(css.slice(0, at)).not.toContain('base-select');
+    const list = /::picker\(select\):popover-open\s*\{([^}]*)\}/.exec(block)?.[1] ?? '';
+    expect(declared(list, 'background')).toBe('var(--menu-bg)');
+    expect(declared(list, 'border')).toBe('1px solid var(--floating-border)');
+    expect(declared(list, 'border-radius')).toBe('var(--radius)');
+    expect(declared(list, 'box-shadow')).toBe('var(--shadow-floating)');
+    expect(/option:hover\s*\{([^}]*)\}/.exec(block)?.[1]).toContain('var(--hover)');
+  });
+
+  it('draws the dropdown arrow in the muted colour of each mode (an SVG cannot read the property)', () => {
+    const arrow = (css: string): string | undefined => /stroke='%23([0-9a-f]{6})'/.exec(css)?.[1];
+    expect(`#${arrow(omCss)}`).toBe(declared(omBlock, '--muted'));
+    for (const mode of MODE_IDS.filter((m) => m !== 'dark')) {
+      const rule = new RegExp(`\\[data-mode='${mode}'\\] select[^{]*\\{([^}]*)\\}`).exec(modesCss)?.[1] ?? '';
+      expect(`#${arrow(rule)}`, mode).toBe(modeColors(mode).muted);
+    }
   });
 
   it('keeps in styles.css :root only tokens that no theme block overrides', () => {

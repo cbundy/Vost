@@ -469,6 +469,163 @@
 
 
 /*
+ * Dropdown lists: where the browser can theme a select's list (`appearance: base-select`, Chrome and Edge) the list is
+ * drawn like the app's menus; other browsers keep their own list and skip this whole block. A pseudo-element or
+ * pseudo-class that a browser may not know has a rule of its own, as one unknown selector drops its whole list.
+ */
+@supports (appearance: base-select) {
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]) {
+    appearance: base-select;
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden])::picker(select) {
+    appearance: base-select;
+  }
+
+  /*
+   * The closed field takes the box of the browser's own menu list: 4px inside the padding before the text, 16px after
+   * it for the arrow and 1px above and below. The hidden list shares the one column, so the field is as wide as the
+   * longest choice whichever is chosen. The arrow is a background, not ::picker-icon: a long choice is cut at the
+   * content box, which would cut an icon in the padding too.
+   */
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]) {
+    display: inline-grid;
+    grid-template-columns: auto;
+    align-content: center;
+    align-items: center;
+    gap: 0;
+    padding: 6px 24px 6px 12px;
+    line-height: normal;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-transform: none;
+    text-indent: 0;
+    text-shadow: none;
+    white-space: nowrap;
+    overflow: clip;
+    overflow-clip-margin: content-box;
+    cursor: default;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%239a9a9a' stroke-width='1.8'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 3px center;
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden])::picker-icon {
+    display: none;
+  }
+
+  /* the fields with a padding of their own; each names the same attributes so that it outweighs the rule above */
+  :root[data-theme='openmarket'] .param-field select:not([multiple], [hidden]),
+  :root[data-theme='openmarket'] .pine-input select:not([multiple], [hidden]) {
+    padding: 4px 22px 4px 10px;
+  }
+
+  :root[data-theme='openmarket'] .quick-trade select:not([multiple], [hidden]) {
+    padding: 1px 20px 1px 8px;
+  }
+
+  :root[data-theme='openmarket'] .topbar select:not([multiple], [hidden]) {
+    padding: 0 24px 0 12px;
+  }
+
+  /* 22px high, under the 24px the browser asks of a themed select */
+  :root[data-theme='openmarket'] .replay-strip select:not([multiple], [hidden]) {
+    min-height: 0;
+    padding: 0 22px 0 10px;
+  }
+
+  /* the browser's own list field fades a disabled one to this */
+  :root[data-theme='openmarket'] select:disabled {
+    opacity: 0.7;
+  }
+
+  /* the field keeps its focused border while the focus is on a row of its list */
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]):open {
+    border-color: var(--focus);
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden])::picker(select):not(:popover-open) {
+    display: block;
+    grid-area: 2 / 1;
+    position: static;
+    visibility: hidden;
+    width: auto;
+    height: 0;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]):not(:open) option {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]):not(:open) option::checkmark {
+    display: none;
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden])::picker(select):popover-open {
+    box-sizing: border-box;
+    margin-block: 4px;
+    padding: 4px;
+    background: var(--menu-bg);
+    color: var(--text);
+    border: 1px solid var(--floating-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-floating);
+    font-family: var(--font-ui);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]):open option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-height: 30px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]):open option:hover {
+    background: var(--hover);
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]):open option:focus-visible {
+    background: var(--hover);
+  }
+
+  /* the tick of the current choice, in the app's place: right of the text */
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]):open option::checkmark {
+    order: 1;
+    flex: none;
+    width: 12px;
+    margin-left: auto;
+    content: '\2713';
+  }
+
+  :root[data-theme='openmarket'] select:not([multiple], [hidden]):open option:disabled {
+    background: transparent;
+    color: var(--muted);
+    cursor: default;
+  }
+}
+
+/*
  * Chart legend. Values are the measured legend tokens of docs/spikes/openmarket-theme/tokens.md ("Chart: legend,
  * scales, crosshair"): title #9a9a9a, value #dbdbdb on a #0f0f0fb3 backing, buttons #8c8c8c (hover #b8b8b8 on a 5%
  * white wash with a #ffffff26 border), 20px bar height, Barlow Semi Condensed (9px on phones).
