@@ -103,7 +103,7 @@ The popup opens here. **Mode** is the colours of the whole app, picked from four
 - **Light**: a white ground with dark ink.
 - **Cream**: a warm paper ground with deep teal ink.
 
-A choice repaints the app, the chart (its ground, grid, scales, crosshair, legend, candles and drawing labels) and the Pine editor at once, with no reload, and is kept the next time you open Vost. The watchlist, alerts, inbox, backtest results, optimizer, Monte Carlo, the Pine pane, the compare page, the strategy maker and [the manual](#the-manual) follow the mode too. The fonts (Inter, Roboto Mono and, for the chart legend, Barlow Semi Condensed) come with the app, so nothing is fetched from the internet. Earlier versions offered a Classic and an OpenMarket theme: whichever you had, you now start in Dark.
+A choice repaints the app, the chart (its ground, grid, scales, crosshair, legend, candles and drawing labels) and the Pine editor at once, with no reload, and is kept the next time you open Vost. The watchlist, alerts, inbox, backtest results, optimizer, Monte Carlo, the Pine pane, the compare page, the strategy maker and [the manual](#the-manual) follow the mode too. Checkboxes, radio buttons, the arrows of number fields and date fields are drawn in the mode's colours too, and in Chrome and Edge an opened dropdown list looks like the app's own menus (Firefox and Safari show the system list). The fonts (Inter, Roboto Mono and, for the chart legend, Barlow Semi Condensed) come with the app, so nothing is fetched from the internet. Earlier versions offered a Classic and an OpenMarket theme: whichever you had, you now start in Dark.
 
 ![The Appearance page with Dark picked](../evidence/appearance/appearance-dark-settings-desktop.png)
 
