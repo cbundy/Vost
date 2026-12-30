@@ -92,7 +92,7 @@ export function BacktestTab() {
 
   return (
     <div>
-      <div className="form-grid">
+      <div className="form-grid bt-form">
         <div className="bt-strategy-row">
           <label className="form-field">
             <span>Strategy</span>

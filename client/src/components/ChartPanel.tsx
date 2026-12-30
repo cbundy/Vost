@@ -69,6 +69,7 @@ import { TapeView } from './TapeView';
 import { QuickTradePill } from './trading/QuickTradePill';
 import { usePriceScale } from './chart/usePriceScale';
 import { usePriceScaleSync } from './chart/usePriceScaleSync';
+import { CameraIcon, DownloadIcon, ResetIcon, UpDownIcon } from './Icons';
 import { PriceScaleButtons } from './PriceScaleButtons';
 import { useVisibleHighLow } from './chart/useVisibleHighLow';
 import { mergeBarColors, sameBarColors } from '../lib/pine/barColors';
@@ -1262,37 +1263,41 @@ export function ChartPanel({
         <button
           className="ghost icon"
           title="Reset view"
+          aria-label="Reset view"
           disabled={!chartApi || candles.length === 0}
           onClick={resetView}
         >
-          ⤢
+          <ResetIcon />
         </button>
         <button
           className="ghost icon"
           title="Screenshot (PNG)"
+          aria-label="Screenshot (PNG)"
           disabled={!chartApi || candles.length === 0}
           onClick={() => {
             const canvas = chartApi?.takeScreenshot();
             if (canvas) downloadDataUrl(`vost_${sanitizeFileName(dataLabel || 'chart')}.png`, canvas.toDataURL('image/png'));
           }}
         >
-          ⛶
+          <CameraIcon />
         </button>
         <button
           className="ghost icon"
           title="Export candles as CSV"
+          aria-label="Export candles as CSV"
           disabled={candles.length === 0}
           onClick={() => downloadFile(`vost_${sanitizeFileName(dataLabel || 'candles')}.csv`, candlesToCsv(selectDataCandles(chartStore.getState()), { isoDates: false }))}
         >
-          ⬇
+          <DownloadIcon />
         </button>
         <button
-          className="ghost icon"
+          className={`ghost icon${showTrades ? ' active' : ''}`}
           title={showTrades ? 'Hide backtest trades' : 'Show backtest trades'}
-          style={{ color: showTrades ? 'var(--accent-2)' : undefined }}
+          aria-label={showTrades ? 'Hide backtest trades' : 'Show backtest trades'}
+          aria-pressed={showTrades}
           onClick={() => setShowTrades(!showTrades)}
         >
-          ⇅
+          <UpDownIcon />
         </button>
       </div>
 

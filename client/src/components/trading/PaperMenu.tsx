@@ -2,6 +2,7 @@ import { DEFAULT_STARTING_BALANCE, DEFAULT_TRADE_SETTINGS } from '../../../../sh
 import { equityOf, fmtAmount, resetAccount } from '../../lib/trading';
 import { useStore } from '../../state/store';
 import { useTrading } from '../../state/trading';
+import { ChevronDownIcon } from '../Icons';
 import { message, useCanTrade } from './common';
 import { confirmTrade } from './confirmTrade';
 import { DockPopover } from './DockPopover';
@@ -26,7 +27,7 @@ export function PaperMenu() {
   const snapshot = useTrading((s) => s.snapshot);
   const canTrade = useCanTrade();
   return (
-    <DockPopover label="Paper account" title="Paper account" className="paper-pill" popClass="paper-menu" button={<><span className="paper-mark" aria-hidden="true">P</span> Paper <span aria-hidden="true">▾</span></>}>
+    <DockPopover label="Paper account" title="Paper account" className="paper-pill" popClass="paper-menu" button={<><span className="paper-mark" aria-hidden="true">P</span> Paper <ChevronDownIcon /></>}>
       {(close) => (
         <>
           <dl className="paper-totals">

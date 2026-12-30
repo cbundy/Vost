@@ -109,9 +109,9 @@ export function OptimizerTab() {
         re-run instantly.
       </div>
 
-      <div className="form-grid">
+      <div className="form-grid opt-form">
         {optConfig.sweeps.map((sw, i) => (
-          <div key={i} style={{ display: 'contents' }}>
+          <div key={i} className="opt-sweep">
             <label className="form-field">
               <span>Parameter {i + 1}</span>
               <select value={sw.key} onChange={(e) => patchSweep(i, { key: e.target.value })}>
@@ -136,16 +136,14 @@ export function OptimizerTab() {
             </SweepRange>
           </div>
         ))}
-        <div className="form-field">
-          <button
-            className="ghost"
-            aria-label="Add parameter"
-            disabled={!nextFree}
-            onClick={() => nextFree && setOptConfig({ sweeps: [...optConfig.sweeps, defaultSweep(nextFree.key)] })}
-          >
-            + Add parameter
-          </button>
-        </div>
+        <button
+          className="ghost"
+          aria-label="Add parameter"
+          disabled={!nextFree}
+          onClick={() => nextFree && setOptConfig({ sweeps: [...optConfig.sweeps, defaultSweep(nextFree.key)] })}
+        >
+          + Add parameter
+        </button>
 
         <label className="form-field">
           <span>Rank by</span>
@@ -218,20 +216,20 @@ function SweepRange({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="form-field" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 6 }}>
-      <label className="form-field" style={{ flex: '1 1 72px', minWidth: 72 }}>
+    <>
+      <label className="form-field">
         <span>From</span>
         <input type="number" value={from} onChange={(e) => onChange({ from: Number(e.target.value) })} />
       </label>
-      <label className="form-field" style={{ flex: '1 1 72px', minWidth: 72 }}>
+      <label className="form-field">
         <span>To</span>
         <input type="number" value={to} onChange={(e) => onChange({ to: Number(e.target.value) })} />
       </label>
-      <label className="form-field" style={{ flex: '1 1 72px', minWidth: 72 }}>
+      <label className="form-field">
         <span>Step</span>
         <input type="number" min={0.001} value={step} onChange={(e) => onChange({ step: Math.max(0.001, Number(e.target.value)) })} />
       </label>
       {children}
-    </div>
+    </>
   );
 }

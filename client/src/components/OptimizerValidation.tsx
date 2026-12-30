@@ -91,7 +91,7 @@ export function ValidationSettings({ value, onChange }: { value: ValidationConfi
           </label>
           <label className="form-field">
             <span>Rank by robustness</span>
-            <input type="checkbox" style={{ width: 'auto', alignSelf: 'flex-start' }} checked={robust.rankByScore} onChange={(e) => onChange({ ...robust, rankByScore: e.target.checked })} />
+            <input type="checkbox" checked={robust.rankByScore} onChange={(e) => onChange({ ...robust, rankByScore: e.target.checked })} />
           </label>
         </>
       )}

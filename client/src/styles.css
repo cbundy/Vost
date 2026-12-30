@@ -1264,12 +1264,37 @@ button.icon {
   right: 10px;
   z-index: 6;
   display: flex;
+  align-items: center;
   gap: 4px;
   background: rgba(var(--wash-rgb), 0.85);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 3px;
   backdrop-filter: blur(6px);
+}
+
+/* One square box and one icon size for the corner's buttons. */
+.chart-toolbar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.chart-toolbar > button svg,
+.chart-toolbar .drawing-menu > button svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 600px) {
+  .chart-toolbar > button {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
 }
 
 .chart-empty {
@@ -1656,8 +1681,22 @@ button.icon {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-  padding: 4px 9px;
+  padding: 0 9px;
   font-size: 13px;
+}
+
+/* The controls at the right of the dock's tab strip share one height and radius. */
+.dock-tabs > button {
+  height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.dock-tabs > button.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  padding: 0;
 }
 
 .paper-mark {
@@ -2254,6 +2293,81 @@ button.icon {
 
 .form-field.wide {
   grid-column: span 2;
+}
+
+/* A wide pair halves itself like two grid columns, so the three exits share one split and Off leaves no ragged edge. */
+.form-field.wide .exit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.form-field.wide .exit-row input {
+  width: 100%;
+}
+
+/* The Backtest grid packs later single fields into the holes the two-column ones leave. */
+.bt-form {
+  grid-auto-flow: dense;
+  container-type: inline-size;
+}
+
+/* Under two columns (2 x 190px + 14px) a span of two would add a column off the grid. */
+@container (max-width: 393px) {
+  .bt-form > .form-field.wide,
+  .bt-form > .bt-strategy-row {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A button on a row of fields: as high as a control, its own width. */
+.form-grid > button,
+.opt-sweep > button,
+.time-range-fields > button {
+  height: var(--control-h);
+  justify-self: start;
+}
+
+/* A checkbox (a 14px box) centred on the control line. */
+.form-field > input[type='checkbox'] {
+  align-self: flex-start;
+  margin: calc((var(--control-h) - 14px) / 2) 0;
+}
+
+/* ----- optimizer parameter groups ----- */
+
+.opt-form {
+  container-type: inline-size;
+}
+
+/* Narrow: the parameter on its own line, then From, To, Step and Remove. */
+.opt-sweep {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) max-content;
+  gap: 10px 14px;
+  align-items: end;
+}
+
+.opt-sweep > :first-child {
+  grid-column: 1 / -1;
+}
+
+/* One line from four fields' width. */
+@container (min-width: 600px) {
+  .opt-sweep {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) max-content;
+  }
+  .opt-sweep > :first-child {
+    grid-column: auto;
+  }
+}
+
+/* From five grid columns (5 x 190px + 4 x 14px) the group sits on the grid's own columns. */
+@container (min-width: 1006px) {
+  .opt-sweep {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
 }
 
 .form-row {
@@ -3782,18 +3896,10 @@ a:hover {
 }
 
 .time-range-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-items: end;
   gap: 10px 14px;
-}
-
-.time-range-fields .form-field {
-  width: 200px;
-}
-
-.time-range-fields .form-field > span {
-  font-size: 10.5px;
 }
 
 .time-range-error {
@@ -3830,6 +3936,17 @@ a:hover {
   box-shadow: var(--shadow-floating, 0 8px 24px rgba(0, 0, 0, 0.4));
   width: max-content;
   max-width: calc(100vw - 24px);
+}
+
+/* The panel is as wide as its content: fixed columns, one column on a phone. */
+.chart-range-panel .time-range-fields {
+  grid-template-columns: repeat(2, 200px) max-content;
+}
+
+@media (max-width: 600px) {
+  .chart-range-panel .time-range-fields {
+    grid-template-columns: minmax(0, 240px);
+  }
 }
 
 .chart-range-actions {
@@ -5424,7 +5541,9 @@ a:hover {
   min-width: 0;
 }
 .bt-sm-link {
-  padding-bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
 }
 .pine-compare-link,
 .bt-sm-link {
