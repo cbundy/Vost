@@ -189,3 +189,22 @@ describe('freehand strokes', () => {
     expect(endFreehand(d, () => null, 50)).toBeNull();
   });
 });
+
+describe('draw by holding', () => {
+  const press = () => moveDraft(startDraft('trendLine', a(1), at(10)), a(2));
+  const far = at(10 + DRAG_PX + 20);
+
+  it('on: a press, drag and release places the same two anchors as click, click', () => {
+    const held = releaseDraft(press(), far, 2, true);
+    const clicked = releaseDraft(startDraft('trendLine', a(1), at(10)), at(10), 2, true);
+    expect(held.done).toEqual(pressDraft(moveDraft(clicked.draft!, a(2)), a(2), 2).done);
+    expect(held.done).toEqual([a(1), a(2)]);
+  });
+
+  it('off: a drag release leaves the draft waiting and the next click places the second anchor', () => {
+    const step = releaseDraft(press(), far, 2, false);
+    expect(step.done).toBeNull();
+    expect(step.draft?.phase).toBe('waiting');
+    expect(pressDraft(moveDraft(step.draft!, a(3)), a(3), 2).done).toEqual([a(1), a(3)]);
+  });
+});

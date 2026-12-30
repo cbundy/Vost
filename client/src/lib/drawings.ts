@@ -45,7 +45,85 @@ export type Drawing = {
   glyph?: string;
   /** The picture of an Image drawing: its key in the picture store (SHA-256 hex of the bytes) and its natural size. */
   image?: { key: string; w: number; h: number };
+  /** Where the drawing shows among the charts of its source (see {@link inScope}); none: every chart of every layout. */
+  scope?: DrawingScope;
 };
+
+/** `{layout, chart}`: that chart of that layout only (chart ids repeat between layouts); `{layout}`: every chart of the layout. */
+export type DrawingScope = { layout: string; chart?: string };
+export type ScopeKind = 'chart' | 'layout' | 'all';
+/** Where a chart is: the current layout and its own id in it. */
+export type ChartPlace = { layout: string; chart: string };
+
+/** The choices of where a drawing shows, as the menus list them. */
+export const SCOPE_CHOICES: readonly { kind: ScopeKind; label: string; hint?: string }[] = [
+  { kind: 'chart', label: 'This chart only' },
+  { kind: 'layout', label: 'All charts in this layout' },
+  { kind: 'all', label: 'All my layouts', hint: 'Same symbol only' },
+];
+
+/** Longest stored layout or chart id of a scope. */
+export const SCOPE_ID_MAX = 64;
+
+export function inScope(d: Pick<Drawing, 'scope'>, here: ChartPlace): boolean {
+  const s = d.scope;
+  return !s || (s.layout === here.layout && (s.chart === undefined || s.chart === here.chart));
+}
+
+/** The scope a choice gives a drawing on the chart at `here`; none for "All my layouts". */
+export function scopeFor(kind: ScopeKind, here: ChartPlace): DrawingScope | undefined {
+  if (kind === 'all') return undefined;
+  return kind === 'layout' ? { layout: here.layout } : { layout: here.layout, chart: here.chart };
+}
+
+/** The choice a drawing's scope stands for. */
+export function scopeKind(d: Pick<Drawing, 'scope'>): ScopeKind {
+  if (!d.scope) return 'all';
+  return d.scope.chart === undefined ? 'layout' : 'chart';
+}
+
+/** The drawing with this scope, or with none. */
+export function withScope(d: Drawing, scope: DrawingScope | undefined): Drawing {
+  const { scope: _old, ...rest } = d;
+  return scope ? { ...rest, scope } : rest;
+}
+
+const shownCache = new WeakMap<readonly Drawing[], { here: ChartPlace; out: Drawing[] }>();
+
+/**
+ * The drawings of a list that the chart at `here` shows. The list itself when that is all of them, and the same array
+ * for the same list and place, so a caller can compare by identity (lists are never changed in place).
+ */
+export function shownIn(drawings: Drawing[], here: ChartPlace): Drawing[] {
+  const last = shownCache.get(drawings);
+  if (last && last.here.layout === here.layout && last.here.chart === here.chart) return last.out;
+  const some = drawings.filter((d) => inScope(d, here));
+  const out = some.length === drawings.length ? drawings : some;
+  shownCache.set(drawings, { here, out });
+  return out;
+}
+
+/** `list` with the drawings `isMine` picks replaced, slot by slot, by `mine`; the others stay where they are. */
+function refill(list: readonly Drawing[], isMine: (d: Drawing) => boolean, mine: readonly Drawing[]): Drawing[] {
+  const out: Drawing[] = [];
+  let i = 0;
+  for (const d of list) {
+    if (!isMine(d)) out.push(d);
+    else if (i < mine.length) out.push(mine[i++]);
+  }
+  return out.concat(mine.slice(i));
+}
+
+/**
+ * An earlier list brought back on the chart at `here`: it restores only what that chart shows. Drawings that show
+ * elsewhere stay as they are now in `current`, neither removed nor brought back.
+ */
+export function keepElsewhere(restored: Drawing[], current: readonly Drawing[], here: ChartPlace): Drawing[] {
+  const away = new Set(current.filter((d) => !inScope(d, here)).map((d) => d.id));
+  const mine = restored.filter((d) => inScope(d, here) && !away.has(d.id));
+  if (away.size === 0) return mine.length === restored.length ? restored : mine;
+  return refill(current, (d) => !away.has(d.id), mine);
+}
 
 /** Longest stored name of a drawing. */
 export const NAME_MAX = 60;
@@ -180,10 +258,15 @@ export function remove(s: DrawingsState, id: string): DrawingsState {
   return record(s, s.drawings, s.drawings.filter((d) => d.id !== id));
 }
 
-/** Removes every drawing as one undoable step; the same state when there is nothing to remove. */
-export function removeAll(s: DrawingsState): DrawingsState {
-  if (s.drawings.length === 0) return s;
-  return record(s, s.drawings, []);
+/** Removes every drawing (with `here`, every one that chart shows) as one undoable step; the same state when there is nothing to remove. */
+export function removeAll(s: DrawingsState, here?: ChartPlace): DrawingsState {
+  const rest = here ? s.drawings.filter((d) => !inScope(d, here)) : [];
+  return rest.length === s.drawings.length ? s : record(s, s.drawings, rest);
+}
+
+/** Changes where one drawing shows as one undoable step; the same state when unchanged. */
+export function setScope(s: DrawingsState, id: string, scope: DrawingScope | undefined): DrawingsState {
+  return mapIds(s, [id], (d) => (d.scope?.layout === scope?.layout && d.scope?.chart === scope?.chart ? d : withScope(d, scope)));
 }
 
 function mapIds(s: DrawingsState, ids: readonly string[], f: (d: Drawing) => Drawing): DrawingsState {
@@ -231,11 +314,11 @@ export type ReorderTo = 'front' | 'back' | 'forward' | 'backward';
 /**
  * Moves drawings in the paint order (last paints on top) as one undoable step; the same state when nothing would change.
  * Front and back keep the moved drawings' relative order; forward and backward move each one past its nearest
- * unselected neighbour.
+ * unselected neighbour. With `here`, the order is that of the drawings that chart shows.
  */
-export function reorderMany(s: DrawingsState, ids: readonly string[], to: ReorderTo): DrawingsState {
+export function reorderMany(s: DrawingsState, ids: readonly string[], to: ReorderTo, here?: ChartPlace): DrawingsState {
   const set = new Set(ids);
-  const list = s.drawings;
+  const list = here ? shownIn(s.drawings, here) : s.drawings;
   let out: Drawing[];
   if (to === 'front' || to === 'back') {
     const picked = list.filter((d) => set.has(d.id));
@@ -249,23 +332,29 @@ export function reorderMany(s: DrawingsState, ids: readonly string[], to: Reorde
       for (let i = 1; i < out.length; i++) if (set.has(out[i].id) && !set.has(out[i - 1].id)) [out[i], out[i - 1]] = [out[i - 1], out[i]];
     }
   }
-  return out.every((d, i) => d === list[i]) ? s : record(s, list, out);
+  return out.every((d, i) => d === list[i]) ? s : record(s, s.drawings, reordered(s.drawings, out, here));
 }
 
-/** Moves one drawing to a paint-order index (0 is the bottom) as one undoable step; the same state when it already sits there or the id is unknown. */
-export function moveTo(s: DrawingsState, id: string, index: number): DrawingsState {
-  const from = s.drawings.findIndex((d) => d.id === id);
+const reordered = (all: Drawing[], shown: Drawing[], here: ChartPlace | undefined): Drawing[] => (here ? refill(all, (d) => inScope(d, here), shown) : shown);
+
+/**
+ * Moves one drawing to a paint-order index (0 is the bottom; with `here`, among the drawings that chart shows) as one
+ * undoable step; the same state when it already sits there or the id is unknown.
+ */
+export function moveTo(s: DrawingsState, id: string, index: number, here?: ChartPlace): DrawingsState {
+  const list = here ? shownIn(s.drawings, here) : s.drawings;
+  const from = list.findIndex((d) => d.id === id);
   if (from < 0) return s;
-  const to = Math.max(0, Math.min(s.drawings.length - 1, Math.trunc(index)));
+  const to = Math.max(0, Math.min(list.length - 1, Math.trunc(index)));
   if (!Number.isFinite(to) || to === from) return s;
-  const out = [...s.drawings];
+  const out = [...list];
   const [d] = out.splice(from, 1);
   out.splice(to, 0, d);
-  return record(s, s.drawings, out);
+  return record(s, s.drawings, reordered(s.drawings, out, here));
 }
 
 /** Moves one drawing in the paint order as an undoable step; the same state when it already sits there. */
-export const reorder = (s: DrawingsState, id: string, to: ReorderTo): DrawingsState => reorderMany(s, [id], to);
+export const reorder = (s: DrawingsState, id: string, to: ReorderTo, here?: ChartPlace): DrawingsState => reorderMany(s, [id], to, here);
 
 const copyOf = (d: Drawing): Drawing => ({ ...JSON.parse(JSON.stringify(d)), id: newDrawingId() });
 
@@ -310,16 +399,17 @@ export function commit(s: DrawingsState, before: Drawing[]): DrawingsState {
   return record(s, before, s.drawings);
 }
 
-export function undo(s: DrawingsState): DrawingsState {
+/** Steps back. With `here`, only what that chart shows is restored (see {@link keepElsewhere}). */
+export function undo(s: DrawingsState, here?: ChartPlace): DrawingsState {
   const prev = s.past[s.past.length - 1];
   if (!prev) return s;
-  return { drawings: prev, past: s.past.slice(0, -1), future: [...s.future, s.drawings] };
+  return { drawings: here ? keepElsewhere(prev, s.drawings, here) : prev, past: s.past.slice(0, -1), future: [...s.future, s.drawings] };
 }
 
-export function redo(s: DrawingsState): DrawingsState {
+export function redo(s: DrawingsState, here?: ChartPlace): DrawingsState {
   const next = s.future[s.future.length - 1];
   if (!next) return s;
-  return { drawings: next, past: [...s.past, s.drawings], future: s.future.slice(0, -1) };
+  return { drawings: here ? keepElsewhere(next, s.drawings, here) : next, past: [...s.past, s.drawings], future: s.future.slice(0, -1) };
 }
 
 /* ------------------------------ storage ------------------------------ */
@@ -340,6 +430,8 @@ const NO_VALIDATORS: Validators = {};
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isScopeId = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= SCOPE_ID_MAX;
+const isScope = (v: unknown): v is DrawingScope => isPlain(v) && isScopeId(v.layout) && (v.chart === undefined || isScopeId(v.chart));
 
 /**
  * One stored drawing. A drawing of a tool this app does not know is kept exactly as stored (it is neither painted
@@ -384,8 +476,10 @@ function sanitizeKnown(
     const pane = paneTools.has(raw.tool);
     anchors.push({ ...a, time: pane ? Math.min(1, Math.max(0, time)) : time, price: pane ? Math.min(1, Math.max(0, price)) : price });
   }
-  const { text: rawText, style: rawStyle, locked: rawLocked, hidden: rawHidden, name: rawName, ...rest } = raw;
+  const { text: rawText, style: rawStyle, locked: rawLocked, hidden: rawHidden, name: rawName, scope: rawScope, ...rest } = raw;
   const out: Drawing = { ...(rest as Drawing), anchors };
+  // A bad scope is dropped, never the drawing: it then shows everywhere.
+  if (isScope(rawScope)) out.scope = rawScope;
   if (isPlain(rawStyle)) out.style = rawStyle;
   if (rawLocked === true) out.locked = true;
   if (rawHidden === true) out.hidden = true;

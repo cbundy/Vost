@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { commit, previewPatch, type Drawing, type DrawingPatch, type DrawingsState } from '../../lib/drawings';
+import { commit, keepElsewhere, previewPatch, type ChartPlace, type Drawing, type DrawingPatch, type DrawingsState } from '../../lib/drawings';
 import { useStore } from '../../state/store';
 import { getTool, type DrawingTool } from './tools';
 
@@ -28,6 +28,7 @@ type Deps = {
   getState(): DrawingsState;
   /** Puts drawings back as the (maybe no longer shown) source's current ones, without saving. */
   restore(key: string, drawings: Drawing[]): void;
+  getHere(): ChartPlace;
   setState(next: DrawingsState, persist: boolean): void;
   /** Called with the id when the dialog opens so the drawing is selected. */
   select(id: string | null): void;
@@ -38,7 +39,7 @@ type Deps = {
  * restore. The preview and the final commit use the drawings' preview/commit pair, so OK is one undo step and
  * Cancel leaves no trace.
  */
-export function useDrawingSettings({ sourceKey, getState, restore, setState, select }: Deps) {
+export function useDrawingSettings({ sourceKey, getState, getHere, restore, setState, select }: Deps) {
   const [open, setOpen] = useState<Open | null>(null);
   const openRef = useRef<Open | null>(null);
   const defaults = useStore((s) => s.drawingDefaults);
@@ -64,8 +65,8 @@ export function useDrawingSettings({ sourceKey, getState, restore, setState, sel
     const cur = openRef.current;
     if (!cur) return;
     set(null);
-    setState({ ...getState(), drawings: cur.before }, false);
-  }, [getState, set, setState]);
+    setState({ ...getState(), drawings: keepElsewhere(cur.before, getState().drawings, getHere()) }, false);
+  }, [getState, getHere, set, setState]);
 
   const apply = useCallback(() => {
     const cur = openRef.current;

@@ -179,7 +179,7 @@ export function DrawingToolbar({
     );
   } else if (open === 'more' && info) {
     const showOn = { kind: model.kind, values: model.visibility, apply: (next: Record<string, boolean>) => edits.setStyleFields(id, next) };
-    popover = <DrawingToolbarMore title={info.title} entries={toolbarMoreItems(id, actions, showOn)} onPick={() => close(false)} />;
+    popover = <DrawingToolbarMore title={info.title} entries={toolbarMoreItems(id, actions, showOn, model.scope)} onPick={() => close(false)} />;
   }
 
   return (
