@@ -9,7 +9,6 @@ export interface Styles {
   color: string;
   outline: string;
   height: number;
-  accent: string;
 }
 
 export const readStyles = (el: Locator): Promise<Styles> =>
@@ -23,7 +22,6 @@ export const readStyles = (el: Locator): Promise<Styles> =>
       color: cs.color,
       outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`,
       height: node.getBoundingClientRect().height,
-      accent: cs.accentColor,
     };
   });
 

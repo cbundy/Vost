@@ -609,7 +609,10 @@ export const theme: Scenario = {
       const list = page.getByRole('dialog', { name: 'Intervals' });
       const check = list.locator('input[type="checkbox"]').first();
       await check.waitFor();
-      expectStyle(notes, 'checkbox accent', (await readStyles(check)).accent, OM.primaryBg);
+      // The checkbox is drawn by the theme: ticked, it is filled with the primary colour.
+      await check.check();
+      await page.mouse.move(0, 0); // a hovered checkbox wears the hover fill
+      expectStyle(notes, 'checkbox fill', (await readStyles(check)).background, OM.primaryBg);
       await page.keyboard.press('Escape');
       await list.waitFor({ state: 'detached' });
       await all.click();

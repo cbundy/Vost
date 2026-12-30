@@ -276,9 +276,10 @@ describe('colour modes', () => {
     });
   }
 
-  it('Light and Cream declare a light colour scheme, the dark grounds do not', () => {
+  it('Light and Cream declare a light colour scheme, Dark a dark one, which Gray inherits', () => {
     for (const mode of ['light', 'cream']) expect(modeBlock(mode)).toMatch(/color-scheme:\s*light;/);
-    for (const mode of ['dark', 'gray']) expect(modeBlock(mode)).not.toContain('color-scheme');
+    expect(modeBlock('dark')).toMatch(/color-scheme:\s*dark;/);
+    expect(modeBlock('gray')).not.toContain('color-scheme');
   });
 
   it('gives every light mode dark grid lines, washes and label boxes, and the dark modes pale ones', () => {

@@ -94,6 +94,8 @@
 }
 
 :root[data-theme='openmarket'] {
+  /* the browser's own parts (calendar popup, select list, scrollbars) draw for a dark ground; gray inherits it */
+  color-scheme: dark;
   --bg: #0f0f0f;
   --bg-2: #161616;
   --panel: #171717;
@@ -430,16 +432,107 @@
   border-color: var(--input-border-hover);
 }
 
-/* checkboxes and radios */
+/*
+ * Checkboxes and radios, drawn here. A settings tile's radio lies invisible over its picture and is left alone. The
+ * marks are borders, so they survive a forced-colours mode.
+ */
 :root[data-theme='openmarket'] input[type='checkbox'],
-:root[data-theme='openmarket'] input[type='radio'] {
-  accent-color: var(--primary-bg);
+:root[data-theme='openmarket'] input[type='radio']:not(.settings-tile input) {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0;
+  vertical-align: -2px;
+  background: transparent;
+  border: 1px solid var(--check-off-border);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+:root[data-theme='openmarket'] input[type='radio']:not(.settings-tile input) {
+  border-radius: 50%;
+}
+
+:root[data-theme='openmarket'] input[type='checkbox']:hover:not(:disabled),
+:root[data-theme='openmarket'] input[type='radio']:not(.settings-tile input):hover:not(:disabled) {
+  border-color: var(--ink-sub);
+}
+
+:root[data-theme='openmarket'] input[type='checkbox']:checked,
+:root[data-theme='openmarket'] input[type='checkbox']:indeterminate,
+:root[data-theme='openmarket'] input[type='radio']:not(.settings-tile input):checked {
+  background: var(--primary-bg);
+  border-color: var(--primary-bg);
+}
+
+:root[data-theme='openmarket'] input[type='checkbox']:checked:hover:not(:disabled),
+:root[data-theme='openmarket'] input[type='checkbox']:indeterminate:hover:not(:disabled),
+:root[data-theme='openmarket'] input[type='radio']:not(.settings-tile input):checked:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+:root[data-theme='openmarket'] input[type='checkbox']:checked::before {
+  content: '';
+  width: 4px;
+  height: 8px;
+  border: solid var(--primary-ink);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+:root[data-theme='openmarket'] input[type='checkbox']:indeterminate::before {
+  content: '';
+  width: 8px;
+  height: 0;
+  border: 0;
+  border-top: 2px solid var(--primary-ink);
+  transform: none;
+}
+
+:root[data-theme='openmarket'] input[type='radio']:not(.settings-tile input):checked::before {
+  content: '';
+  border: 3px solid var(--primary-ink);
+  border-radius: 50%;
+}
+
+:root[data-theme='openmarket'] input[type='checkbox']:disabled,
+:root[data-theme='openmarket'] input[type='radio']:not(.settings-tile input):disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 :root[data-theme='openmarket'] input[type='checkbox']:focus-visible,
 :root[data-theme='openmarket'] input[type='radio']:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* number fields: no spinner in Firefox, muted arrows in place of the browser's buttons elsewhere */
+:root[data-theme='openmarket'] input[type='number'] {
+  appearance: textfield;
+}
+
+:root[data-theme='openmarket'] input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  align-self: center;
+  width: 10px;
+  height: 16px;
+  margin: 0 0 0 4px;
+  background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E") center / 10px 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='16' fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3'/%3E%3C/svg%3E") center / 10px 16px no-repeat;
+  cursor: pointer;
+}
+
+:root[data-theme='openmarket'] input[type='number']::-webkit-inner-spin-button:hover {
+  background: var(--text);
 }
 
 /* tab strips inside dialogs */
@@ -1596,6 +1689,46 @@
 :root[data-theme='openmarket'] input[type='datetime-local']:focus:not(.topbar *),
 :root[data-theme='openmarket'] input[type='search']:focus:not(.topbar *) {
   border-color: var(--focus);
+}
+
+/* date and time fields: a control like the others */
+:root[data-theme='openmarket'] input[type='date'],
+:root[data-theme='openmarket'] input[type='time'],
+:root[data-theme='openmarket'] input[type='datetime-local'] {
+  box-sizing: border-box;
+  padding: 0 8px;
+  font-family: var(--font-ui);
+  color: var(--text);
+}
+
+/* An empty field reads as a placeholder (React keeps the value attribute in step); typing shows the text in full. */
+:root[data-theme='openmarket'] input[type='date'][value='']:not(:focus),
+:root[data-theme='openmarket'] input[type='time'][value='']:not(:focus),
+:root[data-theme='openmarket'] input[type='datetime-local'][value='']:not(:focus) {
+  color: var(--muted);
+}
+
+/* The replay strip and the compact rows of Pine inputs outside a dialog keep the height of their neighbours. */
+:root[data-theme='openmarket'] input[type='date']:not(.replay-strip *, .pine-input *),
+:root[data-theme='openmarket'] input[type='time']:not(.replay-strip *, .pine-input *),
+:root[data-theme='openmarket'] input[type='datetime-local']:not(.replay-strip *, .pine-input *),
+:root[data-theme='openmarket'] input[type='date']:is(.modal .pine-input *),
+:root[data-theme='openmarket'] input[type='time']:is(.modal .pine-input *),
+:root[data-theme='openmarket'] input[type='datetime-local']:is(.modal .pine-input *) {
+  height: var(--control-h);
+}
+
+:root[data-theme='openmarket'] input[type='date']::-webkit-calendar-picker-indicator,
+:root[data-theme='openmarket'] input[type='time']::-webkit-calendar-picker-indicator,
+:root[data-theme='openmarket'] input[type='datetime-local']::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+:root[data-theme='openmarket'] input[type='date']::-webkit-calendar-picker-indicator:hover,
+:root[data-theme='openmarket'] input[type='time']::-webkit-calendar-picker-indicator:hover,
+:root[data-theme='openmarket'] input[type='datetime-local']::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
 }
 
 :root[data-theme='openmarket'] input[type='range'] {
