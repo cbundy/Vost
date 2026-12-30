@@ -749,6 +749,78 @@ async function strikeLanes(ctx: ScenarioContext): Promise<void> {
   await row.waitFor({ state: 'detached' });
 }
 
+/**
+ * How many pixels of the price pane, clear of the legend and the price scale, hold a wash of each colour over the
+ * ground: a faint cell of Spot Exposures, which no candle or label is.
+ */
+async function washes(page: Page, box: { x: number; y: number; width: number; height: number }, colors: string[]): Promise<number[]> {
+  const shot = await page.screenshot({ clip: box });
+  return page.evaluate(
+    async ({ data, colors }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+      const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const style = getComputedStyle(document.documentElement);
+      const ground = hex(style.getPropertyValue('--bg').trim());
+      return colors.map((name) => {
+        const full = hex(style.getPropertyValue(name).trim());
+        const mix = full.map((v, i) => v - ground[i]);
+        const size = mix.reduce((sum, v) => sum + v * v, 0);
+        let hits = 0;
+        for (let y = 120; y < image.height - 40; y++) {
+          for (let x = 0; x < image.width - 90; x++) {
+            const at = (y * image.width + x) * 4;
+            const off = ground.map((v, i) => pixels[at + i] - v);
+            // The share of the colour that explains the pixel best, and what it leaves unexplained.
+            const share = off.reduce((sum, v, i) => sum + v * mix[i], 0) / size;
+            if (share > 0.08 && share < 0.75 && off.every((v, i) => Math.abs(v - share * mix[i]) < 4)) hits++;
+          }
+        }
+        return hits;
+      });
+    },
+    { data: shot.toString('base64'), colors },
+  );
+}
+
+/** Spot Exposures behind the candles of the hourly BTC chart. */
+async function spotExposures(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const narrow = ctx.viewport === 'narrow';
+  const panel = page.locator('.options-panel');
+  const row = page.locator('.legend-row', { hasText: 'Spot Exposures' });
+
+  await ctx.step('the + of Spot Exposures draws its heat map behind the hourly BTC candles', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', {});
+    await pricedLikeTheChart(page);
+    await open(ctx, { sidePanel: 'options', timeframe: '1h' });
+    if (narrow) await showSideSection(page, 'Options', true);
+    await panel.locator('.options-move-value', { hasText: '±' }).waitFor();
+    await panel.getByRole('button', { name: 'Add Spot Exposures' }).click();
+    if (narrow) {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });
+    }
+    await row.waitFor();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+    if ((await row.locator('.legend-row-note').count()) > 0) throw new Error('Spot Exposures has a note');
+    const [positive, negative] = await washes(page, (await page.locator('.chart-container').boundingBox())!, ['--green', '--red']);
+    if (positive < 1000 || negative < 1000) throw new Error(`the pane holds ${positive} positive and ${negative} negative pixels`);
+  });
+  await ctx.screenshot('spot-exposures');
+  await row.hover();
+  await page.getByRole('button', { name: 'Spot Exposures - Remove' }).click();
+  await row.waitFor({ state: 'detached' });
+  await page.unroute('**/api/options?*');
+}
+
 /** IV Term Structure and IV Smile, each added from the Volatility tab to the daily BTC chart, and the smile's 2nd expiry. */
 async function volatilityStudies(ctx: ScenarioContext): Promise<void> {
   const { page } = ctx;
@@ -1254,6 +1326,7 @@ export const options: Scenario = {
       await page.unroute('**/api/options?*');
       await dashboard(ctx);
       await oddsCloud(ctx);
+      await spotExposures(ctx);
       await strikeBreakdown(ctx);
       await strikeMatrix(ctx);
       await volatilitySurface(ctx);
@@ -1461,6 +1534,7 @@ export const options: Scenario = {
     await page.setViewportSize(VIEWPORTS.desktop);
     await dashboard(ctx);
     await oddsCloud(ctx);
+    await spotExposures(ctx);
     await strikeBreakdown(ctx);
     await strikeMatrix(ctx);
     await volatilitySurface(ctx);

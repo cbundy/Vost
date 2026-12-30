@@ -45,14 +45,13 @@ describe('Levels tab', () => {
     expect([studiesLabel(1), studiesLabel(3)]).toEqual(['1 study', '3 studies']);
   });
 
-  it('each + of the eleven studies adds one more, and the other stays disabled', () => {
+  it('each + of the twelve studies adds one more, and none is disabled', () => {
     const onAdd = vi.fn();
     const adds = buttons([{ kind: 'gex-profile' }], onAdd).filter((b) => b.props.className === 'options-add');
-    const open = adds.filter((b) => !b.props.disabled);
-    expect(open.map((b) => b.props['aria-label'])).toEqual(['Add GEX Profile', 'Add Expected Move', 'Add GEX Curve', 'Add Strike Lanes', 'Add Greek Exposure', 'Add Options Heatmap', 'Add Exposure History', 'Add Options Dashboard', 'Add Options Odds Cloud', 'Add Strike Breakdown', 'Add Strike Matrix']);
-    open.forEach((b) => b.props.onClick!());
-    expect(onAdd.mock.calls).toEqual([['gex-profile'], ['expected-move'], ['gex-curve'], ['strike-lanes'], ['greek-exposure'], ['options-heatmap'], ['exposure-history'], ['options-dashboard'], ['odds-cloud'], ['strike-breakdown'], ['strike-matrix']]);
-    expect(adds.filter((b) => b.props.disabled)).toHaveLength(1);
-    expect(renderToStaticMarkup(createElement(LevelsList, { indicators: [], onAdd })).match(/title="Coming soon"/g)).toHaveLength(1);
+    expect(adds.filter((b) => b.props.disabled)).toEqual([]);
+    expect(adds.map((b) => b.props['aria-label'])).toEqual(['Add GEX Profile', 'Add Expected Move', 'Add GEX Curve', 'Add Strike Lanes', 'Add Greek Exposure', 'Add Options Heatmap', 'Add Exposure History', 'Add Options Dashboard', 'Add Options Odds Cloud', 'Add Spot Exposures', 'Add Strike Breakdown', 'Add Strike Matrix']);
+    adds.forEach((b) => b.props.onClick!());
+    expect(onAdd.mock.calls).toEqual([['gex-profile'], ['expected-move'], ['gex-curve'], ['strike-lanes'], ['greek-exposure'], ['options-heatmap'], ['exposure-history'], ['options-dashboard'], ['odds-cloud'], ['spot-exposures'], ['strike-breakdown'], ['strike-matrix']]);
+    expect(renderToStaticMarkup(createElement(LevelsList, { indicators: [], onAdd }))).not.toContain('Coming soon');
   });
 });

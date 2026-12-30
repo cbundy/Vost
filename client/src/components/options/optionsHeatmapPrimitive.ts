@@ -2,19 +2,12 @@
 import type { IChartApiBase, IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, SeriesAttachedParameter, Time } from 'lightweight-charts';
 import type { OptionsHistoryRow } from '../../../../shared/options.ts';
 import { STUDY_PLOTS, type OptionsStudySpec } from '../../lib/optionsStudies';
-import { withOpacity } from '../../lib/plotStyle';
 import type { MainSeriesApi } from '../chart/mainSeries';
 import { timeToX } from '../chart/timeToX';
-import { heatCells, type HeatCell } from './optionsHeatmap';
+import { fillByStrength, heatCells } from './optionsHeatmap';
 import { paintOf } from './studyPainters';
 
 type RenderTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
-
-/** Opacity of the weakest and of the strongest cell in percent, on top of the row's own. */
-const MIN_ALPHA = 4;
-const MAX_ALPHA = 70;
-/** Cells of one colour and level are filled in one go. */
-const LEVELS = 32;
 
 export interface OptionsHeatmapDrawing {
   /** The heatmap studies shown. */
@@ -80,22 +73,7 @@ export class OptionsHeatmapPrimitive implements ISeriesPrimitive<Time> {
     const plots = STUDY_PLOTS['options-heatmap'];
     for (const spec of studies) {
       const colors = { positive: paintOf(spec, plots.positive), negative: paintOf(spec, plots.negative) };
-      const groups = new Map<string, HeatCell[]>();
-      for (const cell of cells) {
-        const color = colors[cell.sign];
-        if (!color) continue;
-        const level = Math.ceil(cell.strength * LEVELS) / LEVELS;
-        const fill = withOpacity(color, MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * level);
-        const group = groups.get(fill);
-        if (group) group.push(cell);
-        else groups.set(fill, [cell]);
-      }
-      for (const [fill, group] of groups) {
-        ctx.fillStyle = fill;
-        ctx.beginPath();
-        for (const c of group) ctx.rect(c.x, c.y, c.width, c.height);
-        ctx.fill();
-      }
+      fillByStrength(ctx, cells, colors);
     }
   }
 }

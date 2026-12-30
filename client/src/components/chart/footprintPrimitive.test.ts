@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OrderFlowTrade } from '../../../../shared/orderFlow';
 import { createFootprint } from '../../lib/footprint';
+import { footprintColors, type FootprintThemeColors } from '../../lib/footprintColors';
+import { imbalancesOf } from './footprintImbalance';
+import { levelsOf } from './footprintLevels';
 import { DEFAULT_FOOTPRINT_SETTINGS, type FootprintSettings } from '../../lib/footprintSettings';
 import { FootprintPrimitive, layoutBar, MIN_BAR_PX, MIN_ROW_PX, type FootprintDrawing } from './footprintPrimitive';
 import { STAT_ROW_PX } from './footprintStats';
@@ -8,6 +11,8 @@ import { STAT_ROW_PX } from './footprintStats';
 const T = 1_699_999_200;
 const trade = (bar: number, price: number, size: number, side: 'buy' | 'sell'): OrderFlowTrade => ({ time: (T + bar * 60) * 1000 + 500, price, size, side });
 const candle = (bar: number, open = 100, close = 103) => ({ time: T + bar * 60, open, high: 106, low: 98, close, volume: 9 });
+
+const THEME: FootprintThemeColors = { buy: '#00ff00', sell: '#ff0000', text: '#ffffff', background: '#000000', line: '#333333', poc: '#ffaa00', valueArea: '#dddddd' };
 
 /** A primitive on a fake chart: bar `i` of 100 px centred at `(i - from) * spacing`, a price `pxPerPrice` tall. */
 function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
@@ -17,7 +22,7 @@ function setup({ spacing = 120, pxPerPrice = 20, bars = 5 } = {}) {
     candles: Array.from({ length: bars }, (_, i) => candle(i)),
     tick: 1,
     settings: DEFAULT_FOOTPRINT_SETTINGS,
-    colors: { buy: '#00ff00', sell: '#ff0000', text: '#ffffff', background: '#000000', line: '#333333', poc: '#ffaa00', valueArea: '#dddddd' },
+    colors: footprintColors(THEME, DEFAULT_FOOTPRINT_SETTINGS),
     font: 'sans-serif',
     coveredFrom: null,
     barSeconds: 60,
@@ -158,7 +163,7 @@ describe('FootprintPrimitive', () => {
 
   it('draws nothing and owns nothing without a model', () => {
     const s = setup();
-    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: { buy: '', sell: '', text: '', background: '', line: '', poc: '', valueArea: '' }, font: '', coveredFrom: null, barSeconds: 60, liquidations: null }));
+    const prim = new FootprintPrimitive(() => ({ model: null, candles: [], tick: 1, settings: DEFAULT_FOOTPRINT_SETTINGS, colors: footprintColors(THEME, DEFAULT_FOOTPRINT_SETTINGS), font: '', coveredFrom: null, barSeconds: 60, liquidations: null }));
     expect(prim.owns(T)).toBe(false);
     expect(s.paint().rects).toEqual([]);
   });
@@ -745,5 +750,120 @@ describe('the footprint imbalances', () => {
     const [band] = s.of(BAND);
     expect(band.x).toBeLessThan(0);
     expect(band.x + band.w).toBeCloseTo(s.x(29) + 60 * 0.92);
+  });
+});
+
+describe('the footprint filters', () => {
+  const y = (p: number) => 3000 - p * 20;
+  /** Row 100 sells 4 and buys 1 (total 5, delta -3); row 101 sells 1 and buys 2 (total 3, delta +1). */
+  const model = createFootprint({ interval: '1m', anchor: null });
+  model.add([trade(1, 100, 4, 'sell'), trade(1, 100, 1, 'buy'), trade(1, 101, 1, 'sell'), trade(1, 101, 2, 'buy')]);
+  const bar = model.bar(T + 60, 1)!;
+  const lay = (patch: Partial<FootprintSettings>) => layoutBar(bar, candle(1), 500, 200, 1, y, { ...DEFAULT_FOOTPRINT_SETTINGS, ...patch });
+  const figures = (patch: Partial<FootprintSettings>) => lay(patch).cells.map((c) => [c.side, c.text]);
+
+  it('hide nothing at 0', () => {
+    for (const display of ['split', 'delta', 'total', 'cluster'] as const) {
+      expect(lay({ display, minCellShown: 0, minValueShown: 0 })).toEqual(lay({ display }));
+      expect(lay({ display }).cells.every((c) => c.text !== undefined)).toBe(true);
+    }
+  });
+
+  it('drop the cells whose own figure is under Hide cells below, keeping one at it', () => {
+    expect(figures({ minCellShown: 2 })).toEqual([['buy', '2.00'], ['sell', '4.00']]);
+    expect(figures({ display: 'delta', minCellShown: 2 })).toEqual([['sell', '-3.00']]);
+    expect(figures({ display: 'total', minCellShown: 4 })).toEqual([['neutral', '5.00']]);
+    expect(figures({ display: 'cluster', minCellShown: 5 })).toEqual([['neutral', '5.00']]);
+    // The rows left are shaded against all of them.
+    expect(lay({ minCellShown: 2 }).cells.map((c) => c.strength)).toEqual(lay({}).cells.filter((c) => c.text === '2.00' || c.text === '4.00').map((c) => c.strength));
+  });
+
+  it('judge each time part of a row by itself', () => {
+    const timed = createFootprint({ interval: '1m', anchor: null });
+    timed.add([1, 16, 31, 46].map((s, i) => ({ time: (T + s) * 1000, price: 100, size: i + 1, side: 'buy' as const })));
+    for (const display of ['split', 'delta', 'total', 'cluster'] as const) {
+      const settings = { ...DEFAULT_FOOTPRINT_SETTINGS, splitRows: 'time' as const, display };
+      const all = layoutBar(timed.bar(T, 1)!, candle(0), 500, 200, 1, y, settings);
+      const some = layoutBar(timed.bar(T, 1)!, candle(0), 500, 200, 1, y, { ...settings, minCellShown: 3 });
+      expect(some.cells).toEqual(all.cells.slice(2));
+    }
+  });
+
+  it('keep the cell and write no number under Hide values below', () => {
+    for (const [display, limit, texts] of [
+      ['split', 2, [undefined, '2.00', '4.00', undefined]],
+      ['delta', 2, [undefined, '-3.00']],
+      ['total', 4, [undefined, '5.00']],
+      ['cluster', 5, [undefined, '5.00']],
+    ] as const) {
+      const all = lay({ display }).cells;
+      const cells = lay({ display, minValueShown: limit }).cells;
+      expect(cells.map((c) => c.text)).toEqual(texts);
+      expect(cells.map(({ text: _, ...c }) => c)).toEqual(all.map(({ text: _, ...c }) => c));
+    }
+  });
+
+  it('write only the numbers left, on the chart', () => {
+    const s = setup();
+    s.model.add([trade(1, 100, 4, 'sell'), trade(1, 100, 1, 'buy')]);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, minValueShown: 2 };
+    expect(s.paint().texts.map((t) => t.text)).toEqual(['4.00']);
+  });
+
+  it('leave the imbalances, the levels and the rows pointed at as they were', () => {
+    const s = setup();
+    s.model.add([trade(1, 100, 8, 'sell'), trade(1, 101, 2, 'buy'), trade(1, 102, 1, 'sell')]);
+    const read = () => {
+      const bar = s.model.bar(T + 60, 1)!;
+      const { settings } = s.drawing;
+      return [imbalancesOf(bar, 1, settings), levelsOf(bar, settings.valueAreaPct, 1), s.prim.inspect(s.x(1), s.y(101.5))];
+    };
+    const before = read();
+    const strips = () => s.paint().rects.filter((r) => r.w === 2);
+    const drawn = strips();
+    expect(drawn.length).toBeGreaterThan(0);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, minCellShown: 100, minValueShown: 100 };
+    expect(read()).toEqual(before);
+    expect(strips()).toEqual(drawn);
+  });
+});
+
+describe('the footprint colours on the chart', () => {
+  /** Row 100 sells 8 and row 101 buys 9 against nothing much: each side imbalanced somewhere. */
+  const colored = (patch: Partial<FootprintSettings>) => {
+    const s = setup();
+    s.model.add([trade(1, 100, 1, 'sell'), trade(1, 101, 9, 'buy'), trade(1, 101, 1, 'sell'), trade(1, 102, 1, 'buy')]);
+    s.drawing.settings = { ...DEFAULT_FOOTPRINT_SETTINGS, ...patch };
+    s.drawing.colors = footprintColors(THEME, s.drawing.settings);
+    return s;
+  };
+  const strips = (s: ReturnType<typeof setup>) => [...new Set(s.paint().rects.filter((r) => r.w === 2 && r.h > 1).map((r) => r.fill))];
+
+  it('writes the numbers in the Text colour, leaving the hatching and shading', () => {
+    const s = colored({ textColor: '#123456', display: 'cluster' });
+    const { rects } = s.paint();
+    expect([...new Set(s.inks.map((i) => i.fill))]).toEqual(['#123456']);
+    expect(rects.some((r) => r.fill.startsWith('rgba(18,52,86'))).toBe(false);
+  });
+
+  it('draws the point of control in the POC colour', () => {
+    const s = colored({ pocColor: '#123456', pocOutline: false });
+    const { rects } = s.paint();
+    expect(rects.filter((r) => r.fill === '#123456')).toHaveLength(1);
+    expect(rects.some((r) => r.fill === THEME.poc)).toBe(false);
+  });
+
+  it('draws the imbalance strips and coloured numbers in the imbalance colours, and they follow Buy', () => {
+    const own = colored({ imbalanceBuyColor: '#123456', imbalanceColorText: true });
+    expect(strips(own)).toContain('#123456');
+    expect(strips(own)).not.toContain(THEME.buy);
+    expect(own.inks.find((i) => i.text === '9.00')!.fill).toBe('#123456');
+    expect(strips(colored({ buyColor: '#654321' }))).toContain('#654321');
+  });
+
+  it('keeps the chart’s candle colours whatever Buy and Sell are', () => {
+    const s = colored({ buyColor: '#123456', sellColor: '#654321' });
+    const [wick, body] = s.paint().rects;
+    expect([wick.fill, body.fill]).toEqual([THEME.buy, THEME.buy]);
   });
 });

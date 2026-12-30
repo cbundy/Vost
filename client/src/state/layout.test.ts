@@ -282,6 +282,21 @@ describe('chart layouts in the app store', () => {
     expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'strike-breakdown', params: { expiry: 2 }, visible: true, style }]);
   });
 
+  it('saves and loads Spot Exposures with its expiry and style', async () => {
+    vi.useFakeTimers();
+    const app = await fresh();
+    app.getState().init();
+    const id = chartOf(app).getState().addIndicator('spot-exposures');
+    const params = { expiry: 0 };
+    const style = { plots: { 'spot-exposures_Spot': { visible: false }, 'spot-exposures_Positive': { color: '#112233' } } };
+    chartOf(app).getState().updateIndicator(id, { params, style });
+    vi.advanceTimersByTime(1000);
+
+    const again = await fresh();
+    again.getState().init();
+    expect(chartOf(again).getState().indicators.filter((i) => i.id === id)).toMatchObject([{ kind: 'spot-exposures', params, visible: true, style }]);
+  });
+
   it('saves and loads Strike Matrix with its expiries and style', async () => {
     vi.useFakeTimers();
     const app = await fresh();

@@ -73,6 +73,7 @@ describe('indicator catalogue', () => {
     expect(kinds).not.toContain('dvol');
     expect(kinds).not.toContain('iv-rank');
     expect(kinds).not.toContain('volatility-surface');
+    expect(kinds).not.toContain('spot-exposures');
   });
 
   it('searches name, category and description, ignoring case; an empty query keeps all', () => {

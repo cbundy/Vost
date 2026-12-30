@@ -16,7 +16,7 @@ const plots = STUDY_PLOTS['volatility-surface'];
 const ends: IndicatorStyle = { plots: { [plots.low.key]: { color: '#000000', opacity: 20 }, [plots.high.key]: { color: '#ffffff' } } };
 
 function paint(pointer: OptionsDrawing['pointer'] = null, style: IndicatorStyle = ends, held: OptionsSnapshot | null = snapshot) {
-  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...defaultIndicator('volatility-surface'), style }]), snapshot: held, times: [], pointer };
+  const drawing: OptionsDrawing = { studies: optionsStudies([{ ...defaultIndicator('volatility-surface'), style }]), snapshot: held, times: [], closes: [], pointer };
   const prim = new OptionsPrimitive(() => drawing);
   prim.attached({ chart: { panes: () => [{}] }, series: { priceToCoordinate: (price: number) => 500 - price }, requestUpdate: () => undefined } as never);
   const fills: [string, ...number[]][] = [];

@@ -17,7 +17,7 @@ import { NO_OPTIONS_INPUTS, type OptionsInputs } from '../components/options/opt
 import { EXPIRY_ALL, EXPIRY_NEAREST, DASHBOARD_POSITION, FLOW_SIDE, GREEK } from './optionsStudies';
 import { volumeDownColor, volumeUpColor } from './theme';
 
-export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'implied-volatility' | 'risk-reversal-skew' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'dvol' | 'volatility-surface' | 'iv-rank' | 'order-book-heatmap' | 'pine';
+export type IndicatorKind = 'sma' | 'ema' | 'bb' | 'vwap' | 'volume' | 'rsi' | 'macd' | 'gex-profile' | 'expected-move' | 'gex-curve' | 'greek-exposure' | 'options-heatmap' | 'exposure-history' | 'implied-volatility' | 'risk-reversal-skew' | 'flow-by-strike' | 'net-flow' | 'options-dashboard' | 'odds-cloud' | 'strike-breakdown' | 'strike-matrix' | 'strike-lanes' | 'iv-term-structure' | 'iv-smile' | 'dvol' | 'volatility-surface' | 'iv-rank' | 'spot-exposures' | 'order-book-heatmap' | 'pine';
 
 export interface IndicatorParamSpec {
   key: string;
@@ -269,6 +269,14 @@ export const INDICATOR_META: Record<IndicatorKind, IndicatorMeta> = {
     params: [expiryParam(EXPIRY_ALL)],
     defaultColor: '#a855f7',
     description: 'Net gamma exposure over hypothetical spot prices, with the gamma flip (BTC and ETH)',
+  },
+  'spot-exposures': {
+    kind: 'spot-exposures',
+    name: 'Spot Exposures',
+    pane: 'main',
+    params: [expiryParam(EXPIRY_ALL)],
+    defaultColor: '#23d18b',
+    description: "Dealer gamma exposure at each price, bar by bar, from today's open interest (BTC and ETH)",
   },
   'greek-exposure': {
     kind: 'greek-exposure',

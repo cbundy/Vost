@@ -170,10 +170,12 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   useOptionsHeatmap(chart, series, heatmaps, history, candles, barSeconds);
   const times = useMemo(() => (liveStudies.length > 0 ? candles.map((c) => c.time) : []), [liveStudies.length, candles]);
 
+  const closes = useMemo(() => (liveStudies.length > 0 ? candles.map((c) => c.close) : []), [liveStudies.length, candles]);
+
   const painted = useMemo(() => [...liveStudies, ...ranks], [liveStudies, ranks]);
   const pointer = useRef<OptionsDrawing['pointer']>(null);
-  const live = useRef<Omit<OptionsDrawing, 'pointer'>>({ studies: painted, snapshot: options.data, times, rank });
-  live.current = { studies: painted, snapshot: options.data, times, rank };
+  const live = useRef<Omit<OptionsDrawing, 'pointer'>>({ studies: painted, snapshot: options.data, times, closes, rank });
+  live.current = { studies: painted, snapshot: options.data, times, closes, rank };
   const primRef = useRef<OptionsPrimitive | null>(null);
 
   useEffect(() => {
@@ -211,7 +213,7 @@ export function useOptionsStudies(chart: IChartApi | null, series: MainSeriesApi
   // The colours are read at each paint, and a change of appearance repaints the chart (ChartPanel).
   useEffect(() => {
     primRef.current?.update();
-  }, [painted, options.data, times, rank]);
+  }, [painted, options.data, times, closes, rank]);
 
   const shared = snapshotFeed.note ?? historyFeed.note ?? rankFeed.note;
   const own = useMemo(() => ownNotes(studies, options, history, timeZone, year), [studies, options.data, options.error, history.data, history.error, timeZone, year.data, year.error]); // eslint-disable-line react-hooks/exhaustive-deps

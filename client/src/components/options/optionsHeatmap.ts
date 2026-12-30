@@ -1,8 +1,15 @@
 /** The geometry of the Options Heatmap: one column per recorded moment, one cell per strike. */
 import type { OptionsHistoryRow } from '../../../../shared/options.ts';
+import { withOpacity } from '../../lib/plotStyle';
 
 /** A single strike has no gap to take a height from: its cell is this share of its price tall. */
 const LONE_STRIKE_SHARE = 0.01;
+
+/** Opacity of the weakest and of the strongest cell in percent, on top of the row's own. */
+const MIN_ALPHA = 4;
+const MAX_ALPHA = 70;
+/** Cells of one colour and level are filled in one go. */
+const LEVELS = 32;
 
 export interface StrikeSpan {
   low: number;
@@ -83,4 +90,28 @@ export function heatCells(rows: readonly OptionsHistoryRow[], view: HeatView): H
     }
   }
   return cells;
+}
+
+/** Fills each cell in its sign's colour, the more opaque the stronger it is; a sign without a colour is left out. */
+export function fillByStrength(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly Pick<HeatCell, 'x' | 'y' | 'width' | 'height' | 'sign' | 'strength'>[],
+  colors: Record<HeatCell['sign'], string | null>,
+): void {
+  const groups = new Map<string, typeof cells[number][]>();
+  for (const cell of cells) {
+    const color = colors[cell.sign];
+    if (!color) continue;
+    const level = Math.ceil(cell.strength * LEVELS) / LEVELS;
+    const fill = withOpacity(color, MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * level);
+    const group = groups.get(fill);
+    if (group) group.push(cell);
+    else groups.set(fill, [cell]);
+  }
+  for (const [fill, group] of groups) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (const c of group) ctx.rect(c.x, c.y, c.width, c.height);
+    ctx.fill();
+  }
 }
