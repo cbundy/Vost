@@ -2295,6 +2295,81 @@ button.icon {
   grid-column: span 2;
 }
 
+/* A wide pair halves itself like two grid columns, so the three exits share one split and Off leaves no ragged edge. */
+.form-field.wide .exit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.form-field.wide .exit-row input {
+  width: 100%;
+}
+
+/* The Backtest grid packs later single fields into the holes the two-column ones leave. */
+.bt-form {
+  grid-auto-flow: dense;
+  container-type: inline-size;
+}
+
+/* Under two columns (2 x 190px + 14px) a span of two would add a column off the grid. */
+@container (max-width: 393px) {
+  .bt-form > .form-field.wide,
+  .bt-form > .bt-strategy-row {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A button on a row of fields: as high as a control, its own width. */
+.form-grid > button,
+.opt-sweep > button,
+.time-range-fields > button {
+  height: var(--control-h);
+  justify-self: start;
+}
+
+/* A checkbox (a 14px box) centred on the control line. */
+.form-field > input[type='checkbox'] {
+  align-self: flex-start;
+  margin: calc((var(--control-h) - 14px) / 2) 0;
+}
+
+/* ----- optimizer parameter groups ----- */
+
+.opt-form {
+  container-type: inline-size;
+}
+
+/* Narrow: the parameter on its own line, then From, To, Step and Remove. */
+.opt-sweep {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) max-content;
+  gap: 10px 14px;
+  align-items: end;
+}
+
+.opt-sweep > :first-child {
+  grid-column: 1 / -1;
+}
+
+/* One line from four fields' width. */
+@container (min-width: 600px) {
+  .opt-sweep {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) max-content;
+  }
+  .opt-sweep > :first-child {
+    grid-column: auto;
+  }
+}
+
+/* From five grid columns (5 x 190px + 4 x 14px) the group sits on the grid's own columns. */
+@container (min-width: 1006px) {
+  .opt-sweep {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+}
+
 .form-row {
   display: flex;
   gap: 8px;
@@ -3821,18 +3896,10 @@ a:hover {
 }
 
 .time-range-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-items: end;
   gap: 10px 14px;
-}
-
-.time-range-fields .form-field {
-  width: 200px;
-}
-
-.time-range-fields .form-field > span {
-  font-size: 10.5px;
 }
 
 .time-range-error {
@@ -3869,6 +3936,17 @@ a:hover {
   box-shadow: var(--shadow-floating, 0 8px 24px rgba(0, 0, 0, 0.4));
   width: max-content;
   max-width: calc(100vw - 24px);
+}
+
+/* The panel is as wide as its content: fixed columns, one column on a phone. */
+.chart-range-panel .time-range-fields {
+  grid-template-columns: repeat(2, 200px) max-content;
+}
+
+@media (max-width: 600px) {
+  .chart-range-panel .time-range-fields {
+    grid-template-columns: minmax(0, 240px);
+  }
 }
 
 .chart-range-actions {
@@ -5463,7 +5541,9 @@ a:hover {
   min-width: 0;
 }
 .bt-sm-link {
-  padding-bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
 }
 .pine-compare-link,
 .bt-sm-link {

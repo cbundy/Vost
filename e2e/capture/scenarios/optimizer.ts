@@ -52,7 +52,7 @@ export const optimizer: Scenario = {
       await page.getByLabel('Validation').selectOption('walk-forward');
       await page.getByLabel('Windows').fill('5');
       await page.getByLabel('In-sample %').fill('70');
-      await page.getByLabel('Mode').selectOption('rolling');
+      await page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('rolling');
       await page.getByText(/^5 windows · in-sample [\d,]+ bars/).waitFor();
       await page.getByRole('button', { name: /Optimize [\d,]+ backtests \(5 windows/ }).waitFor();
       await page.getByText('Parameter 1', { exact: true }).scrollIntoViewIfNeeded();
@@ -66,7 +66,7 @@ export const optimizer: Scenario = {
     });
     await ctx.screenshot('walk-forward-results');
     await ctx.step('anchored', async () => {
-      await page.getByLabel('Mode').selectOption('anchored');
+      await page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('anchored');
       await page.getByText(/\(anchored: \d+ to \d+\)/).waitFor();
       await page.getByRole('button', { name: /Optimize [\d,]+ backtests/ }).click();
       await page.getByText(/^anchored$/).waitFor();
