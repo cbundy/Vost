@@ -280,7 +280,8 @@ export function SymbolSearch() {
             value={open && !dirty ? '' : query}
             spellCheck={false}
             placeholder={open ? 'Search markets. Try gold or BTC' : 'Symbol…'}
-            title="Type a symbol, a name or a prefixed symbol such as XETR:SAP, and press Enter to load"
+            // The box may cut a long symbol short: the tooltip holds it whole.
+            title={`${idle} - type a symbol, a name or a prefixed symbol such as XETR:SAP, and press Enter to load`}
             onChange={(ev) => {
               setQuery(ev.target.value);
               setDirty(true);

@@ -506,6 +506,36 @@ export const theme: Scenario = {
       near('Layout menu height', lm.h, v.navBtn);
       same('Layout menu radius', lm.radius, '8px');
       same('Layout menu left margin', (await read('.topbar-nav .layout-name-wrap')).mLeft, '6px');
+      // A phone has no tab strip. The tab and "+" against "Workspace tab" and "Tab strip".
+      if (!narrow) {
+        const tab = await read('.topbar-nav .layout-tab.selected');
+        near('Workspace tab height', tab.h, 32);
+        same('Workspace tab radius', tab.radius, '8px');
+        same('Workspace tab padding', tab.pad, '0px 5px 0px 9px');
+        same('Workspace tab gap', tab.gap, '8px');
+        near('Workspace tab foot on the nav row', tab.y + tab.h - (nav.y + nav.h), 0);
+        const name = await boxOf(page, '.topbar-nav .layout-tab-btn');
+        same('Workspace tab font', name.font, '11.5px / 400');
+        const plus = await read('.topbar-nav .layout-tab-new');
+        near('New tab width', plus.w, 26);
+        near('New tab height', plus.h, 26);
+        same('New tab radius', plus.radius, '6px');
+        // The selected tab is the toolbar's colour with the nav row's rule round it; the row behind is a shade apart.
+        const paint = await boxOf(page, '.topbar-nav .layout-tab.selected');
+        const bar = await boxOf(page, '.topbar-nav');
+        const token = (v: string) =>
+          page.evaluate((name) => {
+            const probe = document.body.appendChild(document.createElement('div'));
+            probe.style.color = `var(${name})`;
+            const c = getComputedStyle(probe).color;
+            probe.remove();
+            return c;
+          }, v);
+        same('Workspace tab background', paint.bg, await token('--bg-2'));
+        same('Workspace tab ink', paint.color, await token('--text'));
+        same('Workspace tab border', paint.borderTop, `1px ${await token('--border')}`);
+        same('global nav background', bar.bg, await token('--bg'));
+      }
       const bell = await read('.topbar-nav-right button[aria-label="Inbox"]');
       near('Inbox bell width', bell.w, v.navBtn);
       near('Inbox bell height', bell.h, v.navBtn);

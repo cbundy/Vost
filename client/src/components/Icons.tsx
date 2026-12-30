@@ -319,6 +319,19 @@ export const ResetIcon = () => (
   </Svg>
 );
 
+export const CameraIcon = () => (
+  <Svg>
+    <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" />
+    <circle cx="12" cy="13" r="3" />
+  </Svg>
+);
+
+export const DownloadIcon = () => (
+  <Svg>
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+  </Svg>
+);
+
 export const ChevronDownIcon = () => (
   <Svg size={12}>
     <path d="m6 9 6 6 6-6" />
@@ -347,5 +360,12 @@ export const PencilIcon = () => (
 export const TrashIcon = () => (
   <Svg>
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </Svg>
+);
+
+export const LayoutsIcon = () => (
+  <Svg size={16}>
+    <rect x="3" y="3" width="18" height="13" rx="4" />
+    <line x1="7" y1="21" x2="17" y2="21" />
   </Svg>
 );

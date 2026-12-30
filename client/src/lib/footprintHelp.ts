@@ -59,7 +59,7 @@ export const FOOTPRINT_HELP = {
   skipZero: h('Skip zero values', 'On, a price with nothing on the other side is never imbalanced. Off, any volume over nothing counts.', 'footprint-imbalance'),
   imbalanceMethod: h('Method', 'Diagonal compares buying at a price with selling one row below, and selling with buying one row above. Horizontal compares the two sides of the same row.', 'footprint-imbalance'),
   imbalanceMinVolume: h('Minimum Volume', 'The least volume an imbalanced side needs, in the Unit set on the General tab (coin or USD).', 'footprint-imbalance'),
-  clusterSearch: h('Cluster search', 'A scanner for clusters of volume across bars. Not available yet.', 'footprint-imbalance'),
+  clusterSearch: h('Cluster search', 'Finds the footprint cells that meet your conditions on volume, delta, imbalances and unfinished auctions, lists them and rings them on the chart.', 'footprint-imbalance'),
   minCellShown: h(
     'Hide cells below',
     'Leaves out the cells whose figure is under this volume, in the Unit set on the General tab: each side in Split, the difference in Delta, the total in Total and Cluster. Totals, levels and imbalances still count every trade. 0 hides none.',

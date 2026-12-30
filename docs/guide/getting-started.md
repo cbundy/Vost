@@ -14,7 +14,7 @@ Vost opens on a chart. To see something at once, pick the **Demo (offline)** pro
 
 ### The top bar in OpenMarket
 
-Vost has one layout, OpenMarket, named after the look it follows; the [Mode](#the-settings-popup) only changes its colours. The top of the app is two rows. The **global nav** row holds the Vost logo, the **layout name** menu ([Layouts](layouts.md)) and, at its right end, the **Search or ask anything** box (the [command palette](#command-palette); a magnifier icon on narrow screens), the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings**, **Import CSV** (see [Data](data.md)) and the [**Appearance** rows](#appearance-in-the-profile-menu).
+Vost has one layout, OpenMarket, named after the look it follows; the [Mode](#the-settings-popup) only changes its colours. The top of the app is two rows. The **global nav** row holds the Vost logo, your open [layout tabs](layouts.md#tabs) with their menu ([Layouts](layouts.md)) and, at its right end, the **Search or ask anything** box (the [command palette](#command-palette); a magnifier icon on narrow screens), the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings**, **Import CSV** (see [Data](data.md)) and the [**Appearance** rows](#appearance-in-the-profile-menu).
 
 The **chart toolbar** row under it holds, from left to right:
 

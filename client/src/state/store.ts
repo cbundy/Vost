@@ -407,6 +407,10 @@ export interface AppState {
   createLayout(name: string): boolean;
   /** Replaces every chart with the named layout's; false when there is none by that id. */
   openLayout(id: string): boolean;
+  /** "New tab": a new layout under the default name, as `createLayout` makes one. */
+  newTab(): void;
+  /** Closes a layout's tab (the layout stays saved), showing its neighbour when it was the current one; the last tab is refused (false). */
+  closeTab(id: string): boolean;
   /** Deletes a named layout; the current one is refused (false). */
   deleteLayout(id: string): boolean;
   /** Keeps the current layout as a template; false for an empty name. */
@@ -1012,6 +1016,24 @@ export const useStore = create<AppState>()((set, get) => {
       commitSaved(sl.setCurrent(get().savedLayouts, id));
       applyLayoutRecord(target.layout);
       refreshDirty();
+      return true;
+    },
+
+    newTab() {
+      get().createLayout(sl.DEFAULT_LAYOUT_NAME);
+    },
+
+    closeTab(id) {
+      // As in openLayout: with autosave on the pending change reaches the layout being left first.
+      if (get().savedLayouts.autosave) writeLayout.flush();
+      const before = get().savedLayouts;
+      const next = sl.closeTab(before, id);
+      if (next === before) return false;
+      commitSaved(next);
+      if (next.currentId !== before.currentId) {
+        applyLayoutRecord(sl.currentEntry(next)!.layout);
+        refreshDirty();
+      }
       return true;
     },
 

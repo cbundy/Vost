@@ -2,7 +2,12 @@
 import { create } from 'zustand';
 import { useStore } from './store';
 
-export type LayoutDialog = { kind: 'copy' | 'rename' | 'create' | 'download' | 'open' | 'template' | 'templates' } | { kind: 'unsaved'; then: () => void } | null;
+export type LayoutDialog =
+  | { kind: 'copy' | 'create' | 'download' | 'open' | 'template' | 'templates' }
+  /** `id` is the layout to rename; the current one without it. */
+  | { kind: 'rename'; id?: string }
+  | { kind: 'unsaved'; then: () => void }
+  | null;
 
 export const useLayoutUi = create<{ dialog: LayoutDialog; setDialog(d: LayoutDialog): void }>()((set) => ({
   dialog: null,

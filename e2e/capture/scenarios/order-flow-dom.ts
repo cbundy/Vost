@@ -19,11 +19,11 @@ async function open(ctx: ScenarioContext, prefs: object): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
-/** The header of the side panel stays one row, and nothing of the panel is wider than it. */
+/** The header of the side panel stays one row, and nothing of the panel is wider than it (its title is cut short on purpose). */
 async function fits(page: Page, where: string): Promise<void> {
   const l = await page.locator('#sidebar').evaluate((panel) => ({
     head: panel.querySelector('.drawer-head')!.getBoundingClientRect().height,
-    wide: [...panel.querySelectorAll('.drawer-title, .drawer-head-main, .dom-panel, .dom-chips, .dom-heads')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
+    wide: [...panel.querySelectorAll('.drawer-head-main, .dom-panel, .dom-chips, .dom-heads')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
   }));
   if (l.head > 46 || l.wide.length > 0) throw new Error(`${where}: ${JSON.stringify(l)}`);
 }
