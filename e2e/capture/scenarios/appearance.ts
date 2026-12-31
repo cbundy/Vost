@@ -227,10 +227,30 @@ async function flatLook(ctx: ScenarioContext): Promise<void> {
       await closeSettings();
       const ground = await groundPixel(page);
       if (ground !== FLAT_GROUNDS[mode.id]) throw new Error(`Flat ${mode.id} chart ground ${ground}, not ${FLAT_GROUNDS[mode.id]}`);
-      await expectBorderless(page, ['.app-body', '.topbar-om .topbar-nav', '.drawing-rail', '.sidebar', '.sidebar .drawer-head', '.dock', '.app-footer', '.chart-cell']);
+      await expectBorderless(page, ['.app-body', '.topbar-om .topbar-nav', '.drawing-rail', '.sidebar', '.sidebar .drawer-head', '.dock', '.chart-cell']);
+      if (await page.locator('.app-footer').count()) throw new Error('the Flat look has a footer');
     });
     await ctx.screenshot(`flat-${mode.id}-chart`);
   }
+  await ctx.step('flat: Help and GitHub in the profile menu', async () => {
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    for (const name of ['Help', 'GitHub']) await menu.getByRole('link', { name, exact: true }).waitFor();
+  });
+  await ctx.screenshot('flat-menu');
+  await ctx.step('flat: the Range panel from the toolbar', async () => {
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Range', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Chart range' }).waitFor();
+  });
+  await ctx.screenshot('flat-range');
+  await ctx.step('flat: the connection list from the nav row', async () => {
+    await page.keyboard.press('Escape');
+    await page.locator('.topbar-nav .conn-btn').click();
+    await page.getByRole('dialog', { name: 'Connection status' }).waitFor();
+  });
+  await ctx.screenshot('flat-conn');
+  await ctx.step('flat: close it', () => page.keyboard.press('Escape'));
   await ctx.step('flat: Dark again, with the dock open and two charts', async () => {
     await openSettings(page);
     await dialog.getByLabel(MODES[0].label).check();
