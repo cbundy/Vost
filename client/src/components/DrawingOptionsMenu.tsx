@@ -4,8 +4,10 @@ import { flyoutStep } from '../lib/drawingRail';
 import { CheckIcon } from './DrawingIcons';
 
 export type DrawingOptions = {
-  drawByHolding: boolean;
-  onDrawByHolding: () => void;
+  dragToPlace: boolean;
+  onDragToPlace: () => void;
+  holdStroke: boolean;
+  onHoldStroke: () => void;
   toolbarAfter: boolean;
   onToolbarAfter: () => void;
   newScope: ScopeKind;
@@ -22,7 +24,8 @@ export function optionGroups(o: DrawingOptions): Group[] {
       heading: 'Drawing options',
       kind: 'checkbox',
       items: [
-        { key: 'hold', label: 'Draw by holding', checked: o.drawByHolding, pick: o.onDrawByHolding },
+        { key: 'drag', label: 'Drag to place points', checked: o.dragToPlace, pick: o.onDragToPlace },
+        { key: 'hold', label: 'Draw by holding', checked: o.holdStroke, pick: o.onHoldStroke },
         { key: 'toolbar', label: 'Toolbar after drawing', checked: o.toolbarAfter, pick: o.onToolbarAfter },
       ],
     },

@@ -45,6 +45,24 @@ function paintHandle(ctx: CanvasRenderingContext2D, p: Pt): void {
   ctx.stroke();
 }
 
+/** A stroke being drawn: its line, with a dot where it began (all there is until the pointer moves). */
+function paintStroke(ctx: CanvasRenderingContext2D, points: readonly Pt[]): void {
+  ctx.save();
+  ctx.strokeStyle = theme.accent2;
+  ctx.fillStyle = theme.accent2;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (const p of points.slice(1)) ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(points[0].x, points[0].y, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** One series primitive that draws every drawing of the current source, the selection handles and the draft. */
 export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   private chart: IChartApiBase<Time> | null = null;
@@ -163,6 +181,27 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   setBox(rect: Rect | null): void {
     this.box = rect;
     this.requestUpdate?.();
+  }
+
+  /** The live stroke of Draw by holding (chart pixels), or null. */
+  private stroke: readonly Pt[] | null = null;
+  setStroke(points: readonly Pt[] | null): void {
+    this.stroke = points;
+    this.requestUpdate?.();
+  }
+
+  /** The ids of the shown drawings whose body any of the points would grab (what a scribble crosses). */
+  idsAlong(points: readonly Pt[], tolerance: number): string[] {
+    const out: string[] = [];
+    for (const d of this.drawings) {
+      if (!this.shown(d)) continue;
+      const tool = getTool(d.tool);
+      const pts = tool && this.points(d);
+      if (!tool || !pts) continue;
+      const view = this.viewFor(d);
+      if (points.some((p) => tool.hit(pts, p, view, tolerance))) out.push(d.id);
+    }
+    return out;
   }
 
   /** The ids of the shown drawings whose placed points all lie in the box (a price-only tool by y alone, a time-only tool by x alone). */
@@ -460,6 +499,8 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
         tool.popup(ctx, pts, this.viewFor(d, mediaSize));
         ctx.restore();
       }
+      const stroke = this.stroke;
+      if (stroke) paintStroke(ctx, stroke);
       const box = this.box;
       if (box) {
         ctx.save();

@@ -65,8 +65,10 @@ export type DrawingControls = {
   hidden: boolean;
   onHidden: () => void;
   /** Draw by holding. */
-  drawByHolding: boolean;
-  onDrawByHolding: () => void;
+  dragToPlace: boolean;
+  onDragToPlace: () => void;
+  holdStroke: boolean;
+  onHoldStroke: () => void;
   /** Toolbar after drawing. */
   toolbarAfter: boolean;
   onToolbarAfter: () => void;
