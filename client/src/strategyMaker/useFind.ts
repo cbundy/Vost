@@ -49,7 +49,8 @@ export function useFind(bars: number, library: Dataset[], onTrained?: OnTrained,
   /** The run whose server job the record names. */
   const serverJob = useRef<AbortController | null>(null);
   const unmounted = useRef(false);
-  const getClient = (): EngineClient => (client.current ??= createEngineClient());
+  // Stable for the page's life: the market search's reattach effect depends on it.
+  const getClient = useCallback((): EngineClient => (client.current ??= createEngineClient()), []);
 
   useEffect(() => {
     unmounted.current = false;
