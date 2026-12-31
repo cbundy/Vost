@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { flyoutStep } from '../lib/drawingRail';
+import { MagnetIcon } from './DrawingIcons';
+import { panelProps, useGone, useRailPlacement } from './railPanel';
 
 export type MagnetMode = 'off' | 'weak' | 'strong';
 
@@ -9,23 +11,11 @@ export const MAGNET_MODES: readonly { mode: MagnetMode; label: string }[] = [
   { mode: 'strong', label: 'Strong magnet' },
 ];
 
-const GAP = 4;
-const MARGIN = 8;
-
 /** The magnet's three modes as a pop-out radio menu beside the rail; keyboard operable like the family flyouts. */
-export function MagnetMenu({ anchor, mode, onPick, onClose }: { anchor: DOMRect; mode: MagnetMode; onPick: (m: MagnetMode) => void; onClose: (restoreFocus: boolean) => void }) {
+export function MagnetMenu({ anchor, mode, onPick, onClose, closing, onGone }: { anchor: DOMRect; mode: MagnetMode; onPick: (m: MagnetMode) => void; onClose: (restoreFocus: boolean) => void; closing: boolean; onGone: () => void }) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    let left = anchor.right + GAP;
-    if (left + w > window.innerWidth - MARGIN) left = Math.max(MARGIN, anchor.left - GAP - w);
-    setPos({ left, top: Math.max(MARGIN, Math.min(anchor.top, window.innerHeight - h - MARGIN)) });
-  }, [anchor]);
+  const pos = useRailPlacement(menuRef, anchor);
+  useGone(menuRef, closing, onGone);
 
   const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
 
@@ -35,6 +25,7 @@ export function MagnetMenu({ anchor, mode, onPick, onClose }: { anchor: DOMRect;
   }, []);
 
   useEffect(() => {
+    if (closing) return;
     const onDown = (ev: PointerEvent) => {
       const t = ev.target as Node;
       if (menuRef.current?.contains(t)) return;
@@ -48,7 +39,7 @@ export function MagnetMenu({ anchor, mode, onPick, onClose }: { anchor: DOMRect;
       document.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [onClose]);
+  }, [onClose, closing]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape' || e.key === 'ArrowLeft') {
@@ -72,16 +63,15 @@ export function MagnetMenu({ anchor, mode, onPick, onClose }: { anchor: DOMRect;
   return (
     <div
       ref={menuRef}
-      className="drawing-flyout"
-      role="menu"
-      tabIndex={-1}
-      aria-label="Magnet modes"
-      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}
+      {...panelProps('magnet-menu', pos, closing, 'Magnet modes')}
       onKeyDown={onKeyDown}
     >
       {MAGNET_MODES.map((m) => (
         <div key={m.mode} className="fly-row">
           <button type="button" role="menuitemradio" aria-checked={mode === m.mode} className={`fly-item${mode === m.mode ? ' active' : ''}`} onClick={() => onPick(m.mode)}>
+            <span className="fly-icon">
+              <MagnetIcon filled={m.mode === 'strong'} />
+            </span>
             <span className="fly-label">{m.label}</span>
           </button>
         </div>

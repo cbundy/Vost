@@ -24,12 +24,15 @@ export const CursorIcon = () => (
   </Svg>
 );
 
-export const MagnetIcon = ({ mark }: { mark?: 'weak' | 'strong' }) => (
+export const MagnetIcon = ({ mark, filled = false }: { mark?: 'weak' | 'strong'; filled?: boolean }) => (
   <Svg>
-    <path d="M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3z" />
-    <path d="M6 7h4M14 7h4" />
+    {/* with a mark the magnet shrinks to leave the corner to the letter; the wider stroke keeps the line's weight */}
+    <g transform={mark ? 'scale(0.75)' : undefined} strokeWidth={mark ? 2.6 : 2}>
+      <path d="M5 21V10a7 7 0 0 1 14 0v11h-4V10a3 3 0 0 0-6 0v11z" fill={filled ? 'currentColor' : 'none'} />
+      <path d="M5 17h4M15 17h4" />
+    </g>
     {mark && (
-      <text x="23" y="23" textAnchor="end" fontSize="10" fontWeight="700" fill="currentColor" stroke="none" data-testid="magnet-mark">
+      <text x="24" y="23" textAnchor="end" fontSize="10" fontWeight="700" fill="currentColor" stroke="none" data-testid="magnet-mark">
         {mark === 'weak' ? 'W' : 'S'}
       </text>
     )}
@@ -38,25 +41,23 @@ export const MagnetIcon = ({ mark }: { mark?: 'weak' | 'strong' }) => (
 
 export const LockIcon = () => (
   <Svg>
-    <rect x="5" y="11" width="14" height="10" rx="2" />
-    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    <rect x="3" y="11" width="18" height="11" rx="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
   </Svg>
 );
 
-/** A pencil with a pin: the tool stays picked. */
+/** A pencil with a small lock: the tool stays picked. */
 export const StayIcon = () => (
   <Svg>
-    <path d="M4 20l1-4L15 6l3 3L8 19z" />
-    <circle cx="19" cy="5" r="2" />
+    <path d="M3 21l1-5L15.5 4.5a2.1 2.1 0 0 1 3 3L7 19z" />
+    <rect x="13" y="16" width="8" height="6" rx="1" />
+    <path d="M15 16v-1a2 2 0 0 1 4 0v1" />
   </Svg>
 );
 
 export const SlidersIcon = () => (
   <Svg>
-    <path d="M4 6h9M19 6h1M4 12h1M11 12h9M4 18h7M17 18h3" />
-    <circle cx="16" cy="6" r="2.5" />
-    <circle cx="8" cy="12" r="2.5" />
-    <circle cx="14" cy="18" r="2.5" />
+    <path d="M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3M14 3v4M8 10v4M16 17v4" />
   </Svg>
 );
 
@@ -76,7 +77,7 @@ export const EyeOffIcon = () => (
 
 export const TrashIcon = () => (
   <Svg>
-    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+    <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" />
   </Svg>
 );
 
@@ -89,7 +90,8 @@ export const PencilIcon = () => (
 
 export const CrossIcon = () => (
   <Svg>
-    <path d="M12 3v18M3 12h18" />
+    <circle cx="12" cy="12" r="10" />
+    <path d="M22 12h-4M6 12H2M12 6V2M12 22v-4" />
   </Svg>
 );
 
@@ -118,6 +120,13 @@ export const ChevronRightIcon = () => (
   </svg>
 );
 
+/** The glyph of the rail's hover chevron: 4 by 8, drawn at its own size. */
+export const RailChevronIcon = () => (
+  <svg width={4} height={8} viewBox="0 0 4 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" overflow="visible">
+    <path d="M0 0l4 4-4 4" />
+  </svg>
+);
+
 export const ChevronDownIcon = () => (
   <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 8l8 8 8-8" />
@@ -137,8 +146,8 @@ export const GripIcon = () => (
 
 export const UnlockIcon = () => (
   <Svg>
-    <rect x="5" y="11" width="14" height="10" rx="2" />
-    <path d="M8 11V8a4 4 0 0 1 7.5-1.9" />
+    <rect x="3" y="11" width="18" height="11" rx="2" />
+    <path d="M7 11V7a5 5 0 0 1 9.9-1" />
   </Svg>
 );
 

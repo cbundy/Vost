@@ -6,7 +6,8 @@ export const longPosition = positionTool(
   'longPosition',
   'Long position',
   <Svg>
-    <path d="M4 12h16M4 4h16v8H4zM4 12h16v8H4z" />
-    <path d="M12 9V6m-1.5 1.5L12 6l1.5 1.5" />
+    <path d="M6 4h12v8H6z" fill="currentColor" fillOpacity="0.2" stroke="none" />
+    <rect x="5" y="3" width="15" height="18" rx="2.5" />
+    <path d="M2 12h18" />
   </Svg>,
 );

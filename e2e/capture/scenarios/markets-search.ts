@@ -1,4 +1,5 @@
 import type { Scenario } from '../scenario.ts';
+import { clickChevron } from '../rail.ts';
 
 export const marketsSearch: Scenario = {
   name: 'markets-search',
@@ -75,7 +76,7 @@ export const marketsSearch: Scenario = {
       await layouts.waitFor({ state: 'detached' });
       // The rail is hidden on a narrow screen.
       if (ctx.viewport === 'desktop') {
-        await page.locator('.drawing-rail .rail-chevron').first().click();
+        await clickChevron(page.locator('.drawing-rail .rail-chevron').first());
         await page.locator('.drawing-flyout [role^=menuitem]').first().focus();
         await untouched('in a menu');
         await page.keyboard.press('Escape');

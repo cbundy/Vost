@@ -1,5 +1,7 @@
+import type { Locator } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { clickChevron } from '../rail.ts';
 
 type Prefs = {
   drawingFavorites?: string[];
@@ -125,12 +127,195 @@ export const drawingRail: Scenario = {
     }
 
     /* ---------------- desktop ---------------- */
+    await ctx.step('Light: each state as in the reference stills, the measured sizes and the fades', async () => {
+      await page.waitForTimeout(700);
+      await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d', mode: 'light' });
+      await page.reload();
+      await ctx.waitForChart();
+      check('the Light appearance is on', (await page.locator('html').getAttribute('data-mode')) === 'light');
+      const tip = page.locator('.rail-tip.shown');
+      const railBox = (await rail.boundingBox())!;
+      const away = async () => {
+        await page.mouse.move(600, 500);
+        await page.waitForTimeout(300);
+      };
+      const css = (locator: Locator, prop: string, pseudo?: string) => locator.evaluate((el, [p, ps]) => getComputedStyle(el, ps || null).getPropertyValue(p), [prop, pseudo ?? ''] as const);
+      await away();
+      await ctx.screenshot('light-rest');
+      check('no tooltip and no chevron at rest', (await tip.count()) === 0 && (await css(chevron('Lines'), 'opacity')) === '0');
+      check('a chevron at rest takes no click from the chart', (await css(chevron('Lines'), 'pointer-events')) === 'none');
+      check('the rail is white', (await css(rail, 'background-color')) === 'rgb(255, 255, 255)');
+      check('the rest icon colour', (await css(groupBtn('Text'), 'color')) === 'rgb(110, 110, 114)');
+
+      await groupBtn('Text').hover();
+      await tip.waitFor();
+      await page.waitForTimeout(200);
+      const t = (await tip.boundingBox())!;
+      const b = (await groupBtn('Text').boundingBox())!;
+      check('the tooltip is at x 70', Math.round(t.x - railBox.x) === 70, `${t.x - railBox.x}`);
+      check('the tooltip is 30px tall and centred on its button', Math.round(t.height) === 30 && Math.abs(t.y + t.height / 2 - (b.y + b.height / 2)) < 0.5, JSON.stringify(t));
+      check('the hover fill and ink', (await css(groupBtn('Text'), 'background-color')) === 'rgb(244, 244, 244)' && (await css(groupBtn('Text'), 'color')) === 'rgb(34, 34, 34)');
+      check('the chevron shows on its hovered row', (await css(chevron('Annotations'), 'opacity')) === '1');
+      check('no native title is left on the rail', (await rail.locator('[title]').count()) === 0);
+      await ctx.screenshot('light-hover-tooltip');
+      await page.keyboard.press('Escape');
+      await tip.waitFor({ state: 'detached' });
+      check('Escape hides the tooltip', true);
+
+      await away();
+      await groupBtn('Magnet').hover();
+      const magnetChevron = rail.getByRole('button', { name: 'Open Magnet modes', exact: true });
+      await magnetChevron.hover();
+      await tip.waitFor();
+      await page.waitForTimeout(200);
+      check('the hovered chevron is dark', (await css(magnetChevron, 'background-color')) === 'rgb(31, 34, 41)');
+      await ctx.screenshot('light-chevron-hover');
+
+      await groupBtn('Brush').click();
+      await away();
+      check('the selected button is near black with a white icon', (await css(groupBtn('Brush'), 'background-color')) === 'rgb(19, 23, 34)' && (await css(groupBtn('Brush'), 'color')) === 'rgb(255, 255, 255)');
+      await ctx.screenshot('light-selected');
+      await page.keyboard.press('Escape');
+
+      await away();
+      await groupBtn('Trend line').hover();
+      await tip.waitFor();
+      await page.waitForTimeout(200);
+      check('the tooltip has a chip per key', (await tip.locator('kbd').allTextContents()).join() === 'Alt,T');
+      check('a chip is 18px tall', (await tip.locator('kbd').first().boundingBox())!.height === 18);
+      await ctx.screenshot('light-tooltip-keys');
+
+      const flyoutShot = async (family: string, shot: string) => {
+        await away();
+        await clickChevron(chevron(family));
+        const menu = page.getByRole('menu', { name: `${family} tools` });
+        await menu.waitFor();
+        check(`${family}: no tooltip while the flyout is open`, (await tip.count()) === 0);
+        await page.mouse.move(600, 500);
+        await page.waitForTimeout(300);
+        const m = (await menu.boundingBox())!;
+        const button = (await page.locator(`[data-rail-group] > button[aria-label="Open ${family} tools"]`).locator('..').boundingBox())!;
+        check(`${family} flyout: 2px clear of the rail border, level with its button`, Math.round(m.x - railBox.x) === 55 && (Math.abs(m.y - button.y) < 0.5 || Math.round(m.y + m.height) === page.viewportSize()!.height - 8), JSON.stringify(m));
+        const row = (await menu.locator('.fly-row').first().boundingBox())!;
+        check(`${family} flyout: 36px rows inset 5px, 27px headers`, row.height === 36 && row.x - m.x === 5 && (await menu.locator('.fly-heading').first().boundingBox())!.height === 27, JSON.stringify(row));
+        check(`${family} flyout fades in over 167ms and out over 100ms`, (await css(menu, 'transition-duration')) === '0.167s');
+        await ctx.screenshot(shot);
+        return menu;
+      };
+      const lines = await flyoutShot('Lines', 'light-flyout-lines');
+      const hovered = lines.getByRole('menuitemradio', { name: 'Ray', exact: true });
+      await hovered.hover();
+      await page.waitForTimeout(200);
+      check('a hovered row is filled and shows its star', (await css(hovered.locator('..'), 'background-color')) === 'rgb(244, 244, 244)' && (await css(lines.getByRole('button', { name: 'Favorite Ray', exact: true }), 'opacity')) === '1');
+      await ctx.screenshot('light-row-hover');
+      await page.keyboard.press('Escape');
+      const closing = page.locator('.drawing-flyout.closing');
+      check('a closing flyout is no menu', (await page.getByRole('menu').count()) === 0);
+      if ((await closing.count()) === 1) check('and takes no click', (await css(closing, 'pointer-events')) === 'none');
+      await closing.waitFor({ state: 'detached' });
+      await flyoutShot('Annotations', 'light-flyout-text');
+      await page.keyboard.press('Escape');
+      await flyoutShot('Shapes', 'light-flyout-shapes');
+      await page.keyboard.press('Escape');
+
+      await away();
+      await clickChevron(magnetChevron);
+      const magnet = page.getByRole('menu', { name: 'Magnet modes' });
+      await magnet.waitFor();
+      await page.mouse.move(600, 500);
+      await page.waitForTimeout(300);
+      const selected = magnet.getByRole('menuitemradio', { name: /Off|Weak|Strong/ }).and(magnet.locator('[aria-checked="true"]'));
+      check('the selected row is near black', (await css(selected.locator('..'), 'background-color')) === 'rgb(19, 23, 34)' && (await css(selected, 'color')) === 'rgb(255, 255, 255)');
+      check('a menu fades in over 133ms', (await css(magnet, 'transition-duration')) === '0.133s');
+      await ctx.screenshot('light-menu-magnet');
+      await magnet.getByRole('menuitemradio', { name: 'Weak magnet', exact: true }).hover();
+      await page.waitForTimeout(200);
+      await ctx.screenshot('light-menu-row-hover');
+      await page.keyboard.press('Escape');
+      for (const [name, shot] of [['Remove', 'light-menu-remove'], ['Drawing options', 'light-menu-options']] as const) {
+        await away();
+        await groupBtn(name).click();
+        const menu = page.getByRole('menu', { name });
+        await menu.waitFor();
+        await page.mouse.move(600, 500);
+        await page.waitForTimeout(300);
+        const m = (await menu.boundingBox())!;
+        const button = (await groupBtn(name).boundingBox())!;
+        check(`${name} menu: at x 55, level with its button or kept on screen`, Math.round(m.x - railBox.x) === 55 && (Math.abs(m.y - button.y) < 0.5 || Math.round(m.y + m.height) === page.viewportSize()!.height - 8), JSON.stringify(m));
+        await ctx.screenshot(shot);
+        await page.keyboard.press('Escape');
+      }
+
+      // one frame of each fade: the transition is paused half way through
+      const half = async (selector: string) => {
+        await page.waitForFunction((s) => document.querySelector(s)?.getAnimations().length, selector);
+        await page.locator(selector).evaluate((el) => {
+          for (const a of el.getAnimations()) {
+            a.pause();
+            a.currentTime = 40;
+          }
+        });
+        const opacity = Number(await css(page.locator(selector), 'opacity'));
+        check(`${selector} is part way through its fade`, opacity > 0 && opacity < 1, `${opacity}`);
+      };
+      await away();
+      await groupBtn('Text').hover();
+      await half('.rail-tip.shown');
+      await ctx.screenshot('light-tooltip-mid-fade');
+      await away();
+      await clickChevron(chevron('Lines'));
+      await half('.drawing-flyout.shown');
+      await ctx.screenshot('light-flyout-mid-fade');
+      await page.keyboard.press('Escape');
+
+      await away();
+      await groupBtn('Trend line').focus();
+      await page.keyboard.press('Tab');
+      check('Tab reaches the chevron, which shows', (await chevron('Lines').evaluate((el) => el === document.activeElement)) && (await css(chevron('Lines'), 'opacity')) === '1');
+      await page.keyboard.press('Shift+Tab');
+      await tip.waitFor();
+      check('keyboard focus shows the tooltip', true);
+      await groupBtn('Trend line').press('ArrowRight');
+      await page.getByRole('menu', { name: 'Lines tools' }).waitFor();
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(300);
+      const landed = await page.evaluate(() => document.activeElement?.closest('[data-rail-group]')?.getAttribute('data-rail-group') ?? document.activeElement?.tagName);
+      check('Tab out of a flyout stays in the rail, after its row', landed === 'lines' || landed === 'fib-gann', `${landed}`);
+
+      await groupBtn('Hide all drawings').click();
+      await away();
+      await groupBtn('Trend line').hover();
+      await tip.waitFor();
+      check('a disabled button still has its tooltip', (await groupBtn('Trend line').isDisabled()) && (await tip.locator('span').first().textContent()) === 'Trend line');
+      await groupBtn('Hide all drawings').click();
+
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await away();
+      await clickChevron(chevron('Lines'));
+      const still = page.getByRole('menu', { name: 'Lines tools' });
+      await still.waitFor();
+      check('with reduced motion the flyout does not fade', (await css(still, 'transition-duration')) === '0s');
+      await page.keyboard.press('Escape');
+      // no fade to wait for: the panel is dropped in the next frame
+      await page.locator('.drawing-flyout').waitFor({ state: 'detached', timeout: 90 });
+      check('and is gone at once', true);
+      await groupBtn('Text').hover();
+      await tip.waitFor();
+      check('nor does the tooltip', (await css(tip, 'transition-duration')) === '0s');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      // the rest of the run starts from the app as it opened
+      await page.waitForTimeout(700);
+      await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d' });
+      await page.reload();
+      await ctx.waitForChart();
+    });
+
     await ctx.step('the rail has one button per family with a chevron', async () => {
       const buttons = await rail.getByRole('button', { name: /^Open .* tools$/ }).count();
       check('one chevron per non-empty family', buttons === FAMILIES.length, `${buttons}`);
       for (const f of FAMILIES) {
         const b = groupBtn(f.first);
-        check(`${f.label} shows ${f.first}`, (await b.getAttribute('title')) === f.first);
+        check(`${f.label} shows ${f.first}`, (await b.getAttribute('data-tip')) === f.first);
         check(`${f.label} has aria-pressed`, (await b.getAttribute('aria-pressed')) !== null);
       }
       check('Cross pressed at start', await pressedOf('Cross'));
@@ -161,7 +346,7 @@ export const drawingRail: Scenario = {
     };
     const toolbar = page.locator('.drawing-toolbar');
     const pickTrendLine = async () => {
-      await chevron('Lines').click();
+      await clickChevron(chevron('Lines'));
       await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
     };
 
@@ -234,7 +419,7 @@ export const drawingRail: Scenario = {
       };
       await activate(0);
       const firstRail = cells.nth(0).getByRole('toolbar', { name: 'Drawing tools', exact: true });
-      await firstRail.getByRole('button', { name: 'Open Lines tools', exact: true }).click();
+      await clickChevron(firstRail.getByRole('button', { name: 'Open Lines tools', exact: true }));
       await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
       await drag(await point(0, 0.25, 0.6), await point(0, 0.65, 0.35));
       check('the line is stored for this chart only', (await stored()).length === 1 && JSON.stringify((await stored() as { scope?: { chart?: string } }[])[0].scope?.chart) === '"chart-1"');
@@ -258,7 +443,7 @@ export const drawingRail: Scenario = {
 
     await ctx.step('every family opens a flyout with section headings', async () => {
       for (const f of FAMILIES) {
-        await chevron(f.label).click();
+        await clickChevron(chevron(f.label));
         const menu = page.getByRole('menu', { name: `${f.label} tools` });
         await menu.waitFor();
         for (const s of f.sections) check(`${f.label} has the ${s} heading`, (await menu.getByRole('group', { name: s, exact: true }).count()) === 1);
@@ -271,8 +456,8 @@ export const drawingRail: Scenario = {
         await ctx.screenshot(`flyout-${f.id}`);
         await page.keyboard.press('Escape');
       }
-      await chevron('Lines').click();
-      await chevron('Shapes').click();
+      await clickChevron(chevron('Lines'));
+      await clickChevron(chevron('Shapes'));
       check('only one flyout is open', (await page.getByRole('menu').count()) === 1);
       await page.mouse.click(...(Object.values(await at(0.5, 0.5)) as [number, number]));
       check('an outside press closes it', (await page.getByRole('menu').count()) === 0);
@@ -316,7 +501,7 @@ export const drawingRail: Scenario = {
     });
 
     await ctx.step('the Lines list has dividers and shortcut hints, and Alt+letter picks those tools', async () => {
-      await chevron('Lines').click();
+      await clickChevron(chevron('Lines'));
       const menu = page.getByRole('menu', { name: 'Lines tools' });
       await menu.waitFor();
       const borders = await menu.locator('.fly-section').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopWidth));
@@ -361,7 +546,7 @@ export const drawingRail: Scenario = {
     });
 
     await ctx.step('the last tool of a family shows on its button, also after a reload', async () => {
-      await chevron('Lines').click();
+      await clickChevron(chevron('Lines'));
       await page.getByRole('menuitemradio', { name: 'Ray', exact: true }).click();
       check('the menu closed', (await page.getByRole('menu').count()) === 0);
       check('Lines shows Ray, pressed', (await groupBtn('Ray').getAttribute('aria-pressed')) === 'true');
@@ -369,13 +554,13 @@ export const drawingRail: Scenario = {
       check('lastTool saved', (await prefs()).drawingLastTool?.lines === 'ray');
       await page.reload();
       await ctx.waitForChart();
-      check('after a reload Lines still shows Ray', (await groupBtn('Ray').getAttribute('title')) === 'Ray');
+      check('after a reload Lines still shows Ray', (await groupBtn('Ray').getAttribute('data-tip')) === 'Ray');
       await ctx.screenshot('last-tool');
     });
 
     await ctx.step('a star favourites a tool without closing the menu; the bar shows it', async () => {
       check('no bar without favourites', (await favBar.count()) === 0);
-      await chevron('Lines').click();
+      await clickChevron(chevron('Lines'));
       const menu = page.getByRole('menu', { name: 'Lines tools' });
       await menu.getByRole('button', { name: 'Favorite Ray', exact: true }).click();
       await menu.getByRole('button', { name: 'Favorite Trend line', exact: true }).click();
@@ -385,7 +570,7 @@ export const drawingRail: Scenario = {
       await page.keyboard.press('Escape');
       const order = (await prefs()).drawingFavorites;
       check('favourites saved in order', JSON.stringify(order) === JSON.stringify(['ray']), JSON.stringify(order));
-      await chevron('Cursors').click();
+      await clickChevron(chevron('Cursors'));
       await page.getByRole('menu', { name: 'Cursors tools' }).getByRole('button', { name: 'Favorite Eraser', exact: true }).click();
       await page.keyboard.press('Escape');
       check('the bar lists Ray then Eraser', (await favBar.getByRole('button').count()) === 2 && (await favBar.getByRole('button').first().getAttribute('title')) === 'Ray');
@@ -441,8 +626,11 @@ export const drawingRail: Scenario = {
       const b = await box();
       const px = b.x + b.width * 0.5;
       const py = b.y + b.height * 0.6;
-      /** A thin strip of the plot on the pointer's vertical line, well above the pointer, and the price label beside the pointer. */
-      const strip = { x: px - 2, y: py - 140, width: 4, height: 60 };
+      /**
+       * A band of the plot above the data, and the price label beside the pointer. The vertical line snaps to the
+       * nearest bar, so the band is wider than a bar's spacing to hold it wherever that bar is.
+       */
+      const strip = { x: px - 40, y: b.y + b.height * 0.15, width: 80, height: 50 };
       const label = { x: b.x + b.width - 62, y: py - 14, width: 60, height: 28 };
       const shoot = async (clip: { x: number; y: number; width: number; height: number }) => page.screenshot({ clip });
       await page.mouse.move(b.x + 5, b.y + 5);
@@ -451,7 +639,7 @@ export const drawingRail: Scenario = {
       const bareLabel = await shoot(label);
       const kindShots: Record<string, { strip: Buffer; label: Buffer; cursor: string }> = {};
       for (const kind of ['Cross', 'Dot', 'Arrow']) {
-        await chevron('Cursors').click();
+        await clickChevron(chevron('Cursors'));
         await page.getByRole('menuitemradio', { name: kind, exact: true }).click();
         check(`${kind} pressed on the rail`, await pressedOf(kind));
         await page.mouse.move(px, py, { steps: 4 });
@@ -468,27 +656,28 @@ export const drawingRail: Scenario = {
       check('Dot shows a dot pointer', kindShots.Dot.cursor.includes('svg'), kindShots.Dot.cursor);
       check('Arrow keeps the default pointer', kindShots.Arrow.cursor === '', kindShots.Arrow.cursor);
       check('Cross keeps the default pointer', kindShots.Cross.cursor === '', kindShots.Cross.cursor);
-      await chevron('Cursors').click();
+      await clickChevron(chevron('Cursors'));
       await page.getByRole('menuitemradio', { name: 'Dot', exact: true }).click();
       check('the cursor kind is saved', (await prefs()).cursorKind === 'dot');
       await page.reload();
       await ctx.waitForChart();
-      check('the Dot kind is kept after a reload', (await groupBtn('Dot').getAttribute('title')) === 'Dot' && (await pressedOf('Dot')));
+      check('the Dot kind is kept after a reload', (await groupBtn('Dot').getAttribute('data-tip')) === 'Dot' && (await pressedOf('Dot')));
     });
 
     await ctx.step('the eraser deletes a drawing as one undo step', async () => {
-      await chevron('Cursors').click();
+      await clickChevron(chevron('Cursors'));
       await page.getByRole('menuitemradio', { name: 'Cross', exact: true }).click();
       await groupBtn('Ray').click(); // the Lines button shows the last tool used
+      // level: the anchors snap to bar times, and only a level line still runs through the point between them
       const a = await at(0.35, 0.7);
-      const c = await at(0.65, 0.4);
+      const c = await at(0.65, 0.7);
       await page.mouse.move(a.x, a.y);
       await page.mouse.down();
       await page.mouse.move(c.x, c.y, { steps: 15 });
       await page.mouse.up();
       check('one drawing stored', (await stored()).length === 1);
       await page.keyboard.press('Escape');
-      await chevron('Cursors').click();
+      await clickChevron(chevron('Cursors'));
       await page.getByRole('menuitemradio', { name: 'Eraser', exact: true }).click();
       check('Eraser pressed', await pressedOf('Eraser'));
       const empty = await at(0.2, 0.2);
@@ -507,14 +696,14 @@ export const drawingRail: Scenario = {
       await page.keyboard.press('Escape');
       await page.mouse.click(mid.x, mid.y);
       check('after Escape a press on the drawing selects it instead of erasing it', (await stored()).length === 1);
-      await chevron('Cursors').click();
+      await clickChevron(chevron('Cursors'));
       check('the cursor mode, not the eraser, is current', (await page.getByRole('menuitemradio', { name: 'Eraser', exact: true }).getAttribute('aria-checked')) === 'false');
       await page.keyboard.press('Escape');
     });
 
     await ctx.step('the eraser is disabled while drawings are hidden', async () => {
       await groupBtn('Hide all drawings').click();
-      await chevron('Cursors').click();
+      await clickChevron(chevron('Cursors'));
       const item = page.getByRole('menuitemradio', { name: 'Eraser', exact: true });
       check('Eraser disabled while hidden', await item.isDisabled());
       check('the cursor kinds stay enabled', await page.getByRole('menuitemradio', { name: 'Arrow', exact: true }).isEnabled());
