@@ -1,14 +1,9 @@
 import { chartTheme, downColor, theme, themeFont, upColor, useAppearance } from '../lib/theme';
 import {
-  AreaSeries,
   ColorType,
   CrosshairMode,
-  HistogramSeries,
-  LineSeries,
   LineStyle,
   LineType,
-  createChart,
-  createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
   type LogicalRange,
@@ -19,6 +14,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { AreaSeries, HistogramSeries, LineSeries, createChart, createSeriesMarkers } from '../lib/chartEngine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Candle } from '../types';
 import { candlesToCsv, downloadDataUrl, downloadFile, sanitizeFileName } from '../lib/export';

@@ -1,4 +1,5 @@
-import { AreaSeries, ColorType, LineStyle, createChart, type Time, type UTCTimestamp } from 'lightweight-charts';
+import { ColorType, LineStyle, type Time, type UTCTimestamp } from 'lightweight-charts';
+import { AreaSeries, createChart } from '../lib/chartEngine';
 import { useEffect, useRef } from 'react';
 import { METRIC_LABELS, type MetricKey, type OptimizeRow } from '../lib/backtest/optimizer';
 import { formatMetric } from '../lib/backtest/optimizerTable';
