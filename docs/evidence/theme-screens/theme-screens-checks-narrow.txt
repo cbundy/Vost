@@ -12,54 +12,50 @@ Left out of the colour check (content colours):
 theme colours: 15,15,15 | 22,22,22 | 23,23,23 | 31,31,31 | 46,46,46 | 40,40,40 | 74,74,74 | 219,219,219 | 154,154,154 | 138,138,138 | 224,224,224 | 242,242,242 | 35,209,139 | 217,48,62 | 224,175,104 | 212,212,212 | 255,255,255 | 230,230,230 | 24,24,24 | 22,22,24 | 51,51,51 | 61,61,61 | 112,112,112 | 140,140,140 | 196,196,196 | 184,184,184 | 199,146,234 | 255,203,107 | 130,170,255 | 247,140,108 | 92,103,132 | 195,232,141 | 137,221,255
 translucent also: 0,0,0 | 10,10,10
 fonts: "Vost Inter", Inter, sans-serif | "Vost Roboto Mono", "Roboto Mono", ui-monospace, monospace | "Vost Barlow Semi Condensed", "Barlow Semi Condensed", sans-serif
-watchlist: 733 elements checked under #sidebar, 0 outside the theme
+watchlist: 750 elements checked under #sidebar, 0 outside the theme
 watchlist: prices and changes wider than their column: 
 watchlist: row .wl-row:not(.wl-head) height (32px, want 32px): true
 watchlist: row .wl-row:not(.wl-head) radius: 6px
 watchlist: tile .symbol-card radius: 8px
 watchlist: tile .symbol-card border: 1px rgb(46, 46, 46)
 watchlist: drawer section tab radius: 6px
-backtest-settings: 80 elements checked under .dock, 0 outside the theme
+backtest-settings: 106 elements checked under .dock, 0 outside the theme
 backtest-settings: control .dock .form-field select height (34px, want 34px): true
 backtest-settings: control .dock .form-field select radius: 6px
-backtest-results: 5108 elements checked under .dock, 0 outside the theme
+backtest-results: 5134 elements checked under .dock, 0 outside the theme
 backtest-results: tab #dock-tab-results height (32px, want 33px): true
 backtest-results: tab #dock-tab-results font: 12px / 500
 backtest-results: tile .dock .metric-card radius: 8px
 backtest-results: tile .dock .metric-card border: 1px rgb(46, 46, 46)
 backtest-results: row .dock table.data-table tbody tr height (32px, want 32px): true
-backtest-breakdown: 5108 elements checked under .dock, 0 outside the theme
-backtest-trades: 5108 elements checked under .dock, 0 outside the theme
-monte-carlo: 5155 elements checked under .dock, 0 outside the theme
+backtest-breakdown: 5134 elements checked under .dock, 0 outside the theme
+backtest-trades: 5134 elements checked under .dock, 0 outside the theme
+monte-carlo: 5181 elements checked under .dock, 0 outside the theme
 monte-carlo: tab #dock-tab-results height (32px, want 33px): true
 monte-carlo: tab #dock-tab-results font: 12px / 500
 monte-carlo: row .monte-carlo table.data-table tbody tr height (32px, want 32px): true
 monte-carlo: control .monte-carlo .form-field select height (34px, want 34px): true
 monte-carlo: control .monte-carlo .form-field select radius: 6px
-optimizer-heatmap: 2327 elements checked under .dock, 0 outside the theme
+optimizer-heatmap: 2352 elements checked under .dock, 0 outside the theme
 optimizer: tab #dock-tab-optimizer height (32px, want 33px): true
 optimizer: tab #dock-tab-optimizer font: 12px / 500
-optimizer-table: 2327 elements checked under .dock, 0 outside the theme
+optimizer-table: 2352 elements checked under .dock, 0 outside the theme
 optimizer: row .dock table.data-table tbody tr height (32px, want 32px): true
-optimizer-walk-forward: 2456 elements checked under .dock, 0 outside the theme
-pine: 2632 elements checked under .pine-pane, 0 outside the theme
+optimizer-walk-forward: 2481 elements checked under .dock, 0 outside the theme
+pine: 2634 elements checked under .pine-pane, 0 outside the theme
 pine: row .pine-msg-group li height (32px, want 32px): true
 pine: control .pine-pane-head select height (34px, want 34px): true
 pine: control .pine-pane-head select radius: 6px
-pine-inputs: 232 elements checked under .pine-pane, 0 outside the theme
-alerts: 32 elements checked under .modal-overlay, 0 outside the theme
+pine-inputs: 243 elements checked under .pine-pane, 0 outside the theme
+alerts: control .alert-create-input height (34px, want 34px): true
+alerts: control .alert-create-input radius: 6px
+alerts: 107 elements checked under #sidebar, 0 outside the theme
 alerts: tile .alerts-item radius: 8px
 alerts: tile .alerts-item border: 1px rgb(46, 46, 46)
-alerts: control .alerts-form select height (34px, want 34px): true
-alerts: control .alerts-form select radius: 6px
 alert-popup: 7 elements checked under .alert-popups, 0 outside the theme
 inbox: 16 elements checked under .modal-overlay, 0 outside the theme
 inbox: tile .inbox-item radius: 8px
 inbox: tile .inbox-item border: 1px rgb(46, 46, 46)
-compare: 118 elements checked under .compare-page, 0 outside the theme
-compare: control .compare-head select height (34px, want 34px): true
-compare: control .compare-head select radius: 6px
-compare: pane radius: 8px
 strategy-maker: 9325 elements checked under .sm-page, 0 outside the theme
 strategy-maker: control .sm-picker select height (34px, want 34px): true
 strategy-maker: control .sm-picker select radius: 6px
@@ -68,34 +64,58 @@ strategy-maker: row .sm-table thead tr:first-child height (32px, want 32px): tru
 strategy-maker-sets: 12554 elements checked under .sm-page, 0 outside the theme
 manual: data-theme: openmarket
 manual: data-mode: dark
-manual: 164 elements checked under body, 0 outside the theme
+manual: 176 elements checked under body, 0 outside the theme
 manual: row nav.doc-nav a height (32px, want 32px): true
 manual: row nav.doc-nav a radius: 6px
 manual: table cell type: 12px / 400
 manual: table cell padding: 4px 10px 4px 10px
 manual: table row at least 32px: true
-manual-code: 831 elements checked under body, 0 outside the theme
+manual-code: 975 elements checked under body, 0 outside the theme
 manual: loaded faces Vost Inter, Vost Roboto Mono
 gray manual: data-mode: gray
 gray manual: --bg: #1a1c21
-gray-manual: 164 elements checked under body, 0 outside the theme
+gray-manual: 176 elements checked under body, 0 outside the theme
 gray watchlist: --bg: #1a1c21
-gray-watchlist: 733 elements checked under #sidebar, 0 outside the theme
-gray compare: --bg: #1a1c21
-gray-compare: 117 elements checked under .compare-page, 0 outside the theme
+gray-watchlist: 750 elements checked under #sidebar, 0 outside the theme
+gray list: list open: true
+gray list: list ground: rgb(42, 42, 45)
+gray list: list border: rgb(58, 61, 68)
+gray list: list radius: 8px
+gray list: list shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
+gray list: hovered row: rgba(216, 216, 216, 0.08)
+gray list: tick on the current choice: "✓" visible
+gray list: no tick on another choice: hidden
+gray list: rows at least 30px (30): true
+gray list: first row on screen: true
 light manual: data-mode: light
 light manual: --bg: #ffffff
-light-manual: 164 elements checked under body, 0 outside the theme
+light-manual: 176 elements checked under body, 0 outside the theme
 light watchlist: --bg: #ffffff
-light-watchlist: 733 elements checked under #sidebar, 0 outside the theme
-light compare: --bg: #ffffff
-light-compare: 117 elements checked under .compare-page, 0 outside the theme
+light-watchlist: 750 elements checked under #sidebar, 0 outside the theme
+light list: list open: true
+light list: list ground: rgb(255, 255, 255)
+light list: list border: rgb(226, 226, 228)
+light list: list radius: 8px
+light list: list shadow: rgba(0, 0, 0, 0.12) 0px 4px 12px 0px
+light list: hovered row: rgba(22, 22, 22, 0.05)
+light list: tick on the current choice: "✓" visible
+light list: no tick on another choice: hidden
+light list: rows at least 30px (30): true
+light list: first row on screen: true
 cream manual: data-mode: cream
 cream manual: --bg: #fdf6e3
-cream-manual: 164 elements checked under body, 0 outside the theme
+cream-manual: 176 elements checked under body, 0 outside the theme
 cream watchlist: --bg: #fdf6e3
-cream-watchlist: 733 elements checked under #sidebar, 0 outside the theme
-cream compare: --bg: #fdf6e3
-cream-compare: 117 elements checked under .compare-page, 0 outside the theme
+cream-watchlist: 750 elements checked under #sidebar, 0 outside the theme
+cream list: list open: true
+cream list: list ground: rgb(253, 250, 243)
+cream list: list border: rgb(207, 199, 178)
+cream list: list radius: 8px
+cream list: list shadow: rgba(40, 30, 10, 0.12) 0px 4px 12px 0px
+cream list: hovered row: rgba(7, 54, 66, 0.07)
+cream list: tick on the current choice: "✓" visible
+cream list: no tick on another choice: hidden
+cream list: rows at least 30px (30): true
+cream list: first row on screen: true
 
 outside the theme: 0

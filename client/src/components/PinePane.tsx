@@ -66,9 +66,6 @@ export function PinePane({ dialog, onClose }: { dialog: boolean; onClose: () => 
             </select>
           </>
         )}
-        <a className="pine-compare-link" href="/compare" target="_blank" rel="noopener" title="Compare Pine scripts side by side">
-          Compare
-        </a>
         <button className="ghost pine-libs-button" onClick={() => setLibraries({ path: '' })} title="Libraries that scripts import">
           Libraries
         </button>

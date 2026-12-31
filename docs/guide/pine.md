@@ -10,7 +10,7 @@ Press **Pine Editor** in the top bar (or **Edit** on a Pine indicator in the Ind
 
 ### Add to chart
 
-What you type is a draft: the chart, the inputs list and the messages stay as they were. Press **Add to chart** (or Ctrl+Enter, Cmd+Enter on a Mac) to put the edited script on the chart and run it. The button is enabled only while the draft differs from the script on the chart. An unapplied draft is kept with the indicator, so it survives closing the pane, switching indicators and reloading, and a saved layout keeps it. Errors always describe the last script you added, and update only when you add again. Backtests, the optimizer and Compare use the script on the chart, never an unapplied draft. Input controls apply at once, since they are not the editor. **Convert to v6** converts the draft and writes it back as a draft, so press Add to chart afterwards.
+What you type is a draft: the chart, the inputs list and the messages stay as they were. Press **Add to chart** (or Ctrl+Enter, Cmd+Enter on a Mac) to put the edited script on the chart and run it. The button is enabled only while the draft differs from the script on the chart. An unapplied draft is kept with the indicator, so it survives closing the pane, switching indicators and reloading, and a saved layout keeps it. Errors always describe the last script you added, and update only when you add again. Backtests and the optimizer use the script on the chart, never an unapplied draft. Input controls apply at once, since they are not the editor. **Convert to v6** converts the draft and writes it back as a draft, so press Add to chart afterwards.
 
 ![A draft that is not on the chart yet, with Add to chart enabled](../evidence/pine-pane/pine-pane-unapplied-desktop.png)
 
@@ -132,9 +132,3 @@ A script can `import user/name/version as x` a TradingView library. The server l
 ![Searching TradingView for Supertrend and adding it](../evidence/pine-indicators/pine-indicators-added-desktop.png)
 
 ![A closed-source script is refused with a clear reason](../evidence/pine-indicators/pine-indicators-closed-source-desktop.png)
-
-## Compare
-
-The page at `/compare` (also the **Compare** link in the Pine editor head) puts 2 to 4 scripts side by side, Code A to Code D. Paste or type into a pane, **Load** a Pine indicator from the chart, **Open file** (`.pine` or `.txt`) or **Clear** it. **Compare against** picks the reference pane; the others show only what differs: unchanged code folds into an "N unchanged lines" bar (click it to open that run), a small change inside a line is shown in the line (the removed text struck through in red next to the added text in green), and an added or changed line is green and a removed line red. A pane with no text reads **Empty** and shows no marks. It loads no market data and runs no Pine code.
-
-![Four scripts compared](../evidence/compare/compare-four-desktop.png)
