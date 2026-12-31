@@ -49,6 +49,12 @@ describe('renderManual on fixtures', () => {
     ]);
   });
 
+  it('puts the search field in the header, between the version and Back to Vost, and loads its script', () => {
+    const html = pageOf(fixture('# Page\n'));
+    expect(html).toMatch(/<span class="ver">v9\.8\.7<\/span><div class="search"><input type="search" aria-label="Search the manual" placeholder="Search the manual"[^\n]*<a class="back"/);
+    expect(html).toContain('<script type="module" src="/docs/search.js"></script>\n</head>');
+  });
+
   it('rewrites a .md link, keeping its anchor, to the absolute served path', () => {
     const html = pageOf(fixture('# Page\n\nSee [docker](../DEPLOYMENT.md#docker) and [home](README.md).\n'));
     expect(html).toContain('<a href="/docs/ref/DEPLOYMENT.html#docker">docker</a>');
@@ -183,7 +189,7 @@ describe('renderManual on the repo', () => {
     read: (p) => (existsSync(path.join(ROOT, p)) ? readFileSync(path.join(ROOT, p), 'utf8') : undefined),
     list: (dir) => readdirSync(path.join(ROOT, dir)),
   };
-  const { pages, images } = renderManual(disk, VERSION);
+  const { pages, images, files } = renderManual(disk, VERSION);
   const guideFiles = readdirSync(path.join(ROOT, 'docs/guide')).filter((f) => f.endsWith('.md'));
 
   it('has an output page for every guide page, with the index as index.html', () => {
@@ -217,12 +223,38 @@ describe('renderManual on the repo', () => {
   });
 
   it('makes no outside request: only GitHub link hrefs and in-text links leave the server', () => {
-    for (const [out, html] of pages) {
+    // The one script of a page is the manual's own search box, served next to it.
+    const own = '<script type="module" src="/docs/search.js"></script>';
+    for (const [out, page] of pages) {
+      expect(page.split(own).length, out).toBe(2);
+      const html = page.replace(own, '');
       expect(html, out).not.toMatch(/<(script|link|iframe|embed|object)\b/i);
       expect(html, out).not.toMatch(/\b(src|srcset|poster)="(https?:)?\/\//i);
       expect(html, out).not.toMatch(/url\(\s*['"]?(https?:)?\/\//i);
       expect(html, out).not.toMatch(/@import/);
     }
+  });
+
+  it('has a search script that fetches only the index of its own server', () => {
+    const script = readFileSync(path.join(ROOT, 'scripts/docs/search-client.js'), 'utf8');
+    expect(script).not.toMatch(/https?:\/\/|\bimport\b|XMLHttpRequest|WebSocket|sendBeacon|innerHTML/);
+    expect([...script.matchAll(/\bfetch\(([^)]*)\)/g)].map((m) => m[1])).toEqual(['INDEX_URL']);
+    expect(script).toContain("const INDEX_URL = '/docs/search-index.json';");
+  });
+
+  it('indexes every page, and every entry points at a heading of the page it names', () => {
+    const entries = JSON.parse(files.get('docs/search-index.json') as string) as { url: string; page: string; heading: string; text: string }[];
+    const idsOfUrl = new Map<string, Set<string>>();
+    for (const [out, html] of pages) idsOfUrl.set(`/${out.replace(/index\.html$/, '')}`, new Set([...html.matchAll(/<h[1-6] id="([^"]+)"/g)].map((m) => m[1])));
+    const indexed = new Map<string, Set<string>>([...idsOfUrl.keys()].map((url) => [url, new Set()]));
+    for (const e of entries) {
+      const [url, id] = e.url.split('#');
+      expect(idsOfUrl.has(url), e.url).toBe(true);
+      if (id !== undefined) expect(idsOfUrl.get(url)!.has(id), e.url).toBe(true);
+      if (id !== undefined) indexed.get(url)!.add(id);
+    }
+    // every heading of every page has its entry
+    expect(indexed).toEqual(idsOfUrl);
   });
 
   it('shows <metric> as text on the backtesting page', () => {

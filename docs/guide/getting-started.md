@@ -86,9 +86,11 @@ A footer bar runs along the bottom of the page, under the bottom dock, at every 
 
 ## The manual
 
-The **Help** button (the question mark at the right end of [the footer](#the-footer-in-openmarket)) opens the manual in a new tab at `/docs` on your own Vost server. It is this guide and the reference docs it links, with all the screenshots, built into the app, so it works with no internet connection, in Docker and with `npm start`, and it always matches the running version (the version shows in its header). A side list names every page and marks the current one, and **Back to Vost** returns to the chart. Press **F1** on any Vost page (the chart, the compare page or the strategy maker) to open the same manual in a new tab, even while typing in a field or with a dialog open. Links to files that are not part of the manual (the README, the licence) open on GitHub at the tag of your version.
+The **Help** button (the question mark at the right end of [the footer](#the-footer-in-openmarket)) opens the manual in a new tab at `/docs` on your own Vost server. It is this guide and the reference docs it links, with all the screenshots, built into the app, so it works with no internet connection, in Docker and with `npm start`, and it always matches the running version (the version shows in its header). A side list names every page and marks the current one, and **Back to Vost** returns to the chart. **Search the manual**, in the header of every page, finds the sections of the guide and the reference docs that hold every word you type, and lists each with its page, heading and an excerpt. Click one, or pick it with the arrow keys and press **Enter**, to jump to it. Press **/** to put the cursor in the box and **Escape** to clear it. The search works offline too. Press **F1** on any Vost page (the chart, the compare page or the strategy maker) to open the same manual in a new tab, even while typing in a field or with a dialog open. Links to files that are not part of the manual (the README, the licence) open on GitHub at the tag of your version.
 
 ![The manual's index page](../evidence/docs/docs-index-desktop.png)
+
+![Searching the manual for replay](../evidence/docs/docs-search-desktop.png)
 
 ## The Settings popup
 

@@ -7,6 +7,8 @@ import path from 'node:path';
 import { Marked } from 'marked';
 import type { Tokens } from 'marked';
 import { headingIds } from '../guide-anchors.ts';
+import { searchSections } from './search.ts';
+import type { SearchEntry } from './search.ts';
 
 export const GUIDE_DIR = 'docs/guide';
 const INDEX = `${GUIDE_DIR}/README.md`;
@@ -27,6 +29,8 @@ export interface Rendered {
   pages: Map<string, string>;
   /** Repo path of each image the pages use to its output path under client/dist (for example `docs/img/chart/x.png`). */
   images: Map<string, string>;
+  /** Output path under client/dist to the text of the other files the manual serves: the search index. */
+  files: Map<string, string>;
 }
 
 interface NavEntry {
@@ -166,7 +170,24 @@ a{color:var(--accent-2)}
 header.doc-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;height:48px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--border)}
 header.doc-head .brand{font-weight:600}
 header.doc-head .ver{color:var(--muted)}
-header.doc-head .back{margin-left:auto;text-decoration:none;border:1px solid var(--border-2);border-radius:6px;padding:4px 10px;color:var(--text)}
+header.doc-head .brand,header.doc-head .back{white-space:nowrap}
+header.doc-head .search{position:relative;flex:0 1 360px;min-width:0;margin-left:auto}
+header.doc-head .search input{width:100%;height:30px;padding:0 10px;font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--border-2);border-radius:var(--radius-sm)}
+header.doc-head .search input::placeholder{color:var(--muted);opacity:1}
+header.doc-head .search input:focus-visible{outline:1px solid var(--accent);outline-offset:0}
+.search .results{position:absolute;top:calc(100% + 10px);right:0;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 64px);overflow:auto;padding:4px;background:var(--panel);border:1px solid var(--border-2);border-radius:var(--radius)}
+.search .results[hidden]{display:none}
+.search .results a{display:block;padding:6px 8px;border-radius:var(--radius-sm);color:var(--text);text-decoration:none;line-height:1.4}
+.search .results a:hover{background:var(--hover)}
+.search .results a[aria-selected=true]{background:var(--active)}
+.search .results span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.search .results .page{font-size:11px;color:var(--muted)}
+.search .results .heading{font-weight:600}
+.search .results .excerpt{font-size:12px;color:var(--muted)}
+.search .results mark{background:var(--active);color:var(--accent-2);border-radius:2px}
+.search .results p{margin:0;padding:6px 8px;color:var(--muted)}
+.search .results p:empty{padding:0}
+header.doc-head .back{text-decoration:none;border:1px solid var(--border-2);border-radius:6px;padding:4px 10px;color:var(--text)}
 header.doc-head .back:hover{background:var(--panel-2)}
 .doc-layout{display:flex;align-items:flex-start;max-width:1280px;margin:0 auto}
 nav.doc-nav{position:sticky;top:48px;flex:0 0 240px;max-height:calc(100vh - 48px);overflow:auto;padding:16px;border-right:1px solid var(--border)}
@@ -187,8 +208,13 @@ table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
 th,td{border:1px solid var(--border-2);padding:6px 10px;text-align:left;vertical-align:top}
 th{background:var(--panel-2)}
 blockquote{margin:12px 0;padding:2px 14px;border-left:3px solid var(--border-2);color:var(--muted)}
-@media(max-width:760px){.doc-layout{display:block}nav.doc-nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--border)}main.doc-main{padding:16px}}
+@media(max-width:760px){header.doc-head{gap:8px;padding:0 8px}header.doc-head .search{flex-basis:auto;flex-grow:1}.search .results{position:fixed;top:52px;left:8px;right:8px;width:auto}.doc-layout{display:block}nav.doc-nav{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--border)}main.doc-main{padding:16px}}
+@media(max-width:480px){header.doc-head .brand{display:none}}
+@media(max-width:319px){header.doc-head .ver{display:none}}
 ${OPENMARKET_CSS}`;
+
+/** The header's search field and its result list, filled by /docs/search.js (scripts/docs/search-client.js). */
+const SEARCH_BOX = `<div class="search"><input type="search" aria-label="Search the manual" placeholder="Search the manual" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" autocomplete="off" spellcheck="false"><div class="results" hidden><div id="search-results" role="listbox" aria-label="Search results"></div><p role="status"></p></div></div>`;
 
 function pageHtml(file: string, title: string, body: string, nav: NavEntry[], version: string): string {
   const item = (url: string, text: string): string =>
@@ -202,9 +228,10 @@ function pageHtml(file: string, title: string, body: string, nav: NavEntry[], ve
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)} - Vost manual</title>
 <style>${CSS}</style>
+<script type="module" src="/docs/search.js"></script>
 </head>
 <body>
-<header class="doc-head"><span class="brand">Vost manual</span><span class="ver">v${escapeHtml(version)}</span><a class="back" href="/">Back to Vost</a></header>
+<header class="doc-head"><span class="brand">Vost manual</span><span class="ver">v${escapeHtml(version)}</span>${SEARCH_BOX}<a class="back" href="/">Back to Vost</a></header>
 <div class="doc-layout">
 <nav class="doc-nav" aria-label="Manual"><h2>User guide</h2><ul>${guide}</ul><h2>Reference</h2><ul>${refs}</ul></nav>
 <main class="doc-main">
@@ -226,6 +253,7 @@ export function renderManual(src: Source, version: string): Rendered {
   const pages = new Map<string, string>();
   const images = new Map<string, string>();
   const idsOf = new Map<string, Set<string>>();
+  const sections: SearchEntry[] = [];
   const pending: { file: string; links: PageState['anchorLinks'] }[] = [];
   for (const file of files) {
     const md = src.read(file);
@@ -235,12 +263,15 @@ export function renderManual(src: Source, version: string): Rendered {
     const body = markdownOf(md, st, ids);
     idsOf.set(file, new Set(ids));
     pending.push({ file, links: st.anchorLinks });
-    pages.set(outputPath(pageUrl(file) as string), pageHtml(file, titleOf(md, file), body, nav, version));
+    const url = pageUrl(file) as string;
+    const title = titleOf(md, file);
+    pages.set(outputPath(url), pageHtml(file, title, body, nav, version));
+    sections.push(...searchSections(md, title, url));
   }
   for (const { file, links } of pending) {
     for (const l of links) {
       if (!idsOf.get(l.dest)?.has(l.anchor)) throw new Error(`${file}: link "${l.target}" has no matching heading: ${l.dest} has no heading with the anchor #${l.anchor}`);
     }
   }
-  return { pages, images };
+  return { pages, images, files: new Map([['docs/search-index.json', JSON.stringify(sections)]]) };
 }

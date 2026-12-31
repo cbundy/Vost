@@ -2,107 +2,231 @@ ok   href is /docs/
 ok   opens in a new page
 ok   title names the offline manual
 ok   title names F1
+ok   the page does not scroll sideways
 ok   the url is /docs/
 ok   the header shows the version
 ok   F1 opens /docs/
 ok   F1 in a text field opens /docs/
-ok   the side navigation lists the guide and the reference (23)
+ok   the side navigation lists the guide and the reference (28)
 ok   the current page is marked
+ok   the index is not fetched before the field is used
+ok   / focuses the search field
+ok   / is not typed into it
+ok   the first result is a heading about Replay (Bar replay)
+ok   at most 20 results (16)
+ok   the excerpts mark the word
+ok   the index is fetched once (1)
+ok   the page does not scroll sideways
+ok   the first result is active
+ok   the result links to a section (/docs/replay.html#bar-replay)
+ok   the heading is near the top ({"top":63.9375,"height":844,"end":false})
+ok   Escape clears the field
+ok   a click outside closes the list
+ok   a query with no match shows No results
+ok   the page does not scroll sideways
 ok   every img has naturalWidth > 0
-ok   the page has pictures (9)
+ok   the page has pictures (38)
 ok   the manual section on Help is there
 ok   the top bar list links to #the-settings-popup
-ok   the heading is at the top of the page (63.59375)
+ok   the heading is at the top of the page (63.53125)
 ok   every img has naturalWidth > 0
 ok   the page has pictures (48)
 ok   <metric> is shown as text
 ok   the reference page has a heading
 ok   the chart is back
 ok   no request to another origin
-ok   the manual made requests (65)
+ok   the manual made requests (150)
 
-requests (84):
-http://127.0.0.1:40779/
-http://127.0.0.1:40779/assets/index-DEojAVg8.js
-http://127.0.0.1:40779/assets/index-BIPevSHc.css
-http://127.0.0.1:40779/api/settings
-http://127.0.0.1:40779/api/status
-http://127.0.0.1:40779/api/settings/savedLayouts.v1
-http://127.0.0.1:40779/api/alerts/events
-http://127.0.0.1:40779/api/images
-http://127.0.0.1:40779/api/images
-http://127.0.0.1:40779/api/alerts
-http://127.0.0.1:40779/docs/
-http://127.0.0.1:40779/docs/
-http://127.0.0.1:40779/docs/
-http://127.0.0.1:40779/docs/getting-started.html
-http://127.0.0.1:40779/docs/img/chart/chart-desktop.png
-http://127.0.0.1:40779/docs/img/topbar/topbar-data-open-desktop.png
-http://127.0.0.1:40779/docs/img/docs/docs-bar-desktop.png
-http://127.0.0.1:40779/docs/img/docs/docs-index-desktop.png
-http://127.0.0.1:40779/docs/img/settings/settings-open-desktop.png
-http://127.0.0.1:40779/docs/img/settings/settings-pine-finished-desktop.png
-http://127.0.0.1:40779/docs/img/settings/settings-heavy-jobs-server-desktop.png
-http://127.0.0.1:40779/docs/img/benchmark/benchmark-auto-desktop.png
-http://127.0.0.1:40779/docs/img/responsive/responsive-360x740-desktop.png
-http://127.0.0.1:40779/docs/backtesting.html
-http://127.0.0.1:40779/docs/img/bt-range/bt-range-range-desktop.png
-http://127.0.0.1:40779/docs/img/pine-pane/pine-pane-inputs-desktop.png
-http://127.0.0.1:40779/docs/img/bt-progress/bt-progress-backtest-tab-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-exits-setting-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-exits-badges-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-exits-trades-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-composed-settings-desktop.png
-http://127.0.0.1:40779/docs/img/bt-pine-role/bt-pine-role-picker-desktop.png
-http://127.0.0.1:40779/docs/img/bt-pine-role/bt-pine-role-results-desktop.png
-http://127.0.0.1:40779/docs/img/bt-pine-role/bt-pine-role-stop-picker-desktop.png
-http://127.0.0.1:40779/docs/img/bt-pine-role/bt-pine-role-stop-results-desktop.png
-http://127.0.0.1:40779/docs/img/bt-pine-role/bt-pine-role-stop-trades-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-risk-setting-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-risk-results-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-risk-refused-desktop.png
-http://127.0.0.1:40779/docs/img/server-jobs/server-jobs-backtest-desktop.png
-http://127.0.0.1:40779/docs/img/benchmark/benchmark-running-desktop.png
-http://127.0.0.1:40779/docs/img/benchmark/benchmark-results-desktop.png
-http://127.0.0.1:40779/docs/img/benchmark/benchmark-finished-server-desktop.png
-http://127.0.0.1:40779/docs/img/server-jobs/server-jobs-running-desktop.png
-http://127.0.0.1:40779/docs/img/server-jobs/server-jobs-reloaded-desktop.png
-http://127.0.0.1:40779/docs/img/server-jobs/server-jobs-result-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-metric-grid-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-equity-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-composed-filters-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-tip-card-desktop.png
-http://127.0.0.1:40779/docs/img/bt-results/bt-results-breakdown-desktop.png
-http://127.0.0.1:40779/docs/img/monte-carlo/monte-carlo-shuffle-desktop.png
-http://127.0.0.1:40779/docs/img/monte-carlo/monte-carlo-histogram-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-slow-sweep-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-results-sorted-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-over-limit-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-three-parameters-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-cancel-visible-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-split-settings-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-held-out-check-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-split-invalid-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-walk-forward-settings-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-walk-forward-results-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-walk-forward-anchored-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-walk-forward-refused-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-robustness-settings-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-robustness-results-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-robustness-heatmap-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-monte-carlo-settings-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-monte-carlo-results-desktop.png
-http://127.0.0.1:40779/docs/img/optimizer/optimizer-monte-carlo-sorted-desktop.png
-http://127.0.0.1:40779/docs/data.html
-http://127.0.0.1:40779/docs/img/chart-history/chart-history-zoomed-out-desktop.png
-http://127.0.0.1:40779/docs/img/chart/chart-desktop.png
-http://127.0.0.1:40779/docs/ref/DATA-SOURCES.html
-http://127.0.0.1:40779/
-http://127.0.0.1:40779/assets/index-DEojAVg8.js
-http://127.0.0.1:40779/assets/index-BIPevSHc.css
-http://127.0.0.1:40779/api/settings
-http://127.0.0.1:40779/api/status
-http://127.0.0.1:40779/api/alerts/events
-http://127.0.0.1:40779/api/images
-http://127.0.0.1:40779/api/images
-http://127.0.0.1:40779/api/alerts
+requests (192):
+http://127.0.0.1:32977/
+http://127.0.0.1:32977/assets/index-BGzChPjn.js
+http://127.0.0.1:32977/assets/index-DgDlPP6_.css
+http://127.0.0.1:32977/api/settings
+http://127.0.0.1:32977/assets/roboto-mono-latin-400-normal-GekRknry.woff2
+http://127.0.0.1:32977/assets/inter-latin-600-normal-LgqL8muc.woff2
+http://127.0.0.1:32977/assets/inter-latin-700-normal-Yt3aPRUw.woff2
+http://127.0.0.1:32977/assets/inter-latin-400-normal-C38fXH4l.woff2
+http://127.0.0.1:32977/assets/barlow-semi-condensed-latin-600-normal-BkLiAYu4.woff2
+http://127.0.0.1:32977/assets/inter-latin-500-normal-Cerq10X2.woff2
+http://127.0.0.1:32977/api/status
+http://127.0.0.1:32977/api/settings/savedLayouts.v1
+http://127.0.0.1:32977/assets/barlow-semi-condensed-latin-500-normal-G0uxJNrM.woff2
+http://127.0.0.1:32977/api/settings/events
+http://127.0.0.1:32977/api/images
+http://127.0.0.1:32977/api/images
+http://127.0.0.1:32977/api/alerts/events
+http://127.0.0.1:32977/api/trading/events
+http://127.0.0.1:32977/api/settings/layoutTemplates.v1
+http://127.0.0.1:32977/api/settings/watchlists.v1
+http://127.0.0.1:32977/api/alerts
+http://127.0.0.1:32977/docs/
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/search-index.json
+http://127.0.0.1:32977/docs/fonts/inter-latin-600-normal.woff2
+http://127.0.0.1:32977/docs/replay.html
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/img/replay/replay-played-desktop.png
+http://127.0.0.1:32977/docs/img/replay/replay-picking-desktop.png
+http://127.0.0.1:32977/docs/img/replay/replay-stepped-desktop.png
+http://127.0.0.1:32977/docs/search-index.json
+http://127.0.0.1:32977/docs/fonts/inter-latin-600-normal.woff2
+http://127.0.0.1:32977/docs/
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/getting-started.html
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/img/appearance/appearance-dark-chart-desktop.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-top-area-desktop.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-profile-menu-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-menu-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-menu-color-theme-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-menu-mode-desktop.png
+http://127.0.0.1:32977/docs/img/topbar/topbar-data-open-desktop.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-top-area-narrow.png
+http://127.0.0.1:32977/docs/img/command-palette/command-palette-home-desktop.png
+http://127.0.0.1:32977/docs/img/command-palette/command-palette-tools-desktop.png
+http://127.0.0.1:32977/docs/img/command-palette/command-palette-toggle-off-desktop.png
+http://127.0.0.1:32977/docs/img/command-palette/command-palette-home-narrow.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-footer-desktop.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-footer-conn-desktop.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-footer-narrow.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-footer-range-narrow.png
+http://127.0.0.1:32977/docs/img/docs/docs-index-desktop.png
+http://127.0.0.1:32977/docs/img/docs/docs-search-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-dark-settings-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-light-settings-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-gray-chart-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-light-chart-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-cream-chart-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-cream-pine-desktop.png
+http://127.0.0.1:32977/docs/img/theme-screens/theme-screens-cream-manual-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-chart-colors-settings-desktop.png
+http://127.0.0.1:32977/docs/img/appearance/appearance-cream-seoul-desktop.png
+http://127.0.0.1:32977/docs/img/settings/settings-charts-desktop.png
+http://127.0.0.1:32977/docs/img/settings/settings-pine-finished-desktop.png
+http://127.0.0.1:32977/docs/img/settings/settings-shortcuts-desktop.png
+http://127.0.0.1:32977/docs/img/settings/settings-heavy-jobs-server-desktop.png
+http://127.0.0.1:32977/docs/img/benchmark/benchmark-auto-desktop.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-panels-menu-desktop.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-drawer-desktop.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-drawer-narrow.png
+http://127.0.0.1:32977/docs/img/theme/theme-openmarket-dock-desktop.png
+http://127.0.0.1:32977/docs/img/responsive/responsive-360x740-desktop.png
+http://127.0.0.1:32977/docs/backtesting.html
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/img/bt-range/bt-range-range-desktop.png
+http://127.0.0.1:32977/docs/img/pine-pane/pine-pane-inputs-desktop.png
+http://127.0.0.1:32977/docs/img/bt-progress/bt-progress-backtest-tab-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-exits-setting-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-exits-badges-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-exits-trades-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-composed-settings-desktop.png
+http://127.0.0.1:32977/docs/img/bt-pine-role/bt-pine-role-picker-desktop.png
+http://127.0.0.1:32977/docs/img/bt-pine-role/bt-pine-role-results-desktop.png
+http://127.0.0.1:32977/docs/img/bt-pine-role/bt-pine-role-stop-picker-desktop.png
+http://127.0.0.1:32977/docs/img/bt-pine-role/bt-pine-role-stop-results-desktop.png
+http://127.0.0.1:32977/docs/img/bt-pine-role/bt-pine-role-stop-trades-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-risk-setting-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-risk-results-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-risk-refused-desktop.png
+http://127.0.0.1:32977/docs/img/server-jobs/server-jobs-backtest-desktop.png
+http://127.0.0.1:32977/docs/img/benchmark/benchmark-running-desktop.png
+http://127.0.0.1:32977/docs/img/benchmark/benchmark-results-desktop.png
+http://127.0.0.1:32977/docs/img/benchmark/benchmark-finished-server-desktop.png
+http://127.0.0.1:32977/docs/img/server-jobs/server-jobs-running-desktop.png
+http://127.0.0.1:32977/docs/img/server-jobs/server-jobs-reloaded-desktop.png
+http://127.0.0.1:32977/docs/img/server-jobs/server-jobs-result-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-metric-grid-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-equity-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-composed-filters-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-tip-card-desktop.png
+http://127.0.0.1:32977/docs/img/bt-results/bt-results-breakdown-desktop.png
+http://127.0.0.1:32977/docs/img/monte-carlo/monte-carlo-shuffle-desktop.png
+http://127.0.0.1:32977/docs/img/monte-carlo/monte-carlo-histogram-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-slow-sweep-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-results-sorted-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-over-limit-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-three-parameters-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-cancel-visible-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-split-settings-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-held-out-check-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-split-invalid-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-walk-forward-settings-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-walk-forward-results-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-walk-forward-anchored-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-walk-forward-refused-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-robustness-settings-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-robustness-results-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-robustness-heatmap-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-monte-carlo-settings-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-monte-carlo-results-desktop.png
+http://127.0.0.1:32977/docs/img/optimizer/optimizer-monte-carlo-sorted-desktop.png
+http://127.0.0.1:32977/docs/data.html
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/img/network-audit/network-audit-provider-gate-desktop.png
+http://127.0.0.1:32977/docs/img/network-audit/network-audit-provider-binance-perps-desktop.png
+http://127.0.0.1:32977/docs/img/cn-hk/cn-hk-shanghai-desktop.png
+http://127.0.0.1:32977/docs/img/cn-hk/cn-hk-search-desktop.png
+http://127.0.0.1:32977/docs/img/cn-hk/cn-hk-back-adjusted-narrow.png
+http://127.0.0.1:32977/docs/ref/DATA-SOURCES.html
+http://127.0.0.1:32977/docs/search.js
+http://127.0.0.1:32977/docs/fonts/inter-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-700-normal.woff2
+http://127.0.0.1:32977/docs/fonts/inter-latin-500-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-400-normal.woff2
+http://127.0.0.1:32977/docs/fonts/roboto-mono-latin-700-normal.woff2
+http://127.0.0.1:32977/
+http://127.0.0.1:32977/assets/index-BGzChPjn.js
+http://127.0.0.1:32977/assets/index-DgDlPP6_.css
+http://127.0.0.1:32977/api/images/sweep
+http://127.0.0.1:32977/api/settings
+http://127.0.0.1:32977/assets/roboto-mono-latin-400-normal-GekRknry.woff2
+http://127.0.0.1:32977/assets/inter-latin-600-normal-LgqL8muc.woff2
+http://127.0.0.1:32977/assets/inter-latin-700-normal-Yt3aPRUw.woff2
+http://127.0.0.1:32977/assets/inter-latin-400-normal-C38fXH4l.woff2
+http://127.0.0.1:32977/assets/barlow-semi-condensed-latin-600-normal-BkLiAYu4.woff2
+http://127.0.0.1:32977/assets/inter-latin-500-normal-Cerq10X2.woff2
+http://127.0.0.1:32977/api/status
+http://127.0.0.1:32977/assets/barlow-semi-condensed-latin-500-normal-G0uxJNrM.woff2
+http://127.0.0.1:32977/api/settings/events
+http://127.0.0.1:32977/api/images
+http://127.0.0.1:32977/api/images
+http://127.0.0.1:32977/api/alerts/events
+http://127.0.0.1:32977/api/trading/events
+http://127.0.0.1:32977/api/settings/layoutTemplates.v1
+http://127.0.0.1:32977/api/settings/watchlists.v1
+http://127.0.0.1:32977/api/alerts
