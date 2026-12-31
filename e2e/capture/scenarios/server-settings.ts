@@ -22,6 +22,7 @@ export const serverSettings: Scenario = {
       await page.goto('/');
       await ctx.waitForChart();
       await page.evaluate(() => {
+        // the Pine compare page is gone, but an older browser may still hold its key
         localStorage.setItem('vost.compare.v1', JSON.stringify({ texts: ['a', 'b', 'c', 'd'], count: 3, reference: 1 }));
         // the server already has prefs.v1, so this one is archived instead of adopted
         localStorage.setItem('vost.prefs.v1', JSON.stringify({ providerId: 'demo', symbol: 'DEMO', timeframe: '1h' }));

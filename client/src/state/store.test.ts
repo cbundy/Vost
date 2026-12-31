@@ -1282,7 +1282,7 @@ describe('chart registry and flat prefs', () => {
     expect(saved.bars).toBe(77);
     expect(saved.dockHeight).toBe(260);
     expect(saved.dockShownTabs).toEqual(['funding-history']);
-    // an older build, compare.ts and the e2e seeds read these straight off the top level
+    // an older build and the e2e seeds read these straight off the top level
     expect(saved.indicators).toEqual(prefs.indicators);
     expect(saved.providerId).toBe('kraken');
     expect(saved.timeZone).toBe('Asia/Tehran');
