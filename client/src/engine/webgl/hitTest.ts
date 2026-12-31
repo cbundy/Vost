@@ -1,7 +1,7 @@
 /**
  * Which series of a pane is under a point, as lightweight-charts 5.2.1 decides it: a candle, bar or column by its
  * slot's range, a line, area or baseline by its path and point markers, a custom series by its renderer's own hit
- * test or else by its range, and any by its price line. Primitives have their own hit tests, which `primitives/host.ts`
+ * test or else by its range, and any by its price lines. Primitives have their own hit tests, which `primitives/host.ts`
  * weighs against these.
  */
 import { LineType } from 'lightweight-charts';
@@ -9,6 +9,7 @@ import type { CustomSeries } from './customSeries';
 import type { ChartModel, Series } from './model/chartModel';
 import type { Row } from './model/dataStore';
 import type { Pane } from './model/panes';
+import { priceLineShapes } from './priceLines';
 import { betterHit, type Hovered } from './primitives/host';
 import type { Scene } from './render/primitiveViews';
 import { lastValue, styled, visibleRows, type StyledOptions } from './seriesViews';
@@ -160,7 +161,7 @@ function hitHorizontal(lineY: number, width: number, y: number): Candidate | nul
   return Math.abs(y - lineY) <= width + PRICE_LINE_REACH ? { distance: Math.abs(y - lineY), priority: 2, type: 'price-line' } : null;
 }
 
-function hitSeries(model: ChartModel, series: Series, custom: CustomSeries | undefined, x: number, y: number): Candidate | null {
+function hitSeries(model: ChartModel, scene: Scene, series: Series, x: number, y: number): Candidate | null {
   if (!series.visible()) return null;
   const o = styled(series) as StyledOptions & { baseLineVisible: boolean; baseLineWidth: number };
   const scale = series.priceScale();
@@ -170,9 +171,13 @@ function hitSeries(model: ChartModel, series: Series, custom: CustomSeries | und
   if (first && onAxis && scale.isPercent() && o.baseLineVisible) {
     hits.push(hitHorizontal(scale.priceToCoordinate(first.value, first.value), o.baseLineWidth, y));
   }
-  hits.push(hitShape(model, series, custom, x, y));
+  hits.push(hitShape(model, series, scene.custom(series), x, y));
   const last = o.priceLineVisible ? lastValue(model, series, o.priceLineSource === 0) : null;
   if (last) hits.push(hitHorizontal(last.y, o.priceLineWidth, y));
+  for (const line of priceLineShapes(model, series, scene.priceLines(series))) {
+    const hit = hitHorizontal(line.y, line.lineWidth, y);
+    if (hit) hits.push({ ...hit, externalId: line.externalId });
+  }
   return hits.reduce<Candidate | null>((best, hit) => (hit && betterHit(hit, best) ? hit : best), null);
 }
 
@@ -180,6 +185,6 @@ export function hitTestPane(model: ChartModel, scene: Scene, pane: Pane<Series>,
   // Top of the z-order first, which keeps a tie; the pane's own primitives are under every series.
   const series = [...pane.series]
     .reverse()
-    .map((s) => ({ owner: scene.seriesOwner(s), isSeries: true, builtin: () => hitSeries(model, s, scene.custom(s), x, y) }));
+    .map((s) => ({ owner: scene.seriesOwner(s), isSeries: true, builtin: () => hitSeries(model, scene, s, x, y) }));
   return scene.host.hitTest([...series, { owner: scene.paneOwner(pane), isSeries: false }], x, y);
 }

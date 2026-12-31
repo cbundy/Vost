@@ -317,9 +317,6 @@ describe('the chart object', () => {
     const missing: [Record<string, () => void>, string, string][] = [
       [chart, 'swapPanes', 'not used by the app'],
       [chart, 'horzBehaviour', 'not used by the app'],
-      [series, 'createPriceLine', '#793'],
-      [series, 'removePriceLine', '#793'],
-      [series, 'priceLines', '#793'],
       [series, 'setSeriesOrder', 'not used by the app'],
       [series, 'barsInLogicalRange', 'not used by the app'],
       [series, 'pop', 'not used by the app'],

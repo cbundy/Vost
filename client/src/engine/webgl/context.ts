@@ -4,6 +4,7 @@ import type { ChartDom } from './dom';
 import type { ChartModel, Series } from './model/chartModel';
 import type { AutoscaleInfo } from './model/types';
 import type { Pane } from './model/panes';
+import type { PriceLineStore } from './priceLines';
 import type { ChartState } from './options';
 import type { PrimitiveHost } from './primitives/host';
 
@@ -12,6 +13,7 @@ export interface ChartContext {
   options: ChartState;
   dom: ChartDom;
   primitives: PrimitiveHost;
+  priceLines: PriceLineStore;
   /** The room a series' primitives ask for over the logical range. */
   autoscaleInfo(series: object, from: number, to: number): AutoscaleInfo | null;
   /** A primitive, or the set of them, changed: the chart is fitted and drawn again in the next frame. */

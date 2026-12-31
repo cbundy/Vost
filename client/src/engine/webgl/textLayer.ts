@@ -40,6 +40,8 @@ export interface AxisLabel {
   color: string;
   value: string | null;
   title: string;
+  /** Of both boxes; empty or absent, black or white as `color` asks. */
+  textColor?: string;
 }
 
 /** A primitive's label on a price axis. */
@@ -279,7 +281,7 @@ function priceAxis(
       const boxWidth = Math.ceil(BORDER + 2 * padding(input.font.size) + (inAxis ? TICK : 0) + ctx.measureText(words).width);
       // In the axis the box starts at the edge; in the pane it ends there.
       const x = inAxis === right ? edge : edge - boxWidth;
-      return { top, height, x, y: middle, width: boxWidth, boxHeight, text: words, background, color: text };
+      return { top, height, x, y: middle, width: boxWidth, boxHeight, text: words, background, color: label.textColor || text };
     };
     clipped(ctx, 0, top, input.width, height, () => {
       if (label.value !== null) drawTitle(ctx, input.font, box(label.value, true));
