@@ -30,7 +30,8 @@ export const brush: DrawingTool = {
   section: 'Brushes',
   icon: (
     <Svg>
-      <path d="M4 18 C7 10 10 20 13 12 S18 6 20 5" />
+      <path d="M19.5 2.5a1.9 1.9 0 0 1 2 2.9l-4 4.1 1 1a1.6 1.6 0 0 1 0 2.3l-1.2 1.2-9.3-9.3 1.2-1.2a1.6 1.6 0 0 1 2.3 0l1 1 4.1-4a1.9 1.9 0 0 1 2.9 2z" />
+      <path d="M8 4.7L3 9.7c2 3 2.5 3.5 0 6l5.3 5.3c2.5-2.5 3-2 6 0l5-5M6 12.5l5.5 5.5" />
     </Svg>
   ),
   anchors: { min: 2, max: FREEHAND_MAX_POINTS },
@@ -79,8 +80,7 @@ export const highlighter: DrawingTool = {
   section: 'Brushes',
   icon: (
     <Svg>
-      <path d="M5 19 L9 19 L19 9 L15 5 L5 15 Z" />
-      <path d="M13 7 L17 11" />
+      <path d="M6 18L18 6" strokeWidth="5" />
     </Svg>
   ),
   anchors: { min: 2, max: FREEHAND_MAX_POINTS },

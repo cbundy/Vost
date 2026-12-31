@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { MESSAGES, IMAGE_TOOL } from './drawingImages';
+import { railGroups, type RailEntry } from './drawingRail';
+import { entryTip, magnetTitle, shortcutKeys } from './railTooltip';
+
+const entries = railGroups().flatMap((g) => g.entries);
+const byLabel = (label: string): RailEntry => {
+  const hit = entries.find((e) => e.label === label);
+  if (!hit) throw new Error(`no rail entry ${label}`);
+  return hit;
+};
+
+describe('rail tooltip', () => {
+  it('gives a tool with a shortcut its label and a chip per key, Option for Alt on a Mac', () => {
+    expect(entryTip(byLabel('Trend line'), {}, false)).toEqual({ label: 'Trend line', keys: ['Alt', 'T'] });
+    expect(entryTip(byLabel('Trend line'), {}, true)).toEqual({ label: 'Trend line', keys: ['Option', 'T'] });
+  });
+
+  it('has no chips for a tool without a shortcut, as Brush has none here', () => {
+    expect(entryTip(byLabel('Brush'), {}, false)).toEqual({ label: 'Brush', keys: [] });
+    expect(entryTip(byLabel('Cross'), {}, false).keys).toEqual([]);
+  });
+
+  it('splits a three key shortcut into three chips', () => {
+    expect(shortcutKeys('Alt+Shift+R', false)).toEqual(['Alt', 'Shift', 'R']);
+    expect(shortcutKeys('Alt+Shift+R', true)).toEqual(['Option', 'Shift', 'R']);
+  });
+
+  it('says why the Image tool is off', () => {
+    const image = entries.find((e) => e.toolId === IMAGE_TOOL)!;
+    expect(entryTip(image, { imagesOff: true }, false).label).toBe(MESSAGES.unavailable);
+    expect(entryTip(image, {}, false).label).toBe(image.label);
+  });
+
+  it('names the state of the magnet', () => {
+    expect([magnetTitle('off'), magnetTitle('weak'), magnetTitle('strong')]).toEqual(['Magnet', 'Magnet: weak', 'Magnet: strong']);
+  });
+
+  it('has no second line: a tip is a label and keys, nothing else', () => {
+    expect(Object.keys(entryTip(byLabel('Trend line'), {}, false))).toEqual(['label', 'keys']);
+  });
+});

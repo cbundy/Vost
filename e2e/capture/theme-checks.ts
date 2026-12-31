@@ -54,7 +54,7 @@ export const OM = {
   tabRule: 'rgb(242, 242, 242)',
   controlH: 34,
   railW: 53,
-  railRowH: 38,
+  railRowH: 36,
   favBarH: 35,
   mobileTriggerH: 32,
 };

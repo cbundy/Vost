@@ -44,6 +44,8 @@ interface Part {
   sel: string;
   /** Hovering it must paint `--hover`. */
   hover?: boolean;
+  /** Hovered before it is measured: the part shows only on hover. */
+  reveal?: string;
   /** It is in its pressed or selected state: it must paint `--active`. */
   selected?: boolean;
   /** Its padding, where its kind does not say. */
@@ -57,7 +59,7 @@ const ALLOW: Record<string, string> = {
   'nav row: trade radius': 'the left half of a split button',
   'nav row: avatar radius': 'the account avatar is a circle',
   'drawing rail: arrow height': 'a 16 by 24 arrow beside its 36px tool',
-  'drawing rail: arrow icon': 'a 6 by 10 arrow glyph, not an icon',
+  'drawing rail: arrow icon': 'a 4 by 8 arrow glyph, not an icon',
   'toolbar: layout picker icon': 'a diagram of the layout (24 by 18), not an icon',
   'layout picker: chosen layout height': 'a 30 by 24 tile of the picker grid, five to a row',
   'layout picker: chosen layout icon': 'a diagram of the layout (24 by 18), not an icon',
@@ -151,6 +153,7 @@ function walker(ctx: ScenarioContext) {
       for (const p of parts) {
         if (p.only && p.only !== viewport) continue;
         await ctx.step(`${mode} ${p.name}`, async () => {
+          if (p.reveal) await page.locator(p.reveal).filter({ visible: true }).first().hover();
           const m = await measure(page, p.sel);
           const want: { height?: number; radius?: string; icon?: number; padding?: string; font?: string } = { ...SCALE[p.kind], ...(p.padding === undefined ? {} : { padding: p.padding }) };
           let hovered = '-';
@@ -200,7 +203,7 @@ const TOPBAR: Part[] = [
 const RAIL: Part[] = [
   { name: 'drawing rail: tool', kind: 'rail', sel: '.drawing-rail .rail-group > .rail-btn:not(.active)', hover: true, only: 'desktop' },
   { name: 'drawing rail: chosen tool', kind: 'rail', sel: '.drawing-rail .rail-group > .rail-btn.active', selected: true, only: 'desktop' },
-  { name: 'drawing rail: arrow', kind: 'rail', sel: '.drawing-rail .rail-chevron', only: 'desktop' },
+  { name: 'drawing rail: arrow', kind: 'rail', sel: '.drawing-rail .rail-chevron', reveal: '.drawing-rail .rail-group', only: 'desktop' },
 ];
 
 const DRAWER_HEAD: Part[] = [

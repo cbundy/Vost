@@ -12,16 +12,19 @@ import {
   type RailEntry,
   type RailGroup,
 } from '../lib/drawingRail';
-import { IMAGE_TOOL, MESSAGES } from '../lib/drawingImages';
+import { IMAGE_TOOL } from '../lib/drawingImages';
 import type { ScopeKind } from '../lib/drawings';
+import { IS_MAC } from '../lib/layoutKeys';
+import { entryTip, entryTitle, magnetTitle } from '../lib/railTooltip';
 import { removeItems, type RemoveCounts, type RemoveKind } from '../lib/removeMenu';
 import { DrawingFlyout } from './DrawingFlyout';
 import { DrawingOptionsMenu, PhoneDrawingOptions } from './DrawingOptionsMenu';
 import { MAGNET_MODES, MagnetMenu, type MagnetMode } from './MagnetMenu';
+import { RailTooltip, useRailSlot } from './RailTooltip';
+import { useLinger } from './railPanel';
 import { RemoveMenu } from './RemoveMenu';
 import {
   ChevronDownIcon,
-  ChevronRightIcon,
   CrossIcon,
   CursorIcon,
   DotIcon,
@@ -31,10 +34,12 @@ import {
   LockIcon,
   MagnetIcon,
   PencilIcon,
+  RailChevronIcon,
   SlidersIcon,
   StarIcon,
   StayIcon,
   TrashIcon,
+  UnlockIcon,
 } from './DrawingIcons';
 
 export type DrawingControls = {
@@ -96,22 +101,51 @@ export function entryDisabled(e: RailEntry, c: Pick<DrawingControls, 'disabled' 
   return e.toolId !== CURSOR && (c.disabled || c.hidden || (e.toolId === IMAGE_TOOL && !!c.imagesOff));
 }
 
-/** An entry's tooltip: its label, or why the Image tool is off. */
-export function entryTitle(e: RailEntry, c: Pick<DrawingControls, 'imagesOff'>): string {
-  return e.toolId === IMAGE_TOOL && c.imagesOff ? MESSAGES.unavailable : e.label;
-}
+export { entryTitle };
 
 /** The magnet's current mode. */
 const magnetMode = (c: Pick<DrawingControls, 'magnet' | 'magnetStrength'>): MagnetMode => (c.magnet ? c.magnetStrength : 'off');
 
 /** The toggles under the magnet, on the rail and in the phone menu. */
-function renderToggles(c: DrawingControls): ReactNode {
-  const toggles = [
+function toggleList(c: DrawingControls) {
+  return [
     { id: 'stay', label: 'Stay in drawing mode', icon: <StayIcon />, pressed: c.stayMode, onClick: c.onStayMode },
-    { id: 'lock', label: 'Lock all drawings', icon: <LockIcon />, pressed: c.locked, onClick: c.onLocked },
+    { id: 'lock', label: 'Lock all drawings', icon: c.locked ? <LockIcon /> : <UnlockIcon />, pressed: c.locked, onClick: c.onLocked },
     { id: 'hide', label: 'Hide all drawings', icon: c.hidden ? <EyeOffIcon /> : <EyeIcon />, pressed: c.hidden, onClick: c.onHidden },
   ];
-  return toggles.map((it) => (
+}
+
+type Toggle = ReturnType<typeof toggleList>[number];
+
+/** A switch on the rail, with its tooltip. */
+function RailSwitch({ toggle }: { toggle: Toggle }) {
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const slot = useRailSlot(btnRef);
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        className={`ghost icon rail-btn${toggle.pressed ? ' active' : ''}`}
+        data-tip={toggle.label}
+        aria-label={toggle.label}
+        aria-pressed={toggle.pressed}
+        onClick={toggle.onClick}
+        onPointerEnter={slot.trigger.onPointerEnter}
+        onPointerLeave={slot.slot.onPointerLeave}
+        onFocus={slot.trigger.onFocus}
+        onBlur={slot.slot.onBlur}
+      >
+        {toggle.icon}
+      </button>
+      <RailTooltip slot={slot} tip={{ label: toggle.label, keys: [] }} />
+    </>
+  );
+}
+
+/** The switches in the phone menu. */
+function renderPhoneToggles(c: DrawingControls): ReactNode {
+  return toggleList(c).map((it) => (
     <button key={it.id} type="button" className={`ghost icon rail-btn${it.pressed ? ' active' : ''}`} title={it.label} aria-label={it.label} aria-pressed={it.pressed} onClick={it.onClick}>
       {it.icon}
     </button>
@@ -123,20 +157,29 @@ function RemoveButton({ c }: { c: DrawingControls }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const open = anchor !== null;
-  const openMenu = () => setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+  const [open, setOpen] = useState(false);
+  /** A picked removal drops the menu at once, with no fade. */
+  const [dropped, setDropped] = useState(false);
+  const linger = useLinger(open);
+  const slot = useRailSlot(btnRef, open);
+  const openMenu = () => {
+    setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+    setDropped(false);
+    setOpen(true);
+  };
   const close = useCallback((restoreFocus: boolean) => {
-    setAnchor(null);
+    setOpen(false);
     if (restoreFocus) btnRef.current?.focus();
   }, []);
 
   return (
-    <div className="rail-group" ref={wrapRef} data-rail-group="remove">
+    <div className="rail-group" ref={wrapRef} data-rail-group="remove" style={slot.style} {...slot.slot}>
       <button
         ref={btnRef}
         type="button"
         className="ghost icon rail-btn"
-        title="Remove"
+        data-tip="Remove"
+        {...slot.trigger}
         aria-label="Remove"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -150,15 +193,22 @@ function RemoveButton({ c }: { c: DrawingControls }) {
       >
         <TrashIcon />
       </button>
-      {anchor && (
+      <RailTooltip slot={slot} tip={{ label: 'Remove', keys: [] }} />
+      {anchor && linger.mounted && !dropped && (
         <RemoveMenu
+          key={linger.seq}
           anchor={anchor}
           items={removeItems(c.removeCounts())}
           onPick={(kind) => {
-            flushSync(() => close(true)); // the popover leaves the DOM before a confirm() opens
+            flushSync(() => {
+              setDropped(true); // the popover leaves the DOM before a confirm() opens
+              close(true);
+            });
             c.onRemove(kind);
           }}
           onClose={close}
+          closing={linger.closing}
+          onGone={linger.gone}
         />
       )}
     </div>
@@ -170,20 +220,26 @@ function OptionsButton({ c }: { c: DrawingControls }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const open = anchor !== null;
-  const openMenu = () => setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+  const [open, setOpen] = useState(false);
+  const linger = useLinger(open);
+  const slot = useRailSlot(btnRef, open);
+  const openMenu = () => {
+    setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+    setOpen(true);
+  };
   const close = useCallback((restoreFocus: boolean) => {
-    setAnchor(null);
+    setOpen(false);
     if (restoreFocus) btnRef.current?.focus();
   }, []);
 
   return (
-    <div className="rail-group" ref={wrapRef} data-rail-group="options">
+    <div className="rail-group" ref={wrapRef} data-rail-group="options" style={slot.style} {...slot.slot}>
       <button
         ref={btnRef}
         type="button"
         className="ghost icon rail-btn"
-        title="Drawing options"
+        data-tip="Drawing options"
+        {...slot.trigger}
         aria-label="Drawing options"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -197,7 +253,10 @@ function OptionsButton({ c }: { c: DrawingControls }) {
       >
         <SlidersIcon />
       </button>
-      {anchor && <DrawingOptionsMenu anchor={anchor} options={c} onPicked={() => close(true)} onClose={close} />}
+      <RailTooltip slot={slot} tip={{ label: 'Drawing options', keys: [] }} />
+      {anchor && linger.mounted && (
+        <DrawingOptionsMenu key={linger.seq} anchor={anchor} options={c} onPicked={() => close(true)} onClose={close} closing={linger.closing} onGone={linger.gone} />
+      )}
     </div>
   );
 }
@@ -210,26 +269,33 @@ function MagnetButton({ c }: { c: DrawingControls }) {
   const longPressed = useRef(false);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const mode = magnetMode(c);
-  const open = anchor !== null;
-  const openMenu = () => setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+  const [open, setOpen] = useState(false);
+  const linger = useLinger(open);
+  const slot = useRailSlot(btnRef, open);
+  const openMenu = () => {
+    setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+    setOpen(true);
+  };
   const clearTimer = () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
   };
   useEffect(() => clearTimer, []);
   const close = useCallback((restoreFocus: boolean) => {
-    setAnchor(null);
+    setOpen(false);
     if (restoreFocus) btnRef.current?.focus();
   }, []);
-  const title = mode === 'off' ? 'Magnet' : `Magnet: ${mode}`;
+  const title = magnetTitle(mode);
 
   return (
-    <div className="rail-group" ref={wrapRef} data-rail-group="magnet">
+    <div className="rail-group" ref={wrapRef} data-rail-group="magnet" style={slot.style} {...slot.slot}>
       <button
         ref={btnRef}
         type="button"
         className={`ghost icon rail-btn${c.magnet ? ' active' : ''}`}
-        title={title}
+        data-tip={title}
+        aria-description={mode === 'off' ? undefined : title}
+        {...slot.trigger}
         aria-label="Magnet"
         aria-pressed={c.magnet}
         aria-haspopup="menu"
@@ -268,15 +334,19 @@ function MagnetButton({ c }: { c: DrawingControls }) {
         type="button"
         className="rail-chevron"
         aria-label="Open Magnet modes"
-        title="Magnet modes"
+        {...slot.trigger}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close(false) : openMenu())}
       >
-        <ChevronRightIcon />
+        <RailChevronIcon />
       </button>
-      {anchor && (
+      <RailTooltip slot={slot} tip={{ label: title, keys: [] }} />
+      {anchor && linger.mounted && (
         <MagnetMenu
+          key={linger.seq}
+          closing={linger.closing}
+          onGone={linger.gone}
           anchor={anchor}
           mode={mode}
           onPick={(m) => {
@@ -299,6 +369,9 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const entry = groupEntry(group, c.lastTool);
   const pressed = groupPressed(group, c.tool);
+  const linger = useLinger(open);
+  const slot = useRailSlot(btnRef, open);
+  const tip = entryTip(entry, c, IS_MAC);
 
   const openFlyout = () => {
     setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
@@ -319,12 +392,14 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
   );
 
   return (
-    <div className="rail-group" ref={wrapRef} data-rail-group={group.id}>
+    <div className="rail-group" ref={wrapRef} data-rail-group={group.id} style={slot.style} {...slot.slot}>
       <button
         ref={btnRef}
         type="button"
         className={`ghost icon rail-btn${pressed ? ' active' : ''}`}
-        title={entryTitle(entry, c)}
+        data-tip={tip.label}
+        aria-description={tip.label === entry.label ? undefined : tip.label}
+        {...slot.trigger}
         aria-label={entry.label}
         aria-pressed={pressed}
         aria-haspopup="menu"
@@ -364,15 +439,19 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
         type="button"
         className="rail-chevron"
         aria-label={`Open ${group.label} tools`}
-        title={`${group.label} tools`}
+        {...slot.trigger}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close(false) : openFlyout())}
       >
-        <ChevronRightIcon />
+        <RailChevronIcon />
       </button>
-      {open && anchor && (
+      <RailTooltip slot={slot} tip={tip} />
+      {anchor && linger.mounted && (
         <DrawingFlyout
+          key={linger.seq}
+          closing={linger.closing}
+          onGone={linger.gone}
           group={group}
           anchor={anchor}
           icon={entryIcon}
@@ -402,7 +481,9 @@ export function DrawingRail(c: DrawingControls) {
       ))}
       <div className="rail-divider" role="separator" />
       <MagnetButton c={c} />
-      {renderToggles(c)}
+      {toggleList(c).map((t) => (
+        <RailSwitch key={t.id} toggle={t} />
+      ))}
       <OptionsButton c={c} />
       <RemoveButton c={c} />
     </div>
@@ -537,7 +618,7 @@ export function DrawingMenu(c: DrawingControls) {
             );
           })}
           <div className="rail-divider" role="separator" />
-          <div className="menu-switches">{renderToggles(c)}</div>
+          <div className="menu-switches">{renderPhoneToggles(c)}</div>
           <PhoneDrawingOptions options={c} />
           <div className="menu-remove" role="group" aria-label="Remove">
             {removeItems(c.removeCounts()).map((it) => (

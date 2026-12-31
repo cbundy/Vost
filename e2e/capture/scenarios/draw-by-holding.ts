@@ -1,5 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { clickChevron } from '../rail.ts';
 
 type Saved = { id: string; tool: string; anchors: { time: number; price: number }[] };
 type Point = { x: number; y: number };
@@ -122,6 +123,7 @@ export const drawByHolding: Scenario = {
       for (const name of ['Drag to place points', 'Draw by holding']) {
         check(`${name} is on`, (await options.getByRole('menuitemcheckbox', { name, exact: true }).getAttribute('aria-checked')) === 'true');
       }
+      await page.waitForTimeout(400); // the menu fades in
       await ctx.screenshot('options');
       await page.keyboard.press('Escape');
     });
@@ -139,7 +141,7 @@ export const drawByHolding: Scenario = {
       const b = await at(0.45, 0.75);
       const pa = await levelAt(a);
       const pb = await levelAt(b);
-      await rail.getByRole('button', { name: 'Open Magnet modes', exact: true }).click();
+      await clickChevron(rail.getByRole('button', { name: 'Open Magnet modes', exact: true }));
       await page.getByRole('menuitemradio', { name: 'Strong magnet' }).click();
       const high = await levelAt(a);
       await rail.getByRole('button', { name: 'Magnet', exact: true }).click();

@@ -1,4 +1,5 @@
 import type { Scenario } from '../scenario.ts';
+import { clickChevron } from '../rail.ts';
 
 const TYPES = [
   ['candle', 'Candle'],
@@ -65,7 +66,7 @@ export const chartTypes: Scenario = {
       await ctx.step('draw a trend line and run a backtest, so there is something on the bars', async () => {
         const box = await page.locator('.chart-container').boundingBox();
         if (!box) throw new Error('chart container has no box');
-        await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Open Lines tools', exact: true }).click();
+        await clickChevron(page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Open Lines tools', exact: true }));
         await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
         await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.65);
         await page.mouse.down();

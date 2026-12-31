@@ -43,7 +43,9 @@ export const path: DrawingTool = {
   section: 'Shapes',
   icon: (
     <Svg>
-      <polyline points="4,17 9,8 14,15 20,6" />
+      <circle cx="5" cy="19" r="2.5" />
+      <circle cx="19" cy="5" r="2.5" />
+      <path d="M5 16.5C5 10 10 5 16.5 5" />
     </Svg>
   ),
   anchors: { min: 2, max: PATH_MAX_POINTS },

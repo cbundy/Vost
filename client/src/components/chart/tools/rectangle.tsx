@@ -20,7 +20,7 @@ export const rectangle: DrawingTool = {
   section: 'Shapes',
   icon: (
     <Svg>
-      <rect x="4" y="6" width="16" height="12" rx="1" />
+      <rect x="3" y="3" width="18" height="18" rx="2" />
     </Svg>
   ),
   anchors: 2,

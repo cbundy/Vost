@@ -1238,32 +1238,38 @@
   }
 }
 
-/* frame: left toolbar (docs/spikes/openmarket-theme/tokens.md "Left tool sidebar") */
+/*
+ * frame: left toolbar (docs/spikes/openmarket-toolbar/README.md, measured from the recording). The `--rail-*` colours
+ * are the Light appearance's, set in modes.css; every other appearance takes the fallback, its own colour.
+ */
 :root[data-theme='openmarket'] .drawing-rail {
   flex: 0 0 53px;
   width: 53px;
-  gap: 0;
-  padding: 4px 0 4px 3px;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
   border-right-width: 1px;
+  border-right-color: var(--rail-border, var(--border));
+  background: var(--rail-bg, var(--bg-2));
 }
 
-/* a row spans the bar's width (the 3px padding included) so a 36px button and its 16px arrow sit side by side */
+/* a row spans the bar's width, so the pointer crosses from a button to its chevron without leaving the row */
 :root[data-theme='openmarket'] .drawing-rail .rail-group {
   display: flex;
   align-items: center;
   align-self: stretch;
-  flex: 0 0 38px;
-  height: 38px;
-  margin-left: -3px;
+  flex: 0 0 36px;
+  height: 36px;
+  padding-left: 8px;
 }
 
 :root[data-theme='openmarket'] .drawing-rail > .rail-btn {
-  align-self: flex-start;
-  margin: 1px 0 1px -3px;
+  margin-left: 8px;
 }
 
 :root[data-theme='openmarket'] .drawing-rail > .rail-btn,
 :root[data-theme='openmarket'] .drawing-rail .rail-group > .rail-btn {
+  position: relative;
   flex: 0 0 36px;
   width: 36px;
   height: 36px;
@@ -1272,12 +1278,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  color: var(--rail-ink, var(--muted));
 }
 
-/* The divider sits under the button column, which is left of the rail's middle: the arrows take its right side. */
+:root[data-theme='openmarket'] .drawing-rail > .rail-btn:hover:not(:disabled),
+:root[data-theme='openmarket'] .drawing-rail .rail-group > .rail-btn:hover:not(:disabled) {
+  background: var(--rail-hover-bg, var(--hover));
+  color: var(--rail-hover-ink, var(--text));
+}
+
+/* 57px between the button centres either side of a divider */
 :root[data-theme='openmarket'] .drawing-rail > .rail-divider {
-  align-self: flex-start;
-  margin-left: 5px;
+  width: 35px;
+  height: 1px;
+  margin: 2px 0 2px 9px;
+  background: linear-gradient(to right, transparent, var(--border) 25%, var(--border) 75%, transparent);
 }
 
 :root[data-theme='openmarket'] .drawing-rail .rail-btn svg {
@@ -1285,31 +1300,260 @@
   height: 24px;
 }
 
-/* The selected tool (tokens.md "Left toolbar"): without this the ghost button rule above hides the highlight. */
-:root[data-theme='openmarket'] .drawing-rail .rail-btn.active,
+/* the mark of a button with a flyout or menu */
+:root[data-theme='openmarket'] .drawing-rail .rail-btn[aria-haspopup]::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  background: var(--muted-2);
+  opacity: 0.6;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+/* The selected tool: without this the ghost button rule above hides the highlight. */
+:root[data-theme='openmarket'] .drawing-rail .rail-btn.active {
+  background: var(--rail-selected-bg, var(--active));
+  color: var(--rail-selected-ink, var(--accent));
+}
+
 :root[data-theme='openmarket'] .favorites-bar .rail-btn.active {
   background: var(--active);
   color: var(--accent);
 }
 
+/*
+ * The chevron: beside its button, over the rail's border. Fixed, so the rail's scrolling does not clip it; shown while
+ * its row is hovered, while it has keyboard focus or while its panel is open, and until then it takes no click.
+ */
 :root[data-theme='openmarket'] .drawing-rail .rail-chevron {
-  position: static;
-  flex: 0 0 16px;
+  position: fixed;
+  z-index: 71; /* over an open flyout or menu, which starts under it: another row's chevron stays reachable */
+  right: auto;
+  bottom: auto;
+  left: calc(var(--rail-btn-right) + 4px);
+  top: calc(var(--rail-btn-mid) - 12px);
   width: 16px;
   height: 24px;
+  padding: 0;
+  border: 0;
   border-radius: 6px;
+  background: var(--rail-chevron-bg, var(--floating));
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  pointer-events: none;
+}
+
+:root[data-theme='openmarket'] .drawing-rail .rail-group:hover > .rail-chevron,
+:root[data-theme='openmarket'] .drawing-rail .rail-chevron:focus-visible,
+:root[data-theme='openmarket'] .drawing-rail .rail-chevron[aria-expanded='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+:root[data-theme='openmarket'] .drawing-rail .rail-chevron:hover {
+  background: var(--rail-chevron-hover-bg, var(--text));
+  color: var(--rail-chevron-hover-ink, var(--bg));
 }
 
 :root[data-theme='openmarket'] .drawing-rail .rail-chevron svg {
-  width: 6px;
-  height: 10px;
+  width: 4px;
+  height: 8px;
 }
 
+:root[data-theme='openmarket'] .rail-tip {
+  position: fixed;
+  z-index: 72;
+  left: calc(var(--rail-btn-right) + 26px); /* x 70 of the stills: the button is x 8 to 43 */
+  top: var(--rail-btn-mid);
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 11px;
+  background: var(--rail-tip-bg, var(--floating));
+  border: 1px solid var(--rail-tip-border, var(--floating-border));
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  color: var(--rail-tip-ink, var(--text));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 100ms linear;
+}
+
+:root[data-theme='openmarket'] .rail-tip.shown {
+  opacity: 1;
+}
+
+:root[data-theme='openmarket'] .rail-tip.closing {
+  transition-duration: 67ms;
+}
+
+:root[data-theme='openmarket'] .rail-tip-keys {
+  display: flex;
+  gap: 3px;
+}
+
+:root[data-theme='openmarket'] .rail-tip kbd {
+  box-sizing: border-box;
+  min-width: 19px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--rail-chip-bg, var(--text));
+  color: var(--rail-chip-ink, var(--bg));
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* the flyouts and the Magnet, Remove and Drawing options menus: fades only, the box is in place from the first frame */
 :root[data-theme='openmarket'] .drawing-flyout {
-  --rail-flyout-gap: 2px;
+  --rail-flyout-gap: 3px; /* 2px clear of the rail's 1px border */
   min-width: 160px;
   padding: 4px;
   border-radius: 8px;
+  background: var(--rail-panel-bg, var(--menu-bg));
+  border-color: var(--rail-panel-border, var(--floating-border));
+  box-shadow: var(--rail-panel-shadow, var(--shadow-floating));
+  opacity: 0;
+  transition: opacity 133ms linear;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout.tool-flyout {
+  transition: opacity 167ms ease-out;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout.shown {
+  opacity: 1;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout.closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms linear;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-section + .fly-section {
+  margin-top: 4px;
+  border-top: 1px solid transparent;
+  /* the line stops 9px short of the box's sides */
+  border-image: linear-gradient(to right, transparent 4px, var(--rail-rule, var(--border)) 4px, var(--rail-rule, var(--border)) calc(100% - 4px), transparent calc(100% - 4px)) 1;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-heading {
+  box-sizing: border-box;
+  height: 27px;
+  padding: 8px 8px 0;
+  color: var(--rail-head-ink, var(--muted));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 19px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-row {
+  min-height: 36px;
+  border-radius: 8px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-item {
+  align-self: stretch;
+  gap: 12px;
+  padding: 0 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--rail-row-ink, var(--text));
+  font-size: 13px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-item.opt-item {
+  align-items: flex-start;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-icon,
+:root[data-theme='openmarket'] .drawing-flyout .opt-check {
+  display: inline-flex;
+  flex: 0 0 20px;
+  justify-content: center;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .opt-check {
+  color: var(--rail-row-sub, var(--accent-2));
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .opt-check svg {
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-hint {
+  color: var(--rail-row-sub, var(--muted));
+  font-size: 12px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-row:hover:has(.fly-item:not(:disabled)),
+:root[data-theme='openmarket'] .drawing-flyout .fly-row:has(.fly-item:focus-visible) {
+  background: var(--rail-hover-bg, var(--hover));
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-row:hover .fly-item:not(:disabled),
+:root[data-theme='openmarket'] .drawing-flyout .fly-item:focus-visible {
+  background: transparent;
+  color: var(--rail-hover-ink, var(--text));
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-row:has(.fly-item.active) {
+  background: var(--rail-selected-bg, var(--active));
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-row .fly-item.active,
+:root[data-theme='openmarket'] .drawing-flyout .fly-row:has(.fly-item.active) .fly-hint,
+:root[data-theme='openmarket'] .drawing-flyout .fly-row:has(.fly-item.active) .fly-star:not(.on) {
+  background: transparent;
+  color: var(--rail-selected-ink, var(--accent));
+}
+
+/* the star fades in on its row; without a pointer to hover with, it is always there */
+@media (hover: hover) {
+  :root[data-theme='openmarket'] .drawing-flyout .fly-star:not(.on) {
+    opacity: 0;
+    transition: opacity 100ms linear;
+  }
+
+  :root[data-theme='openmarket'] .drawing-flyout .fly-row:hover .fly-star,
+  :root[data-theme='openmarket'] .drawing-flyout .fly-row:has(:focus-visible) .fly-star {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='openmarket'] .rail-tip,
+  :root[data-theme='openmarket'] .rail-tip.closing,
+  :root[data-theme='openmarket'] .drawing-flyout,
+  :root[data-theme='openmarket'] .drawing-flyout.tool-flyout,
+  :root[data-theme='openmarket'] .drawing-flyout.closing,
+  :root[data-theme='openmarket'] .drawing-flyout .fly-star:not(.on) {
+    transition: none;
+  }
 }
 
 :root[data-theme='openmarket'] .favorites-bar {

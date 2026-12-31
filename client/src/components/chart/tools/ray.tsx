@@ -11,7 +11,6 @@ export const ray = lineTool(
       <Svg>
         <circle cx="5" cy="19" r="2" />
         <line x1="6.5" y1="17.5" x2="21" y2="3" />
-        <polyline points="15,3 21,3 21,9" />
       </Svg>
     ),
   },

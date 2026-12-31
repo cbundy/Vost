@@ -2,6 +2,7 @@ import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
+import { clickChevron } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown> };
 
@@ -53,7 +54,7 @@ export const drawingRanges: Scenario = {
         await btn.tap();
         return;
       }
-      await rail.getByRole('button', { name: `Open ${FAMILY} tools`, exact: true }).click();
+      await clickChevron(rail.getByRole('button', { name: `Open ${FAMILY} tools`, exact: true }));
       await page.getByRole('menuitemradio', { name: label, exact: true }).click();
     };
     const tap = async (p: { x: number; y: number }) => (narrow ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
