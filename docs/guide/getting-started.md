@@ -126,7 +126,7 @@ The **Help** button (the question mark at the right end of [the footer](#the-foo
 The popup opens here. **Look** has two pictures:
 
 - **OpenMarket** (the default): panels edged by thin lines.
-- **Flat**: the frame, panels, cards, menus and dialogs have no border lines; steps in the background shade set them apart, and the **Dark** mode is darker. Gray, Light and Cream keep their colours. Input fields, checkboxes, focus rings and the lines between chart panes keep their edges. There is no footer bar: [its controls are at the top](#the-top-bar-in-flat).
+- **Flat**: the frame, panels, cards, menus and dialogs have no border lines; steps in the background shade set them apart, and the **Dark** mode is darker. Gray, Light and Cream keep their colours. Input fields, checkboxes, focus rings and the lines between chart panes keep their edges. There is no footer bar: [its controls are at the top](#the-top-bar-in-flat). Buttons, fields, menu rows and dialogs share one set of sizes and corners, and the chosen item is shaded the same way everywhere.
 
 The choice applies at once, is kept the next time you open Vost and is followed by [the manual](#the-manual).
 
