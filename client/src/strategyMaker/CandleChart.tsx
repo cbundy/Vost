@@ -1,8 +1,5 @@
 import {
-  CandlestickSeries,
   ColorType,
-  createChart,
-  createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
@@ -10,6 +7,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { CandlestickSeries, createChart, createSeriesMarkers } from '../lib/chartEngine';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Candle } from '../../../shared/market.ts';
 import { borderDownColor, borderUpColor, chartTheme, downColor, upColor, useAppearance, wickDownColor, wickUpColor } from '../lib/theme';
