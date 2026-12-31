@@ -5,12 +5,12 @@ import { StartupView, createStartup } from './components/Startup';
 import { hydrate } from './lib/storage';
 import { applyStoredTheme } from './state/store';
 import { isStrategyMakerPath } from './lib/route';
-import { engineForPath, setChartEngine } from './lib/chartEngine';
+import { engineForPath, loadChartEngine } from './lib/chartEngine';
 
 // The strategy maker page is its own chunk and shares nothing with the chart app.
 const StrategyMakerPage = lazy(() => import('./strategyMaker/StrategyMakerPage'));
 
-/** The page for a path. `/webgl` and `/webgl2` are the chart app too: only the chart engine differs. */
+/** The page for a path. The engine pages (`/webgl` to `/webgl7`) are the chart app too: only the chart engine differs. */
 export function pageFor(pathname: string): ReactNode {
   if (isStrategyMakerPath(pathname))
     return (
@@ -32,11 +32,15 @@ async function hydrateWithTheme(): Promise<void> {
   applyStoredTheme();
 }
 
+/** What the page needs before it renders: the chart engine for its address, and the saved settings. */
+async function load(pathname: string): Promise<void> {
+  await Promise.all([loadChartEngine(engineForPath(pathname)), hydrateWithTheme()]);
+}
+
 export function start(root: HTMLElement): void {
-  setChartEngine(engineForPath(location.pathname));
   createRoot(root).render(
     <StrictMode>
-      <Startup startup={createStartup(hydrateWithTheme)} page={() => pageFor(location.pathname)} />
+      <Startup startup={createStartup(() => load(location.pathname))} page={() => pageFor(location.pathname)} />
     </StrictMode>,
   );
 }

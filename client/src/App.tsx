@@ -54,7 +54,9 @@ export default function App() {
   const viewport = useViewportSize();
   const limits = sidebarLimits(viewport.width);
   const effectiveSidebar = clamp(sidebarWidth, limits.min, limits.max);
-  const frame = frameSizes(viewport.width);
+  // The Flat look has no footer: the top bar holds its controls.
+  const appLook = useStore((s) => s.appLook);
+  const frame = frameSizes(viewport.width, appLook);
   const setPanelCollapsed = useStore((s) => s.setSidePanelCollapsed);
   const panelsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const collapsePanel = useCallback(() => {
@@ -260,7 +262,7 @@ export default function App() {
             <Sidebar onImportCsv={() => setCsvOpen(true)} onCollapse={collapsePanel} />
           )}
         </div>
-        <AppFooter chartId={activeChartId} />
+        {appLook !== 'flat' && <AppFooter chartId={activeChartId} />}
         {browserOpen && <IndicatorBrowser onOpenAssistant={openAssistant} onOpenEditor={drawerShown ? closeDrawer : undefined} />}
         {csvOpen && <CsvImportModal onClose={() => setCsvOpen(false)} />}
         {inboxOpen && <Inbox onClose={() => setInboxOpen(false)} />}

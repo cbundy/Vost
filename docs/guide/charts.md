@@ -406,7 +406,7 @@ The **Visibility** tab has an **All intervals** switch, on by default. Turn it o
 
 The bar under the chart has quick ranges **1D, 5D, 1M, 3M, 6M, YTD, 1Y, 5Y** and **All**. A button is disabled when the loaded bars do not reach that far back and the provider has no older bars to page in; while older bars can still load, a range that reaches before the first loaded bar is enabled, and clicking it loads older pages until the range is covered (or the provider's history starts), then zooms. **All** shows the bars loaded so far and does not page. See [how history loads](data.md#how-history-loads).
 
-The **Range** control in [the footer](getting-started.md#the-footer-in-openmarket) opens a From and To picker that crops the chart to a window. If the window lies outside the loaded bars, Vost fetches that span from the provider (Demo generates it). On a live chart the range pauses **Live** (with a note) and clearing it returns to the latest bars and Live.
+The **Range** control (in [the footer](getting-started.md#the-footer-in-openmarket) in the OpenMarket look, on [the toolbar row](getting-started.md#the-top-bar-in-flat) or in More in Flat) opens a From and To picker that crops the chart to a window. If the window lies outside the loaded bars, Vost fetches that span from the provider (Demo generates it). On a live chart the range pauses **Live** (with a note) and clearing it returns to the latest bars and Live.
 
 ![Quick ranges under the chart](../evidence/chart-range/chart-range-quick-desktop.png)
 
@@ -462,6 +462,6 @@ Two labels on the price scale, **High** and **Low**, show the highest and lowest
 
 ## Connection light
 
-The dot in [the footer](getting-started.md#the-footer-in-openmarket) shows whether each exchange's price history, symbol lookup and live stream work right now. Click it for latency, the last good time, the error text and a **Test now** button. The server checks about once a minute (`VOST_STATUS_INTERVAL=0` turns that off).
+The connection light (a dot in [the footer](getting-started.md#the-footer-in-openmarket) in the OpenMarket look, on [the nav row](getting-started.md#the-top-bar-in-flat) in Flat) shows whether each exchange's price history, symbol lookup and live stream work right now. Click it for latency, the last good time, the error text and a **Test now** button. The server checks about once a minute (`VOST_STATUS_INTERVAL=0` turns that off).
 
 ![The connection status popover](../evidence/conn-status/conn-status-open-desktop.png)

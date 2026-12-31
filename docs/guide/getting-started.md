@@ -14,7 +14,7 @@ Vost opens on a chart. To see something at once, pick the **Demo (offline)** pro
 
 ### The top bar in OpenMarket
 
-Vost has one layout, named OpenMarket after the look it follows. The [Look and Mode](#appearance) change how it is painted, not where things are. The top of the app is two rows. The **global nav** row holds the Vost logo, your open [layout tabs](layouts.md#tabs) with their menu ([Layouts](layouts.md)) and, at its right end, the **Search or ask anything** box (the [command palette](#command-palette); a magnifier icon on narrow screens), the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings**, **Import CSV** (see [Data](data.md)) and the [**Appearance** rows](#appearance-in-the-profile-menu).
+Vost has one layout, named OpenMarket after the look it follows. The [Mode](#appearance) changes how it is painted, not where things are. The [Look](#appearance) does too, with one difference: OpenMarket has a [footer bar](#the-footer-in-openmarket), and [Flat](#the-top-bar-in-flat) has none and keeps its controls at the top. The top of the app is two rows. The **global nav** row holds the Vost logo, your open [layout tabs](layouts.md#tabs) with their menu ([Layouts](layouts.md)) and, at its right end, the **Search or ask anything** box (the [command palette](#command-palette); a magnifier icon on narrow screens), the **Inbox** (a bell, for messages and errors) and a profile-style **Menu** button (a person icon) whose pop-up holds **Settings**, **Import CSV** (see [Data](data.md)) and the [**Appearance** rows](#appearance-in-the-profile-menu).
 
 The **chart toolbar** row under it holds, from left to right:
 
@@ -27,7 +27,7 @@ The **chart toolbar** row under it holds, from left to right:
 - **Replay** (see [Bar replay](replay.md)), **Pine Editor** ([Pine Script](pine.md)) and **Alerts**, which opens the side panel on its Alerts section ([Alerts](alerts.md)).
 - **Panels**, a menu of the eight side panel sections grouped under **Lists**, **Order flow**, **Stats**, **News & chat** and **Yours**, and **More** once some controls have folded away.
 
-At 1160px and below the panel buttons are icons only, and Provider, Live and Replay fold into **More**, which also names the version at 600px and below. If the left part of the toolbar row is still too wide it scrolls sideways while the right group stays put. Undo, Redo, GitHub, Range, the connection light and Help are in [the footer](#the-footer-in-openmarket).
+At 1160px and below the panel buttons are icons only, and Provider, Live and Replay fold into **More**, which also names the version at 600px and below. If the left part of the toolbar row is still too wide it scrolls sideways while the right group stays put. Undo, Redo, GitHub, Range, the connection light and Help are in [the footer](#the-footer-in-openmarket) in the OpenMarket look, and [in the top bar](#the-top-bar-in-flat) in the Flat look.
 
 ![The top area: the nav row over the chart toolbar row](../evidence/theme/theme-openmarket-top-area-desktop.png)
 
@@ -86,9 +86,32 @@ A footer bar runs along the bottom of the page, under the bottom dock, at every 
 
 ![The Range panel opened from the footer on a phone](../evidence/theme/theme-openmarket-footer-range-narrow.png)
 
+### The top bar in Flat
+
+The [Flat look](#appearance) has no footer, so the chart and the dock get its height, and the footer's controls are at the top:
+
+- **Undo** and **Redo** start the toolbar row's right group.
+- **Range**, with **Clear range** beside it while a range is on, follows **Layers** on the toolbar row. Its panel opens downward. If the row is too narrow, scroll its left part sideways to reach it.
+- The **connection light** is on the nav row, just before **Trade**.
+- **Help** and **GitHub** are rows of the profile **Menu**, above **Appearance**.
+
+At 600px and below, Undo, Redo and Range are rows of **More**.
+
+![The chart page in Flat: no footer, with Range, Undo and Redo on the toolbar row](../evidence/appearance/appearance-flat-dark-chart-desktop.png)
+
+![The profile menu in Flat, with Help and GitHub](../evidence/appearance/appearance-flat-menu-desktop.png)
+
+![The Range panel opened from the toolbar row](../evidence/appearance/appearance-flat-range-desktop.png)
+
+![The connection list opened from the nav row](../evidence/appearance/appearance-flat-conn-desktop.png)
+
+![The top area in Flat on a phone](../evidence/responsive/responsive-flat-360x740-desktop.png)
+
+![More on a phone in Flat, with Undo, Redo and Range](../evidence/responsive/responsive-flat-360x740-more-desktop.png)
+
 ## The manual
 
-The **Help** button (the question mark at the right end of [the footer](#the-footer-in-openmarket)) opens the manual in a new tab at `/docs` on your own Vost server. It is this guide and the reference docs it links, with all the screenshots, built into the app, so it works with no internet connection, in Docker and with `npm start`, and it always matches the running version (the version shows in its header). A side list names every page and marks the current one, and **Back to chart** returns to the chart. **Search the manual**, in the header of every page, finds the sections of the guide and the reference docs that hold every word you type, and lists each with its page, heading and an excerpt. Click one, or pick it with the arrow keys and press **Enter**, to jump to it. Press **/** to put the cursor in the box and **Escape** to clear it. The search works offline too. Press **F1** on any Vost page (the chart or the strategy maker) to open the same manual in a new tab, even while typing in a field or with a dialog open. Links to files that are not part of the manual (the README, the licence) open on GitHub at the tag of your version.
+The **Help** button (the question mark at the right end of [the footer](#the-footer-in-openmarket); in the Flat look, a row of the profile **Menu**) opens the manual in a new tab at `/docs` on your own Vost server. It is this guide and the reference docs it links, with all the screenshots, built into the app, so it works with no internet connection, in Docker and with `npm start`, and it always matches the running version (the version shows in its header). A side list names every page and marks the current one, and **Back to chart** returns to the chart. **Search the manual**, in the header of every page, finds the sections of the guide and the reference docs that hold every word you type, and lists each with its page, heading and an excerpt. Click one, or pick it with the arrow keys and press **Enter**, to jump to it. Press **/** to put the cursor in the box and **Escape** to clear it. The search works offline too. Press **F1** on any Vost page (the chart or the strategy maker) to open the same manual in a new tab, even while typing in a field or with a dialog open. Links to files that are not part of the manual (the README, the licence) open on GitHub at the tag of your version.
 
 ![The manual's index page](../evidence/docs/docs-index-desktop.png)
 
@@ -96,14 +119,14 @@ The **Help** button (the question mark at the right end of [the footer](#the-foo
 
 ## The Settings popup
 
-**Settings** is in the profile **Menu** at the right end of the nav row (the menu also changes the look, the mode and the chart colours [without opening it](#appearance-in-the-profile-menu)). It lists its pages on the left and shows the chosen one on the right; on a phone the pages are a row above it, which scrolls sideways. Under **App** are [Appearance](#appearance), [Charts](#charts), [Keyboard shortcuts](#keyboard-shortcuts) and [Performance](#performance). Under **Help**, **Manual** opens [the manual](#the-manual) and **Release notes** opens the releases on GitHub, each in a new tab. A choice applies at once, with no Save button. Escape, the close button or a click outside closes the popup.
+**Settings** is in the profile **Menu** at the right end of the nav row (the menu also changes the look, the mode and the chart colours [without opening it](#appearance-in-the-profile-menu)). It lists its pages on the left and shows the chosen one on the right; on a phone the pages are a row above it, which scrolls sideways. Under **App** are [Appearance](#appearance), [Charts](#charts), [Keyboard shortcuts](#keyboard-shortcuts), [Performance](#performance) and [Backup](#backup). Under **Help**, **Manual** opens [the manual](#the-manual) and **Release notes** opens the releases on GitHub, each in a new tab. A choice applies at once, with no Save button. Escape, the close button or a click outside closes the popup.
 
 ### Appearance
 
 The popup opens here. **Look** has two pictures:
 
 - **OpenMarket** (the default): panels edged by thin lines.
-- **Flat**: the frame, panels, cards, menus and dialogs have no border lines; steps in the background shade set them apart, and the **Dark** mode is darker. Gray, Light and Cream keep their colours. Input fields, checkboxes, focus rings and the lines between chart panes keep their edges.
+- **Flat**: the frame, panels, cards, menus and dialogs have no border lines; steps in the background shade set them apart, and the **Dark** mode is darker. Gray, Light and Cream keep their colours. Input fields, checkboxes, focus rings and the lines between chart panes keep their edges. There is no footer bar: [its controls are at the top](#the-top-bar-in-flat).
 
 The choice applies at once, is kept the next time you open Vost and is followed by [the manual](#the-manual).
 
@@ -168,6 +191,20 @@ Under **Heavy jobs**, **Run backtests, optimizer, Monte Carlo and the strategy m
 
 ![The Performance page after a benchmark, with Auto picked](../evidence/benchmark/benchmark-auto-desktop.png)
 
+### Backup
+
+**Backup** saves everything the Vost server keeps to one file, and brings it back. It shows how large the data is.
+
+**Download backup** gives a `vost-backup-<version>-<date>.tar.gz` file: settings, layouts, drawings and their pictures, alerts, the Paper account, Pine, the strategy maker, job results, recorded candles and options history. It can be large, and the download starts after the server has copied its databases. It is an ordinary archive, so `tar -xzf` opens it. Keep it somewhere safe: it holds all your data.
+
+![Settings, Backup](../evidence/backup/backup-page-desktop.png)
+
+**Restore from file...** asks you to confirm, uploads a backup and checks it. A file that is not a Vost backup, is damaged or was made by a newer Vost is refused, and nothing changes. A good one waits: **restart the Vost server** to finish. The restore replaces all your data, so changes you make between the upload and the restart are lost. Until the restart, **Cancel restore** drops it. After the restart, reload any Vost tab that was left open.
+
+![A restore waiting for the server to restart](../evidence/backup/backup-waiting-desktop.png)
+
+The data from before the restore is not deleted: it is in a `.before-restore-<number>` folder inside the data folder ([Deployment](../DEPLOYMENT.md) says how to remove or go back to it).
+
 ## The side panel
 
 The side panel has eight sections: **Watchlist** ([Watchlist](watchlist.md)), **Data and library** ([Data](data.md)), **Indicators** ([Charts](charts.md)), **Options** ([Options](options.md)), **Orderbook** ([Order flow](order-flow.md#orderbook-and-dom)), **Objects** ([Drawings](drawings.md#objects)), **Alerts** ([Alerts](alerts.md)) and **Assistant** ([Assistant](assistant.md)). Open it from the chart toolbar: **Options**, **Layers** (Objects), the **Watchlist** button, or any of the eight sections, Indicators among them, from the **Panels** menu, which lists them in two columns (one on a phone): **Lists** (Watchlist, Options), **Order flow** (Orderbook) and **Stats** (Data and library), then **News & chat** (Assistant) and **Yours** (Indicators, Objects, Alerts). Clicking the open section's button again closes the panel. The panel has a header with the section's name, the eight section buttons and a **Close sidebar** button. At 900px and below it opens as a drawer, and on a phone as a sheet from the bottom of the screen; close it with that button, Escape or a tap outside it. Drag its edge to resize it; double-click the handle to reset.
@@ -192,4 +229,4 @@ At 900px and below the Pine editor is a dialog, dialogs fit phones and the layou
 
 ## What is saved where
 
-The Vost server keeps your settings (the [Settings popup](#the-settings-popup) included), chart layout and named layouts, drawings, imported datasets, watchlists, and the alert sound and seen state in its data folder, next to price alerts, Pine libraries and recorded candles. They follow you to another browser or device and survive clearing site data, and Vost cannot start without its server: it then shows a page saying the server cannot be reached, with a Retry button. If saving fails while you work, a message says so and Vost keeps trying. The [strategy maker](strategy-maker.md)'s marked trades, find form and trained model are kept there too (its **Export** still saves them to a file). Pictures added to drawings are kept there too, in a `images/` folder. Data an older version kept in this browser is moved to the server once, at the first start, and the inbox says so (the strategy maker says so on its own page). See [Alerts](alerts.md), [Pine Script](pine.md) and [Data](data.md).
+The Vost server keeps your settings (the [Settings popup](#the-settings-popup) included), chart layout and named layouts, drawings, imported datasets, watchlists, and the alert sound and seen state in its data folder, next to price alerts, Pine libraries and recorded candles. They follow you to another browser or device and survive clearing site data, and Vost cannot start without its server: it then shows a page saying the server cannot be reached, with a Retry button. If saving fails while you work, a message says so and Vost keeps trying. The [strategy maker](strategy-maker.md)'s marked trades, find form and trained model are kept there too (its **Export** still saves them to a file). Pictures added to drawings are kept there too, in a `images/` folder. To keep a copy of all of it, or move it to another server, use [Backup](#backup). Data an older version kept in this browser is moved to the server once, at the first start, and the inbox says so (the strategy maker says so on its own page). See [Alerts](alerts.md), [Pine Script](pine.md) and [Data](data.md).

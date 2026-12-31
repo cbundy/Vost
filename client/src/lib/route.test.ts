@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStrategyMakerPath, isWebgl2Path, isWebglPath } from './route';
+import { enginePageFor, isStrategyMakerPath } from './route';
 
 describe('isStrategyMakerPath', () => {
   it('matches /strategy-maker and /strategy-maker/', () => {
@@ -11,13 +11,13 @@ describe('isStrategyMakerPath', () => {
   });
 });
 
-describe('isWebglPath and isWebgl2Path', () => {
-  it('each matches its own address, with or without the trailing slash', () => {
-    for (const p of ['/webgl', '/webgl/']) expect([isWebglPath(p), isWebgl2Path(p)]).toEqual([true, false]);
-    for (const p of ['/webgl2', '/webgl2/']) expect([isWebglPath(p), isWebgl2Path(p)]).toEqual([false, true]);
+describe('enginePageFor', () => {
+  it('names each engine page, with or without the trailing slash', () => {
+    for (const page of ['/webgl', '/webgl2', '/webgl3', '/webgl4', '/webgl5', '/webgl6', '/webgl7'])
+      expect([enginePageFor(page), enginePageFor(`${page}/`)]).toEqual([page, page]);
   });
   it('rejects everything else', () => {
-    for (const p of ['/WebGL', '/WebGL2', '/webgl3', '/webgl/x', '/webgl2/x', '/webgl//', '/webgl2//', '/', '', '/strategy-maker'])
-      expect([p, isWebglPath(p), isWebgl2Path(p)]).toEqual([p, false, false]);
+    for (const p of ['/', '', '/webgl1', '/webgl8', '/WebGL', '/WebGL3', '/webgl/x', '/webgl3/x', '/webgl//', '/webgl3//', '/strategy-maker'])
+      expect([p, enginePageFor(p)]).toEqual([p, undefined]);
   });
 });

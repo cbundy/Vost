@@ -1,0 +1,336 @@
+/**
+ * A price scale: how prices map to y within one pane. Its range is stored in the units of its mode (prices, log
+ * values, percentages or indexed values) and follows the visible bars while `autoScale` is on.
+ */
+import { decimalFormatter, percentFormatter, precisionByMinMove, type PriceFormatter } from './priceFormat.ts';
+import { priceTickMarks } from './priceTicks.ts';
+import {
+  merge,
+  PriceScaleMode,
+  type AutoscaleInfo,
+  type DeepPartial,
+  type LogicalRange,
+  type PriceRange,
+  type PriceScaleOptions,
+  type Time,
+} from './types.ts';
+
+export const DEFAULT_PRICE_SCALE_OPTIONS: PriceScaleOptions = {
+  autoScale: true,
+  mode: PriceScaleMode.Normal,
+  invertScale: false,
+  scaleMargins: { top: 0.2, bottom: 0.1 },
+  visible: true,
+  tickMarkDensity: 2.5,
+};
+
+/** What a series is to the scale it is on. */
+export interface PriceSource {
+  visible(): boolean;
+  /** The close of its first visible bar, which percentages are measured from; null with none in view. */
+  firstValue(): { value: number; time: Time } | null;
+  autoscaleInfo(visible: LogicalRange): AutoscaleInfo | null;
+  formatter(): PriceFormatter;
+  base(): number;
+}
+
+export interface PriceScaleEnv {
+  visibleRange(): LogicalRange | null;
+  /** Changes whenever the data, the time scale or a series does. */
+  revision(): number;
+  fontSize(): number;
+}
+
+export interface PriceTickMark {
+  y: number;
+  value: number;
+  label: string;
+}
+
+interface LogFormula {
+  logicalOffset: number;
+  coordOffset: number;
+}
+
+const DEFAULT_LOG: LogFormula = { logicalOffset: 4, coordOffset: 0.0001 };
+
+function toLog(price: number, f: LogFormula): number {
+  const m = Math.abs(price);
+  if (m < 1e-15) return 0;
+  const res = Math.log10(m + f.coordOffset) + f.logicalOffset;
+  return price < 0 ? -res : res;
+}
+
+function fromLog(value: number, f: LogFormula): number {
+  const m = Math.abs(value);
+  if (m < 1e-15) return 0;
+  const res = 10 ** (m - f.logicalOffset) - f.coordOffset;
+  return value < 0 ? -res : res;
+}
+
+/** A range narrower than 1 gets a finer log formula, so that tiny prices still spread out. */
+function logFormulaFor(range: PriceRange): LogFormula {
+  const diff = Math.abs(range.maxValue - range.minValue);
+  if (diff >= 1 || diff < 1e-15) return DEFAULT_LOG;
+  const logicalOffset = DEFAULT_LOG.logicalOffset + Math.ceil(Math.abs(Math.log10(diff)));
+  return { logicalOffset, coordOffset: 1 / 10 ** logicalOffset };
+}
+
+const convert = (range: PriceRange, f: (v: number) => number): PriceRange => ({ minValue: f(range.minValue), maxValue: f(range.maxValue) });
+
+const toPercent = (value: number, base: number) => (base < 0 ? -1 : 1) * ((100 * (value - base)) / base);
+const fromPercent = (value: number, base: number) => ((base < 0 ? -value : value) / 100) * base + base;
+const toIndexed = (value: number, base: number) => (base < 0 ? -1 : 1) * ((100 * (value - base)) / base + 100);
+const fromIndexed = (value: number, base: number) => ((base < 0 ? -(value - 100) : value - 100) / 100) * base + base;
+
+function union(a: PriceRange, b: PriceRange): PriceRange {
+  const pick = (method: (x: number, y: number) => number, x: number, y: number, fallback: number) => {
+    if (Number.isFinite(x) && Number.isFinite(y)) return method(x, y);
+    return Number.isFinite(x) ? x : Number.isFinite(y) ? y : fallback;
+  };
+  return {
+    minValue: pick(Math.min, a.minValue, b.minValue, -Infinity),
+    maxValue: pick(Math.max, a.maxValue, b.maxValue, Infinity),
+  };
+}
+
+export class PriceScale {
+  private readonly opts: PriceScaleOptions;
+  /** The series on the scale, bottom of the z-order first; the first one's price format labels it. */
+  private sources: PriceSource[] = [];
+  private heightPx = 0;
+  private range: PriceRange | null = null;
+  private logFormula = DEFAULT_LOG;
+  private marginAbove = 0;
+  private marginBelow = 0;
+  private seen = -1;
+  private lastMarks: PriceTickMark[] = [];
+
+  constructor(
+    readonly id: string,
+    options: PriceScaleOptions,
+    private readonly env: PriceScaleEnv,
+  ) {
+    this.opts = merge({} as PriceScaleOptions, options);
+  }
+
+  options(): PriceScaleOptions {
+    return this.opts;
+  }
+
+  applyOptions(change: DeepPartial<PriceScaleOptions>): void {
+    const margins = change.scaleMargins;
+    if (margins) {
+      const { top, bottom } = { ...this.opts.scaleMargins, ...margins };
+      if (!(top >= 0 && top <= 1 && bottom >= 0 && bottom <= 1 && top + bottom <= 1)) {
+        throw new Error(`Invalid scale margins: top=${top}, bottom=${bottom}`);
+      }
+    }
+    // The range as it is now is what stays when autoscale is switched off or the mode changes.
+    this.ensureRange();
+    merge(this.opts, change);
+    // A mode change converts nothing (as in the library, which `priceScaleMode.ts` relies on); the percent modes
+    // always fit the data.
+    if (change.mode === PriceScaleMode.Percentage || change.mode === PriceScaleMode.IndexedTo100) this.opts.autoScale = true;
+    this.seen = -1;
+  }
+
+  setAutoScale(on: boolean): void {
+    this.applyOptions({ autoScale: on });
+  }
+
+  addSource(source: PriceSource): void {
+    this.sources.push(source);
+    this.seen = -1;
+  }
+
+  removeSource(source: PriceSource): void {
+    this.sources = this.sources.filter((s) => s !== source);
+    if (this.sources.length === 0) {
+      this.opts.autoScale = true;
+      this.range = null;
+      this.lastMarks = [];
+    }
+    this.seen = -1;
+  }
+
+  isUnused(): boolean {
+    return this.sources.length === 0;
+  }
+
+  height(): number {
+    return this.heightPx;
+  }
+
+  setHeight(height: number): void {
+    this.heightPx = height;
+    this.seen = -1;
+  }
+
+  firstValue(): number | null {
+    let first: { value: number; time: Time } | null = null;
+    for (const source of this.sources) {
+      const value = source.firstValue();
+      if (value && (!first || value.time < first.time)) first = value;
+    }
+    return first?.value ?? null;
+  }
+
+  /** The y of a price for a series whose first visible value is `first`. */
+  priceToCoordinate(price: number, first: number): number {
+    if (this.opts.mode === PriceScaleMode.Percentage) price = toPercent(price, first);
+    else if (this.opts.mode === PriceScaleMode.IndexedTo100) price = toIndexed(price, first);
+    return this.valueToY(price);
+  }
+
+  coordinateToPrice(y: number, first: number): number {
+    const value = this.yToValue(y);
+    if (this.opts.mode === PriceScaleMode.Percentage) return fromPercent(value, first);
+    if (this.opts.mode === PriceScaleMode.IndexedTo100) return fromIndexed(value, first);
+    return value;
+  }
+
+  /** The range held by hand, or fitted: prices, or percentages in the percent modes. */
+  getVisibleRange(): { from: number; to: number } | null {
+    this.ensureRange();
+    if (!this.range) return null;
+    let { minValue: from, maxValue: to } = this.range;
+    if (this.opts.mode === PriceScaleMode.Logarithmic) {
+      const minMove = this.minMove();
+      const round = (v: number) =>
+        Number((Math.round(fromLog(v, this.logFormula) / minMove) * minMove).toFixed(precisionByMinMove(minMove)));
+      from = round(from);
+      to = round(to);
+    }
+    return { from, to };
+  }
+
+  /** Holds the scale at `from`..`to`, stored as given: on a log scale they are log values, as in the library. */
+  setVisibleRange(range: { from: number; to: number }): void {
+    this.setAutoScale(false);
+    this.range = { minValue: range.from, maxValue: range.to };
+  }
+
+  formatter(): PriceFormatter {
+    if (this.opts.mode === PriceScaleMode.Percentage) return percentFormatter();
+    if (this.opts.mode === PriceScaleMode.IndexedTo100) return decimalFormatter(100, 1);
+    return this.sources[0]?.formatter() ?? decimalFormatter(100, 1);
+  }
+
+  tickMarks(): PriceTickMark[] {
+    // With nothing to measure from, the last marks stay rather than leaving a blank axis.
+    if (this.firstValue() === null) return this.lastMarks;
+    const percentMode = this.opts.mode === PriceScaleMode.Percentage || this.opts.mode === PriceScaleMode.IndexedTo100;
+    const source = this.sources[0];
+    const marks = priceTickMarks({
+      height: this.heightPx,
+      fontSize: this.env.fontSize(),
+      tickMarkDensity: this.opts.tickMarkDensity,
+      base: percentMode || !source ? 100 : Math.round(source.base()),
+      isLog: this.opts.mode === PriceScaleMode.Logarithmic,
+      valueToY: (value) => this.valueToY(value),
+      yToValue: (y) => this.yToValue(y),
+    });
+    const labels = this.formatter().formatTickmarks(marks.map((m) => m.value));
+    this.lastMarks = marks.map((m, i) => ({ ...m, label: labels[i] }));
+    return this.lastMarks;
+  }
+
+  private minMove(): number {
+    const source = this.sources[0];
+    const percentMode = this.opts.mode === PriceScaleMode.Percentage || this.opts.mode === PriceScaleMode.IndexedTo100;
+    return !source || percentMode ? 1 : 1 / source.base();
+  }
+
+  private isEmpty(): boolean {
+    this.ensureRange();
+    const range = this.range;
+    return this.heightPx === 0 || !range || range.minValue === range.maxValue || Number.isNaN(range.minValue + range.maxValue);
+  }
+
+  /** The pixels kept free above and below the range. */
+  private margins(): { top: number; bottom: number } {
+    const { top, bottom } = this.opts.scaleMargins;
+    const above = (this.opts.invertScale ? bottom : top) * this.heightPx + this.marginAbove;
+    const below = (this.opts.invertScale ? top : bottom) * this.heightPx + this.marginBelow;
+    return { top: above, bottom: below };
+  }
+
+  private valueToY(value: number): number {
+    if (this.isEmpty()) return 0;
+    if (this.opts.mode === PriceScaleMode.Logarithmic && value) value = toLog(value, this.logFormula);
+    const { top, bottom } = this.margins();
+    const { minValue, maxValue } = this.range!;
+    const up = bottom + ((this.heightPx - top - bottom - 1) * (value - minValue)) / (maxValue - minValue);
+    return this.opts.invertScale ? up : this.heightPx - 1 - up;
+  }
+
+  private yToValue(y: number): number {
+    if (this.isEmpty()) return 0;
+    const up = this.opts.invertScale ? y : this.heightPx - 1 - y;
+    const { top, bottom } = this.margins();
+    const { minValue, maxValue } = this.range!;
+    const value = minValue + (maxValue - minValue) * ((up - bottom) / (this.heightPx - top - bottom - 1));
+    return this.opts.mode === PriceScaleMode.Logarithmic ? fromLog(value, this.logFormula) : value;
+  }
+
+  /** Fits the range to the visible bars if something changed. A held range is left alone once there is one. */
+  private ensureRange(): void {
+    const revision = this.env.revision();
+    if (this.seen === revision) return;
+    this.seen = revision;
+    if (!this.opts.autoScale && this.range) return;
+    const visible = this.env.visibleRange();
+    if (!visible || this.sources.length === 0) return;
+    this.autoscale(visible);
+  }
+
+  private autoscale(visible: LogicalRange): void {
+    const { mode } = this.opts;
+    let range: PriceRange | null = null;
+    let above = 0;
+    let below = 0;
+    for (const source of this.sources) {
+      if (!source.visible()) continue;
+      const first = source.firstValue();
+      if (!first) continue;
+      const info = source.autoscaleInfo(visible);
+      let own = info?.priceRange;
+      if (!own) continue;
+      if (mode === PriceScaleMode.Logarithmic) own = convert(own, (v) => toLog(v, this.logFormula));
+      else if (mode === PriceScaleMode.Percentage) own = convert(own, (v) => toPercent(v, first.value));
+      else if (mode === PriceScaleMode.IndexedTo100) own = convert(own, (v) => toIndexed(v, first.value));
+      range = range ? union(range, own) : own;
+      above = Math.max(above, info!.margins?.above ?? 0);
+      below = Math.max(below, info!.margins?.below ?? 0);
+    }
+    this.marginAbove = above;
+    this.marginBelow = below;
+    if (!range) {
+      // Keep what there was; a scale that never had data gets a placeholder.
+      if (!this.range) {
+        this.range = { minValue: -0.5, maxValue: 0.5 };
+        this.logFormula = DEFAULT_LOG;
+      }
+      return;
+    }
+    const isLog = mode === PriceScaleMode.Logarithmic;
+    const raw = () => convert(range!, (v) => fromLog(v, this.logFormula));
+    if (range.minValue === range.maxValue) {
+      // One price only: open the range by five moves each way.
+      const extend = 5 * this.minMove();
+      const flat = isLog ? raw() : range;
+      range = { minValue: flat.minValue - extend, maxValue: flat.maxValue + extend };
+      if (isLog) range = convert(range, (v) => toLog(v, this.logFormula));
+    }
+    if (isLog) {
+      const prices = raw();
+      const formula = logFormulaFor(prices);
+      if (formula.logicalOffset !== this.logFormula.logicalOffset || formula.coordOffset !== this.logFormula.coordOffset) {
+        this.logFormula = formula;
+        range = convert(prices, (v) => toLog(v, formula));
+      }
+    }
+    this.range = range;
+  }
+}

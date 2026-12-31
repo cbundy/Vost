@@ -5,6 +5,8 @@ import { IS_MAC } from '../lib/layoutKeys';
 import { keyCap } from '../lib/shortcuts';
 import { AlarmIcon, BellIcon, GearIcon, IndicatorIcon, PersonIcon, SearchIcon } from './Icons';
 import { AppearanceMenu } from './AppearanceMenu';
+import { ChartRangeControl } from './ChartRangeControl';
+import { ConnectionStatus } from './ConnectionStatus';
 import { IntervalPicker } from './IntervalPicker';
 import { LayoutDialogs } from './LayoutDialogs';
 import { LayoutMenu } from './LayoutMenu';
@@ -17,7 +19,7 @@ import { TradeButton } from './trading/TradeButton';
 import { useStore } from '../state/store';
 import { TopBarData } from './TopBarData';
 import { TopBarMore, TopBarPopover } from './TopBarMore';
-import { BRAND_TITLE, BrandMark, type TopBarControls } from './topBarControls';
+import { BRAND_TITLE, BrandMark, GitHubLink, HelpLink, UndoRedoButtons, type TopBarControls } from './topBarControls';
 
 const paletteCaps = `${keyCap('Mod', IS_MAC)} K`;
 
@@ -45,8 +47,11 @@ export function IndicatorsButton({ count, compact, onOpen }: { count: number; co
 
 /**
  * The OpenMarket top of the app: a global nav row over a chart toolbar row (docs/spikes/openmarket-theme/tokens.md, "Frame
- * layout" and the placement map). The controls come from the shared hook; what folds into More is `topBarOmSlots`. Undo, Redo, GitHub,
- * Range, the connection light and Help are in `AppFooter`.
+ * layout" and the placement map). The controls come from the shared hook; what folds into More is `topBarOmSlots`.
+ *
+ * OpenMarket has Undo, Redo, GitHub, Range, the connection light and Help in `AppFooter`. The Flat look has no footer, so
+ * they are here: Undo, Redo and Range on the toolbar row (in More on a phone), the connection light on the nav row, and
+ * Help and GitHub in the profile menu. Range is keyed by the active chart, so a draft is never applied to another one.
  */
 export function TopBarOpenMarket({
   controls: c,
@@ -68,7 +73,10 @@ export function TopBarOpenMarket({
   panels: PanelOpenersProps;
 }) {
   const openIndicatorBrowser = useStore((s) => s.openIndicatorBrowser);
-  const slots = topBarOmSlots(c.viewportW);
+  const look = useStore((s) => s.appLook);
+  const activeChartId = useStore((s) => s.activeChartId);
+  const flat = look === 'flat';
+  const slots = topBarOmSlots(c.viewportW, look);
   const { toolbar, more } = slots;
   /** Below the compact tier the openers are icon-only. */
   const compact = c.tier === 'narrow' || c.tier === 'tiny';
@@ -107,6 +115,7 @@ export function TopBarOpenMarket({
               </>
             )}
           </button>
+          {flat && <ConnectionStatus />}
           <TradeButton />
           <button className="ghost icon inbox-btn" onClick={onOpenInbox} title="Inbox (messages and errors)" aria-label="Inbox">
             <BellIcon />
@@ -128,6 +137,16 @@ export function TopBarOpenMarket({
                   </button>
                 </div>
                 <div className="more-row">{c.importButton(close)}</div>
+                {flat && (
+                  <>
+                    <div className="more-row">
+                      <HelpLink label onClick={() => close(true)} />
+                    </div>
+                    <div className="more-row">
+                      <GitHubLink label onClick={() => close(true)} />
+                    </div>
+                  </>
+                )}
                 <AppearanceMenu close={close} />
               </>
             )}
@@ -149,8 +168,10 @@ export function TopBarOpenMarket({
           <IndicatorsButton count={c.studyCount} compact={compact} onOpen={openIndicatorBrowser} />
           <PanelOpener section="options" label="Options" compact={compact} {...panels} />
           <PanelOpener section="objects" label="Layers" compact={compact} {...panels} />
+          {toolbar.range && <ChartRangeControl key={activeChartId} />}
         </div>
         <div className="topbar-pinned">
+          {toolbar.undo && <UndoRedoButtons />}
           <TopBarData />
           <PanelOpener section="watchlist" label="Watchlist" compact {...panels} />
           {toolbar.live && c.liveButton}
@@ -204,6 +225,20 @@ export function TopBarOpenMarket({
                     <div className="more-row">
                       <span className="more-label">Replay</span>
                       {c.replayButton(close)}
+                    </div>
+                  )}
+                  {more.undo && (
+                    <div className="more-row">
+                      <span className="more-label">Undo</span>
+                      <span className="more-undo">
+                        <UndoRedoButtons />
+                      </span>
+                    </div>
+                  )}
+                  {more.range && (
+                    <div className="more-row">
+                      <span className="more-label">Range</span>
+                      <ChartRangeControl key={activeChartId} />
                     </div>
                   )}
                 </>
