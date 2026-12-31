@@ -626,8 +626,11 @@ export const drawingRail: Scenario = {
       const b = await box();
       const px = b.x + b.width * 0.5;
       const py = b.y + b.height * 0.6;
-      /** A thin strip of the plot on the pointer's vertical line, well above the pointer, and the price label beside the pointer. */
-      const strip = { x: px - 2, y: py - 140, width: 4, height: 60 };
+      /**
+       * A band of the plot above the data, and the price label beside the pointer. The vertical line snaps to the
+       * nearest bar, so the band is wider than a bar's spacing to hold it wherever that bar is.
+       */
+      const strip = { x: px - 40, y: b.y + b.height * 0.15, width: 80, height: 50 };
       const label = { x: b.x + b.width - 62, y: py - 14, width: 60, height: 28 };
       const shoot = async (clip: { x: number; y: number; width: number; height: number }) => page.screenshot({ clip });
       await page.mouse.move(b.x + 5, b.y + 5);
@@ -665,8 +668,9 @@ export const drawingRail: Scenario = {
       await clickChevron(chevron('Cursors'));
       await page.getByRole('menuitemradio', { name: 'Cross', exact: true }).click();
       await groupBtn('Ray').click(); // the Lines button shows the last tool used
+      // level: the anchors snap to bar times, and only a level line still runs through the point between them
       const a = await at(0.35, 0.7);
-      const c = await at(0.65, 0.4);
+      const c = await at(0.65, 0.7);
       await page.mouse.move(a.x, a.y);
       await page.mouse.down();
       await page.mouse.move(c.x, c.y, { steps: 15 });
