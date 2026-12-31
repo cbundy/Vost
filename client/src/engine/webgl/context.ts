@@ -15,6 +15,12 @@ export interface ChartContext {
   change<T>(run: () => T): T;
   /** Brings the pane sizes and axis widths up to date, before anything that depends on them. */
   ensureLayout(): void;
+  /** Tells the crosshair subscribers what is under the pointer now that the data under it changed. */
+  refreshCrosshair(): void;
+  /** Ends a fling or an animated scroll: the view is being put somewhere else. */
+  stopScrolling(): void;
+  /** Animates back to the newest bar. */
+  scrollToRealTime(): void;
   addSeries(definition: unknown, options: object | undefined, paneIndex: number | undefined): ISeriesApi<SeriesType, Time>;
   seriesApi(series: Series): ISeriesApi<SeriesType, Time>;
   paneApi(pane: Pane<Series>): IPaneApi<Time>;

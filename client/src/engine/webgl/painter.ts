@@ -2,7 +2,7 @@
  * Draws one frame: each pane's grid, series and price lines and the separators on the WebGL canvas, the axes on the
  * text canvas. It also measures what the axes need from that text. Renderers live as long as what they draw.
  */
-import type { LineStyle } from 'lightweight-charts';
+import { CrosshairMode, type LineStyle } from 'lightweight-charts';
 import type { ChartModel, Series } from './model/chartModel';
 import type { Pane } from './model/panes';
 import type { PriceScale } from './model/priceScale';
@@ -46,6 +46,17 @@ function axisLabels(model: ChartModel, pane: Pane<Series>, side: Side): AxisLabe
   return labels;
 }
 
+/** The longest labels the crosshair could put on a scale, so that its axis does not change width under the pointer. */
+function crosshairExtremes(pane: Pane<Series>, scale: PriceScale, { crosshair }: ChartState): string[] {
+  const first = scale.firstValue();
+  const labelled = crosshair.mode !== CrosshairMode.Hidden && crosshair.horzLine.visible && crosshair.horzLine.labelVisible;
+  if (!labelled || first === null || scale.isEmpty()) return [];
+  const ends = [scale.coordinateToPrice(1, first), scale.coordinateToPrice(pane.getHeight() - 2, first)];
+  return [Math.floor(Math.min(...ends)) + 0.11111111111111, Math.ceil(Math.max(...ends)) - 0.11111111111111].map((price) =>
+    scale.formatPrice(price, first, scale.formatter()),
+  );
+}
+
 /** What each price axis needs: the widest of any pane's labels, and 0 when no pane shows that side. */
 export function measureAxisWidths(ctx: CanvasRenderingContext2D, model: ChartModel, options: ChartState): Record<Side, number> {
   const widths = { left: 0, right: 0 };
@@ -54,6 +65,7 @@ export function measureAxisWidths(ctx: CanvasRenderingContext2D, model: ChartMod
       const scale = pane.priceScale(side)!;
       if (!scale.options().visible) continue;
       const labels = scale.tickMarks().map((m) => m.label);
+      labels.push(...crosshairExtremes(pane, scale, options));
       for (const label of axisLabels(model, pane, side)) if (label.value !== null) labels.push(label.value);
       widths[side] = Math.max(widths[side], priceAxisWidth(ctx, fontOf(options), labels, scaleLook(scale).minimumWidth));
     }

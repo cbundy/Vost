@@ -1,13 +1,18 @@
 /**
- * A browser for tests: elements in a tree, a ResizeObserver and animation frames that run when told, a 2D context that
- * records what is drawn with which style, and the recording GPU of `gl/fakeGl.ts`.
+ * A browser for tests: elements in a tree that take and pass on events, a ResizeObserver, animation frames and timers
+ * that run when told, a 2D context that records what is drawn with which style, and the recording GPU of `gl/fakeGl.ts`.
  */
 import type { Host, Size } from '../dom';
 import { createGlDevice } from '../gl/device';
 import { fakeGl } from '../gl/fakeGl';
 
 export interface Draw {
-  op: 'fillText' | 'fillRect' | 'drawImage' | 'clearRect';
+  op: 'fillText' | 'fillRect' | 'drawImage' | 'clearRect' | 'stroke' | 'fill';
+  /** A stroke's path, or the centre of each circle of a fill. */
+  path?: [number, number][];
+  lineWidth?: number;
+  dash?: number[];
+  radius?: number;
   text?: string;
   image?: unknown;
   x: number;
@@ -24,8 +29,11 @@ export const CHAR_WIDTH = 7;
 
 function fakeContext() {
   const draws: Draw[] = [];
-  let state = { font: '10px sans-serif', fillStyle: '#000', textAlign: 'start', textBaseline: 'alphabetic' };
+  let state = { font: '10px sans-serif', fillStyle: '#000', textAlign: 'start', textBaseline: 'alphabetic', strokeStyle: '#000', lineWidth: '1', lineCap: 'butt' };
   const saved: (typeof state)[] = [];
+  let path: [number, number][] = [];
+  let radius: number | undefined;
+  let dash: number[] = [];
   const record = (draw: Omit<Draw, 'font' | 'fillStyle' | 'textAlign'>) =>
     draws.push({ ...draw, font: state.font, fillStyle: state.fillStyle, textAlign: state.textAlign });
   const context = {
@@ -33,7 +41,19 @@ function fakeContext() {
     take: (): Draw[] => draws.splice(0),
     save: () => void saved.push({ ...state }),
     restore: () => void (state = saved.pop() ?? state),
-    beginPath() {},
+    beginPath() {
+      path = [];
+      radius = undefined;
+    },
+    moveTo: (x: number, y: number) => void path.push([x, y]),
+    lineTo: (x: number, y: number) => void path.push([x, y]),
+    arc: (x: number, y: number, r: number) => {
+      path.push([x, y]);
+      radius = r;
+    },
+    setLineDash: (next: number[]) => void (dash = next),
+    stroke: () => void draws.push({ op: 'stroke', x: path[0][0], y: path[0][1], path: [...path], lineWidth: Number(state.lineWidth), dash, font: state.font, fillStyle: state.strokeStyle, textAlign: state.textAlign }),
+    fill: () => void record({ op: 'fill', x: path[0][0], y: path[0][1], path: [...path], radius }),
     rect() {},
     clip() {},
     setTransform() {},
@@ -43,7 +63,7 @@ function fakeContext() {
     drawImage: (image: unknown, x: number, y: number) => void record({ op: 'drawImage', image, x, y }),
     measureText: (text: string) => ({ width: text.length * CHAR_WIDTH }),
   };
-  for (const key of ['font', 'fillStyle', 'textAlign', 'textBaseline'] as const) {
+  for (const key of ['font', 'fillStyle', 'textAlign', 'textBaseline', 'strokeStyle', 'lineWidth', 'lineCap'] as const) {
     Object.defineProperty(context, key, { get: () => state[key], set: (value: string) => void (state[key] = value) });
   }
   return context;
@@ -51,7 +71,23 @@ function fakeContext() {
 
 export type FakeContext = ReturnType<typeof fakeContext>;
 
+/** An event as the engine's listeners see one: the fields given, the element it began on and whether it was taken. */
+export interface FakeEvent {
+  type: string;
+  target: FakeElement;
+  timeStamp: number;
+  cancelable: boolean;
+  defaultPrevented: boolean;
+  preventDefault(): void;
+  [field: string]: unknown;
+}
+
+type Listener = (event: FakeEvent) => void;
+
 export class FakeElement {
+  private readonly listeners = new Map<string, Set<Listener>>();
+  /** Where events go after the outermost element, as they go from the page to its document element. */
+  bubblesTo: FakeElement | null = null;
   children: FakeElement[] = [];
   parent: FakeElement | null = null;
   style: Record<string, string> = {};
@@ -76,6 +112,38 @@ export class FakeElement {
   getBoundingClientRect(): Size {
     return this.rect;
   }
+
+  addEventListener(type: string, listener: Listener): void {
+    let set = this.listeners.get(type);
+    if (!set) this.listeners.set(type, (set = new Set()));
+    set.add(listener);
+  }
+
+  removeEventListener(type: string, listener: Listener): void {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  listenerCount(): number {
+    return [...this.listeners.values()].reduce((n, set) => n + set.size, 0);
+  }
+
+  /** Sends an event here, up the tree from here; entering and leaving stay on the element. */
+  dispatch(type: string, init: Record<string, unknown> = {}): FakeEvent {
+    const event: FakeEvent = {
+      type,
+      target: this,
+      timeStamp: 0,
+      cancelable: true,
+      defaultPrevented: false,
+      preventDefault: () => void (event.defaultPrevented = true),
+      ...init,
+    };
+    const stays = type === 'mouseenter' || type === 'mouseleave';
+    const route: FakeElement[] = [this];
+    for (let at = this.parent ?? this.bubblesTo; !stays && at; at = at.parent ?? at.bubblesTo) route.push(at);
+    for (const element of route) for (const listener of [...(element.listeners.get(type) ?? [])]) listener(event);
+    return event;
+  }
 }
 
 export function fakeHost({ dpr = 1, size = { width: 800, height: 400 } } = {}) {
@@ -85,6 +153,12 @@ export function fakeHost({ dpr = 1, size = { width: 800, height: 400 } } = {}) {
   const observers: { onResize: (size: Size) => void; observed: FakeElement | null; disconnected: boolean }[] = [];
   const container = new FakeElement('div');
   container.rect = size;
+  const documentElement = new FakeElement('html');
+  container.bubblesTo = documentElement;
+  const timers = new Map<number, { due: number; run: () => void }>();
+  let clock = 1000;
+  let nextTimer = 1;
+  let focusReleases = 0;
   let nextFrame = 1;
   let ratio = dpr;
   let devices = 0;
@@ -118,6 +192,15 @@ export function fakeHost({ dpr = 1, size = { width: 800, height: 400 } } = {}) {
       return createGlDevice(gl.canvas, gl.driver, repaint);
     },
     context2d: (canvas) => contextOf(canvas) as unknown as CanvasRenderingContext2D,
+    documentElement: () => documentElement as unknown as HTMLElement,
+    releaseFocus: () => void focusReleases++,
+    now: () => clock,
+    setTimeout(run, ms) {
+      timers.set(nextTimer, { due: clock + ms, run });
+      return nextTimer++;
+    },
+    clearTimeout: (handle) => void timers.delete(handle),
+    wheelScale: () => 1,
   };
 
   return {
@@ -127,6 +210,19 @@ export function fakeHost({ dpr = 1, size = { width: 800, height: 400 } } = {}) {
     element: container as unknown as HTMLElement,
     observers,
     devices: () => devices,
+    documentElement,
+    focusReleases: () => focusReleases,
+    pendingTimers: () => timers.size,
+    now: () => clock,
+    /** Time passes, running the timers that come due. */
+    advance(ms: number): void {
+      clock += ms;
+      for (const [handle, timer] of [...timers]) {
+        if (timer.due > clock) continue;
+        timers.delete(handle);
+        timer.run();
+      }
+    },
     pendingFrames: () => frames.size,
     /** Runs the frames asked for so far. */
     runFrames(): void {
@@ -141,11 +237,11 @@ export function fakeHost({ dpr = 1, size = { width: 800, height: 400 } } = {}) {
     },
     setDevicePixelRatio: (next: number) => void (ratio = next),
     contextOf,
-    /** The chart's root and its two canvases. */
+    /** The chart's root, its three canvases and the pane elements. */
     parts() {
       const root = container.children[0];
-      const [glCanvas, textCanvas, ...panes] = root.children;
-      return { root, glCanvas, textCanvas, panes, text: contextOf(textCanvas) };
+      const [glCanvas, textCanvas, overlayCanvas, ...panes] = root.children;
+      return { root, glCanvas, textCanvas, overlayCanvas, panes, text: contextOf(textCanvas), overlay: contextOf(overlayCanvas) };
     },
   };
 }

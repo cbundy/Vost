@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ChartModel } from './chartModel.ts';
-import { layoutPanes } from './panes.ts';
+import { layoutPanes, paneResize } from './panes.ts';
 import { points } from './testData.ts';
 
 const layout = (stretchFactors: number[], pixelRatio = 1, height = 500) =>
@@ -99,5 +99,47 @@ describe('panes', () => {
     model.removePane(0);
     expect(model.panes()).toHaveLength(1);
     expect(main.paneIndex()).toBe(0);
+  });
+});
+
+describe('resizing two panes', () => {
+  it('shares their stretch by the drag, each keeping 30 px, and leaves the others', () => {
+    const model = new ChartModel();
+    model.resize({ width: 800, height: 500, timeAxisHeight: 26 });
+    model.addPane();
+    model.addPane();
+    const [a, b, c] = model.panes();
+    const before = [a.getHeight(), b.getHeight(), c.getHeight()];
+    const drag = paneResize(a, b)!;
+    drag(-40);
+    expect(Math.abs(a.getHeight() - (before[0] - 40))).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.getHeight() - (before[1] + 40))).toBeLessThanOrEqual(1);
+    expect(c.getHeight()).toBe(before[2]);
+    drag(-10_000);
+    expect(a.getHeight()).toBe(30);
+    drag(10_000);
+    expect(Math.abs(b.getHeight() - 30)).toBeLessThanOrEqual(1);
+  });
+
+  it('refuses panes with no room for both', () => {
+    const model = new ChartModel();
+    model.resize({ width: 800, height: 50 });
+    model.addPane();
+    expect(paneResize(model.panes()[0], model.panes()[1])).toBeNull();
+  });
+});
+
+describe('the pane’s default price scale', () => {
+  it('is the preferred side in use, else the other, else the first series’ own', () => {
+    const model = new ChartModel();
+    const pane = model.panes()[0];
+    expect(pane.defaultPriceScale('right')).toBe(pane.priceScale('right'));
+    model.addSeries({ kind: 'Line' }, { priceScaleId: 'volume' });
+    expect(pane.defaultPriceScale('right')).toBe(pane.priceScale('volume'));
+    model.addSeries({ kind: 'Line' }, { priceScaleId: 'left' });
+    model.applyPriceScaleOptions('left', { visible: true });
+    expect(pane.defaultPriceScale('right')).toBe(pane.priceScale('left'));
+    model.addSeries({ kind: 'Line' });
+    expect(pane.defaultPriceScale('right')).toBe(pane.priceScale('right'));
   });
 });

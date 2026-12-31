@@ -21,8 +21,6 @@ The chart object is `createWebglChart` in `chart.ts`. `done` in the last column:
 
 Calling one throws `<member> is not implemented yet in the WebGL engine (<owner>)`; nothing is silently ignored.
 
-- #792: `chart.subscribeCrosshairMove` / `unsubscribeCrosshairMove`, `subscribeClick` / `unsubscribeClick`,
-  `subscribeDblClick` / `unsubscribeDblClick`, `setCrosshairPosition`, `clearCrosshairPosition`.
 - #793: `chart.addCustomSeries`, `pane.addCustomSeries`, `series.createPriceLine`, `removePriceLine`, `priceLines`,
   `attachPrimitive`, `detachPrimitive`, and the same two on a pane. `createSeriesMarkers` is not there yet.
 - Not used by the app: `chart.swapPanes`, `horzBehaviour`; `series.setSeriesOrder`, `barsInLogicalRange`, `pop`,
@@ -30,18 +28,28 @@ Calling one throws `<member> is not implemented yet in the WebGL engine (<owner>
   `timeScale.scrollToPosition`, `resetTimeScale`, `subscribeSizeChange` / `unsubscribeSizeChange`; a
   `layout.background` other than `ColorType.Solid`.
 
-Options that only interaction acts on (`crosshair`, `handleScroll`, `handleScale`, `separatorHoverColor`,
-`crosshairMarkerVisible`) are taken and returned by `options()`, and do nothing until #792: the app passes them when it
-creates a chart. After `remove()`, every method of the chart and of the objects it handed out throws.
+After `remove()`, every method of the chart and of the objects it handed out throws.
 
 ## Where the model differs from lightweight-charts
 
 - Times are UTC timestamps in seconds only (the app uses no business days or date strings).
 - `removePane` also removes the series still in the pane. The library leaves them orphaned, holding their data; the
   app already treats removing such a series afterwards as "already gone".
-- `scrollToRealTime` moves at once; animating it is interaction's (#792).
 - Ranges and events change on the call, not on the next frame.
 - A primitive's `autoscaleInfo` (autoscale room asked for by a footprint or markers) is not merged yet: #793.
+
+## Where interaction differs from lightweight-charts
+
+- `setCrosshairPosition` and `clearCrosshairPosition` tell the crosshair subscribers, with no `sourceEvent`; the
+  library tells no one.
+- The series under the pointer is not drawn on top of the others (`hoveredSeriesOnTop`), so that moving the pointer
+  redraws only the overlay.
+- The wheel zooms around the bar under the cursor also with a left price axis (the library is off by its width), and
+  shift + wheel scrolls sideways in every browser.
+- A drag takes hold at its first move past the click slop, not at its second.
+- A touch the browser takes back (`touchcancel`) ends the gesture; the library ignores the next touches after one.
+- A tap on an element the app put in a pane keeps the browser's own click.
+- `hoveredObjectId` is always `undefined` until primitives have hit tests (#793).
 
 ## Module (`lib/chartEngine.ts`)
 
@@ -57,7 +65,7 @@ creates a chart. After `remove()`, every method of the chart and of the objects 
 | `BaselineSeries` | #812 | | done |
 | `customSeriesDefaultOptions` | #793 | | |
 | `ColorType.Solid` | #813 | | done |
-| `CrosshairMode.Normal` | #792 | | |
+| `CrosshairMode.Normal` | #792 | Magnet (the default), Hidden and MagnetOHLC too | done |
 | `LineStyle` | #812 | Solid, Dotted, Dashed | done |
 | `LineType` | #812 | Simple, WithSteps, Curved | done |
 | `MismatchDirection` | #811 | | done |
@@ -80,10 +88,10 @@ creates a chart. After `remove()`, every method of the chart and of the objects 
 | `options` | #813 | Read for `localization.timeFormatter` | done |
 | `remove` | #813 | | done |
 | `takeScreenshot` | #813 | | done |
-| `subscribeCrosshairMove` / `unsubscribeCrosshairMove` | #792 | Reads `time`, `point`, `seriesData`, `paneIndex`, `sourceEvent` | |
-| `subscribeClick` / `unsubscribeClick` | #792 | Reads `time` | |
-| `setCrosshairPosition` | #792 | | |
-| `clearCrosshairPosition` | #792 | | |
+| `subscribeCrosshairMove` / `unsubscribeCrosshairMove` | #792 | Reads `time`, `point`, `seriesData`, `paneIndex`, `sourceEvent` | done |
+| `subscribeClick` / `unsubscribeClick` | #792 | Reads `time` | done |
+| `setCrosshairPosition` | #792 | | done |
+| `clearCrosshairPosition` | #792 | | done |
 
 ## Chart options
 
@@ -95,18 +103,18 @@ creates a chart. After `remove()`, every method of the chart and of the objects 
 | `layout.fontSize` | #813 | The model takes it: it spaces the tick marks | done |
 | `layout.fontFamily` | #813 | | done |
 | `layout.panes.separatorColor` | #813 | Drawn by #812's geometry | done |
-| `layout.panes.separatorHoverColor` | #792 | | |
+| `layout.panes.separatorHoverColor` | #792 | | done |
 | `grid.vertLines.color` / `grid.horzLines.color` | #813 | Drawn by #812's geometry | done |
-| `crosshair.mode` | #792 | | |
-| `crosshair.vertLine` / `crosshair.horzLine` (`color`, `visible`, `labelBackgroundColor`) | #792 | | |
+| `crosshair.mode` | #792 | | done |
+| `crosshair.vertLine` / `crosshair.horzLine` (`color`, `visible`, `labelBackgroundColor`) | #792 | `width`, `style` and `labelVisible` too | done |
 | `rightPriceScale.borderColor` | #813 | | done |
 | `timeScale.borderColor` | #813 | | done |
 | `timeScale.timeVisible` / `timeScale.secondsVisible` | #811 | | done |
 | `timeScale.rightOffset` | #811 | | done |
 | `timeScale.tickMarkFormatter` | #811 | | done |
 | `localization.locale` | #811 | | done |
-| `localization.timeFormatter` | #813 | Kept for `options()`; the crosshair's time label it writes is #792's | done |
-| `handleScroll` / `handleScale` | #792 | | |
+| `localization.timeFormatter` | #813 | Writes the crosshair's time label | done |
+| `handleScroll` / `handleScale` | #792 | Objects or booleans; `kineticScroll` too | done |
 
 ## Series
 
@@ -149,7 +157,7 @@ creates a chart. After `remove()`, every method of the chart and of the objects 
 | per-bar colours in data items | #812 | The model keeps every field of an item | done |
 | `lastValueVisible`, `title` | #813 | | done |
 | `priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle` | #813 | Drawn by #812's geometry | done |
-| `crosshairMarkerVisible` | #792 | | |
+| `crosshairMarkerVisible` | #792 | | done |
 | custom series options (`chartType`, `neutralColor`, `footprintOwns`, `tpoHidden`) | #793 | | |
 
 ## Pane

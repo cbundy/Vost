@@ -82,7 +82,7 @@ function mapper(model: ChartModel, series: Series): Mapper | null {
 }
 
 /** The rows in view and one beyond each side, so that lines reach the edges. */
-function visibleRows(model: ChartModel, series: Series): Row[] {
+export function visibleRows(model: ChartModel, series: Series): Row[] {
   const visible = model.timeScale().visibleStrictRange();
   if (!visible) return [];
   const { source } = series;
@@ -246,7 +246,7 @@ export interface LastValue {
   text: string;
 }
 
-function barColor(kind: SeriesKind, o: StyledOptions, row: Row): string {
+export function barColor(kind: SeriesKind, o: StyledOptions, row: Row): string {
   switch (kind) {
     case 'Candlestick':
     case 'Bar':

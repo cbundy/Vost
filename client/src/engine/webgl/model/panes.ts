@@ -4,6 +4,8 @@ import type { PriceScaleOptions } from './types.ts';
 
 export const SEPARATOR_HEIGHT = 1;
 export const DEFAULT_STRETCH_FACTOR = 1;
+/** As small as dragging a separator makes a pane. */
+export const MIN_PANE_HEIGHT = 30;
 
 /** The chart-level options new price scales start from. */
 export interface ScaleDefaults {
@@ -71,6 +73,18 @@ export class Pane<S extends PaneMember = PaneMember> {
     if (scale.isUnused() && scale.id !== 'left' && scale.id !== 'right') this.scales.delete(scale.id);
   }
 
+  /**
+   * The scale that stands for the pane, which the crosshair reads and a vertical drag moves: the preferred side when it
+   * is shown and used, else the other, else the first series' own.
+   */
+  defaultPriceScale(preferred: string): PriceScale {
+    const [first, second] = [preferred === 'left' ? 'left' : 'right', preferred === 'left' ? 'right' : 'left'].map((id) => this.scales.get(id)!);
+    const shown = [first, second].find((s) => s.options().visible && !s.isUnused());
+    if (shown) return shown;
+    if (this.series.length) return this.scaleOf(this.series[0]);
+    return first.options().visible || !second.options().visible ? first : second;
+  }
+
   getStretchFactor(): number {
     return this.stretch;
   }
@@ -88,6 +102,23 @@ export class Pane<S extends PaneMember = PaneMember> {
     this.heightPx = height;
     for (const scale of this.scales.values()) scale.setHeight(height);
   }
+}
+
+/**
+ * A drag of the boundary between two neighbouring panes: it takes how far the pointer moved down since now and shares
+ * their two stretch factors accordingly, each pane keeping `MIN_PANE_HEIGHT`. Null when they are too small to.
+ */
+export function paneResize(top: Pane, bottom: Pane): ((dy: number) => void) | null {
+  const stretch = top.getStretchFactor() + bottom.getStretchFactor();
+  const perPixel = stretch / (top.getHeight() + bottom.getHeight());
+  const least = MIN_PANE_HEIGHT * perPixel;
+  if (!(stretch > least * 2)) return null;
+  const start = top.getStretchFactor();
+  return (dy) => {
+    const next = Math.min(Math.max(start + dy * perPixel, least), stretch - least);
+    top.setStretchFactor(next);
+    bottom.setStretchFactor(stretch - next);
+  };
 }
 
 export interface LayoutInput {

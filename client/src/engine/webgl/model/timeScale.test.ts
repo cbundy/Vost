@@ -234,3 +234,40 @@ describe('tick marks', () => {
     expect(ticks((_t, type: TickMarkType) => (type === 2 ? 'day' : null)).map((t) => t.label)).toEqual(['day', '12:00', 'day', '12:00', '21:00']);
   });
 });
+
+describe('drags and zooms', () => {
+  it('keeps the bar under a scroll drag under it, within the limits', () => {
+    const { time } = scale(200);
+    time.startScroll(300);
+    time.scrollTo(360);
+    expect(time.scrollPosition()).toBe(-10);
+    time.scrollTo(-100_000);
+    expect(time.scrollPosition()).toBe(600 / 6 - 2);
+    time.endScroll();
+    time.scrollTo(360);
+    expect(time.scrollPosition()).toBe(98);
+  });
+
+  it('scales the bar spacing by the distance from the right edge', () => {
+    const { time } = scale(200);
+    time.startScale(400);
+    time.scaleTo(500);
+    expect(time.barSpacing()).toBeCloseTo(3);
+    time.scaleTo(600);
+    expect(time.barSpacing()).toBeCloseTo(3);
+    time.endScale();
+    time.scaleTo(400);
+    expect(time.barSpacing()).toBeCloseTo(3);
+  });
+
+  it('zooms around a point and resets to the configured spacing and offset', () => {
+    const { time } = scale(200, { rightOffset: 4 });
+    const x = time.logicalToCoordinate(150)!;
+    time.zoom(x, 1);
+    expect(time.barSpacing()).toBeCloseTo(6.6);
+    expect(time.logicalToCoordinate(150)).toBeCloseTo(x);
+    time.setScrollPosition(-50);
+    time.reset();
+    expect([time.barSpacing(), time.scrollPosition()]).toEqual([6, 4]);
+  });
+});

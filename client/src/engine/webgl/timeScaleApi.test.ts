@@ -22,6 +22,12 @@ describe('the time scale object', () => {
     expect(time.coordinateToTime(time.timeToCoordinate(at(T0 + 150 * HOUR))!)).toBe(T0 + 150 * HOUR);
     expect(time.timeToIndex(at(T0 + HOUR))).toBe(1);
     time.scrollToRealTime();
+    // It gets there over 400 ms of frames.
+    t.advance(200);
+    t.runFrames();
+    expect(time.scrollPosition()).toBeCloseTo(-150);
+    t.advance(200);
+    t.runFrames();
     expect(time.scrollPosition()).toBe(0);
     time.unsubscribeVisibleLogicalRangeChange(logical);
     logical.mockClear();

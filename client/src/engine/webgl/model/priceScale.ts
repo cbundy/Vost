@@ -105,6 +105,9 @@ export class PriceScale {
   private marginBelow = 0;
   private seen = -1;
   private lastMarks: PriceTickMark[] = [];
+  /** A drag in progress: where it started, and the range then. */
+  private scaleDrag: { from: number; range: PriceRange } | null = null;
+  private scrollDrag: { y: number; range: PriceRange } | null = null;
 
   constructor(
     readonly id: string,
@@ -211,6 +214,51 @@ export class PriceScale {
     this.range = { minValue: range.from, maxValue: range.to };
   }
 
+  /** A drag on the price axis, which opens or closes the range around its middle. Not in the percent modes. */
+  startScale(y: number): void {
+    if (this.isPercent() || this.scaleDrag || this.scrollDrag || this.isEmpty()) return;
+    this.scaleDrag = { from: this.heightPx - y, range: { ...this.range! } };
+  }
+
+  scaleTo(y: number): void {
+    const drag = this.scaleDrag;
+    if (!drag || this.isPercent()) return;
+    if (this.opts.autoScale) this.setAutoScale(false);
+    const from = Math.max(this.heightPx - y, 0);
+    const soft = (this.heightPx - 1) * 0.2;
+    const factor = Math.max((drag.from + soft) / (from + soft), 0.1);
+    const { minValue, maxValue } = drag.range;
+    const middle = (minValue + maxValue) / 2;
+    this.range = { minValue: middle + (minValue - middle) * factor, maxValue: middle + (maxValue - middle) * factor };
+  }
+
+  endScale(): void {
+    this.scaleDrag = null;
+  }
+
+  /** A vertical drag of a pane, which moves a range that is not fitted to the data. */
+  startScroll(y: number): void {
+    if (this.opts.autoScale || this.scrollDrag || this.scaleDrag || this.isEmpty()) return;
+    this.scrollDrag = { y, range: { ...this.range! } };
+  }
+
+  scrollTo(y: number): void {
+    const drag = this.scrollDrag;
+    if (!drag || this.opts.autoScale) return;
+    const { top, bottom } = this.margins();
+    const perPixel = (this.range!.maxValue - this.range!.minValue) / (this.heightPx - top - bottom - 1);
+    const delta = (this.opts.invertScale ? drag.y - y : y - drag.y) * perPixel;
+    this.range = { minValue: drag.range.minValue + delta, maxValue: drag.range.maxValue + delta };
+  }
+
+  endScroll(): void {
+    this.scrollDrag = null;
+  }
+
+  isPercent(): boolean {
+    return this.opts.mode === PriceScaleMode.Percentage || this.opts.mode === PriceScaleMode.IndexedTo100;
+  }
+
   formatter(): PriceFormatter {
     if (this.opts.mode === PriceScaleMode.Percentage) return percentFormatter();
     if (this.opts.mode === PriceScaleMode.IndexedTo100) return decimalFormatter(100, 1);
@@ -249,7 +297,8 @@ export class PriceScale {
     return !source || percentMode ? 1 : 1 / source.base();
   }
 
-  private isEmpty(): boolean {
+  /** Whether there is nothing to place a price with. */
+  isEmpty(): boolean {
     this.ensureRange();
     const range = this.range;
     return this.heightPx === 0 || !range || range.minValue === range.maxValue || Number.isNaN(range.minValue + range.maxValue);
