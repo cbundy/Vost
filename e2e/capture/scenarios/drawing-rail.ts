@@ -27,7 +27,7 @@ export const drawingRail: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Drawing rail families: one button per family, flyouts with section headings, keyboard use, long press, last tool and favourites kept across a reload, the favourites bar (drag, clamp, kept position), Dot and Arrow cursors, the eraser with undo, the Drawing options menu (draw by holding, toolbar after drawing, a this-chart-only line on one of two charts), and the phone menu with collapsible sections and stars',
+    'Drawing rail families: one button per family, flyouts with section headings, keyboard use, long press, last tool and favourites kept across a reload, the favourites bar (drag, clamp, kept position), Dot and Arrow cursors, the eraser with undo, the Drawing options menu (drag to place points, draw by holding, toolbar after drawing, a this-chart-only line on one of two charts), and the phone menu with collapsible sections and stars',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -94,7 +94,7 @@ export const drawingRail: Scenario = {
         await ctx.screenshot('menu-lines');
       });
       await ctx.step('the phone menu has the Drawing options', async () => {
-        for (const name of ['Draw by holding', 'Toolbar after drawing']) check(`${name} is checked`, (await menu.getByRole('checkbox', { name, exact: true }).getAttribute('aria-checked')) === 'true');
+        for (const name of ['Drag to place points', 'Draw by holding', 'Toolbar after drawing']) check(`${name} is checked`, (await menu.getByRole('checkbox', { name, exact: true }).getAttribute('aria-checked')) === 'true');
         for (const name of ['This chart only', 'All charts in this layout', 'All my layouts']) check(`${name} is listed`, (await menu.getByRole('radio', { name, exact: true }).count()) === 1);
         check('This chart only is the default', (await menu.getByRole('radio', { name: 'This chart only', exact: true }).getAttribute('aria-checked')) === 'true');
         await menu.getByRole('radio', { name: 'All my layouts', exact: true }).scrollIntoViewIfNeeded();
@@ -325,7 +325,7 @@ export const drawingRail: Scenario = {
 
     const optionsBtn = groupBtn('Drawing options');
     const options = page.getByRole('menu', { name: 'Drawing options' });
-    const option = (name: string) => options.getByRole(/holding|drawing/.test(name) ? 'menuitemcheckbox' : 'menuitemradio', { name, exact: true });
+    const option = (name: string) => options.getByRole(/points|holding|drawing/.test(name) ? 'menuitemcheckbox' : 'menuitemradio', { name, exact: true });
     const checked = async (name: string) => (await option(name).getAttribute('aria-checked')) === 'true';
     const choose = async (name: string) => {
       await optionsBtn.click();
@@ -354,25 +354,26 @@ export const drawingRail: Scenario = {
       await optionsBtn.focus();
       await page.keyboard.press('ArrowRight');
       await options.waitFor();
-      check('Draw by holding and Toolbar after drawing start checked', (await checked('Draw by holding')) && (await checked('Toolbar after drawing')));
+      check('Drag to place points, Draw by holding and Toolbar after drawing start checked', (await checked('Drag to place points')) && (await checked('Draw by holding')) && (await checked('Toolbar after drawing')));
       check('new drawings start on This chart only', await checked('This chart only'));
       const mb = (await options.boundingBox())!;
       const vp = page.viewportSize()!;
       check('the menu is inside the viewport', mb.x >= 0 && mb.y >= 0 && mb.x + mb.width <= vp.width && mb.y + mb.height <= vp.height, JSON.stringify(mb));
+      await page.waitForTimeout(400); // the menu fades in
       await ctx.screenshot('options');
       await page.keyboard.press('Escape');
       check('Escape closes it with focus back', (await options.count()) === 0 && (await optionsBtn.evaluate((el) => el === document.activeElement)));
     });
 
-    await ctx.step('Draw by holding off and Toolbar after drawing off, kept across a reload', async () => {
+    await ctx.step('Drag to place points off and Toolbar after drawing off, kept across a reload', async () => {
       await clearDrawings();
-      await choose('Draw by holding');
+      await choose('Drag to place points');
       await choose('Toolbar after drawing');
       await page.waitForTimeout(700);
       await page.reload();
       await ctx.waitForChart();
       await optionsBtn.click();
-      check('both are off after a reload', !(await checked('Draw by holding')) && !(await checked('Toolbar after drawing')));
+      check('both are off after a reload', !(await checked('Drag to place points')) && !(await checked('Toolbar after drawing')));
       await page.keyboard.press('Escape');
       await pickTrendLine();
       const [a, b] = [await at(0.3, 0.6), await at(0.6, 0.4)];
@@ -382,7 +383,7 @@ export const drawingRail: Scenario = {
       check('the next click places the line', (await stored()).length === 1);
       await page.waitForTimeout(300);
       check('nothing is selected, so no floating toolbar', (await toolbar.count()) === 0);
-      await choose('Draw by holding');
+      await choose('Drag to place points');
       await choose('Toolbar after drawing');
       await clearDrawings();
       await pickTrendLine();
