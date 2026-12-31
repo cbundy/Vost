@@ -4,6 +4,18 @@ The strategy maker is an optional page at `/strategy-maker` (type it after your 
 
 ![The empty strategy maker page](../evidence/strategy-maker/strategy-maker-empty-desktop.png)
 
+## The three steps
+
+The page has three tabs under its header:
+
+1. **Mark trades**: the data, the chart with your marks, the saved **Sets** with Export and Import. The tab shows how many trades you have marked ("12 of 30"). The page opens here.
+2. **Find a strategy**: the same chart, then the saved model, the Find form and its results.
+3. **Search markets**: the search across many markets. It has no chart.
+
+Click a tab, or with a tab focused move with the **Left**, **Right**, **Home** and **End** keys. Changing step only changes what is shown: a Find or a search keeps running (a dot on its tab says so), and the forms, results and marks stay as they are. The step is part of the address (`#mark`, `#find`, `#search`), so a reload stays on it. Messages about the page as a whole (an export or import, sets moved to the server, a run that finished while the page was closed) show under the tabs on every step.
+
+![A Find running while the Mark trades step is shown: the dot on the Find a strategy tab](../evidence/strategy-maker/strategy-maker-running-elsewhere-desktop.png)
+
 ## Where the data comes from
 
 - **A market**: choose a provider, a symbol (pick a popular one or type your own) and a timeframe, then **Load market**. A market load brings up to 20,000 candles (fewer where the provider has less; Kraken gives at most 720). The chart opens on the latest 300 or so bars so they stay readable; pan and zoom back to see the rest.
@@ -26,7 +38,7 @@ Once candles are showing, a toolbar above the chart lets you mark the trades you
 - While a tool is on, dragging paints instead of moving the chart. Press the tool again, or **Escape**, to pan and zoom as before. One finger paints on a touch screen.
 - A new stroke over existing trades replaces the part it covers, so trades never overlap; what is left of a cut trade stays when it still spans two bars.
 
-Keys: **B** brush (it keeps its last side), **E** eraser, **Ctrl+Z** / **Cmd+Z** undo, **Ctrl+Shift+Z** redo, **Escape** leaves the tool. They are ignored while you type in a field.
+Keys: **B** brush (it keeps its last side), **E** eraser, **Ctrl+Z** / **Cmd+Z** undo, **Ctrl+Shift+Z** redo, **Escape** leaves the tool. They work on the two steps that show the chart, and are ignored on **Search markets** and while you type in a field.
 
 ![A long and a short trade painted on the demo market](../evidence/strategy-maker/strategy-maker-marked-desktop.png)
 
@@ -40,7 +52,7 @@ Marks are saved on the Vost server a moment after each change (and when you leav
 
 ## Finding a strategy
 
-Below the chart, **Find a strategy** turns your marks into a recommendation. Fill in what you want, then press **Find a strategy**.
+On the **Find a strategy** step, the form below the chart turns your marks into a recommendation. Fill in what you want, then press **Find a strategy**.
 
 - **Strategy type**: long and short (the default), long only or short only.
 - **Allowed indicators**: the families the search may use (SMA crossover, EMA crossover, MACD, RSI mean reversion, Bollinger Bands, Donchian breakout, Pullback in trend, Reversal, Momentum breakout). All are on at first; at least one must stay on.
@@ -113,7 +125,7 @@ Under the ranked settings, an actions bar acts on the row you clicked, or on the
 
 ## Searching many markets
 
-Below the Find section, **Search markets** tries many indicator settings and exits on many markets and timeframes at once, and keeps the ones that reach your targets. It needs no marks and does not use the model. The last 30% of every market is kept out of the search to check the winners on.
+The **Search markets** step tries many indicator settings and exits on many markets and timeframes at once, and keeps the ones that reach your targets. It needs no marks and does not use the model. The last 30% of every market is kept out of the search to check the winners on.
 
 - **Market lists**: the top 30 crypto by market cap and by 24-hour volume (built live, so they carry a date and say "stale" when the last refresh failed), the top 30 stocks by market cap and by volume, and a list of indices. Each shows its date and how many markets it holds; a list that could not be built shows why and cannot be picked. None is picked at first.
 - **Timeframes** (1d and 1w at first; 1m to 1w can be picked), **Indicators** (MACD, SMA and EMA crossover at first), and **Strategy type** (long only at first). An earlier study of this search ([the spike](../spikes/strategy-search/README.md)) found nothing that met a target on 1m, 5m, 15m and 30m bars, and nothing that held for RSI reversion and Bollinger bands; those choices carry a note saying so and a link here. They stay pickable.
@@ -173,7 +185,7 @@ On **Server**, the run goes to the Vost server and shows the same progress bar, 
 
 ![A Find running on the server](../evidence/strategy-maker-server/strategy-maker-server-find-running-desktop.png)
 
-A server run keeps going when you close the page or reload it. Open the page again and it shows the progress of a run still going, then the result; a run that finished while the page was closed shows its result at once, with a note ("Find finished on the server while the page was closed"). A model trained while the page was closed is saved with the marks it was trained on, so Saved model still tells you when your marks have changed since. **Cancel** stops the run on the server; pressing Find, Retrain or Search again also stops the run before it. If the server restarts during a run, the run is gone and the page says "stopped: the server restarted".
+A server run keeps going when you close the page or reload it. Open the page again and it opens on that run's step and shows the progress of a run still going, then the result; a run that finished while the page was closed shows its result at once, with a note ("Find finished on the server while the page was closed"). A model trained while the page was closed is saved with the marks it was trained on, so Saved model still tells you when your marks have changed since. **Cancel** stops the run on the server; pressing Find, Retrain or Search again also stops the run before it. If the server restarts during a run, the run is gone and the page says "stopped: the server restarted".
 
 ![The same Find after reloading the page, with its progress back](../evidence/strategy-maker-server/strategy-maker-server-find-reloaded-desktop.png)
 
