@@ -17,14 +17,14 @@ interface ModelProps {
 export function SavedModel({ result, insights, freshness, running, shownBelow, onRetrain }: ModelProps) {
   const stale = freshness && !freshness.upToDate;
   return (
-    <section className="sm-saved" aria-label="Saved model">
+    <section className="sm-card sm-saved" aria-label="Saved model">
       <h2>Saved model</h2>
       {stale && (
         <div className="sm-stale" role="status">
           <p>
             <strong>Model out of date.</strong> {freshness.reasons.join('; ')}.
           </p>
-          <button type="button" className="sm-primary" onClick={onRetrain} disabled={running}>
+          <button type="button" className="primary" onClick={onRetrain} disabled={running}>
             Retrain
           </button>
         </div>
@@ -47,7 +47,7 @@ interface ConflictProps {
 /** One row per set that differs between yours and the imported file. */
 export function ImportConflicts({ conflicts, choices, name, onChoose, onApply, onCancel }: ConflictProps) {
   return (
-    <section className="sm-conflicts" aria-label="Import conflicts">
+    <section className="sm-card sm-conflicts" aria-label="Import conflicts">
       <h3>These sets differ from the file</h3>
       <ul>
         {conflicts.map((c) => (
@@ -70,7 +70,7 @@ export function ImportConflicts({ conflicts, choices, name, onChoose, onApply, o
         ))}
       </ul>
       <div className="sm-find-actions">
-        <button type="button" className="sm-primary" onClick={onApply}>
+        <button type="button" className="primary" onClick={onApply}>
           Apply import
         </button>
         <button type="button" onClick={onCancel}>
