@@ -156,8 +156,7 @@ const OPENMARKET_CSS = `${FONT_FACES}
 :root[data-theme='openmarket'][data-look='flat'][data-mode='dark']{--bg:#050505;--panel:#0a0a0a;--panel-2:#111111}
 :root[data-theme='openmarket'] body{font-family:var(--font-ui)}
 :root[data-theme='openmarket'] pre,:root[data-theme='openmarket'] code,:root[data-theme='openmarket'] kbd,:root[data-theme='openmarket'] samp{font-family:var(--mono)}
-:root[data-theme='openmarket'] header.doc-head .back{border-radius:var(--radius-sm)}
-:root[data-theme='openmarket'] header.doc-head .back:hover,:root[data-theme='openmarket'] nav.doc-nav a:hover{background:var(--hover)}
+:root[data-theme='openmarket'] nav.doc-nav a:hover{background:var(--hover)}
 :root[data-theme='openmarket'] nav.doc-nav a{display:flex;align-items:center;min-height:32px;border-radius:var(--radius-sm);font-size:12.5px;font-weight:500}
 :root[data-theme='openmarket'] nav.doc-nav a[aria-current=page]{background:var(--active)}
 :root[data-theme='openmarket'] th,:root[data-theme='openmarket'] td{height:32px;padding:4px 10px;font-size:12px}
@@ -188,8 +187,9 @@ header.doc-head .search input:focus-visible{outline:1px solid var(--accent);outl
 .search .results mark{background:var(--active);color:var(--accent-2);border-radius:2px}
 .search .results p{margin:0;padding:6px 8px;color:var(--muted)}
 .search .results p:empty{padding:0}
-header.doc-head .back{text-decoration:none;border:1px solid var(--border-2);border-radius:6px;padding:4px 10px;color:var(--text)}
-header.doc-head .back:hover{background:var(--panel-2)}
+header.doc-head .back{text-decoration:none;border:1px solid transparent;border-radius:var(--radius-sm);padding:5px 10px;color:var(--muted)}
+header.doc-head .back:hover{background:var(--hover);color:var(--text)}
+header.doc-head .back:focus-visible{outline:1px solid var(--accent);outline-offset:0}
 .doc-layout{display:flex;align-items:flex-start;max-width:1280px;margin:0 auto}
 nav.doc-nav{position:sticky;top:48px;flex:0 0 240px;max-height:calc(100vh - 48px);overflow:auto;padding:16px;border-right:1px solid var(--border)}
 nav.doc-nav h2{margin:16px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -232,7 +232,7 @@ function pageHtml(file: string, title: string, body: string, nav: NavEntry[], ve
 <script type="module" src="/docs/search.js"></script>
 </head>
 <body>
-<header class="doc-head"><span class="brand">Vost manual</span><span class="ver">v${escapeHtml(version)}</span>${SEARCH_BOX}<a class="back" href="/">Back to Vost</a></header>
+<header class="doc-head"><span class="brand">Vost manual</span><span class="ver">v${escapeHtml(version)}</span>${SEARCH_BOX}<a class="back" href="/">Back to chart</a></header>
 <div class="doc-layout">
 <nav class="doc-nav" aria-label="Manual"><h2>User guide</h2><ul>${guide}</ul><h2>Reference</h2><ul>${refs}</ul></nav>
 <main class="doc-main">

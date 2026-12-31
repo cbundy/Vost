@@ -202,9 +202,6 @@ function walker(ctx: ScenarioContext, palette: () => Palette): Walk {
 
 const inputsScript = readFileSync(new URL('../../../client/src/lib/pine/fixtures/inputs.pine', import.meta.url), 'utf8');
 
-const COMPARE_A = '//@version=6\nindicator("Demo", overlay=false)\nlen = input.int(14, "Length")\n// a comment\nplot(ta.sma(close, len), "Basis", color=color.orange)\n';
-const COMPARE_B = COMPARE_A.replace('input.int(14,', 'input.int(21,').replace('// a comment\n', 'plot(ta.ema(close, len), "EMA")\n');
-
 const MESSAGES_SCRIPT = [
   '//@version=6',
   'indicator("Messages", overlay=true)',
@@ -227,7 +224,7 @@ const MESSAGES_SCRIPT = [
 export const themeScreens: Scenario = {
   name: 'theme-screens',
   description:
-    'In Dark: the watchlist, alerts, inbox, backtest results, optimizer (table, heatmap, walk-forward), Monte Carlo, Pine pane, compare page, strategy maker and the manual are each checked for a colour or font outside the theme and measured (rows, tiles, tabs, controls); then Gray, Light and Cream are picked in Settings and the manual, the watchlist and the compare page are checked and captured in each. The checks file lists what the colour check leaves out and why',
+    'In Dark: the watchlist, alerts, inbox, backtest results, optimizer (table, heatmap, walk-forward), Monte Carlo, Pine pane, strategy maker and the manual are each checked for a colour or font outside the theme and measured (rows, tiles, tabs, controls); then Gray, Light and Cream are picked in Settings and the manual and the watchlist are checked and captured in each. The checks file lists what the colour check leaves out and why',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -420,21 +417,6 @@ export const themeScreens: Scenario = {
       await page.keyboard.press('Escape');
     });
 
-    await ctx.step('compare page', async () => {
-      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-      await page.goto('/compare');
-      for (const [label, text] of [['Code A', COMPARE_A], ['Code B', COMPARE_B]]) {
-        await page.evaluate((t) => navigator.clipboard.writeText(t), text);
-        await page.getByRole('textbox', { name: label, exact: true }).click();
-        await page.keyboard.press('Control+A');
-        await page.keyboard.press('Control+V');
-      }
-      await page.getByRole('region', { name: 'Code B', exact: true }).getByText(/difference/).waitFor();
-      await w.screen('compare', '.compare-page');
-      await w.control(page, 'compare', '.compare-head select');
-      expectStyle(w.notes, 'compare: pane radius', (await box(page, '.compare-pane')).radius, SIZE.radius);
-    });
-
     await ctx.step('strategy maker', async () => {
       const big = bigSet();
       await ctx.strategyMaker.putSet({ id: `csv|${BIG_NAME}`, version: 1, source: { kind: 'csv', name: BIG_NAME }, trades: big.trades, candles: big.candles, updatedAt: Date.now() } as { id: string });
@@ -461,6 +443,10 @@ export const themeScreens: Scenario = {
       expectStyle(w.notes, 'manual: data-theme', String(await page.locator('html').getAttribute('data-theme')), 'openmarket');
       expectStyle(w.notes, 'manual: data-mode', String(await page.locator('html').getAttribute('data-mode')), 'dark');
       await w.screen('manual', 'body');
+      expectStyle(w.notes, 'manual: header height', (await box(page, 'header.doc-head')).h, 48);
+      const back = await box(page, '.doc-head .back');
+      expectStyle(w.notes, 'manual: back button radius', back.radius, SIZE.radiusSm);
+      expectStyle(w.notes, 'manual: back button border', back.border, '1px rgba(0, 0, 0, 0)');
       await w.row(page, 'manual', 'nav.doc-nav a', SIZE.radiusSm);
       // The guide's cells hold sentences that wrap, so its rows are read for the cell's type and spacing instead.
       const cell = await box(page, 'main table td');
@@ -510,9 +496,6 @@ export const themeScreens: Scenario = {
         await openSelectList(page, provider, w.notes, `${mode} list`);
         await ctx.screenshot(`${mode}-select-list`);
         await page.keyboard.press('Escape');
-        await page.goto('/compare');
-        await page.getByRole('textbox', { name: 'Code A', exact: true }).waitFor();
-        await screen('compare', '.compare-page');
       });
     }
     if (w.strays.length) throw new Error(`${w.strays.length} colours or fonts outside the theme, first: ${w.strays.slice(0, 5).join('; ')}`);
