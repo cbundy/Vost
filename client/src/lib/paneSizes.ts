@@ -1,4 +1,5 @@
 /** Pure size math for the two resizable panes (sidebar width, bottom dock height). */
+import type { LookId } from '../../../shared/themes.ts';
 
 export const SIDEBAR_DEFAULT = 264;
 export const SIDEBAR_MIN = 200;
@@ -55,16 +56,16 @@ export function topbarTier(viewportW: number): TopbarTier {
 export interface FrameSizes {
   /** The height above the app body: the top area and the body's 1px top border. */
   top: number;
-  /** The height below the app body: the footer. */
+  /** The height below the app body: the footer, which the Flat look does not have. */
   bottom: number;
 }
 
-/** What the page frame takes from the panes, by viewport width. */
-export function frameSizes(viewportW: number): FrameSizes {
+/** What the page frame takes from the panes, by viewport width and look. */
+export function frameSizes(viewportW: number, look: LookId = 'openmarket'): FrameSizes {
   const phone = viewportW <= TOPBAR_TINY_MAX;
   return {
     top: phone ? OPENMARKET_PHONE_TOP_HEIGHT : OPENMARKET_TOP_HEIGHT,
-    bottom: phone ? OPENMARKET_PHONE_FOOTER_HEIGHT : OPENMARKET_FOOTER_HEIGHT,
+    bottom: look === 'flat' ? 0 : phone ? OPENMARKET_PHONE_FOOTER_HEIGHT : OPENMARKET_FOOTER_HEIGHT,
   };
 }
 

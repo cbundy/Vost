@@ -57,6 +57,17 @@ describe('frameSizes', () => {
     expect(frameSizes(390)).toEqual({ top: 103, bottom: 50 });
     expect(frameSizes(360)).toEqual({ top: 103, bottom: 50 });
   });
+  it('takes nothing below the app body in Flat, which has no footer, and keeps the top area', () => {
+    for (const w of [360, 390, 600, 601, 768, 1160, 1161, 1440, 1600, 1700]) {
+      expect(frameSizes(w, 'flat')).toEqual({ top: frameSizes(w).top, bottom: 0 });
+      expect(frameSizes(w, 'openmarket')).toEqual(frameSizes(w));
+    }
+  });
+  it('lets the dock grow by the footer height in Flat, still keeping 200px of chart', () => {
+    const { top, bottom } = frameSizes(1440, 'flat');
+    expect(dockLimits(900, top + bottom).max).toBe(dockLimits(900, 85 + 36).max + 36);
+    expect(900 - top - CHART_BAR_HEIGHT - dockLimits(900, top + bottom).max).toBe(CHART_MIN_HEIGHT);
+  });
   it('keeps 200px of chart above the footer at 900px and 844px high', () => {
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       const { top, bottom } = frameSizes(w);

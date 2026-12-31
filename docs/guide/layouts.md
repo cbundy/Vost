@@ -22,7 +22,7 @@ Going to more charts copies the active chart's market, timeframe and bars into t
 
 ## Active chart
 
-Click a chart to make it active: it gets an accent outline. The top bar, the dock, the Pine pane and the watchlist act on the active chart. The footer's Undo and Redo buttons and the drawing shortcuts (Escape, undo, redo, Delete) also act only on the active chart ([Drawings](drawings.md)).
+Click a chart to make it active: it gets an accent outline. The top bar, the dock, the Pine pane and the watchlist act on the active chart. The Undo and Redo buttons (in the footer in OpenMarket, in the top bar in Flat) and the drawing shortcuts (Escape, undo, redo, Delete) also act only on the active chart ([Drawings](drawings.md)).
 
 ## Dividers
 

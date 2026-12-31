@@ -51,8 +51,14 @@ export function UndoRedoButtons() {
   );
 }
 
-/** The footer's community button: the star alone, "GitHub" as its accessible name. */
-export function GitHubLink() {
+interface LinkProps {
+  /** Shows the name beside the icon, as a row of the profile menu does. */
+  label?: boolean;
+  onClick?: () => void;
+}
+
+/** The community link: the star alone in the footer, "GitHub" as its accessible name. */
+export function GitHubLink({ label, onClick }: LinkProps) {
   return (
     <a
       className="footer-community"
@@ -61,16 +67,19 @@ export function GitHubLink() {
       rel="noreferrer"
       title="Star Vost on GitHub"
       aria-label="GitHub"
+      onClick={onClick}
     >
       <StarIcon />
+      {label && 'GitHub'}
     </a>
   );
 }
 
-export function HelpLink() {
+export function HelpLink({ label, onClick }: LinkProps) {
   return (
-    <a className="help-link" href={MANUAL_URL} target="_blank" rel="noopener" title={HELP_TITLE} aria-label="Help">
+    <a className="help-link" href={MANUAL_URL} target="_blank" rel="noopener" title={HELP_TITLE} aria-label="Help" onClick={onClick}>
       <HelpIcon />
+      {label && 'Help'}
     </a>
   );
 }

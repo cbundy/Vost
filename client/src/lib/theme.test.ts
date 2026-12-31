@@ -404,7 +404,7 @@ describe('chart palettes', () => {
 const flatRaw = readFileSync(fileURLToPath(new URL('../themes/flat.css', import.meta.url)), 'utf8');
 const flatCss = flatRaw.replace(/\/\*[\s\S]*?\*\//g, '');
 /** Every rule of flat.css as its single selectors and its body. */
-const flatRules = [...flatCss.replace(/@supports[^{]*\{/g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ selectors: m[1].trim().split(/,\s*(?![^(]*\))/).map((s) => s.trim()), body: m[2] }));
+const flatRules = [...flatCss.replace(/@(?:supports|media)[^{]*\{/g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ selectors: m[1].trim().split(/,\s*(?![^(]*\))/).map((s) => s.trim()), body: m[2] }));
 const FLAT = ":root[data-theme='openmarket'][data-look='flat']";
 /** The declarations of Flat's token block of a mode. */
 const flatBlock = (mode: string): string => flatRules.find((r) => r.selectors.includes(`${FLAT}[data-mode='${mode}']`) && r.body.includes('--flat-frame'))?.body ?? '';

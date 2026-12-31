@@ -1,5 +1,5 @@
-import type { Page } from 'playwright';
-import type { Scenario } from '../scenario.ts';
+import type { Locator, Page } from 'playwright';
+import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { indicatorBrowser } from '../indicator-browser.ts';
 
@@ -80,11 +80,147 @@ async function layout(page: Page): Promise<Layout> {
   });
 }
 
+/**
+ * The Flat look has no footer: at phone, tablet and desktop sizes the page does not overflow, every control the footer
+ * held is in the top bar (in More on a phone, in the profile menu for Help and GitHub), and each pop-up of a moved control
+ * opens inside the window, closes on Escape and gives the focus back to its button.
+ */
+async function flatPass(ctx: ScenarioContext, check: (label: string) => Promise<Layout>, log: string[]): Promise<void> {
+  const { page } = ctx;
+  const expect = (cond: boolean, msg: string) => {
+    if (!cond) throw new Error(msg);
+  };
+  const header = page.locator('.topbar');
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  const morePop = page.getByRole('dialog', { name: 'More' });
+  const menuButton = page.getByRole('button', { name: 'Menu', exact: true });
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  const rangeButton = page.getByRole('button', { name: 'Range', exact: true });
+  const rangePanel = page.getByRole('dialog', { name: 'Chart range' });
+  const connButton = page.locator('.topbar-nav .conn-btn');
+  const connList = page.getByRole('dialog', { name: 'Connection status' });
+  const focused = (of: Locator) => of.evaluate((e) => e === document.activeElement);
+  const inside = async (of: Locator, label: string) => {
+    const b = (await of.boundingBox())!;
+    const view = page.viewportSize()!;
+    expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= view.width && b.y + b.height <= view.height, `${label} outside the window: ${JSON.stringify(b)}`);
+    // On top where it lies: nothing of the page is drawn over its middle or its corners.
+    const covered = await of.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const points = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 8, r.top + 8], [r.right - 8, r.bottom - 8]];
+      return points.filter(([x, y]) => !el.contains(document.elementFromPoint(x, y))).length;
+    });
+    expect(covered === 0, `${label} is covered at ${covered} points`);
+    log.push(`${label}: ${Math.round(b.width)}x${Math.round(b.height)} at ${Math.round(b.x)},${Math.round(b.y)}`);
+  };
+
+  await ctx.step('flat: pick the look from the profile menu', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await menuButton.click();
+    await menu.getByRole('button', { name: /^Look/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Flat', exact: true }).click();
+    await page.waitForFunction(() => document.documentElement.getAttribute('data-look') === 'flat');
+  });
+
+  for (const [w, h] of [[360, 740], [601, 900], [768, 1024], [1161, 800], [1440, 900]] as const) {
+    const phone = w <= 600;
+    const at = `flat-${w}x${h}`;
+    const shot = w === 360 || w === 768 || w === 1440;
+    await ctx.step(`${at}: no footer, and the controls in the top bar`, async () => {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(250);
+      expect((await page.locator('.app-footer').count()) === 0 && (await page.getByRole('contentinfo').count()) === 0, `${at}: a footer is present`);
+      for (const name of ['Undo', 'Redo']) {
+        expect((await header.locator('.topbar-pinned').getByRole('button', { name, exact: true }).count()) === (phone ? 0 : 1), `${at}: ${name} in the pinned group`);
+      }
+      expect((await header.locator('.topbar-scroll .chart-range').count()) === (phone ? 0 : 1), `${at}: Range on the toolbar row`);
+      expect((await connButton.count()) === 1, `${at}: no connection light on the nav row`);
+      const bottom = await page.evaluate(() => Math.round(document.querySelector('.app-body')!.getBoundingClientRect().bottom));
+      expect(bottom === h, `${at}: the app body ends at ${bottom}, not ${h}`);
+    });
+    await check(at);
+    if (shot) await ctx.screenshot(at);
+
+    await ctx.step(`${at}: the Range panel`, async () => {
+      if (phone) {
+        await more.click();
+        for (const name of ['Undo', 'Redo']) expect((await morePop.getByRole('button', { name, exact: true }).count()) === 1, `${at}: ${name} is not in More`);
+        await inside(morePop, `${at}: More`);
+        if (shot) await ctx.screenshot(`${at}-more`);
+      }
+      await rangeButton.click();
+      await rangePanel.waitFor();
+      await inside(rangePanel, `${at}: the Range panel`);
+      // Working in the panel keeps what holds it open.
+      await rangePanel.getByText('From', { exact: true }).click();
+      expect((await rangePanel.count()) === 1 && (await morePop.count()) === (phone ? 1 : 0), `${at}: a press in the Range panel closed something`);
+    });
+    await check(`${at}-range`);
+    if (shot) await ctx.screenshot(`${at}-range`);
+    await ctx.step(`${at}: Escape closes the Range panel only`, async () => {
+      await page.getByLabel('Chart range From').focus();
+      await page.keyboard.press('Escape');
+      await rangePanel.waitFor({ state: 'detached' });
+      expect(await focused(rangeButton), `${at}: the focus is not back on Range`);
+      if (!phone) return;
+      expect((await morePop.count()) === 1, `${at}: Escape closed More with the panel`);
+      await page.keyboard.press('Escape');
+      await morePop.waitFor({ state: 'detached' });
+    });
+
+    await ctx.step(`${at}: the connection list`, async () => {
+      await connButton.click();
+      await connList.waitFor();
+      await inside(connList, `${at}: the connection list`);
+    });
+    if (shot) await ctx.screenshot(`${at}-conn`);
+    await ctx.step(`${at}: Escape closes the connection list`, async () => {
+      await page.keyboard.press('Escape');
+      await connList.waitFor({ state: 'detached' });
+      expect(await focused(connButton), `${at}: the focus is not back on the connection light`);
+    });
+
+    await ctx.step(`${at}: Help and GitHub in the profile menu`, async () => {
+      await menuButton.click();
+      await inside(menu, `${at}: the profile menu`);
+      for (const name of ['Help', 'GitHub']) expect((await menu.getByRole('link', { name, exact: true }).count()) === 1, `${at}: ${name} is not in the menu`);
+    });
+    if (shot) await ctx.screenshot(`${at}-menu`);
+    await ctx.step(`${at}: choosing Help opens the manual and closes the menu`, async () => {
+      const [manual] = await Promise.all([page.context().waitForEvent('page'), menu.getByRole('link', { name: 'Help', exact: true }).click()]);
+      await manual.waitForURL(/\/docs/);
+      await manual.close();
+      await menu.waitFor({ state: 'detached' });
+      expect(await focused(menuButton), `${at}: the focus is not back on Menu`);
+    });
+  }
+
+  await ctx.step('flat: F1 opens the manual', async () => {
+    const [manual] = await Promise.all([page.context().waitForEvent('page'), page.keyboard.press('F1')]);
+    await manual.waitForURL(/\/docs/);
+    await manual.close();
+  });
+  await ctx.step('flat: a range on, with Clear range beside Range', async () => {
+    await rangeButton.click();
+    await page.getByLabel('Chart range From').fill('2022-03-01T00:00');
+    await page.getByLabel('Chart range To').fill('2022-09-30T00:00');
+    await rangePanel.getByRole('button', { name: 'Apply' }).click();
+    await header.getByRole('button', { name: 'Clear range' }).waitFor();
+    await page.waitForTimeout(600);
+  });
+  await check('flat-range-on');
+  await ctx.step('flat: Clear range is whole in the toolbar row at 1440', async () => {
+    const [row, clear] = await Promise.all([header.locator('.topbar-scroll').boundingBox(), header.getByRole('button', { name: 'Clear range' }).boundingBox()]);
+    expect(clear!.x >= row!.x && clear!.x + clear!.width <= row!.x + row!.width, `Clear range is cut off: ${JSON.stringify({ row, clear })}`);
+  });
+  await ctx.screenshot('flat-range-on');
+}
+
 const CSV = ['time,open,high,low,close,volume', ...Array.from({ length: 12 }, (_, i) => `2024-01-${String(i + 1).padStart(2, '0')},10,12,9,11,1000`)].join('\n');
 
 export const responsive: Scenario = {
   name: 'responsive',
-  description: 'Layout at phone, tablet and desktop sizes: no overflow, the toolbar panel openers and the sidebar drawer, the top bar More menu, the footer Range panel, the dock tab strip and both dialogs',
+  description: 'Layout at phone, tablet and desktop sizes: no overflow, the toolbar panel openers and the sidebar drawer, the top bar More menu, the footer Range panel, the dock tab strip and both dialogs; then the Flat look, which has no footer, with each control it held opened from the top bar',
   viewports: ['desktop'],
   async run(ctx) {
     const { page } = ctx;
@@ -407,6 +543,8 @@ export const responsive: Scenario = {
       await page.waitForTimeout(250);
       expect((await drawer.count()) === 0, 'drawer open after narrowing');
     });
+
+    await flatPass(ctx, check, log);
 
     await ctx.writeText('checks', `${log.join('\n')}\n`);
   },

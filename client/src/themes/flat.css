@@ -70,7 +70,6 @@
 :root[data-theme='openmarket'][data-look='flat'] .pine-msg-group ul,
 :root[data-theme='openmarket'][data-look='flat'] .chart-switcher,
 :root[data-theme='openmarket'][data-look='flat'] .chart-range-bar,
-:root[data-theme='openmarket'][data-look='flat'] .app-footer,
 :root[data-theme='openmarket'][data-look='flat'] .sm-head {
   border-color: transparent;
 }
@@ -226,5 +225,161 @@
 @supports (appearance: base-select) {
   :root[data-theme='openmarket'][data-look='flat'] select:not([multiple], [hidden])::picker(select):popover-open {
     border-color: transparent;
+  }
+}
+
+/*
+ * No footer bar: the top bar holds its controls (TopBarOpenMarket). The app grid has two rows, and the toasts, lifted
+ * over the footer in openmarket.css, come back to the bottom edge.
+ */
+:root[data-theme='openmarket'][data-look='flat'] .app {
+  grid-template-rows: 84px minmax(0, 1fr);
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .toasts {
+  bottom: 18px;
+}
+
+/* Range and Clear range on the toolbar row: ghost buttons, as the openers beside them. */
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-scroll .chart-range > button {
+  justify-content: center;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-scroll .chart-range > button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-scroll .chart-range > button.chart-range-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* While a range is on, Clear range joins the row: the row closes up, so it is not cut off at the pinned group. */
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-scroll:has(.chart-range-btn.active) {
+  gap: 8px;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-scroll:has(.chart-range-btn.active) .chart-range {
+  gap: 2px;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-scroll:has(.chart-range-btn.active) .chart-range > button {
+  padding: 0 8px;
+}
+
+/* The toolbar's part scrolls, so the panel leaves it: fixed under the row, at the left ChartRangeControl measured. */
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-scroll .chart-range-panel {
+  position: fixed;
+  top: 88px;
+  left: var(--range-left, 8px);
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+}
+
+/* The connection light on the nav row, sized as the Inbox beside it. */
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-nav-right .conn-btn {
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+/* Help and GitHub: rows of the profile menu, as Settings and Import CSV above them. */
+:root[data-theme='openmarket'][data-look='flat'] .topbar-more-pop.profile-menu .more-row > a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-more-pop.profile-menu .more-row > a:hover,
+:root[data-theme='openmarket'][data-look='flat'] .topbar-more-pop.profile-menu .more-row > a:focus-visible {
+  background: var(--hover, rgba(127, 127, 127, 0.12));
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-more-pop.profile-menu .more-row > a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-more-pop.profile-menu .more-row > a > .topbar-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/* A phone's More menu holds Undo, Redo and Range. */
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .more-undo {
+  display: flex;
+  gap: 4px;
+}
+
+@media (max-width: 600px) {
+  :root[data-theme='openmarket'][data-look='flat'] .app {
+    grid-template-rows: 102px minmax(0, 1fr);
+  }
+
+  /* The nav row also holds the connection light: less air, and a long layout name gives way. */
+  :root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-nav {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  :root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-nav-right {
+    gap: 2px;
+  }
+
+  :root[data-theme='openmarket'][data-look='flat'] .topbar-om .layout-name-wrap {
+    flex: 0 1 auto;
+  }
+
+  :root[data-theme='openmarket'][data-look='flat'] .topbar-om .layout-name-btn {
+    max-width: 100%;
+  }
+
+  /* The count of failing feeds sits on the light's corner, as the Inbox's does, so the button never widens. */
+  :root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-nav-right .conn-btn {
+    position: relative;
+    width: 28px;
+    min-width: 28px;
+    height: 38px;
+    padding: 0;
+  }
+
+  :root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-nav-right .conn-count {
+    position: absolute;
+    top: 3px;
+    right: -1px;
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  /* Fixed and right-aligned to the screen: aligned to its button, the panel would run off a phone's edge. */
+  :root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-more-pop .chart-range-panel {
+    position: fixed;
+    top: 106px;
+    right: 8px;
+    left: auto;
+    max-height: calc(100vh - 114px);
+    max-height: calc(100dvh - 114px);
+    overflow-y: auto;
   }
 }
