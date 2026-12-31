@@ -133,12 +133,12 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 | `applyOptions` | #811 | | done |
 | `options` | #811 | Read for `priceFormat.minMove` | done |
 | `subscribeDataChanged` / `unsubscribeDataChanged` | #811 | | done |
-| `createPriceLine` | #793 | Options `price`, `color`, `lineWidth`, `lineStyle`, `lineVisible`, `axisLabelVisible`, `title`, `axisLabelColor`, `axisLabelTextColor` |done |
-| `removePriceLine` | #793 | |done |
-| price line `applyOptions` | #793 | |done |
+| `createPriceLine` | #793 | Options `price`, `color`, `lineWidth`, `lineStyle`, `lineVisible`, `axisLabelVisible`, `title`, `axisLabelColor`, `axisLabelTextColor` | done |
+| `removePriceLine` | #793 | | done |
+| price line `applyOptions` | #793 | | done |
 | `attachPrimitive` | #793 | | done |
 | `detachPrimitive` | #793 | | done |
-| markers `setMarkers` | #793 | |done |
+| markers `setMarkers` | #793 | | done |
 
 ## Series options
 
