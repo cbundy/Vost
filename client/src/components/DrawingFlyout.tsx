@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { toolShortcutLetter } from '../lib/drawingKeys';
 import { flyoutStep, type RailEntry, type RailGroup } from '../lib/drawingRail';
 import { IS_MAC } from '../lib/layoutKeys';
 import { keyCap } from '../lib/shortcuts';
 import { StarIcon } from './DrawingIcons';
+import { panelProps, useGone, useRailPlacement } from './railPanel';
 
 export type FlyoutProps = {
   group: RailGroup;
@@ -18,30 +19,16 @@ export type FlyoutProps = {
   onToggleFavorite: (key: string) => void;
   /** Close; `restoreFocus` puts focus back on the group button. */
   onClose: (restoreFocus: boolean) => void;
+  /** Fading out; `onGone` follows. */
+  closing: boolean;
+  onGone: () => void;
 };
 
-/** Used when the stylesheet leaves --rail-flyout-gap unset. */
-const DEFAULT_GAP = 4;
-const MARGIN = 8;
-
 /** The pop-out list of a rail family: sections of radio items with a star each. Fully keyboard operable. */
-export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favorites, onPick, onToggleFavorite, onClose }: FlyoutProps) {
+export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favorites, onPick, onToggleFavorite, onClose, closing, onGone }: FlyoutProps) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-
-  /* Beside the rail, moved to stay inside the viewport. */
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const read = parseFloat(getComputedStyle(el).getPropertyValue('--rail-flyout-gap'));
-    const gap = Number.isFinite(read) ? read : DEFAULT_GAP;
-    let left = anchor.right + gap;
-    if (left + w > window.innerWidth - MARGIN) left = Math.max(MARGIN, anchor.left - gap - w);
-    const top = Math.max(MARGIN, Math.min(anchor.top, window.innerHeight - h - MARGIN));
-    setPos({ left, top });
-  }, [anchor]);
+  const pos = useRailPlacement(menuRef, anchor);
+  useGone(menuRef, closing, onGone);
 
   const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not(:disabled)') ?? []);
 
@@ -52,6 +39,7 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
   }, []);
 
   useEffect(() => {
+    if (closing) return;
     const onDown = (ev: PointerEvent) => {
       const t = ev.target as Node;
       if (menuRef.current?.contains(t)) return;
@@ -66,7 +54,7 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
       document.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [group.id, onClose]);
+  }, [group.id, onClose, closing]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape' || e.key === 'ArrowLeft') {
@@ -99,11 +87,7 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
   return (
     <div
       ref={menuRef}
-      className="drawing-flyout"
-      role="menu"
-      tabIndex={-1}
-      aria-label={`${group.label} tools`}
-      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}
+      {...panelProps('tool-flyout', pos, closing, `${group.label} tools`)}
       onKeyDown={onKeyDown}
     >
       {group.sections.map((s) => (

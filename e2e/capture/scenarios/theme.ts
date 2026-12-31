@@ -6,6 +6,7 @@ import { addIndicatorFromBrowser, indicatorBrowser } from '../indicator-browser.
 import { setPineSource } from '../pine-editor.ts';
 import { OM, expectStyle, readStyles } from '../theme-checks.ts';
 import { openMarketFooter } from '../theme-footer.ts';
+import { clickChevron } from '../rail.ts';
 
 /** The most common colour of the biggest chart canvas (its ground: the sample points are mostly clear of grid lines, candles and drawings), as `#rrggbb`. */
 export async function groundPixel(page: Page): Promise<string> {
@@ -380,7 +381,7 @@ export const theme: Scenario = {
       if (!b) throw new Error('no chart box');
       const lineUp = async () => {
         if (narrow) return;
-        await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Open Lines tools', exact: true }).click();
+        await clickChevron(page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Open Lines tools', exact: true }));
         await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
         await page.mouse.move(b.x + b.width * 0.15, b.y + b.height * 0.7);
         await page.mouse.down();
@@ -748,7 +749,7 @@ export const theme: Scenario = {
         return { w: n.getBoundingClientRect().width, pad: `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`, border: cs.borderRightWidth };
       });
       expectStyle(notes, 'rail width (ref 53px)', r.w, OM.railW);
-      expectStyle(notes, 'rail padding (ref 4px 0 4px 3px)', r.pad, '4px 0px 4px 3px');
+      expectStyle(notes, 'rail padding (ref 8px 0)', r.pad, '8px 0px 8px 0px');
       expectStyle(notes, 'rail right border (ref 1px)', r.border, '1px');
       // The selected tool (the cursor after a drawing) keeps its highlight: --accent ink on the --active wash.
       const picked = rail.locator('.rail-btn.active').first();
@@ -758,6 +759,9 @@ export const theme: Scenario = {
       expectStyle(notes, 'selected tool ink (ref accent)', on.color, 'rgb(224, 224, 224)');
       expectStyle(notes, 'selected tool background (ref rgba(219,219,219,.1))', on.background, 'rgba(219, 219, 219, 0.1)');
       const row = page.locator('.drawing-rail .rail-group').first();
+      const chevronAtRest = await row.locator('.rail-chevron').evaluate((n) => getComputedStyle(n).opacity);
+      expectStyle(notes, 'arrow is hidden at rest', chevronAtRest, '0');
+      await row.hover();
       const m = await row.evaluate((n) => {
         const rect = (e: Element) => e.getBoundingClientRect();
         const btn = n.querySelector('.rail-btn')!;
@@ -765,41 +769,69 @@ export const theme: Scenario = {
         const svg = btn.querySelector('svg')!;
         const glyph = chev.querySelector('svg')!;
         return {
-          row: rect(n).height, btn: rect(btn), btnRadius: getComputedStyle(btn).borderTopLeftRadius, svg: rect(svg), chev: rect(chev),
+          row: rect(n).height, rail: rect(n.parentElement!), chevOpacity: getComputedStyle(chev).opacity,
+          mark: (({ width, height, right, bottom }) => `${width} x ${height} at ${right} ${bottom}`)(getComputedStyle(btn, '::after')),
+          btn: rect(btn), btnRadius: getComputedStyle(btn).borderTopLeftRadius, svg: rect(svg), chev: rect(chev),
           chevRadius: getComputedStyle(chev).borderTopLeftRadius, glyph: rect(glyph),
         };
       });
       const size = (b: { width: number; height: number }) => `${px(b.width)} x ${px(b.height)}`;
-      expectStyle(notes, 'family row height (ref 38px)', m.row, OM.railRowH);
+      expectStyle(notes, 'family row height (ref 36px)', m.row, OM.railRowH);
       expectStyle(notes, 'rail button (ref 36 x 36px)', size(m.btn), '36px x 36px');
       expectStyle(notes, 'rail button radius (ref 8px)', m.btnRadius, OM.radius);
       expectStyle(notes, 'rail icon (ref 24 x 24px)', size(m.svg), '24px x 24px');
       expectStyle(notes, 'arrow (ref 16 x 24px)', size(m.chev), '16px x 24px');
       expectStyle(notes, 'arrow radius (ref 6px)', m.chevRadius, OM.radiusSm);
-      expectStyle(notes, 'arrow glyph (ref 6 x 10px)', size(m.glyph), '6px x 10px');
+      expectStyle(notes, 'arrow glyph (ref 4 x 8px)', size(m.glyph), '4px x 8px');
+      expectStyle(notes, 'arrow shows on row hover', m.chevOpacity, '1');
+      expectStyle(notes, 'button left edge (ref 8px)', px(m.btn.left - m.rail.left), '8px');
+      expectStyle(notes, 'first button top (ref 8px)', px(m.btn.top - m.rail.top), '8px');
+      expectStyle(notes, 'arrow offset from its button (ref 4px)', px(m.chev.left - m.btn.right), '4px');
+      expectStyle(notes, 'arrow centred on its button', px(m.chev.top + m.chev.height / 2 - (m.btn.top + m.btn.height / 2)), '0px');
+      expectStyle(notes, 'flyout mark (ref 4 x 4px, 3px in)', m.mark, '4px x 4px at 3px 3px');
       expectStyle(notes, 'arrow sits right of its button, not over it', m.chev.left >= m.btn.right - 0.5, true);
-      const rows = await page.locator('.drawing-rail .rail-group, .drawing-rail > .rail-btn').evaluateAll((els) =>
-        els.map((e) => {
-          const b = e.getBoundingClientRect();
-          return e.classList.contains('rail-group') ? b.height : b.height + 2 * parseFloat(getComputedStyle(e).marginTop);
-        }));
-      expectStyle(notes, 'every family and switch row is 38px', [...new Set(rows)].join(','), '38');
+      const column = await page.locator('.drawing-rail').first().evaluate((n) => {
+        const pitches: number[] = [];
+        const across: number[] = [];
+        let last: number | null = null;
+        let divided = false;
+        for (const child of n.children) {
+          if (child.classList.contains('rail-divider')) {
+            divided = true;
+            continue;
+          }
+          const button = child.matches('.rail-btn') ? child : child.querySelector(':scope > .rail-btn');
+          if (!button) continue;
+          const r = button.getBoundingClientRect();
+          const mid = r.top + r.height / 2;
+          if (last !== null) (divided ? across : pitches).push(Math.round(mid - last));
+          last = mid;
+          divided = false;
+        }
+        return { pitches: [...new Set(pitches)].join(','), across: [...new Set(across)].join(','), divider: n.querySelector('.rail-divider')!.getBoundingClientRect().height };
+      });
+      expectStyle(notes, 'button centres are 44px apart', column.pitches, '44');
+      expectStyle(notes, 'button centres across a divider (ref 56-58px)', column.across, '57');
+      expectStyle(notes, 'divider height (ref 1px)', column.divider, 1);
       expectStyle(notes, 'rail has no horizontal scroll', await rail.evaluate((n) => n.scrollWidth <= n.clientWidth), true);
 
       const rail2 = page.getByRole('toolbar', { name: 'Drawing tools', exact: true });
-      await rail2.getByRole('button', { name: 'Open Lines tools', exact: true }).click();
+      await clickChevron(rail2.getByRole('button', { name: 'Open Lines tools', exact: true }));
       const fly = page.getByRole('menu', { name: 'Lines tools' });
       await fly.waitFor();
       const f = await fly.evaluate((n) => {
         const cs = getComputedStyle(n);
-        const g = document.querySelector('[data-rail-group="lines"]')!.getBoundingClientRect();
-        return { minW: cs.minWidth, radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, pad: cs.paddingTop, gap: n.getBoundingClientRect().left - g.right };
+        const g = document.querySelector('[data-rail-group="lines"]')!;
+        const rail = g.parentElement!.getBoundingClientRect();
+        const box = n.getBoundingClientRect();
+        return { minW: cs.minWidth, radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, pad: cs.paddingTop, gap: box.left - rail.right, level: box.top - g.getBoundingClientRect().top };
       });
       expectStyle(notes, 'flyout min-width (ref 160px)', f.minW, '160px');
       expectStyle(notes, 'flyout radius (ref 8px)', f.radius, OM.radius);
       expectStyle(notes, 'flyout border (ref 1px)', f.border, '1px');
       expectStyle(notes, 'flyout padding (ref 4px)', f.pad, '4px');
-      expectStyle(notes, 'flyout gap to the family row (ref 2px)', px(f.gap), '2px');
+      expectStyle(notes, 'flyout gap to the rail border (ref 2px)', px(f.gap), '2px');
+      expectStyle(notes, 'flyout top level with its button', px(f.level), '0px');
       await fly.getByRole('button', { name: 'Favorite Trend line', exact: true }).click();
       await fly.getByRole('button', { name: 'Favorite Ray', exact: true }).click();
       const bar = page.getByRole('toolbar', { name: 'Favorite drawing tools' });

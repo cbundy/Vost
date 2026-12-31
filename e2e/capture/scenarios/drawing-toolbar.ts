@@ -1,6 +1,7 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
+import { clickChevron } from '../rail.ts';
 
 type Anchor = { time: number; price: number };
 type Stored = { id: string; tool: string; anchors: Anchor[]; style?: Record<string, unknown>; locked?: boolean; scope?: { layout: string; chart?: string } };
@@ -52,7 +53,7 @@ export const drawingToolbar: Scenario = {
         await btn.click();
         return;
       }
-      await rail.getByRole('button', { name: `Open ${group} tools`, exact: true }).click();
+      await clickChevron(rail.getByRole('button', { name: `Open ${group} tools`, exact: true }));
       await page.getByRole('menuitemradio', { name: label, exact: true }).click();
     };
     const draw = async (group: string, label: string, pts: { x: number; y: number }[]) => {

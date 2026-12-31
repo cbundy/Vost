@@ -1,4 +1,5 @@
 import type { Scenario } from '../scenario.ts';
+import { clickChevron } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[] };
 
@@ -55,7 +56,7 @@ export const priceScale: Scenario = {
         await btn.tap();
         return;
       }
-      await rail.getByRole('button', { name: `Open ${group} tools`, exact: true }).click();
+      await clickChevron(rail.getByRole('button', { name: `Open ${group} tools`, exact: true }));
       await page.getByRole('menuitemradio', { name: label, exact: true }).click();
     };
     const pickMode = async (label: string) => {

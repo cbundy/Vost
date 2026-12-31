@@ -1,24 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { flyoutStep } from '../lib/drawingRail';
 import type { RemoveItem, RemoveKind } from '../lib/removeMenu';
-
-const GAP = 4;
-const MARGIN = 8;
+import { panelProps, useGone, useRailPlacement } from './railPanel';
 
 /** The trash button's pop-out menu beside the rail, opening upwards from it; keyboard operable like the family flyouts. */
-export function RemoveMenu({ anchor, items, onPick, onClose }: { anchor: DOMRect; items: readonly RemoveItem[]; onPick: (kind: RemoveKind) => void; onClose: (restoreFocus: boolean) => void }) {
+export function RemoveMenu({ anchor, items, onPick, onClose, closing, onGone }: { anchor: DOMRect; items: readonly RemoveItem[]; onPick: (kind: RemoveKind) => void; onClose: (restoreFocus: boolean) => void; closing: boolean; onGone: () => void }) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    let left = anchor.right + GAP;
-    if (left + w > window.innerWidth - MARGIN) left = Math.max(MARGIN, anchor.left - GAP - w);
-    setPos({ left, top: Math.max(MARGIN, Math.min(anchor.bottom - h, window.innerHeight - h - MARGIN)) });
-  }, [anchor]);
+  const pos = useRailPlacement(menuRef, anchor);
+  useGone(menuRef, closing, onGone);
 
   const enabled = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
 
@@ -28,6 +17,7 @@ export function RemoveMenu({ anchor, items, onPick, onClose }: { anchor: DOMRect
   }, []);
 
   useEffect(() => {
+    if (closing) return;
     const onDown = (ev: PointerEvent) => {
       const t = ev.target as Node;
       if (menuRef.current?.contains(t)) return;
@@ -41,7 +31,7 @@ export function RemoveMenu({ anchor, items, onPick, onClose }: { anchor: DOMRect
       document.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [onClose]);
+  }, [onClose, closing]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape' || e.key === 'ArrowLeft') {
@@ -65,11 +55,7 @@ export function RemoveMenu({ anchor, items, onPick, onClose }: { anchor: DOMRect
   return (
     <div
       ref={menuRef}
-      className="drawing-flyout remove-menu"
-      role="menu"
-      tabIndex={-1}
-      aria-label="Remove"
-      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}
+      {...panelProps('remove-menu', pos, closing, 'Remove')}
       onKeyDown={onKeyDown}
     >
       {items.map((it) => (
