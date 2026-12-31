@@ -62,6 +62,8 @@ export interface PriceScaleLook {
   borderVisible: boolean;
   borderColor: string;
   minimumWidth: number;
+  /** Labels on the axis are moved apart; on unless switched off. */
+  alignLabels?: boolean;
 }
 
 export interface TimeScaleLook {

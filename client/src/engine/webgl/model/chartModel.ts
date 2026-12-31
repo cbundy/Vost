@@ -49,6 +49,8 @@ export class Series implements PaneMember {
   private readonly opts: SeriesOptions;
   private format: PriceFormatter;
   private readonly dataChanged = new Listeners<['full' | 'update']>();
+  /** Room asked for beyond the bars, which the series' primitives do. */
+  extraAutoscale: ((visible: LogicalRange) => AutoscaleInfo | null) | null = null;
 
   constructor(
     private readonly chart: ChartModel,
@@ -159,8 +161,18 @@ export class Series implements PaneMember {
 
   /** The range this series asks the scale to hold over the visible bars, after its `autoscaleInfoProvider`. */
   autoscaleInfo(visible: LogicalRange): AutoscaleInfo | null {
-    const base = () => this.ownAutoscaleInfo(visible);
+    const base = () => this.widened(this.ownAutoscaleInfo(visible), visible);
     return this.opts.autoscaleInfoProvider ? this.opts.autoscaleInfoProvider(base) : base();
+  }
+
+  /** The bars' own room with the extra room merged in; a series with no data asks for none. */
+  private widened(own: AutoscaleInfo | null, visible: LogicalRange): AutoscaleInfo | null {
+    const extra = own && this.extraAutoscale?.(visible);
+    if (!extra) return own;
+    const a = own.priceRange;
+    const b = extra.priceRange;
+    const priceRange = a && b ? { minValue: Math.min(a.minValue, b.minValue), maxValue: Math.max(a.maxValue, b.maxValue) } : (a ?? b);
+    return { priceRange, margins: extra.margins };
   }
 
   private ownAutoscaleInfo(visible: LogicalRange): AutoscaleInfo | null {

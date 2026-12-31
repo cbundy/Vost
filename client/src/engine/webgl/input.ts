@@ -192,6 +192,7 @@ export function createInput({ host, dom, model, options, crosshair, navigation, 
     if (resizing() !== null || area.kind === 'separator') dom.cursor('row-resize');
     else if (area.kind === 'timeAxis' && options.handleScale.axisPressedMouseMove.time) dom.cursor('ew-resize');
     else if (area.kind === 'priceAxis' && priceScaleOf(area).options().visible && scalesPrice(priceScaleOf(area))) dom.cursor('ns-resize');
+    else if (area.kind === 'pane') dom.cursor(crosshair.hovered()?.cursorStyle ?? '');
     else dom.cursor('');
   }
 
@@ -293,11 +294,12 @@ export function createInput({ host, dom, model, options, crosshair, navigation, 
     const area = areaAt(p.x, p.y);
     setOver(area);
     setSeparator(area.kind === 'separator' ? area.above : null);
-    showCursor(area);
     if (area.kind === 'pane') {
       const at = local(area, p);
       crosshair.move(area.pane, at.x, at.y, sourceEvent(area, p));
     }
+    // After the move, which finds what the cursor is over.
+    showCursor(area);
   }
 
   function mouseDown(event: MouseEvent): void {
@@ -317,6 +319,7 @@ export function createInput({ host, dom, model, options, crosshair, navigation, 
       const at = local(area, p);
       over = area.pane;
       crosshair.move(area.pane, at.x, at.y, sourceEvent(area, p));
+      showCursor(area);
     }
   }
 
@@ -334,6 +337,7 @@ export function createInput({ host, dom, model, options, crosshair, navigation, 
       const at = local(area, p);
       over = area.pane;
       crosshair.move(area.pane, at.x, at.y, sourceEvent(area, p));
+      showCursor(area);
     }
   }
 
@@ -589,7 +593,11 @@ export function createInput({ host, dom, model, options, crosshair, navigation, 
     listen<TouchEvent>(root, 'touchcancel', (event) => checkPinch(event.touches)),
   );
 
-  return {
+   return {
+    /** Brings the cursor over a pane up to what is now under it, which a change to the primitives can move. */
+    refreshCursor(): void {
+      if (over && resizing() === null) dom.cursor(crosshair.hovered()?.cursorStyle ?? '');
+    },
     /** The separator to light: the one dragged, else the one under the pointer while panes can be resized. */
     separator: (): number | null => resizing() ?? (options.layout.panes.enableResize ? hoveredSeparator : null),
     dispose(): void {

@@ -15,8 +15,11 @@ import { guarded, notImplemented } from './notImplemented';
 import { assertSolidBackground, copyOptions, defaultChartOptions, expandShorthands, modelOptions, SERIES_DEFAULTS, type ChartState } from './options';
 import { createPainter, measureAxisWidths, measureTimeAxis } from './painter';
 import { createPaneApi } from './paneApi';
+import { createPrimitiveHost } from './primitives/host';
 import { createPriceScaleApi } from './priceScaleApi';
 import { drawOverlay } from './render/crosshairOverlay';
+import type { Scene } from './render/primitiveViews';
+import { drawTopAxisViews, drawTopPaneViews } from './render/topViews';
 import { createSeriesApi } from './seriesApi';
 import { SERIES_VIEWS } from './seriesViews';
 import { createTimeScaleApi, utcTime } from './timeScaleApi';
@@ -57,14 +60,44 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     dom.remove();
     throw new Error('The WebGL engine needs a WebGL and a 2D canvas context');
   }
-  const painter = createPainter(device, ctx);
   const seriesApis = new Map<Series, ISeriesApi<SeriesType, Time>>();
   const seriesByApi = new Map<unknown, Series>();
   const paneApis = new WeakMap<Pane<Series>, IPaneApi<Time>>();
   let dirty = true;
   let measuring = false;
+  /** The series' titles as last drawn, which the overlay writes again over primitives' top views. */
+  let titles: ReturnType<ReturnType<typeof createPainter>['paint']> = [];
   let dpr = host.devicePixelRatio();
   let size: Size = { width: options.width, height: options.height };
+
+  /**
+   * A primitive asked for its autoscale room may read the chart, while a price scale is half way through fitting: it
+   * reads the layout as it is rather than measuring it again underneath.
+   */
+  function autoscaleInfo(owner: object, from: number, to: number) {
+    const held = measuring;
+    measuring = true;
+    try {
+      return primitives.autoscaleInfo(owner, from, to);
+    } finally {
+      measuring = held;
+    }
+  }
+
+  const requestUpdate = () => {
+    // What a primitive asks of the price scales and axes may have changed with what it draws.
+    model.touch();
+    dirty = true;
+    schedule();
+  };
+  const primitives = createPrimitiveHost(() => api, requestUpdate);
+  const scene: Scene = {
+    host: primitives,
+    seriesOwner: (series) => context.seriesApi(series),
+    paneOwner: (pane) => context.paneApi(pane),
+    hovered: () => crosshair.hovered(),
+  };
+  const painter = createPainter(device, ctx, scene, host);
 
   function assertAlive(): void {
     if (removed) throw new Error('Object is disposed');
@@ -92,7 +125,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       // The pane heights decide the price labels, and those the axis widths.
       const before = model.layout() ?? estimate();
       resize(before.leftAxisWidth, before.rightAxisWidth);
-      const widths = measureAxisWidths(ctx!, model, options);
+      const widths = measureAxisWidths(ctx!, model, options, scene);
       resize(widths.left, widths.right);
       placePanes();
     } finally {
@@ -102,7 +135,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
 
   /** The axis widths before there is anything to measure. */
   function estimate() {
-    const widths = measureAxisWidths(ctx!, model, options);
+    const widths = measureAxisWidths(ctx!, model, options, scene);
     return { leftAxisWidth: widths.left, rightAxisWidth: widths.right };
   }
 
@@ -116,6 +149,19 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
         }),
       ),
     );
+  }
+
+  /** Lets the primitives bring their views up to the fitted scales, and fits the axes to the labels they then have. */
+  function updateViews(): void {
+    primitives.updateAllViews();
+    if (removed) return;
+    ensureLayout();
+    const layout = model.layout();
+    if (!layout || !primitives.owners().length) return;
+    const widths = measureAxisWidths(ctx!, model, options, scene);
+    if (widths.left === layout.leftAxisWidth && widths.right === layout.rightAxisWidth) return;
+    dirty = true;
+    ensureLayout();
   }
 
   function paint(): void {
@@ -136,13 +182,37 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     ensureLayout();
     if (removed) return; // by a subscriber of the crosshair
     if (stale) {
+      // First, so that a change asked for while drawing gets a frame of its own.
       stale = false;
+      updateViews();
+      if (removed) return;
       dom.size(size, dpr);
       dom.root.style.backgroundColor = options.layout.background.color ?? '';
-      painter.paint({ model, options, ...size, dpr });
+      titles = painter.paint({ model, options, ...size, dpr });
+      input.refreshCursor();
     }
-    drawOverlay(overlay!, { model, options, ...size, dpr, crosshair: crosshair.position(), separator: input.separator() }, model.layout());
+    drawTop();
     if (navigation.moving()) scheduleOverlay();
+  }
+
+  function drawTop(): void {
+    const layout = model.layout();
+    const top = layout && { context: overlay!, scene, panes: model.panes(), layout, dpr };
+    const font = { size: options.layout.fontSize, family: options.layout.fontFamily };
+    drawOverlay(
+      overlay!,
+      {
+        model,
+        options,
+        ...size,
+        dpr,
+        crosshair: crosshair.position(),
+        separator: input.separator(),
+        overPanes: () => top && drawTopPaneViews(top, titles, size.width, font),
+        overAxes: () => top && drawTopAxisViews(top),
+      },
+      layout,
+    );
   }
 
   function setSize(next: Size): void {
@@ -173,6 +243,10 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     model,
     options,
     dom,
+    primitives,
+    autoscaleInfo,
+    requestUpdate,
+    forgetRemoved: () => forgetRemoved(),
     assertAlive,
     change,
     ensureLayout,
@@ -207,13 +281,25 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     },
   };
   const timeScale = createTimeScaleApi(context);
-  const crosshair = createCrosshair({ model, options, ensureLayout, seriesApi: context.seriesApi, repaint: scheduleOverlay });
+  const crosshair = createCrosshair({
+    model,
+    options,
+    ensureLayout,
+    seriesApi: context.seriesApi,
+    scene,
+    // The fitted scales stand: only what is hovered changed.
+    redraw: schedule,
+    repaint: scheduleOverlay,
+  });
   const navigation = createNavigation({ model, options, now: () => host.now() });
   const input = createInput({ host, dom, model, options, crosshair, navigation, ensureLayout, change, repaint: scheduleOverlay });
 
-  /** Lets go of the objects of series that are gone. */
+  /** Lets go of the objects of series and panes that are gone, detaching their primitives. */
   function forgetRemoved(): void {
     const kept = new Set(model.panes().flatMap((pane) => pane.series));
+    const alive = new Set<unknown>([...kept].map((series) => seriesApis.get(series)));
+    for (const pane of model.panes()) alive.add(paneApis.get(pane));
+    for (const owner of primitives.owners()) if (!alive.has(owner)) primitives.release(owner);
     for (const [series, api] of seriesApis) {
       if (kept.has(series)) continue;
       seriesApis.delete(series);
@@ -248,12 +334,19 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     removeSeries(seriesApi) {
       const series = seriesByApi.get(seriesApi);
       if (!series) throw new Error('Series not found');
+      primitives.release(seriesApi);
       change(() => model.removeSeries(series));
       forgetRemoved();
       crosshair.refresh();
     },
     addPane: (preserveEmptyPane) => change(() => context.paneApi(model.addPane(preserveEmptyPane))),
     removePane(index) {
+      const pane = model.panes()[index];
+      // While they are still there for `detached` to read; the last pane stays.
+      if (pane && model.panes().length > 1) {
+        for (const series of pane.series) primitives.release(context.seriesApi(series));
+        primitives.release(context.paneApi(pane));
+      }
       change(() => model.removePane(index));
       forgetRemoved();
       crosshair.refresh();
@@ -292,6 +385,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       dom.remove();
       seriesApis.clear();
       seriesByApi.clear();
+      primitives.clear();
     },
     takeScreenshot() {
       // The WebGL canvas holds its picture only until the browser composites it, so it is drawn again and copied here.

@@ -1,11 +1,13 @@
 /**
- * Draws one frame: each pane's grid, series and price lines and the separators on the WebGL canvas, the axes on the
- * text canvas. It also measures what the axes need from that text. Renderers live as long as what they draw.
+ * Draws one frame: each pane's grid, series, price lines and primitives and the separators on the WebGL canvas, the
+ * axes on the text canvas. It also measures what the axes need from that text. Renderers live as long as what they draw.
  */
 import { CrosshairMode, type LineStyle } from 'lightweight-charts';
 import type { ChartModel, Series } from './model/chartModel';
 import type { Pane } from './model/panes';
 import type { PriceScale } from './model/priceScale';
+import { createLayers, type Surface } from './render/layers';
+import { areaTarget, groupPaints, priceAxisPaints, priceViewLabels, timeAxisPaints, timeViewLabels, type Scene } from './render/primitiveViews';
 import type { GlDevice } from './gl/device';
 import type { Region } from './gl/driver';
 import { createGridRenderer } from './render/grid';
@@ -13,7 +15,7 @@ import { createPriceLineRenderer } from './render/priceLines';
 import { createSeparatorRenderer } from './render/separators';
 import type { ChartState, PriceScaleLook, TimeScaleLook } from './options';
 import { lastValue, SERIES_VIEWS, styled, type SeriesView } from './seriesViews';
-import { drawAxes, priceAxisWidth, timeAxisHeight, type AxisLabel, type PriceAxis, type TextFont } from './textLayer';
+import { drawAxes, priceAxisWidth, timeAxisHeight, type AxisLabel, type AxisViews, type PriceAxis, type TextFont, type TitleBox, type ValueLabel } from './textLayer';
 
 export type Side = 'left' | 'right';
 
@@ -35,15 +37,28 @@ function gridScale(pane: Pane<Series>): PriceScale {
   return scales.find((s) => s.options().visible && !s.isUnused()) ?? pane.priceScales().find((s) => !s.isUnused()) ?? scales[0];
 }
 
-function axisLabels(model: ChartModel, pane: Pane<Series>, side: Side): AxisLabel[] {
-  const labels: AxisLabel[] = [];
-  for (const series of pane.series) {
-    const { lastValueVisible, title } = styled(series);
-    if (axisSide(pane, series) !== side || (!lastValueVisible && !title)) continue;
-    const last = lastValue(model, series, false);
-    if (last) labels.push({ y: last.y, color: last.color, value: lastValueVisible ? last.text : null, title });
-  }
-  return labels;
+/** A series' own label, its last value and title, when `side` shows it. */
+function lastValueLabel(model: ChartModel, pane: Pane<Series>, series: Series, side: Side): AxisLabel | null {
+  const { lastValueVisible, title } = styled(series);
+  if (axisSide(pane, series) !== side || (!lastValueVisible && !title)) return null;
+  const last = lastValue(model, series, false);
+  return last ? { y: last.y, color: last.color, value: lastValueVisible ? last.text : null, title } : null;
+}
+
+/** Everything labelled on one axis of a pane, series by series from the bottom: its own label, then its primitives'. */
+function axisLabels(model: ChartModel, scene: Scene, pane: Pane<Series>, side: Side): (AxisLabel | ValueLabel)[] {
+  return pane.series.flatMap((series) => {
+    const own = lastValueLabel(model, pane, series, side);
+    const primitives = priceViewLabels(scene, series, side).filter((label) => label.visible);
+    return own ? [own, ...primitives] : primitives;
+  });
+}
+
+/** The y that labels are moved away from: the last value of the first series on the axis' scale, as in the library. */
+function labelCenter(model: ChartModel, pane: Pane<Series>, scale: PriceScale): number {
+  const first = pane.series.find((series) => series.priceScale() === scale);
+  if (!first) return pane.getHeight() / 2;
+  return (first.visible() ? lastValue(model, first, false)?.y : undefined) ?? 0;
 }
 
 /** The longest labels the crosshair could put on a scale, so that its axis does not change width under the pointer. */
@@ -58,7 +73,7 @@ function crosshairExtremes(pane: Pane<Series>, scale: PriceScale, { crosshair }:
 }
 
 /** What each price axis needs: the widest of any pane's labels, and 0 when no pane shows that side. */
-export function measureAxisWidths(ctx: CanvasRenderingContext2D, model: ChartModel, options: ChartState): Record<Side, number> {
+export function measureAxisWidths(ctx: CanvasRenderingContext2D, model: ChartModel, options: ChartState, scene: Scene): Record<Side, number> {
   const widths = { left: 0, right: 0 };
   for (const side of ['left', 'right'] as const) {
     for (const pane of model.panes()) {
@@ -66,7 +81,11 @@ export function measureAxisWidths(ctx: CanvasRenderingContext2D, model: ChartMod
       if (!scale.options().visible) continue;
       const labels = scale.tickMarks().map((m) => m.label);
       labels.push(...crosshairExtremes(pane, scale, options));
-      for (const label of axisLabels(model, pane, side)) if (label.value !== null) labels.push(label.value);
+      for (const series of pane.series) {
+        const value = lastValueLabel(model, pane, series, side)?.value;
+        if (value != null) labels.push(value);
+        for (const label of priceViewLabels(scene, series, side)) labels.push(label.text);
+      }
       widths[side] = Math.max(widths[side], priceAxisWidth(ctx, fontOf(options), labels, scaleLook(scale).minimumWidth));
     }
   }
@@ -86,38 +105,41 @@ export interface Frame {
   dpr: number;
 }
 
-interface PaneRenderers {
-  grid: ReturnType<typeof createGridRenderer>;
-  priceLines: ReturnType<typeof createPriceLineRenderer>;
-}
+type PriceLines = ReturnType<typeof createPriceLineRenderer>;
 
-export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D) {
-  const paneRenderers = new Map<Pane<Series>, PaneRenderers>();
+export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, scene: Scene, surface: Surface) {
+  const grids = new Map<Pane<Series>, ReturnType<typeof createGridRenderer>>();
+  const priceLines = new Map<Series, PriceLines>();
+  const layers = createLayers(surface, device);
   const seriesViews = new Map<Series, SeriesView>();
   const separators = createSeparatorRenderer(device);
 
-  function prune(panes: readonly Pane<Series>[]): void {
-    const series = new Set(panes.flatMap((p) => p.series));
-    for (const [key, view] of seriesViews) {
-      if (series.has(key)) continue;
-      view.dispose();
-      seriesViews.delete(key);
-    }
-    for (const [key, renderers] of paneRenderers) {
-      if (panes.includes(key)) continue;
-      renderers.grid.dispose();
-      renderers.priceLines.dispose();
-      paneRenderers.delete(key);
+  function disposeGone<K>(renderers: Map<K, { dispose(): void }>, alive: ReadonlySet<K>): void {
+    for (const [key, renderer] of renderers) {
+      if (alive.has(key)) continue;
+      renderer.dispose();
+      renderers.delete(key);
     }
   }
 
-  function renderersOf(pane: Pane<Series>): PaneRenderers {
-    let renderers = paneRenderers.get(pane);
-    if (!renderers) {
-      renderers = { grid: createGridRenderer(device), priceLines: createPriceLineRenderer(device) };
-      paneRenderers.set(pane, renderers);
-    }
-    return renderers;
+  function prune(panes: readonly Pane<Series>[]): void {
+    const series = new Set(panes.flatMap((p) => p.series));
+    disposeGone(seriesViews, series);
+    disposeGone(priceLines, series);
+    disposeGone(grids, new Set(panes));
+    layers.prune(panes);
+  }
+
+  function gridOf(pane: Pane<Series>) {
+    let grid = grids.get(pane);
+    if (!grid) grids.set(pane, (grid = createGridRenderer(device)));
+    return grid;
+  }
+
+  function priceLinesOf(series: Series): PriceLines {
+    let renderer = priceLines.get(series);
+    if (!renderer) priceLines.set(series, (renderer = createPriceLineRenderer(device)));
+    return renderer;
   }
 
   function viewOf(series: Series): SeriesView {
@@ -131,10 +153,17 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D) {
     return view;
   }
 
+  /**
+   * One pane in the library's order: the primitives' bottom views, the grid, then series by series its body, price line
+   * and primitives' normal views (backgrounds of all of them first). Their top views are on the overlay.
+   */
   function drawPane({ model, options, dpr }: Frame, pane: Pane<Series>, region: Region, width: number, height: number): void {
-    const renderers = renderersOf(pane);
+    const layer = layers.pane(pane, region, { width, height });
+    for (const paint of groupPaints(scene, pane, 'bottom')) layer.draw(paint);
+
     const { vertLines, horzLines } = options.grid;
-    renderers.grid.update({
+    const grid = gridOf(pane);
+    grid.update({
       xs: model.timeScale().tickMarks().map((m) => m.x),
       ys: gridScale(pane).tickMarks().map((m) => m.y),
       width,
@@ -143,34 +172,72 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D) {
       vertLines,
       horzLines,
     });
-    renderers.grid.draw(region);
-
-    const env = { barSpacing: model.timeScale().options().barSpacing, dpr, paneHeight: height };
-    for (const series of pane.series) {
-      if (!series.visible()) continue;
-      const view = viewOf(series);
-      view.update(model, series, env);
-      view.draw(region);
+    if (vertLines.visible || horzLines.visible) {
+      layer.flush();
+      grid.draw(region);
     }
 
-    const lines = pane.series.flatMap((series) => {
+    const env = { barSpacing: model.timeScale().options().barSpacing, dpr, paneHeight: height };
+    const hovered = scene.hovered();
+    const paneOwner = scene.paneOwner(pane);
+    const owners = pane.series.map((series) => ({ series, owner: scene.seriesOwner(series) }));
+    for (const owner of [paneOwner, ...owners.map((o) => o.owner)]) {
+      for (const paint of scene.host.paneViews(owner, 'normal', 'drawBackground', hovered)) layer.draw(paint);
+    }
+    for (const paint of scene.host.paneViews(paneOwner, 'normal', 'draw', hovered)) layer.draw(paint);
+    for (const { series, owner } of owners) {
+      if (series.visible()) {
+        const view = viewOf(series);
+        view.update(model, series, env);
+        layer.flush();
+        view.draw(region);
+      }
       const o = styled(series);
       const last = o.priceLineVisible ? lastValue(model, series, o.priceLineSource === 0) : null;
-      return last ? [{ y: last.y, color: last.color, lineWidth: o.priceLineWidth, lineStyle: o.priceLineStyle as LineStyle }] : [];
-    });
-    renderers.priceLines.update({ lines, width, height, dpr });
-    renderers.priceLines.draw(region);
+      const line = priceLinesOf(series);
+      line.update({
+        lines: last ? [{ y: last.y, color: last.color, lineWidth: o.priceLineWidth, lineStyle: o.priceLineStyle as LineStyle }] : [],
+        width,
+        height,
+        dpr,
+      });
+      if (last) {
+        layer.flush();
+        line.draw(region);
+      }
+      for (const paint of scene.host.paneViews(owner, 'normal', 'draw', hovered)) layer.draw(paint);
+    }
+    layer.end();
   }
 
-  function axis(model: ChartModel, pane: Pane<Series>, side: Side): PriceAxis | null {
+  /** What primitives draw on an axis themselves, on the text canvas. */
+  function axisViews(dpr: number, paintsOf: (zOrder: 'bottom' | 'normal') => ReturnType<typeof priceAxisPaints>): AxisViews {
+    return (zOrder, area) => {
+      const paints = paintsOf(zOrder);
+      if (!paints.length) return;
+      const target = areaTarget(ctx, area, dpr);
+      for (const paint of paints) paint(target);
+    };
+  }
+
+  function axis({ model, dpr }: Frame, pane: Pane<Series>, side: Side): PriceAxis | null {
     const scale = pane.priceScale(side)!;
     if (!scale.options().visible) return null;
-    const { borderVisible, borderColor } = scaleLook(scale);
-    return { marks: scale.tickMarks(), labels: axisLabels(model, pane, side), borderVisible, borderColor };
+    const { borderVisible, borderColor, alignLabels } = scaleLook(scale);
+    return {
+      marks: scale.tickMarks(),
+      labels: axisLabels(model, scene, pane, side),
+      alignLabels: alignLabels !== false,
+      center: labelCenter(model, pane, scale),
+      borderVisible,
+      borderColor,
+      views: axisViews(dpr, (zOrder) => priceAxisPaints(scene, pane, side, zOrder)),
+    };
   }
 
   return {
-    paint(frame: Frame): void {
+    /** Returns each pane's titles, which the overlay writes again over the primitives' top views. */
+    paint(frame: Frame): TitleBox[][] {
       const { model, options, width, height, dpr } = frame;
       const panes = model.panes();
       prune(panes);
@@ -178,7 +245,7 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D) {
       ctx.clearRect(0, 0, Math.round(width * dpr), Math.round(height * dpr));
       device.clear();
       const layout = model.layout();
-      if (!width || !height || !layout) return;
+      if (!width || !height || !layout) return [];
 
       const rects = layout.panes.slice(0, panes.length);
       rects.forEach((rect, i) => {
@@ -195,7 +262,7 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D) {
 
       const last = rects[rects.length - 1];
       const time = timeLook(model);
-      drawAxes(ctx, {
+      return drawAxes(ctx, {
         width,
         dpr,
         font: fontOf(options),
@@ -203,7 +270,7 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D) {
         leftAxisWidth: layout.leftAxisWidth,
         rightAxisWidth: layout.rightAxisWidth,
         paneWidth: layout.paneWidth,
-        panes: rects.map((rect, i) => ({ ...rect, left: axis(model, panes[i], 'left'), right: axis(model, panes[i], 'right') })),
+        panes: rects.map((rect, i) => ({ ...rect, left: axis(frame, panes[i], 'left'), right: axis(frame, panes[i], 'right') })),
         time: layout.timeAxisHeight
           ? {
               top: last.top + last.height,
@@ -211,6 +278,8 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D) {
               marks: model.timeScale().tickMarks(),
               borderVisible: time.borderVisible,
               borderColor: time.borderColor,
+              labels: timeViewLabels(scene, panes),
+              views: axisViews(dpr, (zOrder) => timeAxisPaints(scene, panes, zOrder)),
             }
           : null,
       });

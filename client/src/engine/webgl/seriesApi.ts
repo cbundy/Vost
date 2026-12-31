@@ -43,7 +43,10 @@ export function createSeriesApi(context: ChartContext, series: Series): ISeriesA
     seriesType: () => series.seriesType(),
     seriesOrder: () => model.paneOf(series).series.indexOf(series),
     getPane: () => context.paneApi(model.paneOf(series)),
-    moveToPane: (paneIndex) => context.change(() => series.moveToPane(paneIndex)),
+    moveToPane(paneIndex) {
+      context.change(() => series.moveToPane(paneIndex));
+      context.forgetRemoved();
+    },
     setSeriesOrder: notImplemented('series.setSeriesOrder', 'not used by the app'),
     barsInLogicalRange: notImplemented('series.barsInLogicalRange', 'not used by the app'),
     pop: notImplemented('series.pop', 'not used by the app'),
@@ -51,8 +54,15 @@ export function createSeriesApi(context: ChartContext, series: Series): ISeriesA
     createPriceLine: notImplemented('series.createPriceLine', '#793'),
     removePriceLine: notImplemented('series.removePriceLine', '#793'),
     priceLines: notImplemented('series.priceLines', '#793'),
-    attachPrimitive: notImplemented('series.attachPrimitive', '#793'),
-    detachPrimitive: notImplemented('series.detachPrimitive', '#793'),
+    attachPrimitive(primitive) {
+      attached();
+      context.primitives.attach(api, primitive, api);
+      context.requestUpdate();
+    },
+    detachPrimitive(primitive) {
+      if (context.primitives.detach(api, primitive)) context.requestUpdate();
+    },
   };
+  series.extraAutoscale = ({ from, to }) => context.autoscaleInfo(api, from, to);
   return guarded(api, context.assertAlive);
 }
