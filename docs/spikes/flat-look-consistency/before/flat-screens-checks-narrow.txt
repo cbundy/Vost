@@ -1,0 +1,401 @@
+The scale:
+  nav: height 28, radius 6px, icon 16
+  bar: height 32, radius 6px, icon 16
+  rail: height 36, radius 6px, icon 24
+  segment: height 30, radius 6px
+  row: height 32, radius 6px, icon 16
+  field: height 34, radius 6px
+  tab: height 32, radius 0px, font 12px / 500
+  menu: radius 8px, padding 6px
+  popover: radius 8px, padding 12px
+  card: radius 8px
+  dialog: radius 12px
+  head: font 11px / 600
+  title: font 15px / 600
+Hover paints --hover and the pressed or selected state --active.
+
+Allow-list:
+  nav row: layout tab radius - a folder tab: round at the top only, and it joins the toolbar with the same 8px curve
+  nav row: trade radius - the left half of a split button
+  nav row: avatar radius - the account avatar is a circle
+  drawing rail: arrow height - a 16 by 24 arrow beside its 36px tool
+  drawing rail: arrow icon - a 6 by 10 arrow glyph, not an icon
+  toolbar: layout picker icon - a diagram of the layout (24 by 18), not an icon
+  layout picker: chosen layout height - a 30 by 24 tile of the picker grid, five to a row
+  layout picker: chosen layout icon - a diagram of the layout (24 by 18), not an icon
+  dock: account button icon - the 12px chevron of a drop-down, not an icon
+  dock: row radius - a table row spans the table: square
+  side panel: close height - the 44px touch target of the drawer and phone sheet
+  nav row: layout button height - a phone's 38px nav button
+  nav row: search height - a phone's 38px nav button
+  nav row: connection height - a phone's 38px nav button
+  nav row: inbox height - a phone's 38px nav button
+  side panel: section button height - a phone sheet's 34 by 36 touch target
+  side panel: chosen section height - a phone sheet's 34 by 36 touch target
+
+== Flat dark
+nav row: layout button [nav] h=38 radius=8px padding=0px 6px 0px 8px gap=4px icon=- font=12.5px / 600 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+    allowed: height 38, not 28 - a phone's 38px nav button
+nav row: search [nav] h=38 radius=8px padding=0px gap=8px icon=16x16 font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+    allowed: height 38, not 28 - a phone's 38px nav button
+nav row: connection [nav] h=38 radius=8px padding=0px gap=6px icon=- font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+    allowed: height 38, not 28 - a phone's 38px nav button
+nav row: trade [nav] h=28 radius=6px 0px 0px 6px padding=0px 9px gap=6px icon=- font=12.5px / 600 bg=rgb(17, 17, 17) hover=-
+    allowed: radius 6px 0px 0px 6px, not 6px - the left half of a split button
+nav row: inbox [nav] h=38 radius=8px padding=0px gap=6px icon=15x15 font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+    allowed: height 38, not 28 - a phone's 38px nav button
+nav row: avatar [nav] h=26 radius=50% padding=0px gap=6px icon=16x16 font=12.5px / 400 bg=rgb(28, 28, 28) hover=-
+    allowed: radius 50%, not 6px - the account avatar is a circle
+toolbar: symbol [bar] h=32 radius=6px padding=0px 8px gap=normal icon=- font=12.5px / 400 bg=rgb(17, 17, 17) hover=-
+toolbar: chosen interval [bar] h=32 radius=8px padding=0px 4px gap=6px icon=- font=12px / 600 bg=rgb(28, 28, 28) hover=-
+toolbar: indicators [bar] h=32 radius=8px padding=0px gap=0px icon=16x16 font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+toolbar: pinned button [bar] h=32 radius=8px padding=0px gap=6px icon=16x16 font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(255, 255, 255, 0.05)
+profile menu: popover [menu] h=276 radius=8px padding=8px gap=0px icon=- font=14px / 400 bg=rgb(26, 26, 26) hover=-
+profile menu: Settings row [row] h=32 radius=6px padding=0px 8px gap=8px icon=16x16 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+profile menu: Import row [row] h=32 radius=6px padding=0px 8px gap=8px icon=14x14 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+profile menu: Help row [row] h=32 radius=6px padding=0px 8px gap=8px icon=16x16 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+profile menu: GitHub row [row] h=32 radius=6px padding=0px 8px gap=8px icon=14x14 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+profile menu: group head [head] h=34 radius=0px padding=14px 8px 4px gap=normal icon=- font=11px / 700 bg=rgba(0, 0, 0, 0) hover=-
+profile menu: Appearance row [row] h=32 radius=6px padding=0px 8px gap=8px icon=16x16 font=14px / 400 bg=rgba(219, 219, 219, 0.07) hover=rgba(219, 219, 219, 0.07)
+look submenu: popover [menu] h=74 radius=8px padding=4px gap=normal icon=- font=14px / 400 bg=rgb(26, 26, 26) hover=-
+look submenu: row [row] h=32 radius=6px padding=0px 8px gap=8px icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+layout menu: popover [menu] h=405 radius=8px padding=6px gap=normal icon=- font=14px / 400 bg=rgb(26, 26, 26) hover=-
+layout menu: row [row] h=31 radius=6px padding=8px 10px gap=12px icon=- font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+layout menu: current layout [row] h=31 radius=6px padding=8px 10px gap=12px icon=- font=12.5px / 400 bg=rgba(219, 219, 219, 0.07) hover=-
+layout menu: switch row [row] h=34 radius=0px padding=8px 10px gap=normal icon=- font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=-
+layout menu: group head [head] h=22 radius=0px padding=6px 10px 2px gap=normal icon=- font=11px / 600 bg=rgba(0, 0, 0, 0) hover=-
+Panels menu: popover [menu] h=439 radius=8px padding=8px gap=6px 8px icon=- font=14px / 400 bg=rgb(26, 26, 26) hover=-
+Panels menu: row [row] h=32 radius=6px padding=0px 6px gap=8px icon=16x16 font=12.5px / 500 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+Panels menu: group head [head] h=25 radius=0px padding=8px 6px 4px gap=normal icon=- font=10.5px / 600 bg=rgba(0, 0, 0, 0) hover=-
+More menu: popover [menu] h=255 radius=8px padding=12px gap=10px icon=- font=14px / 400 bg=rgb(26, 26, 26) hover=-
+More menu: Range [row] h=32 radius=8px padding=0px 9px gap=6px icon=14x14 font=12.5px / 400 bg=rgb(17, 17, 17) hover=rgb(28, 28, 28)
+Range panel: popover [popover] h=249 radius=8px padding=12px gap=10px icon=- font=14px / 400 bg=rgb(26, 26, 26) hover=-
+Range panel: head [head] h=14 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+Range panel: date [field] h=34 radius=0px padding=0px 8px gap=normal icon=- font=14px / 400 bg=rgb(59, 59, 59) hover=-
+Range panel: preset [field] h=32 radius=8px padding=0px 9px gap=6px icon=- font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=-
+Range panel: Cancel [field] h=32 radius=8px padding=0px 9px gap=6px icon=- font=12.5px / 400 bg=rgb(17, 17, 17) hover=-
+Range panel: Apply [field] h=32 radius=8px padding=0px 9px gap=6px icon=- font=12.5px / 600 bg=rgb(242, 242, 242) hover=-
+connection list: popover [popover] h=787 radius=8px padding=10px gap=8px icon=- font=14px / 400 bg=rgb(26, 26, 26) hover=-
+connection list: title [title] h=17 radius=0px padding=0px gap=normal icon=- font=14px / 600 bg=rgba(0, 0, 0, 0) hover=-
+connection list: head button [nav] h=28 radius=6px padding=0px 9px gap=6px icon=- font=12.5px / 400 bg=rgb(17, 17, 17) hover=-
+side panel: section button [nav] h=36 radius=6px padding=0px gap=normal icon=16x16 font=14px / 600 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+    allowed: height 36, not 28 - a phone sheet's 34 by 36 touch target
+side panel: chosen section [nav] h=36 radius=6px padding=0px gap=normal icon=16x16 font=14px / 600 bg=rgba(219, 219, 219, 0.1) hover=-
+    allowed: height 36, not 28 - a phone sheet's 34 by 36 touch target
+side panel: close [nav] h=44 radius=4px padding=5px 7px gap=normal icon=- font=14px / 600 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+    allowed: height 44, not 28 - the 44px touch target of the drawer and phone sheet
+watchlist: title [head] h=23 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+watchlist: title button [nav] h=23 radius=6px padding=5px 7px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+watchlist: list select [field] h=31 radius=6px padding=6px 24px 6px 12px gap=0px icon=- font=14px / 400 bg=rgba(255, 255, 255, 0.03) hover=-
+watchlist: list button [field] h=26 radius=6px padding=5px 7px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+watchlist: column head [head] h=20 radius=6px padding=0px 4px gap=normal 4px icon=- font=10px / 400 bg=rgba(0, 0, 0, 0) hover=-
+watchlist: section head [head] h=31 radius=0px padding=6px 0px 2px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+watchlist: row [row] h=32 radius=6px padding=0px 4px gap=normal 4px icon=- font=12px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+watchlist: chosen row [row] h=32 radius=6px padding=0px 4px gap=normal 4px icon=- font=12px / 400 bg=rgba(219, 219, 219, 0.1) hover=-
+watchlist: symbol card [card] h=128 radius=8px padding=10px gap=normal icon=- font=12px / 400 bg=rgb(24, 24, 24) hover=-
+data: section head [head] h=20 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+data: button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgb(28, 28, 28) hover=-
+data: quiet button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+indicators: section head [head] h=20 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+indicators: card [card] h=42 radius=6px padding=7px 8px gap=normal icon=- font=14px / 400 bg=rgb(24, 24, 24) hover=-
+indicators: card button [nav] h=26 radius=6px padding=5px 7px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+indicators: add button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgb(28, 28, 28) hover=-
+objects: section head [head] h=14 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+objects: group head [head] h=15 radius=0px padding=0px gap=8px icon=- font=12px / 600 bg=rgba(0, 0, 0, 0) hover=-
+objects: row button [nav] h=24 radius=6px padding=3px 4px gap=normal icon=14x14 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+alerts: create button [field] h=34 radius=6px padding=5px 10px gap=8px icon=16x16 font=14px / 400 bg=rgb(17, 17, 17) hover=-
+alerts: search [nav] h=29 radius=6px padding=0px 8px gap=6px icon=16x16 font=14px / 400 bg=rgb(17, 17, 17) hover=-
+alerts: tool button [nav] h=28 radius=6px padding=0px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+alerts: tab strip [field] h=33 radius=6px padding=2px gap=2px icon=- font=14px / 400 bg=rgb(17, 17, 17) hover=-
+alerts: chosen tab [segment] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(219, 219, 219, 0.1) hover=-
+alerts: other tab [segment] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+dock: tab [tab] h=32 radius=0px padding=0px 9px gap=7px icon=- font=12px / 500 bg=rgba(0, 0, 0, 0) hover=-
+dock: chosen tab [tab] h=32 radius=0px padding=0px 9px gap=7px icon=- font=12px / 500 bg=rgba(0, 0, 0, 0) hover=-
+dock: account button [nav] h=28 radius=6px padding=0px 9px gap=6px icon=12x12 font=13px / 400 bg=rgb(17, 17, 17) hover=rgb(28, 28, 28)
+    allowed: icon 12, not 16 - the 12px chevron of a drop-down, not an icon
+dock: strip button [nav] h=28 radius=6px padding=0px gap=normal icon=16x16 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+dock: column head [head] h=32 radius=0px padding=0px 10px gap=normal icon=- font=11px / 600 bg=rgb(17, 17, 17) hover=-
+dock: row [row] h=32 radius=0px padding=0px gap=normal icon=- font=12px / 400 bg=rgba(0, 0, 0, 0) hover=-
+    allowed: radius 0px, not 6px - a table row spans the table: square
+backtest form: select [field] h=34 radius=6px padding=6px 24px 6px 12px gap=0px icon=- font=14px / 400 bg=rgba(255, 255, 255, 0.03) hover=-
+backtest form: input [field] h=34 radius=6px padding=5px 8px gap=normal icon=- font=14px / 400 bg=rgba(255, 255, 255, 0.03) hover=-
+backtest form: preset [field] h=34 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=-
+backtest form: Run [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 600 bg=rgb(242, 242, 242) hover=-
+Settings: dialog [dialog] h=828 radius=12px padding=0px gap=normal icon=- font=14px / 400 bg=rgb(17, 17, 17) hover=-
+Settings: title [title] h=21 radius=0px padding=0px gap=normal icon=- font=18px / 600 bg=rgba(0, 0, 0, 0) hover=-
+Settings: close [nav] h=28 radius=6px padding=0px gap=6px icon=- font=18px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+Settings: page [row] h=32 radius=6px padding=0px 8px gap=9px icon=14x14 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+Settings: chosen page [row] h=32 radius=6px padding=0px 8px gap=9px icon=14x14 font=14px / 400 bg=rgb(242, 242, 242) hover=-
+Settings: card [card] h=139 radius=10px padding=16px gap=20px 16px icon=- font=14px / 400 bg=color(srgb 0.0882353 0.0882353 0.0882353) hover=-
+CSV import: dialog [dialog] h=433 radius=12px padding=0px gap=normal icon=- font=14px / 400 bg=rgb(17, 17, 17) hover=-
+CSV import: title [title] h=38 radius=0px padding=0px gap=normal icon=- font=15px / 700 bg=rgba(0, 0, 0, 0) hover=-
+CSV import: close [nav] h=26 radius=6px padding=5px 7px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+CSV import: drop area [card] h=169 radius=10px padding=30px gap=normal icon=- font=14px / 400 bg=rgba(10, 10, 10, 0.5) hover=-
+CSV import: footer button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=-
+CSV import: confirm [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 600 bg=rgb(242, 242, 242) hover=-
+Inbox: dialog [dialog] h=192 radius=12px padding=0px gap=normal icon=- font=14px / 400 bg=rgb(17, 17, 17) hover=-
+Inbox: title [title] h=19 radius=0px padding=0px gap=normal icon=- font=15px / 700 bg=rgba(0, 0, 0, 0) hover=-
+Inbox: close [nav] h=26 radius=6px padding=5px 7px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(219, 219, 219, 0.07)
+Inbox: footer button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgb(28, 28, 28) hover=-
+
+== Flat light
+nav row: layout button [nav] h=38 radius=8px padding=0px 6px 0px 8px gap=4px icon=- font=12.5px / 600 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+    allowed: height 38, not 28 - a phone's 38px nav button
+nav row: search [nav] h=38 radius=8px padding=0px gap=8px icon=16x16 font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+    allowed: height 38, not 28 - a phone's 38px nav button
+nav row: connection [nav] h=38 radius=8px padding=0px gap=6px icon=- font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+    allowed: height 38, not 28 - a phone's 38px nav button
+nav row: trade [nav] h=28 radius=6px 0px 0px 6px padding=0px 9px gap=6px icon=- font=12.5px / 600 bg=rgb(236, 236, 240) hover=-
+    allowed: radius 6px 0px 0px 6px, not 6px - the left half of a split button
+nav row: inbox [nav] h=38 radius=8px padding=0px gap=6px icon=15x15 font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+    allowed: height 38, not 28 - a phone's 38px nav button
+nav row: avatar [nav] h=26 radius=50% padding=0px gap=6px icon=16x16 font=12.5px / 400 bg=rgb(234, 234, 234) hover=-
+    allowed: radius 50%, not 6px - the account avatar is a circle
+toolbar: symbol [bar] h=32 radius=6px padding=0px 8px gap=normal icon=- font=12.5px / 400 bg=rgb(236, 236, 240) hover=-
+toolbar: chosen interval [bar] h=32 radius=8px padding=0px 4px gap=6px icon=- font=12px / 600 bg=rgb(234, 234, 234) hover=-
+toolbar: indicators [bar] h=32 radius=8px padding=0px gap=0px icon=16x16 font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+toolbar: pinned button [bar] h=32 radius=8px padding=0px gap=6px icon=16x16 font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+profile menu: popover [menu] h=276 radius=8px padding=8px gap=0px icon=- font=14px / 400 bg=rgb(255, 255, 255) hover=-
+profile menu: Settings row [row] h=32 radius=6px padding=0px 8px gap=8px icon=16x16 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+profile menu: Import row [row] h=32 radius=6px padding=0px 8px gap=8px icon=14x14 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+profile menu: Help row [row] h=32 radius=6px padding=0px 8px gap=8px icon=16x16 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+profile menu: GitHub row [row] h=32 radius=6px padding=0px 8px gap=8px icon=14x14 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+profile menu: group head [head] h=34 radius=0px padding=14px 8px 4px gap=normal icon=- font=11px / 700 bg=rgba(0, 0, 0, 0) hover=-
+profile menu: Appearance row [row] h=32 radius=6px padding=0px 8px gap=8px icon=16x16 font=14px / 400 bg=rgba(22, 22, 22, 0.05) hover=rgba(22, 22, 22, 0.05)
+look submenu: popover [menu] h=74 radius=8px padding=4px gap=normal icon=- font=14px / 400 bg=rgb(255, 255, 255) hover=-
+look submenu: row [row] h=32 radius=6px padding=0px 8px gap=8px icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+layout menu: popover [menu] h=405 radius=8px padding=6px gap=normal icon=- font=14px / 400 bg=rgb(255, 255, 255) hover=-
+layout menu: row [row] h=31 radius=6px padding=8px 10px gap=12px icon=- font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+layout menu: current layout [row] h=31 radius=6px padding=8px 10px gap=12px icon=- font=12.5px / 400 bg=rgba(22, 22, 22, 0.05) hover=-
+layout menu: switch row [row] h=34 radius=0px padding=8px 10px gap=normal icon=- font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=-
+layout menu: group head [head] h=22 radius=0px padding=6px 10px 2px gap=normal icon=- font=11px / 600 bg=rgba(0, 0, 0, 0) hover=-
+Panels menu: popover [menu] h=439 radius=8px padding=8px gap=6px 8px icon=- font=14px / 400 bg=rgb(255, 255, 255) hover=-
+Panels menu: row [row] h=32 radius=6px padding=0px 6px gap=8px icon=16x16 font=12.5px / 500 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+Panels menu: group head [head] h=25 radius=0px padding=8px 6px 4px gap=normal icon=- font=10.5px / 600 bg=rgba(0, 0, 0, 0) hover=-
+More menu: popover [menu] h=255 radius=8px padding=12px gap=10px icon=- font=14px / 400 bg=rgb(255, 255, 255) hover=-
+More menu: Range [row] h=32 radius=8px padding=0px 9px gap=6px icon=14x14 font=12.5px / 400 bg=rgb(236, 236, 240) hover=rgb(234, 234, 234)
+Range panel: popover [popover] h=249 radius=8px padding=12px gap=10px icon=- font=14px / 400 bg=rgb(255, 255, 255) hover=-
+Range panel: head [head] h=14 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+Range panel: date [field] h=34 radius=0px padding=0px 8px gap=normal icon=- font=14px / 400 bg=rgb(255, 255, 255) hover=-
+Range panel: preset [field] h=32 radius=8px padding=0px 9px gap=6px icon=- font=12.5px / 400 bg=rgba(0, 0, 0, 0) hover=-
+Range panel: Cancel [field] h=32 radius=8px padding=0px 9px gap=6px icon=- font=12.5px / 400 bg=rgb(236, 236, 240) hover=-
+Range panel: Apply [field] h=32 radius=8px padding=0px 9px gap=6px icon=- font=12.5px / 600 bg=rgb(23, 24, 28) hover=-
+connection list: popover [popover] h=787 radius=8px padding=10px gap=8px icon=- font=14px / 400 bg=rgb(255, 255, 255) hover=-
+connection list: title [title] h=17 radius=0px padding=0px gap=normal icon=- font=14px / 600 bg=rgba(0, 0, 0, 0) hover=-
+connection list: head button [nav] h=28 radius=6px padding=0px 9px gap=6px icon=- font=12.5px / 400 bg=rgb(236, 236, 240) hover=-
+side panel: section button [nav] h=36 radius=6px padding=0px gap=normal icon=16x16 font=14px / 600 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+    allowed: height 36, not 28 - a phone sheet's 34 by 36 touch target
+side panel: chosen section [nav] h=36 radius=6px padding=0px gap=normal icon=16x16 font=14px / 600 bg=rgba(22, 22, 22, 0.09) hover=-
+    allowed: height 36, not 28 - a phone sheet's 34 by 36 touch target
+side panel: close [nav] h=44 radius=4px padding=5px 7px gap=normal icon=- font=14px / 600 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+    allowed: height 44, not 28 - the 44px touch target of the drawer and phone sheet
+watchlist: title [head] h=23 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+watchlist: title button [nav] h=23 radius=6px padding=5px 7px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+watchlist: list select [field] h=31 radius=6px padding=6px 24px 6px 12px gap=0px icon=- font=14px / 400 bg=rgba(0, 0, 0, 0.03) hover=-
+watchlist: list button [field] h=26 radius=6px padding=5px 7px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+watchlist: column head [head] h=20 radius=6px padding=0px 4px gap=normal 4px icon=- font=10px / 400 bg=rgba(0, 0, 0, 0) hover=-
+watchlist: section head [head] h=31 radius=0px padding=6px 0px 2px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+watchlist: row [row] h=32 radius=6px padding=0px 4px gap=normal 4px icon=- font=12px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+watchlist: chosen row [row] h=32 radius=6px padding=0px 4px gap=normal 4px icon=- font=12px / 400 bg=rgba(22, 22, 22, 0.09) hover=-
+watchlist: symbol card [card] h=128 radius=8px padding=10px gap=normal icon=- font=12px / 400 bg=rgb(234, 234, 234) hover=-
+data: section head [head] h=20 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+data: button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgb(234, 234, 234) hover=-
+data: quiet button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+indicators: section head [head] h=20 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+indicators: card [card] h=42 radius=6px padding=7px 8px gap=normal icon=- font=14px / 400 bg=rgb(234, 234, 234) hover=-
+indicators: card button [nav] h=26 radius=6px padding=5px 7px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+indicators: add button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgb(234, 234, 234) hover=-
+objects: section head [head] h=14 radius=0px padding=0px gap=normal icon=- font=11px / 400 bg=rgba(0, 0, 0, 0) hover=-
+objects: group head [head] h=15 radius=0px padding=0px gap=8px icon=- font=12px / 600 bg=rgba(0, 0, 0, 0) hover=-
+objects: row button [nav] h=24 radius=6px padding=3px 4px gap=normal icon=14x14 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+alerts: create button [field] h=34 radius=6px padding=5px 10px gap=8px icon=16x16 font=14px / 400 bg=rgb(236, 236, 240) hover=-
+alerts: search [nav] h=29 radius=6px padding=0px 8px gap=6px icon=16x16 font=14px / 400 bg=rgb(236, 236, 240) hover=-
+alerts: tool button [nav] h=28 radius=6px padding=0px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+alerts: tab strip [field] h=33 radius=6px padding=2px gap=2px icon=- font=14px / 400 bg=rgb(236, 236, 240) hover=-
+alerts: chosen tab [segment] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(22, 22, 22, 0.09) hover=-
+alerts: other tab [segment] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+dock: tab [tab] h=32 radius=0px padding=0px 9px gap=7px icon=- font=12px / 500 bg=rgba(0, 0, 0, 0) hover=-
+dock: chosen tab [tab] h=32 radius=0px padding=0px 9px gap=7px icon=- font=12px / 500 bg=rgba(0, 0, 0, 0) hover=-
+dock: account button [nav] h=28 radius=6px padding=0px 9px gap=6px icon=12x12 font=13px / 400 bg=rgb(236, 236, 240) hover=rgb(234, 234, 234)
+    allowed: icon 12, not 16 - the 12px chevron of a drop-down, not an icon
+dock: strip button [nav] h=28 radius=6px padding=0px gap=normal icon=16x16 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+dock: column head [head] h=32 radius=0px padding=0px 10px gap=normal icon=- font=11px / 600 bg=rgb(236, 236, 240) hover=-
+dock: row [row] h=32 radius=0px padding=0px gap=normal icon=- font=12px / 400 bg=rgba(0, 0, 0, 0) hover=-
+    allowed: radius 0px, not 6px - a table row spans the table: square
+backtest form: select [field] h=34 radius=6px padding=6px 24px 6px 12px gap=0px icon=- font=14px / 400 bg=rgba(0, 0, 0, 0.03) hover=-
+backtest form: input [field] h=34 radius=6px padding=5px 8px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0.03) hover=-
+backtest form: preset [field] h=34 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=-
+backtest form: Run [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 600 bg=rgb(23, 24, 28) hover=-
+Settings: dialog [dialog] h=828 radius=12px padding=0px gap=normal icon=- font=14px / 400 bg=rgb(236, 236, 240) hover=-
+Settings: title [title] h=21 radius=0px padding=0px gap=normal icon=- font=18px / 600 bg=rgba(0, 0, 0, 0) hover=-
+Settings: close [nav] h=28 radius=6px padding=0px gap=6px icon=- font=18px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+Settings: page [row] h=32 radius=6px padding=0px 8px gap=9px icon=14x14 font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+Settings: chosen page [row] h=32 radius=6px padding=0px 8px gap=9px icon=14x14 font=14px / 400 bg=rgb(23, 24, 28) hover=-
+Settings: card [card] h=139 radius=10px padding=16px gap=20px 16px icon=- font=14px / 400 bg=rgb(247, 247, 247) hover=-
+CSV import: dialog [dialog] h=433 radius=12px padding=0px gap=normal icon=- font=14px / 400 bg=rgb(236, 236, 240) hover=-
+CSV import: title [title] h=38 radius=0px padding=0px gap=normal icon=- font=15px / 700 bg=rgba(0, 0, 0, 0) hover=-
+CSV import: close [nav] h=26 radius=6px padding=5px 7px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+CSV import: drop area [card] h=169 radius=10px padding=30px gap=normal icon=- font=14px / 400 bg=rgba(255, 255, 255, 0.5) hover=-
+CSV import: footer button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=-
+CSV import: confirm [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 600 bg=rgb(23, 24, 28) hover=-
+Inbox: dialog [dialog] h=192 radius=12px padding=0px gap=normal icon=- font=14px / 400 bg=rgb(236, 236, 240) hover=-
+Inbox: title [title] h=19 radius=0px padding=0px gap=normal icon=- font=15px / 700 bg=rgba(0, 0, 0, 0) hover=-
+Inbox: close [nav] h=26 radius=6px padding=5px 7px gap=normal icon=- font=14px / 400 bg=rgba(0, 0, 0, 0) hover=rgba(22, 22, 22, 0.05)
+Inbox: footer button [field] h=29 radius=6px padding=5px 10px gap=normal icon=- font=14px / 400 bg=rgb(234, 234, 234) hover=-
+
+mismatches: 155
+dark nav row: layout button radius: 8px (want 6px)
+dark nav row: search radius: 8px (want 6px)
+dark nav row: connection radius: 8px (want 6px)
+dark nav row: inbox radius: 8px (want 6px)
+dark nav row: inbox icon: 15 (want 16)
+dark nav row: avatar height: 26 (want 28)
+dark toolbar: chosen interval radius: 8px (want 6px)
+dark toolbar: chosen interval selected: rgb(28, 28, 28) (want rgba(219, 219, 219, 0.1))
+dark toolbar: indicators radius: 8px (want 6px)
+dark toolbar: pinned button radius: 8px (want 6px)
+dark toolbar: pinned button hover: rgba(255, 255, 255, 0.05) (want rgba(219, 219, 219, 0.07))
+dark profile menu: popover padding: 8px (want 6px)
+dark profile menu: Import row icon: 14 (want 16)
+dark profile menu: GitHub row icon: 14 (want 16)
+dark profile menu: group head font: 11px / 700 (want 11px / 600)
+dark look submenu: popover padding: 4px (want 6px)
+dark layout menu: row height: 31 (want 32)
+dark layout menu: row padding: 8px 10px (want 0px 8px)
+dark layout menu: current layout height: 31 (want 32)
+dark layout menu: current layout padding: 8px 10px (want 0px 8px)
+dark layout menu: current layout selected: rgba(219, 219, 219, 0.07) (want rgba(219, 219, 219, 0.1))
+dark layout menu: switch row height: 34 (want 32)
+dark layout menu: switch row radius: 0px (want 6px)
+dark layout menu: switch row padding: 8px 10px (want 0px 8px)
+dark Panels menu: popover padding: 8px (want 6px)
+dark Panels menu: row padding: 0px 6px (want 0px 8px)
+dark Panels menu: group head font: 10.5px / 600 (want 11px / 600)
+dark More menu: popover padding: 12px (want 6px)
+dark More menu: Range radius: 8px (want 6px)
+dark More menu: Range icon: 14 (want 16)
+dark More menu: Range hover: rgb(28, 28, 28) (want rgba(219, 219, 219, 0.07))
+dark Range panel: head font: 11px / 400 (want 11px / 600)
+dark Range panel: date radius: 0px (want 6px)
+dark Range panel: preset height: 32 (want 34)
+dark Range panel: preset radius: 8px (want 6px)
+dark Range panel: Cancel height: 32 (want 34)
+dark Range panel: Cancel radius: 8px (want 6px)
+dark Range panel: Apply height: 32 (want 34)
+dark Range panel: Apply radius: 8px (want 6px)
+dark connection list: popover padding: 10px (want 12px)
+dark connection list: title font: 14px / 600 (want 15px / 600)
+dark side panel: close radius: 4px (want 6px)
+dark watchlist: title font: 11px / 400 (want 11px / 600)
+dark watchlist: title button height: 23 (want 28)
+dark watchlist: list select height: 31 (want 34)
+dark watchlist: list button height: 26 (want 34)
+dark watchlist: column head font: 10px / 400 (want 11px / 600)
+dark watchlist: section head font: 11px / 400 (want 11px / 600)
+dark data: section head font: 11px / 400 (want 11px / 600)
+dark data: button height: 29 (want 34)
+dark data: quiet button height: 29 (want 34)
+dark indicators: section head font: 11px / 400 (want 11px / 600)
+dark indicators: card radius: 6px (want 8px)
+dark indicators: card button height: 26 (want 28)
+dark indicators: add button height: 29 (want 34)
+dark objects: section head font: 11px / 400 (want 11px / 600)
+dark objects: group head font: 12px / 600 (want 11px / 600)
+dark objects: row button height: 24 (want 28)
+dark objects: row button icon: 14 (want 16)
+dark alerts: search height: 29 (want 28)
+dark alerts: tab strip height: 33 (want 34)
+dark alerts: chosen tab height: 29 (want 30)
+dark alerts: other tab height: 29 (want 30)
+dark dock: account button hover: rgb(28, 28, 28) (want rgba(219, 219, 219, 0.07))
+dark backtest form: Run height: 29 (want 34)
+dark Settings: title font: 18px / 600 (want 15px / 600)
+dark Settings: page icon: 14 (want 16)
+dark Settings: chosen page icon: 14 (want 16)
+dark Settings: chosen page selected: rgb(242, 242, 242) (want rgba(219, 219, 219, 0.1))
+dark Settings: card radius: 10px (want 8px)
+dark CSV import: title font: 15px / 700 (want 15px / 600)
+dark CSV import: close height: 26 (want 28)
+dark CSV import: drop area radius: 10px (want 8px)
+dark CSV import: footer button height: 29 (want 34)
+dark CSV import: confirm height: 29 (want 34)
+dark Inbox: title font: 15px / 700 (want 15px / 600)
+dark Inbox: close height: 26 (want 28)
+dark Inbox: footer button height: 29 (want 34)
+light nav row: layout button radius: 8px (want 6px)
+light nav row: search radius: 8px (want 6px)
+light nav row: connection radius: 8px (want 6px)
+light nav row: inbox radius: 8px (want 6px)
+light nav row: inbox icon: 15 (want 16)
+light nav row: avatar height: 26 (want 28)
+light toolbar: chosen interval radius: 8px (want 6px)
+light toolbar: chosen interval selected: rgb(234, 234, 234) (want rgba(22, 22, 22, 0.09))
+light toolbar: indicators radius: 8px (want 6px)
+light toolbar: pinned button radius: 8px (want 6px)
+light profile menu: popover padding: 8px (want 6px)
+light profile menu: Import row icon: 14 (want 16)
+light profile menu: GitHub row icon: 14 (want 16)
+light profile menu: group head font: 11px / 700 (want 11px / 600)
+light look submenu: popover padding: 4px (want 6px)
+light layout menu: row height: 31 (want 32)
+light layout menu: row padding: 8px 10px (want 0px 8px)
+light layout menu: current layout height: 31 (want 32)
+light layout menu: current layout padding: 8px 10px (want 0px 8px)
+light layout menu: current layout selected: rgba(22, 22, 22, 0.05) (want rgba(22, 22, 22, 0.09))
+light layout menu: switch row height: 34 (want 32)
+light layout menu: switch row radius: 0px (want 6px)
+light layout menu: switch row padding: 8px 10px (want 0px 8px)
+light Panels menu: popover padding: 8px (want 6px)
+light Panels menu: row padding: 0px 6px (want 0px 8px)
+light Panels menu: group head font: 10.5px / 600 (want 11px / 600)
+light More menu: popover padding: 12px (want 6px)
+light More menu: Range radius: 8px (want 6px)
+light More menu: Range icon: 14 (want 16)
+light More menu: Range hover: rgb(234, 234, 234) (want rgba(22, 22, 22, 0.05))
+light Range panel: head font: 11px / 400 (want 11px / 600)
+light Range panel: date radius: 0px (want 6px)
+light Range panel: preset height: 32 (want 34)
+light Range panel: preset radius: 8px (want 6px)
+light Range panel: Cancel height: 32 (want 34)
+light Range panel: Cancel radius: 8px (want 6px)
+light Range panel: Apply height: 32 (want 34)
+light Range panel: Apply radius: 8px (want 6px)
+light connection list: popover padding: 10px (want 12px)
+light connection list: title font: 14px / 600 (want 15px / 600)
+light side panel: close radius: 4px (want 6px)
+light watchlist: title font: 11px / 400 (want 11px / 600)
+light watchlist: title button height: 23 (want 28)
+light watchlist: list select height: 31 (want 34)
+light watchlist: list button height: 26 (want 34)
+light watchlist: column head font: 10px / 400 (want 11px / 600)
+light watchlist: section head font: 11px / 400 (want 11px / 600)
+light data: section head font: 11px / 400 (want 11px / 600)
+light data: button height: 29 (want 34)
+light data: quiet button height: 29 (want 34)
+light indicators: section head font: 11px / 400 (want 11px / 600)
+light indicators: card radius: 6px (want 8px)
+light indicators: card button height: 26 (want 28)
+light indicators: add button height: 29 (want 34)
+light objects: section head font: 11px / 400 (want 11px / 600)
+light objects: group head font: 12px / 600 (want 11px / 600)
+light objects: row button height: 24 (want 28)
+light objects: row button icon: 14 (want 16)
+light alerts: search height: 29 (want 28)
+light alerts: tab strip height: 33 (want 34)
+light alerts: chosen tab height: 29 (want 30)
+light alerts: other tab height: 29 (want 30)
+light dock: account button hover: rgb(234, 234, 234) (want rgba(22, 22, 22, 0.05))
+light backtest form: Run height: 29 (want 34)
+light Settings: title font: 18px / 600 (want 15px / 600)
+light Settings: page icon: 14 (want 16)
+light Settings: chosen page icon: 14 (want 16)
+light Settings: chosen page selected: rgb(23, 24, 28) (want rgba(22, 22, 22, 0.09))
+light Settings: card radius: 10px (want 8px)
+light CSV import: title font: 15px / 700 (want 15px / 600)
+light CSV import: close height: 26 (want 28)
+light CSV import: drop area radius: 10px (want 8px)
+light CSV import: footer button height: 29 (want 34)
+light CSV import: confirm height: 29 (want 34)
+light Inbox: title font: 15px / 700 (want 15px / 600)
+light Inbox: close height: 26 (want 28)
+light Inbox: footer button height: 29 (want 34)

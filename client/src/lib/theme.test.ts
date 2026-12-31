@@ -436,6 +436,44 @@ describe('Flat look', () => {
     expect(main.indexOf('themes/flat.css')).toBeGreaterThan(main.indexOf('themes/modes.css'));
   });
 
+  /** Every declaration of `prop` in flat.css, with the rule's selectors. */
+  const flatDecls = (prop: RegExp) =>
+    flatRules.flatMap((r) => r.body.split(';').flatMap((d) => {
+      const m = /^\s*([-\w]+)\s*:\s*([\s\S]*?)\s*$/.exec(d);
+      return m && prop.test(m[1]) ? [{ at: r.selectors.join(', '), selectors: r.selectors, value: m[2] }] : [];
+    }));
+
+  it('keeps flat.css on one scale: corners, control heights and hover grounds come from the tokens', () => {
+    const radii = flatDecls(/^border(-[a-z]+)*-radius$/);
+    expect(radii.length).toBeGreaterThan(5);
+    for (const d of radii) expect(d.value, d.at).toMatch(/^(var\(--radius(-sm|-lg)?\)|0|50%)$/);
+
+    const heights = flatDecls(/^(min-)?height$/);
+    expect(heights.length).toBeGreaterThan(10);
+    const allowed = [
+      'var(--control-h)',
+      'var(--flat-head-h)',
+      'var(--flat-row-h)',
+      // a tab 2px inside a --control-h strip
+      'calc(var(--control-h) - 4px)',
+      // a phone's nav button (the connection light beside it)
+      '38px',
+      // an input that fills its box
+      '100%',
+    ];
+    for (const d of heights) {
+      // Icon boxes are not controls: every one Flat sets is 16px.
+      if (d.selectors.every((one) => / svg$| > svg$/.test(one))) expect(d.value, d.at).toBe('16px');
+      else expect(allowed, `${d.at}: ${d.value}`).toContain(d.value);
+    }
+    expect(flatDecls(/^--flat-(head|row)-h$/).map((d) => d.value)).toEqual(['28px', '32px']);
+
+    const hovers = flatDecls(/^background(-color)?$/).filter((d) => d.selectors.some((one) => one.includes(':hover')));
+    expect(hovers.length).toBeGreaterThan(2);
+    for (const d of hovers) expect(d.value, d.at).toBe('var(--hover)');
+    expect(flatCss).not.toMatch(/var\(--hover\s*,/);
+  });
+
   for (const mode of MODE_IDS) {
     it(`${mode}: its JS palette equals what the sheets paint`, () => {
       for (const [key, cssVar] of Object.entries(THEME_CSS_VARS)) expect(flatColor(mode, cssVar).toLowerCase(), cssVar).toBe(modeColors(mode, 'flat')[key as keyof ThemeColors]);
