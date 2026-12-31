@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { SIGNAL_FAMILIES } from './engine';
 import { getStrategy } from '../lib/backtest/strategies';
 import { blocker, type FormErrors } from './form';
@@ -34,6 +35,8 @@ interface Props {
   run: RunState;
   onFind: () => void;
   onCancel: () => void;
+  /** Why the last run failed, shown at the foot of the card. */
+  children?: ReactNode;
 }
 
 export const ON_SERVER = 'Running on the server; it keeps going if you close the page.';
@@ -50,7 +53,7 @@ const toggle = (list: string[], v: string): string[] => (list.includes(v) ? list
 
 export const familyName = (id: string | null): string => (id ? getStrategy(id).name : 'Other readings');
 
-export function TargetsForm({ form, onChange, sets, chosen, onChosen, errors, trades, run, onFind, onCancel }: Props) {
+export function TargetsForm({ form, onChange, sets, chosen, onChosen, errors, trades, run, onFind, onCancel, children }: Props) {
   const set = <K extends keyof FindForm>(k: K, v: FindForm[K]) => onChange({ ...form, [k]: v });
   const reason = blocker(errors, form.families, trades);
   const field = (k: keyof FormErrors, label: string, unit: string, hint?: string) => (
@@ -117,7 +120,7 @@ export function TargetsForm({ form, onChange, sets, chosen, onChosen, errors, tr
     </div>
   );
   return (
-    <section className="sm-find" aria-label="Find a strategy">
+    <section className="sm-card sm-find" aria-label="Find a strategy">
       <h2>Find a strategy</h2>
       <div className="sm-form">
         <fieldset disabled={run.running}>
@@ -188,7 +191,7 @@ export function TargetsForm({ form, onChange, sets, chosen, onChosen, errors, tr
             Cancel
           </button>
         ) : (
-          <button type="button" className="sm-primary" onClick={onFind} disabled={reason !== null}>
+          <button type="button" className="primary" onClick={onFind} disabled={reason !== null}>
             Find a strategy
           </button>
         )}
@@ -204,6 +207,7 @@ export function TargetsForm({ form, onChange, sets, chosen, onChosen, errors, tr
           {run.onPage && <span className="sm-note sm-warn">Running on this page; it may pause while it works.</span>}
         </div>
       )}
+      {children}
     </section>
   );
 }

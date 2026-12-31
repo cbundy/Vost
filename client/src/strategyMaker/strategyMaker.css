@@ -7,28 +7,82 @@
   overflow-y: auto;
   background: var(--bg);
   color: var(--text);
+  accent-color: var(--primary-bg);
 }
 .sm-head {
-  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 48px;
+  padding: 0 16px;
+  background: var(--panel);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+}
+.sm-head-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
 }
 .sm-head h1 {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .sm-head p {
-  margin: 2px 0 0;
+  margin: 0;
   color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sm-head .sm-back {
+  margin-left: auto;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sm-head .sm-back:hover {
+  background: var(--hover);
+  color: var(--ink-strong);
+}
+.sm-head .sm-back:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+@media (max-width: 700px) {
+  .sm-head p {
+    display: none;
+  }
+}
+/* Every section of the page is one of these; the space between them is .sm-main's gap. */
+.sm-card {
+  margin: 0;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.sm-card h2,
+.sm-card h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sm-card > p:last-child,
+.sm-card > .sm-res-block:last-child > p:last-child {
+  margin-bottom: 0;
 }
 .sm-picker {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 24px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
 }
 .sm-group {
   display: flex;
@@ -51,26 +105,38 @@
   width: 150px;
 }
 .sm-group input[type='file'] {
+  box-sizing: border-box;
   max-width: 100%;
   width: 220px;
+  height: var(--control-h);
+  padding-top: 3px;
+}
+.sm-group button {
+  min-height: var(--control-h);
+}
+/* The theme boxes a field with no type but leaves it the browser's own padding. */
+.sm-page input:not([type]) {
+  padding: 5px 8px;
 }
 .sm-note {
   color: var(--muted);
   align-self: center;
 }
 .sm-error {
-  margin: 0;
-  padding: 8px 12px;
+  margin: 8px 0 0;
   color: var(--red);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+.sm-main > .sm-error {
+  margin: 0;
 }
 .sm-main {
   flex: 1 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 8px 12px;
+  gap: 12px;
+  padding: 12px;
 }
 .sm-label {
   color: var(--muted);
@@ -81,8 +147,8 @@
   min-height: 0;
   min-width: 0;
 }
-.sm-empty {
-  margin: auto;
+.sm-card.sm-empty {
+  padding: 48px 12px;
   color: var(--muted);
   text-align: center;
 }
@@ -214,20 +280,6 @@
 .sm-key-found {
   border: 2px solid var(--amber);
 }
-.sm-find {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-.sm-find h2,
-.sm-sets h2,
-.sm-saved h2,
-.sm-conflicts h3,
-.sm-res-block h3 {
-  margin: 0 0 6px;
-  font-size: 13px;
-  font-weight: 600;
-}
 .sm-form {
   display: flex;
   flex-wrap: wrap;
@@ -235,7 +287,7 @@
 }
 .sm-form fieldset {
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   margin: 0;
   padding: 6px 10px 8px;
   min-width: 0;
@@ -286,11 +338,6 @@
   gap: 10px;
   margin-top: 10px;
 }
-.sm-primary:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
 .sm-progress {
   display: flex;
   flex-wrap: wrap;
@@ -302,13 +349,9 @@
   width: min(320px, 100%);
 }
 .sm-results {
-  margin: 14px 0 16px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-width: 0;
 }
 .sm-results p,
 .sm-results ul {
@@ -362,7 +405,7 @@
   display: inline-block;
   margin: 2px 4px 0 0;
   padding: 0 6px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--accent);
   color: var(--on-accent);
   font-size: 11px;
@@ -387,14 +430,6 @@
   color: var(--muted);
 }
 
-.sm-sets,
-.sm-saved,
-.sm-conflicts {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  min-width: 0;
-}
 .sm-set-list,
 .sm-conflicts ul {
   list-style: none;
@@ -446,7 +481,7 @@
   margin-bottom: 8px;
   padding: 8px 12px;
   border: 1px solid var(--amber);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .sm-stale p {
   margin: 0;
@@ -469,14 +504,14 @@
 }
 .sm-copy-text {
   flex: 1 1 100%;
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 12px;
   resize: vertical;
 }
 
 /* Search markets */
-.sm-sweep {
-  min-width: 0;
+.sm-sweep .sm-results {
+  margin-top: 12px;
 }
 .sm-sweep-count {
   margin: 10px 0 0;
@@ -521,7 +556,7 @@
 .sm-sweep .sm-table thead th {
   position: sticky;
   top: 0;
-  background: var(--bg);
+  background: var(--panel);
   z-index: 1;
 }
 .sm-sweep .sm-table th {
@@ -542,7 +577,7 @@
   font-size: 11px;
   padding: 0 6px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   color: var(--muted, inherit);
   white-space: nowrap;
 }
@@ -568,7 +603,7 @@
   flex-direction: column;
   gap: 6px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 6px 8px;
   min-width: 0;
 }

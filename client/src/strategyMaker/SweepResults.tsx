@@ -92,7 +92,7 @@ export function SweepResults({ result, risk }: Props) {
   };
 
   return (
-    <section className="sm-results" aria-label="Search results">
+    <section className="sm-card sm-results" aria-label="Search results">
       <p className="sm-headline">
         Tried {count(result.tried)} combinations: {count(result.met)} met a target, {count(result.held)} also held on unseen data.
       </p>

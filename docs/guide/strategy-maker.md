@@ -1,6 +1,6 @@
 # Strategy maker
 
-The strategy maker is an optional page at `/strategy-maker` (type it after your Vost address). It is a small tool for working out strategies from candles: you pick candles, mark the trades you would have taken, and it looks for a built-in strategy that behaves like your marks. What you mark and the model it trains are kept on the Vost server (so any browser on the same server shows them), and the main chart app is not started: the page opens no live stream and does no alert polling. The main app never loads the page's code.
+The strategy maker is an optional page at `/strategy-maker` (type it after your Vost address). It is a small tool for working out strategies from candles: you pick candles, mark the trades you would have taken, and it looks for a built-in strategy that behaves like your marks. What you mark and the model it trains are kept on the Vost server (so any browser on the same server shows them), and the main chart app is not started: the page opens no live stream and does no alert polling. The main app never loads the page's code. **Back to chart**, at the right of the page's header, returns to the main app.
 
 ![The empty strategy maker page](../evidence/strategy-maker/strategy-maker-empty-desktop.png)
 

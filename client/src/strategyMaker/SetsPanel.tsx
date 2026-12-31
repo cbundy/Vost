@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export interface SetRow {
   id: string;
@@ -18,18 +18,20 @@ interface Props {
   onDelete: (id: string) => void;
   onExport: () => void;
   onImport: (file: File | undefined) => void;
+  /** What the last export or import said, shown at the foot of the card. */
+  children?: ReactNode;
 }
 
 const when = (t: number): string => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export function SetsPanel({ rows, openId, busy, onOpen, onRename, onDelete, onExport, onImport }: Props) {
+export function SetsPanel({ rows, openId, busy, onOpen, onRename, onDelete, onExport, onImport, children }: Props) {
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const save = (): void => {
     if (editing && editing.text.trim()) onRename(editing.id, editing.text.trim());
     setEditing(null);
   };
   return (
-    <section className="sm-sets" aria-label="Sets">
+    <section className="sm-card sm-sets" aria-label="Sets">
       <h2>Sets</h2>
       {rows.length === 0 ? (
         <p className="sm-note">No saved sets yet. Marked trades are saved here as you draw them.</p>
@@ -98,6 +100,7 @@ export function SetsPanel({ rows, openId, busy, onOpen, onRename, onDelete, onEx
         </label>
         <span className="sm-note">Export saves every set and the model as one file; Import merges such a file into your sets.</span>
       </div>
+      {children}
     </section>
   );
 }

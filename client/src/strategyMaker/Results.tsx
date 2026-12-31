@@ -123,7 +123,7 @@ export function Results({ result, selected, onSelect, source = '' }: Props) {
   );
   if (outcome.kind === 'too-few') {
     return (
-      <section className="sm-results" aria-label="Results">
+      <section className="sm-card sm-results" aria-label="Results">
         <p role="alert">{tooFewMessage(outcome.have, outcome.need)}</p>
         {skippedBlock}
       </section>
@@ -131,7 +131,7 @@ export function Results({ result, selected, onSelect, source = '' }: Props) {
   }
   if (outcome.kind === 'refused') {
     return (
-      <section className="sm-results" aria-label="Results">
+      <section className="sm-card sm-results" aria-label="Results">
         <p role="alert">{outcome.reason}</p>
         {skippedBlock}
       </section>
@@ -145,7 +145,7 @@ export function Results({ result, selected, onSelect, source = '' }: Props) {
     ? `Found ${getStrategy(best.strategyId).name} (${settingsText(best)}), which meets your targets.`
     : `No setting met your targets. The closest is ${getStrategy((search.closest ?? best).strategyId).name} (${settingsText(search.closest ?? best)}).`;
   return (
-    <section className="sm-results" aria-label="Results">
+    <section className="sm-card sm-results" aria-label="Results">
       <p className="sm-headline">{headline}</p>
 
       <ModelBlock model={model} />
