@@ -49,7 +49,7 @@ describe('renderManual on fixtures', () => {
     ]);
   });
 
-  it('puts the search field in the header, between the version and Back to Vost, and loads its script', () => {
+  it('puts the search field in the header, between the version and Back to chart, and loads its script', () => {
     const html = pageOf(fixture('# Page\n'));
     expect(html).toMatch(/<span class="ver">v9\.8\.7<\/span><div class="search"><input type="search" aria-label="Search the manual" placeholder="Search the manual"[^\n]*<a class="back"/);
     expect(html).toContain('<script type="module" src="/docs/search.js"></script>\n</head>');
@@ -108,7 +108,7 @@ describe('renderManual on fixtures', () => {
     const html = pageOf(fixture('# Page\n'));
     expect(html).toContain('<a href="/docs/page.html" aria-current="page">The page</a>');
     expect(html).toContain('<a href="/docs/">Guide index</a>');
-    expect(html).toContain('<a class="back" href="/">Back to Vost</a>');
+    expect(html).toContain('<a class="back" href="/">Back to chart</a></header>');
     expect(html).toContain('v9.8.7');
   });
 
@@ -166,6 +166,19 @@ describe('the OpenMarket look of the manual', () => {
     for (const old of ['#09090b', '#111114', '#3b82f6', '#60a5fa']) expect(html).not.toContain(old);
     // every token the plain rules read is one the dark block declares
     for (const [, name] of html.matchAll(/var\((--[\w-]+)/g)) expect(manual.has(name), name).toBe(true);
+  });
+
+  it('gives Back to chart the look of the app\'s ghost button, in one rule set', () => {
+    const rules = [...html.matchAll(/([^{}\n]*\.back[^{}]*)\{([^}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
+    const rest = rules.find(([sel]) => sel === 'header.doc-head .back')![1];
+    expect(rest).toContain('border:1px solid transparent');
+    expect(rest).toContain('border-radius:var(--radius-sm)');
+    expect(rest).toContain('padding:5px 10px');
+    expect(rest).toContain('color:var(--muted)');
+    expect(rules.find(([sel]) => sel === 'header.doc-head .back:hover')![1]).toBe('background:var(--hover);color:var(--text)');
+    expect(rules.find(([sel]) => sel === 'header.doc-head .back:focus-visible')![1]).toBe('outline:1px solid var(--accent);outline-offset:0');
+    for (const [sel, body] of rules) expect(body, sel).not.toMatch(/--border-2|--panel-2/);
+    expect(rules.filter(([sel]) => sel.includes('data-theme'))).toEqual([]);
   });
 
   it('is off by default: <html> carries no data-theme', () => {
