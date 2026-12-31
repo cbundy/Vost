@@ -7704,9 +7704,63 @@ table.data-table th.sortable .sort-btn:focus-visible {
   }
 
   .settings-card,
-  .settings-card.settings-tiles {
+  .settings-card.settings-tiles,
+  .settings-notice {
     padding: 16px;
   }
+}
+
+.settings-backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* The download is a link, drawn as the dialog's buttons are. */
+.settings-button {
+  display: inline-block;
+  background: var(--panel-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.settings-button:hover {
+  background: var(--panel-3);
+  border-color: var(--border-3);
+}
+
+.settings-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.settings-upload progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.settings-error {
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
+.settings-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 26px;
+  padding: 14px 24px;
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  border-radius: 10px;
 }
 
 .settings-row {

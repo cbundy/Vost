@@ -14,6 +14,7 @@ describe('the GL wrapper', () => {
   });
 
   it('is found by the search that guards it', () => {
+    expect(touching).toContain(path.join('gl', 'canvas2d.ts'));
     expect(touching).toContain(path.join('gl', 'createDevice.ts'));
     expect(touching).toContain(path.join('gl', 'webglDriver.ts'));
     expect(sources).toContain(path.join('render', 'syncedMesh.ts'));

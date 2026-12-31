@@ -217,6 +217,13 @@ export class PriceScale {
     return this.sources[0]?.formatter() ?? decimalFormatter(100, 1);
   }
 
+  /** A price as the axis writes it for a series whose first visible value is `first` and own format is `own`. */
+  formatPrice(price: number, first: number, own: PriceFormatter): string {
+    if (this.opts.mode === PriceScaleMode.Percentage) return percentFormatter().format(toPercent(price, first));
+    if (this.opts.mode === PriceScaleMode.IndexedTo100) return this.formatter().format(toIndexed(price, first));
+    return own.format(price);
+  }
+
   tickMarks(): PriceTickMark[] {
     // With nothing to measure from, the last marks stay rather than leaving a blank axis.
     if (this.firstValue() === null) return this.lastMarks;

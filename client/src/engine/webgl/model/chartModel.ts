@@ -79,6 +79,8 @@ export class Series implements PaneMember {
   private merge(change: DeepPartial<SeriesOptions>): void {
     const { priceFormat, ...rest } = change;
     merge(this.opts, rest);
+    // Given as undefined it goes back to the series' own range, as in the library.
+    if ('autoscaleInfoProvider' in rest && rest.autoscaleInfoProvider === undefined) delete this.opts.autoscaleInfoProvider;
     if (priceFormat) this.opts.priceFormat = mergePriceFormat(this.opts.priceFormat, priceFormat);
   }
 
@@ -250,6 +252,15 @@ export class ChartModel {
     const scale = this.priceScale(id, paneIndex);
     scale.applyOptions(change);
     if (id === 'left' || id === 'right') merge(this.chartScales[id], change);
+    this.touch();
+  }
+
+  /** For the overlay scales there are now and those made later. */
+  applyOverlayScaleOptions(change: DeepPartial<PriceScaleOptions>): void {
+    for (const pane of this.paneList) {
+      for (const scale of pane.priceScales()) if (scale.id !== 'left' && scale.id !== 'right') scale.applyOptions(change);
+    }
+    merge(this.chartScales.overlay, change);
     this.touch();
   }
 

@@ -80,11 +80,13 @@
 :root[data-theme='openmarket'][data-look='flat'] .pine-msg-group ul,
 :root[data-theme='openmarket'][data-look='flat'] .chart-switcher,
 :root[data-theme='openmarket'][data-look='flat'] .chart-range-bar,
-:root[data-theme='openmarket'][data-look='flat'] .sm-head {
+:root[data-theme='openmarket'][data-look='flat'] .sm-head,
+:root[data-theme='openmarket'][data-look='flat'] .sm-steps {
   border-color: transparent;
 }
 
-:root[data-theme='openmarket'][data-look='flat'] .sm-head {
+:root[data-theme='openmarket'][data-look='flat'] .sm-head,
+:root[data-theme='openmarket'][data-look='flat'] .sm-steps {
   background: var(--flat-frame);
 }
 
