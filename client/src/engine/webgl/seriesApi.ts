@@ -1,0 +1,54 @@
+/** `ISeriesApi` over one series of the model. */
+import type { Coordinate, ISeriesApi, SeriesType, Time } from 'lightweight-charts';
+import type { ChartContext } from './context';
+import type { Series } from './model/chartModel';
+import type { DataItem, DeepPartial, MismatchDirection, SeriesOptions } from './model/types';
+import { guarded, notImplemented } from './notImplemented';
+import { copyOptions } from './options';
+import { createPriceScaleApi } from './priceScaleApi';
+
+export function createSeriesApi(context: ChartContext, series: Series): ISeriesApi<SeriesType, Time> {
+  const { model } = context;
+  /** A removed series takes no data: the model would keep its times on the time scale. */
+  const attached = () => {
+    if (!model.panes().some((pane) => pane.series.includes(series))) throw new Error('Series not found');
+    return series;
+  };
+  const laidOut = () => {
+    context.ensureLayout();
+    return attached();
+  };
+  type Api = ISeriesApi<SeriesType, Time>;
+
+  const api: Api = {
+    setData: (data) => context.change(() => attached().setData(data as unknown as DataItem[])),
+    update(bar, historicalUpdate) {
+      if (historicalUpdate) notImplemented('series.update with historicalUpdate', 'not used by the app')();
+      context.change(() => attached().update(bar as unknown as DataItem));
+    },
+    data: () => series.data() as unknown as ReturnType<Api['data']>,
+    dataByIndex: (index, mismatch) => series.dataByIndex(index, mismatch as unknown as MismatchDirection) as unknown as ReturnType<Api['dataByIndex']>,
+    subscribeDataChanged: (handler) => series.subscribeDataChanged(handler),
+    unsubscribeDataChanged: (handler) => series.unsubscribeDataChanged(handler),
+    applyOptions: (change) => context.change(() => attached().applyOptions(change as DeepPartial<SeriesOptions>)),
+    options: () => copyOptions(series.options()) as unknown as ReturnType<Api['options']>,
+    priceFormatter: () => series.priceFormatter(),
+    priceScale: () => createPriceScaleApi(context, series.priceScaleId(), attached().paneIndex()),
+    priceToCoordinate: (price) => laidOut().priceToCoordinate(price) as Coordinate | null,
+    coordinateToPrice: (y) => laidOut().coordinateToPrice(y) as ReturnType<Api['coordinateToPrice']>,
+    seriesType: () => series.seriesType(),
+    seriesOrder: () => model.paneOf(series).series.indexOf(series),
+    getPane: () => context.paneApi(model.paneOf(series)),
+    moveToPane: (paneIndex) => context.change(() => series.moveToPane(paneIndex)),
+    setSeriesOrder: notImplemented('series.setSeriesOrder', 'not used by the app'),
+    barsInLogicalRange: notImplemented('series.barsInLogicalRange', 'not used by the app'),
+    pop: notImplemented('series.pop', 'not used by the app'),
+    lastValueData: notImplemented('series.lastValueData', 'not used by the app'),
+    createPriceLine: notImplemented('series.createPriceLine', '#793'),
+    removePriceLine: notImplemented('series.removePriceLine', '#793'),
+    priceLines: notImplemented('series.priceLines', '#793'),
+    attachPrimitive: notImplemented('series.attachPrimitive', '#793'),
+    detachPrimitive: notImplemented('series.detachPrimitive', '#793'),
+  };
+  return guarded(api, context.assertAlive);
+}

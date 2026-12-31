@@ -15,6 +15,25 @@ owner is not one of these:
 
 An entry owned by #811 is behaviour the model has; #813 puts it on the chart object under the name below.
 
+The chart object is `createWebglChart` in `chart.ts`. `done` in the last column: the entry works on it.
+
+## Members that throw
+
+Calling one throws `<member> is not implemented yet in the WebGL engine (<owner>)`; nothing is silently ignored.
+
+- #792: `chart.subscribeCrosshairMove` / `unsubscribeCrosshairMove`, `subscribeClick` / `unsubscribeClick`,
+  `subscribeDblClick` / `unsubscribeDblClick`, `setCrosshairPosition`, `clearCrosshairPosition`.
+- #793: `chart.addCustomSeries`, `pane.addCustomSeries`, `series.createPriceLine`, `removePriceLine`, `priceLines`,
+  `attachPrimitive`, `detachPrimitive`, and the same two on a pane. `createSeriesMarkers` is not there yet.
+- Not used by the app: `chart.swapPanes`, `horzBehaviour`; `series.setSeriesOrder`, `barsInLogicalRange`, `pop`,
+  `lastValueData`, `update` with `historicalUpdate`; `pane.setHeight`, `moveTo`, `setPreserveEmptyPane`;
+  `timeScale.scrollToPosition`, `resetTimeScale`, `subscribeSizeChange` / `unsubscribeSizeChange`; a
+  `layout.background` other than `ColorType.Solid`.
+
+Options that only interaction acts on (`crosshair`, `handleScroll`, `handleScale`, `separatorHoverColor`,
+`crosshairMarkerVisible`) are taken and returned by `options()`, and do nothing until #792: the app passes them when it
+creates a chart. After `remove()`, every method of the chart and of the objects it handed out throws.
+
 ## Where the model differs from lightweight-charts
 
 - Times are UTC timestamps in seconds only (the app uses no business days or date strings).
@@ -26,162 +45,162 @@ An entry owned by #811 is behaviour the model has; #813 puts it on the chart obj
 
 ## Module (`lib/chartEngine.ts`)
 
-| Entry | Owner | Note |
-|---|---|---|
-| `createChart` | #813 | Six callers |
-| `createSeriesMarkers` | #793 | |
-| `CandlestickSeries` | #812 | |
-| `BarSeries` | #812 | |
-| `LineSeries` | #812 | |
-| `AreaSeries` | #812 | |
-| `HistogramSeries` | #812 | |
-| `BaselineSeries` | #812 | |
-| `customSeriesDefaultOptions` | #793 | |
-| `ColorType.Solid` | #813 | |
-| `CrosshairMode.Normal` | #792 | |
-| `LineStyle` | #812 | Solid, Dotted, Dashed |
-| `LineType` | #812 | Simple, WithSteps, Curved |
-| `MismatchDirection` | #811 | |
-| `PriceScaleMode` | #811 | |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `createChart` | #813 | Six callers | done |
+| `createSeriesMarkers` | #793 | | |
+| `CandlestickSeries` | #812 | | done |
+| `BarSeries` | #812 | | done |
+| `LineSeries` | #812 | | done |
+| `AreaSeries` | #812 | | done |
+| `HistogramSeries` | #812 | | done |
+| `BaselineSeries` | #812 | | done |
+| `customSeriesDefaultOptions` | #793 | | |
+| `ColorType.Solid` | #813 | | done |
+| `CrosshairMode.Normal` | #792 | | |
+| `LineStyle` | #812 | Solid, Dotted, Dashed | done |
+| `LineType` | #812 | Simple, WithSteps, Curved | done |
+| `MismatchDirection` | #811 | | done |
+| `PriceScaleMode` | #811 | | done |
 
 ## Chart
 
-| Entry | Owner | Note |
-|---|---|---|
-| `addSeries(definition, options, paneIndex)` | #811 | |
-| `addCustomSeries(view, options)` | #793 | The main price series; the model reads it through `CustomSeriesReader` |
-| `removeSeries` | #811 | Drops a pane it empties |
-| `addPane` | #811 | |
-| `removePane` | #811 | |
-| `panes` | #811 | |
-| `paneSize` | #811 | |
-| `priceScale(id, paneIndex)` | #811 | `right`, `volume` and Pine's overlay ids |
-| `timeScale` | #813 | The accessor; its methods are below |
-| `applyOptions` | #813 | |
-| `options` | #813 | Read for `localization.timeFormatter` |
-| `remove` | #813 | |
-| `takeScreenshot` | #813 | |
-| `subscribeCrosshairMove` / `unsubscribeCrosshairMove` | #792 | Reads `time`, `point`, `seriesData`, `paneIndex`, `sourceEvent` |
-| `subscribeClick` / `unsubscribeClick` | #792 | Reads `time` |
-| `setCrosshairPosition` | #792 | |
-| `clearCrosshairPosition` | #792 | |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `addSeries(definition, options, paneIndex)` | #811 | | done |
+| `addCustomSeries(view, options)` | #793 | The main price series; the model reads it through `CustomSeriesReader` | |
+| `removeSeries` | #811 | Drops a pane it empties | done |
+| `addPane` | #811 | | done |
+| `removePane` | #811 | | done |
+| `panes` | #811 | | done |
+| `paneSize` | #811 | | done |
+| `priceScale(id, paneIndex)` | #811 | `right`, `volume` and Pine's overlay ids | done |
+| `timeScale` | #813 | The accessor; its methods are below | done |
+| `applyOptions` | #813 | | done |
+| `options` | #813 | Read for `localization.timeFormatter` | done |
+| `remove` | #813 | | done |
+| `takeScreenshot` | #813 | | done |
+| `subscribeCrosshairMove` / `unsubscribeCrosshairMove` | #792 | Reads `time`, `point`, `seriesData`, `paneIndex`, `sourceEvent` | |
+| `subscribeClick` / `unsubscribeClick` | #792 | Reads `time` | |
+| `setCrosshairPosition` | #792 | | |
+| `clearCrosshairPosition` | #792 | | |
 
 ## Chart options
 
-| Entry | Owner | Note |
-|---|---|---|
-| `autoSize` | #813 | |
-| `layout.background` | #813 | |
-| `layout.textColor` | #813 | |
-| `layout.fontSize` | #813 | The model takes it: it spaces the tick marks |
-| `layout.fontFamily` | #813 | |
-| `layout.panes.separatorColor` | #813 | Drawn by #812's geometry |
-| `layout.panes.separatorHoverColor` | #792 | |
-| `grid.vertLines.color` / `grid.horzLines.color` | #813 | Drawn by #812's geometry |
-| `crosshair.mode` | #792 | |
-| `crosshair.vertLine` / `crosshair.horzLine` (`color`, `visible`, `labelBackgroundColor`) | #792 | |
-| `rightPriceScale.borderColor` | #813 | |
-| `timeScale.borderColor` | #813 | |
-| `timeScale.timeVisible` / `timeScale.secondsVisible` | #811 | |
-| `timeScale.rightOffset` | #811 | |
-| `timeScale.tickMarkFormatter` | #811 | |
-| `localization.locale` | #811 | |
-| `localization.timeFormatter` | #813 | Axis label text |
-| `handleScroll` / `handleScale` | #792 | |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `autoSize` | #813 | | done |
+| `layout.background` | #813 | | done |
+| `layout.textColor` | #813 | | done |
+| `layout.fontSize` | #813 | The model takes it: it spaces the tick marks | done |
+| `layout.fontFamily` | #813 | | done |
+| `layout.panes.separatorColor` | #813 | Drawn by #812's geometry | done |
+| `layout.panes.separatorHoverColor` | #792 | | |
+| `grid.vertLines.color` / `grid.horzLines.color` | #813 | Drawn by #812's geometry | done |
+| `crosshair.mode` | #792 | | |
+| `crosshair.vertLine` / `crosshair.horzLine` (`color`, `visible`, `labelBackgroundColor`) | #792 | | |
+| `rightPriceScale.borderColor` | #813 | | done |
+| `timeScale.borderColor` | #813 | | done |
+| `timeScale.timeVisible` / `timeScale.secondsVisible` | #811 | | done |
+| `timeScale.rightOffset` | #811 | | done |
+| `timeScale.tickMarkFormatter` | #811 | | done |
+| `localization.locale` | #811 | | done |
+| `localization.timeFormatter` | #813 | Kept for `options()`; the crosshair's time label it writes is #792's | done |
+| `handleScroll` / `handleScale` | #792 | | |
 
 ## Series
 
-| Entry | Owner | Note |
-|---|---|---|
-| `setData` | #811 | |
-| `update` | #811 | |
-| `data` | #811 | |
-| `dataByIndex(index, mismatch)` | #811 | |
-| `priceToCoordinate` | #811 | |
-| `coordinateToPrice` | #811 | |
-| `priceFormatter` | #811 | |
-| `priceScale` | #811 | |
-| `getPane` | #811 | |
-| `applyOptions` | #811 | |
-| `options` | #811 | Read for `priceFormat.minMove` |
-| `subscribeDataChanged` / `unsubscribeDataChanged` | #811 | |
-| `createPriceLine` | #793 | Options `price`, `color`, `lineWidth`, `lineStyle`, `lineVisible`, `axisLabelVisible`, `title`, `axisLabelColor`, `axisLabelTextColor` |
-| `removePriceLine` | #793 | |
-| price line `applyOptions` | #793 | |
-| `attachPrimitive` | #793 | |
-| `detachPrimitive` | #793 | |
-| markers `setMarkers` | #793 | |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `setData` | #811 | | done |
+| `update` | #811 | | done |
+| `data` | #811 | | done |
+| `dataByIndex(index, mismatch)` | #811 | | done |
+| `priceToCoordinate` | #811 | | done |
+| `coordinateToPrice` | #811 | | done |
+| `priceFormatter` | #811 | | done |
+| `priceScale` | #811 | | done |
+| `getPane` | #811 | | done |
+| `applyOptions` | #811 | | done |
+| `options` | #811 | Read for `priceFormat.minMove` | done |
+| `subscribeDataChanged` / `unsubscribeDataChanged` | #811 | | done |
+| `createPriceLine` | #793 | Options `price`, `color`, `lineWidth`, `lineStyle`, `lineVisible`, `axisLabelVisible`, `title`, `axisLabelColor`, `axisLabelTextColor` | |
+| `removePriceLine` | #793 | | |
+| price line `applyOptions` | #793 | | |
+| `attachPrimitive` | #793 | | |
+| `detachPrimitive` | #793 | | |
+| markers `setMarkers` | #793 | | |
 
 ## Series options
 
-| Entry | Owner | Note |
-|---|---|---|
-| `priceScaleId` | #811 | |
-| `priceFormat` | #811 | `price` (precision, minMove), `volume`, `percent`, `custom` |
-| `autoscaleInfoProvider` | #811 | |
-| `visible` | #811 | |
-| `base` | #811 | Histogram: fitted by the model, drawn by #812 |
-| `baseValue` | #812 | |
-| `color`, `lineColor`, `topColor`, `bottomColor` | #812 | |
-| `upColor`, `downColor`, `borderVisible`, `wickVisible`, `borderUpColor`, `borderDownColor`, `wickUpColor`, `wickDownColor` | #812 | |
-| `topLineColor`, `topFillColor1`, `topFillColor2`, `bottomLineColor`, `bottomFillColor1`, `bottomFillColor2` | #812 | |
-| `lineWidth`, `lineStyle`, `lineType`, `lineVisible` | #812 | |
-| `pointMarkersVisible`, `pointMarkersRadius` | #812 | |
-| per-bar colours in data items | #812 | The model keeps every field of an item |
-| `lastValueVisible`, `title` | #813 | |
-| `priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle` | #813 | Drawn by #812's geometry |
-| `crosshairMarkerVisible` | #792 | |
-| custom series options (`chartType`, `neutralColor`, `footprintOwns`, `tpoHidden`) | #793 | |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `priceScaleId` | #811 | | done |
+| `priceFormat` | #811 | `price` (precision, minMove), `volume`, `percent`, `custom` | done |
+| `autoscaleInfoProvider` | #811 | | done |
+| `visible` | #811 | | done |
+| `base` | #811 | Histogram: fitted by the model, drawn by #812 | done |
+| `baseValue` | #812 | | done |
+| `color`, `lineColor`, `topColor`, `bottomColor` | #812 | | done |
+| `upColor`, `downColor`, `borderVisible`, `wickVisible`, `borderUpColor`, `borderDownColor`, `wickUpColor`, `wickDownColor` | #812 | | done |
+| `topLineColor`, `topFillColor1`, `topFillColor2`, `bottomLineColor`, `bottomFillColor1`, `bottomFillColor2` | #812 | | done |
+| `lineWidth`, `lineStyle`, `lineType`, `lineVisible` | #812 | | done |
+| `pointMarkersVisible`, `pointMarkersRadius` | #812 | | done |
+| per-bar colours in data items | #812 | The model keeps every field of an item | done |
+| `lastValueVisible`, `title` | #813 | | done |
+| `priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle` | #813 | Drawn by #812's geometry | done |
+| `crosshairMarkerVisible` | #792 | | |
+| custom series options (`chartType`, `neutralColor`, `footprintOwns`, `tpoHidden`) | #793 | | |
 
 ## Pane
 
-| Entry | Owner | Note |
-|---|---|---|
-| `getHeight` | #811 | |
-| `getStretchFactor` | #811 | |
-| `setStretchFactor` | #811 | |
-| `paneIndex` | #811 | Read through `series.getPane()` |
-| `getHTMLElement` | #813 | The pane legends sit in it |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `getHeight` | #811 | | done |
+| `getStretchFactor` | #811 | | done |
+| `setStretchFactor` | #811 | | done |
+| `paneIndex` | #811 | Read through `series.getPane()` | done |
+| `getHTMLElement` | #813 | The pane legends sit in it | done |
 
 ## Time scale
 
-| Entry | Owner | Note |
-|---|---|---|
-| `getVisibleLogicalRange` | #811 | |
-| `setVisibleLogicalRange` | #811 | |
-| `getVisibleRange` | #811 | |
-| `setVisibleRange` | #811 | |
-| `fitContent` | #811 | |
-| `logicalToCoordinate` | #811 | |
-| `coordinateToLogical` | #811 | |
-| `timeToCoordinate` | #811 | |
-| `coordinateToTime` | #811 | |
-| `timeToIndex` | #811 | |
-| `width` | #811 | |
-| `applyOptions` | #811 | `barSpacing`, `maxBarSpacing`, `rightOffset`, `secondsVisible`, `tickMarkFormatter` |
-| `options` | #811 | Read for `barSpacing` |
-| `subscribeVisibleLogicalRangeChange` / `unsubscribeVisibleLogicalRangeChange` | #811 | |
-| `subscribeVisibleTimeRangeChange` / `unsubscribeVisibleTimeRangeChange` | #811 | |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `getVisibleLogicalRange` | #811 | | done |
+| `setVisibleLogicalRange` | #811 | | done |
+| `getVisibleRange` | #811 | | done |
+| `setVisibleRange` | #811 | | done |
+| `fitContent` | #811 | | done |
+| `logicalToCoordinate` | #811 | | done |
+| `coordinateToLogical` | #811 | | done |
+| `timeToCoordinate` | #811 | | done |
+| `coordinateToTime` | #811 | | done |
+| `timeToIndex` | #811 | | done |
+| `width` | #811 | | done |
+| `applyOptions` | #811 | `barSpacing`, `maxBarSpacing`, `rightOffset`, `secondsVisible`, `tickMarkFormatter` | done |
+| `options` | #811 | Read for `barSpacing` | done |
+| `subscribeVisibleLogicalRangeChange` / `unsubscribeVisibleLogicalRangeChange` | #811 | | done |
+| `subscribeVisibleTimeRangeChange` / `unsubscribeVisibleTimeRangeChange` | #811 | | done |
 
 ## Price scale
 
-| Entry | Owner | Note |
-|---|---|---|
-| `applyOptions` | #811 | `mode`, `autoScale`, `scaleMargins`, `visible` |
-| `options` | #811 | Read for `mode` and `autoScale` |
-| `getVisibleRange` | #811 | |
-| `setVisibleRange` | #811 | Keeps the library's log-scale behaviour `lib/priceScaleMode.ts` relies on |
-| `setAutoScale` | #811 | |
-| `width` | #813 | Measured from the axis text |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `applyOptions` | #811 | `mode`, `autoScale`, `scaleMargins`, `visible` | done |
+| `options` | #811 | Read for `mode` and `autoScale` | done |
+| `getVisibleRange` | #811 | | done |
+| `setVisibleRange` | #811 | Keeps the library's log-scale behaviour `lib/priceScaleMode.ts` relies on | done |
+| `setAutoScale` | #811 | | done |
+| `width` | #813 | Measured from the axis text | done |
 
 ## What a primitive is given and asked for
 
-| Entry | Owner | Note |
-|---|---|---|
-| `attached({ chart, series, requestUpdate })` / `detached` | #793 | |
-| `updateAllViews` | #793 | |
-| `paneViews` with `zOrder` and `renderer` | #793 | |
-| `priceAxisViews` / `timeAxisViews` | #793 | |
-| `autoscaleInfo` | #793 | |
-| `hitTest` | #793 | |
-| `useBitmapCoordinateSpace` / `useMediaCoordinateSpace` | #793 | |
+| Entry | Owner | Note | On the chart object |
+|---|---|---|---|
+| `attached({ chart, series, requestUpdate })` / `detached` | #793 | | |
+| `updateAllViews` | #793 | | |
+| `paneViews` with `zOrder` and `renderer` | #793 | | |
+| `priceAxisViews` / `timeAxisViews` | #793 | | |
+| `autoscaleInfo` | #793 | | |
+| `hitTest` | #793 | | |
+| `useBitmapCoordinateSpace` / `useMediaCoordinateSpace` | #793 | | |
