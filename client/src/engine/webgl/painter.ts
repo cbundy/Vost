@@ -6,6 +6,7 @@ import { CrosshairMode, type LineStyle } from 'lightweight-charts';
 import type { ChartModel, Series } from './model/chartModel';
 import type { Pane } from './model/panes';
 import type { PriceScale } from './model/priceScale';
+import { priceLineLabels, priceLineShapes } from './priceLines';
 import { createLayers, type Surface } from './render/layers';
 import { areaTarget, groupPaints, priceAxisPaints, priceViewLabels, timeAxisPaints, timeViewLabels, type Scene } from './render/primitiveViews';
 import type { GlDevice } from './gl/device';
@@ -46,12 +47,17 @@ function lastValueLabel(model: ChartModel, pane: Pane<Series>, series: Series, s
   return last ? { y: last.y, color: last.color, value: lastValueVisible ? last.text : null, title } : null;
 }
 
-/** Everything labelled on one axis of a pane, series by series from the bottom: its own label, then its primitives'. */
+/** The labels of a series' price lines, when `side` shows them. */
+const lineLabels = (model: ChartModel, scene: Scene, pane: Pane<Series>, series: Series, side: Side) =>
+  axisSide(pane, series) === side ? priceLineLabels(model, series, scene.priceLines(series)) : [];
+
+/** Everything labelled on one axis of a pane, series by series from the bottom: its own, its price lines', its primitives'. */
 function axisLabels(model: ChartModel, scene: Scene, pane: Pane<Series>, side: Side): (AxisLabel | ValueLabel)[] {
   return pane.series.flatMap((series) => {
     const own = lastValueLabel(model, pane, series, side);
     const primitives = priceViewLabels(scene, series, side).filter((label) => label.visible);
-    return own ? [own, ...primitives] : primitives;
+    const labels = [...lineLabels(model, scene, pane, series, side), ...primitives];
+    return own ? [own, ...labels] : labels;
   });
 }
 
@@ -85,6 +91,7 @@ export function measureAxisWidths(ctx: CanvasRenderingContext2D, model: ChartMod
       for (const series of pane.series) {
         const value = lastValueLabel(model, pane, series, side)?.value;
         if (value != null) labels.push(value);
+        for (const label of lineLabels(model, scene, pane, series, side)) labels.push(label.value);
         for (const label of priceViewLabels(scene, series, side)) labels.push(label.text);
       }
       widths[side] = Math.max(widths[side], priceAxisWidth(ctx, fontOf(options), labels, scaleLook(scale).minimumWidth));
@@ -154,7 +161,7 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
   }
 
   /**
-   * One pane in the library's order: the primitives' bottom views, the grid, then series by series its body, price line
+   * One pane in the library's order: the primitives' bottom views, the grid, then series by series its body, price lines
    * and primitives' normal views (backgrounds of all of them first). Their top views are on the overlay.
    */
   function drawPane({ model, options, dpr }: Frame, pane: Pane<Series>, region: Region, width: number, height: number): void {
@@ -200,14 +207,13 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
       }
       const o = styled(series);
       const last = o.priceLineVisible ? lastValue(model, series, o.priceLineSource === 0) : null;
+      const lines = [
+        ...(last ? [{ y: last.y, color: last.color, lineWidth: o.priceLineWidth, lineStyle: o.priceLineStyle as LineStyle }] : []),
+        ...priceLineShapes(model, series, scene.priceLines(series)),
+      ];
       const line = priceLinesOf(series);
-      line.update({
-        lines: last ? [{ y: last.y, color: last.color, lineWidth: o.priceLineWidth, lineStyle: o.priceLineStyle as LineStyle }] : [],
-        width,
-        height,
-        dpr,
-      });
-      if (last) {
+      line.update({ lines, width, height, dpr });
+      if (lines.length) {
         layer.flush();
         line.draw(region);
       }

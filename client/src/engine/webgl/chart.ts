@@ -16,6 +16,7 @@ import { guarded, notImplemented } from './notImplemented';
 import { assertSolidBackground, copyOptions, defaultChartOptions, expandShorthands, modelOptions, SERIES_DEFAULTS, type ChartState } from './options';
 import { createPainter, measureAxisWidths, measureTimeAxis } from './painter';
 import { createPaneApi } from './paneApi';
+import { createPriceLineStore } from './priceLines';
 import { createPrimitiveHost } from './primitives/host';
 import { createPriceScaleApi } from './priceScaleApi';
 import { drawOverlay } from './render/crosshairOverlay';
@@ -95,12 +96,14 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     schedule();
   };
   const primitives = createPrimitiveHost(() => api, requestUpdate);
+  const priceLines = createPriceLineStore(requestUpdate, assertAlive);
   const scene: Scene = {
     host: primitives,
     seriesOwner: (series) => context.seriesApi(series),
     paneOwner: (pane) => context.paneApi(pane),
     hovered: () => crosshair.hovered(),
     custom: (series) => customSeries.get(series),
+    priceLines: (series) => priceLines.options(series),
   };
   const painter = createPainter(device, ctx, scene, host);
 
@@ -249,6 +252,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     options,
     dom,
     primitives,
+    priceLines,
     autoscaleInfo,
     requestUpdate,
     forgetRemoved: () => forgetRemoved(),
@@ -315,6 +319,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       seriesApis.delete(series);
       seriesByApi.delete(api);
     }
+    priceLines.prune(kept);
     for (const [series, custom] of customSeries) {
       if (kept.has(series)) continue;
       customSeries.delete(series);
@@ -403,6 +408,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       seriesApis.clear();
       seriesByApi.clear();
       primitives.clear();
+      priceLines.prune(new Set());
       for (const custom of customSeries.values()) custom.destroy();
       customSeries.clear();
     },

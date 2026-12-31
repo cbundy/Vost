@@ -21,7 +21,6 @@ The chart object is `createWebglChart` in `chart.ts`. `done` in the last column:
 
 Calling one throws `<member> is not implemented yet in the WebGL engine (<owner>)`; nothing is silently ignored.
 
-- #793: `series.createPriceLine`, `removePriceLine` and `priceLines`. `createSeriesMarkers` is not there yet.
 - Not used by the app: `chart.swapPanes`, `horzBehaviour`; `series.setSeriesOrder`, `barsInLogicalRange`, `pop`,
   `lastValueData`, `update` with `historicalUpdate`; `pane.setHeight`, `moveTo`, `setPreserveEmptyPane`;
   `timeScale.scrollToPosition`, `resetTimeScale`, `subscribeSizeChange` / `unsubscribeSizeChange`; a
@@ -49,6 +48,7 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 - A tap on an element the app put in a pane keeps the browser's own click.
 - A primitive's renderer is passed `isHovered` and, for the hovered source, what its `hitTest` answered. The library
   passes its drawing utilities there instead, which no renderer of the app reads.
+- A price line given an empty `color` takes the colour of the series' own price line.
 - A custom series' renderer is passed `isHovered` when the series or its price line is hovered, not when a primitive
   attached to it is.
 
@@ -57,7 +57,7 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 | Entry | Owner | Note | On the chart object |
 |---|---|---|---|
 | `createChart` | #813 | Six callers | done |
-| `createSeriesMarkers` | #793 | | |
+| `createSeriesMarkers` | #793 | The library's own primitive, run on an engine series; `lib/chartEngine.ts` pairs it with `createChart` at the engine switch | done |
 | `CandlestickSeries` | #812 | | done |
 | `BarSeries` | #812 | | done |
 | `LineSeries` | #812 | | done |
@@ -133,12 +133,12 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 | `applyOptions` | #811 | | done |
 | `options` | #811 | Read for `priceFormat.minMove` | done |
 | `subscribeDataChanged` / `unsubscribeDataChanged` | #811 | | done |
-| `createPriceLine` | #793 | Options `price`, `color`, `lineWidth`, `lineStyle`, `lineVisible`, `axisLabelVisible`, `title`, `axisLabelColor`, `axisLabelTextColor` | |
-| `removePriceLine` | #793 | | |
-| price line `applyOptions` | #793 | | |
+| `createPriceLine` | #793 | Options `price`, `color`, `lineWidth`, `lineStyle`, `lineVisible`, `axisLabelVisible`, `title`, `axisLabelColor`, `axisLabelTextColor` | done |
+| `removePriceLine` | #793 | | done |
+| price line `applyOptions` | #793 | | done |
 | `attachPrimitive` | #793 | | done |
 | `detachPrimitive` | #793 | | done |
-| markers `setMarkers` | #793 | | |
+| markers `setMarkers` | #793 | | done |
 
 ## Series options
 
