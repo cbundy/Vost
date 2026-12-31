@@ -66,9 +66,19 @@ export function CandleChart({ candles, trades, tool, onStroke, focus, foundTrade
       ...candleColors(),
     });
     series.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close })));
-    const opening = openingRange(candles.length);
-    if (opening) chart.timeScale().setVisibleLogicalRange(opening);
-    else chart.timeScale().fitContent();
+    const showOpening = () => {
+      const opening = openingRange(candles.length);
+      if (opening) chart.timeScale().setVisibleLogicalRange(opening);
+      else chart.timeScale().fitContent();
+    };
+    // Candles can arrive while another step hides the chart. A range set on a chart with no width is lost, so wait for one.
+    const onFirstWidth = (width: number) => {
+      if (width <= 0) return;
+      chart.timeScale().unsubscribeSizeChange(onFirstWidth);
+      showOpening();
+    };
+    if (el.clientWidth > 0) showOpening();
+    else chart.timeScale().subscribeSizeChange(onFirstWidth);
     const prim = bands.current;
     series.attachPrimitive(prim);
     prim.setTrades(latest.current.trades);

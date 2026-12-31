@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import type { Page } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 
 const CSV = 'time,open,high,low,close,volume\n' +
@@ -55,6 +56,24 @@ export function bigSet(): { csv: string; candles: Array<{ time: number; open: nu
   }
   const csv = 'time,open,high,low,close,volume\n' + candles.map((c) => `${c.time},${c.open},${c.high},${c.low},${c.close},${c.volume}`).join('\n');
   return { csv, candles, trades };
+}
+
+export const STEP_NAMES = { mark: /Mark trades/, find: /Find a strategy/, search: /Search markets/ } as const;
+export type StepName = keyof typeof STEP_NAMES;
+
+export const stepTab = (page: Page, step: StepName) => page.getByRole('tab', { name: STEP_NAMES[step] });
+
+/** Waits until the page is on this step: its tab selected (and the other two not) and the address hash naming it. */
+export async function expectStep(page: Page, step: StepName): Promise<void> {
+  await page.getByRole('tab', { name: STEP_NAMES[step], selected: true }).waitFor();
+  if ((await page.getByRole('tab', { selected: true }).count()) !== 1) throw new Error('not exactly one step is selected');
+}
+
+export async function showStep(page: Page, step: StepName): Promise<void> {
+  await stepTab(page, step).click();
+  await expectStep(page, step);
+  const hash = new URL(page.url()).hash;
+  if (hash !== `#${step}`) throw new Error(`on ${step} the hash is ${hash}`);
 }
 
 const RUN_LIMIT_MS = 30_000;
@@ -130,6 +149,40 @@ export const strategyMaker: Scenario = {
       if ((await page.getByRole('button', { name: 'Eraser' }).getAttribute('aria-pressed')) !== 'false') throw new Error('tool still on');
     });
     await ctx.screenshot('undone');
+    await ctx.step('the page opened on Mark trades, and its tab carries the trade counter', async () => {
+      await showStep(page, 'mark');
+      await stepTab(page, 'mark').getByText('2 of 30', { exact: true }).waitFor();
+    });
+    await ctx.step('the arrow, Home and End keys move between the steps and focus them, adding nothing to the Back history', async () => {
+      const before = await page.evaluate(() => history.length);
+      for (const [key, step] of [['ArrowRight', 'find'], ['ArrowRight', 'search'], ['ArrowRight', 'mark'], ['ArrowLeft', 'search'], ['Home', 'mark'], ['End', 'search']] as const) {
+        await page.keyboard.press(key);
+        await expectStep(page, step);
+        if (!(await stepTab(page, step).evaluate((el) => el === document.activeElement))) throw new Error(`${key} did not focus ${step}`);
+      }
+      const after = await page.evaluate(() => history.length);
+      if (after !== before) throw new Error(`history grew from ${before} to ${after}`);
+    });
+    await ctx.step('Search markets has no chart, and the brush keys do nothing there', async () => {
+      if (await chart.isVisible()) throw new Error('the chart shows on Search markets');
+      // On Mark trades these would take the last mark back, pick the eraser and pick the brush.
+      for (const key of ['Control+z', 'e', 'b']) await page.keyboard.press(key);
+      await showStep(page, 'mark');
+      await expectRows(2);
+      for (const name of ['Brush long', 'Brush short', 'Eraser']) {
+        if ((await page.getByRole('button', { name }).getAttribute('aria-pressed')) !== 'false') throw new Error(`${name} was picked from Search markets`);
+      }
+    });
+    await ctx.step('the brush keys work on Find a strategy, which shows the same chart', async () => {
+      await showStep(page, 'find');
+      await chart.waitFor();
+      if ((await page.locator('.sm-chart').count()) !== 1) throw new Error('there is more than one chart');
+      await page.keyboard.press('e');
+      if ((await page.getByRole('button', { name: 'Eraser' }).getAttribute('aria-pressed')) !== 'true') throw new Error('e did nothing on Find');
+      await page.keyboard.press('Escape');
+    });
+    await ctx.screenshot('step-find');
+    await showStep(page, 'mark');
     if (viewport === 'narrow') {
       await ctx.step('one finger paints with the brush', async () => {
         await page.getByRole('button', { name: 'Brush long' }).click();
@@ -167,12 +220,75 @@ export const strategyMaker: Scenario = {
       await page.getByText('sample.csv - 120 candles').waitFor();
     });
     await ctx.screenshot('csv');
+    /** Fails when two pictures differ by more than the phase of the dashed price line (a handful of pixels). */
+    const expectSamePicture = async (a: Buffer, b: Buffer, what: string) => {
+      const differing = await page.evaluate(
+        async (pngs) => {
+          const [one, two] = await Promise.all(
+            pngs.map(async (png) => {
+              const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+              const canvas = new OffscreenCanvas(image.width, image.height);
+              const g = canvas.getContext('2d')!;
+              g.drawImage(image, 0, 0);
+              return g.getImageData(0, 0, image.width, image.height);
+            }),
+          );
+          if (one.width !== two.width || one.height !== two.height) return 1;
+          let n = 0;
+          for (let i = 0; i < one.data.length; i += 4) if (one.data[i] !== two.data[i] || one.data[i + 1] !== two.data[i + 1] || one.data[i + 2] !== two.data[i + 2]) n++;
+          return n / (one.width * one.height);
+        },
+        [a.toString('base64'), b.toString('base64')],
+      );
+      if (differing > 0.001) throw new Error(`${what}: ${(differing * 100).toFixed(2)}% of the pixels differ`);
+    };
+    /** The chart's pixels, once it has stopped painting. */
+    const chartPixels = async () => {
+      await page.waitForTimeout(300);
+      return chart.screenshot();
+    };
+    await ctx.step('hiding the chart and showing it again leaves its view as it was', async () => {
+      const before = await chartPixels();
+      await showStep(page, 'search');
+      await showStep(page, 'mark');
+      await expectSamePicture(before, await chartPixels(), 'the chart over a step switch');
+    });
+    /** Where the first coloured (rising or falling) candle starts, as a share of the chart's width. */
+    const firstCandleAt = async (): Promise<number> =>
+      page.evaluate(async (png) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        g.drawImage(image, 0, 0);
+        const { data, width, height } = g.getImageData(0, 0, image.width, image.height);
+        for (let x = 0; x < width; x++) {
+          for (let y = 0; y < height; y++) {
+            const i = (y * width + x) * 4;
+            const rgb = [data[i], data[i + 1], data[i + 2]];
+            if (Math.max(...rgb) - Math.min(...rgb) > 60) return x / width;
+          }
+        }
+        return 1;
+      }, (await chartPixels()).toString('base64'));
+    await ctx.step('a file that finishes loading while the chart is hidden opens across the chart, not squashed', async () => {
+      const inView = await firstCandleAt();
+      if (inView > 0.05) throw new Error(`loaded in view, the candles start ${(inView * 100).toFixed(0)}% in`);
+      await showStep(page, 'search');
+      await page.getByLabel('CSV file').setInputFiles({ name: 'hidden.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) });
+      await page.getByText('hidden.csv - 120 candles').waitFor({ state: 'attached' });
+      await showStep(page, 'mark');
+      await chart.waitFor();
+      const hidden = await firstCandleAt();
+      if (hidden > 0.05) throw new Error(`loaded while hidden, the candles start ${(hidden * 100).toFixed(0)}% in`);
+    });
+    await ctx.screenshot('loaded-while-hidden');
+    await showStep(page, 'find');
     await ctx.step('with two trades Find says how many more are needed and stays off', async () => {
       await page.getByText(/\d+ more trades needed/).first().waitFor();
       if (!(await page.getByRole('button', { name: 'Find a strategy' }).isDisabled())) throw new Error('Find is on with too few trades');
     });
     await page.getByRole('heading', { name: 'Find a strategy' }).scrollIntoViewIfNeeded();
     await ctx.screenshot('find-needs-more');
+    await showStep(page, 'mark');
     await ctx.step('a bad file shows a message, not a crash', async () => {
       await page.getByLabel('CSV file').setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('hello') });
       await page.getByRole('alert').waitFor();
@@ -180,15 +296,20 @@ export const strategyMaker: Scenario = {
     const big = bigSet();
     const find = page.getByRole('button', { name: 'Find a strategy' });
     const cancel = page.getByRole('button', { name: 'Cancel' });
-    await ctx.step(`seed ${big.trades.length} marked trades on ${BIG_BARS} bars on the server and open the file`, async () => {
-      if (big.trades.length < 30) throw new Error(`only ${big.trades.length} trades`);
+    /** The big set on the server, its file open on Find a strategy, no model trained yet. */
+    const openBig = async () => {
       await ctx.strategyMaker.putSet({ id: `csv|${BIG_NAME}`, version: 1, source: { kind: 'csv', name: BIG_NAME }, trades: big.trades, candles: big.candles, updatedAt: Date.now() } as { id: string });
       await page.reload();
       await page.getByRole('heading', { name: 'Strategy maker' }).waitFor();
       await page.getByLabel('CSV file').setInputFiles({ name: BIG_NAME, mimeType: 'text/csv', buffer: Buffer.from(big.csv) });
       await page.getByText(`${BIG_NAME} - ${BIG_BARS} candles`).waitFor({ timeout: 30_000 });
       await page.waitForFunction((n) => document.querySelectorAll('.sm-row').length >= n, Math.min(big.trades.length, 30));
+      await showStep(page, 'find');
       await page.getByRole('heading', { name: 'Find a strategy' }).waitFor();
+    };
+    await ctx.step(`seed ${big.trades.length} marked trades on ${BIG_BARS} bars on the server and open the file`, async () => {
+      if (big.trades.length < 30) throw new Error(`only ${big.trades.length} trades`);
+      await openBig();
     });
     await page.waitForTimeout(900);
     await page.getByRole('heading', { name: 'Find a strategy' }).scrollIntoViewIfNeeded();
@@ -235,6 +356,26 @@ export const strategyMaker: Scenario = {
       if ((await page.locator('.sm-progress').count()) > 0) throw new Error('progress still shown after Cancel');
     });
     await ctx.screenshot('find-cancelled');
+    await ctx.step('a Find keeps running while the other steps are shown, then shows its results and draws found trades', async () => {
+      await find.click();
+      await cancel.waitFor();
+      await showStep(page, 'mark');
+      await stepTab(page, 'find').getByRole('img', { name: 'running' }).waitFor();
+      await ctx.screenshot('running-elsewhere');
+      await showStep(page, 'search');
+      await showStep(page, 'find');
+      await page.getByRole('region', { name: 'Results' }).waitFor({ timeout: RUN_LIMIT_MS });
+      await stepTab(page, 'find').getByRole('img', { name: 'running' }).waitFor({ state: 'detached', timeout: 1000 });
+      await page.getByRole('button', { name: /SMA crossover|EMA crossover|MACD|Donchian|Bollinger|RSI/ }).first().click();
+      await page.getByText('Found trades').waitFor();
+    });
+    await page.getByRole('img', { name: 'Candle chart' }).scrollIntoViewIfNeeded();
+    await ctx.screenshot('finished-after-switching');
+    await ctx.step('the model that run trained is removed, so the run measured next is a fresh one', async () => {
+      const status = await page.evaluate(async () => (await fetch('/api/strategy-maker/model', { method: 'DELETE', headers: { 'content-type': 'application/json' } })).status);
+      if (status >= 300) throw new Error(`removing the model: HTTP ${status}`);
+      await openBig();
+    });
 
     await ctx.step(`a full run on ${BIG_BARS} bars finishes within ${RUN_LIMIT_MS / 1000} s with no page task over ${LONG_TASK_LIMIT_MS} ms`, async () => {
       await watchLongTasks();
@@ -342,6 +483,7 @@ export const strategyMaker: Scenario = {
     const outOfDate = page.getByText('Model out of date.');
     await ctx.step('after a reload the saved model shows its rules with no run, and is up to date', async () => {
       await page.reload();
+      await expectStep(page, 'find');
       await page.getByRole('heading', { name: 'Saved model' }).waitFor();
       await page.getByRole('heading', { name: 'What explains your trades' }).waitFor();
       if (await page.getByRole('region', { name: 'Results' }).count()) throw new Error('a reload showed results');
@@ -357,6 +499,14 @@ export const strategyMaker: Scenario = {
     await page.getByRole('heading', { name: 'Saved model' }).scrollIntoViewIfNeeded();
     await ctx.screenshot('saved-model');
     let setCount = 0;
+    await ctx.step('a reload stays on the step in the address, and an unknown one opens Mark trades', async () => {
+      await showStep(page, 'search');
+      await page.reload();
+      await expectStep(page, 'search');
+      await page.goto('about:blank');
+      await page.goto('/strategy-maker#nope');
+      await expectStep(page, 'mark');
+    });
     await ctx.step('the Sets panel lists the saved sets and opens one on the chart', async () => {
       await page.getByRole('heading', { name: 'Sets' }).waitFor();
       setCount = await setRows.count();
@@ -370,6 +520,7 @@ export const strategyMaker: Scenario = {
       await page.getByRole('button', { name: 'Brush long' }).click();
       await drag(0.45, 0.5);
       await page.keyboard.press('Escape');
+      await showStep(page, 'find');
       await outOfDate.waitFor();
       await page.getByRole('button', { name: 'Retrain' }).waitFor();
     });
@@ -383,6 +534,7 @@ export const strategyMaker: Scenario = {
     });
     await page.getByRole('heading', { name: 'Saved model' }).scrollIntoViewIfNeeded();
     await ctx.screenshot('retrained');
+    await showStep(page, 'mark');
     let exported = '';
     await ctx.step('Export downloads vost-strategy-maker.json, version 1, with the sets and the model', async () => {
       await page.waitForTimeout(900);
@@ -403,8 +555,12 @@ export const strategyMaker: Scenario = {
       if ((await setRows.count()) !== 0) throw new Error('the server data was not cleared');
       await importInput.setInputFiles({ name: 'vost-strategy-maker.json', mimeType: 'application/json', buffer: Buffer.from(exported) });
       await page.getByText(/^Imported \d+ new sets?/).waitFor({ timeout: 30_000 });
+      // The note shows on every step; the model is on Find a strategy.
+      await showStep(page, 'find');
+      await page.getByText(/^Imported \d+ new sets?/).waitFor();
       await page.getByRole('heading', { name: 'Saved model' }).waitFor();
       await page.getByRole('heading', { name: 'What explains your trades' }).waitFor();
+      await showStep(page, 'mark');
       if ((await setRows.count()) !== setCount) throw new Error(`${await setRows.count()} sets after the import, ${setCount} before`);
     });
     await page.getByRole('heading', { name: 'Sets' }).scrollIntoViewIfNeeded();
@@ -474,7 +630,9 @@ export const strategyMaker: Scenario = {
       try {
         const other = await fresh.newPage();
         await other.goto('/strategy-maker');
+        await showStep(other, 'find');
         await other.getByRole('heading', { name: 'Saved model' }).waitFor();
+        await showStep(other, 'mark');
         await other.waitForFunction((n) => document.querySelectorAll('.sm-set-list li').length === n, setCount + 1);
         await other.getByRole('button', { name: `Open ${BIG_NAME}` }).waitFor();
         const dbs = await other.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
@@ -485,9 +643,19 @@ export const strategyMaker: Scenario = {
         await fresh.close();
       }
     });
-    await ctx.step('no horizontal page scroll', async () => {
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      if (over > 0) throw new Error(`page scrolls horizontally by ${over}px at ${viewport}`);
+    await ctx.step('no horizontal page scroll on any step, and the three tabs fit', async () => {
+      for (const step of ['mark', 'find', 'search'] as const) {
+        await showStep(page, step);
+        const over = await page.evaluate(() => {
+          const of = (selector: string) => {
+            const el = document.querySelector(selector) as HTMLElement;
+            return el.scrollWidth - el.clientWidth;
+          };
+          return { document: of('html'), page: of('.sm-page'), tabs: of('.sm-steps') };
+        });
+        if (Object.values(over).some((n) => n > 0)) throw new Error(`horizontal scroll at ${viewport} on ${step}: ${JSON.stringify(over)}`);
+      }
+      await showStep(page, 'mark');
     });
     await ctx.step('no live stream, sockets or alert polling', async () => {
       const bad = ctx.requests.filter((u) => {

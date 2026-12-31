@@ -61,6 +61,97 @@
     display: none;
   }
 }
+/* The three steps, a tab strip under the header. On a very narrow screen it scrolls by itself, never the page. */
+.sm-steps {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 0 16px;
+  overflow-x: auto;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.sm-steps .sm-step-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sm-steps .sm-step-tab:hover {
+  background: transparent;
+  color: var(--text);
+  border-bottom-color: var(--border-2);
+}
+.sm-steps .sm-step-tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.sm-steps .sm-step-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sm-step-num {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--panel-3);
+  font-size: 11px;
+}
+.sm-step-tab[aria-selected='true'] .sm-step-num {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.sm-step-badge {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sm-step-running {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  animation: sm-running 1.2s ease-in-out infinite alternate;
+}
+@keyframes sm-running {
+  to {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-step-running {
+    animation: none;
+  }
+}
+/* The three tabs share a phone's width; a name takes a second line before the strip would scroll. */
+@media (max-width: 560px) {
+  .sm-steps {
+    padding: 0 4px;
+  }
+  .sm-steps .sm-step-tab {
+    flex: 1 0 auto;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 4px;
+  }
+  .sm-steps .sm-step-tab .sm-step-name {
+    white-space: normal;
+    text-align: left;
+    max-width: 8ch;
+    line-height: 1.25;
+  }
+}
 /* Every section of the page is one of these; the space between them is .sm-main's gap. */
 .sm-card {
   margin: 0;
@@ -131,6 +222,11 @@
 .sm-main > .sm-error {
   margin: 0;
 }
+.sm-main > .sm-note {
+  align-self: flex-start;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .sm-main {
   flex: 1 0 auto;
   min-height: 0;
@@ -138,6 +234,16 @@
   flex-direction: column;
   gap: 12px;
   padding: 12px;
+}
+/* A step's panels, spaced like the page; what the step does not show stays mounted and only hidden. */
+.sm-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.sm-main [hidden] {
+  display: none !important;
 }
 .sm-label {
   color: var(--muted);

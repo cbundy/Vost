@@ -1,5 +1,6 @@
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import type { Scenario } from '../scenario.ts';
+import { showStep, stepTab } from './strategy-maker.ts';
 
 const RUN_LIMIT_MS = 60_000;
 
@@ -44,6 +45,7 @@ export const strategySearch: Scenario = {
     );
     await ctx.step('open /strategy-maker and find the Search markets panel with its lists', async () => {
       await page.goto('/strategy-maker');
+      await showStep(page, 'search');
       await page.getByRole('heading', { name: 'Search markets' }).waitFor();
       await page.getByRole('checkbox', { name: /^Indices/ }).waitFor();
     });
@@ -158,11 +160,22 @@ export const strategySearch: Scenario = {
     });
     await panel.locator('.sm-progress').evaluate((el) => el.scrollIntoView({ block: 'end' }));
     await ctx.screenshot('running');
+    await ctx.step('the search keeps running, and its form keeps its picks, while Mark trades is shown', async () => {
+      await showStep(page, 'mark');
+      await stepTab(page, 'search').getByRole('img', { name: 'running' }).waitFor();
+      if (await panel.isVisible()) throw new Error('the Search markets panel shows on Mark trades');
+      await ctx.screenshot('running-elsewhere');
+      await showStep(page, 'search');
+      await panel.getByText('100% - done').waitFor();
+      await panel.getByRole('button', { name: 'Cancel' }).waitFor();
+      if (!(await panel.getByRole('checkbox', { name: /^Indices/ }).isChecked())) throw new Error('the picked list was cleared');
+    });
     await ctx.step('Cancel returns the panel to idle within a second', async () => {
       const t0 = Date.now();
       await panel.getByRole('button', { name: 'Cancel' }).click();
       await run.waitFor({ timeout: 1000 });
       if (Date.now() - t0 > 1000) throw new Error('slow cancel');
+      await stepTab(page, 'search').getByRole('img', { name: 'running' }).waitFor({ state: 'detached', timeout: 1000 });
       if (await panel.getByRole('progressbar').count()) throw new Error('the bar stayed');
       if (await panel.getByRole('region', { name: 'Search results' }).count()) throw new Error('a cancelled run showed results');
     });

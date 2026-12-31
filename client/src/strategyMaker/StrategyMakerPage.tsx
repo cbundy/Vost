@@ -32,6 +32,8 @@ import { blocker, defaultForm, readForm, sanitizeForm } from './form';
 import { sourceLabel } from './run';
 import { useFind } from './useFind';
 import { SweepPanel } from './SweepPanel';
+import { hashFor, stepForPlan, stepFromHash, type StepId } from './steps';
+import { STEP_PANEL_ID, StepTabs, stepTabId } from './StepTabs';
 import { loadFromCsv, loadFromDataset, loadFromProvider, readLibrary, PROVIDER_BARS, type Loaded } from './data';
 import { useHelpKey } from '../lib/helpKey';
 import './strategyMaker.css';
@@ -55,6 +57,21 @@ const isTyping = (t: EventTarget | null): boolean => {
 
 export default function StrategyMakerPage() {
   useHelpKey();
+  // Which step is shown. Every panel stays mounted: a step only hides what it does not show, so runs, forms and marks live on.
+  const [step, setStep] = useState<StepId>(() => stepFromHash(window.location.hash));
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const openStep = useCallback((next: StepId) => {
+    setStep(next);
+    // Replaced, not pushed: the steps do not pile up in the Back history.
+    window.history.replaceState(window.history.state, '', hashFor(next));
+  }, []);
+  useEffect(() => {
+    const onHash = () => setStep(stepFromHash(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const [sweepRunning, setSweepRunning] = useState(false);
   const [providerId, setProviderId] = useState(providers[0].id);
   const provider = getProvider(providerId);
   const [symbol, setSymbol] = useState(provider.defaultSymbol);
@@ -198,6 +215,7 @@ export default function StrategyMakerPage() {
       const plan = await planReattach(st, serverJobs);
       if (gone || plan.action === 'none' || plan.action === 'keep') return;
       if (plan.action === 'drop') return keeper.clear();
+      openStep(stepForPlan(plan));
       if (plan.action === 'show') setNote({ error: false, text: finishedNote(plan.record.kind) });
       if (plan.record.kind === 'sweep') return setSweepPlan(plan);
       const sets = await st.list().catch(() => [] as HighlightSet[]);
@@ -521,7 +539,8 @@ export default function StrategyMakerPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      // The brush works on the chart, which the Search step does not show.
+      if (isTyping(e.target) || stepRef.current === 'search') return;
       const action = strategyKeyAction(e);
       if (action === 'undo' || action === 'redo') {
         e.preventDefault();
@@ -549,181 +568,198 @@ export default function StrategyMakerPage() {
           Back to chart
         </a>
       </header>
+      <StepTabs
+        step={step}
+        onStep={openStep}
+        running={{ find: find.run.running, search: sweepRunning }}
+        badges={{ mark: `${total} of ${MIN_TRADES}` }}
+      />
       <main className="sm-main">
         {error && (
           <p className="sm-error" role="alert">
             {error}
           </p>
         )}
-        <section className="sm-card sm-picker" aria-label="Data">
-          <div className="sm-group">
-            <label>
-              Provider
-              <select value={providerId} onChange={(e) => onProvider(e.target.value)}>
-                {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Symbol
-              <input list="sm-symbols" value={symbol} onChange={(e) => setSymbol(e.target.value)} spellCheck={false} />
-              <datalist id="sm-symbols">
-                {provider.popularSymbols.map((s) => (
-                  <option key={s.symbol} value={s.symbol}>
-                    {s.label}
-                  </option>
-                ))}
-              </datalist>
-            </label>
-            <label>
-              Timeframe
-              <select value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)}>
-                {provider.timeframes.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" className="primary" onClick={() => void loadMarket()} disabled={busy || !symbol.trim()}>
-              {busy ? 'Loading...' : 'Load market'}
-            </button>
-          </div>
-          <div className="sm-group">
-            {library.length ? (
-              <label>
-                Saved dataset
-                <select value={datasetId} onChange={(e) => onDataset(e.target.value)}>
-                  <option value="">Choose...</option>
-                  {library.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <span className="sm-note">No saved datasets.</span>
-            )}
-            <label>
-              CSV file
-              <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} />
-            </label>
-          </div>
-        </section>
-        {candles.length ? (
-          <div className="sm-card sm-chart-card">
-            <div className="sm-label">
-              {label} - {candles.length} candles
-            </div>
-            <div className="sm-tools">
-              <BrushToolbar
-                tool={tool}
-                canUndo={history.past.length > 0}
-                canRedo={history.future.length > 0}
-                hasTrades={trades.length > 0}
-                onTool={pickTool}
-                onUndo={onUndo}
-                onRedo={onRedo}
-                onClear={onClear}
-              />
-              <div className="sm-count" aria-live="polite">
-                <strong>
-                  {total} of {MIN_TRADES} trades
-                </strong>
-                {total < MIN_TRADES ? ` - mark ${MIN_TRADES - total} more` : ' - enough to look for a strategy'}
+        {note && (
+          <p className={note.error ? 'sm-error' : 'sm-note'} role={note.error ? 'alert' : 'status'}>
+            {note.text}
+          </p>
+        )}
+        <div className="sm-step" role="tabpanel" id={STEP_PANEL_ID} aria-labelledby={stepTabId(step)}>
+          <div className="sm-step" hidden={step !== 'mark'}>
+            <section className="sm-card sm-picker" aria-label="Data">
+              <div className="sm-group">
+                <label>
+                  Provider
+                  <select value={providerId} onChange={(e) => onProvider(e.target.value)}>
+                    {providers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Symbol
+                  <input list="sm-symbols" value={symbol} onChange={(e) => setSymbol(e.target.value)} spellCheck={false} />
+                  <datalist id="sm-symbols">
+                    {provider.popularSymbols.map((s) => (
+                      <option key={s.symbol} value={s.symbol}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </datalist>
+                </label>
+                <label>
+                  Timeframe
+                  <select value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)}>
+                    {provider.timeframes.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className="primary" onClick={() => void loadMarket()} disabled={busy || !symbol.trim()}>
+                  {busy ? 'Loading...' : 'Load market'}
+                </button>
               </div>
-            </div>
-            {storeState === 'none' && (
-              <p className="sm-note sm-warn">{storeWhy}, so your marks will not be kept after you leave the page.</p>
-            )}
-            {find.found.length > 0 && (
-              <div className="sm-legend" aria-label="Legend">
-                <span>
-                  <i className="sm-key sm-key-yours" /> Your trades
-                </span>
-                <span>
-                  <i className="sm-key sm-key-found" /> Found trades
-                </span>
+              <div className="sm-group">
+                {library.length ? (
+                  <label>
+                    Saved dataset
+                    <select value={datasetId} onChange={(e) => onDataset(e.target.value)}>
+                      <option value="">Choose...</option>
+                      {library.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <span className="sm-note">No saved datasets.</span>
+                )}
+                <label>
+                  CSV file
+                  <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} />
+                </label>
               </div>
-            )}
-            <div className="sm-work">
-              <CandleChart candles={candles} trades={trades} tool={tool} onStroke={onStroke} focus={focus} foundTrades={find.found} />
-              <aside className="sm-side" aria-label="Trades">
-                <TradeList
-                  trades={trades}
-                  times={times}
-                  styles={tradeStyles}
-                  onFocus={(t) => setFocus((f) => ({ trade: t, nonce: (f?.nonce ?? 0) + 1 }))}
-                  onDelete={(t) => setHistory((h) => commit(h, h.present.filter((x) => x !== t)))}
+            </section>
+          </div>
+          {candles.length ? (
+            <div className="sm-card sm-chart-card" hidden={step === 'search'}>
+              <div className="sm-label">
+                {label} - {candles.length} candles
+              </div>
+              <div className="sm-tools">
+                <BrushToolbar
+                  tool={tool}
+                  canUndo={history.past.length > 0}
+                  canRedo={history.future.length > 0}
+                  hasTrades={trades.length > 0}
+                  onTool={pickTool}
+                  onUndo={onUndo}
+                  onRedo={onRedo}
+                  onClear={onClear}
                 />
-              </aside>
+                <div className="sm-count" aria-live="polite">
+                  <strong>
+                    {total} of {MIN_TRADES} trades
+                  </strong>
+                  {total < MIN_TRADES ? ` - mark ${MIN_TRADES - total} more` : ' - enough to look for a strategy'}
+                </div>
+              </div>
+              {storeState === 'none' && (
+                <p className="sm-note sm-warn">{storeWhy}, so your marks will not be kept after you leave the page.</p>
+              )}
+              {find.found.length > 0 && (
+                <div className="sm-legend" aria-label="Legend">
+                  <span>
+                    <i className="sm-key sm-key-yours" /> Your trades
+                  </span>
+                  <span>
+                    <i className="sm-key sm-key-found" /> Found trades
+                  </span>
+                </div>
+              )}
+              <div className="sm-work">
+                <CandleChart candles={candles} trades={trades} tool={tool} onStroke={onStroke} focus={focus} foundTrades={find.found} />
+                <aside className="sm-side" aria-label="Trades">
+                  <TradeList
+                    trades={trades}
+                    times={times}
+                    styles={tradeStyles}
+                    onFocus={(t) => setFocus((f) => ({ trade: t, nonce: (f?.nonce ?? 0) + 1 }))}
+                    onDelete={(t) => setHistory((h) => commit(h, h.present.filter((x) => x !== t)))}
+                  />
+                </aside>
+              </div>
             </div>
+          ) : (
+            <div className="sm-card sm-empty" hidden={step !== 'mark'}>
+              No candles yet. Load a market, a saved dataset or a CSV file.
+            </div>
+          )}
+          <div className="sm-step" hidden={step !== 'mark'}>
+            <SetsPanel
+              rows={rows}
+              openId={id}
+              busy={busy}
+              onOpen={(sid) => void onOpenSet(sid)}
+              onRename={(sid, name) => void onRename(sid, name)}
+              onDelete={(sid) => void onDeleteSet(sid)}
+              onExport={() => void onExport()}
+              onImport={(f) => void onImport(f)}
+            />
+            {importing && (
+              <ImportConflicts
+                conflicts={importing.plan.conflicts}
+                choices={importing.choices}
+                name={(k) => names[k] || (sources[k] ? sourceLabel(sources[k], datasetName) : k)}
+                onChoose={(k, c) => setImporting((i) => (i ? { ...i, choices: { ...i.choices, [k]: c } } : i))}
+                onApply={() => void commitImport(importing.plan, Object.fromEntries(importing.plan.conflicts.map((c) => [c.id, importing.choices[c.id] ?? 'mine'])))}
+                onCancel={() => setImporting(null)}
+              />
+            )}
           </div>
-        ) : (
-          <div className="sm-card sm-empty">No candles yet. Load a market, a saved dataset or a CSV file.</div>
-        )}
-        <SetsPanel
-          rows={rows}
-          openId={id}
-          busy={busy}
-          onOpen={(sid) => void onOpenSet(sid)}
-          onRename={(sid, name) => void onRename(sid, name)}
-          onDelete={(sid) => void onDeleteSet(sid)}
-          onExport={() => void onExport()}
-          onImport={(f) => void onImport(f)}
-        >
-          {note && (
-            <p className={note.error ? 'sm-error' : 'sm-note'} role={note.error ? 'alert' : 'status'}>
-              {note.text}
-            </p>
-          )}
-        </SetsPanel>
-        {importing && (
-          <ImportConflicts
-            conflicts={importing.plan.conflicts}
-            choices={importing.choices}
-            name={(k) => names[k] || (sources[k] ? sourceLabel(sources[k], datasetName) : k)}
-            onChoose={(k, c) => setImporting((i) => (i ? { ...i, choices: { ...i.choices, [k]: c } } : i))}
-            onApply={() => void commitImport(importing.plan, Object.fromEntries(importing.plan.conflicts.map((c) => [c.id, importing.choices[c.id] ?? 'mine'])))}
-            onCancel={() => setImporting(null)}
-          />
-        )}
-        {model.record && model.insights && (
-          <SavedModel
-            result={model.record.result}
-            insights={model.insights}
-            freshness={freshness}
-            running={find.run.running}
-            shownBelow={!!find.result && !find.run.running && find.result.outcome.kind === 'ok' && !!freshness?.upToDate}
-            onRetrain={() => void onRetrain()}
-          />
-        )}
-        <TargetsForm
-          form={form}
-          onChange={setForm}
-          sets={setChoices}
-          chosen={chosen}
-          onChosen={(ids) => setForm((f) => ({ ...f, setIds: ids }))}
-          errors={errors}
-          trades={chosenTrades}
-          run={find.run}
-          onFind={() => void onFind()}
-          onCancel={find.cancel}
-        >
-          {find.error && (
-            <p className="sm-error" role="alert">
-              {find.error}
-            </p>
-          )}
-        </TargetsForm>
-        {find.result && !find.run.running && (
-          <Results result={find.result} selected={find.selected} onSelect={(c) => find.select(c, candles)} source={label} />
-        )}
-        <SweepPanel getClient={find.getClient} keeper={keeper} onFallback={onFallback} reattach={sweepPlan} />
+          <div className="sm-step" hidden={step !== 'find'}>
+            {model.record && model.insights && (
+              <SavedModel
+                result={model.record.result}
+                insights={model.insights}
+                freshness={freshness}
+                running={find.run.running}
+                shownBelow={!!find.result && !find.run.running && find.result.outcome.kind === 'ok' && !!freshness?.upToDate}
+                onRetrain={() => void onRetrain()}
+              />
+            )}
+            <TargetsForm
+              form={form}
+              onChange={setForm}
+              sets={setChoices}
+              chosen={chosen}
+              onChosen={(ids) => setForm((f) => ({ ...f, setIds: ids }))}
+              errors={errors}
+              trades={chosenTrades}
+              run={find.run}
+              onFind={() => void onFind()}
+              onCancel={find.cancel}
+            >
+              {find.error && (
+                <p className="sm-error" role="alert">
+                  {find.error}
+                </p>
+              )}
+            </TargetsForm>
+            {find.result && !find.run.running && (
+              <Results result={find.result} selected={find.selected} onSelect={(c) => find.select(c, candles)} source={label} />
+            )}
+          </div>
+          <div className="sm-step" hidden={step !== 'search'}>
+            <SweepPanel getClient={find.getClient} keeper={keeper} onFallback={onFallback} reattach={sweepPlan} onRunning={setSweepRunning} />
+          </div>
+        </div>
       </main>
     </div>
   );
