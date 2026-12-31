@@ -1,6 +1,6 @@
 import type { Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
-import { openSettings, settingsDialog } from '../settings-dialog.ts';
+import { openSettings, settingsDialog, settingsPage } from '../settings-dialog.ts';
 import { showSideSection } from '../side-panel.ts';
 import { expectStyle, readStyles } from '../theme-checks.ts';
 
@@ -212,7 +212,7 @@ const DRAWER_HEAD: Part[] = [
 export const flatScreens: Scenario = {
   name: 'flat-screens',
   description:
-    'The Flat look, picked from the profile menu, measured in Dark and Light: the top bar rows, drawing rail, side panel sections, dock, menus and popovers, Settings, CSV import and Inbox. Each part\'s height, corner, padding, gap, icon box, hover and selected ground and head type go in the checks file, and any that leaves the one scale outside the written allow-list fails the run',
+    'The Flat look, picked from the profile menu, measured in Dark and Light: the top bar rows, drawing rail, side panel sections, dock, menus and popovers, Settings and its Backup page, CSV import and Inbox. Each part\'s height, corner, padding, gap, icon box, hover and selected ground and head type go in the checks file, and any that leaves the one scale outside the written allow-list fails the run',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -428,6 +428,21 @@ export const flatScreens: Scenario = {
         { name: 'Settings: chosen page', kind: 'row', padding: '0px 8px', sel: '.settings-nav-item[aria-current]', selected: true },
         { name: 'Settings: card', kind: 'card', sel: '.settings-card' },
       ]);
+      // The notice of a waiting restore is shown from a stubbed status: nothing is uploaded to the server.
+      await ctx.step('Settings, Backup with a restore waiting', async () => {
+        const waiting = { format: 1, app: 'vost', version: '0.0.0', created: '2026-01-01T00:00:00Z', files: 3, bytes: 1024 };
+        await page.route('**/api/backup/status', (route) => route.fulfill({ json: { files: 3, bytes: 1024, pending: waiting } }));
+        await settingsPage(page, 'Backup');
+        await dialog.getByRole('button', { name: 'Cancel restore' }).waitFor();
+      });
+      await w.screen('settings-backup', [
+        { name: 'Backup: notice', kind: 'card', sel: '.settings-notice' },
+        { name: 'Backup: Cancel restore', kind: 'field', sel: '.settings-notice > button' },
+        { name: 'Backup: card', kind: 'card', sel: '.settings-card' },
+        { name: 'Backup: Download', kind: 'field', sel: '.settings-backup-row > a.settings-button' },
+        { name: 'Backup: Restore', kind: 'field', sel: '.settings-backup-row > button' },
+      ]);
+      await page.unroute('**/api/backup/status');
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'detached' });
 

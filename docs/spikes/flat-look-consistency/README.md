@@ -3,7 +3,8 @@
 The Flat look was measured screen by screen in Dark and Light, at 1440x900 and on a 390x844 phone, with
 `npm run -s e2e:capture -- flat-screens`. Every fix is a rule of `client/src/themes/flat.css`; the OpenMarket look
 is unchanged. The raw measurements are [before/](before/) (191 mismatches on desktop, 155 on the phone) and
-[after/](after/) (none outside the allow-list), one `flat-screens-checks-*.txt` per size.
+[after/](after/) (none outside the allow-list), one `flat-screens-checks-*.txt` per size. The
+Settings Backup page arrived later and is in the after checks only; its row below holds what it measured before.
 
 ## The scale
 
@@ -46,6 +47,7 @@ The 28px and 32px sizes are OpenMarket's measured nav row and toolbar
 | Alerts | Search 29px beside 28px tools; tabs 29px in a 33px strip | 28px; 30px in 34px |
 | Dock | Account button hovered to a solid grey; Run button 29px beside 34px fields | `--hover`; 34px |
 | Settings | Chosen page inverted white; page icons 14px; cards 10px | `--active`; 16px; 8px |
+| Settings, Backup | Download 29px at 14px type beside 28px buttons at 12.5px; fields are 34px; restore notice 10px | 34px, 12.5px; 8px |
 | CSV import, Inbox | Close 26px, footer buttons 29px, drop area 10px | 28px; 34px; 8px |
 
 ## Stays, and why

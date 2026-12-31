@@ -603,6 +603,26 @@
   color: var(--text);
 }
 
+/* Settings > Backup: its buttons, the download link among them, are as tall as a field; its notice is a card. */
+:root[data-theme='openmarket'][data-look='flat'] .settings-dialog .settings-backup-row > button,
+:root[data-theme='openmarket'][data-look='flat'] .settings-dialog .settings-notice > button {
+  box-sizing: border-box;
+  height: var(--control-h);
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .settings-dialog .settings-backup-row > a.settings-button {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--control-h);
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .settings-dialog .settings-notice {
+  border-radius: var(--radius);
+}
+
 /* A phone's More menu holds Undo, Redo and Range. */
 :root[data-theme='openmarket'][data-look='flat'] .topbar-om .more-undo {
   display: flex;
