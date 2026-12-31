@@ -10,8 +10,12 @@ const distToChord = (p: Pt, a: Pt, b: Pt): number => {
   return Math.abs(dy * (p.x - a.x) - dx * (p.y - a.y)) / len;
 };
 
-/** Ramer-Douglas-Peucker: the points that keep every dropped one within `tolerance` of the result. Iterative; the ends are always kept. */
-export function simplify(pts: readonly Pt[], tolerance: number): Pt[] {
+/**
+ * Ramer-Douglas-Peucker: the points that keep every dropped one within `tolerance` of the result. Iterative; the ends are
+ * always kept. `distance` is how far a point is from the two kept either side of it: by default from the line through
+ * them; pass `distToSegment` to keep the tip of a stroke that doubles back along itself.
+ */
+export function simplify(pts: readonly Pt[], tolerance: number, distance = distToChord): Pt[] {
   if (pts.length <= 2) return [...pts];
   const keep = new Array<boolean>(pts.length).fill(false);
   keep[0] = keep[pts.length - 1] = true;
@@ -21,7 +25,7 @@ export function simplify(pts: readonly Pt[], tolerance: number): Pt[] {
     let worst = -1;
     let at = -1;
     for (let i = lo + 1; i < hi; i++) {
-      const d = distToChord(pts[i], pts[lo], pts[hi]);
+      const d = distance(pts[i], pts[lo], pts[hi]);
       if (d > worst) {
         worst = d;
         at = i;
@@ -36,13 +40,13 @@ export function simplify(pts: readonly Pt[], tolerance: number): Pt[] {
 }
 
 /** Thins with `tolerance`, raising it until at most `cap` points remain (the cap is at least 2). The ends are kept. */
-export function thinToCap(pts: readonly Pt[], cap: number, tolerance: number): Pt[] {
+export function thinToCap(pts: readonly Pt[], cap: number, tolerance: number, distance = distToChord): Pt[] {
   const max = Math.max(2, cap);
   let tol = Math.max(tolerance, 0);
-  let out = simplify(pts, tol);
+  let out = simplify(pts, tol, distance);
   while (out.length > max) {
     tol = tol > 0 ? tol * 1.5 : 0.5;
-    out = simplify(pts, tol);
+    out = simplify(pts, tol, distance);
   }
   return out;
 }

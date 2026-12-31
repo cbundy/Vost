@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { distToSegment } from '../drawingGeometry';
 import { simplify, smoothPath, strokeHit, thinToCap } from './freehand';
 
 const circle = (n: number) => Array.from({ length: n }, (_, i) => ({ x: 200 + 100 * Math.cos((i / n) * Math.PI * 2), y: 200 + 100 * Math.sin((i / n) * Math.PI * 2) }));
@@ -26,6 +27,12 @@ describe('freehand maths', () => {
   it('thins a straight line to its ends', () => {
     const line = Array.from({ length: 500 }, (_, i) => ({ x: i, y: i * 0.5 }));
     expect(simplify(line, 1)).toEqual([line[0], line[499]]);
+  });
+  it('keeps the tip of a doubled-back stroke when measured to the segment', () => {
+    const back = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 60, y: 0 }];
+    expect(simplify(back, 1)).toEqual([back[0], back[2]]);
+    expect(simplify(back, 1, distToSegment)).toEqual(back);
+    expect(thinToCap(back, 100, 1, distToSegment)).toEqual(back);
   });
   it('passes 0, 1 and 2 points through', () => {
     expect(simplify([], 1)).toEqual([]);
