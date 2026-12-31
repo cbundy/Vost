@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { ChartEngineUnavailableError } from '../lib/chartEngine';
 import StartupError from './StartupError';
 import { StartupView, createStartup } from './Startup';
 
@@ -34,6 +35,24 @@ describe('start-up', () => {
     expect(startup.status()).toBe('ready');
     expect(seen).toEqual(['failed', 'loading', 'ready']);
     expect(renderToStaticMarkup(createElement(StartupView, { status: 'ready', onRetry: startup.retry, page }))).toContain('the chart app');
+  });
+
+  it('an engine the browser cannot run shows the WebGL message with a link to / and no Retry', async () => {
+    const load = vi.fn(() => Promise.reject(new ChartEngineUnavailableError('no context')));
+    const page = vi.fn(() => createElement('main'));
+    const startup = createStartup(load);
+    await settle();
+    expect(startup.status()).toBe('unavailable');
+
+    const html = renderToStaticMarkup(createElement(StartupView, { status: startup.status(), onRetry: startup.retry, page }));
+    expect(html).toContain('needs WebGL');
+    expect(html).toContain('href="/"');
+    expect(html).not.toContain('Retry');
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain('cannot be reached');
+    expect(page).not.toHaveBeenCalled();
+    startup.retry();
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('shows nothing while loading, and Retry does nothing then', async () => {

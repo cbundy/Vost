@@ -64,6 +64,8 @@ export interface PriceScaleLook {
   minimumWidth: number;
   /** Labels on the axis are moved apart; on unless switched off. */
   alignLabels?: boolean;
+  /** Whether labels keep their tick into the axis. */
+  ticksVisible: boolean;
 }
 
 export interface TimeScaleLook {
@@ -71,6 +73,7 @@ export interface TimeScaleLook {
   borderVisible: boolean;
   borderColor: string;
   minimumHeight: number;
+  ticksVisible: boolean;
 }
 
 const priceScale = (visible: boolean) => ({

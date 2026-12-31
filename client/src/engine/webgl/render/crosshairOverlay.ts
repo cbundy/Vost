@@ -9,8 +9,9 @@ import { deviceLineWidth } from '../geometry/pixel';
 import type { ChartModel, Series } from '../model/chartModel';
 import type { Layout } from '../model/panes';
 import type { ChartState, CrosshairLineOptions } from '../options';
+import { scaleLook, timeLook } from '../painter';
 import { barColor, styled, type StyledOptions } from '../seriesViews';
-import { clipped, contrast, fontString } from '../textLayer';
+import { clipped, contrast, drawPriceLabel, drawTimeAxisLabel } from '../textLayer';
 import { formatCrosshairTime } from './crosshairTime';
 
 export interface OverlayInput {
@@ -78,49 +79,40 @@ function priceLabels(ctx: CanvasRenderingContext2D, input: OverlayInput, layout:
   const { options } = input;
   const { labelVisible, labelBackgroundColor } = options.crosshair.horzLine;
   if (!labelVisible || Number.isNaN(at.y)) return;
-  const size = options.layout.fontSize;
-  const unit = size / 12;
-  const height = size + 2 * 2.5 * unit + 2 * 2 * unit;
+  const font = { size: options.layout.fontSize, family: options.layout.fontFamily };
   const { background, text } = contrast(labelBackgroundColor);
   for (const side of ['left', 'right'] as const) {
     const scale = at.pane.priceScale(side)!;
     const first = scale.firstValue();
     if (!scale.options().visible || first === null || scale.isEmpty()) continue;
-    const label = scale.formatPrice(scale.coordinateToPrice(at.y, first), first, scale.formatter());
-    ctx.font = fontString({ size, family: options.layout.fontFamily });
-    const inset = 5 + 5 * unit;
-    const width = 1 + inset + 5 * unit + Math.ceil(ctx.measureText(label).width);
-    const right = side === 'right';
-    const edge = right ? layout.leftAxisWidth + layout.paneWidth : layout.leftAxisWidth;
-    ctx.fillStyle = background;
-    ctx.fillRect(right ? edge : edge - width, top + at.y - height / 2, width, height);
-    ctx.fillStyle = text;
-    ctx.textAlign = right ? 'left' : 'right';
-    ctx.fillText(label, right ? edge + inset : edge - inset, top + at.y);
+    drawPriceLabel(ctx, input.dpr, font, {
+      text: scale.formatPrice(scale.coordinateToPrice(at.y, first), first, scale.formatter()),
+      textColor: text,
+      backColor: background,
+      side,
+      edge: side === 'right' ? layout.leftAxisWidth + layout.paneWidth : layout.leftAxisWidth,
+      y: top + at.y,
+      tickVisible: scaleLook(scale).ticksVisible,
+      extraPadding: (2 / 12) * font.size,
+    });
   }
 }
 
 function timeLabel(ctx: CanvasRenderingContext2D, input: OverlayInput, layout: Layout, at: CrosshairPosition, top: number): void {
-  const { model, options } = input;
+  const { model, options, dpr } = input;
   const { labelVisible, labelBackgroundColor } = options.crosshair.vertLine;
   const time = Number.isNaN(at.index) ? null : model.timeScale().indexToTime(at.index);
   if (!labelVisible || !layout.timeAxisHeight || time === null || !Number.isFinite(at.x)) return;
-  const size = options.layout.fontSize;
-  const unit = size / 12;
-  const label = formatCrosshairTime(time, options.localization, model.timeScale().options());
-  ctx.font = fontString({ size, family: options.layout.fontFamily });
-  const padding = 9 * unit;
-  const width = Math.round(ctx.measureText(label).width) + 2 * padding;
-  let left = Math.floor(at.x - width / 2) + 0.5;
-  // Kept within the time scale at both ends.
-  if (left < 0) left = 0.5;
-  else if (left + width > layout.paneWidth) left = Math.floor(layout.paneWidth - width) + 0.5;
   const { background, text } = contrast(labelBackgroundColor);
-  ctx.fillStyle = background;
-  ctx.fillRect(layout.leftAxisWidth + left, top, width, Math.ceil(1 + 5 + 3 * unit + size + 3 * unit));
-  ctx.fillStyle = text;
-  ctx.textAlign = 'left';
-  ctx.fillText(label, layout.leftAxisWidth + left + padding, top + 1 + 5 + 3 * unit + size / 2);
+  const label = {
+    x: at.x,
+    text: formatCrosshairTime(time, options.localization, model.timeScale().options()),
+    textColor: text,
+    backColor: background,
+    tickVisible: timeLook(model).ticksVisible,
+  };
+  const font = { size: options.layout.fontSize, family: options.layout.fontFamily };
+  drawTimeAxisLabel(ctx, { dpr, font, leftAxisWidth: layout.leftAxisWidth, paneWidth: layout.paneWidth }, label, top);
 }
 
 export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput, layout: Layout | null): void {

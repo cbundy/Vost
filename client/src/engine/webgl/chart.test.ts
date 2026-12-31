@@ -186,6 +186,21 @@ describe('the chart object', () => {
     expect(t.parts().glCanvas).toMatchObject({ width: 500, height: 300 });
   });
 
+  it('draws an even number of pixels each way, as the library does', () => {
+    const followed = testChart({ autoSize: true }, { size: { width: 801, height: 401 } });
+    followed.runFrames();
+    expect(followed.parts().glCanvas).toMatchObject({ width: 800, height: 400 });
+    followed.resize({ width: 503.9, height: 299 });
+    followed.runFrames();
+    expect(followed.parts().glCanvas).toMatchObject({ width: 502, height: 298 });
+    const given = testChart({ width: 641, height: 481 });
+    given.runFrames();
+    expect(given.parts().glCanvas).toMatchObject({ width: 640, height: 480 });
+    given.chart.resize(333, 221);
+    given.runFrames();
+    expect(given.parts().glCanvas).toMatchObject({ width: 332, height: 220 });
+  });
+
   it('takes the size it is given when autoSize is off', () => {
     const t = testChart({ width: 300, height: 200 });
     expect(t.observers).toEqual([]);

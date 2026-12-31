@@ -1,7 +1,10 @@
 import { type ReactNode } from 'react';
+import { ChartEngineUnavailableError } from '../lib/chartEngine';
+import EngineUnavailable from './EngineUnavailable';
 import StartupError from './StartupError';
 
-export type StartupStatus = 'loading' | 'ready' | 'failed';
+/** `unavailable`: this browser cannot run the page's chart engine. */
+export type StartupStatus = 'loading' | 'ready' | 'failed' | 'unavailable';
 
 /** Runs the start-up load and holds its status; `retry()` runs the load again. */
 export function createStartup(load: () => Promise<void>) {
@@ -15,7 +18,7 @@ export function createStartup(load: () => Promise<void>) {
     set('loading');
     load().then(
       () => set('ready'),
-      () => set('failed'),
+      (reason) => set(reason instanceof ChartEngineUnavailableError ? 'unavailable' : 'failed'),
     );
   };
   run();
@@ -31,9 +34,13 @@ export function createStartup(load: () => Promise<void>) {
   };
 }
 
-/** The page once the settings are loaded, the error page when the server cannot be reached, nothing while loading. */
+/**
+ * The page once the settings are loaded, the error page when the server cannot be reached, the WebGL message when the
+ * browser cannot run the page's chart engine, nothing while loading.
+ */
 export function StartupView({ status, onRetry, page }: { status: StartupStatus; onRetry: () => void; page: () => ReactNode }) {
   if (status === 'ready') return <>{page()}</>;
   if (status === 'failed') return <StartupError onRetry={onRetry} />;
+  if (status === 'unavailable') return <EngineUnavailable />;
   return null;
 }

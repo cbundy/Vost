@@ -4,7 +4,7 @@
  */
 import type { Series } from '../model/chartModel';
 import type { Layout, Pane } from '../model/panes';
-import { clipped, drawTitle, type TextFont, type TitleBox } from '../textLayer';
+import { clipped, drawPriceLabel, type TextFont, type TitleBox } from '../textLayer';
 import { areaTarget, groupPaints, priceAxisPaints, timeAxisPaints, type Scene } from './primitiveViews';
 
 export interface TopInput {
@@ -26,7 +26,7 @@ export function drawTopPaneViews({ context, scene, panes, layout, dpr }: TopInpu
     if (!titles[i]?.length) return;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     clipped(context, 0, rect.top, width, rect.height, () => {
-      for (const title of titles[i]) drawTitle(context, font, title);
+      for (const title of titles[i]) drawPriceLabel(context, dpr, font, title);
     });
   });
 }

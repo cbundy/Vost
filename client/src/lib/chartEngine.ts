@@ -28,6 +28,18 @@ export interface ChartEngine {
 
 const lightweightCharts: ChartEngine = { createChart: lwcCreateChart, createSeriesMarkers: lwcCreateSeriesMarkers };
 
+/** The browser cannot run the engine of this page: unlike a failed download, trying again cannot help. */
+export class ChartEngineUnavailableError extends Error {
+  override name = 'ChartEngineUnavailableError';
+}
+
+/** Our own engine. The markers stay the library's plugin, which works on any series with its primitive API. */
+async function ownWebgl(): Promise<ChartEngine> {
+  const { createWebglChart, webglSupported } = await import('../engine/webgl');
+  if (!webglSupported(document)) throw new ChartEngineUnavailableError('This browser gives no WebGL context');
+  return { createChart: createWebglChart, createSeriesMarkers: lwcCreateSeriesMarkers };
+}
+
 /**
  * How to get the engine behind each id. An engine of its own is fetched here with a dynamic `import()`, so that only its
  * page downloads it; until it has one, its loader gives lightweight-charts. `chartEngine.test.ts` fails on a static
@@ -35,7 +47,7 @@ const lightweightCharts: ChartEngine = { createChart: lwcCreateChart, createSeri
  */
 export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngine>> = {
   lwc: () => Promise.resolve(lightweightCharts),
-  webgl: () => Promise.resolve(lightweightCharts),
+  webgl: ownWebgl,
   vela: () => Promise.resolve(lightweightCharts),
   ferrochart: () => Promise.resolve(lightweightCharts),
   alphacharts: () => Promise.resolve(lightweightCharts),

@@ -35,10 +35,13 @@ describe('the crosshair overlay', () => {
     expect(texts(draws)).toEqual([price, `at ${T0 + 450 * HOUR}`]);
     // Black text on a light label.
     expect(draws.find((d) => d.text === price)).toMatchObject({ fillStyle: '#000000', textAlign: 'left' });
-    expect(draws.filter((d) => d.op === 'fillRect')[0].fillStyle).toBe('rgb(238, 238, 238)');
+    const boxes = draws.filter((d) => d.op === 'fill' && d.radius === undefined);
+    // The price's box as tall as the library's, and the time's under its axis' border.
+    expect(boxes[0]).toMatchObject({ fillStyle: 'rgb(238, 238, 238)', x: t.width, height: 21 });
+    expect(boxes).toHaveLength(2);
 
     // A marker on each series: a ring in the background colour, then the dot in the series' colour.
-    const dots = draws.filter((d) => d.op === 'fill');
+    const dots = draws.filter((d) => d.op === 'fill' && d.radius !== undefined);
     expect(dots.map((d) => [d.radius, d.fillStyle])).toEqual([[6, '#FFFFFF'], [4, '#2196f3'], [6, '#FFFFFF'], [4, '#2196f3']]);
     expect(dots[0].x).toBe(x);
     expect(dots[0].y).toBeCloseTo(t.line.priceToCoordinate(550)!);

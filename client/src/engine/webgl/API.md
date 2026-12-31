@@ -39,8 +39,6 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 
 - `setCrosshairPosition` and `clearCrosshairPosition` tell the crosshair subscribers, with no `sourceEvent`; the
   library tells no one.
-- The series under the pointer is not drawn on top of the others (`hoveredSeriesOnTop`), so that moving the pointer
-  redraws only the overlay.
 - The wheel zooms around the bar under the cursor also with a left price axis (the library is off by its width), and
   shift + wheel scrolls sideways in every browser.
 - A drag takes hold at its first move past the click slop, not at its second.

@@ -237,6 +237,21 @@ export const SERIES_VIEWS: Record<Exclude<SeriesKind, 'Custom'>, (device: GlDevi
   Histogram: (device) => view(createHistogramRenderer(device), histogramInput),
 };
 
+const CLEAR = 'rgba(0, 0, 0, 0)';
+
+/** The line of an area or baseline series with no fill, which is drawn again over the others while hovered. */
+export const LINE_VIEWS: Record<'Area' | 'Baseline', (device: GlDevice) => SeriesView> = {
+  Area: (device) => view(createAreaRenderer(device), (model, series, env) => ({ ...areaInput(model, series, env), topColor: CLEAR, bottomColor: CLEAR })),
+  Baseline: (device) =>
+    view(createBaselineRenderer(device), (model, series, env) => ({
+      ...baselineInput(model, series, env),
+      topFillColor1: CLEAR,
+      topFillColor2: CLEAR,
+      bottomFillColor1: CLEAR,
+      bottomFillColor2: CLEAR,
+    })),
+};
+
 export interface LastValue {
   price: number;
   /** CSS pixels from the top of the pane. */

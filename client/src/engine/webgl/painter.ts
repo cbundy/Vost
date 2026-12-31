@@ -8,7 +8,7 @@ import type { Pane } from './model/panes';
 import type { PriceScale } from './model/priceScale';
 import { priceLineLabels, priceLineShapes } from './priceLines';
 import { createLayers, type Surface } from './render/layers';
-import { areaTarget, groupPaints, priceAxisPaints, priceViewLabels, timeAxisPaints, timeViewLabels, type Scene } from './render/primitiveViews';
+import { areaTarget, drawOrder, groupPaints, hoveredSeries, priceAxisPaints, priceViewLabels, raisesLineOnly, timeAxisPaints, timeViewLabels, type Scene } from './render/primitiveViews';
 import type { GlDevice } from './gl/device';
 import type { Region } from './gl/driver';
 import type { SeriesKind } from './model/types';
@@ -16,7 +16,7 @@ import { createGridRenderer } from './render/grid';
 import { createPriceLineRenderer } from './render/priceLines';
 import { createSeparatorRenderer } from './render/separators';
 import type { ChartState, PriceScaleLook, TimeScaleLook } from './options';
-import { lastValue, SERIES_VIEWS, styled, type SeriesView } from './seriesViews';
+import { lastValue, LINE_VIEWS, SERIES_VIEWS, styled, type SeriesView, type ViewEnv } from './seriesViews';
 import { drawAxes, priceAxisWidth, timeAxisHeight, type AxisLabel, type AxisViews, type PriceAxis, type TextFont, type TitleBox, type ValueLabel } from './textLayer';
 
 export type Side = 'left' | 'right';
@@ -55,7 +55,11 @@ const lineLabels = (model: ChartModel, scene: Scene, pane: Pane<Series>, series:
 function axisLabels(model: ChartModel, scene: Scene, pane: Pane<Series>, side: Side): (AxisLabel | ValueLabel)[] {
   return pane.series.flatMap((series) => {
     const own = lastValueLabel(model, pane, series, side);
-    const primitives = priceViewLabels(scene, series, side).filter((label) => label.visible);
+    const { ticksVisible } = scaleLook(pane.priceScale(side)!);
+    const primitives = priceViewLabels(scene, series, side)
+      .filter((label) => label.visible)
+      // A primitive's tick shows only on an axis that shows ticks.
+      .map((label) => ({ ...label, tickVisible: label.tickVisible && ticksVisible }));
     const labels = [...lineLabels(model, scene, pane, series, side), ...primitives];
     return own ? [own, ...labels] : labels;
   });
@@ -120,6 +124,7 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
   const priceLines = new Map<Series, PriceLines>();
   const layers = createLayers(surface, device);
   const seriesViews = new Map<Series, SeriesView>();
+  const raisedLines = new Map<Series, SeriesView>();
   const separators = createSeparatorRenderer(device);
 
   function disposeGone<K>(renderers: Map<K, { dispose(): void }>, alive: ReadonlySet<K>): void {
@@ -133,6 +138,7 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
   function prune(panes: readonly Pane<Series>[]): void {
     const series = new Set(panes.flatMap((p) => p.series));
     disposeGone(seriesViews, series);
+    disposeGone(raisedLines, series);
     disposeGone(priceLines, series);
     disposeGone(grids, new Set(panes));
     layers.prune(panes);
@@ -160,6 +166,14 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
     return view;
   }
 
+  /** The line over everything of a hovered area or baseline series. */
+  function raisedLine(series: Series): SeriesView {
+    let view = raisedLines.get(series);
+    // A series changes its kind only by being made again, so its view stays good.
+    if (!view) raisedLines.set(series, (view = LINE_VIEWS[series.seriesType() as 'Area' | 'Baseline'](device)));
+    return view;
+  }
+
   /**
    * One pane in the library's order: the primitives' bottom views, the grid, then series by series its body, price lines
    * and primitives' normal views (backgrounds of all of them first). Their top views are on the overlay.
@@ -184,40 +198,48 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
       grid.draw(region);
     }
 
-    const env = { barSpacing: model.timeScale().options().barSpacing, dpr, paneHeight: height };
+    const env: ViewEnv = { barSpacing: model.timeScale().options().barSpacing, dpr, paneHeight: height };
     const hovered = scene.hovered();
     const paneOwner = scene.paneOwner(pane);
-    const owners = pane.series.map((series) => ({ series, owner: scene.seriesOwner(series) }));
+    const owners = drawOrder(scene, pane, 'normal').map((series) => ({ series, owner: scene.seriesOwner(series) }));
     for (const owner of [paneOwner, ...owners.map((o) => o.owner)]) {
       for (const paint of scene.host.paneViews(owner, 'normal', 'drawBackground', hovered)) layer.draw(paint);
     }
     for (const paint of scene.host.paneViews(paneOwner, 'normal', 'draw', hovered)) layer.draw(paint);
-    for (const { series, owner } of owners) {
-      if (series.visible()) {
-        const custom = scene.custom(series);
-        if (custom) {
-          const hit = hovered?.owner === owner && !hovered.primitive ? hovered : null;
-          layer.draw(custom.paint(series, hit !== null, hit?.hitTestData));
-        } else {
-          const view = viewOf(series);
-          view.update(model, series, env);
-          layer.flush();
-          view.draw(region);
-        }
-      }
+
+    const drawView = (view: SeriesView, series: Series) => {
+      view.update(model, series, env);
+      layer.flush();
+      view.draw(region);
+    };
+    const drawPriceLines = (series: Series, line: PriceLines) => {
       const o = styled(series);
       const last = o.priceLineVisible ? lastValue(model, series, o.priceLineSource === 0) : null;
       const lines = [
         ...(last ? [{ y: last.y, color: last.color, lineWidth: o.priceLineWidth, lineStyle: o.priceLineStyle as LineStyle }] : []),
         ...priceLineShapes(model, series, scene.priceLines(series)),
       ];
-      const line = priceLinesOf(series);
       line.update({ lines, width, height, dpr });
       if (lines.length) {
         layer.flush();
         line.draw(region);
       }
+    };
+    for (const { series, owner } of owners) {
+      if (series.visible()) {
+        const custom = scene.custom(series);
+        if (custom) {
+          const hit = hovered?.owner === owner && !hovered.primitive ? hovered : null;
+          layer.draw(custom.paint(series, hit !== null, hit?.hitTestData));
+        } else drawView(viewOf(series), series);
+      }
+      drawPriceLines(series, priceLinesOf(series));
       for (const paint of scene.host.paneViews(owner, 'normal', 'draw', hovered)) layer.draw(paint);
+    }
+    const raised = hoveredSeries(scene, pane);
+    if (raised && raisesLineOnly(raised) && raised.visible()) {
+      drawView(raisedLine(raised), raised);
+      drawPriceLines(raised, priceLinesOf(raised));
     }
     layer.end();
   }
@@ -279,6 +301,7 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
         dpr,
         font: fontOf(options),
         textColor: options.layout.textColor,
+        background: options.layout.background.color ?? '',
         leftAxisWidth: layout.leftAxisWidth,
         rightAxisWidth: layout.rightAxisWidth,
         paneWidth: layout.paneWidth,
