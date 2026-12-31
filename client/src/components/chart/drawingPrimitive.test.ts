@@ -442,3 +442,78 @@ describe('scope', () => {
     }
   });
 });
+
+describe('a shown measure', () => {
+  const m = { id: 'measure', tool: 'measure', anchors: [{ time: 100, price: 20 }, { time: 300, price: 60 }] };
+  // Pixels: x 0..20 (half a bar is 5), y 160..80.
+  const shown = () => {
+    const prim = make((t) => `t${t}`);
+    prim.set([], [], null, m);
+    return prim;
+  };
+
+  function paint(renderer: unknown, size = { width: 400, height: HEIGHT }) {
+    const rects: { fill: unknown; rect: number[] }[] = [];
+    const texts: string[] = [];
+    const chips: number[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (t, k: string) => {
+        if (k === 'roundRect') return (x: number) => chips.push(x);
+        if (k === 'measureText') return (s: string) => ({ width: s.length * 6 });
+        if (k === 'fillText') return (s: string) => texts.push(s);
+        if (k === 'fillRect') return (...rect: number[]) => rects.push({ fill: t.fillStyle, rect });
+        return k in t ? t[k] : () => undefined;
+      },
+      set: (t, k: string, v) => ((t[k] = v), true),
+    });
+    const target = { useMediaCoordinateSpace: (f: (s: unknown) => void) => f({ context: ctx, mediaSize: size }) };
+    (renderer as { draw(t: unknown): void }).draw(target);
+    return { rects, texts, chips };
+  }
+  const axis = (views: readonly { renderer(): unknown }[]) => views.map((v) => paint(v.renderer(), { width: 70, height: 30 }));
+
+  it('marks both axes until it is cleared', () => {
+    const prim = shown();
+    const [priceBand, priceChips] = axis(prim.priceAxisPaneViews() as never);
+    expect(priceBand.rects.map((r) => r.rect)).toEqual([[0, 80, 70, 80]]);
+    expect(priceChips.texts).toEqual(['$20', '$60']);
+    const [timeBand, timeChips] = axis(prim.timeAxisPaneViews() as never);
+    expect(timeBand.rects.map((r) => r.rect)).toEqual([[0, 0, 20, 30]]); // bar centre to bar centre
+    expect(timeChips.texts).toEqual(['t100', 't300']);
+    // centred under the points, but never cut off by the scale's edge
+    expect(paint(prim.timeAxisPaneViews()[1].renderer(), { width: 70, height: 30 }).chips).toEqual([0.5, 0.5]);
+    expect(prim.priceAxisPaneViews()).toBe(prim.priceAxisPaneViews());
+
+    prim.set([], [], null);
+    expect(prim.priceAxisPaneViews()).toHaveLength(0);
+    expect(prim.timeAxisPaneViews()).toHaveLength(0);
+  });
+  it('marks no axis and washes nothing for a hover preview or a single point', () => {
+    const prim = make();
+    prim.set([], [], null, { id: 'hover', tool: 'table', anchors: [{ time: 200, price: 50 }] });
+    expect(prim.priceAxisPaneViews()).toHaveLength(0);
+    expect(prim.hitMeasure({ x: 10, y: 100 })).toBeNull();
+    prim.set([], [], { ...m, id: 'draft', anchors: [m.anchors[0], m.anchors[0]] });
+    expect(prim.priceAxisPaneViews()).toHaveLength(0);
+  });
+  it('washes the pane outside its half-bar time span, before anything else is drawn', () => {
+    const prim = make();
+    prim.set([], [], null, { ...m, anchors: [{ time: 200, price: 20 }, { time: 300, price: 60 }] });
+    const { rects } = paint(prim.paneViews()[0].renderer());
+    const wash = 'rgba(18,18,20,0.6)';
+    expect(rects.slice(0, 2)).toEqual([{ fill: wash, rect: [0, 0, 5, HEIGHT] }, { fill: wash, rect: [25, 0, 375, HEIGHT] }]);
+    prim.set([], [], null);
+    expect(paint(prim.paneViews()[0].renderer()).rects).toEqual([]);
+  });
+  it('is grabbed with a move cursor, over a drawing under it, and not once cleared', () => {
+    const prim = make();
+    const under = { id: 'v', tool: 'verticalLine', anchors: [{ time: 200, price: 40 }] };
+    prim.set([under], [], null, m);
+    expect(prim.hitTest(10, 120)).toEqual({ cursorStyle: 'move', externalId: 'measure', zOrder: 'top' });
+    expect(prim.hitMeasure({ x: 0, y: 160 })).toBe('start');
+    expect(prim.hitMeasure({ x: 20, y: 80 })).toBe('end');
+    expect(prim.hitMeasure({ x: 200, y: 100 })).toBeNull();
+    prim.set([under], [], null);
+    expect(prim.hitTest(10, 120)).toMatchObject({ cursorStyle: 'pointer', externalId: 'v' });
+  });
+});

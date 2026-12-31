@@ -282,6 +282,14 @@ export function rgba(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
+/** Two `#rrggbb` colours mixed into one: `share` (0..1) of `a`, the rest of `b`. */
+export function mix(a: string, b: string, share: number): string {
+  const x = parseInt(a.slice(1), 16);
+  const y = parseInt(b.slice(1), 16);
+  const channel = (shift: number) => Math.round(((x >> shift) & 255) * share + ((y >> shift) & 255) * (1 - share));
+  return `#${((channel(16) << 16) | (channel(8) << 8) | channel(0)).toString(16).padStart(6, '0')}`;
+}
+
 function chartColors(t: ThemeColors, stated: ModeChart): ChartColors {
   return {
     text: t.muted,

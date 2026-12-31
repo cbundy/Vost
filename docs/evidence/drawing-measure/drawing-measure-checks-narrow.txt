@@ -1,0 +1,3 @@
+ok   the measure is painted
+ok   a touch drag inside the box moved it
+ok   nothing stored

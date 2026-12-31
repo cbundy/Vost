@@ -77,6 +77,21 @@ export function fmtElapsed(seconds: number): string {
   return parts.length ? parts.join(' ') : '0m';
 }
 
+/** An elapsed time always in two units: "5h 0m", "1d 7h", "2d 0h"; minutes and seconds under a minute. */
+export function fmtElapsedTwo(seconds: number): string {
+  const s = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+  if (s < 60) return `0m ${s}s`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
+}
+
+/** The measure's volume: a whole number under a thousand, compact from a thousand. */
+export function fmtMeasureVolume(v: number): string {
+  if (!Number.isFinite(v)) return '—';
+  const whole = Math.round(v);
+  return Math.abs(whole) < 1000 ? String(whole) : fmtCompact(Math.abs(v) < 1000 ? whole : v);
+}
+
 const DURATION_UNITS = [
   ['min', 60],
   ['h', 3600],
