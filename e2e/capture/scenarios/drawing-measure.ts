@@ -28,12 +28,6 @@ export const drawingMeasure: Scenario = {
       if (!b) throw new Error('chart container has no box');
       return { x: b.x + b.width * fx, y: b.y + b.height * fy };
     };
-    /** The chart without its price axis: the bar countdown there ticks, so two shots of it never compare. */
-    const shot = async () => {
-      const b = await cont.boundingBox();
-      if (!b) throw new Error('chart container has no box');
-      return page.screenshot({ clip: { x: b.x, y: b.y, width: b.width - 80, height: b.height } });
-    };
     const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
     const menu = page.getByRole('group', { name: 'Drawing tools menu' });
     const pickTool = async (name: string, family = FAMILY) => {
@@ -47,8 +41,9 @@ export const drawingMeasure: Scenario = {
       await rail.getByRole('button', { name: `Open ${family} tools`, exact: true }).click();
       await page.getByRole('menuitemradio', { name, exact: true }).click();
     };
+    /** The Light look, without the bar countdown: its ticking changes the price axis, so no two shots would compare. */
     const lightLook = async () => {
-      await ctx.settings.put('prefs.v1', { ...((await ctx.settings.get('prefs.v1')) as object), mode: 'light' });
+      await ctx.settings.put('prefs.v1', { ...((await ctx.settings.get('prefs.v1')) as object), mode: 'light', barCountdown: false });
       await page.reload();
       await ctx.waitForChart();
       await page.waitForTimeout(500);
@@ -71,10 +66,12 @@ export const drawingMeasure: Scenario = {
     const away = async () => {
       await page.mouse.move(2, 2);
       await page.waitForTimeout(200);
-      return shot();
+      return cont.screenshot();
     };
     const cursorAt = async (fx: number, fy: number) => {
       const p = await at(fx, fy);
+      // The chart takes its cursor from a move inside it, so the pointer arrives in two.
+      await page.mouse.move(p.x - 1, p.y);
       await page.mouse.move(p.x, p.y);
       await page.waitForTimeout(150);
       return page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, [p.x, p.y]);
@@ -86,7 +83,7 @@ export const drawingMeasure: Scenario = {
 
     if (narrow) {
       await ctx.step('tap twice to place it, drag inside the box with a finger to move it', async () => {
-        const base = await shot();
+        const base = await cont.screenshot();
         await pickTool('Measure');
         const a = await at(0.3, 0.65);
         const b = await at(0.6, 0.35);
@@ -94,7 +91,7 @@ export const drawingMeasure: Scenario = {
         await page.waitForTimeout(150);
         await page.touchscreen.tap(b.x, b.y);
         await page.waitForTimeout(300);
-        const placed = await shot();
+        const placed = await cont.screenshot();
         check('the measure is painted', !base.equals(placed));
         await ctx.screenshot('touch-placed');
         const cdp = await page.context().newCDPSession(page);
@@ -106,7 +103,7 @@ export const drawingMeasure: Scenario = {
         for (let i = 1; i <= 8; i++) await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 });
         await touch('touchEnd');
         await page.waitForTimeout(300);
-        check('a touch drag inside the box moved it', !placed.equals(await shot()));
+        check('a touch drag inside the box moved it', !placed.equals(await cont.screenshot()));
         check('nothing stored', (await stored()).length === 0);
         await ctx.screenshot('touch-moved');
       });
