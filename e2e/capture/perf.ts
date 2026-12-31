@@ -154,6 +154,13 @@ export function parsePerfFilter(value: string | undefined): PerfFilter {
   };
 }
 
+/** Parses CHART_PERF_PATH, the page chart-perf measures: `/` with no value. */
+export function parsePerfPath(value: string | undefined): string {
+  if (!value) return '/';
+  if (!value.startsWith('/')) throw new Error(`CHART_PERF_PATH must start with /, for example /webgl3: ${value}`);
+  return value;
+}
+
 export interface PerfProfiling {
   profiles: PerfProfile[];
   throttles: number[];

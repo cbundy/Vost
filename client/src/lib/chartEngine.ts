@@ -7,7 +7,7 @@ import {
   createChart as lwcCreateChart,
   createSeriesMarkers as lwcCreateSeriesMarkers,
 } from 'lightweight-charts';
-import { isWebgl2Path, isWebglPath } from './route';
+import { enginePageFor, type EnginePage } from './route';
 
 export {
   AreaSeries,
@@ -19,7 +19,7 @@ export {
   customSeriesDefaultOptions,
 } from 'lightweight-charts';
 
-export type ChartEngineId = 'lwc' | 'webgl' | 'webgl2';
+export type ChartEngineId = 'lwc' | 'webgl' | 'vela' | 'ferrochart' | 'alphacharts' | 'tradecanvas' | 'tapedelta';
 
 export interface ChartEngine {
   createChart: typeof lwcCreateChart;
@@ -28,22 +28,43 @@ export interface ChartEngine {
 
 const lightweightCharts: ChartEngine = { createChart: lwcCreateChart, createSeriesMarkers: lwcCreateSeriesMarkers };
 
-/** The engine behind each id. The WebGL ids draw with lightweight-charts until their own engines are put here. */
-export const CHART_ENGINES: Record<ChartEngineId, ChartEngine> = {
-  lwc: lightweightCharts,
-  webgl: lightweightCharts,
-  webgl2: lightweightCharts,
+/**
+ * How to get the engine behind each id. An engine of its own is fetched here with a dynamic `import()`, so that only its
+ * page downloads it; until it has one, its loader gives lightweight-charts. `chartEngine.test.ts` fails on a static
+ * import of another chart package.
+ */
+export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngine>> = {
+  lwc: () => Promise.resolve(lightweightCharts),
+  webgl: () => Promise.resolve(lightweightCharts),
+  vela: () => Promise.resolve(lightweightCharts),
+  ferrochart: () => Promise.resolve(lightweightCharts),
+  alphacharts: () => Promise.resolve(lightweightCharts),
+  tradecanvas: () => Promise.resolve(lightweightCharts),
+  tapedelta: () => Promise.resolve(lightweightCharts),
 };
 
+const ENGINE_BY_PAGE: Record<'/' | EnginePage, ChartEngineId> = {
+  '/': 'lwc',
+  '/webgl': 'webgl',
+  '/webgl2': 'vela',
+  '/webgl3': 'ferrochart',
+  '/webgl4': 'alphacharts',
+  '/webgl5': 'tradecanvas',
+  '/webgl6': 'tapedelta',
+  '/webgl7': 'lwc',
+};
+
+/** Any address that is not an engine page draws as `/` does. */
 export function engineForPath(pathname: string): ChartEngineId {
-  if (isWebglPath(pathname)) return 'webgl';
-  if (isWebgl2Path(pathname)) return 'webgl2';
-  return 'lwc';
+  return ENGINE_BY_PAGE[enginePageFor(pathname) ?? '/'];
 }
 
 let current: ChartEngineId = 'lwc';
+let engine: ChartEngine = lightweightCharts;
 
-export function setChartEngine(id: ChartEngineId): void {
+/** Loads an engine and makes it the current one. A failed load rejects and leaves the previous engine in place. */
+export async function loadChartEngine(id: ChartEngineId): Promise<void> {
+  engine = await CHART_ENGINE_LOADERS[id]();
   current = id;
 }
 
@@ -51,6 +72,6 @@ export function chartEngine(): ChartEngineId {
   return current;
 }
 
-export const createChart: ChartEngine['createChart'] = (...args) => CHART_ENGINES[current].createChart(...args);
+export const createChart: ChartEngine['createChart'] = (...args) => engine.createChart(...args);
 
-export const createSeriesMarkers: ChartEngine['createSeriesMarkers'] = (...args) => CHART_ENGINES[current].createSeriesMarkers(...args);
+export const createSeriesMarkers: ChartEngine['createSeriesMarkers'] = (...args) => engine.createSeriesMarkers(...args);
