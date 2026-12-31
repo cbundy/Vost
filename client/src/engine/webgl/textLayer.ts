@@ -144,7 +144,7 @@ function spread(labels: Placed[], direction: 1 | -1, paneHeight: number): void {
   if (!labels.length) return;
   let groupStart = 0;
   const first = labels[0];
-  let space = Math.max(0, direction * (paneHeight / 2 - first.y) + first.height / 2);
+  let space = Math.max(0, direction * (paneHeight / 2 - first.y + first.height / 2));
   for (let i = 1; i < labels.length; i++) {
     const label = labels[i];
     const previous = labels[i - 1];

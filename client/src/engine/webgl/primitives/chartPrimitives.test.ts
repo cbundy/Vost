@@ -436,6 +436,10 @@ describe('the label overlap fix', () => {
     expect(fixed([30, 25, 20], 100)).toEqual([49, 29, 9]);
   });
 
+  it('moves a group below the centre back only as far as the centre leaves room', () => {
+    expect(fixed([70, 75, 80, 85], 50, 100)).toEqual([60, 80, 100, 120]);
+  });
+
   it('is off where the scale does not align its labels', () => {
     const t = chart();
     t.chart.priceScale('right').applyOptions({ alignLabels: false } as never);
