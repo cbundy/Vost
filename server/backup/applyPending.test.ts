@@ -84,7 +84,8 @@ describe('applyPendingRestore', () => {
     expect(await tree()).toEqual(END_STATE);
   });
 
-  it('ends the same however many moves it made before it was stopped', async () => {
+  // A whole seed and two starts for every move there is, each start syncing to disk: seconds on a slow one.
+  it('ends the same however many moves it made before it was stopped', { timeout: 60_000 }, async () => {
     let stops = 0;
     for (let allowed = 0; ; allowed++) {
       await rm(dir, { recursive: true, force: true });
