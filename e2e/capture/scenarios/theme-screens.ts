@@ -428,6 +428,8 @@ export const themeScreens: Scenario = {
       await page.getByRole('button', { name: 'Brush long' }).click();
       await w.screen('strategy-maker', '.sm-page');
       await w.control(page, 'strategy-maker', '.sm-picker select');
+      expectStyle(w.notes, 'strategy maker: card radius', (await box(page, '.sm-card')).radius, SIZE.radius);
+      w.near('strategy maker: header height', (await box(page, '.sm-head')).h, 48);
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Find a strategy' }).click();
       await page.getByRole('region', { name: 'Results' }).waitFor({ timeout: 60_000 });

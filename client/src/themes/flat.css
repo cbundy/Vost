@@ -70,8 +70,13 @@
 :root[data-theme='openmarket'][data-look='flat'] .pine-msg-group ul,
 :root[data-theme='openmarket'][data-look='flat'] .chart-switcher,
 :root[data-theme='openmarket'][data-look='flat'] .chart-range-bar,
-:root[data-theme='openmarket'][data-look='flat'] .app-footer {
+:root[data-theme='openmarket'][data-look='flat'] .app-footer,
+:root[data-theme='openmarket'][data-look='flat'] .sm-head {
   border-color: transparent;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .sm-head {
+  background: var(--flat-frame);
 }
 
 /* the selected layout tab still joins the chart toolbar, without its outline */
@@ -114,6 +119,17 @@
 
 :root[data-theme='openmarket'][data-look='flat'] .table-wrap {
   border-color: transparent;
+}
+
+/* the Strategy maker's cards; its sticky table header takes the card's ground, and a card inside a card steps back */
+:root[data-theme='openmarket'][data-look='flat'] .sm-card {
+  --panel: var(--flat-card);
+  background: var(--panel);
+  border-color: transparent;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .sm-card .sm-card {
+  --panel: var(--bg);
 }
 
 /* cards with a coloured left edge keep it */

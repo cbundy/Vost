@@ -141,7 +141,7 @@ export function SweepPanel({ getClient, keeper, onFallback, reattach }: Props) {
   };
 
   return (
-    <section className="sm-find sm-sweep" aria-label="Search markets">
+    <section className="sm-card sm-find sm-sweep" aria-label="Search markets">
       <h2>Search markets</h2>
       <p className="sm-note">
         Try many indicator settings and exits on many markets and timeframes, and keep the ones that reach your targets. The last 30% of every market is kept
@@ -326,7 +326,7 @@ export function SweepPanel({ getClient, keeper, onFallback, reattach }: Props) {
             Cancel
           </button>
         ) : (
-          <button type="button" className="sm-primary" onClick={() => void start()} disabled={plan.blocker !== null || preparing}>
+          <button type="button" className="primary" onClick={() => void start()} disabled={plan.blocker !== null || preparing}>
             Search markets
           </button>
         )}

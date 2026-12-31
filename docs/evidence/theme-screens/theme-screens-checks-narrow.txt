@@ -42,11 +42,11 @@ optimizer: tab #dock-tab-optimizer font: 12px / 500
 optimizer-table: 2352 elements checked under .dock, 0 outside the theme
 optimizer: row .dock table.data-table tbody tr height (32px, want 32px): true
 optimizer-walk-forward: 2481 elements checked under .dock, 0 outside the theme
-pine: 2634 elements checked under .pine-pane, 0 outside the theme
+pine: 2635 elements checked under .pine-pane, 0 outside the theme
 pine: row .pine-msg-group li height (32px, want 32px): true
 pine: control .pine-pane-head select height (34px, want 34px): true
 pine: control .pine-pane-head select radius: 6px
-pine-inputs: 243 elements checked under .pine-pane, 0 outside the theme
+pine-inputs: 244 elements checked under .pine-pane, 0 outside the theme
 alerts: control .alert-create-input height (34px, want 34px): true
 alerts: control .alert-create-input radius: 6px
 alerts: 107 elements checked under #sidebar, 0 outside the theme
@@ -56,15 +56,20 @@ alert-popup: 7 elements checked under .alert-popups, 0 outside the theme
 inbox: 16 elements checked under .modal-overlay, 0 outside the theme
 inbox: tile .inbox-item radius: 8px
 inbox: tile .inbox-item border: 1px rgb(46, 46, 46)
-strategy-maker: 9325 elements checked under .sm-page, 0 outside the theme
+strategy-maker: 9327 elements checked under .sm-page, 0 outside the theme
 strategy-maker: control .sm-picker select height (34px, want 34px): true
 strategy-maker: control .sm-picker select radius: 6px
-strategy-maker-results: 12554 elements checked under .sm-page, 0 outside the theme
+strategy maker: card radius: 8px
+strategy maker: header height (48px, want 48px): true
+strategy-maker-results: 12556 elements checked under .sm-page, 0 outside the theme
 strategy-maker: row .sm-table thead tr:first-child height (32px, want 32px): true
-strategy-maker-sets: 12554 elements checked under .sm-page, 0 outside the theme
+strategy-maker-sets: 12556 elements checked under .sm-page, 0 outside the theme
 manual: data-theme: openmarket
 manual: data-mode: dark
 manual: 176 elements checked under body, 0 outside the theme
+manual: header height: 48
+manual: back button radius: 6px
+manual: back button border: 1px rgba(0, 0, 0, 0)
 manual: row nav.doc-nav a height (32px, want 32px): true
 manual: row nav.doc-nav a radius: 6px
 manual: table cell type: 12px / 400

@@ -541,76 +541,81 @@ export default function StrategyMakerPage() {
   return (
     <div className="sm-page">
       <header className="sm-head">
-        <h1>Strategy maker</h1>
-        <p>Pick a market, a saved dataset or a CSV file to look at its candles. Your marks and the saved model are kept on the Vost server.</p>
-      </header>
-      <section className="sm-picker" aria-label="Data">
-        <div className="sm-group">
-          <label>
-            Provider
-            <select value={providerId} onChange={(e) => onProvider(e.target.value)}>
-              {providers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Symbol
-            <input list="sm-symbols" value={symbol} onChange={(e) => setSymbol(e.target.value)} spellCheck={false} />
-            <datalist id="sm-symbols">
-              {provider.popularSymbols.map((s) => (
-                <option key={s.symbol} value={s.symbol}>
-                  {s.label}
-                </option>
-              ))}
-            </datalist>
-          </label>
-          <label>
-            Timeframe
-            <select value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)}>
-              {provider.timeframes.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={() => void loadMarket()} disabled={busy || !symbol.trim()}>
-            {busy ? 'Loading...' : 'Load market'}
-          </button>
+        <div className="sm-head-title">
+          <h1>Strategy maker</h1>
+          <p>Mark your trades and find a strategy. Kept on the Vost server.</p>
         </div>
-        <div className="sm-group">
-          {library.length ? (
+        <a className="sm-back" href="/">
+          Back to chart
+        </a>
+      </header>
+      <main className="sm-main">
+        {error && (
+          <p className="sm-error" role="alert">
+            {error}
+          </p>
+        )}
+        <section className="sm-card sm-picker" aria-label="Data">
+          <div className="sm-group">
             <label>
-              Saved dataset
-              <select value={datasetId} onChange={(e) => onDataset(e.target.value)}>
-                <option value="">Choose...</option>
-                {library.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
+              Provider
+              <select value={providerId} onChange={(e) => onProvider(e.target.value)}>
+                {providers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
                   </option>
                 ))}
               </select>
             </label>
-          ) : (
-            <span className="sm-note">No saved datasets.</span>
-          )}
-          <label>
-            CSV file
-            <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} />
-          </label>
-        </div>
-      </section>
-      {error && (
-        <p className="sm-error" role="alert">
-          {error}
-        </p>
-      )}
-      <main className="sm-main">
+            <label>
+              Symbol
+              <input list="sm-symbols" value={symbol} onChange={(e) => setSymbol(e.target.value)} spellCheck={false} />
+              <datalist id="sm-symbols">
+                {provider.popularSymbols.map((s) => (
+                  <option key={s.symbol} value={s.symbol}>
+                    {s.label}
+                  </option>
+                ))}
+              </datalist>
+            </label>
+            <label>
+              Timeframe
+              <select value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)}>
+                {provider.timeframes.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="primary" onClick={() => void loadMarket()} disabled={busy || !symbol.trim()}>
+              {busy ? 'Loading...' : 'Load market'}
+            </button>
+          </div>
+          <div className="sm-group">
+            {library.length ? (
+              <label>
+                Saved dataset
+                <select value={datasetId} onChange={(e) => onDataset(e.target.value)}>
+                  <option value="">Choose...</option>
+                  {library.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <span className="sm-note">No saved datasets.</span>
+            )}
+            <label>
+              CSV file
+              <input type="file" accept=".csv,.txt,text/csv,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} />
+            </label>
+          </div>
+        </section>
         {candles.length ? (
-          <>
+          <div className="sm-card sm-chart-card">
             <div className="sm-label">
               {label} - {candles.length} candles
             </div>
@@ -657,9 +662,9 @@ export default function StrategyMakerPage() {
                 />
               </aside>
             </div>
-          </>
+          </div>
         ) : (
-          <div className="sm-empty">No candles yet. Load a market, a saved dataset or a CSV file.</div>
+          <div className="sm-card sm-empty">No candles yet. Load a market, a saved dataset or a CSV file.</div>
         )}
         <SetsPanel
           rows={rows}
@@ -670,12 +675,13 @@ export default function StrategyMakerPage() {
           onDelete={(sid) => void onDeleteSet(sid)}
           onExport={() => void onExport()}
           onImport={(f) => void onImport(f)}
-        />
-        {note && (
-          <p className={note.error ? 'sm-error' : 'sm-note'} role={note.error ? 'alert' : 'status'}>
-            {note.text}
-          </p>
-        )}
+        >
+          {note && (
+            <p className={note.error ? 'sm-error' : 'sm-note'} role={note.error ? 'alert' : 'status'}>
+              {note.text}
+            </p>
+          )}
+        </SetsPanel>
         {importing && (
           <ImportConflicts
             conflicts={importing.plan.conflicts}
@@ -707,12 +713,13 @@ export default function StrategyMakerPage() {
           run={find.run}
           onFind={() => void onFind()}
           onCancel={find.cancel}
-        />
-        {find.error && (
-          <p className="sm-error" role="alert">
-            {find.error}
-          </p>
-        )}
+        >
+          {find.error && (
+            <p className="sm-error" role="alert">
+              {find.error}
+            </p>
+          )}
+        </TargetsForm>
         {find.result && !find.run.running && (
           <Results result={find.result} selected={find.selected} onSelect={(c) => find.select(c, candles)} source={label} />
         )}
