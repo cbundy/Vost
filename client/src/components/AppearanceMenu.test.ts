@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const setLook = vi.fn();
 const setMode = vi.fn();
 const setPalette = vi.fn();
-const state: Record<string, unknown> = { mode: 'cream', palette: 'terracotta', setMode, setPalette };
+const state: Record<string, unknown> = { appLook: 'openmarket', setAppLook: setLook, mode: 'cream', palette: 'terracotta', setMode, setPalette };
 vi.mock('../state/store', () => ({ useStore: (sel: (s: typeof state) => unknown) => sel(state) }));
 
 // The suite runs in node: the menu is called as a function, and its one state is held here between renders.
@@ -47,6 +48,7 @@ const openRow = (i: number, random?: () => number) => {
 
 beforeEach(() => {
   openSubmenu = null;
+  state.appLook = 'openmarket';
   state.mode = 'cream';
   state.palette = 'terracotta';
   vi.clearAllMocks();
@@ -55,25 +57,39 @@ beforeEach(() => {
 describe('AppearanceMenu rows', () => {
   it('show the current mode and colour theme, closed', () => {
     const tree = render();
-    expect(rows(tree).map((r) => [text(r), r.props['aria-expanded']])).toEqual([['ModeCream', false], ['Color ThemeTerracotta', false]]);
+    expect(rows(tree).map((r) => [text(r), r.props['aria-expanded']])).toEqual([['LookOpenMarket', false], ['ModeCream', false], ['Color ThemeTerracotta', false]]);
     expect(find(tree, (el) => el.props?.role === 'menu')).toEqual([]);
   });
 
   it('open one submenu at a time, and a click on the open row closes it', () => {
     const labels = (tree: any) => find(tree, (el) => el.props?.role === 'menu').map((m) => m.props['aria-label']);
-    expect(labels(openRow(0))).toEqual(['Mode']);
-    expect(labels(openRow(1))).toEqual(['Color Theme']);
-    expect(labels(openRow(1))).toEqual([]);
+    expect(labels(openRow(0))).toEqual(['Look']);
+    expect(labels(openRow(1))).toEqual(['Mode']);
+    expect(labels(openRow(2))).toEqual(['Color Theme']);
+    expect(labels(openRow(2))).toEqual([]);
+  });
+});
+
+describe('Look submenu', () => {
+  it('lists the two looks with only the current one checked', () => {
+    state.appLook = 'flat';
+    expect(radios(openRow(0)).map((r) => [text(r), r.props['aria-checked']])).toEqual([['OpenMarket', false], ['Flat', true]]);
+  });
+
+  it.each([['OpenMarket', 'openmarket'], ['Flat', 'flat']])('picking %s calls setAppLook and closes the menu', (label, id) => {
+    radios(openRow(0)).find((r) => text(r) === label).props.onClick();
+    expect(setLook).toHaveBeenCalledExactlyOnceWith(id);
+    expect(close).toHaveBeenCalledExactlyOnceWith(true);
   });
 });
 
 describe('Mode submenu', () => {
   it('lists the four modes with only the current one checked', () => {
-    expect(radios(openRow(0)).map((r) => [text(r), r.props['aria-checked']])).toEqual([['Dark', false], ['Gray', false], ['Light', false], ['Cream', true]]);
+    expect(radios(openRow(1)).map((r) => [text(r), r.props['aria-checked']])).toEqual([['Dark', false], ['Gray', false], ['Light', false], ['Cream', true]]);
   });
 
   it.each([['Dark', 'dark'], ['Gray', 'gray'], ['Light', 'light'], ['Cream', 'cream']])('picking %s calls setMode and closes the menu', (label, id) => {
-    radios(openRow(0)).find((r) => text(r) === label).props.onClick();
+    radios(openRow(1)).find((r) => text(r) === label).props.onClick();
     expect(setMode).toHaveBeenCalledExactlyOnceWith(id);
     expect(close).toHaveBeenCalledExactlyOnceWith(true);
   });
@@ -81,7 +97,7 @@ describe('Mode submenu', () => {
 
 describe('Color Theme submenu', () => {
   it('lists Shuffle colors, THEMES and the eight palettes in order, the current one checked', () => {
-    const tree = openRow(1);
+    const tree = openRow(2);
     const [menu] = find(tree, (el) => el.props?.role === 'menu');
     expect(find(menu, (el) => el.props?.role === 'menuitem').map(text)).toEqual(['Shuffle colors']);
     expect(find(menu, (el) => el.props?.className === 'profile-heading').map(text)).toEqual(['Themes']);
@@ -90,18 +106,18 @@ describe('Color Theme submenu', () => {
 
   it.each(['dark', 'cream'] as const)('draws each palette\'s up and down colours for %s', (mode) => {
     state.mode = mode;
-    const dots = radios(openRow(1)).map((r) => find(r, (el) => el.props?.style?.background).map((d) => d.props.style.background));
+    const dots = radios(openRow(2)).map((r) => find(r, (el) => el.props?.style?.background).map((d) => d.props.style.background));
     expect(dots).toEqual(PALETTE_IDS.map((id) => [CHART_PALETTES[id][mode].up, CHART_PALETTES[id][mode].down]));
   });
 
   it.each(PALETTE_IDS)('picking %s calls setPalette and closes the menu', (id) => {
-    radios(openRow(1))[PALETTE_IDS.indexOf(id)].props.onClick();
+    radios(openRow(2))[PALETTE_IDS.indexOf(id)].props.onClick();
     expect(setPalette).toHaveBeenCalledExactlyOnceWith(id);
     expect(close).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('Shuffle colors applies another palette from the random source and keeps the menu open', () => {
-    const tree = openRow(1, () => 0);
+    const tree = openRow(2, () => 0);
     find(tree, (el) => el.props?.role === 'menuitem')[0].props.onClick();
     expect(setPalette).toHaveBeenCalledExactlyOnceWith('volt');
     expect(close).not.toHaveBeenCalled();
@@ -126,10 +142,10 @@ describe('Escape', () => {
   };
 
   it('closes only the open submenu, returns focus to its row and stops there', () => {
-    const tree = openRow(1);
+    const tree = openRow(2);
     // Hand the row its element, as React would.
     const focus = vi.fn();
-    const row = rows(tree)[1];
+    const row = rows(tree)[2];
     (row.props.ref ?? (row as any).ref)({ focus });
     const ev = press(tree, 'Escape');
     expect(ev.stopPropagation).toHaveBeenCalledOnce();

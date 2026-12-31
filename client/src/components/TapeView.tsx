@@ -1,10 +1,7 @@
 /** Tape: a chart of its own, in the chart's place, with one-second bars and every trade drawn over them. */
 import {
-  CandlestickSeries,
   CrosshairMode,
-  HistogramSeries,
   LineStyle,
-  createChart,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -12,6 +9,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { CandlestickSeries, HistogramSeries, createChart } from '../lib/chartEngine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fmtCompact, fmtPrice, fmtTime } from '../lib/format';
 import { DRAWER_QUERY } from '../lib/paneSizes';

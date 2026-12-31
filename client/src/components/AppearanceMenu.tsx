@@ -1,12 +1,12 @@
-/** The profile menu's Appearance group: the Mode and Color Theme rows, each opening a submenu, and Shuffle colors. */
+/** The profile menu's Appearance group: the Look, Mode and Color Theme rows, each opening a submenu, and Shuffle colors. */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from '../state/store';
 import { CHART_PALETTES } from '../lib/chartPalettes';
 import { PALETTE_IDS, type PaletteId } from '../../../shared/themes.ts';
-import { CheckIcon, ContrastIcon, PaletteIcon, ShuffleIcon, UpDownIcon } from './Icons';
-import { MODE_OPTIONS, PALETTE_OPTIONS } from './settings/AppearancePage';
+import { CheckIcon, ContrastIcon, LayoutsIcon, PaletteIcon, ShuffleIcon, UpDownIcon } from './Icons';
+import { LOOK_OPTIONS, MODE_OPTIONS, PALETTE_OPTIONS } from './settings/AppearancePage';
 
-type Submenu = 'mode' | 'palette';
+type Submenu = 'look' | 'mode' | 'palette';
 
 /** A palette chosen at random among all but `current`. */
 export function shufflePalette(current: PaletteId, random: () => number = Math.random): PaletteId {
@@ -22,6 +22,8 @@ export function AppearanceMenu({
   close: (refocus?: boolean) => void;
   random?: () => number;
 }) {
+  const look = useStore((s) => s.appLook);
+  const setLook = useStore((s) => s.setAppLook);
   const mode = useStore((s) => s.mode);
   const palette = useStore((s) => s.palette);
   const setMode = useStore((s) => s.setMode);
@@ -92,6 +94,7 @@ export function AppearanceMenu({
   );
 
   const rows = [
+    { id: 'look' as const, name: 'Look', icon: <LayoutsIcon />, value: LOOK_OPTIONS.find((o) => o.value === look)?.label },
     { id: 'mode' as const, name: 'Mode', icon: <ContrastIcon />, value: MODE_OPTIONS.find((o) => o.value === mode)?.label },
     { id: 'palette' as const, name: 'Color Theme', icon: <PaletteIcon />, value: PALETTE_OPTIONS.find((o) => o.value === palette)?.label },
   ];
@@ -117,7 +120,9 @@ export function AppearanceMenu({
           </button>
           {open === row.id && (
             <div ref={panelRef} className="profile-submenu" role="menu" aria-label={row.name}>
-              {row.id === 'mode' ? (
+              {row.id === 'look' ? (
+                LOOK_OPTIONS.map((o) => item(o.value === look, o.label, () => setLook(o.value)))
+              ) : row.id === 'mode' ? (
                 MODE_OPTIONS.map((o) => item(o.value === mode, o.label, () => setMode(o.value)))
               ) : (
                 <>

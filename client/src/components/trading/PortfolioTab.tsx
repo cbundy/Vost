@@ -1,4 +1,5 @@
-import { AreaSeries, ColorType, createChart, type IChartApi, type ISeriesApi, type Time, type UTCTimestamp } from 'lightweight-charts';
+import { ColorType, type IChartApi, type ISeriesApi, type Time, type UTCTimestamp } from 'lightweight-charts';
+import { AreaSeries, createChart } from '../../lib/chartEngine';
 import { useEffect, useMemo, useRef } from 'react';
 import type { TradingSnapshot } from '../../../../shared/trading.ts';
 import { fmtPct, fmtTime } from '../../lib/format';

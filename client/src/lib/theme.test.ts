@@ -2,9 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { MODE_IDS } from '../../../shared/themes.ts';
+import { LOOK_IDS, MODE_IDS } from '../../../shared/themes.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getMode, labelChipFill, modeColors, onThemeChange, rgba, setMode, setPalette, getPalette, theme, borderDownColor, borderUpColor, volumeDownColor, volumeUpColor, wickDownColor, wickUpColor, useAppearance, appearanceKey, themeFont, themeVar, upColor, type ThemeColors } from './theme';
+import { THEME_CSS_VARS, chartTheme, downColor, editorTheme, getMode, labelChipFill, modeColors, onThemeChange, rgba, setMode, setPalette, getPalette, theme, borderDownColor, borderUpColor, volumeDownColor, volumeUpColor, wickDownColor, wickUpColor, useAppearance, appearanceKey, getLook, setLook, themeFont, themeVar, upColor, type ThemeColors } from './theme';
 import { CHART_PALETTES } from './chartPalettes';
 import { DEFAULT_PALETTE_ID, PALETTE_IDS } from '../../../shared/themes.ts';
 
@@ -35,7 +35,7 @@ const atLoad = { theme: { ...theme }, chart: { ...chartTheme }, editor: editorTh
 describe('before any call', () => {
   it('has the dark palette and the OpenMarket font', () => {
     expect(atLoad.mode).toBe('dark');
-    expect(atLoad.key).toBe('dark:terracotta');
+    expect(atLoad.key).toBe('dark:terracotta:openmarket');
     expect(atLoad.theme).toEqual(modeColors('dark'));
     expect(atLoad.theme.bg).toBe('#0f0f0f');
     expect(atLoad.chart.background).toBe('#121214');
@@ -46,7 +46,7 @@ describe('before any call', () => {
 
   it('matches the attributes client/index.html puts on <html>, so the stylesheets paint the same look', () => {
     const html = readFileSync(fileURLToPath(new URL('../../index.html', import.meta.url)), 'utf8');
-    expect(html).toMatch(/<html [^>]*data-theme="openmarket" data-mode="dark"/);
+    expect(html).toMatch(/<html [^>]*data-theme="openmarket" data-mode="dark" data-look="openmarket"/);
   });
 });
 
@@ -318,7 +318,7 @@ describe('colour modes', () => {
 
   it('setMode sets data-mode, notifies listeners and changes what useAppearance gives', () => {
     const read = (): string => renderToString(createElement(() => createElement('i', null, useAppearance())));
-    expect(read()).toContain('dark:terracotta');
+    expect(read()).toContain('dark:terracotta:openmarket');
     const listener = vi.fn();
     const off = onThemeChange(listener);
     setMode('gray');
@@ -326,7 +326,7 @@ describe('colour modes', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(attrs.get('data-mode')).toBe('gray');
     expect(getMode()).toBe('gray');
-    expect(read()).toMatch(/>gray:terracotta</);
+    expect(read()).toMatch(/>gray:terracotta:openmarket</);
   });
 
   it('falls back to dark for an unknown mode', () => {
@@ -400,3 +400,106 @@ describe('chart palettes', () => {
   });
 });
 
+
+const flatRaw = readFileSync(fileURLToPath(new URL('../themes/flat.css', import.meta.url)), 'utf8');
+const flatCss = flatRaw.replace(/\/\*[\s\S]*?\*\//g, '');
+/** Every rule of flat.css as its single selectors and its body. */
+const flatRules = [...flatCss.replace(/@supports[^{]*\{/g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ selectors: m[1].trim().split(/,\s*(?![^(]*\))/).map((s) => s.trim()), body: m[2] }));
+const FLAT = ":root[data-theme='openmarket'][data-look='flat']";
+/** The declarations of Flat's token block of a mode. */
+const flatBlock = (mode: string): string => flatRules.find((r) => r.selectors.includes(`${FLAT}[data-mode='${mode}']`) && r.body.includes('--flat-frame'))?.body ?? '';
+/** What Flat paints in a mode: the mode's block with Flat's own over it. */
+const flatToken = (mode: string, name: string): string | undefined => declared(flatBlock(mode), name) ?? declared(modeBlock(mode).replace(/\/\*[\s\S]*?\*\//g, ''), name);
+/** A token's colour, following `var()`. */
+const flatColor = (mode: string, name: string): string => {
+  const value = flatToken(mode, name)!;
+  const ref = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+  return ref ? flatColor(mode, ref) : value;
+};
+
+describe('Flat look', () => {
+  const attrs = new Map<string, string>();
+  beforeEach(() => {
+    attrs.clear();
+    vi.stubGlobal('document', { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } });
+  });
+  afterEach(() => {
+    setLook('openmarket');
+    setMode('dark');
+    vi.unstubAllGlobals();
+  });
+
+  it('scopes every rule of flat.css to the Flat look, and is imported after the sheets it layers over', () => {
+    expect(flatRules.length).toBeGreaterThan(15);
+    for (const r of flatRules) for (const one of r.selectors) expect(one.startsWith(FLAT), one).toBe(true);
+    const main = readFileSync(fileURLToPath(new URL('../main.tsx', import.meta.url)), 'utf8');
+    expect(main.indexOf('themes/flat.css')).toBeGreaterThan(main.indexOf('themes/modes.css'));
+  });
+
+  for (const mode of MODE_IDS) {
+    it(`${mode}: its JS palette equals what the sheets paint`, () => {
+      for (const [key, cssVar] of Object.entries(THEME_CSS_VARS)) expect(flatColor(mode, cssVar).toLowerCase(), cssVar).toBe(modeColors(mode, 'flat')[key as keyof ThemeColors]);
+      setLook('flat');
+      setMode(mode);
+      expect({ ...theme }).toEqual(modeColors(mode, 'flat'));
+    });
+
+    it(`${mode}: text and muted labels are readable on every ground`, () => {
+      for (const ground of ['--bg', '--panel', '--flat-frame', '--flat-card', '--menu-bg']) {
+        const bg = flatColor(mode, ground);
+        expect(contrast(flatColor(mode, '--text'), bg), ground).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(flatColor(mode, '--muted'), bg), ground).toBeGreaterThanOrEqual(3);
+        expect(contrast(flatColor(mode, '--muted-2'), bg), ground).toBeGreaterThanOrEqual(3);
+      }
+    });
+  }
+
+  it('leaves the colours of Gray, Light and Cream alone', () => {
+    for (const mode of MODE_IDS.filter((m) => m !== 'dark')) {
+      expect(modeColors(mode, 'flat')).toEqual(modeColors(mode));
+      expect(properties(flatBlock(mode))).toEqual(['--flat-frame', '--flat-card']);
+    }
+  });
+
+  it('has a darker Dark: every ground, and the chart ground the canvas paints is the sheet\'s', () => {
+    for (const key of ['bg', 'bg2', 'panel', 'panel2', 'panel3'] as const) expect(luminance(modeColors('dark', 'flat')[key]), key).toBeLessThan(luminance(modeColors('dark')[key]));
+    const before = chartTheme.background;
+    setLook('flat');
+    expect(chartTheme.background).toBe(flatColor('dark', '--chart-ground'));
+    expect(luminance(chartTheme.background)).toBeLessThan(luminance(before));
+  });
+
+  it('draws no edge on the chart scales, keeps the pane separators and puts all of it back', () => {
+    for (const mode of MODE_IDS) {
+      setMode(mode);
+      setLook('openmarket');
+      const om = { ...chartTheme };
+      setLook('flat');
+      expect(chartTheme.scaleBorder, mode).toBe('rgba(0,0,0,0)');
+      expect(chartTheme.paneSeparator, mode).toBe(om.paneSeparator);
+      expect(om.paneSeparator).toBe(om.scaleBorder);
+      setLook('openmarket');
+      expect({ ...chartTheme }).toEqual(om);
+    }
+  });
+
+  it('setLook puts the id on the page, tells subscribers and changes the appearance', () => {
+    expect(getLook()).toBe('openmarket');
+    expect(appearanceKey()).toBe('dark:terracotta:openmarket');
+    const heard = vi.fn();
+    const off = onThemeChange(heard);
+    setLook('flat');
+    off();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(attrs.get('data-look')).toBe('flat');
+    expect(getLook()).toBe('flat');
+    expect(appearanceKey()).toBe('dark:terracotta:flat');
+  });
+
+  it.each(['sepia', '', '__proto__'])('falls back to OpenMarket for the unknown look "%s"', (id) => {
+    setLook('flat');
+    setLook(id);
+    expect(getLook()).toBe(LOOK_IDS[0]);
+    expect(attrs.get('data-look')).toBe('openmarket');
+  });
+});

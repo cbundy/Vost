@@ -2,19 +2,19 @@
  * The main price series: one lightweight-charts custom series for the chart's life, whose chart type is an option. So
  * drawings, markers, price lines and primitives stay attached through a type change.
  */
-import {
-  customSeriesDefaultOptions,
-  type CustomSeriesOptions,
-  type CustomSeriesWhitespaceData,
-  type ICustomSeriesPaneRenderer,
-  type ICustomSeriesPaneView,
-  type ISeriesApi,
-  type PaneRendererCustomData,
-  type PriceToCoordinateConverter,
-  type SeriesPartialOptions,
-  type Time,
-  type WhitespaceData,
+import type {
+  CustomSeriesOptions,
+  CustomSeriesWhitespaceData,
+  ICustomSeriesPaneRenderer,
+  ICustomSeriesPaneView,
+  ISeriesApi,
+  PaneRendererCustomData,
+  PriceToCoordinateConverter,
+  SeriesPartialOptions,
+  Time,
+  WhitespaceData,
 } from 'lightweight-charts';
+import { customSeriesDefaultOptions } from '../../lib/chartEngine';
 import { DEFAULT_CHART_TYPE, isLineType, type ChartTypeId, type MainItem } from '../../lib/chartTypes';
 import { withOpacity } from '../../lib/plotStyle';
 import { borderDownColor, borderUpColor, chartTheme, downColor, upColor, wickDownColor, wickUpColor } from '../../lib/theme';

@@ -170,10 +170,108 @@ async function profileMenu(ctx: ScenarioContext): Promise<void> {
   });
 }
 
+/** Flat's chart ground in each mode: Dark is darker, the others are the mode's own. */
+const FLAT_GROUNDS: Record<ModeId, string> = { dark: '#070708', gray: '#1a1c21', light: '#ffffff', cream: '#fdf6e3' };
+
+/** Fails when a frame part draws a border line, or a form control has lost its edge. */
+async function expectBorderless(page: Page, selectors: string[]): Promise<void> {
+  const lines = await page.evaluate((sels) => sels.flatMap((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return [`${sel} is missing`];
+    const style = getComputedStyle(el);
+    return ['top', 'right', 'bottom', 'left']
+      .filter((side) => style.getPropertyValue(`border-${side}-style`) !== 'none' && parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0 && style.getPropertyValue(`border-${side}-color`) !== 'rgba(0, 0, 0, 0)')
+      .map((side) => `${sel} ${side} ${style.getPropertyValue(`border-${side}-color`)}`);
+  }), selectors);
+  if (lines.length) throw new Error(`border lines in Flat: ${lines.join('; ')}`);
+}
+
+/**
+ * The Flat look, picked from the profile menu's Look row: each mode on the chart page and in Settings, the frame and
+ * popups without border lines, the darker chart ground of Dark, the choice kept after a reload, and back to OpenMarket.
+ */
+async function flatLook(ctx: ScenarioContext): Promise<void> {
+  const { page } = ctx;
+  const dialog = settingsDialog(page);
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  const lookRow = menu.getByRole('button', { name: /^Look/ });
+  const submenu = page.locator('.profile-submenu');
+  const expectAttr = (name: string, value: string) => page.waitForFunction(([n, v]) => document.documentElement.getAttribute(n) === v, [name, value]);
+  const closeSettings = async () => {
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await page.waitForTimeout(600);
+  };
+
+  await ctx.step('flat: the profile menu\'s Look submenu', async () => {
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await lookRow.click();
+    await submenu.getByRole('menuitemradio', { name: 'Flat', exact: true }).waitFor();
+  });
+  await ctx.screenshot('menu-look');
+  await ctx.step('flat: pick it by keyboard', async () => {
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await menu.waitFor({ state: 'detached' });
+    await expectAttr('data-look', 'flat');
+  });
+  for (const mode of MODES) {
+    await ctx.step(`flat ${mode.id}: pick the mode`, async () => {
+      await openSettings(page);
+      await dialog.getByLabel(mode.label).check();
+      await expectAttr('data-mode', mode.id);
+      await expectBorderless(page, ['.modal.settings-dialog', '.settings-nav']);
+    });
+    await ctx.screenshot(`flat-${mode.id}-settings`);
+    await ctx.step(`flat ${mode.id}: the chart page`, async () => {
+      await closeSettings();
+      const ground = await groundPixel(page);
+      if (ground !== FLAT_GROUNDS[mode.id]) throw new Error(`Flat ${mode.id} chart ground ${ground}, not ${FLAT_GROUNDS[mode.id]}`);
+      await expectBorderless(page, ['.app-body', '.topbar-om .topbar-nav', '.drawing-rail', '.sidebar', '.sidebar .drawer-head', '.dock', '.app-footer', '.chart-cell']);
+    });
+    await ctx.screenshot(`flat-${mode.id}-chart`);
+  }
+  await ctx.step('flat: Dark again, with the dock open and two charts', async () => {
+    await openSettings(page);
+    await dialog.getByLabel(MODES[0].label).check();
+    await closeSettings();
+    await page.locator('.dock-tab').first().click();
+    await page.getByRole('button', { name: 'Select layout' }).click();
+    await page.getByRole('button', { name: '2 charts side by side', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelectorAll('.chart-cell').length === 2);
+    await page.waitForTimeout(1500);
+  });
+  await ctx.screenshot('flat-dark-panels');
+  await ctx.step('flat: the choice is kept after a reload', async () => {
+    const saved = (await ctx.settings.get('prefs.v1')) as { look?: string } | null;
+    if (saved?.look !== 'flat') throw new Error(`saved look ${saved?.look}`);
+    await page.reload();
+    // Two charts now, so the one-chart wait does not fit.
+    await page.waitForFunction(() => document.querySelectorAll('.chart-cell .legend-title').length === 2);
+    await page.waitForTimeout(1500);
+    await expectAttr('data-look', 'flat');
+    const ground = await groundPixel(page);
+    if (ground !== FLAT_GROUNDS.dark) throw new Error(`after a reload the chart ground is ${ground}`);
+  });
+  await ctx.step('flat: OpenMarket again from Settings', async () => {
+    await openSettings(page);
+    await dialog.getByLabel('OpenMarket').check();
+    await expectAttr('data-look', 'openmarket');
+    await closeSettings();
+    const ground = await groundPixel(page);
+    if (ground !== MODES[0].ground) throw new Error(`OpenMarket chart ground ${ground}`);
+    // The dock's state is not saved: open it again for the same view as `flat-dark-panels`.
+    await page.locator('.dock-tab').first().click();
+    await page.waitForTimeout(600);
+  });
+  await ctx.screenshot('openmarket-dark-panels');
+}
+
 export const appearance: Scenario = {
   name: 'appearance',
   description:
-    'Settings > Appearance > Mode: each of Dark, Gray, Light and Cream is picked in turn without a reload; the chart ground pixel must be the mode\'s, and the Settings popup, the chart (with a hovered crosshair, a measure and the watchlist) and the Pine editor are captured; then Settings > Appearance > Chart colors picks each of the eight palettes in Cream, Quartz in Light and Gray, and Sourgum and Terracotta in Dark, without a reload, and the candle bodies and volume bars must take each one\'s colours; then the profile menu\'s Appearance group and its Mode and Color Theme submenus are captured at 1600x900 in Cream with Terracotta and worked by mouse (picking, Shuffle colors) and keyboard, and the choice must survive a reload; all for comparison with the stills of docs/spikes/openmarket-video',
+    'Settings > Appearance > Mode: each of Dark, Gray, Light and Cream is picked in turn without a reload; the chart ground pixel must be the mode\'s, and the Settings popup, the chart (with a hovered crosshair, a measure and the watchlist) and the Pine editor are captured; then Settings > Appearance > Chart colors picks each of the eight palettes in Cream, Quartz in Light and Gray, and Sourgum and Terracotta in Dark, without a reload, and the candle bodies and volume bars must take each one\'s colours; then the profile menu\'s Appearance group and its Mode and Color Theme submenus are captured at 1600x900 in Cream with Terracotta and worked by mouse (picking, Shuffle colors) and keyboard, and the choice must survive a reload; then the Flat look is picked from the menu\'s Look row and captured in each mode on the chart page and in Settings, with no border line on its frame, the darker ground in Dark, the choice kept after a reload and OpenMarket picked again; all for comparison with the stills of docs/spikes/openmarket-video',
   viewports: ['desktop'],
   async run(ctx) {
     const { page } = ctx;
@@ -246,5 +344,6 @@ export const appearance: Scenario = {
       await ctx.screenshot(`${mode.id}-pine`);
     }
     await profileMenu(ctx);
+    await flatLook(ctx);
   },
 };
