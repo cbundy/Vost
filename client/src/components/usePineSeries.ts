@@ -1,12 +1,6 @@
 import {
-  BarSeries,
-  BaselineSeries,
-  CandlestickSeries,
-  HistogramSeries,
-  LineSeries,
   LineStyle,
   LineType,
-  createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
@@ -15,6 +9,14 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import {
+  BarSeries,
+  BaselineSeries,
+  CandlestickSeries,
+  HistogramSeries,
+  LineSeries,
+  createSeriesMarkers,
+} from '../lib/chartEngine';
 import { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
 import { isSubPaneKind, type IndicatorSpec } from '../lib/indicatorCompute';
 import { pineIndicatorName } from '../lib/pine/title';

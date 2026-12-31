@@ -1,16 +1,7 @@
 import { chartTheme, downColor, rgba, upColor, useAppearance } from '../lib/theme';
 import { MetricTip } from './MetricTip';
-import {
-  AreaSeries,
-  ColorType,
-  HistogramSeries,
-  LineSeries,
-  LineStyle,
-  createChart,
-  type Time,
-  type UTCTimestamp,
-  type IChartApi,
-} from 'lightweight-charts';
+import { ColorType, LineStyle, type Time, type UTCTimestamp, type IChartApi } from 'lightweight-charts';
+import { AreaSeries, HistogramSeries, LineSeries, createChart } from '../lib/chartEngine';
 import { useEffect, useRef } from 'react';
 import { fmtMoney, fmtTime } from '../lib/format';
 import { fmtTick } from '../lib/time';
