@@ -42,6 +42,7 @@
 .sm-head .sm-back {
   margin-left: auto;
   padding: 5px 10px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--muted);
   text-decoration: none;
