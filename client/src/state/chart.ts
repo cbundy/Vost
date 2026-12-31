@@ -55,6 +55,7 @@ import {
   stepReplay as stepPosition,
 } from '../lib/replay';
 import { nextPineSelection } from '../lib/pineSelection';
+import type { ViewMemo } from '../components/chart/tabView';
 import { CancelledError, workerCall } from './worker';
 import { reattachJobs, runJob, runOptimizerJob, ServerRestartedError, type JobRun, type JobSetting, type JobOptions } from './jobs';
 import { AUTO_UNMEASURED } from '../lib/benchmark';
@@ -278,6 +279,8 @@ export interface ChartState {
   viewRequest: { from: number; to: number; id: string } | null;
   /** A one-shot request to pick a drawing tool (the rail entry's key); the chart's panel consumes and clears it. */
   toolRequest: { key: string; id: string } | null;
+  /** The view this chart had when its layout tab was left (not persisted); its panel restores it and clears it. */
+  viewMemo: ViewMemo | null;
 
 
   /* actions */
@@ -306,6 +309,13 @@ export interface ChartState {
   requestTool(entryKey: string): void;
   clearToolRequest(): void;
   clearData(): void;
+  /**
+   * The chart's layout tab is left and the chart kept: stops the live stream (`liveWanted` stays), pauses replay
+   * playback and holds Pine runs back. The bars and `dataKey` are kept.
+   */
+  park(): void;
+  /** The tab is back: reconnects a stream `park` stopped, fetches only the bars missed, and runs the held Pine work. */
+  resume(): void;
   addDataset(input: { name: string; candles: Candle[]; source: string; description: string; barSeconds: number; barLabel: string }): string;
   saveCurrentDataset(name?: string): void;
   activateDataset(id: string): void;
@@ -528,6 +538,12 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
   /** Bumped whenever the series is replaced or cropped, so an older page in flight can tell it is stale. */
   let olderSeq = 0;
   let olderInflight: Promise<OlderResult> | null = null;
+  /** Set while the chart's layout tab is not on screen: no stream and no Pine runs start until `resume`. */
+  let parked = false;
+  /** A live stream that was on, or became due, while parked. */
+  let resumeStream = false;
+  /** Pine indicators whose run came due while parked. */
+  const pinePending = new Set<string>();
 
   /** Whether a run over `range` must first load history: a live series that can page older, with From open or before the first loaded bar. */
   const runNeedsHistory = (range: TimeRange): boolean => runNeedsHistoryOf(get(), range);
@@ -600,6 +616,11 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     if (!spec || spec.kind !== 'pine') return;
     const { candles, dataKey } = get();
     if (candles.length === 0) return;
+    if (parked) {
+      pineDirty.delete(id);
+      pinePending.add(id);
+      return;
+    }
     pineInflight.add(id);
     pineDirty.delete(id);
     const { source, inputs, calculation } = { source: spec.source ?? '', inputs: spec.inputs ?? {}, calculation: spec.calculation };
@@ -722,11 +743,16 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
   };
 
   // Opens the live stream for the current symbol and timeframe (a no-op target is the caller's check).
-  const startStream = () => {
+  // `catchUp` (a parked chart coming back) keeps a replay and fetches the missed bars once connected.
+  const startStream = (catchUp = false) => {
     const { providerId, symbol, timeframe } = get();
     const provider = getProvider(providerId);
     if (!provider.startLive) return;
-    get().exitReplay(); // live bars land at the end of the real chart
+    if (parked) {
+      resumeStream = true;
+      return;
+    }
+    if (!catchUp) get().exitReplay(); // live bars land at the end of the real chart
     if (get().chartRangeFetched) {
       // a fetched span is not the latest bars: reload them, which reconnects live
       set({ live: true, liveStatus: 'connecting', liveDetail: '' });
@@ -781,7 +807,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     // A drop can surface as reconnecting -> connecting -> live (the server relay opens a fresh upstream
     // entry, so its first status is 'connecting'), so remember any disruption, not just the status before live.
     let wasLive = false;
-    let disrupted = false;
+    let disrupted = catchUp;
     liveHandle = provider.startLive({
       symbol,
       timeframe,
@@ -860,6 +886,7 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
     optResult: null,
     viewRequest: null,
     toolRequest: null,
+    viewMemo: null,
 
     setProvider(id, opts) {
       const provider = getProvider(id);
@@ -1031,7 +1058,24 @@ export function createChartStore(id: string, initial: ChartInitial, env: ChartEn
       set({ toolRequest: null });
     },
 
+    park() {
+      get().pauseReplay();
+      parked = true;
+      resumeStream = liveHandle != null || get().live;
+      if (resumeStream) stopLive();
+    },
+
+    resume() {
+      parked = false;
+      if (resumeStream && get().liveWanted) startStream(true);
+      resumeStream = false;
+      const due = [...pinePending];
+      pinePending.clear();
+      for (const pineId of due) schedulePine(pineId);
+    },
+
     clearData() {
+      requestToken++; // a load still in flight must not fill, or stream on, a chart that is gone
       stopLive();
       dropReplay();
       set({

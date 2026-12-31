@@ -154,10 +154,11 @@ describe('named layouts in the app store', () => {
     app.getState().flushPersist();
     expect(app.getState().chartOrder).toHaveLength(1);
 
+    // The screen holds nothing unsaved, so the charts being left are parked: stopped, their bars kept.
     const old = Object.values(app.getState().charts);
     const stops = old.map((c) => {
       const spy = vi.fn();
-      c.setState({ clearData: spy });
+      c.setState({ park: spy });
       return spy;
     });
     expect(app.getState().openLayout(firstId)).toBe(true);
@@ -347,5 +348,180 @@ describe('layout tabs in the app store', () => {
     again.getState().init();
     expect(again.getState().savedLayouts.openIds).toEqual(open);
     expect(again.getState().savedLayouts.currentId).toBe(open[1]);
+  });
+});
+
+describe('parked layout tabs', () => {
+  beforeEach(() => {
+    stubStorage();
+    seedRaw('prefs.v1', JSON.stringify(base));
+  });
+
+  const HOUR = 3600;
+  const bar = (i: number) => ({ time: i * HOUR, open: 1, high: 2, low: 0.5, close: 1.5, volume: 1 });
+
+  /** The demo provider with a live stream, counting what is asked of it. */
+  async function live() {
+    const app = await fresh();
+    const { demoProvider } = await import('../lib/providers');
+    const { HISTORY_PAGE_BARS } = await import('../lib/historyPaging');
+    const now = Math.floor(Date.now() / 1000 / HOUR / 24);
+    const fetch = vi.spyOn(demoProvider, 'fetchHistory').mockImplementation(async (req) => {
+      const count = Math.min(req.bars, 50);
+      return Array.from({ length: count }, (_, i) => bar(now * 24 - count + 1 + i));
+    });
+    const streams: Array<{ stopped: boolean; status: (s: 'connecting' | 'live') => void }> = [];
+    demoProvider.startLive = (o) => {
+      const stream = { stopped: false, status: (s: 'connecting' | 'live') => o.onStatus(s) };
+      streams.push(stream);
+      return { stop: () => void (stream.stopped = true) };
+    };
+    const { PARKED_LAYOUTS_MAX } = await import('./parkedLayouts');
+    app.getState().init();
+    const ready = () =>
+      vi.waitFor(() => expect(Object.values(app.getState().charts).every((c) => c.getState().loadState === 'ready')).toBe(true));
+    await ready();
+    const fullLoads = () => fetch.mock.calls.filter(([r]) => r.bars === HISTORY_PAGE_BARS).length;
+    const open = () => streams.filter((s) => !s.stopped).length;
+    const current = () => app.getState().savedLayouts.currentId;
+    const tab = async () => {
+      app.getState().newTab();
+      await ready();
+      return current();
+    };
+    return { app, fetch, streams, ready, fullLoads, open, current, tab, PARKED_LAYOUTS_MAX };
+  }
+
+  it('shows the same charts again without loading, their streams stopped while away and backfilled on return', async () => {
+    const t = await live();
+    const a = t.current();
+    const chartA = chartOf(t.app);
+    const { candles, dataKey } = chartA.getState();
+    await t.tab();
+    expect(t.streams[0].stopped).toBe(true);
+    expect(chartA.getState().live).toBe(false);
+    expect(chartA.getState().liveWanted).toBe(true);
+    expect(chartA.getState().candles).toBe(candles);
+    expect(t.open()).toBe(1); // only the tab on screen streams
+    const loads = t.fullLoads();
+    const calls = t.fetch.mock.calls.length;
+
+    expect(t.app.getState().openLayout(a)).toBe(true);
+    expect(chartOf(t.app)).toBe(chartA);
+    expect(chartA.getState().loadState).toBe('ready');
+    expect(chartA.getState().dataKey).toBe(dataKey);
+    expect(t.open()).toBe(1);
+    expect(t.fetch.mock.calls.length).toBe(calls);
+    t.streams.at(-1)!.status('connecting');
+    t.streams.at(-1)!.status('live');
+    await vi.waitFor(() => expect(t.fetch.mock.calls.length).toBe(calls + 1));
+    expect(t.fetch.mock.calls.at(-1)![0].bars).toBeLessThan(50);
+    expect(t.fullLoads()).toBe(loads);
+    expect(stored('layout.v1')).toEqual(layoutSnapshot(t.app.getState()));
+  });
+
+  it('a chart left while loading starts no stream until its tab is shown again', async () => {
+    const t = await live();
+    const a = t.current();
+    chartOf(t.app).getState().setTimeframe('1h'); // load in flight
+    const chartA = chartOf(t.app);
+    t.app.getState().newTab();
+    await t.ready();
+    await vi.waitFor(() => expect(chartA.getState().loadState).toBe('ready'));
+    expect(chartA.getState().live).toBe(false);
+    expect(t.open()).toBe(1);
+    t.app.getState().openLayout(a);
+    expect(chartA.getState().live).toBe(true);
+    expect(t.open()).toBe(1);
+  });
+
+  it('rebuilds a tab whose unsaved changes were thrown away', async () => {
+    const t = await live();
+    const a = t.current();
+    const b = await t.tab();
+    t.app.getState().openLayout(a);
+    t.app.getState().setAutosave(false);
+    chartOf(t.app).getState().setTimeframe('1h');
+    await t.ready();
+    const edited = chartOf(t.app);
+    t.app.getState().openLayout(b); // "Don't save"
+    expect(edited.getState().candles).toHaveLength(0);
+    const loads = t.fullLoads();
+    t.app.getState().openLayout(a);
+    await t.ready();
+    expect(chartOf(t.app)).not.toBe(edited);
+    expect(chartOf(t.app).getState().timeframe).toBe('1d');
+    expect(t.fullLoads()).toBe(loads + 1);
+  });
+
+  it('rebuilds a tab whose saved layout changed meanwhile', async () => {
+    const t = await live();
+    const sl = await import('../lib/savedLayouts');
+    const a = t.current();
+    const chartA = chartOf(t.app);
+    await t.tab();
+    const saved = t.app.getState().savedLayouts;
+    const record = saved.layouts.find((l) => l.id === a)!.layout;
+    t.app.setState({ savedLayouts: sl.writeSnapshot(saved, a, { ...record, charts: [{ ...record.charts[0], timeframe: '4h' }] }) });
+    t.app.getState().openLayout(a);
+    expect(chartOf(t.app)).not.toBe(chartA);
+    expect(chartOf(t.app).getState().timeframe).toBe('4h');
+    expect(chartA.getState().candles).toHaveLength(0);
+  });
+
+  it('empties the parked charts of a closed or deleted layout', async () => {
+    const t = await live();
+    const a = t.current();
+    const chartA = chartOf(t.app);
+    const b = await t.tab();
+    const chartB = chartOf(t.app);
+    await t.tab();
+    expect(chartA.getState().candles.length).toBeGreaterThan(0);
+    t.app.getState().closeTab(a);
+    expect(chartA.getState().candles).toHaveLength(0);
+    expect(chartB.getState().candles.length).toBeGreaterThan(0);
+    t.app.getState().deleteLayout(b);
+    expect(chartB.getState().candles).toHaveLength(0);
+    expect(t.open()).toBe(1);
+  });
+
+  it('closing the current tab shows its parked neighbour without a load', async () => {
+    const t = await live();
+    const chartA = chartOf(t.app);
+    const b = await t.tab();
+    const chartB = chartOf(t.app);
+    const loads = t.fullLoads();
+    t.app.getState().closeTab(b);
+    expect(chartOf(t.app)).toBe(chartA);
+    expect(t.fullLoads()).toBe(loads);
+    expect(chartB.getState().candles).toHaveLength(0);
+    expect(t.open()).toBe(1);
+  });
+
+  it('keeps at most the named number of tabs parked, dropping the least recently shown', async () => {
+    const t = await live();
+    expect(t.PARKED_LAYOUTS_MAX).toBe(8);
+    const ids = [t.current()];
+    const charts = [chartOf(t.app)];
+    for (let i = 0; i < 8; i++) {
+      ids.push(await t.tab());
+      charts.push(chartOf(t.app));
+    }
+    // eight parked; showing the first two again makes the third the least recently shown, not the first
+    t.app.getState().openLayout(ids[0]);
+    t.app.getState().openLayout(ids[1]);
+    expect(chartOf(t.app)).toBe(charts[1]);
+    expect(charts.every((c) => c.getState().candles.length > 0)).toBe(true);
+    await t.tab(); // a ninth tab left behind
+    expect(charts[2].getState().candles).toHaveLength(0);
+    expect(charts.filter((_, i) => i !== 2).every((c) => c.getState().candles.length > 0)).toBe(true);
+  });
+
+  it('drops the parked tabs when how history is loaded changes', async () => {
+    const t = await live();
+    const chartA = chartOf(t.app);
+    await t.tab();
+    t.app.getState().setHistoryLoading('all');
+    expect(chartA.getState().candles).toHaveLength(0);
   });
 });

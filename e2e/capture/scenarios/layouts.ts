@@ -64,7 +64,7 @@ const AXES_ALIKE = (slack: number) => {
 
 export const layouts: Scenario = {
   name: 'layouts',
-  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync, the Look choice), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, the layout tabs (new, rename, close, keyboard, overflow, reload), the named layouts menu (search, save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload), the layout templates, the Clean look and Copy indicators to other splits',
+  description: 'The layout picker (56 arrangements, Trinity, the Custom grid, Price scale sync, the Look choice), a 2x2 grid of four markets, a large chart plus three, the active chart, a dragged divider, the layout back after a reload, the narrow switcher, the layout tabs (new, rename, close, keyboard, overflow, reload, a tab kept as it was left across a switch), the named layouts menu (search, save, autosave, copy, rename, download, create, recent, open, unsaved marker, the last layout back after a reload), the layout templates, the Clean look and Copy indicators to other splits',
   keepPrefs: true,
   viewports: ['desktop', 'narrow'],
   async run(ctx) {

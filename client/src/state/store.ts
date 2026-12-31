@@ -49,6 +49,7 @@ import type { ScopeKind } from '../lib/drawings';
 import * as lt from '../lib/layoutTemplates';
 import { DEFAULT_SHOWN_TABS, sanitizeShownTabs, type DockTab, type OptionalDockTab } from '../lib/dockTabs';
 import { createChartStore, defaultChartInitial, type ChartEnv, type ChartInitial, type ChartStore } from './chart';
+import { createParkedLayouts, type ParkedFields } from './parkedLayouts';
 import type { IndicatorDefault, IndicatorKind, IndicatorSpec } from '../lib/indicatorCompute';
 import { cleanIndicatorDefault, sanitizeIndicatorDefaults, sanitizeIndicatorSpecs, cleanIndicatorTemplate, sanitizeIndicatorTemplates, type IndicatorTemplate, type IndicatorTemplates } from '../lib/indicatorSettings';
 import type { BacktestConfig } from '../lib/backtest/types';
@@ -232,6 +233,12 @@ function sanitizeSavedIndicators(saved: sl.SavedLayoutsState, custom: readonly I
 /** The stored layout templates, their indicators read the same way. */
 function readTemplates(custom: readonly Interval[]): lt.LayoutTemplate[] {
   return lt.loadLayoutTemplates().map((t) => ({ ...t, layout: sanitizeLayoutIndicators(t.layout, custom) }));
+}
+
+interface Leaving {
+  id: string;
+  /** The screen holds nothing unsaved. */
+  keep: boolean;
 }
 
 /** The id of the one chart the app opens with. */
@@ -715,12 +722,28 @@ export const useStore = create<AppState>()((set, get) => {
     onSync: applySync,
   };
 
+  /** The charts of the layout tabs that are not on screen, kept for the session. */
+  const parked = createParkedLayouts();
+
   /**
-   * Stops every chart the app has and builds the charts of a layout (else one chart from the saved prefs): the
-   * state fields for them, with the charts not yet loading. Init and opening a named layout both use it.
+   * The layout on screen as it is about to be left. It can be kept parked only while the screen holds nothing
+   * unsaved, so read this after any pending autosave and before the saved layouts change.
+   */
+  const leavingLayout = (): Leaving => ({ id: get().savedLayouts.currentId, keep: !get().layoutDirty });
+
+  /** Takes the charts off the screen: parked under the layout being left, or else stopped and emptied. */
+  function releaseCharts(leaving: Leaving | null): void {
+    const s = get();
+    const { charts, chartOrder, activeChartId, arrangementId, layoutSizes, sync, look } = s;
+    if (leaving?.keep) parked.park(leaving.id, { charts, chartOrder, activeChartId, arrangementId, layoutSizes, sync, look }, layoutSnapshot(s));
+    else for (const old of Object.values(charts)) old.getState().clearData();
+  }
+
+  /**
+   * Builds the charts of a layout (else one chart from the saved prefs): the state fields for them, with the charts
+   * not yet loading. Init and opening a named layout both use it.
    */
   function buildLayout(layout: ParsedLayout | null, prefs: Prefs, custom: readonly Interval[]) {
-    for (const old of Object.values(get().charts)) old.getState().clearData();
     const arrangement = layout?.arrangement ?? getArrangement(DEFAULT_ARRANGEMENT_ID)!;
     const records: Array<Partial<Prefs> & { id?: string }> = layout ? layout.charts : [{ ...prefs, id: FIRST_CHART_ID }];
     const built = records.map((rec) => {
@@ -739,14 +762,31 @@ export const useStore = create<AppState>()((set, get) => {
     };
   }
 
-  /** Makes a layout record the working layout: rebuilds the charts, writes `layout.v1` and the prefs, and loads each chart's data. */
-  function applyLayoutRecord(record: LayoutRecord): void {
-    writeLayout.cancel();
-    const fields = buildLayout(parseLayout(record), defaultPrefs, get().customTimeframes);
+  /** Puts these charts on screen as the working layout and writes `layout.v1` and the prefs. */
+  function installCharts(fields: ParkedFields & { layoutGen: number }): void {
     set(fields);
     saveJson(LAYOUT_KEY, layoutSnapshot(get()));
     persistPrefs();
+  }
+
+  /** Makes a layout record the working layout: rebuilds the charts and loads each chart's data. */
+  function applyLayoutRecord(record: LayoutRecord, leaving: Leaving): void {
+    writeLayout.cancel();
+    releaseCharts(leaving);
+    const fields = buildLayout(parseLayout(record), defaultPrefs, get().customTimeframes);
+    installCharts(fields);
     for (const chart of Object.values(fields.charts)) void chart.getState().loadData();
+  }
+
+  /** Shows a saved layout: its parked charts when they still match it, else charts built from its record. */
+  function showLayout(entry: sl.SavedLayout, leaving: Leaving): void {
+    // Taken before the leaving tab is parked, which could otherwise push this one out.
+    const kept = parked.take(entry);
+    if (!kept) return applyLayoutRecord(entry.layout, leaving);
+    writeLayout.cancel();
+    releaseCharts(leaving);
+    installCharts({ ...kept, layoutGen: get().layoutGen + 1 });
+    for (const chart of Object.values(kept.charts)) chart.getState().resume();
   }
 
   const firstCharts = { [FIRST_CHART_ID]: createChartStore(FIRST_CHART_ID, defaultChart, chartEnv) };
@@ -882,6 +922,8 @@ export const useStore = create<AppState>()((set, get) => {
       // The charts are built from the saved layout, else from the saved prefs as one chart: they replace the placeholder the store opened with.
       const layout = parseLayout(loadJson<unknown>(LAYOUT_KEY, null));
       const customTimeframes = sanitizeCustomTimeframes(prefs.customTimeframes);
+      parked.clearAll();
+      releaseCharts(null);
       const fields = buildLayout(layout, prefs, customTimeframes);
       set({
         watchlists: wl.loadWatchlists(providers),
@@ -980,6 +1022,7 @@ export const useStore = create<AppState>()((set, get) => {
     createLayout(name) {
       if (!sl.cleanName(name)) return false;
       if (get().savedLayouts.autosave) writeLayout.flush();
+      const leaving = leavingLayout();
       const from = activeChart().getState();
       const id = FIRST_CHART_ID;
       const record: LayoutRecord = {
@@ -1001,7 +1044,7 @@ export const useStore = create<AppState>()((set, get) => {
         sizes: evenSizes(getArrangement(DEFAULT_ARRANGEMENT_ID)!),
         sync: DEFAULT_SYNC,
       };
-      applyLayoutRecord(record);
+      applyLayoutRecord(record, leaving);
       // The entry holds what the rebuilt charts say, so it starts out saved.
       commitSaved(sl.createLayout(get().savedLayouts, name, layoutSnapshot(get())));
       return true;
@@ -1013,8 +1056,9 @@ export const useStore = create<AppState>()((set, get) => {
       if (id === get().savedLayouts.currentId) return true;
       // With autosave on the pending change reaches the layout being left first; with it off the person was asked.
       if (get().savedLayouts.autosave) writeLayout.flush();
+      const leaving = leavingLayout();
       commitSaved(sl.setCurrent(get().savedLayouts, id));
-      applyLayoutRecord(target.layout);
+      showLayout(target, leaving);
       refreshDirty();
       return true;
     },
@@ -1030,8 +1074,9 @@ export const useStore = create<AppState>()((set, get) => {
       const next = sl.closeTab(before, id);
       if (next === before) return false;
       commitSaved(next);
+      parked.drop(id);
       if (next.currentId !== before.currentId) {
-        applyLayoutRecord(sl.currentEntry(next)!.layout);
+        showLayout(sl.currentEntry(next)!, { id, keep: false });
         refreshDirty();
       }
       return true;
@@ -1041,6 +1086,7 @@ export const useStore = create<AppState>()((set, get) => {
       const next = sl.deleteLayout(get().savedLayouts, id);
       if (next === get().savedLayouts) return false;
       commitSaved(next);
+      parked.drop(id);
       return true;
     },
 
@@ -1057,7 +1103,7 @@ export const useStore = create<AppState>()((set, get) => {
       if (!template) return false;
       // As with "New layout": a pending autosave reaches the layout being left first.
       if (get().savedLayouts.autosave) writeLayout.flush();
-      applyLayoutRecord(template.layout);
+      applyLayoutRecord(template.layout, leavingLayout());
       commitSaved(sl.createLayout(get().savedLayouts, template.name, layoutSnapshot(get())));
       return true;
     },
@@ -1165,6 +1211,7 @@ export const useStore = create<AppState>()((set, get) => {
       set({ historyLoading: next });
       persistPrefs();
       if (was === next) return;
+      parked.clearAll(); // their bars were loaded the old way
       // The mode changes how many bars a load asks for; a dataset, a chart range and a replay never follow it.
       for (const chart of Object.values(get().charts)) {
         const { activeDatasetId, chartRange, replay } = chart.getState();
@@ -1179,7 +1226,8 @@ export const useStore = create<AppState>()((set, get) => {
       set({ pineHigherBars: next });
       persistPrefs();
       if (was === next) return;
-      for (const chart of Object.values(get().charts)) chart.getState().rerunPine();
+      // A parked chart holds the run back until its tab is shown again.
+      for (const chart of [...Object.values(get().charts), ...parked.charts()]) chart.getState().rerunPine();
     },
 
     setJobPlace(v) {
@@ -1192,6 +1240,7 @@ export const useStore = create<AppState>()((set, get) => {
       set({ buildTimeframes: v });
       persistPrefs();
       if (was === v) return;
+      parked.clearAll(); // their bars were loaded the old way
       for (const chart of Object.values(get().charts)) {
         const { providerId, timeframe, activeDatasetId } = chart.getState();
         const provider = getProvider(providerId);

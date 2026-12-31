@@ -2508,3 +2508,95 @@ describe('tape', () => {
     expect(chart.getState().tape).toBe(false);
   });
 });
+
+describe('a parked chart', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    stubStorage();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const HOUR = 3600;
+  const bar = (i: number) => ({ time: i * HOUR, open: 1, high: 2, low: 0.5, close: 1.5, volume: 1 });
+
+  async function setup() {
+    const { createChartStore: create, defaultChartInitial: initial } = await import('./chart');
+    const { demoProvider } = await import('../lib/providers');
+    const now = Math.floor(Date.now() / 1000 / HOUR);
+    let newest = now - 5; // five bars are missed
+    const fetch = vi.spyOn(demoProvider, 'fetchHistory').mockImplementation(async (req) => {
+      const count = Math.min(req.bars, 100);
+      return Array.from({ length: count }, (_, i) => bar(newest - count + 1 + i));
+    });
+    const streams: Array<{ stopped: boolean; status: (s: 'connecting' | 'live') => void }> = [];
+    const provider = demoProvider as { startLive?: unknown };
+    provider.startLive = (o: { onStatus: (s: 'connecting' | 'live') => void }) => {
+      const stream = { stopped: false, status: (s: 'connecting' | 'live') => o.onStatus(s) };
+      streams.push(stream);
+      return { stop: () => void (stream.stopped = true) };
+    };
+    const env = { pushToast: vi.fn(), pushMessage: vi.fn(), buildTimeframes: () => false, historyLoading: () => 'scroll', datasets: () => [], pineHigherBars: () => 'forming', timeZone: () => 'UTC', onPrefsChange: () => {}, onSync: () => {} } as unknown as ChartEnv;
+    const chart = create('c', { ...initial(), providerId: 'demo', symbol: 'DEMO', timeframe: '1h', indicators: [] }, env);
+    await chart.getState().loadData();
+    const missed = () => void (newest = now);
+    return { chart, fetch, streams, missed, now };
+  }
+
+  it('stops the stream and keeps the bars, dataKey and the live choice; resume reconnects and backfills', async () => {
+    const t = await setup();
+    const { candles, dataKey } = t.chart.getState();
+    t.chart.getState().park();
+    expect(t.streams[0].stopped).toBe(true);
+    expect(t.chart.getState()).toMatchObject({ candles, dataKey, live: false, liveStatus: 'off', liveWanted: true });
+
+    t.missed();
+    t.chart.getState().resume();
+    expect(t.streams).toHaveLength(2);
+    expect(t.fetch).toHaveBeenCalledTimes(1); // the backfill waits for the connection
+    t.streams[1].status('connecting');
+    t.streams[1].status('live');
+    await vi.waitFor(() => expect(t.chart.getState().candles.at(-1)!.time).toBe(t.now * HOUR));
+    expect(t.fetch).toHaveBeenCalledTimes(2);
+    expect(t.fetch.mock.calls[1][0].bars).toBeLessThanOrEqual(8);
+    expect(t.chart.getState().candles).toHaveLength(candles.length + 5);
+    expect(t.chart.getState().dataKey).toBe(dataKey);
+  });
+
+  it('leaves a chart that was not streaming alone', async () => {
+    const t = await setup();
+    t.chart.getState().setLive(false);
+    t.chart.getState().park();
+    t.chart.getState().resume();
+    expect(t.streams).toHaveLength(1);
+    expect(t.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses replay playback and stays in the replay on return', async () => {
+    const t = await setup();
+    t.chart.getState().startReplayPick();
+    t.chart.getState().startReplayAt(t.chart.getState().candles[50].time);
+    t.chart.getState().playReplay();
+    t.chart.getState().park();
+    expect(t.chart.getState().replay).toMatchObject({ phase: 'active', playing: false, cursor: 50 });
+    t.chart.getState().resume();
+    expect(t.chart.getState().replay).toMatchObject({ phase: 'active', playing: false, cursor: 50 });
+  });
+
+  it('holds a Pine run back until resume', async () => {
+    const t = await setup();
+    t.chart.getState().park();
+    const id = t.chart.getState().addIndicator('pine');
+    expect(t.chart.getState().pineRuns[id]).toBeUndefined();
+    t.chart.getState().resume();
+    await vi.waitFor(() => expect(t.chart.getState().pineRuns[id]).toMatchObject({ running: false }), { timeout: 20000 });
+  });
+
+  it('cleared while a load is in flight, it takes no bars and starts no stream', async () => {
+    const t = await setup();
+    const loading = t.chart.getState().loadData();
+    t.chart.getState().clearData();
+    await loading;
+    expect(t.chart.getState().candles).toHaveLength(0);
+    expect(t.streams.filter((s) => !s.stopped)).toHaveLength(0);
+  });
+});

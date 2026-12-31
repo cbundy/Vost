@@ -1,4 +1,5 @@
 import type { ScenarioContext } from './scenario.ts';
+import { barTimeAt } from './scenarios/chart-history.ts';
 import { pickTimeframe } from './topbar.ts';
 
 /** The desktop part of the `layouts` scenario for the tab strip: every rule is checked, then captured. */
@@ -196,4 +197,100 @@ export async function layoutTabs(ctx: ScenarioContext, log: string[]): Promise<v
     await expectGeometry('reloaded', true);
   });
   await ctx.screenshot('tabs-reloaded');
+  await keptAcrossTabs(ctx, log);
+}
+
+/** Switching to another tab and back: the same bars, zoom and price scale, and no history fetched again. */
+async function keptAcrossTabs(ctx: ScenarioContext, log: string[]): Promise<void> {
+  const { page } = ctx;
+  const tabs = page.getByRole('tablist', { name: 'Open layouts' }).getByRole('tab');
+  const legend = page.locator('.chart-legend .legend-title').first();
+  const axis = page.locator('.chart-cell table tr:first-child td:last-child').first();
+  // the rows are the panes, a separator between them, then the time axis
+  const subAxis = page.locator('.chart-cell table tr:nth-child(3) td:last-child').first();
+  const history = () => ctx.requests.filter((u) => u.includes('/api/history?')).map((u) => new URL(u).searchParams);
+  const shows = async (interval: string) => {
+    await legend.filter({ hasText: `· ${interval}` }).waitFor();
+    await page.locator('.chart-container[data-switching]').waitFor({ state: 'detached' });
+    await page.waitForTimeout(800);
+  };
+  /** What the chart shows: the bar times across the plot, and the pixels of the price axis. */
+  const view = async () => {
+    const times: number[] = [];
+    for (const x of [0.1, 0.5, 0.8]) times.push(await barTimeAt(page, x));
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(300);
+    // Both panes' axes, from below the chart's floating buttons, which lie over the top of the first.
+    const box = (await axis.boundingBox())!;
+    const low = (await subAxis.boundingBox())!;
+    const shot = await page.screenshot({ clip: { x: box.x, y: box.y + 60, width: box.width, height: low.y + low.height - box.y - 60 } });
+    return { times, axis: shot.toString('base64') };
+  };
+
+  await ctx.step('a tab on Binance 1h, live off, panned back, zoomed, its price scale held by hand', async () => {
+    await page.goto('about:blank');
+    await ctx.settings.put('layout.v1', null);
+    await ctx.settings.put('savedLayouts.v1', null);
+    const indicators = [{ id: 'kept-rsi', kind: 'rsi', params: { length: 14 }, color: '#a855f7', visible: true }];
+    await ctx.settings.put('prefs.v1', { providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', barCountdown: false, priceScaleMode: 'log', indicators });
+    await page.goto('/');
+    await shows('1h');
+    await page.locator('.live-btn').first().click();
+    await page.waitForTimeout(500);
+    const box = (await page.locator('.chart-container canvas').first().boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width * 0.3, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.8, y, { steps: 20 });
+    await page.mouse.up();
+    await page.mouse.wheel(0, 240);
+    await page.waitForTimeout(300);
+    const drag = async (x: number, from: number, to: number) => {
+      await page.mouse.move(x, from);
+      await page.mouse.down();
+      await page.mouse.move(x, to, { steps: 10 });
+      await page.mouse.up();
+    };
+    // the divider over the RSI pane, then each pane's price scale
+    const sub = (await subAxis.boundingBox())!;
+    await drag(box.x + box.width / 2, sub.y - 1, sub.y - 70);
+    await page.waitForTimeout(300);
+    for (const pane of [axis, subAxis]) {
+      const scale = (await pane.boundingBox())!;
+      await drag(scale.x + scale.width / 2, scale.y + scale.height * 0.3, scale.y + scale.height * 0.55);
+    }
+    await page.waitForTimeout(1200);
+  });
+  const before = await view();
+  await ctx.screenshot('tabs-kept-before');
+  await ctx.step('another tab, on 4h', async () => {
+    await page.getByRole('button', { name: 'New tab' }).click();
+    await pickTimeframe(page, '4h');
+    await shows('4h');
+  });
+  const asked = history().length;
+  await ctx.step('back on the first tab: the same bars and price scale, and no history asked for', async () => {
+    await tabs.nth(0).click();
+    await shows('1h');
+    const after = await view();
+    const again = history().slice(asked);
+    log.push(`tabs kept: bar times ${before.times.join()} -> ${after.times.join()}; price axis ${after.axis === before.axis ? 'unchanged' : 'changed'}; history requests on return: ${again.length}`);
+    await ctx.screenshot('tabs-kept-after');
+    if (after.times.some((t, i) => Math.abs(t - before.times[i]) > 3600)) throw new Error(`the bars moved: ${before.times.join()} -> ${after.times.join()}`);
+    if (after.axis !== before.axis) throw new Error('the price axis changed');
+    if (again.length) throw new Error(`history was asked for again: ${again.join(' ')}`);
+  });
+  await ctx.step('with live on, a return asks only for the missed bars', async () => {
+    await page.locator('.live-btn').first().click();
+    await page.waitForTimeout(1500);
+    await tabs.nth(1).click();
+    await shows('4h');
+    const from = history().length;
+    await tabs.nth(0).click();
+    await shows('1h');
+    await page.waitForTimeout(1500);
+    const again = history().slice(from).filter((q) => q.get('timeframe') === '1h');
+    log.push(`tabs kept, live: history requests on return: ${again.map((q) => `bars=${q.get('bars')}`).join(' ') || 'none'}`);
+    if (!again.length || again.some((q) => Number(q.get('bars')) >= 1000)) throw new Error(`live return asked for ${again.map(String).join(' ') || 'nothing'}`);
+  });
 }

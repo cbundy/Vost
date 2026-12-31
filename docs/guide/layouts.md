@@ -85,6 +85,7 @@ The layouts you have open sit as tabs in the top row, beside the logo. The butto
 ### Tabs
 
 - Click a tab to switch to its layout; double-click it to rename the layout.
+- Switching tabs keeps each tab's charts, view and data as you left them until you reload the page. A tab away from the screen pauses its live feed and replay, and catches up on the missed bars when you return.
 - **+** opens a new tab after the current one: a layout named "Unnamed" with one chart on the active chart's market.
 - The **x** on a tab, or a middle click, closes the tab only. The layout stays saved: find it again under **Open layout...** or **Recently used**. The last tab cannot be closed.
 - Opening a layout any other way adds its tab; deleting a layout removes it.
