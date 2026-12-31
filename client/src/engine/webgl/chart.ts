@@ -5,6 +5,7 @@
 import type { ChartOptions, DeepPartial, IChartApi, IPaneApi, ISeriesApi, SeriesType, Time } from 'lightweight-charts';
 import type { ChartContext } from './context';
 import { createCrosshair } from './crosshair';
+import { createCustomSeries, customDefinition, type CustomPaneView, type CustomSeries } from './customSeries';
 import { browserHost, createDom, type Host, type Size } from './dom';
 import { createInput } from './input';
 import { ChartModel, type Series } from './model/chartModel';
@@ -27,6 +28,8 @@ import { createTimeScaleApi, utcTime } from './timeScaleApi';
 interface Definition {
   type: string;
   defaultOptions: object;
+  /** A custom series' pane view. */
+  view?: CustomPaneView;
 }
 
 export function createWebglChart(container: string | HTMLElement, options?: DeepPartial<ChartOptions>): IChartApi {
@@ -63,6 +66,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
   const seriesApis = new Map<Series, ISeriesApi<SeriesType, Time>>();
   const seriesByApi = new Map<unknown, Series>();
   const paneApis = new WeakMap<Pane<Series>, IPaneApi<Time>>();
+  const customSeries = new Map<Series, CustomSeries>();
   let dirty = true;
   let measuring = false;
   /** The series' titles as last drawn, which the overlay writes again over primitives' top views. */
@@ -96,6 +100,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     seriesOwner: (series) => context.seriesApi(series),
     paneOwner: (pane) => context.paneApi(pane),
     hovered: () => crosshair.hovered(),
+    custom: (series) => customSeries.get(series),
   };
   const painter = createPainter(device, ctx, scene, host);
 
@@ -258,12 +263,17 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       if (navigation.moving()) scheduleOverlay();
     },
     addSeries(definition, seriesOptions = {}, paneIndex = 0) {
-      const { type, defaultOptions } = definition as Definition;
-      if (!(type in SERIES_VIEWS)) throw new Error(`series of type ${type} are not implemented yet in the WebGL engine (#793)`);
+      const { type, defaultOptions, view } = definition as Definition;
+      if (!view && !(type in SERIES_VIEWS)) throw new Error(`series of type ${type} are not supported by the WebGL engine`);
       const merged = merge(merge(copyOptions(SERIES_DEFAULTS), defaultOptions), seriesOptions) as ModelPartial<SeriesOptions>;
       const scales = [options.rightPriceScale, options.leftPriceScale];
       if (merged.priceScaleId === undefined && !scales[0].visible && scales[1].visible) merged.priceScaleId = 'left';
-      return change(() => context.seriesApi(model.addSeries({ kind: type as SeriesKind }, merged, paneIndex)));
+      return change(() => {
+        const custom = view && createCustomSeries(model, view);
+        const series = model.addSeries({ kind: type as SeriesKind, reader: custom?.reader }, merged, paneIndex);
+        if (custom) customSeries.set(series, custom);
+        return context.seriesApi(series);
+      });
     },
     seriesApi(series) {
       let api = seriesApis.get(series);
@@ -305,6 +315,11 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       seriesApis.delete(series);
       seriesByApi.delete(api);
     }
+    for (const [series, custom] of customSeries) {
+      if (kept.has(series)) continue;
+      customSeries.delete(series);
+      custom.destroy();
+    }
   }
 
   function applyOptions(changes: DeepPartial<ChartOptions>): void {
@@ -331,6 +346,8 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
   const api: IChartApi = {
     addSeries: ((definition: unknown, seriesOptions?: object, paneIndex?: number) =>
       context.addSeries(definition, seriesOptions, paneIndex)) as IChartApi['addSeries'],
+    addCustomSeries: ((view: CustomPaneView, seriesOptions?: object, paneIndex?: number) =>
+      context.addSeries(customDefinition(view), seriesOptions, paneIndex)) as unknown as IChartApi['addCustomSeries'],
     removeSeries(seriesApi) {
       const series = seriesByApi.get(seriesApi);
       if (!series) throw new Error('Series not found');
@@ -386,6 +403,8 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       seriesApis.clear();
       seriesByApi.clear();
       primitives.clear();
+      for (const custom of customSeries.values()) custom.destroy();
+      customSeries.clear();
     },
     takeScreenshot() {
       // The WebGL canvas holds its picture only until the browser composites it, so it is drawn again and copied here.
@@ -415,7 +434,6 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       if (series) crosshair.setPosition(price, utcTime(time), series);
     },
     clearCrosshairPosition: () => crosshair.leave(),
-    addCustomSeries: notImplemented('chart.addCustomSeries', '#793'),
     swapPanes: notImplemented('chart.swapPanes', 'not used by the app'),
     horzBehaviour: notImplemented('chart.horzBehaviour', 'not used by the app'),
   };

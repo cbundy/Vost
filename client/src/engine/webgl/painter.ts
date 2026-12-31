@@ -10,6 +10,7 @@ import { createLayers, type Surface } from './render/layers';
 import { areaTarget, groupPaints, priceAxisPaints, priceViewLabels, timeAxisPaints, timeViewLabels, type Scene } from './render/primitiveViews';
 import type { GlDevice } from './gl/device';
 import type { Region } from './gl/driver';
+import type { SeriesKind } from './model/types';
 import { createGridRenderer } from './render/grid';
 import { createPriceLineRenderer } from './render/priceLines';
 import { createSeparatorRenderer } from './render/separators';
@@ -145,9 +146,8 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
   function viewOf(series: Series): SeriesView {
     let view = seriesViews.get(series);
     if (!view) {
-      const kind = series.seriesType();
-      if (kind === 'Custom') throw new Error('custom series are not implemented yet in the WebGL engine (#793)');
-      view = SERIES_VIEWS[kind](device);
+      // A custom series has no view here: its own pane view draws it.
+      view = SERIES_VIEWS[series.seriesType() as Exclude<SeriesKind, 'Custom'>](device);
       seriesViews.set(series, view);
     }
     return view;
@@ -187,10 +187,16 @@ export function createPainter(device: GlDevice, ctx: CanvasRenderingContext2D, s
     for (const paint of scene.host.paneViews(paneOwner, 'normal', 'draw', hovered)) layer.draw(paint);
     for (const { series, owner } of owners) {
       if (series.visible()) {
-        const view = viewOf(series);
-        view.update(model, series, env);
-        layer.flush();
-        view.draw(region);
+        const custom = scene.custom(series);
+        if (custom) {
+          const hit = hovered?.owner === owner && !hovered.primitive ? hovered : null;
+          layer.draw(custom.paint(series, hit !== null, hit?.hitTestData));
+        } else {
+          const view = viewOf(series);
+          view.update(model, series, env);
+          layer.flush();
+          view.draw(region);
+        }
       }
       const o = styled(series);
       const last = o.priceLineVisible ? lastValue(model, series, o.priceLineSource === 0) : null;

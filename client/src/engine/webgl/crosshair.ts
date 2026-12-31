@@ -66,7 +66,8 @@ export function createCrosshair({ model, options, ensureLayout, seriesApi, scene
   const paneAlive = (pane: Pane<Series>) => model.panes().includes(pane);
 
   /** The pane or series of the chart behind a hit's owner, unless it has since left the chart. */
-  const hoveredSeries = () => model.panes().flatMap((p) => p.series).find((s) => scene.seriesOwner(s) === hovered?.owner);
+  const seriesOf = (owner: object | undefined) => model.panes().flatMap((p) => p.series).find((s) => scene.seriesOwner(s) === owner);
+  const hoveredSeries = () => seriesOf(hovered?.owner);
 
   /** What is hovered, unless it has since left the chart or been detached. */
   function stillHovered(): Hovered | null {
@@ -78,8 +79,14 @@ export function createCrosshair({ model, options, ensureLayout, seriesApi, scene
   function hover(next: Hovered | null): void {
     const previous = hovered;
     hovered = next;
-    const same = previous?.owner === next?.owner && previous?.externalId === next?.externalId && previous?.itemType === next?.itemType;
-    if (!same && [previous, next].some((hit) => hit && scene.host.has(hit.owner))) redraw();
+    const same = (['owner', 'externalId', 'itemType', 'hitTestData'] as const).every((key) => previous?.[key] === next?.[key]);
+    if (!same && [previous, next].some(drawsHover)) redraw();
+  }
+
+  /** Whether what is drawn for this changes with hovering it: primitives are told, and so is a custom series. */
+  function drawsHover(hit: Hovered | null): boolean {
+    if (!hit) return false;
+    return scene.host.has(hit.owner) || (hit.isSeries && seriesOf(hit.owner)?.seriesType() === 'Custom');
   }
 
   /** The price the magnet modes hold the line at: the nearest of the bar's values, in pixels, of any series in view. */

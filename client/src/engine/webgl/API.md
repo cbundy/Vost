@@ -21,8 +21,7 @@ The chart object is `createWebglChart` in `chart.ts`. `done` in the last column:
 
 Calling one throws `<member> is not implemented yet in the WebGL engine (<owner>)`; nothing is silently ignored.
 
-- #793: `chart.addCustomSeries`, `pane.addCustomSeries`, `series.createPriceLine`, `removePriceLine` and `priceLines`.
-  `createSeriesMarkers` is not there yet.
+- #793: `series.createPriceLine`, `removePriceLine` and `priceLines`. `createSeriesMarkers` is not there yet.
 - Not used by the app: `chart.swapPanes`, `horzBehaviour`; `series.setSeriesOrder`, `barsInLogicalRange`, `pop`,
   `lastValueData`, `update` with `historicalUpdate`; `pane.setHeight`, `moveTo`, `setPreserveEmptyPane`;
   `timeScale.scrollToPosition`, `resetTimeScale`, `subscribeSizeChange` / `unsubscribeSizeChange`; a
@@ -50,6 +49,8 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 - A tap on an element the app put in a pane keeps the browser's own click.
 - A primitive's renderer is passed `isHovered` and, for the hovered source, what its `hitTest` answered. The library
   passes its drawing utilities there instead, which no renderer of the app reads.
+- A custom series' renderer is passed `isHovered` when the series or its price line is hovered, not when a primitive
+  attached to it is.
 
 ## Module (`lib/chartEngine.ts`)
 
@@ -63,7 +64,7 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 | `AreaSeries` | #812 | | done |
 | `HistogramSeries` | #812 | | done |
 | `BaselineSeries` | #812 | | done |
-| `customSeriesDefaultOptions` | #793 | | |
+| `customSeriesDefaultOptions` | #793 | | done |
 | `ColorType.Solid` | #813 | | done |
 | `CrosshairMode.Normal` | #792 | Magnet (the default), Hidden and MagnetOHLC too | done |
 | `LineStyle` | #812 | Solid, Dotted, Dashed | done |
@@ -76,7 +77,7 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 | Entry | Owner | Note | On the chart object |
 |---|---|---|---|
 | `addSeries(definition, options, paneIndex)` | #811 | | done |
-| `addCustomSeries(view, options)` | #793 | The main price series; the model reads it through `CustomSeriesReader` | |
+| `addCustomSeries(view, options)` | #793 | The main price series; the model reads it through `CustomSeriesReader` | done |
 | `removeSeries` | #811 | Drops a pane it empties | done |
 | `addPane` | #811 | | done |
 | `removePane` | #811 | | done |
@@ -158,7 +159,7 @@ After `remove()`, every method of the chart and of the objects it handed out thr
 | `lastValueVisible`, `title` | #813 | | done |
 | `priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle` | #813 | Drawn by #812's geometry | done |
 | `crosshairMarkerVisible` | #792 | | done |
-| custom series options (`chartType`, `neutralColor`, `footprintOwns`, `tpoHidden`) | #793 | | |
+| custom series options (`chartType`, `neutralColor`, `footprintOwns`, `tpoHidden`) | #793 | | done |
 
 ## Pane
 

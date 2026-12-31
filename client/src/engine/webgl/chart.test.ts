@@ -315,7 +315,6 @@ describe('the chart object', () => {
     const pane = t.chart.panes()[0] as unknown as Record<string, () => void>;
     const time = t.chart.timeScale() as unknown as Record<string, () => void>;
     const missing: [Record<string, () => void>, string, string][] = [
-      [chart, 'addCustomSeries', '#793'],
       [chart, 'swapPanes', 'not used by the app'],
       [chart, 'horzBehaviour', 'not used by the app'],
       [series, 'createPriceLine', '#793'],
@@ -325,7 +324,6 @@ describe('the chart object', () => {
       [series, 'barsInLogicalRange', 'not used by the app'],
       [series, 'pop', 'not used by the app'],
       [series, 'lastValueData', 'not used by the app'],
-      [pane, 'addCustomSeries', '#793'],
       [pane, 'setHeight', 'not used by the app'],
       [pane, 'moveTo', 'not used by the app'],
       [pane, 'setPreserveEmptyPane', 'not used by the app'],

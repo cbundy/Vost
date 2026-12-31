@@ -40,6 +40,8 @@ export interface Hovered {
   itemType: string;
   externalId?: string;
   cursorStyle?: string;
+  /** For a custom series' hit: what its renderer's `hitTest` gave to be drawn with. */
+  hitTestData?: unknown;
   /** For a primitive's hit: the primitive, and what its `hitTest` answered. */
   primitive?: Primitive;
   data?: PrimitiveHoveredItem;
@@ -61,7 +63,7 @@ export function betterHit(candidate: Candidate, best: Candidate | null): boolean
 export interface HitSource {
   owner: object;
   isSeries: boolean;
-  builtin?: () => (Candidate & { type: string }) | null;
+  builtin?: () => (Candidate & { type: string } & Pick<Hovered, 'externalId' | 'cursorStyle' | 'hitTestData'>) | null;
 }
 
 /** A renderer is given these after its target, which the library's own type does not declare. */
@@ -204,7 +206,8 @@ export function createPrimitiveHost(chart: () => IChartApi, requestUpdate: () =>
         const hit = source.builtin?.();
         if (hit && betterHit(hit, nearest)) {
           nearest = hit;
-          found = { owner: source.owner, isSeries: source.isSeries, itemType: hit.type };
+          const { type: itemType, externalId, cursorStyle, hitTestData } = hit;
+          found = { owner: source.owner, isSeries: source.isSeries, itemType, externalId, cursorStyle, hitTestData };
         }
         // A hit on what a primitive draws behind still loses to its own source's shape.
         if (own) return found ?? best!.hovered;

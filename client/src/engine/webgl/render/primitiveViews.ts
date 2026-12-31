@@ -3,6 +3,7 @@
  * layer in the library's order, and the labels they put on the axes.
  */
 import type { PrimitivePaneViewZOrder } from 'lightweight-charts';
+import type { CustomSeries } from '../customSeries';
 import type { Series } from '../model/chartModel';
 import type { Pane } from '../model/panes';
 import type { Hovered, Paint, PrimitiveHost } from '../primitives/host';
@@ -15,6 +16,8 @@ export interface Scene {
   seriesOwner(series: Series): object;
   paneOwner(pane: Pane<Series>): object;
   hovered(): Hovered | null;
+  /** The pane view's side of a custom series. */
+  custom(series: Series): CustomSeries | undefined;
 }
 
 /** A pane's sources in the library's order: the pane itself, then its series from the bottom. */
