@@ -23,6 +23,23 @@ beforeEach(async () => {
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
 describe('candle store', () => {
+  it('snapshot writes a consistent copy while the store is open, and is false when off', async () => {
+    const store = await open();
+    store.upsert(S, bars(0, 3), 0, 2 * H);
+    const copy = path.join(dir, 'copy.sqlite');
+    expect(await store.snapshot(copy)).toBe(true);
+    store.upsert(S, [candle(3 * H)]); // later writes are not in it
+    const db = new DatabaseSync(copy, { readOnly: true });
+    expect(db.prepare('SELECT count(*) AS n FROM candles').get()).toMatchObject({ n: 3 });
+    db.close();
+    store.close();
+    expect(await store.snapshot(path.join(dir, 'closed.sqlite'))).toBe(false);
+    await writeFile(path.join(dir, 'blocker'), '');
+    const off = await openCandleStore({ dir: path.join(dir, 'blocker'), log: () => undefined });
+    expect(await off.snapshot(path.join(dir, 'off.sqlite'))).toBe(false);
+    expect(await readdir(dir)).not.toContain('off.sqlite');
+  });
+
   it('upsert twice is idempotent and a later write replaces OHLCV', async () => {
     const store = await open();
     expect(store.on).toBe(true);

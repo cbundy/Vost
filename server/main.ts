@@ -16,7 +16,9 @@
  *   VOST_DATA_DIR  folder for the files the server writes: alerts.json, paper.json (the Paper account),
  *                  pine-libraries.json, the settings/ folder (one file per
  *                  setting), the strategy-maker/ folder (marked trades, find form and
- *                  trained model of the strategy maker), the jobs/ folder (one file per server job: its summary and result), the images/ folder (drawing pictures), the candle store and the options history (default <repo>/data; /data in the Docker image)
+ *                  trained model of the strategy maker), the jobs/ folder (one file per server job: its summary and result), the images/ folder (drawing pictures), the candle store and the options history (default <repo>/data; /data in the Docker image).
+ *                  /api/backup keeps .backup-tmp-*, .restore-upload-*, .restore-pending, .restore-applying and
+ *                  .before-restore-* (the data from before a restore, never deleted) there
  *   VOST_ALERT_POLL  seconds between price polls for alerts and the Paper account on providers
  *                    without a live feed (default 60; minimum 10)
  *   VOST_TELEGRAM_BOT_TOKEN, VOST_TELEGRAM_CHAT_ID  both set: every alert that
@@ -55,6 +57,8 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createAlerts, isAlertsPath } from './alerts/index.ts';
+import { applyPendingRestore } from './backup/applyPending.ts';
+import { handleBackup, isBackupPath, UPLOAD_REQUEST_TIMEOUT_MS, type BackupDeps } from './backup/route.ts';
 import { readLlmConfig } from './assistant/llm.ts';
 import { createAssistant, handleAssistant, isAssistantPath } from './assistant/route.ts';
 import { createTelegram, readTelegramConfig } from './alerts/telegram.ts';
@@ -223,6 +227,13 @@ const status = createStatusService({
   recorderStats: () => recorder.stats(),
 });
 const DATA_DIR = path.resolve(process.env.VOST_DATA_DIR || path.join(ROOT, 'data'));
+// Before any store opens: a waiting restore replaces the files they read.
+try {
+  await applyPendingRestore(DATA_DIR, (line) => console.log(line));
+} catch (err) {
+  console.error(`Vost: the waiting restore could not be finished (${err instanceof Error ? err.message : String(err)}). Fix the cause and start again; no data was deleted.`);
+  process.exit(1);
+}
 const candles = await openCandleStore({ dir: DATA_DIR });
 const recordConfig = readRecordConfig(process.env, (line) => console.warn(line));
 const optionsHistory = await openOptionsHistoryStore({ dir: DATA_DIR });
@@ -292,6 +303,7 @@ const strategyMakerDir = path.join(DATA_DIR, 'strategy-maker');
 const strategyMaker = createDocStore({ dir: strategyMakerDir, log: (line) => console.log(line) });
 const strategyMakerDeps = { store: strategyMaker, archiveDir: DATA_DIR, log: (line: string) => console.log(line) };
 const strategyMakerCount = Object.keys(await strategyMaker.list()).filter((name) => name.startsWith('set-')).length;
+const backupDeps: BackupDeps = { dir: DATA_DIR, version, databases: { candles, optionsHistory }, log: (line: string) => console.log(line) };
 const mcpToken = readMcpToken(process.env, (line) => console.warn(line));
 const mcpDeps = { version, token: mcpToken, tools: { api: apiDeps, alerts: alerts.service, settings, settingsChanges, status, jobs, trading: trading.service }, log: (line: string) => console.log(line) };
 const llmConfig = readLlmConfig(process.env, (line) => console.warn(line));
@@ -309,6 +321,9 @@ const server = http.createServer(async (req, res) => {
 
   // Settings are same-origin only too: no CORS grant on any reply.
   if (isSettingsPath(url.pathname)) return void handleSettings(req, res, url, settingsDeps);
+
+  // Backup and restore are same-origin only too.
+  if (isBackupPath(url.pathname)) return void handleBackup(req, res, url, backupDeps);
 
   // Pictures are same-origin only as well.
   if (isImagesPath(url.pathname)) return void handleImages(req, res, url, imagesDeps);
@@ -375,6 +390,8 @@ const server = http.createServer(async (req, res) => {
   return void handleStatic(req, res, url);
 });
 
+server.requestTimeout = UPLOAD_REQUEST_TIMEOUT_MS; // the restore upload
+
 server.listen(PORT, HOST, () => {
   console.log('');
   console.log(`  ▲ Vost v${version} — self-hosted charts & backtesting`);
@@ -390,6 +407,7 @@ server.listen(PORT, HOST, () => {
   console.log(`  → pine libraries: /api/pine/libraries (${pineLibraries.count} stored in ${DATA_DIR})`);
   console.log(`  → pine indicators: /api/pine/indicators (${pineIndicators.count} stored in ${DATA_DIR})`);
   console.log(`  → settings: /api/settings (${settingsCount} stored in ${path.join(DATA_DIR, 'settings')})`);
+  console.log(`  → backup: /api/backup`);
   console.log(`  → pictures: /api/images (${images.stats().count} stored in ${path.join(DATA_DIR, 'images')})`);
   console.log(`  → strategy maker: /api/strategy-maker (${strategyMakerCount} sets stored in ${strategyMakerDir})`);
   console.log(`  → server jobs: /api/jobs (${pool.size} workers; engine bundle ${existsSync(ENGINE_BUNDLE) ? 'present' : 'missing'}; stored in ${path.join(DATA_DIR, 'jobs')})`);

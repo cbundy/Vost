@@ -5,7 +5,7 @@
  * another schema version or not writable is left as it is and turns the store
  * off (every call a no-op); it never stops the server.
  */
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, backup } from 'node:sqlite';
 import { mkdir } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import path from 'node:path';
@@ -36,6 +36,8 @@ export interface OptionsHistoryStore {
   /** Deletes the rows older than `olderThan`. */
   prune(olderThan: number): void;
   stats(): OptionsHistoryStats;
+  /** Writes a consistent copy of the open database to `target` without stopping the server; false when the store is off. */
+  snapshot(target: string): Promise<boolean>;
   close(): void;
 }
 
@@ -76,6 +78,7 @@ function offStore(file: string): OptionsHistoryStore {
     oldest: () => null,
     prune() {},
     stats: () => ({ on: false, rows: 0, bytes: 0 }),
+    snapshot: async () => false,
     close() {},
   };
 }
@@ -160,6 +163,11 @@ function openStore(file: string): OptionsHistoryStore {
         }
       }
       return { on: true, rows: Number(n), bytes };
+    },
+    async snapshot(target) {
+      if (!open) return false;
+      await backup(db, target, { rate: 1000 }); // pages a step, so other work runs in between
+      return true;
     },
     close() {
       if (!open) return;

@@ -6,13 +6,14 @@ import { useState, type ReactNode } from 'react';
 import { MANUAL_URL } from '../lib/helpKey';
 import { PROVIDER_GITHUB_URL } from '../lib/constants';
 import { useTopKeydown } from '../lib/useDialogKeys';
-import { ChartsIcon, HelpIcon, KeyboardIcon, ModeIcon, NotesIcon, PerformanceIcon } from './Icons';
+import { ChartsIcon, DatabaseIcon, HelpIcon, KeyboardIcon, ModeIcon, NotesIcon, PerformanceIcon } from './Icons';
 import { AppearancePage } from './settings/AppearancePage';
+import { BackupPage } from './settings/BackupPage';
 import { ChartsPage } from './settings/ChartsPage';
 import { PerformancePage } from './settings/PerformancePage';
 import { ShortcutsPage } from './settings/ShortcutsPage';
 
-export type SettingsPageId = 'appearance' | 'charts' | 'shortcuts' | 'performance';
+export type SettingsPageId = 'appearance' | 'charts' | 'shortcuts' | 'performance' | 'backup';
 
 type Entry = { label: string; icon: ReactNode } & (
   | { group: 'App'; id: SettingsPageId }
@@ -25,6 +26,7 @@ export const SETTINGS_PAGES: Entry[] = [
   { group: 'App', id: 'charts', label: 'Charts', icon: <ChartsIcon /> },
   { group: 'App', id: 'shortcuts', label: 'Keyboard shortcuts', icon: <KeyboardIcon /> },
   { group: 'App', id: 'performance', label: 'Performance', icon: <PerformanceIcon /> },
+  { group: 'App', id: 'backup', label: 'Backup', icon: <DatabaseIcon /> },
   { group: 'Help', id: 'manual', label: 'Manual', icon: <HelpIcon />, href: MANUAL_URL },
   { group: 'Help', id: 'releases', label: 'Release notes', icon: <NotesIcon />, href: `${PROVIDER_GITHUB_URL}/releases` },
 ];
@@ -84,6 +86,7 @@ export function SettingsDialog({ onClose, initialPage, request }: { onClose: () 
               {page === 'appearance' && <AppearancePage />}
               {page === 'charts' && <ChartsPage />}
               {page === 'shortcuts' && <ShortcutsPage />}
+              {page === 'backup' && <BackupPage />}
             </div>
           )}
           {performanceOpened && (

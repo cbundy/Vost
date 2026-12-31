@@ -1,6 +1,6 @@
 import type { Page } from 'playwright';
 
-export type SettingsPageName = 'Appearance' | 'Charts' | 'Keyboard shortcuts' | 'Performance';
+export type SettingsPageName = 'Appearance' | 'Charts' | 'Keyboard shortcuts' | 'Performance' | 'Backup';
 
 export const settingsDialog = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 

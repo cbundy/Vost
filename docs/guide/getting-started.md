@@ -119,7 +119,7 @@ The **Help** button (the question mark at the right end of [the footer](#the-foo
 
 ## The Settings popup
 
-**Settings** is in the profile **Menu** at the right end of the nav row (the menu also changes the look, the mode and the chart colours [without opening it](#appearance-in-the-profile-menu)). It lists its pages on the left and shows the chosen one on the right; on a phone the pages are a row above it, which scrolls sideways. Under **App** are [Appearance](#appearance), [Charts](#charts), [Keyboard shortcuts](#keyboard-shortcuts) and [Performance](#performance). Under **Help**, **Manual** opens [the manual](#the-manual) and **Release notes** opens the releases on GitHub, each in a new tab. A choice applies at once, with no Save button. Escape, the close button or a click outside closes the popup.
+**Settings** is in the profile **Menu** at the right end of the nav row (the menu also changes the look, the mode and the chart colours [without opening it](#appearance-in-the-profile-menu)). It lists its pages on the left and shows the chosen one on the right; on a phone the pages are a row above it, which scrolls sideways. Under **App** are [Appearance](#appearance), [Charts](#charts), [Keyboard shortcuts](#keyboard-shortcuts), [Performance](#performance) and [Backup](#backup). Under **Help**, **Manual** opens [the manual](#the-manual) and **Release notes** opens the releases on GitHub, each in a new tab. A choice applies at once, with no Save button. Escape, the close button or a click outside closes the popup.
 
 ### Appearance
 
@@ -191,6 +191,20 @@ Under **Heavy jobs**, **Run backtests, optimizer, Monte Carlo and the strategy m
 
 ![The Performance page after a benchmark, with Auto picked](../evidence/benchmark/benchmark-auto-desktop.png)
 
+### Backup
+
+**Backup** saves everything the Vost server keeps to one file, and brings it back. It shows how large the data is.
+
+**Download backup** gives a `vost-backup-<version>-<date>.tar.gz` file: settings, layouts, drawings and their pictures, alerts, the Paper account, Pine, the strategy maker, job results, recorded candles and options history. It can be large, and the download starts after the server has copied its databases. It is an ordinary archive, so `tar -xzf` opens it. Keep it somewhere safe: it holds all your data.
+
+![Settings, Backup](../evidence/backup/backup-page-desktop.png)
+
+**Restore from file...** asks you to confirm, uploads a backup and checks it. A file that is not a Vost backup, is damaged or was made by a newer Vost is refused, and nothing changes. A good one waits: **restart the Vost server** to finish. The restore replaces all your data, so changes you make between the upload and the restart are lost. Until the restart, **Cancel restore** drops it. After the restart, reload any Vost tab that was left open.
+
+![A restore waiting for the server to restart](../evidence/backup/backup-waiting-desktop.png)
+
+The data from before the restore is not deleted: it is in a `.before-restore-<number>` folder inside the data folder ([Deployment](../DEPLOYMENT.md) says how to remove or go back to it).
+
 ## The side panel
 
 The side panel has eight sections: **Watchlist** ([Watchlist](watchlist.md)), **Data and library** ([Data](data.md)), **Indicators** ([Charts](charts.md)), **Options** ([Options](options.md)), **Orderbook** ([Order flow](order-flow.md#orderbook-and-dom)), **Objects** ([Drawings](drawings.md#objects)), **Alerts** ([Alerts](alerts.md)) and **Assistant** ([Assistant](assistant.md)). Open it from the chart toolbar: **Options**, **Layers** (Objects), the **Watchlist** button, or any of the eight sections, Indicators among them, from the **Panels** menu, which lists them in two columns (one on a phone): **Lists** (Watchlist, Options), **Order flow** (Orderbook) and **Stats** (Data and library), then **News & chat** (Assistant) and **Yours** (Indicators, Objects, Alerts). Clicking the open section's button again closes the panel. The panel has a header with the section's name, the eight section buttons and a **Close sidebar** button. At 900px and below it opens as a drawer, and on a phone as a sheet from the bottom of the screen; close it with that button, Escape or a tap outside it. Drag its edge to resize it; double-click the handle to reset.
@@ -215,4 +229,4 @@ At 900px and below the Pine editor is a dialog, dialogs fit phones and the layou
 
 ## What is saved where
 
-The Vost server keeps your settings (the [Settings popup](#the-settings-popup) included), chart layout and named layouts, drawings, imported datasets, watchlists, and the alert sound and seen state in its data folder, next to price alerts, Pine libraries and recorded candles. They follow you to another browser or device and survive clearing site data, and Vost cannot start without its server: it then shows a page saying the server cannot be reached, with a Retry button. If saving fails while you work, a message says so and Vost keeps trying. The [strategy maker](strategy-maker.md)'s marked trades, find form and trained model are kept there too (its **Export** still saves them to a file). Pictures added to drawings are kept there too, in a `images/` folder. Data an older version kept in this browser is moved to the server once, at the first start, and the inbox says so (the strategy maker says so on its own page). See [Alerts](alerts.md), [Pine Script](pine.md) and [Data](data.md).
+The Vost server keeps your settings (the [Settings popup](#the-settings-popup) included), chart layout and named layouts, drawings, imported datasets, watchlists, and the alert sound and seen state in its data folder, next to price alerts, Pine libraries and recorded candles. They follow you to another browser or device and survive clearing site data, and Vost cannot start without its server: it then shows a page saying the server cannot be reached, with a Retry button. If saving fails while you work, a message says so and Vost keeps trying. The [strategy maker](strategy-maker.md)'s marked trades, find form and trained model are kept there too (its **Export** still saves them to a file). Pictures added to drawings are kept there too, in a `images/` folder. To keep a copy of all of it, or move it to another server, use [Backup](#backup). Data an older version kept in this browser is moved to the server once, at the first start, and the inbox says so (the strategy maker says so on its own page). See [Alerts](alerts.md), [Pine Script](pine.md) and [Data](data.md).

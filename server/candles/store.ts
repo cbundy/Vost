@@ -6,7 +6,7 @@
  * stored or covered. A broken, mismatched or unwritable file turns the store
  * off (every call a no-op that reports "not covered"); it never stops the server.
  */
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, backup } from 'node:sqlite';
 import { rename, mkdir } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import path from 'node:path';
@@ -56,6 +56,8 @@ export interface CandleStore {
   /** Every series that has rows. */
   listSeries(): Series[];
   stats(): CandleStats;
+  /** Writes a consistent copy of the open database to `target` without stopping the server; false when the store is off. */
+  snapshot(target: string): Promise<boolean>;
   close(): void;
 }
 
@@ -88,6 +90,7 @@ function offStore(file: string): CandleStore {
     prune() {},
     listSeries: () => [],
     stats: () => ({ on: false, series: 0, rows: 0, bytes: 0 }),
+    snapshot: async () => false,
     close() {},
   };
 }
@@ -265,6 +268,11 @@ export async function openCandleStore(deps: CandleStoreDeps): Promise<CandleStor
         }
       }
       return { on: true, series: Number(series), rows: Number(rows), bytes };
+    },
+    async snapshot(target) {
+      if (!open) return false;
+      await backup(database, target, { rate: 1000 }); // pages a step, so other work runs in between
+      return true;
     },
     close() {
       if (!open) return;
