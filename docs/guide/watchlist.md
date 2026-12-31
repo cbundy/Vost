@@ -22,7 +22,9 @@ Rows show the last price and change (**Last** and **Chg**) from their own data s
 
 ## Symbol search
 
-The search box in the top bar finds symbols across markets. It shows the chart's symbol by its [prefixed name](data.md#symbol-prefixes), as do the watchlist rows. Click it to open the search panel.
+The search box in the top bar finds symbols across markets. It shows the chart's symbol by its [prefixed name](data.md#symbol-prefixes), as do the watchlist rows. Click it to open the search panel, or just start typing on the chart: a letter or digit pressed while no text field, menu or dialog has the keyboard opens the panel with what you typed.
+
+![The search panel opened by typing on the chart](../evidence/markets-search/markets-search-typed-desktop.png)
 
 ![The search panel](../evidence/markets-search/markets-search-all-desktop.png)
 
@@ -47,7 +49,7 @@ On a narrow screen the panel is one column, and the venues take the list's place
 
 ### Keys
 
-Up and Down move through the list, Enter opens and Esc closes. With the cursor at the end of the box, Right moves into the venues and Left moves back.
+Typing a letter or digit on the chart opens the panel. Up and Down move through the list, Enter opens and Esc closes. With the cursor at the end of the box, Right moves into the venues and Left moves back.
 
 ![Results for a name, grouped by market](../evidence/markets-search/markets-search-grouped-desktop.png)
 

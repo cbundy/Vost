@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { isEditable } from '../lib/isEditable';
 import { layoutKeyAction, IS_MAC } from '../lib/layoutKeys';
 import { currentEntry } from '../lib/savedLayouts';
 import { leaveLayout, useLayoutUi, type LayoutDialog } from '../state/layoutUi';
@@ -10,12 +11,6 @@ import { OpenLayoutDialog } from './OpenLayoutDialog';
 import { TemplatesDialog } from './TemplatesDialog';
 import { UnsavedLayoutDialog } from './UnsavedLayoutDialog';
 
-
-const isEditable = (t: EventTarget | null): boolean => {
-  const el = t as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable === true;
-};
 
 /** The layout dialogs and the layout keys. Mounted once, so they work whichever place the layout menu is in. */
 export function LayoutDialogs() {
