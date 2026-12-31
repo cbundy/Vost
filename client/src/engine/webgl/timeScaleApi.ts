@@ -17,17 +17,22 @@ export function createTimeScaleApi(context: ChartContext): ITimeScaleApi<Time> {
     return model.timeScale();
   };
   const coordinate = (x: number | null) => x as Coordinate | null;
+  /** A range given outright, which a scroll still going must not undo. */
+  const show = (run: () => void) => {
+    context.stopScrolling();
+    context.change(run);
+  };
   // Subscribers are handed the model's own values, which differ from the library's only in its number brands.
   type Handler<T> = (value: T) => void;
 
   const api: ITimeScaleApi<Time> = {
     scrollPosition: () => scale().scrollPosition(),
-    scrollToRealTime: () => context.change(() => scale().scrollToRealTime()),
+    scrollToRealTime: () => context.scrollToRealTime(),
     getVisibleRange: () => scale().getVisibleRange() as ReturnType<ITimeScaleApi<Time>['getVisibleRange']>,
-    setVisibleRange: (range) => context.change(() => scale().setVisibleRange({ from: utcTime(range.from), to: utcTime(range.to) })),
+    setVisibleRange: (range) => show(() => scale().setVisibleRange({ from: utcTime(range.from), to: utcTime(range.to) })),
     getVisibleLogicalRange: () => scale().getVisibleLogicalRange() as ReturnType<ITimeScaleApi<Time>['getVisibleLogicalRange']>,
-    setVisibleLogicalRange: (range) => context.change(() => scale().setVisibleLogicalRange(range)),
-    fitContent: () => context.change(() => scale().fitContent()),
+    setVisibleLogicalRange: (range) => show(() => scale().setVisibleLogicalRange(range)),
+    fitContent: () => show(() => scale().fitContent()),
     logicalToCoordinate: (logical) => coordinate(scale().logicalToCoordinate(logical)),
     coordinateToLogical: (x) => scale().coordinateToLogical(x) as Logical | null,
     timeToIndex: (time, findNearest) => scale().timeToIndex(utcTime(time), findNearest) as TimePointIndex | null,

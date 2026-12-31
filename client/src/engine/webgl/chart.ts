@@ -4,18 +4,22 @@
  */
 import type { ChartOptions, DeepPartial, IChartApi, IPaneApi, ISeriesApi, SeriesType, Time } from 'lightweight-charts';
 import type { ChartContext } from './context';
+import { createCrosshair } from './crosshair';
 import { browserHost, createDom, type Host, type Size } from './dom';
+import { createInput } from './input';
 import { ChartModel, type Series } from './model/chartModel';
 import type { Pane } from './model/panes';
 import { merge, type DeepPartial as ModelPartial, type PriceScaleOptions, type SeriesKind, type SeriesOptions } from './model/types';
+import { createNavigation } from './navigation';
 import { guarded, notImplemented } from './notImplemented';
-import { assertSolidBackground, copyOptions, defaultChartOptions, modelOptions, SERIES_DEFAULTS, type ChartState } from './options';
+import { assertSolidBackground, copyOptions, defaultChartOptions, expandShorthands, modelOptions, SERIES_DEFAULTS, type ChartState } from './options';
 import { createPainter, measureAxisWidths, measureTimeAxis } from './painter';
 import { createPaneApi } from './paneApi';
 import { createPriceScaleApi } from './priceScaleApi';
+import { drawOverlay } from './render/crosshairOverlay';
 import { createSeriesApi } from './seriesApi';
 import { SERIES_VIEWS } from './seriesViews';
-import { createTimeScaleApi } from './timeScaleApi';
+import { createTimeScaleApi, utcTime } from './timeScaleApi';
 
 interface Definition {
   type: string;
@@ -29,18 +33,27 @@ export function createWebglChart(container: string | HTMLElement, options?: Deep
 export function createChartOn(host: Host, container: string | HTMLElement, given: DeepPartial<ChartOptions> = {}): IChartApi {
   const element = typeof container === 'string' ? host.elementById(container) : container;
   if (!element) throw new Error(`Cannot find element in DOM with id: ${String(container)}`);
-  const options = merge(defaultChartOptions(host.language()), given);
+  const options = merge(defaultChartOptions(host.language()), expandShorthands(given));
   assertSolidBackground(options.layout.background);
   const model = new ChartModel(modelOptions(options));
   const dom = createDom(host, element);
   const ctx = host.context2d(dom.textCanvas);
+  const overlay = host.context2d(dom.overlayCanvas);
   /** The frame asked for and not yet drawn. */
   let frame: number | null = null;
-  const schedule = () => {
-    frame ??= host.requestAnimationFrame(paint);
+  /** Whether the next frame draws the chart again, rather than the overlay alone. */
+  let stale = true;
+  let removed = false;
+  const scheduleOverlay = () => {
+    // A subscriber may remove the chart in the middle of an input.
+    if (!removed) frame ??= host.requestAnimationFrame(paint);
   };
-  const device = ctx && host.createDevice(dom.glCanvas, schedule);
-  if (!ctx || !device) {
+  const schedule = () => {
+    stale = true;
+    scheduleOverlay();
+  };
+  const device = ctx && overlay && host.createDevice(dom.glCanvas, schedule);
+  if (!ctx || !overlay || !device) {
     dom.remove();
     throw new Error('The WebGL engine needs a WebGL and a 2D canvas context');
   }
@@ -48,7 +61,6 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
   const seriesApis = new Map<Series, ISeriesApi<SeriesType, Time>>();
   const seriesByApi = new Map<unknown, Series>();
   const paneApis = new WeakMap<Pane<Series>, IPaneApi<Time>>();
-  let removed = false;
   let dirty = true;
   let measuring = false;
   let dpr = host.devicePixelRatio();
@@ -108,16 +120,29 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
 
   function paint(): void {
     frame = null;
+    if (navigation.moving()) {
+      navigation.step();
+      dirty = stale = true;
+      crosshair.refresh();
+    }
     const ratio = host.devicePixelRatio();
     if (ratio !== dpr) {
       dpr = ratio;
-      dirty = true;
+      dirty = stale = true;
     }
     ensureLayout();
     if (removed) return; // by a subscriber called while measuring
-    dom.size(size, dpr);
-    dom.root.style.backgroundColor = options.layout.background.color ?? '';
-    painter.paint({ model, options, ...size, dpr });
+    crosshair.sync();
+    ensureLayout();
+    if (removed) return; // by a subscriber of the crosshair
+    if (stale) {
+      stale = false;
+      dom.size(size, dpr);
+      dom.root.style.backgroundColor = options.layout.background.color ?? '';
+      painter.paint({ model, options, ...size, dpr });
+    }
+    drawOverlay(overlay!, { model, options, ...size, dpr, crosshair: crosshair.position(), separator: input.separator() }, model.layout());
+    if (navigation.moving()) scheduleOverlay();
   }
 
   function setSize(next: Size): void {
@@ -151,6 +176,13 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     assertAlive,
     change,
     ensureLayout,
+    refreshCrosshair: () => crosshair.refresh(),
+    stopScrolling: () => navigation.stop(),
+    scrollToRealTime() {
+      ensureLayout();
+      navigation.scrollToRealTime();
+      if (navigation.moving()) scheduleOverlay();
+    },
     addSeries(definition, seriesOptions = {}, paneIndex = 0) {
       const { type, defaultOptions } = definition as Definition;
       if (!(type in SERIES_VIEWS)) throw new Error(`series of type ${type} are not implemented yet in the WebGL engine (#793)`);
@@ -175,6 +207,9 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     },
   };
   const timeScale = createTimeScaleApi(context);
+  const crosshair = createCrosshair({ model, options, ensureLayout, seriesApi: context.seriesApi, repaint: scheduleOverlay });
+  const navigation = createNavigation({ model, options, now: () => host.now() });
+  const input = createInput({ host, dom, model, options, crosshair, navigation, ensureLayout, change, repaint: scheduleOverlay });
 
   /** Lets go of the objects of series that are gone. */
   function forgetRemoved(): void {
@@ -187,7 +222,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
   }
 
   function applyOptions(changes: DeepPartial<ChartOptions>): void {
-    const next = changes as ModelPartial<ChartState>;
+    const next = expandShorthands(changes) as ModelPartial<ChartState>;
     assertSolidBackground(next.layout?.background);
     change(() => {
       // The scales first: invalid margins throw before the chart's own options change.
@@ -215,11 +250,13 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       if (!series) throw new Error('Series not found');
       change(() => model.removeSeries(series));
       forgetRemoved();
+      crosshair.refresh();
     },
     addPane: (preserveEmptyPane) => change(() => context.paneApi(model.addPane(preserveEmptyPane))),
     removePane(index) {
       change(() => model.removePane(index));
       forgetRemoved();
+      crosshair.refresh();
     },
     panes: () => model.panes().map((pane) => context.paneApi(pane)),
     paneSize(paneIndex) {
@@ -246,6 +283,8 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
       removed = true;
       if (frame !== null) host.cancelAnimationFrame(frame);
       frame = null;
+      input.dispose();
+      navigation.stop();
       observer?.disconnect();
       observer = null;
       painter.dispose();
@@ -271,14 +310,17 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     },
     chartElement: () => dom.root,
     autoSizeActive: () => observer !== null,
-    subscribeCrosshairMove: notImplemented('chart.subscribeCrosshairMove', '#792'),
-    unsubscribeCrosshairMove: notImplemented('chart.unsubscribeCrosshairMove', '#792'),
-    subscribeClick: notImplemented('chart.subscribeClick', '#792'),
-    unsubscribeClick: notImplemented('chart.unsubscribeClick', '#792'),
-    subscribeDblClick: notImplemented('chart.subscribeDblClick', '#792'),
-    unsubscribeDblClick: notImplemented('chart.unsubscribeDblClick', '#792'),
-    setCrosshairPosition: notImplemented('chart.setCrosshairPosition', '#792'),
-    clearCrosshairPosition: notImplemented('chart.clearCrosshairPosition', '#792'),
+    subscribeCrosshairMove: crosshair.subscribeMove,
+    unsubscribeCrosshairMove: crosshair.unsubscribeMove,
+    subscribeClick: crosshair.subscribeClick,
+    unsubscribeClick: crosshair.unsubscribeClick,
+    subscribeDblClick: crosshair.subscribeDoubleClick,
+    unsubscribeDblClick: crosshair.unsubscribeDoubleClick,
+    setCrosshairPosition(price, time, seriesApi) {
+      const series = seriesByApi.get(seriesApi);
+      if (series) crosshair.setPosition(price, utcTime(time), series);
+    },
+    clearCrosshairPosition: () => crosshair.leave(),
     addCustomSeries: notImplemented('chart.addCustomSeries', '#793'),
     swapPanes: notImplemented('chart.swapPanes', 'not used by the app'),
     horzBehaviour: notImplemented('chart.horzBehaviour', 'not used by the app'),
@@ -286,6 +328,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
 
   function repaintNow(): void {
     if (frame !== null) host.cancelAnimationFrame(frame);
+    stale = true;
     paint();
   }
 

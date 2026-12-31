@@ -202,3 +202,49 @@ describe('scales of a pane', () => {
     expect(model.priceScale('right', 1).options().mode).toBe(PriceScaleMode.Logarithmic);
   });
 });
+
+describe('drags', () => {
+  it('opens and closes the range around its middle', () => {
+    const { series, scale } = chart();
+    scale.startScale(100);
+    // The press alone changes nothing.
+    expect(scale.options().autoScale).toBe(true);
+    scale.scaleTo(200);
+    const factor = (401 - 100 + 80) / (401 - 200 + 80);
+    expect(scale.getVisibleRange()).toEqual({ from: expect.closeTo(150 - 50 * factor, 8), to: expect.closeTo(150 + 50 * factor, 8) });
+    expect(scale.options().autoScale).toBe(false);
+    expect(series.priceToCoordinate(150)).toBeCloseTo(TOP + (BOTTOM - TOP) / 2, 8);
+    // Far up, it closes no further than a tenth.
+    scale.endScale();
+    scale.startScale(400);
+    scale.scaleTo(-10_000);
+    const range = scale.getVisibleRange()!;
+    expect(range.to - range.from).toBeGreaterThanOrEqual(10 * factor - 1e-9);
+  });
+
+  it('moves a held range with the pointer, and leaves a fitted one', () => {
+    for (const invertScale of [false, true]) {
+      const { model, series, scale } = chart();
+      model.applyPriceScaleOptions('right', { invertScale });
+      scale.startScroll(100);
+      scale.scrollTo(150);
+      expect(scale.getVisibleRange()).toEqual({ from: 100, to: 200 });
+      scale.endScroll();
+      scale.setAutoScale(false);
+      const y = series.priceToCoordinate(150)!;
+      scale.startScroll(100);
+      scale.scrollTo(150);
+      expect(series.priceToCoordinate(150)).toBeCloseTo(y + 50, 8);
+    }
+  });
+
+  it('does not scale in the percent modes', () => {
+    const { model, scale } = chart();
+    setMode(model, PriceScaleMode.Percentage);
+    const range = scale.getVisibleRange();
+    scale.startScale(100);
+    scale.scaleTo(300);
+    expect(scale.options().autoScale).toBe(true);
+    expect(scale.getVisibleRange()).toEqual(range);
+  });
+});

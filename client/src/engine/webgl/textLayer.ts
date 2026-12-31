@@ -68,7 +68,7 @@ export interface AxesInput {
 }
 
 /** Black on a light colour, white on a dark one. */
-function contrast(color: string): { background: string; text: string } {
+export function contrast(color: string): { background: string; text: string } {
   const [r, g, b, a] = parseColor(color);
   if (a === 0) return { background: color, text: '#FFFFFF' };
   const [red, green, blue] = [r, g, b].map((v) => Math.round((v / a) * 255));
@@ -76,7 +76,7 @@ function contrast(color: string): { background: string; text: string } {
   return { background: `rgb(${red}, ${green}, ${blue})`, text: gray > 160 ? '#000000' : '#FFFFFF' };
 }
 
-function clipped(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, draw: () => void): void {
+export function clipped(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, draw: () => void): void {
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, width, height);

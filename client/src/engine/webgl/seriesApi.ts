@@ -19,12 +19,16 @@ export function createSeriesApi(context: ChartContext, series: Series): ISeriesA
     return attached();
   };
   type Api = ISeriesApi<SeriesType, Time>;
+  const changeData = (run: () => void) => {
+    context.change(run);
+    context.refreshCrosshair();
+  };
 
   const api: Api = {
-    setData: (data) => context.change(() => attached().setData(data as unknown as DataItem[])),
+    setData: (data) => changeData(() => attached().setData(data as unknown as DataItem[])),
     update(bar, historicalUpdate) {
       if (historicalUpdate) notImplemented('series.update with historicalUpdate', 'not used by the app')();
-      context.change(() => attached().update(bar as unknown as DataItem));
+      changeData(() => attached().update(bar as unknown as DataItem));
     },
     data: () => series.data() as unknown as ReturnType<Api['data']>,
     dataByIndex: (index, mismatch) => series.dataByIndex(index, mismatch as unknown as MismatchDirection) as unknown as ReturnType<Api['dataByIndex']>,

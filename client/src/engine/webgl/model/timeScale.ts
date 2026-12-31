@@ -57,6 +57,9 @@ export class TimeScale {
   private base: number | null = null;
   /** A range asked for before the scale had a width. */
   private pending: (() => void) | null = null;
+  /** A drag in progress: where it started, and what the view was then. */
+  private scrollDrag: { x: number; offset: number } | null = null;
+  private scaleDrag: { x: number; spacing: number } | null = null;
   private readonly logicalChanged = new Listeners<[LogicalRange | null]>();
   private readonly timeChanged = new Listeners<[TimeRange | null]>();
   private reportedLogical: LogicalRange | null = null;
@@ -114,7 +117,88 @@ export class TimeScale {
     return this.offset;
   }
 
-  /** Back to the newest bar, at the configured `rightOffset`. Animating there is the interaction layer's job. */
+  /** Puts the right edge `offset` bars past the last bar, within the limits. */
+  setScrollPosition(offset: number): void {
+    this.commit(() => {
+      this.offset = offset;
+      this.hold();
+    });
+  }
+
+  barSpacing(): number {
+    return this.spacing;
+  }
+
+  isEmpty(): boolean {
+    return this.widthPx === 0 || this.data.times.length === 0 || this.base === null;
+  }
+
+  indexToTime(index: number): Time | null {
+    return this.data.times[index] ?? null;
+  }
+
+  startScroll(x: number): void {
+    if (this.scrollDrag || this.scaleDrag || this.isEmpty()) return;
+    this.scrollDrag = { x, offset: this.offset };
+  }
+
+  /** The bar under the pointer when the drag started stays under it. */
+  scrollTo(x: number): void {
+    const drag = this.scrollDrag;
+    if (drag) this.setScrollPosition(drag.offset + (drag.x - x) / this.spacing);
+  }
+
+  endScroll(): void {
+    this.scrollDrag = null;
+  }
+
+  /** A drag along the time axis, which changes the bar spacing. */
+  startScale(x: number): void {
+    this.endScroll();
+    if (this.scaleDrag || this.isEmpty()) return;
+    this.scaleDrag = { x, spacing: this.spacing };
+  }
+
+  scaleTo(x: number): void {
+    const drag = this.scaleDrag;
+    if (!drag) return;
+    const fromRight = (at: number) => Math.min(Math.max(this.widthPx - at, 0), this.widthPx);
+    const now = fromRight(x);
+    const start = fromRight(drag.x);
+    if (now === 0 || start === 0) return;
+    this.commit(() => {
+      this.setSpacing((drag.spacing * now) / start);
+      this.hold();
+    });
+  }
+
+  endScale(): void {
+    this.scaleDrag = null;
+  }
+
+  /** Zooms by `scale` tenths of the bar spacing, keeping what is at `x` where it is. */
+  zoom(x: number, scale: number): void {
+    if (this.isEmpty() || scale === 0) return;
+    const at = Math.max(1, Math.min(x, this.widthPx));
+    this.commit(() => {
+      const index = this.floatIndexAt(at);
+      this.setSpacing(this.spacing + scale * (this.spacing / 10));
+      this.hold();
+      this.offset += index - this.floatIndexAt(at);
+      this.hold();
+    });
+  }
+
+  /** Back to the configured `barSpacing` and `rightOffset`. */
+  reset(): void {
+    this.commit(() => {
+      this.setSpacing(this.opts.barSpacing);
+      this.offset = this.opts.rightOffset;
+      this.hold();
+    });
+  }
+
+  /** Back to the newest bar, at the configured `rightOffset`, at once. The chart object animates there instead. */
   scrollToRealTime(): void {
     this.commit(() => {
       this.offset = this.opts.rightOffset;
@@ -248,10 +332,6 @@ export class TimeScale {
         this.hold();
       }
     });
-  }
-
-  private isEmpty(): boolean {
-    return this.widthPx === 0 || this.data.times.length === 0 || this.base === null;
   }
 
   private baseOrZero(): number {

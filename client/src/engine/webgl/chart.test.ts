@@ -314,12 +314,6 @@ describe('the chart object', () => {
     const pane = t.chart.panes()[0] as unknown as Record<string, () => void>;
     const time = t.chart.timeScale() as unknown as Record<string, () => void>;
     const missing: [Record<string, () => void>, string, string][] = [
-      ...['subscribeCrosshairMove', 'unsubscribeCrosshairMove', 'subscribeClick', 'unsubscribeClick', 'subscribeDblClick'].map(
-        (m) => [chart, m, '#792'] as [typeof chart, string, string],
-      ),
-      [chart, 'unsubscribeDblClick', '#792'],
-      [chart, 'setCrosshairPosition', '#792'],
-      [chart, 'clearCrosshairPosition', '#792'],
       [chart, 'addCustomSeries', '#793'],
       [chart, 'swapPanes', 'not used by the app'],
       [chart, 'horzBehaviour', 'not used by the app'],

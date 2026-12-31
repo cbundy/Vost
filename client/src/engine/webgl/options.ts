@@ -1,10 +1,10 @@
 /**
  * Chart options and their defaults, which are lightweight-charts 5.2.1's. The object holds every option it is given,
- * including those only interaction (#792) acts on.
+ * whether or not the engine reads it.
  */
-import { ColorType, LineStyle } from 'lightweight-charts';
+import { ColorType, CrosshairMode, LineStyle } from 'lightweight-charts';
 import type { ChartModelOptions } from './model/chartModel';
-import { merge } from './model/types';
+import { merge, type DeepPartial } from './model/types';
 
 export const DEFAULT_FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif";
 
@@ -14,8 +14,30 @@ export interface GridLineOptions {
   visible: boolean;
 }
 
+export interface CrosshairLineOptions {
+  color: string;
+  width: number;
+  style: LineStyle;
+  visible: boolean;
+  labelVisible: boolean;
+  labelBackgroundColor: string;
+}
+
+/** What pointing at and moving around the chart do, read on every input. */
+export interface InteractionOptions {
+  crosshair: { mode: CrosshairMode; vertLine: CrosshairLineOptions; horzLine: CrosshairLineOptions };
+  handleScroll: { mouseWheel: boolean; pressedMouseMove: boolean; horzTouchDrag: boolean; vertTouchDrag: boolean };
+  handleScale: {
+    mouseWheel: boolean;
+    pinch: boolean;
+    axisPressedMouseMove: { time: boolean; price: boolean };
+    axisDoubleClickReset: { time: boolean; price: boolean };
+  };
+  kineticScroll: { touch: boolean; mouse: boolean };
+}
+
 /** The options the engine reads; anything else given is kept beside them. */
-export interface ChartState {
+export interface ChartState extends InteractionOptions {
   width: number;
   height: number;
   autoSize: boolean;
@@ -27,7 +49,7 @@ export interface ChartState {
     panes: { separatorColor: string; separatorHoverColor: string; enableResize: boolean };
   };
   grid: { vertLines: GridLineOptions; horzLines: GridLineOptions };
-  localization: { locale: string; timeFormatter?: (time: number) => string };
+  localization: { locale: string; dateFormat: string; timeFormatter?: (time: number) => string };
   defaultVisiblePriceScaleId: string;
   timeScale: ChartModelOptions['timeScale'];
   leftPriceScale: ChartModelOptions['leftPriceScale'];
@@ -64,6 +86,44 @@ const priceScale = (visible: boolean) => ({
   tickMarkDensity: 2.5,
 });
 
+const crosshairLine = (): CrosshairLineOptions => ({
+  color: '#9598A1',
+  width: 1,
+  style: LineStyle.LargeDashed,
+  visible: true,
+  labelVisible: true,
+  labelBackgroundColor: '#131722',
+});
+
+/**
+ * `changes` with the boolean shorthands of `handleScroll` and `handleScale` written out, as the library does. The
+ * caller's object is left as it was.
+ */
+export function expandShorthands<T extends object>(changes: T): T {
+  const out = { ...changes } as { handleScroll?: unknown; handleScale?: unknown };
+  const both = (on: unknown) => (typeof on === 'boolean' ? { time: on, price: on } : on);
+  const { handleScroll, handleScale } = out;
+  if (typeof handleScroll === 'boolean') {
+    out.handleScroll = { mouseWheel: handleScroll, pressedMouseMove: handleScroll, horzTouchDrag: handleScroll, vertTouchDrag: handleScroll };
+  }
+  if (typeof handleScale === 'boolean') {
+    out.handleScale = {
+      mouseWheel: handleScale,
+      pinch: handleScale,
+      axisPressedMouseMove: both(handleScale),
+      axisDoubleClickReset: both(handleScale),
+    };
+  } else if (handleScale) {
+    const given = handleScale as DeepPartial<Record<'axisPressedMouseMove' | 'axisDoubleClickReset', object>>;
+    out.handleScale = {
+      ...given,
+      axisPressedMouseMove: both(given.axisPressedMouseMove),
+      axisDoubleClickReset: both(given.axisDoubleClickReset),
+    };
+  }
+  return out as T;
+}
+
 export function defaultChartOptions(locale: string): ChartState {
   const gridLines = () => ({ color: '#D6DCDE', style: LineStyle.Solid, visible: true });
   const timeScale = {
@@ -94,7 +154,16 @@ export function defaultChartOptions(locale: string): ChartState {
       panes: { enableResize: true, separatorColor: '#E0E3EB', separatorHoverColor: 'rgba(178, 181, 189, 0.2)' },
     },
     grid: { vertLines: gridLines(), horzLines: gridLines() },
-    localization: { locale },
+    localization: { locale, dateFormat: "dd MMM 'yy" },
+    crosshair: { mode: CrosshairMode.Magnet, vertLine: crosshairLine(), horzLine: crosshairLine() },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+    handleScale: {
+      mouseWheel: true,
+      pinch: true,
+      axisPressedMouseMove: { time: true, price: true },
+      axisDoubleClickReset: { time: true, price: true },
+    },
+    kineticScroll: { touch: true, mouse: false },
     defaultVisiblePriceScaleId: 'right',
     timeScale,
     leftPriceScale: priceScale(false),
@@ -133,6 +202,7 @@ export const SERIES_DEFAULTS = {
   priceLineWidth: 1,
   priceLineColor: '',
   priceLineStyle: LineStyle.Dashed,
+  hitTestTolerance: 3,
   baseLineVisible: true,
   baseLineWidth: 1,
   baseLineColor: '#B2B5BE',
