@@ -49,6 +49,17 @@ export const pinePane: Scenario = {
       await add.waitFor();
       await page.waitForFunction(() => document.querySelector('.pine-entry-actions button')?.hasAttribute('disabled'));
     });
+    await ctx.step('pasting is an edit like typing: the draft takes it and Add to chart applies it', async () => {
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.evaluate(() => navigator.clipboard.writeText('// pasted\n'));
+      await page.locator('.pine-editor .cm-content').click();
+      await page.keyboard.press('Control+End');
+      await page.keyboard.press('Control+V');
+      await page.locator('.pine-editor .cm-line', { hasText: '// pasted' }).waitFor();
+      await page.waitForFunction(() => !document.querySelector('.pine-entry-actions button')?.hasAttribute('disabled'));
+      await addToChart(page);
+      await page.waitForFunction(() => document.querySelector('.pine-entry-actions button')?.hasAttribute('disabled'));
+    });
     await ctx.step('type a syntax error', async () => {
       await page.locator('.pine-editor .cm-content').click();
       await page.keyboard.press('Control+End');
@@ -133,7 +144,10 @@ export const pinePane: Scenario = {
       await inputs.locator('input[type=range]').first().waitFor();
       await inputs.locator('input[type=datetime-local]').waitFor();
       await inputs.locator('textarea').waitFor();
-      await inputs.getByRole('img', { name: /^Length: Bars in the average$/ }).waitFor();
+      const help = inputs.getByRole('button', { name: 'Help: Length', exact: true });
+      await help.click();
+      await page.getByRole('dialog', { name: 'Length', exact: true }).getByText('Bars in the average').waitFor();
+      await help.click();
       await inputs.getByLabel('Timeframe', { exact: true }).selectOption({ label: '1h' });
       await inputs.getByLabel('Source', { exact: true }).selectOption('hl2');
       const inline = await inputs.locator('.pine-input-row').filter({ hasText: 'Multiplier' }).locator('.pine-input').count();
@@ -154,7 +168,7 @@ export const pinePane: Scenario = {
     await ctx.step('remove the indicator', async () => {
       if (narrow) await page.keyboard.press('Escape');
       await openSidebar();
-      await page.getByTitle('Remove', { exact: true }).last().click();
+      await page.locator('#sidebar').getByTitle('Remove', { exact: true }).last().click();
       if (narrow) {
         await page.keyboard.press('Escape');
         await page.getByRole('dialog', { name: 'Sidebar' }).waitFor({ state: 'detached' });

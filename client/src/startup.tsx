@@ -4,21 +4,13 @@ import App from './App';
 import { StartupView, createStartup } from './components/Startup';
 import { hydrate } from './lib/storage';
 import { applyStoredTheme } from './state/store';
-import { isComparePath, isStrategyMakerPath } from './lib/route';
+import { isStrategyMakerPath } from './lib/route';
 
-// The compare page is its own chunk and never starts the chart app (market data, sockets, alert polling).
-const ComparePage = lazy(() => import('./components/ComparePage'));
-// The strategy maker page is its own chunk too and shares nothing with the chart app.
+// The strategy maker page is its own chunk and shares nothing with the chart app.
 const StrategyMakerPage = lazy(() => import('./strategyMaker/StrategyMakerPage'));
 
 /** The page for a path. */
 export function pageFor(pathname: string): ReactNode {
-  if (isComparePath(pathname))
-    return (
-      <Suspense fallback={null}>
-        <ComparePage />
-      </Suspense>
-    );
   if (isStrategyMakerPath(pathname))
     return (
       <Suspense fallback={null}>

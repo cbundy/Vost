@@ -44,7 +44,7 @@ Each area below has a page in the [user guide](docs/guide/README.md).
 - AI apps ([guide](docs/guide/mcp.md)): a built-in MCP server lets LM Studio, Claude Desktop or any MCP client read symbols, price history, alerts, watchlists, status and server jobs, and, with an access token you set, run backtests, manage alerts and edit watchlists
 - Price alerts ([guide](docs/guide/alerts.md)): the server watches prices around the clock and can message you on Telegram
 - Watchlist ([guide](docs/guide/watchlist.md)): lists, sections, tags and live quotes
-- Pine Script ([guide](docs/guide/pine.md)): Pine v5 and v6 indicators and strategies, an editor pane, old-script conversion, TradingView libraries and a side-by-side compare page
+- Pine Script ([guide](docs/guide/pine.md)): Pine v5 and v6 indicators and strategies, an editor pane, old-script conversion and TradingView libraries
 - Live streaming candles (the server keeps one exchange websocket per feed, shared by all tabs, with auto-reconnect and a Binance fallback host)
 - Connection health light in the top bar: whether each exchange's price history, symbol lookup and live stream is working right now, with a "Test now" button (the server checks about once a minute; `VOST_STATUS_INTERVAL=0` turns that off)
 
@@ -242,7 +242,7 @@ PRs are very welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Pine Script
 
-Vost can run Pine Script indicators and strategies in the background worker, using [PineTS](https://github.com/QuantForgeOrg/PineTS). PineTS is licensed AGPL-3.0-only; Vost itself stays MIT. See [docs/PINE.md](docs/PINE.md). The page at `/compare` shows 2 to 4 Pine scripts side by side and marks how each differs from a reference script.
+Vost can run Pine Script indicators and strategies in the background worker, using [PineTS](https://github.com/QuantForgeOrg/PineTS). PineTS is licensed AGPL-3.0-only; Vost itself stays MIT. See [docs/PINE.md](docs/PINE.md).
 
 ## Disclaimer
 
