@@ -1,6 +1,7 @@
 /** A test chart with a line in each of two panes and input to drive it. */
-import { LineSeries, type ChartOptions, type DeepPartial, type Logical, type MouseEventParams, type Time } from 'lightweight-charts';
+import type { ChartOptions, DeepPartial, Logical, MouseEventParams, Time } from 'lightweight-charts';
 import { vi } from 'vitest';
+import { LineSeries } from '../../../lib/chartEngine';
 import { gestures } from './gestures';
 import { testChart, values } from './testChart';
 
