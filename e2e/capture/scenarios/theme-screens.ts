@@ -443,6 +443,10 @@ export const themeScreens: Scenario = {
       expectStyle(w.notes, 'manual: data-theme', String(await page.locator('html').getAttribute('data-theme')), 'openmarket');
       expectStyle(w.notes, 'manual: data-mode', String(await page.locator('html').getAttribute('data-mode')), 'dark');
       await w.screen('manual', 'body');
+      expectStyle(w.notes, 'manual: header height', (await box(page, 'header.doc-head')).h, 48);
+      const back = await box(page, '.doc-head .back');
+      expectStyle(w.notes, 'manual: back button radius', back.radius, SIZE.radiusSm);
+      expectStyle(w.notes, 'manual: back button border', back.border, '1px rgba(0, 0, 0, 0)');
       await w.row(page, 'manual', 'nav.doc-nav a', SIZE.radiusSm);
       // The guide's cells hold sentences that wrap, so its rows are read for the cell's type and spacing instead.
       const cell = await box(page, 'main table td');

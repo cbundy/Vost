@@ -3,7 +3,7 @@ import type { Scenario } from '../scenario.ts';
 
 export const docs: Scenario = {
   name: 'docs',
-  description: 'F1 or the Help button in the footer opens the built-in manual at /docs in a new page: the index, its search box, Getting started and Backtesting with their screenshots, an in-guide anchor link, Back to Vost, and no request leaves the server',
+  description: 'F1 or the Help button in the footer opens the built-in manual at /docs in a new page: the index, its search box, Getting started and Backtesting with their screenshots, an in-guide anchor link, Back to chart, and no request leaves the server',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -156,8 +156,8 @@ export const docs: Scenario = {
       check('the reference page has a heading', (await manual.locator('main h1').count()) >= 1);
     });
 
-    await ctx.step('Back to Vost returns to the chart', async () => {
-      await manual.getByRole('link', { name: 'Back to Vost' }).click();
+    await ctx.step('Back to chart returns to the chart', async () => {
+      await manual.getByRole('link', { name: 'Back to chart' }).click();
       await manual.waitForURL((u) => u.pathname === '/');
       await manual.locator('.chart-container canvas').first().waitFor({ state: 'visible' });
       check('the chart is back', true);
