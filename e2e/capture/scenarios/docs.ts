@@ -3,7 +3,7 @@ import type { Scenario } from '../scenario.ts';
 
 export const docs: Scenario = {
   name: 'docs',
-  description: 'F1 or the Help button in the footer opens the built-in manual at /docs in a new page: the index, Getting started and Backtesting with their screenshots, an in-guide anchor link, Back to Vost, and no request leaves the server',
+  description: 'F1 or the Help button in the footer opens the built-in manual at /docs in a new page: the index, its search box, Getting started and Backtesting with their screenshots, an in-guide anchor link, Back to Vost, and no request leaves the server',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -63,6 +63,64 @@ export const docs: Scenario = {
       check('the current page is marked', (await manual.locator('nav.doc-nav a[aria-current=page]').innerText()) === 'Guide index');
     });
     await ctx.screenshot('index', manual);
+
+    const field = manual.getByRole('combobox', { name: 'Search the manual' });
+    const list = manual.locator('.doc-head .search .results');
+    const options = list.getByRole('option');
+    const indexFetches = (): number => ctx.requests.filter((u) => new URL(u).pathname === '/docs/search-index.json').length;
+    const noSideways = async (): Promise<boolean> => manual.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+    await ctx.step('search finds a section', async () => {
+      check('the index is not fetched before the field is used', indexFetches() === 0);
+      await manual.keyboard.press('/');
+      check('/ focuses the search field', await field.evaluate((e) => e === document.activeElement));
+      check('/ is not typed into it', (await field.inputValue()) === '');
+      await manual.keyboard.type('replay');
+      await options.first().waitFor();
+      const heading = await options.first().locator('.heading').innerText();
+      check('the first result is a heading about Replay', /replay/i.test(heading), heading);
+      check('at most 20 results', (await options.count()) <= 20, String(await options.count()));
+      check('the excerpts mark the word', (await list.locator('mark').count()) > 0);
+      check('the index is fetched once', indexFetches() === 1, String(indexFetches()));
+      check('the page does not scroll sideways', await noSideways());
+    });
+    await ctx.screenshot('search', manual);
+
+    await ctx.step('ArrowDown and Enter open the result at its section', async () => {
+      await manual.keyboard.press('ArrowDown');
+      check('the first result is active', (await options.first().getAttribute('aria-selected')) === 'true');
+      const href = (await options.first().getAttribute('href')) ?? '';
+      check('the result links to a section', /^\/docs\/.*#./.test(href), href);
+      await manual.keyboard.press('Enter');
+      await manual.waitForURL((u) => `${u.pathname}${u.hash}` === href);
+      await list.waitFor({ state: 'hidden' });
+      // The last sections of a page cannot reach the top: then the page is at its end and the heading is in view.
+      const at = await manual.locator(`[id="${href.split('#')[1]}"]`).evaluate((e) => ({
+        top: e.getBoundingClientRect().top,
+        height: innerHeight,
+        end: scrollY + innerHeight >= document.documentElement.scrollHeight - 1,
+      }));
+      check('the heading is near the top', at.top >= 0 && (at.top < 160 || (at.end && at.top < at.height)), JSON.stringify(at));
+    });
+
+    await ctx.step('Escape, a click outside and a query with no match', async () => {
+      await field.fill('replay');
+      await options.first().waitFor();
+      await manual.keyboard.press('Escape');
+      await list.waitFor({ state: 'hidden' });
+      check('Escape clears the field', (await field.inputValue()) === '');
+      await field.fill('replay');
+      await options.first().waitFor();
+      await manual.mouse.click(5, (manual.viewportSize()?.height ?? 800) - 5);
+      await list.waitFor({ state: 'hidden' });
+      check('a click outside closes the list', true);
+      await field.fill('qqzzxxqq');
+      await list.getByText('No results').waitFor();
+      check('a query with no match shows No results', (await options.count()) === 0);
+      check('the page does not scroll sideways', await noSideways());
+      await manual.keyboard.press('Escape');
+      await manual.goto('/docs/');
+    });
 
     await ctx.step('Getting started shows its screenshots', async () => {
       await manual.locator('nav.doc-nav').getByRole('link', { name: 'Getting started' }).click();
