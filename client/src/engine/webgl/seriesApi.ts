@@ -51,9 +51,9 @@ export function createSeriesApi(context: ChartContext, series: Series): ISeriesA
     barsInLogicalRange: notImplemented('series.barsInLogicalRange', 'not used by the app'),
     pop: notImplemented('series.pop', 'not used by the app'),
     lastValueData: notImplemented('series.lastValueData', 'not used by the app'),
-    createPriceLine: notImplemented('series.createPriceLine', '#793'),
-    removePriceLine: notImplemented('series.removePriceLine', '#793'),
-    priceLines: notImplemented('series.priceLines', '#793'),
+    createPriceLine: (options) => context.priceLines.create(attached(), options),
+    removePriceLine: (line) => context.priceLines.remove(series, line),
+    priceLines: () => context.priceLines.list(series),
     attachPrimitive(primitive) {
       attached();
       context.primitives.attach(api, primitive, api);
