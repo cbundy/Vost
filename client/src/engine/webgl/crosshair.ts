@@ -3,11 +3,13 @@
  * and by magnet to a price, what is under it, and who is told. `render/crosshairOverlay.ts` draws it.
  */
 import { CrosshairMode, type ISeriesApi, type MouseEventParams, type SeriesType, type Time, type TouchMouseEventData } from 'lightweight-charts';
-import { hitTestPane, type SeriesHit } from './hitTest';
+import { hitTestPane } from './hitTest';
 import type { ChartModel, Series } from './model/chartModel';
 import type { Pane } from './model/panes';
 import { Listeners } from './model/types';
 import type { ChartState } from './options';
+import type { Hovered } from './primitives/host';
+import type { Scene } from './render/primitiveViews';
 
 type Api = ISeriesApi<SeriesType, Time>;
 export type Handler = (param: MouseEventParams<Time>) => void;
@@ -27,6 +29,9 @@ interface Env {
   options: ChartState;
   ensureLayout(): void;
   seriesApi(series: Series): Api;
+  scene: Scene;
+  /** What is hovered changed for primitives, which draw it: the chart is drawn again. */
+  redraw(): void;
   /** The crosshair looks different. */
   repaint(): void;
 }
@@ -38,19 +43,51 @@ interface Where {
   sourceEvent?: TouchMouseEventData;
 }
 
-export function createCrosshair({ model, options, ensureLayout, seriesApi, repaint }: Env) {
+function sourceKind({ isSeries, itemType }: Hovered): string {
+  if (!isSeries) return 'pane-primitive';
+  return itemType === 'marker' || itemType === 'primitive' ? 'series-primitive' : 'series';
+}
+
+function objectKind({ itemType }: Hovered): string {
+  if (itemType === 'price-line') return 'custom-price-line';
+  if (itemType === 'marker') return 'series-marker';
+  return itemType === 'primitive' ? 'primitive' : 'series';
+}
+
+export function createCrosshair({ model, options, ensureLayout, seriesApi, scene, redraw, repaint }: Env) {
   const moved = new Listeners<[MouseEventParams<Time>]>();
   const clicked = new Listeners<[MouseEventParams<Time>]>();
   const doubleClicked = new Listeners<[MouseEventParams<Time>]>();
   /** Where the pointer (or the app) put it, before any snapping; null while there is no crosshair. */
   let origin: { pane: Pane<Series>; x: number; y: number } | null = null;
   let position: CrosshairPosition | null = null;
-  let hovered: SeriesHit | null = null;
+  let hovered: Hovered | null = null;
 
   const paneAlive = (pane: Pane<Series>) => model.panes().includes(pane);
 
-  /** The hovered series, unless it has since left the chart. */
-  const stillHovered = () => (hovered && model.panes().some((p) => p.series.includes(hovered!.series)) ? hovered : null);
+  /** The pane or series of the chart behind a hit's owner, unless it has since left the chart. */
+  const seriesOf = (owner: object | undefined) => model.panes().flatMap((p) => p.series).find((s) => scene.seriesOwner(s) === owner);
+  const hoveredSeries = () => seriesOf(hovered?.owner);
+
+  /** What is hovered, unless it has since left the chart or been detached. */
+  function stillHovered(): Hovered | null {
+    if (!hovered) return null;
+    const alive = hovered.isSeries ? hoveredSeries() !== undefined : model.panes().some((p) => scene.paneOwner(p) === hovered!.owner);
+    return alive && (!hovered.primitive || scene.host.holds(hovered.owner, hovered.primitive)) ? hovered : null;
+  }
+
+  function hover(next: Hovered | null): void {
+    const previous = hovered;
+    hovered = next;
+    const same = (['owner', 'externalId', 'itemType', 'hitTestData'] as const).every((key) => previous?.[key] === next?.[key]);
+    if (!same && [previous, next].some(drawsHover)) redraw();
+  }
+
+  /** Whether what is drawn for this changes with hovering it: primitives are told, and so is a custom series. */
+  function drawsHover(hit: Hovered | null): boolean {
+    if (!hit) return false;
+    return scene.host.has(hit.owner) || (hit.isSeries && seriesOf(hit.owner)?.seriesType() === 'Custom');
+  }
 
   /** The price the magnet modes hold the line at: the nearest of the bar's values, in pixels, of any series in view. */
   function magnet(price: number, index: number, pane: Pane<Series>): number {
@@ -108,16 +145,16 @@ export function createCrosshair({ model, options, ensureLayout, seriesApi, repai
     const found = pane ? model.panes().indexOf(pane) : -1;
     const paneIndex = found < 0 ? undefined : found;
     const hit = stillHovered();
-    const hoveredSeries = hit ? seriesApi(hit.series) : undefined;
+    const series = hit?.isSeries ? seriesApi(hoveredSeries()!) : undefined;
     return {
       time: (logical === undefined ? undefined : (model.timeScale().indexToTime(logical) ?? undefined)) as Time | undefined,
       logical,
       point,
       paneIndex,
-      hoveredSeries,
-      hoveredObjectId: undefined,
+      hoveredSeries: series,
+      hoveredObjectId: hit?.externalId,
       hoveredInfo: hit
-        ? { type: hit.type, sourceKind: 'series', objectKind: hit.type === 'price-line' ? 'custom-price-line' : 'series', series: hoveredSeries, objectId: undefined, paneIndex }
+        ? { type: hit.itemType, sourceKind: sourceKind(hit), objectKind: objectKind(hit), series, objectId: hit.externalId, paneIndex }
         : undefined,
       seriesData,
       sourceEvent,
@@ -168,19 +205,21 @@ export function createCrosshair({ model, options, ensureLayout, seriesApi, repai
   return {
     position: (): CrosshairPosition | null => (origin && paneAlive(origin.pane) ? position : null),
 
+    hovered: stillHovered,
+
     /** The pointer is over `pane` at `x`, `y`; a drag may have taken it past the edges, where it stays. */
     move(pane: Pane<Series>, x: number, y: number, sourceEvent: TouchMouseEventData): void {
       ensureLayout();
       const clampedX = Math.max(0, Math.min(x, model.timeScale().width() - 1));
       const clampedY = Math.max(0, Math.min(y, pane.getHeight() - 1));
       set(pane, clampedX, clampedY);
-      hovered = hitTestPane(model, pane, clampedX, clampedY);
+      hover(hitTestPane(model, scene, pane, clampedX, clampedY));
       report(sourceEvent);
     },
 
     /** The pointer left the panes. */
     leave(): void {
-      hovered = null;
+      hover(null);
       hide();
       report();
     },

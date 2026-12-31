@@ -124,7 +124,8 @@ export function createDom(host: Host, container: HTMLElement) {
         });
       }
     },
-    cursor(style: '' | 'row-resize' | 'ns-resize' | 'ew-resize'): void {
+    /** Any CSS cursor, or '' for the page's own. */
+    cursor(style: string): void {
       if (root.style.cursor !== style) root.style.cursor = style;
     },
     /** Sizes the canvases in device pixels; assigning a size clears a canvas, so only a new one is assigned. */

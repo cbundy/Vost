@@ -1,26 +1,29 @@
 /**
  * Which series of a pane is under a point, as lightweight-charts 5.2.1 decides it: a candle, bar or column by its
- * slot's range, a line, area or baseline by its path and point markers, and either by its price line. Primitives, which
- * have their own hit tests and ids, are #793.
+ * slot's range, a line, area or baseline by its path and point markers, a custom series by its renderer's own hit
+ * test or else by its range, and any by its price line. Primitives have their own hit tests, which `primitives/host.ts`
+ * weighs against these.
  */
 import { LineType } from 'lightweight-charts';
+import type { CustomSeries } from './customSeries';
 import type { ChartModel, Series } from './model/chartModel';
 import type { Row } from './model/dataStore';
 import type { Pane } from './model/panes';
+import { betterHit, type Hovered } from './primitives/host';
+import type { Scene } from './render/primitiveViews';
 import { lastValue, styled, visibleRows, type StyledOptions } from './seriesViews';
 
-export type HitType = 'series-point' | 'series-line' | 'series-range' | 'price-line';
-
-export interface SeriesHit {
-  series: Series;
-  type: HitType;
-}
+export type HitType = 'series-point' | 'series-line' | 'series-range' | 'custom' | 'price-line';
 
 interface Candidate {
   distance: number;
   /** A point beats anything else; between the rest the nearer wins. */
   priority: 0 | 1 | 2;
   type: HitType;
+  /** What a custom series' renderer answered beside them. */
+  cursorStyle?: string;
+  externalId?: string;
+  hitTestData?: unknown;
 }
 
 interface Point {
@@ -33,12 +36,6 @@ const CURVE_TENSION = 6;
 const CURVE_STEPS = 12;
 /** How far beyond its width a price line is still grabbed. */
 const PRICE_LINE_REACH = 7;
-
-function better(candidate: Candidate, best: Candidate | null): boolean {
-  if (!best) return true;
-  if ((candidate.priority === 2) !== (best.priority === 2)) return candidate.priority === 2;
-  return candidate.distance < best.distance;
-}
 
 function segmentDistance(x: number, y: number, x1: number, y1: number, x2: number, y2: number): number {
   const dx = x2 - x1;
@@ -123,11 +120,14 @@ function hitRange(slots: readonly Slot[], tolerance: number, barSpacing: number,
   return Number.isFinite(nearest) ? { distance: nearest, priority: 0, type: 'series-range' } : null;
 }
 
-function hitShape(model: ChartModel, series: Series, x: number, y: number): Candidate | null {
+function hitShape(model: ChartModel, series: Series, custom: CustomSeries | undefined, x: number, y: number): Candidate | null {
   const time = model.timeScale();
   const visible = time.visibleStrictRange();
+  if (!visible) return null;
+  const own = custom?.hitTest(series, x, y);
+  if (own) return own;
   const first = series.firstValue();
-  if (!visible || !first) return null;
+  if (!first) return null;
   const scale = series.priceScale();
   const o = styled(series) as StyledOptions & { hitTestTolerance: number };
   const priceY = (price: number) => scale.priceToCoordinate(price, first.value);
@@ -136,14 +136,16 @@ function hitShape(model: ChartModel, series: Series, x: number, y: number): Cand
     return { row, index, x: time.logicalToCoordinate(index)! };
   };
   const kind = series.seriesType();
-  const bars = kind === 'Candlestick' || kind === 'Bar';
+  // A custom series' rows hold the highest and lowest of its item's price values.
+  const bars = kind === 'Candlestick' || kind === 'Bar' || kind === 'Custom';
   let rows = visibleRows(model, series).map(place);
   if (bars) rows = rows.filter((p) => p.index >= visible.from && p.index <= visible.to);
   const barSpacing = time.barSpacing();
   if (bars || kind === 'Histogram') {
     const base = bars ? 0 : priceY(o.base);
     const slots = rows.map(({ row, index, x }) => ({ index, x, from: priceY(bars ? row.high : row.close), to: bars ? priceY(row.low) : base }));
-    return hitRange(slots, o.hitTestTolerance, barSpacing, x, y);
+    const hit = hitRange(slots, o.hitTestTolerance, barSpacing, x, y);
+    return hit && custom ? { ...hit, type: 'custom' } : hit;
   }
   return hitLine(
     rows.map(({ row, index, x }) => ({ index, x, y: priceY(row.close) })),
@@ -158,7 +160,7 @@ function hitHorizontal(lineY: number, width: number, y: number): Candidate | nul
   return Math.abs(y - lineY) <= width + PRICE_LINE_REACH ? { distance: Math.abs(y - lineY), priority: 2, type: 'price-line' } : null;
 }
 
-function hitSeries(model: ChartModel, series: Series, x: number, y: number): Candidate | null {
+function hitSeries(model: ChartModel, series: Series, custom: CustomSeries | undefined, x: number, y: number): Candidate | null {
   if (!series.visible()) return null;
   const o = styled(series) as StyledOptions & { baseLineVisible: boolean; baseLineWidth: number };
   const scale = series.priceScale();
@@ -168,22 +170,16 @@ function hitSeries(model: ChartModel, series: Series, x: number, y: number): Can
   if (first && onAxis && scale.isPercent() && o.baseLineVisible) {
     hits.push(hitHorizontal(scale.priceToCoordinate(first.value, first.value), o.baseLineWidth, y));
   }
-  hits.push(hitShape(model, series, x, y));
+  hits.push(hitShape(model, series, custom, x, y));
   const last = o.priceLineVisible ? lastValue(model, series, o.priceLineSource === 0) : null;
   if (last) hits.push(hitHorizontal(last.y, o.priceLineWidth, y));
-  return hits.reduce<Candidate | null>((best, hit) => (hit && better(hit, best) ? hit : best), null);
+  return hits.reduce<Candidate | null>((best, hit) => (hit && betterHit(hit, best) ? hit : best), null);
 }
 
-export function hitTestPane(model: ChartModel, pane: Pane<Series>, x: number, y: number): SeriesHit | null {
-  let found: SeriesHit | null = null;
-  let best: Candidate | null = null;
-  // Top of the z-order first, which keeps a tie.
-  for (const series of [...pane.series].reverse()) {
-    const hit = hitSeries(model, series, x, y);
-    if (hit && better(hit, best)) {
-      best = hit;
-      found = { series, type: hit.type };
-    }
-  }
-  return found;
+export function hitTestPane(model: ChartModel, scene: Scene, pane: Pane<Series>, x: number, y: number): Hovered | null {
+  // Top of the z-order first, which keeps a tie; the pane's own primitives are under every series.
+  const series = [...pane.series]
+    .reverse()
+    .map((s) => ({ owner: scene.seriesOwner(s), isSeries: true, builtin: () => hitSeries(model, s, scene.custom(s), x, y) }));
+  return scene.host.hitTest([...series, { owner: scene.paneOwner(pane), isSeries: false }], x, y);
 }

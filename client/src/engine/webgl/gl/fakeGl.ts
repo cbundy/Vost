@@ -14,6 +14,8 @@ interface Handle {
   generation: number;
   deleted: boolean;
   data?: Float32Array;
+  /** A texture has a picture to draw. */
+  filled?: boolean;
 }
 
 export interface Call {
@@ -23,6 +25,10 @@ export interface Call {
   floats?: number;
   vertexCount?: number;
   region?: Region;
+  texture?: number;
+  source?: unknown;
+  width?: number;
+  height?: number;
 }
 
 export function fakeGl() {
@@ -78,7 +84,23 @@ export function fakeGl() {
     createTexture: () => create('texture'),
     deleteTexture: (t) => remove(t, 'texture'),
     textureImage(texture) {
-      calls.push({ name: 'textureImage', id: use(texture, 'texture').id });
+      const h = use(texture, 'texture');
+      h.filled = true;
+      calls.push({ name: 'textureImage', id: h.id });
+    },
+    textureSource(texture, source) {
+      const h = use(texture, 'texture');
+      const { width, height } = source;
+      if (!width || !height) throw new Error(`texture ${h.id} from an empty canvas`);
+      h.filled = true;
+      calls.push({ name: 'textureSource', id: h.id, source, width, height });
+    },
+    drawTexture(program, quad, texture, region) {
+      use(program, 'program');
+      use(quad, 'buffer');
+      const h = use(texture, 'texture');
+      if (!h.filled) throw new Error(`draw of texture ${h.id} with no picture`);
+      calls.push({ name: 'drawTexture', texture: h.id, region });
     },
     clear: () => void calls.push({ name: 'clear' }),
     drawTriangles(program, buffer, vertexCount, region) {

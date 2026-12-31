@@ -237,7 +237,8 @@ describe('the chart object', () => {
     const before = buffers();
     t.chart.removeSeries(extra);
     t.runFrames();
-    expect(buffers()).toBe(before - 3);
+    // Its area fill, its line, and its price line.
+    expect(buffers()).toBe(before - 4);
     expect(() => extra.setData(values(3))).toThrow('Series not found');
     expect(() => extra.update({ time: at(T0), value: 1 })).toThrow('Series not found');
     expect(() => t.chart.removeSeries(extra)).toThrow('Series not found');
@@ -314,21 +315,15 @@ describe('the chart object', () => {
     const pane = t.chart.panes()[0] as unknown as Record<string, () => void>;
     const time = t.chart.timeScale() as unknown as Record<string, () => void>;
     const missing: [Record<string, () => void>, string, string][] = [
-      [chart, 'addCustomSeries', '#793'],
       [chart, 'swapPanes', 'not used by the app'],
       [chart, 'horzBehaviour', 'not used by the app'],
       [series, 'createPriceLine', '#793'],
       [series, 'removePriceLine', '#793'],
       [series, 'priceLines', '#793'],
-      [series, 'attachPrimitive', '#793'],
-      [series, 'detachPrimitive', '#793'],
       [series, 'setSeriesOrder', 'not used by the app'],
       [series, 'barsInLogicalRange', 'not used by the app'],
       [series, 'pop', 'not used by the app'],
       [series, 'lastValueData', 'not used by the app'],
-      [pane, 'addCustomSeries', '#793'],
-      [pane, 'attachPrimitive', '#793'],
-      [pane, 'detachPrimitive', '#793'],
       [pane, 'setHeight', 'not used by the app'],
       [pane, 'moveTo', 'not used by the app'],
       [pane, 'setPreserveEmptyPane', 'not used by the app'],

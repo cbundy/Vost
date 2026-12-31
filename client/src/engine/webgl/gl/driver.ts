@@ -17,6 +17,9 @@ export interface Region {
   height: number;
 }
 
+/** A 2D canvas whose picture becomes a texture. */
+export type TextureSource = HTMLCanvasElement;
+
 export interface GlDriver {
   isContextLost(): boolean;
   createShader(kind: ShaderKind, source: string): ShaderHandle;
@@ -32,8 +35,12 @@ export interface GlDriver {
   createTexture(): TextureHandle;
   deleteTexture(texture: TextureHandle): void;
   textureImage(texture: TextureHandle, width: number, height: number, rgba: Uint8Array): void;
+  /** Uploads a canvas' picture, premultiplied by its alpha as the frame is blended. */
+  textureSource(texture: TextureHandle, source: TextureSource): void;
   /** Makes the whole canvas transparent. */
   clear(): void;
   /** Draws `vertexCount` vertices of the buffer as triangles, placed in and clipped to the region. */
   drawTriangles(program: ProgramHandle, buffer: BufferHandle, vertexCount: number, region: Region): void;
+  /** Blends the texture over the region, one texel to a pixel when their sizes agree. `quad` holds `QUAD`. */
+  drawTexture(program: ProgramHandle, quad: BufferHandle, texture: TextureHandle, region: Region): void;
 }

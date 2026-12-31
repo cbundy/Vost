@@ -1,6 +1,6 @@
 /**
- * The overlay canvas, above the axis text: the crosshair's lines, axis labels and series markers, and the fill of the
- * separator under the pointer. A frame where only these moved redraws nothing else.
+ * The overlay canvas, above the axis text: the crosshair's lines, axis labels and series markers, the primitives' top
+ * views and the fill of the separator under the pointer. A frame where only these moved redraws nothing else.
  */
 import { CrosshairMode, LineStyle } from 'lightweight-charts';
 import type { CrosshairPosition } from '../crosshair';
@@ -22,6 +22,10 @@ export interface OverlayInput {
   crosshair: CrosshairPosition | null;
   /** The separator under the pointer or being dragged, by the pane above it. */
   separator: number | null;
+  /** What goes over the panes, above the crosshair's lines. */
+  overPanes?(): void;
+  /** What goes over the axes, above the crosshair's labels. */
+  overAxes?(): void;
 }
 
 /** A separator is grabbed this far above its row and is this tall. */
@@ -131,11 +135,19 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput, 
     ctx.fillRect(0, Math.round((above.top + above.height - SEPARATOR_GRAB.above) * dpr), Math.round(width * dpr), Math.round(SEPARATOR_GRAB.height * dpr));
   }
 
-  if (!crosshair || options.crosshair.mode === CrosshairMode.Hidden) return;
+  const shown = crosshair && options.crosshair.mode !== CrosshairMode.Hidden ? crosshair : null;
+  if (shown) paneCrosshair(ctx, input, layout, shown);
+  input.overPanes?.();
+  if (shown) axisCrosshair(ctx, input, layout, shown);
+  input.overAxes?.();
+}
+
+/** The crosshair's lines and the markers on the series, in each pane. */
+function paneCrosshair(ctx: CanvasRenderingContext2D, input: OverlayInput, layout: Layout, crosshair: CrosshairPosition): void {
+  const { model, options, dpr } = input;
   const { vertLine, horzLine } = options.crosshair;
-  const panes = model.panes();
   const left = layout.leftAxisWidth;
-  panes.forEach((pane, i) => {
+  model.panes().forEach((pane, i) => {
     const rect = layout.panes[i];
     if (!rect) return;
     const x0 = Math.round(left * dpr);
@@ -154,7 +166,12 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput, 
       for (const series of pane.series) markers(ctx, input, series, crosshair.index, left + crosshair.x, rect.top);
     });
   });
+}
 
+/** The crosshair's price and time on the axes. */
+function axisCrosshair(ctx: CanvasRenderingContext2D, input: OverlayInput, layout: Layout, crosshair: CrosshairPosition): void {
+  const { dpr } = input;
+  const panes = input.model.panes();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.textBaseline = 'middle';
   const at = panes.indexOf(crosshair.pane);

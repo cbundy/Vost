@@ -2,13 +2,22 @@
 import type { IPaneApi, ISeriesApi, SeriesType, Time } from 'lightweight-charts';
 import type { ChartDom } from './dom';
 import type { ChartModel, Series } from './model/chartModel';
+import type { AutoscaleInfo } from './model/types';
 import type { Pane } from './model/panes';
 import type { ChartState } from './options';
+import type { PrimitiveHost } from './primitives/host';
 
 export interface ChartContext {
   model: ChartModel;
   options: ChartState;
   dom: ChartDom;
+  primitives: PrimitiveHost;
+  /** The room a series' primitives ask for over the logical range. */
+  autoscaleInfo(series: object, from: number, to: number): AutoscaleInfo | null;
+  /** A primitive, or the set of them, changed: the chart is fitted and drawn again in the next frame. */
+  requestUpdate(): void;
+  /** Lets go of the objects of series and panes that are gone, detaching their primitives. */
+  forgetRemoved(): void;
   /** Throws once the chart is removed. */
   assertAlive(): void;
   /** Runs a change and schedules a frame for it. */
