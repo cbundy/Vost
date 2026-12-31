@@ -80,6 +80,14 @@ export const strategyMakerServer: Scenario = {
     });
     await panel.locator('.sm-progress').evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => undefined);
     await ctx.screenshot('search-reloaded');
+    await ctx.step('switching steps while the followed search runs leaves its job alone on the server', async () => {
+      for (const step of ['mark', 'find', 'search'] as const) await showStep(page, step);
+      await page.waitForTimeout(500);
+      const { jobs: listed } = (await (await fetch(new URL('/api/jobs', page.url()))).json()) as { jobs: Array<{ kind: string; state: string }> };
+      const state = listed.find((j) => j.kind === 'sweep')?.state ?? 'gone'; // newest first: this viewport's search
+      notes.push(`search job after the step switches: ${state}`);
+      if (state !== 'running' && state !== 'done') throw new Error(`the search job is ${state}`);
+    });
     await ctx.step('the search result shows', async () => {
       await panel.getByRole('region', { name: 'Search results' }).waitFor({ timeout: RUN_LIMIT_MS });
     });
