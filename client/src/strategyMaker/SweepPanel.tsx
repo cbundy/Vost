@@ -52,11 +52,13 @@ interface Props {
   onFallback?: (reason: string) => void;
   /** The search the page was waiting for when it was closed, to follow or show. */
   reattach?: ReattachPlan | null;
+  /** Told when a search starts and ends, so the page can mark it while the panel is not shown. */
+  onRunning?: (running: boolean) => void;
 }
 
 type Lists = { state: 'loading' } | { state: 'error'; error: string } | { state: 'ok'; lists: MarketList[] };
 
-export function SweepPanel({ getClient, keeper, onFallback, reattach }: Props) {
+export function SweepPanel({ getClient, keeper, onFallback, reattach, onRunning }: Props) {
   const [form, setForm] = useState<SweepForm>(defaultSweepForm);
   const [lists, setLists] = useState<Lists>({ state: 'loading' });
   const sweep = useSweep(getClient, { keeper, onFallback });
@@ -64,6 +66,10 @@ export function SweepPanel({ getClient, keeper, onFallback, reattach }: Props) {
   const adopt = sweep.adopt;
   const [preparing, setPreparing] = useState(false);
   const [prepError, setPrepError] = useState('');
+
+  useEffect(() => {
+    onRunning?.(running);
+  }, [running, onRunning]);
 
   useEffect(() => {
     if (reattach) void adopt(reattach);

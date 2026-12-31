@@ -1,5 +1,5 @@
 import type { Scenario } from '../scenario.ts';
-import { BIG_BARS, BIG_NAME, bigSet } from './strategy-maker.ts';
+import { BIG_BARS, BIG_NAME, bigSet, expectStep, showStep, stepTab } from './strategy-maker.ts';
 
 const RUN_LIMIT_MS = 120_000;
 
@@ -21,6 +21,7 @@ export const strategyMakerServer: Scenario = {
       await page.getByRole('heading', { name: 'Strategy maker' }).waitFor();
       await page.getByLabel('CSV file').setInputFiles({ name: BIG_NAME, mimeType: 'text/csv', buffer: Buffer.from(big.csv) });
       await page.getByText(`${BIG_NAME} - ${BIG_BARS} candles`).waitFor({ timeout: 30_000 });
+      await showStep(page, 'find');
       await page.getByRole('heading', { name: 'Find a strategy' }).waitFor();
     });
     const find = page.getByRole('button', { name: 'Find a strategy' });
@@ -42,9 +43,11 @@ export const strategyMakerServer: Scenario = {
     });
     await page.locator('.sm-progress').first().scrollIntoViewIfNeeded();
     await ctx.screenshot('find-running');
-    await ctx.step('reload while it runs: the progress is back', async () => {
+    await ctx.step('reload while it runs, from another step: Find a strategy opens and the progress is back', async () => {
+      await showStep(page, 'mark');
       await page.reload();
       await page.getByRole('heading', { name: 'Strategy maker' }).waitFor();
+      await expectStep(page, 'find');
       await onServer.first().waitFor({ timeout: 30_000 }).catch(() => notes.push('the find had already ended when the page came back'));
     });
     await page.locator('.sm-progress').first().scrollIntoViewIfNeeded().catch(() => undefined);
@@ -60,8 +63,8 @@ export const strategyMakerServer: Scenario = {
     await ctx.screenshot('find-result');
 
     const panel = page.getByRole('region', { name: 'Search markets' });
-    await ctx.step('a market search runs on the server and is followed after a reload', async () => {
-      await panel.scrollIntoViewIfNeeded();
+    await ctx.step('a market search runs on the server and is followed after a reload, which opens Search markets', async () => {
+      await showStep(page, 'search');
       await panel.getByRole('checkbox', { name: /^Indices/ }).check();
       await panel.getByRole('group', { name: 'Timeframes' }).getByLabel('1w').uncheck();
       await panel.getByLabel('Long and short').check();
@@ -69,7 +72,10 @@ export const strategyMakerServer: Scenario = {
       await panel.getByRole('progressbar', { name: 'Search progress' }).waitFor();
       await panel.getByText('Running on the server; it keeps going if you close the page.').waitFor({ timeout: 30_000 });
       await recordSaved();
+      await showStep(page, 'find');
       await page.reload();
+      await expectStep(page, 'search');
+      await stepTab(page, 'search').getByRole('img', { name: 'running' }).waitFor({ timeout: 5_000 }).catch(() => notes.push('no running mark: the search had already ended'));
       await panel.getByText('Running on the server; it keeps going if you close the page.').waitFor({ timeout: 30_000 }).catch(() => notes.push('the search had already ended when the page came back'));
     });
     await panel.locator('.sm-progress').evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => undefined);
