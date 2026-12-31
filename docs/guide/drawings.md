@@ -6,15 +6,17 @@ A rail beside the chart holds the drawing tools, one button per family of tools.
 
 ## In the OpenMarket theme
 
-The small arrow beside a tool opens its family's list. The selected tool is lit, in the rail and in the favourites bar, as are the magnet and lock buttons while they are on. On a phone the rail is hidden and the **Drawing tools** button in the chart's toolbar holds the tools.
+A button with a small triangle in its corner has a list or menu behind it: point at the button and an arrow appears beside it to open it. Hovering a button, or reaching it with the keyboard, names it, with its shortcut as key caps. The selected tool is lit, in the rail and in the favourites bar, as are the magnet and lock buttons while they are on. On a phone the rail is hidden and the **Drawing tools** button in the chart's toolbar holds the tools.
 
 ![The rail, the Lines list and the favourites bar](../evidence/theme/theme-openmarket-left-toolbar-desktop.png)
+
+![A tool's tooltip with its shortcut keys, beside the hover arrow](../evidence/drawing-rail/drawing-rail-light-tooltip-keys-desktop.png)
 
 ## Families and pop-out lists
 
 Each button shows the tool you used last from its family (the first one at first). Click it to pick that tool. The button is pressed while the current tool is in its family. The families are Cursors, Lines, Fibonacci and Gann (with Fibonacci and Gann headings), Forecasting and measurers, Shapes (with Brushes and Shapes headings) Annotations and Icons (Icons, Emojis and Stickers; see [Text and notes](drawing-annotations.md#icons-emojis-and-stickers)); more appear as more tools arrive.
 
-Open a family's list with the small chevron on its button, a long press (half a second) or **ArrowRight** while the button has focus. The list groups tools under headings. Click a tool to pick it, which also makes it the family's button. Only one list is open at a time. An outside click or resizing the window closes it. A line divides each section from the one above, and a tool with a keyboard shortcut shows it beside its name.
+Open a family's list with the arrow that shows beside its button on hover, a long press (half a second) or **ArrowRight** while the button has focus. The list groups tools under headings. Click a tool to pick it, which also makes it the family's button. Only one list is open at a time. An outside click or resizing the window closes it. A line divides each section from the one above, and a tool with a keyboard shortcut shows it beside its name.
 
 ![The Lines list with its shortcuts](../evidence/drawing-rail/drawing-rail-flyout-lines-desktop.png)
 
@@ -111,7 +113,7 @@ Click a drawing to select it, drag to move it and drag a handle to resize it. De
 
 The rail also has:
 
-- **Magnet**: snaps points to a bar's time and its open, high, low or close (a horizontal line snaps price only and a vertical line snaps time only). The button switches it off or on again with the strength you chose last (weak at first), and shows a W or an S on its icon. The small chevron beside it (or a long press, or the right arrow key) opens a menu of **Off**, **Weak magnet** and **Strong magnet**. The strong magnet snaps to the nearest open, high, low or close of the bar under the pointer, however far away. The weak magnet snaps only when the pointer is within about 10 pixels of one of those values and otherwise leaves the point where you put it. On a phone the same three modes sit in the drawing menu.
+- **Magnet**: snaps points to a bar's time and its open, high, low or close (a horizontal line snaps price only and a vertical line snaps time only). The button switches it off or on again with the strength you chose last (weak at first), and shows a W or an S on its icon. The arrow that shows beside it on hover (or a long press, or the right arrow key) opens a menu of **Off**, **Weak magnet** and **Strong magnet**. The strong magnet snaps to the nearest open, high, low or close of the bar under the pointer, however far away. The weak magnet snaps only when the pointer is within about 10 pixels of one of those values and otherwise leaves the point where you put it. On a phone the same three modes sit in the drawing menu.
 - **Stay in drawing mode**: after each drawing the tool stays picked, so the next press starts another one. Escape or picking another tool returns to the cursor, and the Measure still goes back to the cursor after one use.
 - **Lock all drawings**: no drawing can be moved or resized, and none shows handles. You can still select, right-click and delete them. Turning it off restores each drawing's own lock (see the right-click menu).
 - **Hide all drawings**: hides every drawing without deleting it.
