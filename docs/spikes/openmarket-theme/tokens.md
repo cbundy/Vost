@@ -207,6 +207,8 @@ The sizes of the page frame, from the sheets (`Navbar-*.css`, `chart-*.css`, `Tr
 
 ### Left tool sidebar
 
+Frame reference, with sizes, colours, rows and animation timings measured from the owner's toolbar recording: [`../openmarket-toolbar/README.md`](../openmarket-toolbar/README.md).
+
 | Part | Value | Source (sheet, selector) |
 |---|---|---|
 | Sidebar | 53px wide, padding `4px 0 4px 3px`, 1px right border (`--floating-toolbar-divider`, fallback `rgba(255,255,255,.08)`); collapsed 16px wide with no padding | `chart-*.css` `.tool-sidebar`, `.tool-sidebar--hidden` |
