@@ -3,12 +3,11 @@ export function isStrategyMakerPath(pathname: string): boolean {
   return pathname === '/strategy-maker' || pathname === '/strategy-maker/';
 }
 
-/** True for `/webgl` and `/webgl/` only (exact, case-sensitive): the chart app on the WebGL chart engine. */
-export function isWebglPath(pathname: string): boolean {
-  return pathname === '/webgl' || pathname === '/webgl/';
-}
+/** The addresses that open the chart app on a chart engine of their own, besides `/`. */
+export const ENGINE_PAGES = ['/webgl', '/webgl2', '/webgl3', '/webgl4', '/webgl5', '/webgl6', '/webgl7'] as const;
+export type EnginePage = (typeof ENGINE_PAGES)[number];
 
-/** True for `/webgl2` and `/webgl2/` only (exact, case-sensitive): the chart app on the second WebGL chart engine. */
-export function isWebgl2Path(pathname: string): boolean {
-  return pathname === '/webgl2' || pathname === '/webgl2/';
+/** The engine page at this path, with or without one trailing slash (exact, case-sensitive); undefined otherwise. */
+export function enginePageFor(pathname: string): EnginePage | undefined {
+  return ENGINE_PAGES.find((page) => pathname === page || pathname === `${page}/`);
 }

@@ -3,56 +3,84 @@ import path from 'node:path';
 import * as lwc from 'lightweight-charts';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHART_ENGINES, chartEngine, createChart, createSeriesMarkers, engineForPath, setChartEngine, type ChartEngineId } from './chartEngine';
+import { CHART_ENGINE_LOADERS, chartEngine, createChart, createSeriesMarkers, engineForPath, loadChartEngine, type ChartEngine, type ChartEngineId } from './chartEngine';
 
-const IDS: ChartEngineId[] = ['lwc', 'webgl', 'webgl2'];
+const IDS: ChartEngineId[] = ['lwc', 'webgl', 'vela', 'ferrochart', 'alphacharts', 'tradecanvas', 'tapedelta'];
 
-afterEach(() => {
-  setChartEngine('lwc');
+/** An engine that records what is asked of it. */
+function fakeEngine() {
+  const chart = {} as lwc.IChartApi;
+  const markers = {} as lwc.ISeriesMarkersPluginApi<lwc.Time>;
+  const makeChart = vi.fn(() => chart);
+  const makeMarkers = vi.fn(() => markers);
+  const engine: ChartEngine = { createChart: makeChart, createSeriesMarkers: makeMarkers as never };
+  return { engine, chart, markers, makeChart, makeMarkers };
+}
+
+/** Makes a chart and a marker set through the switch and checks that `fake` made both. */
+function expectMadeBy(fake: ReturnType<typeof fakeEngine>) {
+  const el = {} as HTMLElement;
+  const options = { autoSize: true };
+  const series = {} as lwc.ISeriesApi<'Line'>;
+  expect(createChart(el, options)).toBe(fake.chart);
+  expect(createSeriesMarkers(series, [])).toBe(fake.markers);
+  expect(fake.makeChart).toHaveBeenLastCalledWith(el, options);
+  expect(fake.makeMarkers).toHaveBeenLastCalledWith(series, []);
+}
+
+afterEach(async () => {
   vi.restoreAllMocks();
+  await loadChartEngine('lwc');
 });
 
 describe('engineForPath', () => {
-  it('picks the engine from the page address', () => {
-    expect(['/', '/strategy-maker'].map(engineForPath)).toEqual(['lwc', 'lwc']);
-    expect(['/webgl', '/webgl/'].map(engineForPath)).toEqual(['webgl', 'webgl']);
-    expect(['/webgl2', '/webgl2/'].map(engineForPath)).toEqual(['webgl2', 'webgl2']);
+  it('picks the engine from the page address, with or without the trailing slash', () => {
+    const pages: [string, ChartEngineId][] = [
+      ['/webgl', 'webgl'],
+      ['/webgl2', 'vela'],
+      ['/webgl3', 'ferrochart'],
+      ['/webgl4', 'alphacharts'],
+      ['/webgl5', 'tradecanvas'],
+      ['/webgl6', 'tapedelta'],
+      ['/webgl7', 'lwc'],
+    ];
+    expect(engineForPath('/')).toBe('lwc');
+    for (const [page, id] of pages) expect([page, engineForPath(page), engineForPath(`${page}/`)]).toEqual([page, id, id]);
+  });
+  it('gives any other address lightweight-charts', () => {
+    for (const p of ['/webgl8', '/WebGL3', '/webgl3/x', '/webgl3//', '/strategy-maker', '']) expect([p, engineForPath(p)]).toEqual([p, 'lwc']);
   });
 });
 
 describe('the chosen engine', () => {
-  it('is lightweight-charts until one is set', () => {
+  it('is lightweight-charts until one is loaded', () => {
     expect(chartEngine()).toBe('lwc');
   });
-  it('round-trips', () => {
+  it('is lightweight-charts for every id today', async () => {
+    expect(Object.keys(CHART_ENGINE_LOADERS)).toEqual(IDS);
     for (const id of IDS) {
-      setChartEngine(id);
+      const loaded = await CHART_ENGINE_LOADERS[id]();
+      expect(loaded.createChart).toBe(lwc.createChart);
+      expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
+    }
+  });
+  it('makes the charts and the markers once loaded', async () => {
+    for (const id of IDS) {
+      const fake = fakeEngine();
+      vi.spyOn(CHART_ENGINE_LOADERS, id).mockResolvedValue(fake.engine);
+      await loadChartEngine(id);
       expect(chartEngine()).toBe(id);
+      expectMadeBy(fake);
     }
   });
-  it('is lightweight-charts for every id today', () => {
-    for (const id of IDS) {
-      expect(CHART_ENGINES[id].createChart).toBe(lwc.createChart);
-      expect(CHART_ENGINES[id].createSeriesMarkers).toBe(lwc.createSeriesMarkers);
-    }
-  });
-  it('makes the charts and the markers', () => {
-    for (const id of IDS) {
-      const chart = {} as lwc.IChartApi;
-      const markers = {} as lwc.ISeriesMarkersPluginApi<lwc.Time>;
-      const makeChart = vi.fn(() => chart);
-      const makeMarkers = vi.fn(() => markers);
-      vi.spyOn(CHART_ENGINES, id, 'get').mockReturnValue({ createChart: makeChart, createSeriesMarkers: makeMarkers as never });
-      setChartEngine(id);
-      const el = {} as HTMLElement;
-      const options = { autoSize: true };
-      const series = {} as lwc.ISeriesApi<'Line'>;
-      expect(createChart(el, options)).toBe(chart);
-      expect(createSeriesMarkers(series, [])).toBe(markers);
-      expect(makeChart).toHaveBeenCalledWith(el, options);
-      expect(makeMarkers).toHaveBeenCalledWith(series, []);
-      vi.restoreAllMocks();
-    }
+  it('stays as it was when a load fails', async () => {
+    const before = fakeEngine();
+    vi.spyOn(CHART_ENGINE_LOADERS, 'vela').mockResolvedValue(before.engine);
+    await loadChartEngine('vela');
+    vi.spyOn(CHART_ENGINE_LOADERS, 'ferrochart').mockRejectedValue(new Error('chunk not found'));
+    await expect(loadChartEngine('ferrochart')).rejects.toThrow('chunk not found');
+    expect(chartEngine()).toBe('vela');
+    expectMadeBy(before);
   });
 });
 
@@ -112,5 +140,31 @@ describe('client sources', () => {
     expect(bypasses(`export * ${from};`)).toEqual(['export *']);
     expect(bypasses("const lwc = await import('lightweight-charts');")).toEqual(['dynamic import']);
     expect(bypasses(`import type { IChartApi } ${from};\nimport { LineStyle, type Time } ${from};`)).toEqual([]);
+  });
+});
+
+/** What the switch may import statically: any other module here would ship its engine to every page. */
+const STATIC_IMPORTS = new Set(['lightweight-charts', './route']);
+
+/** The modules a source file imports or re-exports at load time (type-only and dynamic imports aside). */
+function staticImports(source: string): string[] {
+  const file = ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+  return file.statements.flatMap((node) => {
+    const typeOnly = ts.isImportDeclaration(node) ? !!node.importClause?.isTypeOnly : ts.isExportDeclaration(node) && node.isTypeOnly;
+    if (typeOnly || !(ts.isImportDeclaration(node) || ts.isExportDeclaration(node))) return [];
+    return node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier) ? [node.moduleSpecifier.text] : [];
+  });
+}
+
+describe('the engine switch', () => {
+  it('statically imports no chart package but lightweight-charts', () => {
+    const imports = staticImports(readFileSync(SWITCH, 'utf8'));
+    expect(imports).toContain('lightweight-charts');
+    expect(imports.filter((m) => !STATIC_IMPORTS.has(m))).toEqual([]);
+  });
+
+  it('the check sees every static import, and no other (fixtures)', () => {
+    expect(staticImports("import a from 'a';\nimport 'b';\nimport * as c from 'c';\nexport { d } from 'd';\nexport * from 'e';")).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(staticImports("import type { A } from 'a';\nexport type { B } from 'b';\nconst c = () => import('c');\nexport const d = 1;")).toEqual([]);
   });
 });
