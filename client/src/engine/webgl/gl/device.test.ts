@@ -87,3 +87,34 @@ describe('the device', () => {
     expect(names(gl.calls)).toContain('draw');
   });
 });
+
+describe('a layer', () => {
+  const canvas = { width: 100, height: 50 } as HTMLCanvasElement;
+
+  it('uploads the canvas each time it is drawn, with one program for every layer', () => {
+    const { gl, device } = setup();
+    gl.take();
+    const [a, b] = [device.createLayer(), device.createLayer()];
+    expect(names(gl.take()).filter((n) => n === 'createProgram')).toHaveLength(1);
+    a.draw(canvas, REGION);
+    b.draw(canvas, REGION);
+    expect(names(gl.take())).toEqual(['textureSource', 'drawTexture', 'textureSource', 'drawTexture']);
+    a.dispose();
+    expect(names(gl.take())).toEqual(['deleteTexture']);
+  });
+
+  it('draws nothing while the context is lost, is rebuilt on restore and freed with the device', () => {
+    const { gl, device } = setup();
+    const layer = device.createLayer();
+    gl.lose();
+    gl.take();
+    layer.draw(canvas, REGION);
+    expect(gl.calls).toEqual([]);
+    gl.restore();
+    gl.take();
+    layer.draw(canvas, REGION);
+    expect(names(gl.take())).toEqual(['textureSource', 'drawTexture']);
+    device.dispose();
+    expect(gl.live()).toEqual([]);
+  });
+});

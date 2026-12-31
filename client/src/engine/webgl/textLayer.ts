@@ -1,6 +1,6 @@
 /**
- * The text canvas: price and time axis labels, last value labels and the axis borders, placed as lightweight-charts
- * places them. Everything is in CSS pixels; the context is scaled to the device's.
+ * The text canvas: price and time axis labels, last value labels, primitives' labels and the axis borders, placed as
+ * lightweight-charts places them. Positions are in CSS pixels; the context is scaled to the device's.
  */
 import { parseColor } from './geometry/color';
 
@@ -42,11 +42,55 @@ export interface AxisLabel {
   title: string;
 }
 
+/** A primitive's label on a price axis. */
+export interface ValueLabel {
+  /** From the top of the pane. */
+  y: number;
+  /** It stays at `y` whatever else is there. */
+  fixed: boolean;
+  text: string;
+  textColor: string;
+  backColor: string;
+  tickVisible: boolean;
+}
+
+/** A primitive's label on the time axis. */
+export interface TimeAxisLabel {
+  /** From the left of the panes. */
+  x: number;
+  text: string;
+  textColor: string;
+  backColor: string;
+  tickVisible: boolean;
+}
+
+/** A title beside its axis, kept so that it can be written again over what primitives draw on top. */
+export interface TitleBox {
+  /** The pane it is in, which clips it. */
+  top: number;
+  height: number;
+  x: number;
+  y: number;
+  width: number;
+  boxHeight: number;
+  text: string;
+  background: string;
+  color: string;
+}
+
+/** What primitives draw on an axis themselves, under its text (`bottom`) or over its tick marks (`normal`). */
+export type AxisViews = (zOrder: 'bottom' | 'normal', area: { x: number; y: number; width: number; height: number }) => void;
+
 export interface PriceAxis {
   marks: readonly { y: number; label: string }[];
-  labels: readonly AxisLabel[];
+  /** In the order of their sources on the scale. */
+  labels: readonly (AxisLabel | ValueLabel)[];
+  /** Whether labels are moved apart, and the y they are moved away from. */
+  alignLabels: boolean;
+  center: number;
   borderVisible: boolean;
   borderColor: string;
+  views?: AxisViews;
 }
 
 export interface AxesInput {
@@ -64,6 +108,8 @@ export interface AxesInput {
     marks: readonly { x: number; label: string; bold: boolean }[];
     borderVisible: boolean;
     borderColor: string;
+    labels?: readonly TimeAxisLabel[];
+    views?: AxisViews;
   } | null;
 }
 
@@ -85,58 +131,224 @@ export function clipped(ctx: CanvasRenderingContext2D, x: number, y: number, wid
   ctx.restore();
 }
 
-function priceAxis(ctx: CanvasRenderingContext2D, input: AxesInput, axis: PriceAxis, side: 'left' | 'right', top: number, height: number): void {
+interface Placed {
+  /** Where it asks to be. */
+  coordinate: number;
+  /** Where it is drawn. */
+  y: number;
+  height: number;
+}
+
+/** The library's `recalculateOverlapping`: each label clear of the one before it, away from the centre. */
+function spread(labels: Placed[], direction: 1 | -1, paneHeight: number): void {
+  if (!labels.length) return;
+  let groupStart = 0;
+  const first = labels[0];
+  let space = Math.max(0, direction * (paneHeight / 2 - first.y) + first.height / 2);
+  for (let i = 1; i < labels.length; i++) {
+    const label = labels[i];
+    const previous = labels[i - 1];
+    const { height } = previous;
+    const overlaps = direction === 1 ? label.y > previous.y - height : label.y < previous.y + height;
+    if (!overlaps) {
+      groupStart = i;
+      space = direction === 1 ? previous.y - height - label.y : label.y - (previous.y + height);
+      continue;
+    }
+    label.y = previous.y - height * direction;
+    const edge = label.y - (direction * height) / 2;
+    const outside = direction === 1 ? edge < 0 : edge > paneHeight;
+    if (outside && space > 0) {
+      // The whole group moves back into view, as far as there is room behind it.
+      const shift = Math.min(direction === 1 ? -1 - edge : edge - paneHeight, space);
+      for (let k = groupStart; k < labels.length; k++) labels[k].y += direction * shift;
+      space -= shift;
+    }
+  }
+}
+
+/** The library's `_fixLabelOverlap`: moves the labels of one axis of a pane so that none covers another. */
+export function fixLabelOverlap(labels: Placed[], center: number, paneHeight: number): void {
+  const top = labels.filter((l) => l.coordinate <= center).sort((a, b) => b.coordinate - a.coordinate);
+  const bottom = labels.filter((l) => l.coordinate > center);
+  // The label nearest the centre holds both halves apart.
+  if (top.length && bottom.length) bottom.push(top[0]);
+  bottom.sort((a, b) => a.coordinate - b.coordinate);
+  for (const label of labels) {
+    const half = Math.floor(label.height / 2);
+    const at = label.coordinate;
+    if (at > -half && at < half) label.y = half;
+    if (at > paneHeight - half && at < paneHeight + half) label.y = paneHeight - half;
+  }
+  spread(top, 1, paneHeight);
+  spread(bottom, -1, paneHeight);
+}
+
+/** A primitive's price label: its box snapped to device pixels as the library snaps it, with the tick into it. */
+function valueLabel(ctx: CanvasRenderingContext2D, input: AxesInput, label: ValueLabel, y: number, right: boolean, edge: number, top: number): void {
+  const { dpr, font } = input;
+  const space = padding(font.size);
+  ctx.font = fontString(font);
+  const width = Math.round((BORDER + 2 * space + TICK + Math.ceil(ctx.measureText(label.text).width)) * dpr);
+  const tickHeight = Math.max(1, Math.floor(dpr));
+  let height = Math.round((font.size + (9 * font.size) / 12) * dpr);
+  if (height % 2 !== tickHeight % 2) height += 1;
+  const middle = Math.round((top + y) * dpr) - Math.floor(dpr * 0.5);
+  const boxTop = Math.floor(middle + tickHeight / 2 - height / 2);
+  const inside = Math.round(edge * dpr);
+  const radius = 2 * dpr;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = label.backColor;
+  ctx.beginPath();
+  // Only the corners away from the pane are round.
+  ctx.roundRect(right ? inside : inside - width, boxTop, width, height, right ? [0, radius, radius, 0] : [radius, 0, 0, radius]);
+  ctx.fill();
+  if (label.tickVisible) {
+    ctx.fillStyle = label.textColor;
+    const tick = Math.round(TICK * dpr);
+    ctx.fillRect(right ? inside : inside - tick, middle, tick, tickHeight);
+  }
+  ctx.restore();
+  ctx.fillStyle = label.textColor;
+  ctx.textAlign = right ? 'left' : 'right';
+  ctx.fillText(label.text, right ? edge + TICK + space : edge - TICK - space, (boxTop + height / 2) / dpr);
+}
+
+export function drawTitle(ctx: CanvasRenderingContext2D, font: TextFont, title: TitleBox): void {
+  ctx.font = fontString(font);
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = title.background;
+  ctx.fillRect(title.x, title.y - title.boxHeight / 2, title.width, title.boxHeight);
+  ctx.fillStyle = title.color;
+  ctx.textAlign = 'center';
+  ctx.fillText(title.text, title.x + title.width / 2, title.y);
+}
+
+function priceAxis(
+  ctx: CanvasRenderingContext2D,
+  input: AxesInput,
+  axis: PriceAxis,
+  side: 'left' | 'right',
+  top: number,
+  height: number,
+  titles: TitleBox[],
+): void {
   const right = side === 'right';
   const width = right ? input.rightAxisWidth : input.leftAxisWidth;
   /** The axis' edge against the panes. */
   const edge = right ? input.leftAxisWidth + input.paneWidth : input.leftAxisWidth;
   const inset = TICK + padding(input.font.size);
+  const area = { x: right ? edge : 0, y: top, width, height };
   if (axis.borderVisible) {
     ctx.fillStyle = axis.borderColor;
     ctx.fillRect(right ? edge : edge - BORDER, top, BORDER, height);
   }
-  clipped(ctx, right ? edge : 0, top, width, height, () => {
+  axis.views?.('bottom', area);
+  clipped(ctx, area.x, top, width, height, () => {
     ctx.font = fontString(input.font);
     ctx.fillStyle = input.textColor;
     ctx.textAlign = right ? 'left' : 'right';
     for (const mark of axis.marks) ctx.fillText(mark.label, Math.round(right ? edge + inset : edge - inset), top + mark.y);
   });
+  axis.views?.('normal', area);
 
   const boxHeight = input.font.size + (5 * input.font.size) / 12;
-  for (const label of axis.labels) {
+  const placed = axis.labels.map((label) => ({
+    label,
+    coordinate: label.y,
+    y: label.y,
+    height: 'text' in label ? input.font.size + (9 * input.font.size) / 12 : boxHeight,
+  }));
+  if (axis.alignLabels) {
+    fixLabelOverlap(
+      placed.filter(({ label }) => !('text' in label) || !label.fixed),
+      axis.center,
+      height,
+    );
+  }
+  for (const { label, y } of placed) {
+    if ('text' in label) {
+      if (label.text) clipped(ctx, area.x, top, width, height, () => valueLabel(ctx, input, label, y, right, edge, top));
+      continue;
+    }
     const { background, text } = contrast(label.color);
-    const middle = top + label.y;
+    const middle = top + y;
     const box = (words: string, inAxis: boolean) => {
       ctx.font = fontString(input.font);
       const boxWidth = Math.ceil(BORDER + 2 * padding(input.font.size) + (inAxis ? TICK : 0) + ctx.measureText(words).width);
       // In the axis the box starts at the edge; in the pane it ends there.
       const x = inAxis === right ? edge : edge - boxWidth;
-      ctx.fillStyle = background;
-      ctx.fillRect(x, middle - boxHeight / 2, boxWidth, boxHeight);
-      ctx.fillStyle = text;
-      ctx.textAlign = 'center';
-      ctx.fillText(words, x + boxWidth / 2, middle);
+      return { top, height, x, y: middle, width: boxWidth, boxHeight, text: words, background, color: text };
     };
     clipped(ctx, 0, top, input.width, height, () => {
-      if (label.value !== null) box(label.value, true);
-      if (label.title) box(label.title, false);
+      if (label.value !== null) drawTitle(ctx, input.font, box(label.value, true));
+      if (label.title) {
+        const title = box(label.title, false);
+        titles.push(title);
+        drawTitle(ctx, input.font, title);
+      }
     });
   }
 }
 
-export function drawAxes(ctx: CanvasRenderingContext2D, input: AxesInput): void {
+/** A primitive's label on the time axis, kept within the axis at both ends. */
+function timeAxisLabel(ctx: CanvasRenderingContext2D, input: AxesInput, label: TimeAxisLabel, top: number): void {
+  const { dpr, font, leftAxisWidth, paneWidth } = input;
+  ctx.font = fontString(font);
+  const textWidth = Math.round(ctx.measureText(label.text).width);
+  if (textWidth <= 0) return;
+  const unit = font.size / 12;
+  const margin = 9 * unit;
+  const width = textWidth + 2 * margin;
+  let at = label.x;
+  let left = Math.floor(at - width / 2) + 0.5;
+  if (left < 0) {
+    at -= left;
+    left = Math.floor(at - width / 2) + 0.5;
+  } else if (left + width > paneWidth) {
+    at -= left + width - paneWidth;
+    left = Math.floor(at - width / 2) + 0.5;
+  }
+  const x = leftAxisWidth + left;
+  const height = Math.ceil(BORDER + TICK + 3 * unit + font.size + 3 * unit);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = label.backColor;
+  const x1 = Math.round(x * dpr);
+  const y1 = Math.round(top * dpr);
+  ctx.beginPath();
+  ctx.roundRect(x1, y1, Math.round((x + width) * dpr) - x1, Math.round((top + height) * dpr) - y1, [0, 0, 2 * dpr, 2 * dpr]);
+  ctx.fill();
+  if (label.tickVisible) {
+    const tickWidth = Math.max(1, Math.floor(dpr));
+    ctx.fillStyle = label.textColor;
+    ctx.fillRect(Math.round((leftAxisWidth + label.x) * dpr) - Math.floor(dpr * 0.5), y1, tickWidth, Math.round(TICK * dpr));
+  }
+  ctx.restore();
+  ctx.fillStyle = label.textColor;
+  ctx.textAlign = 'left';
+  ctx.fillText(label.text, x + margin, top + BORDER + TICK + 3 * unit + font.size / 2);
+}
+
+/** Draws the axes; returns each pane's titles. */
+export function drawAxes(ctx: CanvasRenderingContext2D, input: AxesInput): TitleBox[][] {
   ctx.setTransform(input.dpr, 0, 0, input.dpr, 0, 0);
   ctx.textBaseline = 'middle';
-  for (const pane of input.panes) {
-    if (pane.left) priceAxis(ctx, input, pane.left, 'left', pane.top, pane.height);
-    if (pane.right) priceAxis(ctx, input, pane.right, 'right', pane.top, pane.height);
-  }
+  const titles = input.panes.map((pane) => {
+    const own: TitleBox[] = [];
+    if (pane.left) priceAxis(ctx, input, pane.left, 'left', pane.top, pane.height, own);
+    if (pane.right) priceAxis(ctx, input, pane.right, 'right', pane.top, pane.height, own);
+    return own;
+  });
   const { time } = input;
-  if (!time) return;
+  if (!time) return titles;
   if (time.borderVisible) {
     ctx.fillStyle = time.borderColor;
     ctx.fillRect(0, time.top, input.width, BORDER);
   }
+  const area = { x: input.leftAxisWidth, y: time.top, width: input.paneWidth, height: time.height };
+  time.views?.('bottom', area);
   clipped(ctx, input.leftAxisWidth, time.top, input.paneWidth, time.height, () => {
     const y = time.top + BORDER + TICK + (3 * input.font.size) / 12 + input.font.size / 2;
     ctx.textAlign = 'center';
@@ -146,4 +358,9 @@ export function drawAxes(ctx: CanvasRenderingContext2D, input: AxesInput): void 
       ctx.fillText(mark.label, input.leftAxisWidth + mark.x, y);
     }
   });
+  time.views?.('normal', area);
+  clipped(ctx, area.x, area.y, area.width, area.height, () => {
+    for (const label of time.labels ?? []) if (label.text) timeAxisLabel(ctx, input, label, time.top);
+  });
+  return titles;
 }

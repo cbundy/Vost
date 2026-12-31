@@ -7,7 +7,7 @@ import { createGlDevice } from '../gl/device';
 import { fakeGl } from '../gl/fakeGl';
 
 export interface Draw {
-  op: 'fillText' | 'fillRect' | 'drawImage' | 'clearRect' | 'stroke' | 'fill';
+  op: 'fillText' | 'strokeText' | 'fillRect' | 'strokeRect' | 'drawImage' | 'clearRect' | 'putImageData' | 'stroke' | 'fill';
   /** A stroke's path, or the centre of each circle of a fill. */
   path?: [number, number][];
   lineWidth?: number;
@@ -24,13 +24,22 @@ export interface Draw {
   textAlign: string;
 }
 
+/** A call that shapes where drawing lands: `setTransform`, `rect`, `clip` and the like. */
+export interface ContextCall {
+  name: string;
+  args: unknown[];
+}
+
 /** Pixels per character of any text. */
 export const CHAR_WIDTH = 7;
 
 function fakeContext() {
   const draws: Draw[] = [];
-  let state = { font: '10px sans-serif', fillStyle: '#000', textAlign: 'start', textBaseline: 'alphabetic', strokeStyle: '#000', lineWidth: '1', lineCap: 'butt' };
+  let state = { font: '10px sans-serif', fillStyle: '#000', textAlign: 'start', textBaseline: 'alphabetic', strokeStyle: '#000', lineWidth: '1', lineCap: 'butt', lineJoin: 'miter', globalAlpha: '1', imageSmoothingEnabled: 'true' };
   const saved: (typeof state)[] = [];
+  const log: ContextCall[] = [];
+  const note = (name: string, ...args: unknown[]) => void log.push({ name, args });
+  const gradient = () => ({ addColorStop() {} });
   let path: [number, number][] = [];
   let radius: number | undefined;
   let dash: number[] = [];
@@ -38,13 +47,21 @@ function fakeContext() {
     draws.push({ ...draw, font: state.font, fillStyle: state.fillStyle, textAlign: state.textAlign });
   const context = {
     draws,
+    log,
     take: (): Draw[] => draws.splice(0),
-    save: () => void saved.push({ ...state }),
-    restore: () => void (state = saved.pop() ?? state),
+    save() {
+      note('save');
+      saved.push({ ...state });
+    },
+    restore() {
+      note('restore');
+      state = saved.pop() ?? state;
+    },
     beginPath() {
       path = [];
       radius = undefined;
     },
+    closePath() {},
     moveTo: (x: number, y: number) => void path.push([x, y]),
     lineTo: (x: number, y: number) => void path.push([x, y]),
     arc: (x: number, y: number, r: number) => {
@@ -54,16 +71,37 @@ function fakeContext() {
     setLineDash: (next: number[]) => void (dash = next),
     stroke: () => void draws.push({ op: 'stroke', x: path[0][0], y: path[0][1], path: [...path], lineWidth: Number(state.lineWidth), dash, font: state.font, fillStyle: state.strokeStyle, textAlign: state.textAlign }),
     fill: () => void record({ op: 'fill', x: path[0][0], y: path[0][1], path: [...path], radius }),
-    rect() {},
-    clip() {},
-    setTransform() {},
+    bezierCurveTo: (_x1: number, _y1: number, _x2: number, _y2: number, x: number, y: number) => void path.push([x, y]),
+    quadraticCurveTo: (_x1: number, _y1: number, x: number, y: number) => void path.push([x, y]),
+    arcTo: (_x1: number, _y1: number, x: number, y: number) => void path.push([x, y]),
+    ellipse: (x: number, y: number) => void path.push([x, y]),
+    rect: (x: number, y: number, width: number, height: number) => {
+      path.push([x, y]);
+      note('rect', x, y, width, height);
+    },
+    roundRect: (x: number, y: number, width: number, height: number, radii?: unknown) => {
+      path.push([x, y]);
+      note('roundRect', x, y, width, height, radii);
+    },
+    clip: () => note('clip'),
+    setTransform: (...args: number[]) => note('setTransform', ...args),
+    translate: (x: number, y: number) => note('translate', x, y),
+    rotate: (angle: number) => note('rotate', angle),
+    scale: (x: number, y: number) => note('scale', x, y),
+    transform: (...args: number[]) => note('transform', ...args),
+    createLinearGradient: gradient,
+    createRadialGradient: gradient,
+    createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+    putImageData: (image: unknown, x: number, y: number) => void record({ op: 'putImageData', image, x, y }),
+    strokeRect: (x: number, y: number, width: number, height: number) => void record({ op: 'strokeRect', x, y, width, height }),
+    strokeText: (text: string, x: number, y: number) => void record({ op: 'strokeText', text, x, y }),
     clearRect: (x: number, y: number, width: number, height: number) => void record({ op: 'clearRect', x, y, width, height }),
     fillRect: (x: number, y: number, width: number, height: number) => void record({ op: 'fillRect', x, y, width, height }),
     fillText: (text: string, x: number, y: number) => void record({ op: 'fillText', text, x, y }),
     drawImage: (image: unknown, x: number, y: number) => void record({ op: 'drawImage', image, x, y }),
     measureText: (text: string) => ({ width: text.length * CHAR_WIDTH }),
   };
-  for (const key of ['font', 'fillStyle', 'textAlign', 'textBaseline', 'strokeStyle', 'lineWidth', 'lineCap'] as const) {
+  for (const key of ['font', 'fillStyle', 'textAlign', 'textBaseline', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'globalAlpha', 'imageSmoothingEnabled'] as const) {
     Object.defineProperty(context, key, { get: () => state[key], set: (value: string) => void (state[key] = value) });
   }
   return context;

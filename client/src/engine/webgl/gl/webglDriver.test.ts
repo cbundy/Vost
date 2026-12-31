@@ -31,6 +31,23 @@ describe('the WebGL driver', () => {
     expect(calls.at(-1)).toEqual(['drawArrays', 'TRIANGLES', 0, 3]);
   });
 
+  it('uploads a canvas premultiplied and draws it texel for pixel', () => {
+    const { gl, calls } = stubContext();
+    const driver = webglDriver(gl);
+    const source = {} as HTMLCanvasElement;
+    driver.textureSource({}, source);
+    expect(calls).toContainEqual(['pixelStorei', 'UNPACK_PREMULTIPLY_ALPHA_WEBGL', true]);
+    expect(calls).toContainEqual(['texImage2D', 'TEXTURE_2D', 0, 'RGBA', 'RGBA', 'UNSIGNED_BYTE', source]);
+    expect(calls).toContainEqual(['texParameteri', 'TEXTURE_2D', 'TEXTURE_MAG_FILTER', 'NEAREST']);
+    // Left as it was for the textures made of plain arrays.
+    expect(calls.filter((c) => c[0] === 'pixelStorei').at(-1)).toEqual(['pixelStorei', 'UNPACK_PREMULTIPLY_ALPHA_WEBGL', false]);
+    const program = driver.createProgram(driver.createShader('vertex', 'v'), driver.createShader('fragment', 'f'));
+    driver.drawTexture(program, driver.createBuffer(), {}, { x: 10, y: 20, width: 100, height: 50 });
+    expect(calls).toContainEqual(['viewport', 10, 130, 100, 50]);
+    expect(calls).toContainEqual(['blendFunc', 'ONE', 'ONE_MINUS_SRC_ALPHA']);
+    expect(calls.at(-1)).toEqual(['drawArrays', 'TRIANGLES', 0, 6]);
+  });
+
   it('uploads a part at its byte offset', () => {
     const { gl, calls } = stubContext();
     const data = new Float32Array(2);

@@ -1,10 +1,10 @@
 /**
- * Owns every GPU resource of one canvas: the program, the meshes' buffers and the textures. Each resource keeps what it
+ * Owns every GPU resource of one canvas: the programs, the meshes' buffers, the textures and the layers. Each resource keeps what it
  * was made from, so a lost context is rebuilt here without the callers doing anything.
  */
-import type { BufferHandle, GlDriver, ProgramHandle, Region, TextureHandle } from './driver';
-import { VERTEX_FLOATS } from './format';
-import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
+import type { BufferHandle, GlDriver, ProgramHandle, Region, TextureHandle, TextureSource } from './driver';
+import { QUAD, VERTEX_FLOATS } from './format';
+import { FRAGMENT_SHADER, TEXTURE_FRAGMENT_SHADER, TEXTURE_VERTEX_SHADER, VERTEX_SHADER } from './shaders';
 
 /** The canvas events the device listens to. */
 export type ContextEventTarget = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
@@ -29,10 +29,18 @@ export interface GlTexture {
   dispose(): void;
 }
 
+/** A texture that takes a canvas' picture each time it is drawn. */
+export interface GlLayer {
+  /** Uploads the canvas as it is now and blends it over the region. */
+  draw(source: TextureSource, region: Region): void;
+  dispose(): void;
+}
+
 export interface GlDevice {
   readonly lost: boolean;
   createMesh(): GlMesh;
   createTexture(width: number, height: number, rgba: Uint8Array): GlTexture;
+  createLayer(): GlLayer;
   /** Starts a frame on a transparent canvas. */
   clear(): void;
   dispose(): void;
@@ -51,13 +59,18 @@ export function createGlDevice(canvas: ContextEventTarget, driver: GlDriver, rep
   let lost = driver.isContextLost();
   let disposed = false;
 
-  function buildProgram(): void {
-    const vertex = driver.createShader('vertex', VERTEX_SHADER);
-    const fragment = driver.createShader('fragment', FRAGMENT_SHADER);
-    program = driver.createProgram(vertex, fragment);
+  function link(vertexSource: string, fragmentSource: string): ProgramHandle {
+    const vertex = driver.createShader('vertex', vertexSource);
+    const fragment = driver.createShader('fragment', fragmentSource);
+    const linked = driver.createProgram(vertex, fragment);
     // The linked program keeps what it needs.
     driver.deleteShader(vertex);
     driver.deleteShader(fragment);
+    return linked;
+  }
+
+  function buildProgram(): void {
+    program = link(VERTEX_SHADER, FRAGMENT_SHADER);
   }
 
   function onLost(event: Event): void {
@@ -160,12 +173,68 @@ export function createGlDevice(canvas: ContextEventTarget, driver: GlDriver, rep
     return { dispose: () => resource.dispose() };
   }
 
+  /** The program and the quad every layer is drawn with, made when the first one is. */
+  let compositor: { program: ProgramHandle | null; quad: BufferHandle | null } | null = null;
+
+  function createCompositor() {
+    const shared: { program: ProgramHandle | null; quad: BufferHandle | null } = { program: null, quad: null };
+    const resource: Restorable = {
+      build() {
+        shared.program = link(TEXTURE_VERTEX_SHADER, TEXTURE_FRAGMENT_SHADER);
+        shared.quad = driver.createBuffer();
+        driver.bufferData(shared.quad, QUAD);
+      },
+      forget() {
+        shared.program = null;
+        shared.quad = null;
+      },
+      dispose() {
+        if (shared.quad) driver.deleteBuffer(shared.quad);
+        if (shared.program) driver.deleteProgram(shared.program);
+        resource.forget();
+        resources.delete(resource);
+      },
+    };
+    resources.add(resource);
+    if (!lost) resource.build();
+    return shared;
+  }
+
+  function createLayer(): GlLayer {
+    const shared = (compositor ??= createCompositor());
+    let texture: TextureHandle | null = null;
+    const resource: Restorable = {
+      build() {
+        texture = driver.createTexture();
+      },
+      forget() {
+        texture = null;
+      },
+      dispose() {
+        if (texture) driver.deleteTexture(texture);
+        texture = null;
+        resources.delete(resource);
+      },
+    };
+    resources.add(resource);
+    if (!lost) resource.build();
+    return {
+      draw(source, region) {
+        if (lost || !texture || !shared.program || !shared.quad || region.width <= 0 || region.height <= 0) return;
+        driver.textureSource(texture, source);
+        driver.drawTexture(shared.program, shared.quad, texture, region);
+      },
+      dispose: () => resource.dispose(),
+    };
+  }
+
   return {
     get lost() {
       return lost;
     },
     createMesh,
     createTexture,
+    createLayer,
     clear() {
       if (!lost && !disposed) driver.clear();
     },

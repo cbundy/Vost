@@ -31,8 +31,14 @@ export function createPaneApi(context: ChartContext, pane: Pane<Series>): IPaneA
     addSeries: ((definition: unknown, options?: object) =>
       context.addSeries(definition, options, index())) as IPaneApi<Time>['addSeries'],
     addCustomSeries: notImplemented('pane.addCustomSeries', '#793'),
-    attachPrimitive: notImplemented('pane.attachPrimitive', '#793'),
-    detachPrimitive: notImplemented('pane.detachPrimitive', '#793'),
+    attachPrimitive(primitive) {
+      if (index() < 0) throw new Error('Pane not found');
+      context.primitives.attach(api, primitive);
+      context.requestUpdate();
+    },
+    detachPrimitive(primitive) {
+      if (context.primitives.detach(api, primitive)) context.requestUpdate();
+    },
     setHeight: notImplemented('pane.setHeight', 'not used by the app'),
     moveTo: notImplemented('pane.moveTo', 'not used by the app'),
     setPreserveEmptyPane: notImplemented('pane.setPreserveEmptyPane', 'not used by the app'),

@@ -1,5 +1,5 @@
 import type { BufferHandle, GlDriver, ProgramHandle, Region, ShaderHandle, ShaderKind, TextureHandle } from './driver';
-import { VERTEX_FLOATS } from './format';
+import { QUAD, VERTEX_FLOATS } from './format';
 
 export type WebGlContext = WebGLRenderingContext | WebGL2RenderingContext;
 
@@ -14,6 +14,17 @@ const BYTES = Float32Array.BYTES_PER_ELEMENT;
 
 /** The driver over a real context. WebGL 1 and 2 share every call made here. */
 export function webglDriver(gl: WebGlContext): GlDriver {
+  /** Draws into, and only into, the region, blending premultiplied alpha over what is there. */
+  function into(region: Region): void {
+    // GL measures from the bottom of the canvas.
+    const bottom = gl.drawingBufferHeight - region.y - region.height;
+    gl.viewport(region.x, bottom, region.width, region.height);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(region.x, bottom, region.width, region.height);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // premultiplied alpha
+  }
+
   return {
     isContextLost: () => gl.isContextLost(),
 
@@ -73,6 +84,18 @@ export function webglDriver(gl: WebGlContext): GlDriver {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     },
 
+    textureSource(texture, source) {
+      gl.bindTexture(gl.TEXTURE_2D, texture as WebGLTexture);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      // Drawn texel for pixel, so no filtering can blur it; WebGL 1 also needs no mipmaps and clamping.
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    },
+
     clear() {
       gl.disable(gl.SCISSOR_TEST);
       gl.clearColor(0, 0, 0, 0);
@@ -81,13 +104,7 @@ export function webglDriver(gl: WebGlContext): GlDriver {
 
     drawTriangles(handle, buffer, vertexCount, region: Region) {
       const { program, position, color, resolution } = handle as Program;
-      // GL measures from the bottom of the canvas.
-      const bottom = gl.drawingBufferHeight - region.y - region.height;
-      gl.viewport(region.x, bottom, region.width, region.height);
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(region.x, bottom, region.width, region.height);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // premultiplied alpha
+      into(region);
       gl.useProgram(program);
       gl.uniform2f(resolution, region.width, region.height);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer as WebGLBuffer);
@@ -96,6 +113,17 @@ export function webglDriver(gl: WebGlContext): GlDriver {
       gl.enableVertexAttribArray(color);
       gl.vertexAttribPointer(color, 4, gl.FLOAT, false, VERTEX_FLOATS * BYTES, 2 * BYTES);
       gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    },
+
+    drawTexture(handle, quad, texture, region: Region) {
+      const { program, position } = handle as Program;
+      into(region);
+      gl.useProgram(program);
+      gl.bindTexture(gl.TEXTURE_2D, texture as WebGLTexture);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad as WebGLBuffer);
+      gl.enableVertexAttribArray(position);
+      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, QUAD.length / 2);
     },
   };
 }
