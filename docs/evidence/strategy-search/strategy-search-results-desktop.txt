@@ -1,509 +1,509 @@
-Tried 348,300 combinations: 31,932 met a target, 22,466 also held on unseen data.
+Tried 348,300 combinations: 30,654 met a target, 23,587 also held on unseen data.
 
 Many combinations were tried, so a result that meets a target can be luck. The ones that held on unseen data - the last part of each market, kept out of the search - are the ones to trust more.
 
 Ranked results
 Market	Timeframe	Strategy	Stop / take profit	Trades	Signals / 100 bars	Hit rate	R:R	Final equity	Max drawdown	Buy & hold	Held on unseen data	
+^FTSE	1d	MACD
+fast ema 4, slow ema 24, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	80%	5.95	2,810	2.2%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	80%	5.82	2,804	2.2%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 24, signal ema 5, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	80%	5.72	2,804	1.9%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	80%	5.60	2,800	1.9%	-6.0%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 24, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	75%	7.69	2,798	2.2%	-5.9%	yes	Open in Backtest
+^NDX	1d	SMA crossover
+fast period 2, slow period 10, long and short
+	1 ATR / 5R	20	4.7
+21 fired · 0.05 / day
+	85%	9.64	2,797	1.6%	-5.3%	yes	Open in Backtest
+^GSPC	1d	SMA crossover
+fast period 2, slow period 10, long and short
+	1 ATR / 5R	20	4.7
+21 fired · 0.05 / day
+	85%	9.64	2,797	1.6%	-5.3%	yes	Open in Backtest
 ^N225	1d	SMA crossover
 fast period 2, slow period 10, long and short
-	0.51% / 2.55%	21	4.7
+	1 ATR / 5R	20	4.7
 21 fired · 0.05 / day
-	81%	10.21	2,699	1.9%	3.0%	yes	Open in Backtest
+	85%	9.64	2,797	1.6%	-5.4%	yes	Open in Backtest
 ^FTSE	1d	SMA crossover
 fast period 2, slow period 10, long and short
-	0.51% / 2.55%	21	4.7
+	1 ATR / 5R	20	4.7
 21 fired · 0.05 / day
-	81%	10.18	2,690	1.9%	2.9%	yes	Open in Backtest
+	85%	9.64	2,797	1.6%	-6.0%	yes	Open in Backtest
 ^GDAXI	1d	SMA crossover
 fast period 2, slow period 10, long and short
+	1 ATR / 5R	20	4.7
+21 fired · 0.05 / day
+	85%	9.64	2,797	1.6%	-5.3%	yes	Open in Backtest
+^RUT	1d	SMA crossover
+fast period 2, slow period 10, long and short
+	1 ATR / 5R	20	4.7
+21 fired · 0.05 / day
+	85%	9.64	2,797	1.6%	-5.8%	yes	Open in Backtest
+^FCHI	1d	SMA crossover
+fast period 2, slow period 10, long and short
+	1 ATR / 5R	20	4.7
+21 fired · 0.05 / day
+	85%	9.64	2,797	1.6%	-5.2%	yes	Open in Backtest
+^DJI	1d	SMA crossover
+fast period 2, slow period 10, long and short
+	1 ATR / 5R	20	4.7
+21 fired · 0.05 / day
+	85%	9.64	2,797	1.6%	-5.3%	yes	Open in Backtest
+^HSI	1d	SMA crossover
+fast period 2, slow period 10, long and short
+	1 ATR / 5R	20	4.7
+21 fired · 0.05 / day
+	85%	9.64	2,797	1.6%	-5.9%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 24, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	75%	7.49	2,795	2.2%	-5.8%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	75%	7.47	2,792	2.2%	-5.9%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 24, signal ema 5, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.39	2,792	1.9%	-5.9%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 6, slow ema 16, signal ema 5, long and short
+	1 ATR / 5R	21	4.7
+21 fired · 0.05 / day
+	76%	5.51	2,789	1.9%	-6.0%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 24, signal ema 5, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.20	2,789	1.9%	-5.8%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	75%	7.29	2,789	2.2%	-5.8%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.19	2,788	1.9%	-5.9%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.01	2,785	1.9%	-5.8%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	80%	5.64	2,784	2.0%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 20, signal ema 5, long and short
+	1 ATR / 5R	21	4.7
+21 fired · 0.05 / day
+	76%	5.19	2,777	1.9%	-6.0%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.24	2,773	2.0%	-5.9%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.06	2,769	2.0%	-5.8%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 16, signal ema 9, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	81%	10.08	2,663	1.9%	2.6%	yes	Open in Backtest
+	76%	5.46	2,768	2.2%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	80%	5.88	2,767	1.9%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 8, slow ema 16, signal ema 5, long and short
+	0.51% / 2.55%	21	4.7
+21 fired · 0.05 / day
+	76%	5.57	2,762	2.2%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 16, signal ema 9, long and short
+	1 ATR / 5R	21	4.7
+21 fired · 0.05 / day
+	76%	5.25	2,758	2.1%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 8, slow ema 16, signal ema 5, long and short
+	1 ATR / 5R	21	4.7
+21 fired · 0.05 / day
+	76%	5.36	2,757	1.9%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	80%	4.85	2,756	2.6%	-6.0%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.54	2,755	1.9%	-5.9%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 6, slow ema 20, signal ema 5, long and short
+	0.51% / 2.55%	21	4.7
+21 fired · 0.05 / day
+	76%	5.09	2,755	2.2%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	80%	4.66	2,754	2.3%	-6.0%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.34	2,752	1.9%	-5.8%	yes	Open in Backtest
 ^NDX	1d	SMA crossover
 fast period 2, slow period 10, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	81%	10.08	2,662	1.9%	2.6%	yes	Open in Backtest
+	81%	6.93	2,751	2.1%	-5.3%	yes	Open in Backtest
 ^GSPC	1d	SMA crossover
 fast period 2, slow period 10, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	81%	10.08	2,662	1.9%	2.6%	yes	Open in Backtest
-^DJI	1d	SMA crossover
+	81%	6.93	2,751	2.1%	-5.3%	yes	Open in Backtest
+^FTSE	1d	SMA crossover
 fast period 2, slow period 10, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	81%	10.08	2,662	1.9%	2.6%	yes	Open in Backtest
+	81%	6.93	2,751	2.1%	-6.0%	yes	Open in Backtest
+^GDAXI	1d	SMA crossover
+fast period 2, slow period 10, long and short
+	0.51% / 2.55%	21	4.7
+21 fired · 0.05 / day
+	81%	6.93	2,751	2.1%	-5.3%	yes	Open in Backtest
 ^HSI	1d	SMA crossover
 fast period 2, slow period 10, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	76%	10.72	2,637	1.9%	2.3%	yes	Open in Backtest
+	81%	6.93	2,751	2.1%	-5.9%	yes	Open in Backtest
 ^RUT	1d	SMA crossover
 fast period 2, slow period 10, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	76%	8.76	2,619	2.0%	2.2%	yes	Open in Backtest
+	81%	6.93	2,751	2.1%	-5.8%	yes	Open in Backtest
 ^FCHI	1d	SMA crossover
 fast period 2, slow period 10, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	76%	8.71	2,618	2.0%	2.2%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	6.45	2,607	1.9%	3.0%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	6.43	2,600	1.9%	2.9%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 6, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	6.03	2,600	1.9%	3.0%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.12	2,596	2.2%	3.0%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.12	2,596	2.2%	3.0%	yes	Open in Backtest
-^N225	1d	SMA crossover
-fast period 4, slow period 10, long and short
-	0.51% / 2.55%	21	4.7
-21 fired · 0.05 / day
-	81%	6.59	2,595	2.1%	3.0%	yes	Open in Backtest
+	81%	6.93	2,751	2.1%	-5.2%	yes	Open in Backtest
 ^N225	1d	SMA crossover
 fast period 2, slow period 10, long and short
-	1 ATR / 5R	21	4.7
-21 fired · 0.05 / day
-	81%	9.28	2,595	1.7%	3.0%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 6, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	6.01	2,592	1.9%	2.9%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.21	2,589	2.2%	3.0%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.10	2,588	2.2%	2.9%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.10	2,588	2.2%	2.9%	yes	Open in Backtest
-^FTSE	1d	SMA crossover
-fast period 2, slow period 10, long and short
-	1 ATR / 5R	21	4.7
-21 fired · 0.05 / day
-	81%	9.24	2,586	1.7%	2.9%	yes	Open in Backtest
-^FTSE	1d	SMA crossover
-fast period 4, slow period 10, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	81%	6.57	2,586	2.1%	2.9%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	0.51% / 2.55%	19	4.2
-19 fired · 0.04 / day
-	79%	5.41	2,586	2.6%	3.0%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	1 ATR trailing / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	7.39	2,585	2.0%	3.0%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.83	2,583	1.9%	3.0%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.83	2,583	1.9%	3.0%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.19	2,581	2.2%	2.9%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 4, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	6.36	2,578	1.9%	2.6%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.92	2,578	1.9%	3.0%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 40, signal ema 5, long and short
-	1 ATR trailing / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	7.74	2,578	2.0%	3.0%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	1 ATR trailing / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	7.36	2,578	2.0%	2.9%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	0.51% / 2.55%	19	4.2
-19 fired · 0.04 / day
-	79%	5.39	2,578	2.6%	2.9%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 4, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	6.36	2,577	1.9%	2.6%	yes	Open in Backtest
-^GSPC	1d	MACD
-fast ema 4, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	6.36	2,577	1.9%	2.6%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 4, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	6.36	2,577	1.9%	2.6%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 20, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	5.56	2,577	3.1%	3.0%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.81	2,576	1.9%	2.9%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.81	2,576	1.9%	2.9%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	1 ATR / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	5.17	2,574	2.3%	3.0%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 6, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.95	2,571	1.9%	2.6%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.90	2,571	1.9%	2.9%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 40, signal ema 5, long and short
-	1 ATR trailing / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	7.71	2,571	2.0%	2.9%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 6, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.95	2,570	1.9%	2.6%	yes	Open in Backtest
-^GSPC	1d	MACD
-fast ema 6, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.95	2,570	1.9%	2.6%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 6, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.95	2,570	1.9%	2.6%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 40, signal ema 5, long and short
-	0.51% / 2.55%	19	4.2
-19 fired · 0.04 / day
-	79%	5.50	2,569	2.6%	3.0%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 20, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	5.54	2,568	3.1%	2.9%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 6, slow ema 16, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	5.26	2,567	3.1%	3.0%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	1 ATR / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	5.15	2,566	2.3%	2.9%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	1 ATR trailing / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.60	2,564	1.9%	3.0%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	1 ATR trailing / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.65	2,564	2.0%	3.0%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	1 ATR trailing / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.65	2,564	2.0%	3.0%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.04	2,562	2.2%	2.6%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.04	2,562	2.2%	2.6%	yes	Open in Backtest
-^N225	1d	MACD
-fast ema 4, slow ema 24, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	5.41	2,562	2.2%	3.0%	yes	Open in Backtest
-^GDAXI	1d	SMA crossover
-fast period 2, slow period 10, long and short
-	1 ATR / 5R	21	4.7
-21 fired · 0.05 / day
-	81%	9.15	2,562	1.7%	2.6%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.04	2,561	2.2%	2.6%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.04	2,561	2.2%	2.6%	yes	Open in Backtest
-^GSPC	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.04	2,561	2.2%	2.6%	yes	Open in Backtest
-^GSPC	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.04	2,561	2.2%	2.6%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.04	2,561	2.2%	2.6%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.04	2,561	2.2%	2.6%	yes	Open in Backtest
-^GDAXI	1d	SMA crossover
-fast period 4, slow period 10, long and short
-	0.51% / 2.55%	21	4.7
-21 fired · 0.05 / day
-	81%	6.51	2,561	2.1%	2.6%	yes	Open in Backtest
-^NDX	1d	SMA crossover
-fast period 2, slow period 10, long and short
-	1 ATR / 5R	21	4.7
-21 fired · 0.05 / day
-	81%	9.14	2,560	1.7%	2.6%	yes	Open in Backtest
-^GSPC	1d	SMA crossover
-fast period 2, slow period 10, long and short
-	1 ATR / 5R	21	4.7
-21 fired · 0.05 / day
-	81%	9.14	2,560	1.7%	2.6%	yes	Open in Backtest
+	81%	6.93	2,751	2.1%	-5.4%	yes	Open in Backtest
 ^DJI	1d	SMA crossover
 fast period 2, slow period 10, long and short
-	1 ATR / 5R	21	4.7
-21 fired · 0.05 / day
-	81%	9.14	2,560	1.7%	2.6%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 40, signal ema 5, long and short
-	0.51% / 2.55%	19	4.2
-19 fired · 0.04 / day
-	79%	5.48	2,560	2.6%	2.9%	yes	Open in Backtest
-^DJI	1d	SMA crossover
-fast period 4, slow period 10, long and short
 	0.51% / 2.55%	21	4.7
 21 fired · 0.05 / day
-	81%	6.50	2,559	2.1%	2.6%	yes	Open in Backtest
-^NDX	1d	SMA crossover
-fast period 4, slow period 10, long and short
-	0.51% / 2.55%	21	4.7
-21 fired · 0.05 / day
-	81%	6.50	2,559	2.1%	2.6%	yes	Open in Backtest
-^GSPC	1d	SMA crossover
-fast period 4, slow period 10, long and short
-	0.51% / 2.55%	21	4.7
-21 fired · 0.05 / day
-	81%	6.50	2,559	2.1%	2.6%	yes	Open in Backtest
+	81%	6.93	2,751	2.1%	-5.3%	yes	Open in Backtest
 ^FTSE	1d	MACD
 fast ema 6, slow ema 16, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	5.24	2,559	3.1%	2.9%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	1 ATR trailing / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.59	2,557	1.9%	2.9%	yes	Open in Backtest
-^FTSE	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	1 ATR trailing / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.63	2,557	2.0%	2.9%	yes	Open in Backtest
+	0.51% / 2.55%	21	4.7
+21 fired · 0.05 / day
+	76%	4.84	2,748	3.1%	-6.0%	yes	Open in Backtest
 ^FTSE	1d	MACD
 fast ema 6, slow ema 20, signal ema 5, long and short
-	1 ATR trailing / 5R	20	4.4
+	1 ATR / 5R	21	4.7
+21 fired · 0.05 / day
+	76%	4.89	2,747	2.1%	-6.0%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	0.51% / 2.55%	20	4.4
 20 fired · 0.04 / day
-	75%	5.63	2,557	2.0%	2.9%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	1 ATR trailing / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	7.29	2,556	2.0%	2.6%	yes	Open in Backtest
+	80%	4.84	2,745	2.6%	-6.0%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	75%	6.27	2,744	2.6%	-5.9%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	80%	4.64	2,743	2.3%	-6.0%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	6.02	2,742	2.3%	-5.9%	yes	Open in Backtest
 ^N225	1d	MACD
-fast ema 4, slow ema 40, signal ema 5, long and short
-	1 ATR / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	5.27	2,556	2.4%	3.0%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.13	2,555	2.2%	2.6%	yes	Open in Backtest
-^GSPC	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	1 ATR trailing / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	7.28	2,555	2.0%	2.6%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	1 ATR trailing / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	7.28	2,555	2.0%	2.6%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	1 ATR trailing / 5R	19	4.2
-19 fired · 0.04 / day
-	79%	7.28	2,555	2.0%	2.6%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.75	2,554	1.9%	2.6%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.75	2,554	1.9%	2.6%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.13	2,554	2.2%	2.6%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.13	2,554	2.2%	2.6%	yes	Open in Backtest
-^GSPC	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	0.51% / 2.55%	20	4.4
-20 fired · 0.04 / day
-	75%	6.13	2,554	2.2%	2.6%	yes	Open in Backtest
-^FTSE	1d	MACD
 fast ema 4, slow ema 24, signal ema 5, long and short
 	0.51% / 2.55%	20	4.4
 20 fired · 0.04 / day
-	75%	5.39	2,554	2.2%	2.9%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
+	75%	5.41	2,741	2.2%	-5.4%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	75%	6.14	2,741	2.6%	-5.8%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	80%	5.82	2,739	1.9%	-6.0%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 6, slow ema 24, signal ema 5, long and short
 	1 ATR / 5R	20	4.4
 20 fired · 0.04 / day
-	75%	5.75	2,553	1.9%	2.6%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.75	2,553	1.9%	2.6%	yes	Open in Backtest
+	75%	5.89	2,739	2.3%	-5.8%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 20, signal ema 5, long and short
+	0.51% / 2.55%	21	4.7
+21 fired · 0.05 / day
+	76%	4.60	2,738	3.1%	-6.0%	yes	Open in Backtest
 ^GSPC	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.75	2,553	1.9%	2.6%	yes	Open in Backtest
-^GSPC	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.75	2,553	1.9%	2.6%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 4, slow ema 16, signal ema 9, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.75	2,553	1.9%	2.6%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 6, slow ema 20, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.75	2,553	1.9%	2.6%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	0.51% / 2.55%	19	4.2
-19 fired · 0.04 / day
-	79%	5.34	2,552	2.6%	2.6%	yes	Open in Backtest
-^NDX	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	0.51% / 2.55%	19	4.2
-19 fired · 0.04 / day
-	79%	5.33	2,551	2.6%	2.6%	yes	Open in Backtest
-^GSPC	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	0.51% / 2.55%	19	4.2
-19 fired · 0.04 / day
-	79%	5.33	2,551	2.6%	2.6%	yes	Open in Backtest
-^DJI	1d	MACD
-fast ema 4, slow ema 36, signal ema 5, long and short
-	0.51% / 2.55%	19	4.2
-19 fired · 0.04 / day
-	79%	5.33	2,551	2.6%	2.6%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 8, slow ema 16, signal ema 5, long and short
-	1 ATR / 5R	20	4.4
-20 fired · 0.04 / day
-	75%	5.84	2,549	1.9%	2.6%	yes	Open in Backtest
-^GDAXI	1d	MACD
-fast ema 4, slow ema 40, signal ema 5, long and short
+fast ema 6, slow ema 20, signal ema 9, long and short
 	1 ATR trailing / 5R	19	4.2
 19 fired · 0.04 / day
-	79%	7.63	2,549	2.0%	2.6%	yes	Open in Backtest
+	79%	7.56	2,738	1.9%	-5.3%	yes	Open in Backtest
 ^FTSE	1d	MACD
-fast ema 4, slow ema 40, signal ema 5, long and short
-	1 ATR / 5R	19	4.2
+fast ema 6, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
 19 fired · 0.04 / day
-	79%	5.26	2,549	2.4%	2.9%	yes	Open in Backtest
+	79%	7.56	2,738	1.9%	-6.0%	yes	Open in Backtest
+^N225	1d	MACD
+fast ema 6, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.56	2,738	1.9%	-5.4%	yes	Open in Backtest
+^DJI	1d	MACD
+fast ema 6, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.56	2,738	1.9%	-5.3%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 6, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.56	2,738	1.9%	-5.8%	yes	Open in Backtest
+^FCHI	1d	MACD
+fast ema 6, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.56	2,738	1.9%	-5.2%	yes	Open in Backtest
+^GDAXI	1d	MACD
+fast ema 6, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.56	2,738	1.9%	-5.3%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 6, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.56	2,738	1.9%	-5.9%	yes	Open in Backtest
+^NDX	1d	MACD
+fast ema 6, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.56	2,738	1.9%	-5.3%	yes	Open in Backtest
 ^N225	1d	MACD
 fast ema 4, slow ema 24, signal ema 5, long and short
 	1 ATR / 5R	20	4.4
 20 fired · 0.04 / day
-	75%	5.15	2,548	2.0%	3.0%	yes	Open in Backtest
+	75%	5.20	2,735	2.2%	-5.4%	yes	Open in Backtest
+^GSPC	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-5.3%	yes	Open in Backtest
+^DJI	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-5.3%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-6.0%	yes	Open in Backtest
+^GDAXI	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-5.3%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-5.8%	yes	Open in Backtest
+^N225	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-5.4%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-5.9%	yes	Open in Backtest
+^FCHI	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-5.2%	yes	Open in Backtest
+^NDX	1d	MACD
+fast ema 6, slow ema 28, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.25	2,735	1.9%	-5.3%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	75%	6.25	2,734	2.6%	-5.9%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 8, slow ema 16, signal ema 5, long and short
+	1 ATR trailing / 5R	21	4.7
+21 fired · 0.05 / day
+	76%	4.86	2,731	2.1%	-6.0%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	5.99	2,731	2.3%	-5.9%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	0.51% / 2.55%	20	4.4
+20 fired · 0.04 / day
+	75%	6.12	2,730	2.6%	-5.8%	yes	Open in Backtest
+^GSPC	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-5.3%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-5.8%	yes	Open in Backtest
+^N225	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-5.4%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-6.0%	yes	Open in Backtest
+^GDAXI	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-5.3%	yes	Open in Backtest
+^DJI	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-5.3%	yes	Open in Backtest
+^FCHI	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-5.2%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-5.9%	yes	Open in Backtest
+^NDX	1d	MACD
+fast ema 4, slow ema 24, signal ema 9, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.24	2,729	1.9%	-5.3%	yes	Open in Backtest
+^GSPC	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-5.3%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-5.8%	yes	Open in Backtest
+^N225	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-5.4%	yes	Open in Backtest
+^FTSE	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-6.0%	yes	Open in Backtest
+^GDAXI	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-5.3%	yes	Open in Backtest
+^DJI	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-5.3%	yes	Open in Backtest
+^FCHI	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-5.2%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-5.9%	yes	Open in Backtest
+^NDX	1d	MACD
+fast ema 8, slow ema 24, signal ema 5, long and short
+	1 ATR trailing / 5R	19	4.2
+19 fired · 0.04 / day
+	79%	7.23	2,729	1.9%	-5.3%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	1 ATR / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	5.87	2,728	2.3%	-5.8%	yes	Open in Backtest
+^HSI	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.46	2,728	1.9%	-5.9%	yes	Open in Backtest
+^RUT	1d	MACD
+fast ema 4, slow ema 20, signal ema 9, long and short
+	1 ATR trailing / 5R	20	4.4
+20 fired · 0.04 / day
+	75%	7.27	2,724	1.9%	-5.8%	yes	Open in Backtest
 
 The Buy & hold column is the same part's return from holding the market (first to last close). Rows held on unseen data show the figures from that unseen part; the others show the part that was searched. Account size 1,000, risk 2% per trade. Signals are the times a setting turned to a new side; the trades column counts the ones that were taken.
 
