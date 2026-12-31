@@ -120,7 +120,7 @@ Read from [0000](stills/0000-rail-at-rest.png); names from the tooltips and flyo
 18. (divider)
 19. Delete (opens the Remove menu)
 
-Tooltips with key chips: Brush `Alt` `B`, Rectangle `Alt` `Shift` `R`, "Measure (Shift+drag on chart)" `Shift` `Left Click`. Brush, Arrow Marker, Rectangle, Long Position and XABCD Pattern add the line "Double-click to keep active". The magnet's tooltip names its state: "Magnet: Off", "Magnet: Weak magnet" or "Magnet: Strong magnet".
+Tooltips with key chips: Brush `Alt` `B`, Rectangle `Alt` `Shift` `R`, "Measure (Shift+drag on chart)" `Shift` `Left Click`. Brush, Arrow Marker, Rectangle, Long Position and XABCD Pattern add the line "Double-click to keep active". The magnet's tooltip names its state: "Magnet: Off", "Magnet: Weak magnet" or "Magnet: Strong magnet". Measure on the chart has its own reference: [`../openmarket-measure/README.md`](../openmarket-measure/README.md).
 
 ## Flyouts, row by row
 

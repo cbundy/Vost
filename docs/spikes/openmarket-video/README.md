@@ -282,6 +282,7 @@ Time 18:32-19:42. Child issue: [#568](https://github.com/cbundy/Vost/issues/568)
 - [1900-text-and-notes-flyout](stills/1900-text-and-notes-flyout.png): Text, notes, labels and content flyout
 - [1904-measure-down](stills/1904-measure-down.png): Measure over a fall
 - [1908-measure-up](stills/1908-measure-up.png): Measure over a rise
+- The Measure tool's own stills and measurements (Light appearance): [`../openmarket-measure/README.md`](../openmarket-measure/README.md)
 - [1924-drawing-options-menu](stills/1924-drawing-options-menu.png): Drawing options menu
 - [1936-remove-menu](stills/1936-remove-menu.png): Remove menu
 - [1942-drawing-tool-search](stills/1942-drawing-tool-search.png): Tool search popup from the rail
