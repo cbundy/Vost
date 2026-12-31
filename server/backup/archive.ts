@@ -261,7 +261,7 @@ export async function extractBackup(tar: AsyncIterable<Buffer>, dir: string): Pr
   } catch (err) {
     // A stream that is not gzip, or not tar, before the manifest was read is simply some other file.
     const code = (err as NodeJS.ErrnoException).code ?? '';
-    if (err instanceof TarError || code.startsWith('Z_')) throw new Refusal(400, manifest ? `The backup is damaged: ${(err as Error).message}` : `${NOT_A_BACKUP} (${(err as Error).message})`);
+    if (err instanceof TarError || code.startsWith('Z_')) throw new Refusal(400, manifest ? `The backup is damaged: ${(err as Error).message}` : NOT_A_BACKUP);
     throw err;
   }
   if (!manifest) throw new Refusal(400, NOT_A_BACKUP);

@@ -43,6 +43,7 @@ export interface BackupDeps {
   databases: Databases;
   log: (line: string) => void;
   now?: () => number;
+  uploadIdleMs?: number;
   /** Set while an upload is being stored: one at a time. */
   restoring?: boolean;
 }
@@ -131,7 +132,10 @@ async function upload(req: IncomingMessage, res: ServerResponse, deps: BackupDep
     if (!(await canWrite(dir))) return refuse(503, NOT_WRITABLE);
     const now = (deps.now ?? Date.now)();
     folder = await makeStampedDir(dir, UPLOAD_PREFIX, now);
-    req.setTimeout(UPLOAD_IDLE_MS, () => req.destroy());
+    // Only while the body is still coming: checking a large database afterwards takes its time.
+    req.setTimeout(deps.uploadIdleMs ?? UPLOAD_IDLE_MS, () => {
+      if (!req.complete) req.destroy();
+    });
     req.once('close', interrupted);
     req.once('error', interrupted);
     if (req.destroyed) interrupted();

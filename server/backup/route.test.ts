@@ -211,6 +211,19 @@ describe('POST /api/backup/restore', () => {
     expect((await restore(await good())).status).toBe(202);
   });
 
+  it('gives up an upload that stops sending', async () => {
+    const { dir, port, deps, logs } = await boot();
+    deps.uploadIdleMs = 100;
+    const stalled = http.request({ port, method: 'POST', path: '/api/backup/restore', headers: GZIP });
+    const closed = new Promise<void>((resolve) => stalled.on('close', () => resolve()));
+    stalled.on('error', () => undefined);
+    stalled.write((await good()).subarray(0, 20));
+    await closed;
+    await vi.waitFor(() => expect(logs).toContain('[backup] restore upload interrupted'));
+    expect(await readdir(dir)).toEqual([]);
+    expect(deps.restoring).toBe(false);
+  });
+
   it.skipIf(process.getuid?.() === 0)('answers 503 naming VOST_DATA_DIR when the folder is not writable', async () => {
     const { dir, restore, logs } = await boot();
     await chmod(dir, 0o555);

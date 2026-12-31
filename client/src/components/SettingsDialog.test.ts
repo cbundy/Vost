@@ -34,6 +34,7 @@ import { MANUAL_URL } from '../lib/helpKey';
 import { BenchmarkSection } from './BenchmarkSection';
 import { SettingsDialog, SETTINGS_PAGES } from './SettingsDialog';
 import { AppearancePage } from './settings/AppearancePage';
+import { BackupPage } from './settings/BackupPage';
 import { ChartsPage } from './settings/ChartsPage';
 import { PerformancePage } from './settings/PerformancePage';
 import { ShortcutsPage } from './settings/ShortcutsPage';
@@ -62,8 +63,8 @@ const inputs = (tree: any, name: string) => find(tree, (el) => el.type === 'inpu
 const picked = (tree: any, name: string) => inputs(tree, name).map((r) => [r.props.value, r.props.checked]);
 
 describe('SettingsDialog shell', () => {
-  const open = (initialPage?: 'appearance' | 'charts' | 'shortcuts' | 'performance') => SettingsDialog({ onClose: () => {}, initialPage });
-  const PAGES = [AppearancePage, ChartsPage, ShortcutsPage, PerformancePage];
+  const open = (initialPage?: 'appearance' | 'charts' | 'shortcuts' | 'performance' | 'backup') => SettingsDialog({ onClose: () => {}, initialPage });
+  const PAGES = [AppearancePage, ChartsPage, ShortcutsPage, PerformancePage, BackupPage];
   const shown = (tree: any) => find(tree, (el) => PAGES.includes(el.type)).map((el) => el.type.name);
   const navItems = (tree: any) => find(tree, (el) => el.props?.className === 'settings-nav-item');
 
@@ -73,6 +74,7 @@ describe('SettingsDialog shell', () => {
       ['App', 'charts', 'Charts'],
       ['App', 'shortcuts', 'Keyboard shortcuts'],
       ['App', 'performance', 'Performance'],
+      ['App', 'backup', 'Backup'],
       ['Help', 'manual', 'Manual'],
       ['Help', 'releases', 'Release notes'],
     ]);
@@ -114,6 +116,7 @@ describe('SettingsDialog shell', () => {
     ['charts', 'ChartsPage', 'Charts'],
     ['shortcuts', 'ShortcutsPage', 'Keyboard shortcuts'],
     ['performance', 'PerformancePage', 'Performance'],
+    ['backup', 'BackupPage', 'Backup'],
   ] as const)('shows the %s page, marked as current, when asked for it first', (id, component, label) => {
     const tree = open(id);
     expect(shown(tree)).toEqual([component]);
@@ -123,7 +126,7 @@ describe('SettingsDialog shell', () => {
 
   it('asks for a page when its nav item is pressed, keeping Performance once opened', () => {
     const items = navItems(open()).filter((el) => el.type === 'button');
-    for (const [item, id] of [[items[1], 'charts'], [items[2], 'shortcuts'], [items[0], 'appearance']] as const) {
+    for (const [item, id] of [[items[1], 'charts'], [items[2], 'shortcuts'], [items[0], 'appearance'], [items[4], 'backup']] as const) {
       asked.length = 0;
       item.props.onClick();
       expect(asked).toEqual([id]);
