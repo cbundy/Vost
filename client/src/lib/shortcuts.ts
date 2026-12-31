@@ -13,11 +13,13 @@ export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number];
 /** Keys held together, as `KeyboardEvent.key` values; `Mod` is Ctrl, or Cmd on a Mac; `Alt` is Option on a Mac. */
 export type Chord = string[];
 
-export type Shortcut = { group: ShortcutGroup; label: string; chords: Chord[] } & (
+/** `caps` is what the page shows in place of the chords, for a row that stands for many keys. */
+export type Shortcut = { group: ShortcutGroup; label: string; chords: Chord[]; caps?: string[] } & (
   | { handler: 'drawing'; action: NonNullable<DrawingKeyAction> }
   | { handler: 'layout'; action: NonNullable<LayoutKeyAction> }
   | { handler: 'help'; action: 'manual' }
   | { handler: 'palette'; action: 'toggle' }
+  | { handler: 'symbol'; action: 'search' }
   | { handler: 'strategy'; action: NonNullable<StrategyKeyAction> }
 );
 
@@ -36,6 +38,7 @@ const TOOL_LABELS: Record<ShortcutToolId, string> = {
 
 export const SHORTCUTS: Shortcut[] = [
   { group: 'General', label: 'Open the command palette', handler: 'palette', action: 'toggle', chords: [['Mod', 'k']] },
+  { group: 'General', label: 'Type to search symbols', handler: 'symbol', action: 'search', chords: [['a']], caps: ['A-Z', '0-9'] },
   ...Object.entries(DRAWING_TOOL_KEYS).map(([code, id]) => chart(TOOL_LABELS[id], `tool:${id}`, ['Alt', code.slice('Key'.length).toLowerCase()])),
   chart('Cancel or deselect', 'escape', ['Escape']),
   chart('Undo', 'undo', ['Mod', 'z']),

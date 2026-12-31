@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { fromPrefixed, toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { getProvider } from '../lib/providers';
 import { directRow, openPick, searchAll, SEARCH_DELAY_MS, type SearchResult } from '../lib/providers/searchAll';
 import { groupByMarket } from '../lib/providers/symbolMatch';
 import { browseGroups, type AssetGroup, type AssetRow } from '../lib/symbolBrowse';
 import { categoryOf, coinOf, EXCHANGES, matchesBrowse, tabsFor, venuePerExchange, type BrowseId, type Tab } from '../lib/symbolCategories';
+import { useSymbolKey } from '../lib/symbolKey';
 import { useQuotes } from '../lib/useQuotes';
 import { useVenues } from '../lib/useVenues';
 import { useStore } from '../state/store';
@@ -205,6 +207,23 @@ export function SymbolSearch() {
     setOpen(true);
   };
 
+  /** New text in the box, whether typed into it or on the chart. */
+  const typeText = (text: string) => {
+    setQuery(text);
+    setDirty(true);
+    setNavigated(false);
+    show();
+    highlight(0);
+    setAwaited(null);
+  };
+
+  useSymbolKey((ch) => {
+    // Rendered before the focus moves, so the next key lands after this one.
+    flushSync(() => typeText(ch));
+    inputRef.current?.focus();
+    inputRef.current?.setSelectionRange(ch.length, ch.length);
+  });
+
   const onKeyDown = (ev: React.KeyboardEvent) => {
     if (ev.key === 'Escape') {
       setOpen(false);
@@ -282,14 +301,7 @@ export function SymbolSearch() {
             placeholder={open ? 'Search markets. Try gold or BTC' : 'Symbol…'}
             // The box may cut a long symbol short: the tooltip holds it whole.
             title={`${idle} - type a symbol, a name or a prefixed symbol such as XETR:SAP, and press Enter to load`}
-            onChange={(ev) => {
-              setQuery(ev.target.value);
-              setDirty(true);
-              setNavigated(false);
-              show();
-              highlight(0);
-              setAwaited(null);
-            }}
+            onChange={(ev) => typeText(ev.target.value)}
             // Not on focus alone: a closing menu or dialog hands the focus back, and the panel would cover the page again.
             onClick={show}
           />
