@@ -5,7 +5,7 @@ import type { Scenario } from '../scenario.ts';
 const BAR_SECONDS = 3600; // the chart runs on 1h bars
 
 /** The bar time (UTC seconds, read in the browser's zone as if it were UTC) under the plot's x fraction, from the legend. */
-async function barTimeAt(page: Page, fraction: number): Promise<number> {
+export async function barTimeAt(page: Page, fraction: number): Promise<number> {
   const box = await page.locator('.chart-container canvas').first().boundingBox();
   if (!box) throw new Error('chart has no box');
   await page.mouse.move(box.x + box.width * fraction, box.y + box.height / 2);

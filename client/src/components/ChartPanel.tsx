@@ -67,7 +67,7 @@ import { chartPaint } from './chart/chartPaint';
 import { useTapeMarket } from './chart/useTapeMarket';
 import { TapeView } from './TapeView';
 import { QuickTradePill } from './trading/QuickTradePill';
-import { usePriceScale } from './chart/usePriceScale';
+import { usePriceScale, type PriceScaleControl } from './chart/usePriceScale';
 import { usePriceScaleSync } from './chart/usePriceScaleSync';
 import { CameraIcon, DownloadIcon, ResetIcon, UpDownIcon } from './Icons';
 import { PriceScaleButtons } from './PriceScaleButtons';
@@ -91,6 +91,7 @@ import { barSeconds } from '../lib/backtest/higherTimeframe';
 import { carriedView, isAssetSwitch, logicalAtTime, windowBars, type SeriesIdentity } from '../lib/carryView';
 import { MIN_RANGE_BARS } from '../lib/timeRange';
 import { useChart, useChartStore } from '../state/chartContext';
+import { captureView, restorePriceScales, restoreTimeView, type ViewMemo } from './chart/tabView';
 import { registerVisibleRange } from '../lib/visibleRange';
 import { barTimeAt, drivesTime, publishCrosshair, publishTimeRange, sameTimeRange, setHovered, subscribe, type TimeRangeSync } from '../lib/layoutSync';
 
@@ -170,6 +171,9 @@ export function ChartPanel({
   const lastIndicatorsRef = useRef<unknown>(null);
   const lastCandlesRef = useRef<typeof candles | null>(null);
   const savedRangeRef = useRef<{ from: number; to: number } | null>(null);
+  /** The layout tab view being put back, until the chart shows it. */
+  const restoringRef = useRef<ViewMemo | null>(null);
+  const priceScaleRef = useRef<PriceScaleControl | null>(null);
   const [chartApi, setChartApi] = useState<IChartApi | null>(null);
   const paneEpochRef = useRef(0);
   /** Counts the switches whose last data has arrived: the pane legends read the series again then. */
@@ -251,6 +255,11 @@ export function ChartPanel({
     setChartApi(chart);
 
     return () => {
+      // The view goes with the chart's store, for when its layout tab is shown again. A view still being restored is
+      // not yet what the chart shows: the memo being applied stays.
+      const view = restoringRef.current ?? captureView(chart, shownCandlesRef.current ?? [], lastDataKeyRef.current, savedRangeRef.current);
+      if (view) chartStore.setState({ viewMemo: view });
+      restoringRef.current = null;
       markersRef.current = null;
       mainSeriesRef.current = null;
       itemsRef.current = [];
@@ -603,6 +612,36 @@ export function ChartPanel({
     series.setData(items);
   }
 
+  /* The first bars of a chart mounted again for its layout tab: the view it had, not a fresh one. */
+  function restoreTabView(chart: IChartApi, memo: ViewMemo, candles: Candle[], dataKey: string) {
+    restoringRef.current = memo;
+    carryingRef.current = true; // moving to the kept view is not a scroll back: do not page for it
+    savedRangeRef.current = memo.beforeReplay;
+    restoreTimeView(chart, memo, candles);
+    const stale = () => chartStore.getState().dataKey !== dataKey || chartRef.current !== chart;
+    const settle = () => {
+      if (stale()) return;
+      // Again once the series and panes are all in and the chart is laid out: the price scales first (their labels
+      // set the axis width), then the time scale in the width that leaves.
+      requestAnimationFrame(() => {
+        if (stale()) return;
+        restorePriceScales(chart, memo);
+        priceScaleRef.current?.refresh();
+        requestAnimationFrame(() => {
+          if (stale()) return;
+          lastLeftEdgeRef.current = restoreTimeView(chart, memo, chartStore.getState().candles).from;
+          restoringRef.current = null;
+          carryingRef.current = false;
+        });
+      });
+    };
+    // Behind the indicator series still queued for this data set.
+    queueMicrotask(() => {
+      if (switcher.pending()) switcher.add(dataKey, settle);
+      else settle();
+    });
+  }
+
   /* A new series: the bars and the view. Read what the chart shows now, which the new view may carry over. */
   function showSwitchedBars(
     candles: Candle[],
@@ -617,6 +656,8 @@ export function ChartPanel({
     const oldLogical = ts.getVisibleLogicalRange();
     const prev = shownCandlesRef.current;
     const prevSeries = lastSeriesRef.current;
+    const memo = prev == null ? chartStore.getState().viewMemo : null;
+    if (memo) chartStore.setState({ viewMemo: null });
     // Sub panes are kept across a timeframe switch: their scales start over as a new pane's would.
     if (prevSeries && prevSeries.timeframe !== series.timeframe) {
       for (let i = 1; i < chart.panes().length; i++) chart.priceScale('right', i).applyOptions({ autoScale: true });
@@ -632,7 +673,9 @@ export function ChartPanel({
     const carried =
       oldLogical && prev && isAssetSwitch(prevSeries, series) ? carriedView({ logical: oldLogical, candles: prev }, candles) : null;
     lastSeriesRef.current = series;
-    if (carried?.kind === 'logical') {
+    if (memo && memo.dataKey === dataKey) {
+      restoreTabView(chart, memo, candles, dataKey);
+    } else if (carried?.kind === 'logical') {
       ts.setVisibleLogicalRange(carried.range);
       lastLeftEdgeRef.current = carried.range.from;
     } else if (carried) {
@@ -976,6 +1019,7 @@ export function ChartPanel({
 
   const priceScaleSync = usePriceScaleSync(chartApi, containerRef, chartStore, usePriceScale(chartApi, containerRef, priceScaleMode));
   const priceScale = priceScaleSync.control;
+  priceScaleRef.current = priceScale;
 
   /* ---------------- sync in layout: crosshair, visible time range and price range ---------------- */
   const activeRef = useRef(active);
