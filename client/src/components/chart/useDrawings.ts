@@ -53,6 +53,7 @@ import { dragCorner, fitToHalfPane, naturalEnd } from '../../lib/geometry/image'
 import { subscribeBitmaps } from './imageCache';
 import { IMAGE_TOOL, adoptFile, dragHasFiles, droppedFile, getPending, openChooser, pictureFrom, setPending } from './imagePlacement';
 import { TABLE_DEFAULT_COLS, TABLE_DEFAULT_ROWS, emptyCells, stepCell } from '../../lib/geometry/table';
+import { moveMeasure, moveMeasurePoint, type MeasurePress } from '../../lib/geometry/measure';
 import { useDrawingToolbar } from './useDrawingToolbar';
 import { armedGlyph, hoverGlyph, previewStyleDrag } from './glyphPlacement';
 import { useDrawingActions } from './useDrawingActions';
@@ -670,6 +671,8 @@ export function useDrawings(
     let idle: { p: Pt; collapseTo?: string; /** A still release toggles this note's popup. */ pin?: string } | null = null;
     /** A Shift+press on empty chart: the corner it began at and where the pointer is now. */
     let box: { start: Pt; cur: Pt } | null = null;
+    /** A press on the shown measure: which part it took, where, and the measure as the drag last left it. */
+    let measureDrag: { part: Exclude<MeasurePress, 'clear'>; start: Pt; from: Anchor; orig: Anchor[]; origPts: Pt[]; shown: Drawing } | null = null;
     let touch = false;
     let lastTap: { id: string; t: number; p: Pt } | null = null;
     /** The last touch press that added a point to an open-ended draft: a second one close by in time and place ends it. */
@@ -858,16 +861,30 @@ export function useDrawings(
           release();
           sync();
         }
+        if (measureDrag) {
+          measureDrag = null;
+          release();
+        }
         return;
       }
       touch = e.pointerType === 'touch';
-      if (measureRef.current) {
+      const p = point(e);
+      const prim = primRef.current;
+      const shown = measureRef.current;
+      if (shown) {
+        // A press on the measure moves or reshapes it; anywhere else it is cleared and the press goes on as usual.
+        const part = prim && toolRef.current === CURSOR && inPlot(p) ? prim.hitMeasure(p, touch ? TOUCH_HIT : MOUSE_HIT) : null;
+        const from = part ? prim!.toAnchor(p) : null;
+        const origPts = from ? shown.anchors.map((a) => prim!.toPoint(a, getTool(shown.tool))) : [];
+        if (part && from && origPts.every((q) => q)) {
+          claim(e);
+          measureDrag = { part, start: p, from, orig: shown.anchors, origPts: origPts as Pt[], shown };
+          return; // the pointerup releases
+        }
         measureRef.current = null;
         sync();
       }
-      const p = point(e);
       if (!inPlot(p)) return;
-      const prim = primRef.current;
       if (!prim) return;
       const toolId = toolRef.current;
       if (toolId === ERASER) {
@@ -1039,6 +1056,26 @@ export function useDrawings(
         prim.setBox(Math.hypot(p.x - box.start.x, p.y - box.start.y) < DRAG_PX ? null : normalizeRect(box.start, p));
         return;
       }
+      if (measureDrag) {
+        const { part, start, from, orig, origPts, shown } = measureDrag;
+        // Escape or a rail pick cleared it under the pointer.
+        if (measureRef.current !== shown) return;
+        const def = getTool(shown.tool);
+        let anchors: Anchor[] | null = null;
+        if (part === 'move') {
+          const to = prim.toAnchor(p);
+          if (to) anchors = moveMeasure(prim.viewFor(shown).times, orig, from, to);
+        } else {
+          const i = part === 'start' ? 0 : 1;
+          const a = prim.toAnchor({ x: origPts[i].x + p.x - start.x, y: origPts[i].y + p.y - start.y }, def);
+          if (a) anchors = moveMeasurePoint(orig, i, snap(a, def));
+        }
+        if (anchors) {
+          measureDrag.shown = measureRef.current = { ...shown, anchors };
+          sync();
+        }
+        return;
+      }
       const drag = dragRef.current;
       if (drag) {
         const dx = p.x - drag.start.x;
@@ -1087,11 +1124,12 @@ export function useDrawings(
             sync();
           } else clearHover();
         }
-        const over = inPlot(p) && prim.hit(p);
+        const onMeasure = toolRef.current === CURSOR && inPlot(p) && prim.hitMeasure(p) !== null;
+        const over = !onMeasure && inPlot(p) && prim.hit(p);
         // A note's popup shows while the pointer is on the note (or its open popup).
         const hoverId = over && hasPopup(over.id) ? over.id : null;
         if (popupsRef.current.hover(hoverId)) sync();
-        el.style.cursor = toolRef.current === ERASER && over ? ERASE_CURSOR : toolRef.current === CURSOR && over ? 'pointer' : baseCursor(toolRef.current, cursorKindRef.current);
+        el.style.cursor = onMeasure ? 'move' : toolRef.current === ERASER && over ? ERASE_CURSOR : toolRef.current === CURSOR && over ? 'pointer' : baseCursor(toolRef.current, cursorKindRef.current);
       }
     };
 
@@ -1142,6 +1180,11 @@ export function useDrawings(
         if (Math.hypot(p.x - b.start.x, p.y - b.start.y) < DRAG_PX) selectedRef.current = [];
         else if (prim) selectedRef.current = addAll(selectedRef.current, prim.idsInBox(normalizeRect(b.start, p)));
         sync();
+        return;
+      }
+      if (measureDrag) {
+        measureDrag = null;
+        release(e);
         return;
       }
       if (dragRef.current) {
@@ -1209,6 +1252,12 @@ export function useDrawings(
       const r = el.getBoundingClientRect();
       const p = { x: e.clientX - r.left, y: e.clientY - r.top };
       if (!inPlot(p)) return;
+      if (prim.hitMeasure(p) !== null) {
+        // The measure has no settings, and a drawing under it is not opened through it.
+        e.stopPropagation();
+        e.preventDefault();
+        return;
+      }
       const hit = prim.hit(p);
       const d = hit && getState().drawings.find((x) => x.id === hit.id);
       if (!d) return;
