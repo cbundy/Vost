@@ -2,7 +2,7 @@ import type { Scenario } from '../scenario.ts';
 
 export const marketsSearch: Scenario = {
   name: 'markets-search',
-  description: 'The cross-market search from a Binance chart: XETR:SAP opens on Yahoo with one history load and no search request, a name is grouped by market, and an unknown prefix says so',
+  description: 'The cross-market search from a Binance chart: XETR:SAP opens on Yahoo with one history load and no search request, a name is grouped by market, an unknown prefix says so, and typing on the chart opens the search',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -20,6 +20,11 @@ export const marketsSearch: Scenario = {
     });
 
     const panel = page.locator('.topbar .symbol-panel');
+    /** A click on an empty part of the plot: the keys are the page's, not a field's. */
+    const clickChart = async () => {
+      const plot = (await page.locator('.chart-main').first().boundingBox())!;
+      await page.mouse.click(plot.x + plot.width / 2, plot.y + plot.height / 2);
+    };
     const tab = (name: string) => panel.getByRole('tab', { name, exact: true });
     const venues = page.locator('.symbol-venue');
     const onScreen = async () => {
@@ -32,6 +37,56 @@ export const marketsSearch: Scenario = {
       await page.locator(`${list} .sparkline`).first().waitFor();
       await page.waitForTimeout(800);
     };
+
+    await ctx.step('typing on the chart opens the search with what was typed', async () => {
+      await clickChart();
+      await page.keyboard.type('ETH');
+      await panel.locator('.symbol-body').waitFor();
+      const typed = await input.inputValue();
+      if (typed !== 'ETH') throw new Error(`the box holds ${JSON.stringify(typed)}, not ETH`);
+      const caret = await input.evaluate((el: HTMLInputElement) => [document.activeElement === el, el.selectionStart, el.selectionEnd]);
+      if (JSON.stringify(caret) !== '[true,3,3]') throw new Error(`focus and caret: ${JSON.stringify(caret)}`);
+      await rows.filter({ hasText: 'ETH' }).first().waitFor();
+      await quoted('.symbol-suggestions');
+      await onScreen();
+    });
+    await ctx.screenshot('typed');
+
+    await ctx.step('Enter opens the pick, and "." still opens the layout list', async () => {
+      await input.press('Enter');
+      await panel.locator('.symbol-body').waitFor({ state: 'detached' });
+      await page.locator('.chart-legend .legend-title', { hasText: 'ETH' }).waitFor();
+      await clickChart();
+      await page.keyboard.press('.');
+      const layouts = page.locator('.modal', { has: page.getByRole('heading', { name: 'Open layout' }) });
+      await layouts.waitFor();
+      if ((await panel.locator('.symbol-body').count()) !== 0) throw new Error('"." opened the symbol search');
+      // A letter on a button of the dialog, then on a menu's item: neither starts a search.
+      const untouched = async (where: string) => {
+        const at = await page.evaluate(() => `${document.activeElement?.tagName} ${document.activeElement?.closest('[role=menu], .modal-overlay') !== null}`);
+        if (at !== 'BUTTON true') throw new Error(`${where}: the focus is not on its button: ${at}`);
+        await page.keyboard.press('x');
+        await page.waitForTimeout(100);
+        if ((await panel.locator('.symbol-body').count()) !== 0) throw new Error(`a letter ${where} opened the symbol search`);
+      };
+      await layouts.getByRole('button', { name: '✕' }).focus();
+      await untouched('in a dialog');
+      await page.keyboard.press('Escape');
+      await layouts.waitFor({ state: 'detached' });
+      // The rail is hidden on a narrow screen.
+      if (ctx.viewport === 'desktop') {
+        await page.locator('.drawing-rail .rail-chevron').first().click();
+        await page.locator('.drawing-flyout [role^=menuitem]').first().focus();
+        await untouched('in a menu');
+        await page.keyboard.press('Escape');
+        await page.locator('.drawing-flyout').waitFor({ state: 'detached' });
+      }
+      // Back to where the next steps start.
+      await input.fill('BINANCE:BTCUSDT');
+      await input.press('Enter');
+      await title('Binance · BINANCE:BTCUSDT · 1h').waitFor();
+      await page.locator('.chart-legend .legend-ohlc').waitFor();
+    });
 
     await ctx.step('opening the search shows the panel, with a tab per market it has', async () => {
       await input.click();

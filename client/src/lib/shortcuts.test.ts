@@ -4,6 +4,7 @@ import { helpKeyAction } from './helpKey';
 import { layoutKeyAction } from './layoutKeys';
 import { paletteKeyAction } from './paletteKey';
 import { strategyKeyAction } from './strategyKeys';
+import { symbolKeyAction } from './symbolKey';
 import { chordEvent, keyCap, SHORTCUT_GROUPS, SHORTCUTS, type Shortcut } from './shortcuts';
 
 type Handler = Shortcut['handler'];
@@ -16,6 +17,7 @@ const RUN: Record<Handler, (e: KeyLike, mac: boolean) => (string | null)[]> = {
   help: (e) => [helpKeyAction(e) ? 'manual' : null],
   strategy: (e) => [strategyKeyAction(e)],
   palette: (e, mac) => [paletteKeyAction(e, mac) ? 'toggle' : null],
+  symbol: (e) => [symbolKeyAction(e, { editable: false, blocked: false }) ? 'search' : null],
 };
 
 /** The context a listed chord is pressed in: a selection, and a path being drawn only for the path actions. */

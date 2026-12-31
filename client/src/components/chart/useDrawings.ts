@@ -39,6 +39,7 @@ import {
 } from '../../lib/drawings';
 import { addAll, normalizeRect, only, prune, toggle } from '../../lib/drawingSelection';
 import { drawingKeyAction } from '../../lib/drawingKeys';
+import { isEditable } from '../../lib/isEditable';
 import { DRAG_PX, closesOnFirst, endDraft, endFreehand, extendFreehand, isOpenEnded, moveDraft, pressDraft, releaseDraft, secondFinger, startDraft, startFreehand, undoPoint, type Draft } from '../../lib/drawingDraft';
 import { allEntries, CURSOR, ERASER, type CursorKind, type RailEntry } from '../../lib/drawingRail';
 import { useStore } from '../../state/store';
@@ -135,13 +136,6 @@ const draftDrawing = (d: Draft | null): Drawing | null => {
   const picture = d.tool === IMAGE_TOOL ? getPending() : null;
   return { id: 'draft', tool: d.tool, anchors: d.anchors, ...(picture ? { image: picture } : {}) };
 };
-
-function isEditable(t: EventTarget | null): boolean {
-  const el = t as HTMLElement | null;
-  if (!el || !el.tagName) return false;
-  const tag = el.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
-}
 
 /**
  * Chart drawing: owns the drawing primitive, the active tool, the selection, pointer routing on the chart

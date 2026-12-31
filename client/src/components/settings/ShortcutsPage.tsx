@@ -14,7 +14,7 @@ export function ShortcutsPage({ mac = IS_MAC }: { mac?: boolean }) {
               <li key={s.label}>
                 <span>{s.label}</span>
                 <span className="settings-chords">
-                  {s.chords.map((chord, i) => (
+                  {(s.caps?.map((cap) => [cap]) ?? s.chords).map((chord, i) => (
                     <Fragment key={chord.join('+')}>
                       {i > 0 && <span className="muted-2">or</span>}
                       <span className="settings-chord">
