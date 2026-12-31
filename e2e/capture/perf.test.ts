@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FRAME_BUDGET_MS, PERF_INTERACTIONS, PERF_PROFILES, PERF_THROTTLES, SLOW_FRAME_MS, bucketOfSource, bucketProfile, countOver, max, median,
-  parsePerfFilter, parsePerfProfiling, percentile, toTsv,
+  parsePerfFilter, parsePerfPath, parsePerfProfiling, percentile, toTsv,
 } from './perf.ts';
 import type { CpuProfile } from './perf.ts';
 
@@ -112,5 +112,17 @@ describe('parsePerfProfiling', () => {
     expect(() => parsePerfProfiling('huge:4')).toThrow('CHART_PERF_PROFILE: unknown profile huge; valid: light, heavy');
     expect(() => parsePerfProfiling('light:2')).toThrow('unknown CPU throttle 2; valid: 1, 4');
     expect(() => parsePerfProfiling('light:4:pan')).toThrow('at most two parts');
+  });
+});
+
+describe('parsePerfPath', () => {
+  it('is / with no value', () => {
+    for (const value of [undefined, '']) expect(parsePerfPath(value)).toBe('/');
+  });
+  it('names a page', () => {
+    for (const value of ['/', '/webgl3', '/webgl3/']) expect(parsePerfPath(value)).toBe(value);
+  });
+  it('refuses a value that does not start with /', () => {
+    for (const value of ['webgl3', 'http://localhost/webgl3']) expect(() => parsePerfPath(value)).toThrow(`CHART_PERF_PATH must start with /, for example /webgl3: ${value}`);
   });
 });

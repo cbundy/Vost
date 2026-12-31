@@ -27,6 +27,7 @@ import { chartTypes } from './chart-types.ts';
 import { clusterSearch } from './cluster-search.ts';
 import { cnHk } from './cn-hk.ts';
 import { symbolView } from './symbol-view.ts';
+import { enginePages } from './engine-pages.ts';
 import { drawingChannels } from './drawing-channels.ts';
 import { drawingCycles } from './drawing-cycles.ts';
 import { drawingPitchforks } from './drawing-pitchforks.ts';
@@ -98,7 +99,7 @@ import { uiAudit } from './ui-audit.ts';
 import { watchlist } from './watchlist.ts';
 
 // Add a scenario: create a file in this folder and list it here.
-const all: Scenario[] = [intervalPicker, alerts, appearance, tradingDock, tradingSettings, tradingChart, tradingDom, assistant, backup, barCountdown, benchmark, highLow, drawingBars, btPineRole, btProgress, btRange, btResults, builtTimeframe, chart, chartHistory, chartPan, chartPanes, chartPerf, chartRange, chartReset, chartTypes, clusterSearch, cnHk, commandPalette, connStatus, customTimeframe, docs, drawingChannels, drawingCycles, drawingElliott, drawingFib, drawingFibTrend, drawingForecast, drawingGann, drawingIcons, drawingImage, drawingPitchforks, drawingLines, drawingManage, drawingNotes, drawingPatterns, drawingPositions, drawingPriceMarkers, drawingRail, drawingRanges, drawingShapes, drawingTable, drawingText, drawingToolbar, drawingVolume, drawings, drawingSettings, indicatorBrowserScenario, indicatorLegend, indicatorSettings, layouts, marketInfo, marketsSearch, monteCarlo, networkAudit, optimizer, options, orderFlowDom, orderFlowFootprint, orderFlowHeatmap, orderFlowTape, outage, paneResize, pineConvert, pineDrawings, pineIndicators, pineLibraries, pinePane, pineRender, pineSecurity, priceScale, replay, responsive, serverJobs, serverSettings, settings, strategyMaker, strategyMakerServer, strategySearch, symbolView, theme, themeScreens, topbar, tpo, uiAudit, watchlist, zoneClock];
+const all: Scenario[] = [intervalPicker, alerts, appearance, tradingDock, tradingSettings, tradingChart, tradingDom, assistant, backup, barCountdown, benchmark, highLow, drawingBars, btPineRole, btProgress, btRange, btResults, builtTimeframe, chart, chartHistory, chartPan, chartPanes, chartPerf, chartRange, chartReset, chartTypes, clusterSearch, cnHk, commandPalette, connStatus, customTimeframe, docs, enginePages, drawingChannels, drawingCycles, drawingElliott, drawingFib, drawingFibTrend, drawingForecast, drawingGann, drawingIcons, drawingImage, drawingPitchforks, drawingLines, drawingManage, drawingNotes, drawingPatterns, drawingPositions, drawingPriceMarkers, drawingRail, drawingRanges, drawingShapes, drawingTable, drawingText, drawingToolbar, drawingVolume, drawings, drawingSettings, indicatorBrowserScenario, indicatorLegend, indicatorSettings, layouts, marketInfo, marketsSearch, monteCarlo, networkAudit, optimizer, options, orderFlowDom, orderFlowFootprint, orderFlowHeatmap, orderFlowTape, outage, paneResize, pineConvert, pineDrawings, pineIndicators, pineLibraries, pinePane, pineRender, pineSecurity, priceScale, replay, responsive, serverJobs, serverSettings, settings, strategyMaker, strategyMakerServer, strategySearch, symbolView, theme, themeScreens, topbar, tpo, uiAudit, watchlist, zoneClock];
 
 
 export const scenarios = new Map<string, Scenario>();

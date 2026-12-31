@@ -18,6 +18,8 @@
 // for example CHART_PERF_ONLY=heavy:1:pan,zoom. The names are in ../perf.ts. The two directions of a symbol or
 // timeframe switch need each other: asking for one also performs the other, unmeasured.
 //
+// CHART_PERF_PATH=<path> measures that page instead of `/`, for example /webgl3 for its chart engine.
+//
 // CHART_PERF_PROFILE=<profiles>:<throttles> (for example light:4) also CPU profiles every interaction of those charts and
 // CPU speeds. Profiling costs time, so numbers to compare with other runs are taken without it.
 import { openSettings, settingsDialog } from '../settings-dialog.ts';
@@ -31,7 +33,7 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { CDPSession } from 'playwright';
 import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
-import { FRAME_BUDGET_MS, SLOW_FRAME_MS, countOver, max, median, parsePerfFilter, parsePerfProfiling, percentile, toTsv } from '../perf.ts';
+import { FRAME_BUDGET_MS, SLOW_FRAME_MS, countOver, max, median, parsePerfFilter, parsePerfPath, parsePerfProfiling, percentile, toTsv } from '../perf.ts';
 import type { PerfFilter, PerfInteraction, PerfProfile, PerfProfiling } from '../perf.ts';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
@@ -228,7 +230,7 @@ const COLUMNS = [
   'longtask_max_ms', 'loaf_max_ms', 'input_delay_max_ms', 'event_max_ms', 'settle_median_ms', 'settle_max_ms',
 ] as const;
 
-async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFilter, extra: PerfProfiling | null): Promise<{ rows: Row[]; profiles: Map<string, string> }> {
+async function measureChart(ctx: ScenarioContext, pagePath: string, cdp: CDPSession, only: PerfFilter, extra: PerfProfiling | null): Promise<{ rows: Row[]; profiles: Map<string, string> }> {
   const { page } = ctx;
   const rows: Row[] = [];
   /**
@@ -440,7 +442,7 @@ async function measureChart(ctx: ScenarioContext, cdp: CDPSession, only: PerfFil
     await ctx.settings.put('layout.v1', null);
     await ctx.settings.put('drawings.v2', { version: 2, sources: { 'demo:DEMO': p.drawings } });
     await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d', bars: p.bars, indicators: p.indicators, historyLoading: 'all', intervalFavorites: ['1h', '1d'] }); // both timeframes a toolbar button: the switch is one click
-    await page.goto('/');
+    await page.goto(pagePath);
     await ctx.waitForChart();
     await page.locator(`button[aria-label="Chart data"][title*="${p.bars.toLocaleString('en-US')} bars"]`).waitFor();
     const titles = p.name === 'heavy' ? ['Heavy pine', 'RSI', 'MACD', 'BB 20', 'VWAP', 'EMA 200'] : ['SMA 20'];
@@ -629,13 +631,14 @@ export const chartPerf: Scenario = {
   description: 'Measures, does not capture: frame times, long tasks and settle times of pan, zoom, crosshair, drawing, symbol, timeframe and Bars changes on a light and a heavy chart at 1x and 4x CPU throttling, with CPU time split by source; takes about an hour while the heavy chart needs over a second per repaint',
   viewports: ['desktop'],
   async run(ctx) {
+    const pagePath = parsePerfPath(process.env.CHART_PERF_PATH);
     const filter = process.env.CHART_PERF_ONLY;
     const only = parsePerfFilter(filter);
     const asked = process.env.CHART_PERF_PROFILE;
     const extra = parsePerfProfiling(asked);
     const cdp = await ctx.page.context().newCDPSession(ctx.page);
     const started = Date.now();
-    const { rows, profiles } = await measureChart(ctx, cdp, only, extra);
+    const { rows, profiles } = await measureChart(ctx, pagePath, cdp, only, extra);
     await ctx.writeText('timings', toTsv(COLUMNS, rows));
     const written: string[] = [];
     for (const [name, cpu] of profiles) written.push(await ctx.writeFile(name, 'cpuprofile', cpu));
@@ -652,6 +655,7 @@ export const chartPerf: Scenario = {
         `cores ${availableParallelism()}${cpuQuota()}`,
         `user agent ${await ctx.page.evaluate(() => navigator.userAgent)}`,
         `run took ${Math.round((Date.now() - started) / 1000)} s`,
+        ...(pagePath !== '/' ? [`page: CHART_PERF_PATH=${pagePath}`] : []),
         ...(filter ? [`filtered: CHART_PERF_ONLY=${filter}`] : []),
         ...(asked ? [`also profiled: CHART_PERF_PROFILE=${asked}`] : []),
         'CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)',
