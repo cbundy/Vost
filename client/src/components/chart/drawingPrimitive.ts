@@ -15,6 +15,9 @@ import { inBox, type Rect } from '../../lib/drawingSelection';
 import { onGlyphLoaded } from '../../lib/iconSets';
 import { chartTheme, rgba, theme } from '../../lib/theme';
 import { drawingBox } from '../../lib/toolbarPlacement';
+import { measurePress, type MeasurePress } from '../../lib/geometry/measure';
+import { measureAxisViews, type AxisMeasure } from './measureAxis';
+import { halfBarPx } from './tools/measure';
 import { fractionToPoint, pointToFraction } from './paneAnchor';
 import { getTool } from './tools';
 import type { DrawingTool, ToolView } from './tools/types';
@@ -27,6 +30,9 @@ export type DrawingHit = { id: string; /** Index of the grabbed handle, or null 
 
 const NO_DEFAULTS: Readonly<Record<string, Record<string, unknown>>> = {};
 const NO_CANDLES: readonly OhlcBar[] = [];
+const NO_PANE_VIEWS: readonly IPrimitivePaneView[] = [];
+/** How much of the chart's ground is washed over everything outside a measure's time span: what is there reads at 40%. */
+const FADE_ALPHA = 0.6;
 
 /** The ring a selected drawing's handle is drawn as, unless its tool draws its own mark. */
 function paintHandle(ctx: CanvasRenderingContext2D, p: Pt): void {
@@ -57,6 +63,7 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   private axisViews: ISeriesPrimitiveAxisView[] = [];
   private timeViews: ISeriesPrimitiveAxisView[] = [];
   private readonly view: IPrimitivePaneView;
+  private readonly measureAxes = measureAxisViews(() => this.axisMeasure());
   /** Resolved styles by drawing, so a repaint does not resolve every drawing's again. */
   private readonly styles = new WeakMap<object, { tool: string; style: unknown; own: unknown; resolved: ResolvedStyle }>();
   /** The inputs from outside `set` that the axis views were last built from. */
@@ -180,6 +187,38 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
 
   timeAxisViews(): readonly ISeriesPrimitiveAxisView[] {
     return this.timeViews;
+  }
+
+  priceAxisPaneViews(): readonly IPrimitivePaneView[] {
+    return this.axisMeasure() ? this.measureAxes.price : NO_PANE_VIEWS;
+  }
+
+  timeAxisPaneViews(): readonly IPrimitivePaneView[] {
+    return this.axisMeasure() ? this.measureAxes.time : NO_PANE_VIEWS;
+  }
+
+  /** The measure on the chart, finished or being placed (a hover preview shares its slot and is not one). */
+  private spotlight(): Drawing | null {
+    return [this.draft, this.measure].find((d) => d && getTool(d.tool)?.transient) ?? null;
+  }
+
+  /** The measure the axes mark: both of its points set. */
+  private axisMeasure(): AxisMeasure {
+    const d = this.spotlight();
+    if (!d || !this.chart || !this.series) return null;
+    const [a, b] = d.anchors;
+    if (a.time === b.time && a.price === b.price) return null;
+    return { chart: this.chart, series: this.series, times: this.getTimes(), anchors: d.anchors, tickSize: this.tickSize() };
+  }
+
+  /** What a press at p does to the finished measure, or null when there is none or the press clears it. */
+  hitMeasure(p: Pt, opts: HitOpts = MOUSE_HIT): Exclude<MeasurePress, 'clear'> | null {
+    const d = this.measure;
+    if (!d || !getTool(d.tool)?.transient) return null;
+    const pts = this.points(d);
+    if (!pts) return null;
+    const part = measurePress(pts[0], pts[1], halfBarPx(this.viewFor(d)), p, opts);
+    return part === 'clear' ? null : part;
   }
 
   /** Called on every chart repaint (pan, zoom, price-scale change, resize): the floating toolbar follows its drawing. */
@@ -362,14 +401,30 @@ export class DrawingPrimitive implements ISeriesPrimitive<Time> {
   }
 
   hitTest(x: number, y: number): PrimitiveHoveredItem | null {
+    // The measure is painted over the drawings, so it is grabbed before them.
+    if (this.measure && this.hitMeasure({ x, y })) return { cursorStyle: 'move', externalId: this.measure.id, zOrder: 'top' };
     const h = this.hit({ x, y });
     return h ? { cursorStyle: 'pointer', externalId: h.id, zOrder: 'top' } : null;
+  }
+
+  /** Washes the pane outside the measure's time span with the chart's ground, under everything drawn here. */
+  private fade(ctx: CanvasRenderingContext2D, pane: { width: number; height: number }): void {
+    const d = this.spotlight();
+    const pts = d && this.points(d);
+    if (!d || !pts) return;
+    const half = halfBarPx(this.viewFor(d, pane));
+    const left = Math.min(pts[0].x, pts[1].x) - half;
+    const right = Math.max(pts[0].x, pts[1].x) + half;
+    ctx.fillStyle = rgba(chartTheme.background, FADE_ALPHA);
+    if (left > 0) ctx.fillRect(0, 0, Math.min(left, pane.width), pane.height);
+    if (right < pane.width) ctx.fillRect(Math.max(right, 0), 0, pane.width - Math.max(right, 0), pane.height);
   }
 
   private paint(target: RenderTarget): void {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const all = [...this.drawings, ...(this.measure ? [this.measure] : []), ...(this.draft ? [this.draft] : [])];
       const window = this.window();
+      this.fade(ctx, mediaSize);
       for (const d of all) {
         // The draft and the measure follow the pointer and are always painted.
         const follows = d === this.draft || d === this.measure;

@@ -1,0 +1,20 @@
+ok   the measure is painted
+ok   it stays while the pointer is elsewhere
+ok   nothing stored
+ok   Escape cleared it
+ok   a move cursor over the box
+ok   and on the end point
+ok   but not outside it
+ok   the measure moved
+ok   nothing stored after Ctrl+Z
+ok   the cursor follows it
+ok   the measure was reshaped
+ok   the box reaches where the end was dragged
+ok   the start point is dragged alone, the end stays
+ok   the measure is shown
+ok   nothing stored by it
+ok   the measure is gone
+ok   the line was dragged
+ok   the measure is gone
+ok   a click on the chart cleared it
+ok   no measure is stored

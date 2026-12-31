@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fmtDataRange, fmtDurationUnits, fmtElapsed, fmtTime } from './format';
+import { fmtDataRange, fmtDurationUnits, fmtElapsed, fmtElapsedTwo, fmtMeasureVolume, fmtTime } from './format';
 
 const a = 1355320800;
 const b = 1580846400;
@@ -72,5 +72,17 @@ describe('fmtDurationUnits', () => {
     expect(fmtDurationUnits(0, 60)).toEqual([]);
     expect(fmtDurationUnits(-5, 60)).toEqual([]);
     expect(fmtDurationUnits(Number.NaN, 60)).toEqual([]);
+  });
+});
+
+describe('fmtElapsedTwo', () => {
+  it('always shows two units: hours and minutes under a day, days and hours from a day', () => {
+    expect([5 * 3600, 16 * 3600, 31 * 3600, 2 * 86400, 2700, 30].map(fmtElapsedTwo)).toEqual(['5h 0m', '16h 0m', '1d 7h', '2d 0h', '0h 45m', '0m 30s']);
+  });
+});
+
+describe('fmtMeasureVolume', () => {
+  it('is whole under a thousand and compact from a thousand', () => {
+    expect([253, 896.6, 999.6, 4880, 2_500_000].map(fmtMeasureVolume)).toEqual(['253', '897', '1.00K', '4.88K', '2.50M']);
   });
 });
