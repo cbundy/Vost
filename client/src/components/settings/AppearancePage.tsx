@@ -1,8 +1,14 @@
-/** Settings > Appearance: the colour mode and the chart palette, each picked from picture tiles. */
+/** Settings > Appearance: the look, the colour mode and the chart palette, each picked from picture tiles. */
 import type { CSSProperties, ReactNode } from 'react';
 import { useStore } from '../../state/store';
 import { CHART_PALETTES, type PaletteColors } from '../../lib/chartPalettes';
-import type { ModeId, PaletteId } from '../../../../shared/themes.ts';
+import type { LookId, ModeId, PaletteId } from '../../../../shared/themes.ts';
+
+/** A tile's fixed picture of its look: a top bar, a chart and a side panel, drawn with or without edges. */
+export const LOOK_OPTIONS: { value: LookId; label: string; hint: string; ground: string; panel: string; edge?: string }[] = [
+  { value: 'openmarket', label: 'OpenMarket', hint: 'Panels edged by hairlines, the default.', ground: '#121214', panel: '#171717', edge: '#4a4a4a' },
+  { value: 'flat', label: 'Flat', hint: 'A darker Dark mode and panels without border lines.', ground: '#070708', panel: '#161616' },
+];
 
 /** `ground` and the two bars are a tile's fixed picture of its mode (still 0350 of docs/spikes/openmarket-video). */
 export const MODE_OPTIONS: { value: ModeId; label: string; hint: string; ground: string; bars: [string, string] }[] = [
@@ -62,12 +68,38 @@ function Candles({ colors }: { colors: PaletteColors }) {
 }
 
 export function AppearancePage() {
+  const look = useStore((s) => s.appLook);
+  const setLook = useStore((s) => s.setAppLook);
   const mode = useStore((s) => s.mode);
   const setMode = useStore((s) => s.setMode);
   const palette = useStore((s) => s.palette);
   const setPalette = useStore((s) => s.setPalette);
   return (
     <>
+      <section className="settings-group">
+        <h3>Look</h3>
+        <div className="settings-card settings-tiles" role="radiogroup" aria-label="Look">
+          {LOOK_OPTIONS.map((o) => (
+            <Tile
+              key={o.value}
+              name="look"
+              value={o.value}
+              label={o.label}
+              hint={o.hint}
+              checked={look === o.value}
+              onPick={() => setLook(o.value)}
+              style={{ background: o.ground }}
+              art={
+                <svg viewBox="0 0 132 72">
+                  <rect x="0" y="0" width="132" height="14" fill={o.panel} />
+                  <rect x="94" y="14" width="38" height="58" fill={o.panel} />
+                  {o.edge && <path d="M0 14H132M94 14V72" stroke={o.edge} fill="none" />}
+                </svg>
+              }
+            />
+          ))}
+        </div>
+      </section>
       <section className="settings-group">
         <h3>Mode</h3>
         <div className="settings-card settings-tiles" role="radiogroup" aria-label="Mode">

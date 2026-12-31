@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, isModeId, isPaletteId, type ModeId, type PaletteId } from '../../../shared/themes.ts';
+import { DEFAULT_LOOK_ID, DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, isLookId, isModeId, isPaletteId, type LookId, type ModeId, type PaletteId } from '../../../shared/themes.ts';
 import { CHART_PALETTES, type PaletteColors } from './chartPalettes.ts';
 
 /**
  * The Vost palette as JS values for the places CSS variables cannot reach (the chart canvases and the code
- * editor). There is one look, with four colour modes (`setMode`); their palettes mirror the token blocks of
- * `themes/openmarket.css` (dark) and `themes/modes.css` (gray, light, cream), and `theme.test.ts` fails if the two
- * drift apart.
+ * editor). There are two looks (`setLook`), OpenMarket and Flat, each with four colour modes (`setMode`). The palettes
+ * mirror the token blocks of `themes/openmarket.css` (dark) and `themes/modes.css` (gray, light, cream), and Flat's
+ * those of `themes/flat.css`; `theme.test.ts` fails if they drift apart.
  *
- * The mode and the chart palette can change while the app runs, so `theme`, `chartTheme`, `editorTheme` and the
+ * The look, the mode and the chart palette can change while the app runs, so `theme`, `chartTheme`, `editorTheme` and the
  * candle and volume colours (of the chart palette, `setPalette`) read it at use time. Never keep one of their values in a module-scope constant: read it where
  * it is painted and repaint on `onThemeChange`.
  */
@@ -75,6 +75,9 @@ const CREAM = {
 } as const;
 
 const MODE_THEMES: Record<ModeId, ThemeColors> = { dark: OPENMARKET, gray: GRAY, light: LIGHT, cream: CREAM };
+
+/** Flat's Dark: OpenMarket's with darker grounds; see `themes/flat.css`. Its other modes keep their own colours. */
+const FLAT_DARK = { ...OPENMARKET, bg: '#050505', bg2: '#0b0b0b', panel: '#0a0a0a', panel2: '#111111', panel3: '#1c1c1c' } as const;
 
 /** The font the chart canvases paint with (CSS cannot reach them). */
 export interface ThemeFont {
@@ -152,20 +155,38 @@ const CREAM_CHART: ModeChart = {
 };
 const MODE_CHART: Record<ModeId, ModeChart> = { dark: DARK_CHART, gray: GRAY_CHART, light: LIGHT_CHART, cream: CREAM_CHART };
 
+/** A mode's chart values in a look. Flat's frame has no hairlines, so its price and time scales draw no edge. */
+function modeChart(look: LookId, mode: ModeId): ModeChart {
+  if (look !== 'flat') return MODE_CHART[mode];
+  return { ...MODE_CHART[mode], ...(mode === 'dark' ? { background: '#070708' } : {}), scaleBorder: 'rgba(0,0,0,0)' };
+}
+
+let activeLook: LookId = DEFAULT_LOOK_ID;
 let activeMode: ModeId = DEFAULT_MODE_ID;
 let activePalette: PaletteId = DEFAULT_PALETTE_ID;
 let active: ThemeColors = MODE_THEMES[DEFAULT_MODE_ID];
 const listeners = new Set<() => void>();
 
-/** Points `active` at the palette of the mode, then tells subscribers. */
+/** Points `active` at the palette of the look and mode, then tells subscribers. */
 function repaint(): void {
-  active = MODE_THEMES[activeMode];
+  active = modeColors(activeMode, activeLook);
   for (const fn of [...listeners]) fn();
 }
 
 /** The chart-canvas font. */
 export function themeFont(): ThemeFont {
   return OPENMARKET_FONT;
+}
+
+/** Picks the look (an unknown id falls back to OpenMarket), sets `data-look` and tells subscribers. */
+export function setLook(id: string): void {
+  activeLook = isLookId(id) ? id : DEFAULT_LOOK_ID;
+  if (typeof document !== 'undefined') document.documentElement.setAttribute('data-look', activeLook);
+  repaint();
+}
+
+export function getLook(): LookId {
+  return activeLook;
 }
 
 /** Picks the colour mode (an unknown id falls back to dark), sets `data-mode` and tells subscribers. */
@@ -190,9 +211,9 @@ export function getPalette(): PaletteId {
   return activePalette;
 }
 
-/** The palette of a colour mode. */
-export function modeColors(id: ModeId): ThemeColors {
-  return MODE_THEMES[id];
+/** The palette of a colour mode in a look. */
+export function modeColors(id: ModeId, look: LookId = DEFAULT_LOOK_ID): ThemeColors {
+  return look === 'flat' && id === 'dark' ? FLAT_DARK : MODE_THEMES[id];
 }
 
 /** Whether what is painted now has a light ground. */
@@ -200,7 +221,7 @@ export function isLightMode(): boolean {
   return activeMode === 'light' || activeMode === 'cream';
 }
 
-/** Calls `fn` after every mode or chart palette change; returns the unsubscribe. */
+/** Calls `fn` after every look, mode or chart palette change; returns the unsubscribe. */
 export function onThemeChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => {
@@ -208,7 +229,7 @@ export function onThemeChange(fn: () => void): () => void {
   };
 }
 
-/** The active palette; each key reads the active mode when used. */
+/** The active palette; each key reads the active look and mode when used. */
 export const theme: Readonly<ThemeColors> = Object.defineProperties(
   {} as ThemeColors,
   Object.fromEntries(
@@ -277,7 +298,7 @@ function chartColors(t: ThemeColors, stated: ModeChart): ChartColors {
 export const chartTheme: Readonly<ChartColors> = Object.defineProperties(
   {} as ChartColors,
   Object.fromEntries(
-    Object.keys(chartColors(OPENMARKET, DARK_CHART)).map((k) => [k, { get: () => chartColors(active, MODE_CHART[activeMode])[k as keyof ChartColors], enumerable: true }]),
+    Object.keys(chartColors(OPENMARKET, DARK_CHART)).map((k) => [k, { get: () => chartColors(active, modeChart(activeLook, activeMode))[k as keyof ChartColors], enumerable: true }]),
   ),
 );
 
@@ -286,8 +307,8 @@ export function editorTheme() {
   return { background: active.bg2, gutterText: active.muted2, tooltip: active.panel2, text: active.text, dark: !isLightMode() };
 }
 
-/** Names everything a paint reads from here: it differs whenever the mode or the chart palette does. */
-export const appearanceKey = (): string => `${activeMode}:${activePalette}`;
+/** Names everything a paint reads from here: it differs whenever the mode, the chart palette or the look does. */
+export const appearanceKey = (): string => `${activeMode}:${activePalette}:${activeLook}`;
 
 /** `appearanceKey` as React state: a component that paints from here re-renders when it changes. */
 export function useAppearance(): string {

@@ -160,6 +160,22 @@ describe('the OpenMarket look of the manual', () => {
     expect(own.get('color-scheme')).toBe(app.get('color-scheme'));
   });
 
+  it('declares Flat\'s Dark tokens with the values they have in flat.css', () => {
+    const flat = readFileSync(path.join(ROOT, 'client/src/themes/flat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const selector = ":root[data-theme='openmarket'][data-look='flat'][data-mode='dark']";
+    const decls = (css: string): Map<string, string> => {
+      const at = css.indexOf(`${selector}{`) >= 0 ? css.indexOf(`${selector}{`) : css.indexOf(`${selector} {`);
+      expect(at).toBeGreaterThanOrEqual(0);
+      const block = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+      return new Map([...block.matchAll(/(--[\w-]+):\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]));
+    };
+    const app = decls(flat);
+    const own = decls(html);
+    for (const [name, value] of own) expect(value, name).toBe(app.get(name));
+    // every token of the manual that Flat darkens is set again
+    for (const name of app.keys()) if (manual.has(name)) expect(own.has(name), name).toBe(true);
+  });
+
   it('has no colour of its own in the plain stylesheet: the theme blocks give them all', () => {
     const plain = /:root\{([^}]*)\}/.exec(html)![1];
     expect(plain).toBe('color-scheme:dark');

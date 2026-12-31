@@ -9,7 +9,7 @@ const colors = (patch: Partial<FootprintSettings> = {}) => footprintColors(BASE,
 
 describe('footprint colors', () => {
   it('takes the theme as it is', () => {
-    expect(footprintThemeColors()).toEqual({ buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, line: chartTheme.scaleBorder, poc: theme.amber, valueArea: theme.text });
+    expect(footprintThemeColors()).toEqual({ buy: upColor(), sell: downColor(), text: chartTheme.text, background: chartTheme.background, line: chartTheme.paneSeparator, poc: theme.amber, valueArea: theme.text });
   });
 
   it('are the theme’s while no colour is set', () => {

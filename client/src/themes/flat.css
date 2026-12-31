@@ -1,0 +1,214 @@
+/*
+ * The Flat look: Dark is darker and the panels draw no border lines; steps in the ground colour separate them. It is
+ * layered over openmarket.css and modes.css, so it is imported after both, and every rule is scoped to
+ * `data-look="flat"`. Its Dark tokens are also in client/src/lib/theme.ts (FLAT_DARK) and scripts/docs/render.ts;
+ * theme.test.ts and render.test.ts fail if they drift apart.
+ *
+ * Form controls, focus rings, coloured marker edges, the active chart's outline and chart pane separators keep their
+ * edges. Borders turn transparent rather than being removed, so switching the look moves nothing.
+ */
+
+/* Dark: darker grounds. Text and muted inks are OpenMarket's. */
+:root[data-theme='openmarket'][data-look='flat'][data-mode='dark'] {
+  --bg: #050505;
+  --bg-2: #0b0b0b;
+  --panel: #0a0a0a;
+  --panel-2: #111111;
+  --panel-3: #1c1c1c;
+  --chart-ground: #070708;
+  --wash-rgb: 10, 10, 10;
+  --backdrop-rgb: 5, 5, 5;
+  --legend-backing: #070708b3;
+  /* a shadow barely shows on black: a floating surface stands out by its ground */
+  --menu-bg: #1a1a1a;
+  --floating: #1a1a1a;
+  /* the step of the frame against the chart, and of a card against what holds it */
+  --flat-frame: var(--panel-2);
+  --flat-card: #181818;
+}
+
+:root[data-theme='openmarket'][data-look='flat'][data-mode='gray'] {
+  --flat-frame: var(--panel);
+  --flat-card: var(--panel-3);
+}
+
+:root[data-theme='openmarket'][data-look='flat'][data-mode='light'],
+:root[data-theme='openmarket'][data-look='flat'][data-mode='cream'] {
+  --flat-frame: var(--bg-2);
+  --flat-card: var(--panel-3);
+}
+
+:root[data-theme='openmarket'][data-look='flat'][data-mode='dark'] .chart-area {
+  background: var(--chart-ground);
+}
+
+/* frame: one ground for the chart toolbar, side panel, dock, drawing rail and Pine pane, a step off the chart's */
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om,
+:root[data-theme='openmarket'][data-look='flat'] .sidebar,
+:root[data-theme='openmarket'][data-look='flat'] .dock,
+:root[data-theme='openmarket'][data-look='flat'] .drawing-rail,
+:root[data-theme='openmarket'][data-look='flat'] .pine-pane,
+:root[data-theme='openmarket'][data-look='flat'] .chart-switcher {
+  /* sticky headers and rows inside take the same ground */
+  --panel: var(--flat-frame);
+  --bg-2: var(--flat-frame);
+  background: var(--flat-frame);
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .app-body,
+:root[data-theme='openmarket'][data-look='flat'] .topbar,
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .topbar-nav,
+:root[data-theme='openmarket'][data-look='flat'] .sidebar,
+:root[data-theme='openmarket'][data-look='flat'] .sidebar .drawer-head,
+:root[data-theme='openmarket'][data-look='flat'] .sidebar-section,
+:root[data-theme='openmarket'][data-look='flat'] .drawing-rail,
+:root[data-theme='openmarket'][data-look='flat'] .dock,
+:root[data-theme='openmarket'][data-look='flat'] .dock-tabs,
+:root[data-theme='openmarket'][data-look='flat'] .pine-pane,
+:root[data-theme='openmarket'][data-look='flat'] .pine-pane-head,
+:root[data-theme='openmarket'][data-look='flat'] .pine-status,
+:root[data-theme='openmarket'][data-look='flat'] .pine-msg-group ul,
+:root[data-theme='openmarket'][data-look='flat'] .chart-switcher,
+:root[data-theme='openmarket'][data-look='flat'] .chart-range-bar,
+:root[data-theme='openmarket'][data-look='flat'] .app-footer {
+  border-color: transparent;
+}
+
+/* the selected layout tab still joins the chart toolbar, without its outline */
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .layout-tab.selected {
+  border-color: transparent;
+  background: var(--flat-frame);
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .layout-tab.selected::before {
+  background: radial-gradient(circle at 0 0, transparent 8px, var(--flat-frame) 8px);
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .topbar-om .layout-tab.selected::after {
+  background: radial-gradient(circle at 100% 0, transparent 8px, var(--flat-frame) 8px);
+}
+
+/* layout panes: a lone chart has no edge; several are parted by a gutter of the frame's ground */
+:root[data-theme='openmarket'][data-look='flat'] .chart-cell:not(.active)::after {
+  border-color: transparent;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .chart-cell:not(.active, :only-child)::after {
+  border-width: 2px;
+  border-color: var(--flat-frame);
+}
+
+/* cards */
+:root[data-theme='openmarket'][data-look='flat'] .metric-card,
+:root[data-theme='openmarket'][data-look='flat'] .symbol-card,
+:root[data-theme='openmarket'][data-look='flat'] .indicator-item,
+:root[data-theme='openmarket'][data-look='flat'] .trade-card,
+:root[data-theme='openmarket'][data-look='flat'] .quick-trade,
+:root[data-theme='openmarket'][data-look='flat'] .alert-create-card,
+:root[data-theme='openmarket'][data-look='flat'] .cs-group,
+:root[data-theme='openmarket'][data-look='flat'] .bt-role,
+:root[data-theme='openmarket'][data-look='flat'] .tape-note {
+  background: var(--flat-card);
+  border-color: transparent;
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .table-wrap {
+  border-color: transparent;
+}
+
+/* cards with a coloured left edge keep it */
+:root[data-theme='openmarket'][data-look='flat'] .alerts-item,
+:root[data-theme='openmarket'][data-look='flat'] .inbox-item {
+  background: var(--flat-card);
+  border-top-color: transparent;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+
+/* dialogs and their headers */
+:root[data-theme='openmarket'][data-look='flat'] .modal,
+:root[data-theme='openmarket'][data-look='flat'] .modal-head,
+:root[data-theme='openmarket'][data-look='flat'] .modal-foot,
+:root[data-theme='openmarket'][data-look='flat'] .ib-tabs,
+:root[data-theme='openmarket'][data-look='flat'] .ib-pane,
+:root[data-theme='openmarket'][data-look='flat'] .palette-panel,
+:root[data-theme='openmarket'][data-look='flat'] .palette-foot,
+:root[data-theme='openmarket'][data-look='flat'] .settings-nav,
+:root[data-theme='openmarket'][data-look='flat'] .tpl-side,
+:root[data-theme='openmarket'][data-look='flat'] .symbol-browse,
+:root[data-theme='openmarket'][data-look='flat'] .symbol-venues,
+:root[data-theme='openmarket'][data-look='flat'] .symbol-note,
+:root[data-theme='openmarket'][data-look='flat'] .symbol-foot,
+:root[data-theme='openmarket'][data-look='flat'] .alerts-top,
+:root[data-theme='openmarket'][data-look='flat'] .alerts-footer,
+:root[data-theme='openmarket'][data-look='flat'] .alert-create-head,
+:root[data-theme='openmarket'][data-look='flat'] .alert-create-foot,
+:root[data-theme='openmarket'][data-look='flat'] .dom-title-row,
+:root[data-theme='openmarket'][data-look='flat'] .dom-sheet-head,
+:root[data-theme='openmarket'][data-look='flat'] .dom-tools,
+:root[data-theme='openmarket'][data-look='flat'] .tape-head {
+  border-color: transparent;
+}
+
+/* menus and popovers: no line, a ground of their own and a shadow */
+:root[data-theme='openmarket'][data-look='flat'] .legend-menu,
+:root[data-theme='openmarket'][data-look='flat'] .drawing-flyout,
+:root[data-theme='openmarket'][data-look='flat'] .conn-pop,
+:root[data-theme='openmarket'][data-look='flat'] .zone-pop,
+:root[data-theme='openmarket'][data-look='flat'] .chart-range-panel,
+:root[data-theme='openmarket'][data-look='flat'] .topbar-more-pop,
+:root[data-theme='openmarket'][data-look='flat'] .profile-submenu,
+:root[data-theme='openmarket'][data-look='flat'] .chart-context-menu,
+:root[data-theme='openmarket'][data-look='flat'] .drawing-menu-pop,
+:root[data-theme='openmarket'][data-look='flat'] .layout-menu,
+:root[data-theme='openmarket'][data-look='flat'] .chart-switcher-menu,
+:root[data-theme='openmarket'][data-look='flat'] .lm-menu,
+:root[data-theme='openmarket'][data-look='flat'] .dt-popover,
+:root[data-theme='openmarket'][data-look='flat'] .ind-template-menu,
+:root[data-theme='openmarket'][data-look='flat'] .help-popover,
+:root[data-theme='openmarket'][data-look='flat'] .dock-pop,
+:root[data-theme='openmarket'][data-look='flat'] .flow-hint,
+:root[data-theme='openmarket'][data-look='flat'] .symbol-card-box,
+:root[data-theme='openmarket'][data-look='flat'] .wl-menu,
+:root[data-theme='openmarket'][data-look='flat'] .wl-pop,
+:root[data-theme='openmarket'][data-look='flat'] .alerts-pop,
+:root[data-theme='openmarket'][data-look='flat'] .alert-create-list,
+:root[data-theme='openmarket'][data-look='flat'] .sound-picker,
+:root[data-theme='openmarket'][data-look='flat'] .options-chain-menu,
+:root[data-theme='openmarket'][data-look='flat'] .interval-pop,
+:root[data-theme='openmarket'][data-look='flat'] .ind-interval-list,
+:root[data-theme='openmarket'][data-look='flat'] .ind-choice-list,
+:root[data-theme='openmarket'][data-look='flat'] .ind-pop,
+:root[data-theme='openmarket'][data-look='flat'] .dom-size-menu,
+:root[data-theme='openmarket'][data-look='flat'] .dom-inspector,
+:root[data-theme='openmarket'][data-look='flat'] .dom-sheet,
+:root[data-theme='openmarket'][data-look='flat'] .footprint-inspector,
+:root[data-theme='openmarket'][data-look='flat'] .object-selection,
+:root[data-theme='openmarket'][data-look='flat'] .drawing-toolbar,
+:root[data-theme='openmarket'][data-look='flat'] .favorites-bar,
+:root[data-theme='openmarket'][data-look='flat'] .chart-toolbar {
+  background: var(--menu-bg);
+  border-color: transparent;
+  box-shadow: var(--shadow-floating);
+}
+
+:root[data-theme='openmarket'][data-look='flat'] .flow-hint::after,
+:root[data-theme='openmarket'][data-look='flat'] .metric-tip {
+  border-color: transparent;
+}
+
+/* notices keep their coloured left edge */
+:root[data-theme='openmarket'][data-look='flat'] .toast,
+:root[data-theme='openmarket'][data-look='flat'] .trade-notice,
+:root[data-theme='openmarket'][data-look='flat'] .alert-popup {
+  border-top-color: transparent;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+
+/* the opened list of a themed select is a menu (see "Dropdown lists" in openmarket.css) */
+@supports (appearance: base-select) {
+  :root[data-theme='openmarket'][data-look='flat'] select:not([multiple], [hidden])::picker(select):popover-open {
+    border-color: transparent;
+  }
+}
