@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const setAppLook = vi.fn();
 const setMode = vi.fn();
 const setPalette = vi.fn();
 const setHistoryLoading = vi.fn();
@@ -8,6 +9,7 @@ const setHighLowLabels = vi.fn();
 const setPineHigherBars = vi.fn();
 const setJobPlace = vi.fn();
 const state: Record<string, unknown> = {
+  appLook: 'flat', setAppLook,
   mode: 'light', setMode,
   palette: 'seoul', setPalette,
   historyLoading: 'all', setHistoryLoading, barCountdown: true, setBarCountdown,
@@ -134,6 +136,16 @@ describe('SettingsDialog shell', () => {
 
 describe('Settings > Appearance', () => {
   const tree = expand(AppearancePage(), ['Tile', 'Candles']);
+
+  it('offers the two looks above the modes, with the stored one checked', () => {
+    expect(picked(tree, 'look')).toEqual([['openmarket', false], ['flat', true]]);
+    expect(find(tree, (el) => el.type === 'h3').map(text)).toEqual(['Look', 'Mode', 'Chart colors']);
+  });
+
+  it.each(['openmarket', 'flat'])('calls the store setAppLook with %s when it is ticked', (id) => {
+    inputs(tree, 'look').find((r) => r.props.value === id).props.onChange();
+    expect(setAppLook).toHaveBeenLastCalledWith(id);
+  });
 
   it('offers the four modes and no Classic, with the stored mode checked', () => {
     expect(picked(tree, 'mode')).toEqual([['dark', false], ['gray', false], ['light', true], ['cream', false]]);

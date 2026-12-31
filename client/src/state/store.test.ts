@@ -627,7 +627,7 @@ describe('colour mode setting', () => {
     useStore.getState().init();
     expect(useStore.getState().mode).toBe('dark');
     expect(lib.theme.bg).toBe(lib.modeColors('dark').bg);
-    expect(lib.appearanceKey()).toBe('dark:terracotta');
+    expect(lib.appearanceKey()).toBe('dark:terracotta:openmarket');
     expect(attrs.get('data-mode')).toBe('dark');
   });
 
@@ -645,6 +645,47 @@ describe('colour mode setting', () => {
     useStore.getState().flushPersist();
     expect(stored('prefs.v1').mode).toBe('dark');
     expect(attrs.get('data-mode')).toBe('dark');
+  });
+
+  it.each([
+    ['nothing', {}],
+    ['an unknown look', { look: 'sepia' }],
+    ['a look that is no string', { look: 1 }],
+    ['a look stored as `theme`', { theme: 'flat' }],
+  ])('loads the OpenMarket look for %s', async (_label, saved) => {
+    const { useStore, applyStoredTheme, lib, attrs } = await fresh(saved);
+    applyStoredTheme();
+    useStore.getState().init();
+    expect(useStore.getState().appLook).toBe('openmarket');
+    expect(lib.getLook()).toBe('openmarket');
+    expect(attrs.get('data-look')).toBe('openmarket');
+  });
+
+  it('setAppLook applies the look and saves it as `look`, apart from the charts\' layout look', async () => {
+    const { useStore, applyStoredTheme, lib, attrs } = await fresh();
+    applyStoredTheme();
+    useStore.getState().init();
+    useStore.getState().setAppLook('flat');
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1')).toMatchObject({ look: 'flat' });
+    expect(useStore.getState().appLook).toBe('flat');
+    expect(useStore.getState().look).toBe('standard');
+    expect(attrs.get('data-look')).toBe('flat');
+    expect(lib.theme.bg).toBe(lib.modeColors('dark', 'flat').bg);
+    useStore.getState().setAppLook('nope');
+    useStore.getState().flushPersist();
+    // The default is not stored: an absent `look` means OpenMarket.
+    expect(stored('prefs.v1')).not.toHaveProperty('look');
+    expect(attrs.get('data-look')).toBe('openmarket');
+  });
+
+  it('applyStoredTheme applies the saved look before the page mounts, and it loads into the store', async () => {
+    const { useStore, applyStoredTheme, lib, attrs } = await fresh({ look: 'flat' });
+    applyStoredTheme();
+    expect(lib.getLook()).toBe('flat');
+    expect(attrs.get('data-look')).toBe('flat');
+    useStore.getState().init();
+    expect(useStore.getState().appLook).toBe('flat');
   });
 
   it('applyStoredTheme applies the saved mode before the page mounts, and it loads into the store', async () => {
@@ -1000,6 +1041,7 @@ describe('chart registry and flat prefs', () => {
     barCountdown: false,
     mode: 'cream',
     palette: 'seoul',
+    look: 'flat',
     highLowLabels: false,
     pineHigherBars: 'finished',
     jobPlace: 'server',

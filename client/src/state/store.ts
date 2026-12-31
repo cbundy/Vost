@@ -8,8 +8,8 @@
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
 import { DEFAULT_BAR_POS, sanitizeBarPos, sanitizeCursorKind, sanitizeFavorites, sanitizeLastTool, type BarPos, type CursorKind } from '../lib/drawingRail';
 import { create } from 'zustand';
-import { setMode as setActiveMode, setPalette as setActivePalette } from '../lib/theme';
-import { DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, isModeId, isPaletteId, type ModeId, type PaletteId } from '../../../shared/themes.ts';
+import { setLook as setActiveLook, setMode as setActiveMode, setPalette as setActivePalette } from '../lib/theme';
+import { DEFAULT_LOOK_ID, DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, isLookId, isModeId, isPaletteId, type LookId, type ModeId, type PaletteId } from '../../../shared/themes.ts';
 import type { Dataset } from '../types';
 import { uid } from '../types';
 import { appendMessage, markAllRead, type InboxMessage, type MessageSeverity } from '../lib/messages';
@@ -141,6 +141,8 @@ interface Prefs {
   buildTimeframes?: boolean;
   historyLoading?: HistoryLoading;
   barCountdown?: boolean;
+  /** The app's look. Not the charts' layout look, which the layout keeps. */
+  look?: LookId;
   mode?: ModeId;
   palette?: PaletteId;
   highLowLabels?: boolean;
@@ -161,6 +163,9 @@ const PREFS_KEY = 'prefs.v1';
 /** A stored model name the server would take (at most 200 characters), else none. */
 const sanitizeModel = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : null);
 
+/** A stored look as a known one; anything else is OpenMarket. */
+const sanitizeAppLook = (v: unknown): LookId => (isLookId(v) ? v : DEFAULT_LOOK_ID);
+
 /** A stored colour mode as a known one; anything else is the default mode. */
 const sanitizeMode = (v: unknown): ModeId => (isModeId(v) ? v : DEFAULT_MODE_ID);
 
@@ -168,11 +173,12 @@ const sanitizeMode = (v: unknown): ModeId => (isModeId(v) ? v : DEFAULT_MODE_ID)
 const sanitizePalette = (v: unknown): PaletteId => (isPaletteId(v) ? v : DEFAULT_PALETTE_ID);
 
 /**
- * Applies the saved colour mode and chart palette (`data-mode`, `data-palette`); the page calls it once storage is ready,
- * before it mounts. A saved `theme` of an older version does not count: there is one look.
+ * Applies the saved look, colour mode and chart palette (`data-look`, `data-mode`, `data-palette`); the page calls it
+ * once storage is ready, before it mounts. A saved `theme` of an older version does not count.
  */
 export function applyStoredTheme(): void {
   const prefs = loadJson<Prefs>(PREFS_KEY, defaultPrefs);
+  setActiveLook(sanitizeAppLook(prefs.look));
   setActiveMode(sanitizeMode(prefs.mode));
   setActivePalette(sanitizePalette(prefs.palette));
 }
@@ -338,6 +344,8 @@ export interface AppState {
   /** Show the time left in the last bar under the last price. */
   barCountdown: boolean;
   /** The colour mode. */
+  /** The app's look (`look` is the charts' layout look). */
+  appLook: LookId;
   mode: ModeId;
   palette: PaletteId;
   /** Show High and Low labels on the price scale for the bars on screen. */
@@ -443,6 +451,7 @@ export interface AppState {
   setHistoryLoading(v: HistoryLoading): void;
   setBarCountdown(v: boolean): void;
   /** Switches the colour mode now (charts, drawings and the editor repaint) and saves the choice. */
+  setAppLook(id: string): void;
   setMode(id: string): void;
   setPalette(id: string): void;
   setHighLowLabels(v: boolean): void;
@@ -567,6 +576,7 @@ export const useStore = create<AppState>()((set, get) => {
       buildTimeframes: s.buildTimeframes,
       historyLoading: s.historyLoading,
       barCountdown: s.barCountdown,
+      ...(s.appLook === DEFAULT_LOOK_ID ? {} : { look: s.appLook }),
       mode: s.mode,
       palette: s.palette,
       assistantModel: s.assistantModel ?? undefined,
@@ -830,6 +840,7 @@ export const useStore = create<AppState>()((set, get) => {
     buildTimeframes: false,
     historyLoading: 'scroll',
     barCountdown: true,
+    appLook: DEFAULT_LOOK_ID,
     mode: DEFAULT_MODE_ID,
     palette: DEFAULT_PALETTE_ID,
     highLowLabels: true,
@@ -960,6 +971,7 @@ export const useStore = create<AppState>()((set, get) => {
         buildTimeframes: prefs.buildTimeframes === true,
         historyLoading: prefs.historyLoading === 'all' ? 'all' : 'scroll',
         barCountdown: prefs.barCountdown !== false,
+        appLook: sanitizeAppLook(prefs.look),
         mode: sanitizeMode(prefs.mode),
         palette: sanitizePalette(prefs.palette),
         highLowLabels: prefs.highLowLabels !== false,
@@ -1183,6 +1195,13 @@ export const useStore = create<AppState>()((set, get) => {
 
     setBarCountdown(v) {
       set({ barCountdown: v !== false });
+      persistPrefs();
+    },
+
+    setAppLook(id) {
+      const next = sanitizeAppLook(id);
+      setActiveLook(next);
+      set({ appLook: next });
       persistPrefs();
     },
 

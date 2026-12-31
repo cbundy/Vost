@@ -29,7 +29,7 @@ export const footprintThemeColors = (): FootprintThemeColors => ({
   sell: downColor(),
   text: chartTheme.text,
   background: chartTheme.background,
-  line: chartTheme.scaleBorder,
+  line: chartTheme.paneSeparator,
   poc: theme.amber,
   valueArea: theme.text,
 });
