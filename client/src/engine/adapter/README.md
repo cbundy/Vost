@@ -6,7 +6,10 @@ the shared overlay.
 
 | File | What it holds |
 |---|---|
-| `types.ts` | The contract: `EngineAdapter`, `ConformanceHarness`, `MountedChart` |
+| `types.ts` | The contract: `EngineAdapter`, `ConformanceHarness`, `MountedChart`, `OverlaySurface` |
+| `overlay.ts` | `withOverlay` and `surfaceFromChart`, the drawing layer over an engine's chart |
+| `overlayPriceLines.ts`, `overlayCustomSeries.ts` | Price lines and custom series on that layer |
+| `paneViews.ts`, `primitives/` | How primitives are run and drawn, which the overlay and our own engine share |
 | `conformance.ts` | `describeConformance`, `allNative` and one probe per entry |
 | `apiEntries.ts` | The parser of `API.md` and the keys of its entries |
 | `testing/chartDom.ts` | The DOM emulator setup and harness for an engine that draws into a real element |
@@ -38,7 +41,8 @@ describeConformance('my engine', domHarness(() => dom, adapter, paneElement), ad
 and no WebGL: an engine that needs WebGL or WASM stubs that itself. An engine with its own test browser writes its
 `ConformanceHarness` instead, as [`../webgl/conformance.test.ts`](../webgl/conformance.test.ts) does.
 
-A harness's `mount` gives a chart of 800 by 400 pixels with:
+A harness's `mount(options, engine)` makes the chart with `engine.createChart`, which is the adapter's, wrapped in the
+overlay where the adapter leaves an entry to it. It gives a chart of 800 by 400 pixels with:
 
 - `flush()`: run pending frames and timers until the chart is at rest;
 - `pointer.move(x, y)` and `pointer.click(x, y)`: the user's mouse over the first pane;
@@ -57,8 +61,32 @@ Start from `allNative()` and name the exceptions:
 provides: { ...allNative(), '`createPriceLine`': 'overlay' }
 ```
 
-An `overlay` entry shows as a skipped test, "left to the overlay host", and does not fail. To move an entry from
-`overlay` to `native`, implement it in the engine and delete its line: the suite then probes it.
+An adapter with an `overlay` entry is run wrapped in `withOverlay`, with its `overlaySurface` or else
+`surfaceFromChart`, and every entry is probed on that chart: an `overlay` entry fails when the overlay does not deliver
+it, and a `native` one when the overlay does not pass it through. Only the entries with `yes` in the "Overlay" column of
+`API.md` can be left to it. `overlay.conformance.test.ts` runs lightweight-charts this way, with those entries taken
+away. To move an entry from `overlay` to `native`, implement it in the engine and delete its line.
+
+## The overlay
+
+`withOverlay(engine, surfaceFor)` returns a `ChartEngine` whose charts have primitives (`attachPrimitive` on series and
+panes, and so the library's series markers), price lines and custom series, drawn on 2D canvases laid over the engine's
+chart: one over each pane and each axis, which the pointer passes through. Every other call reaches the engine.
+
+What the overlay needs to know of the engine's chart is an `OverlaySurface` (`types.ts`): where each pane and axis is,
+the time and price coordinates, each series' data, when to draw again, and a way to set a series'
+`autoscaleInfoProvider`. The default, `surfaceFromChart`, reads all of it from the public chart API (`panes`,
+`getHTMLElement`, `paneSize`, `priceScale(...).width`, the time scale, `priceToCoordinate`, `subscribeDataChanged`), so an
+engine that does those natively writes no surface. An engine whose API cannot answer one of them gives its own as
+`surfaceFor`, and as `overlaySurface` on its adapter. `panes()` and `getPane()` must give the same object for the same
+pane each time, as the library's do.
+
+What an overlay cannot do from outside an engine:
+
+- everything it draws lies over the engine's chart, a primitive's `bottom` views included;
+- its axis labels do not widen the engine's axes, and do not move apart from one another or from the engine's;
+- `takeScreenshot` is the engine's, without what the overlay drew;
+- a custom series has no last value label or price line of its own.
 
 ## A new row in `API.md`
 

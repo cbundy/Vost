@@ -13,4 +13,4 @@ afterAll(() => dom.restore());
 
 const adapter: EngineAdapter = { createChart, createSeriesMarkers, provides: allNative() };
 
-describeConformance('lightweight-charts', domHarness(() => dom, adapter, lightweightChartsPane), adapter);
+describeConformance('lightweight-charts', domHarness(() => dom, lightweightChartsPane), adapter);

@@ -8,7 +8,7 @@ import type { ChartModel, Series } from './model/chartModel';
 import type { Pane } from './model/panes';
 import { Listeners } from './model/types';
 import type { ChartState } from './options';
-import type { Hovered } from './primitives/host';
+import type { Hovered } from '../adapter/primitives/host';
 import type { Scene } from './render/primitiveViews';
 
 type Api = ISeriesApi<SeriesType, Time>;
