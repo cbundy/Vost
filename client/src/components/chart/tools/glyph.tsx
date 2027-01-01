@@ -1,13 +1,10 @@
-import { HIT_TOLERANCE } from '../../../lib/drawingGeometry';
-import { cssColor } from '../../../lib/drawingStyle';
 import type { Drawing } from '../../../lib/drawings';
 import { glyphImage, iconPath } from '../../../lib/iconSets/glyphImages';
 import { lookupGlyph, type GlyphKind } from '../../../lib/iconSets';
-import { GLYPH_SIZE_MAX, GLYPH_SIZE_MIN, ROTATE_HANDLE_GAP, angleFromDrag, boxCorners, pointInBox, rotationHandle, sizeFromCorner } from '../../../lib/geometry/rotate';
 import { theme } from '../../../lib/theme';
 import { Svg } from '../../DrawingIcons';
-import { colorField, numberField, opacityField } from './fields';
-import type { DrawingTool, ToolView } from './types';
+import { iconMark, strokeIcon } from './iconMark';
+import type { DrawingTool } from './types';
 
 /** Default side in pixels: an icon or emoji is small, a sticker large. */
 const DEFAULT_SIZE: Record<GlyphKind, number> = { icon: 40, emoji: 40, sticker: 80 };
@@ -35,78 +32,30 @@ function placeholder(ctx: CanvasRenderingContext2D, size: number, mark: boolean)
 
 /** One of the three glyph tools. They differ in the set they draw from, the rail icon, the default size and the icons' colour. */
 function glyphTool(kind: GlyphKind, label: string, icon: DrawingTool['icon']): DrawingTool {
-  const sized = (view: ToolView) => ({ size: view.style.size as number, angle: view.style.angle as number });
   return {
     id: kind,
     label,
     group: 'text',
     section: 'Content',
     icon,
-    anchors: 1,
     glyph: true,
-    settings: [
-      numberField('size', 'Size', DEFAULT_SIZE[kind], GLYPH_SIZE_MIN, GLYPH_SIZE_MAX, 1),
-      numberField('angle', 'Angle', 0, 0, 359, 1),
-      opacityField('opacity', 'Opacity', 1),
-      ...(kind === 'icon' ? [colorField('color', 'Colour', 'accent')] : []),
-    ],
     validate,
-    draw(ctx, [c], view, { selected }) {
-      const { size, angle } = sized(view);
-      // The selection handles are drawn after this, in chart pixels: the turned frame is left again below.
-      ctx.save();
-      ctx.translate(c.x, c.y);
-      ctx.rotate((angle * Math.PI) / 180);
-      const found = lookupGlyph(kind, view.glyph);
-      ctx.save();
-      ctx.globalAlpha = view.style.opacity as number;
-      if (found.state === 'ready' && kind === 'icon') {
-        const path = iconPath(`${kind}:${view.glyph}`, found.entry);
-        if (!path) placeholder(ctx, size, true);
-        else {
-          ctx.scale(size / 24, size / 24);
-          ctx.translate(-12, -12);
-          ctx.lineWidth = 2;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.strokeStyle = cssColor(view.style.color);
-          ctx.stroke(path);
-        }
-      } else if (found.state === 'ready') {
-        const img = glyphImage(`${kind}:${view.glyph}`, found.entry);
-        if (img) ctx.drawImage(img, -size / 2, -size / 2, size, size);
-        else placeholder(ctx, size, false);
-      } else placeholder(ctx, size, found.state === 'missing');
-      ctx.restore();
-      if (selected) {
-        const h = size / 2;
-        ctx.setLineDash([4, 3]);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = !view.styled ? theme.accent2 : theme.text;
-        ctx.strokeRect(-h, -h, size, size);
-        ctx.setLineDash([]);
-        // The stalk to the rotation handle.
-        ctx.beginPath();
-        ctx.moveTo(0, -h);
-        ctx.lineTo(0, -h - ROTATE_HANDLE_GAP);
-        ctx.stroke();
-      }
-      ctx.restore();
-    },
-    hit([c], p, view, tolerance = HIT_TOLERANCE) {
-      const { size, angle } = sized(view);
-      return pointInBox(p, c, size, angle, tolerance);
-    },
-    handles([c], view) {
-      const { size, angle } = sized(view);
-      return [...boxCorners(c, size, angle), rotationHandle(c, size, angle)];
-    },
-    // A handle drag changes the size or the angle, never the anchor.
-    dragStyle([c], handle, p, _view, { shift }) {
-      if (handle < 4) return { size: sizeFromCorner(c, p) };
-      if (handle === 4) return { angle: angleFromDrag(c, p, shift) };
-      return null;
-    },
+    ...iconMark({
+      size: DEFAULT_SIZE[kind],
+      colour: kind === 'icon',
+      paint(ctx, size, view) {
+        const found = lookupGlyph(kind, view.glyph);
+        if (found.state === 'ready' && kind === 'icon') {
+          const path = iconPath(`${kind}:${view.glyph}`, found.entry);
+          if (path) strokeIcon(ctx, path, size, view.style.color);
+          else placeholder(ctx, size, true);
+        } else if (found.state === 'ready') {
+          const img = glyphImage(`${kind}:${view.glyph}`, found.entry);
+          if (img) ctx.drawImage(img, -size / 2, -size / 2, size, size);
+          else placeholder(ctx, size, false);
+        } else placeholder(ctx, size, found.state === 'missing');
+      },
+    }),
   };
 }
 

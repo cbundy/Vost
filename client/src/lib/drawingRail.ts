@@ -34,6 +34,8 @@ export interface RailEntry {
   group: DrawingGroup;
   section: string;
   cursorKind?: CursorKind;
+  /** Shown as an icon tile in a grid, not as a row. */
+  tile?: true;
 }
 
 export interface RailSection {
@@ -57,7 +59,7 @@ export const CURSOR_ENTRIES: readonly RailEntry[] = [
 ];
 
 function toEntry(t: DrawingTool): RailEntry {
-  return { key: t.id, toolId: t.id, label: t.label, group: t.group, section: t.section };
+  return { key: t.id, toolId: t.id, label: t.label, group: t.group, section: t.section, ...(t.tile && { tile: true }) };
 }
 
 /** The measure: a rail button of its own, in no family. */

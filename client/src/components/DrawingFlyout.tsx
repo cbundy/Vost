@@ -24,7 +24,7 @@ export type FlyoutProps = {
   onGone: () => void;
 };
 
-/** The pop-out list of a rail family: sections of radio items with a star each. Fully keyboard operable. */
+/** The pop-out list of a rail family: sections of radio items with a star each, or a grid of icon tiles. Fully keyboard operable. */
 export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favorites, onPick, onToggleFavorite, onClose, closing, onGone }: FlyoutProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const pos = useRailPlacement(menuRef, anchor);
@@ -84,6 +84,58 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
     }
   };
 
+  /* What a row's and a tile's button share: a radio item that picks the entry. */
+  const radio = (e: RailEntry) => {
+    const chord = toolShortcut(e.toolId);
+    return {
+      type: 'button' as const,
+      role: 'menuitemradio',
+      'aria-checked': isPressed(e),
+      'data-entry': e.key,
+      title: e.label,
+      disabled: isDisabled(e),
+      'aria-keyshortcuts': chord ? `${chord.join('+')} F` : 'F',
+      onClick: () => onPick(e),
+    };
+  };
+
+  const row = (e: RailEntry) => {
+    const fav = favorites.includes(e.key);
+    const chord = toolShortcut(e.toolId);
+    return (
+      <div key={e.key} className="fly-row">
+        <button {...radio(e)} className={`fly-item${isPressed(e) ? ' active' : ''}`}>
+          <span className="fly-icon">{icon(e)}</span>
+          <span className="fly-label">{e.label}</span>
+          {chord && (
+            // hidden from the accessible name: aria-keyshortcuts says it
+            <span className="fly-hint" aria-hidden="true">
+              {chord.map((key) => keyCap(key, IS_MAC)).join('+')}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          className={`fly-star${fav ? ' on' : ''}`}
+          aria-label={`Favorite ${e.label}`}
+          aria-pressed={fav}
+          title={fav ? 'Remove from favorites' : 'Add to favorites'}
+          tabIndex={-1}
+          onClick={() => onToggleFavorite(e.key)}
+        >
+          <StarIcon filled={fav} />
+        </button>
+      </div>
+    );
+  };
+
+  /* A tile is the icon alone, so its name is the label; F still toggles its favourite. */
+  const tile = (e: RailEntry) => (
+    <button key={e.key} {...radio(e)} className={`fly-tile${isPressed(e) ? ' active' : ''}`} aria-label={e.label}>
+      {icon(e)}
+    </button>
+  );
+
   return (
     <div
       ref={menuRef}
@@ -97,45 +149,7 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
               {s.title}
             </div>
           )}
-          {s.entries.map((e) => {
-            const fav = favorites.includes(e.key);
-            const chord = toolShortcut(e.toolId);
-            return (
-              <div key={e.key} className="fly-row">
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={isPressed(e)}
-                  className={`fly-item${isPressed(e) ? ' active' : ''}`}
-                  data-entry={e.key}
-                  title={e.label}
-                  disabled={isDisabled(e)}
-                  aria-keyshortcuts={chord ? `${chord.join('+')} F` : 'F'}
-                  onClick={() => onPick(e)}
-                >
-                  <span className="fly-icon">{icon(e)}</span>
-                  <span className="fly-label">{e.label}</span>
-                  {chord && (
-                    // hidden from the accessible name: aria-keyshortcuts says it
-                    <span className="fly-hint" aria-hidden="true">
-                      {chord.map((key) => keyCap(key, IS_MAC)).join('+')}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className={`fly-star${fav ? ' on' : ''}`}
-                  aria-label={`Favorite ${e.label}`}
-                  aria-pressed={fav}
-                  title={fav ? 'Remove from favorites' : 'Add to favorites'}
-                  tabIndex={-1}
-                  onClick={() => onToggleFavorite(e.key)}
-                >
-                  <StarIcon filled={fav} />
-                </button>
-              </div>
-            );
-          })}
+          {s.entries.every((e) => e.tile) ? <div className="fly-grid">{s.entries.map(tile)}</div> : s.entries.map(row)}
         </div>
       ))}
     </div>

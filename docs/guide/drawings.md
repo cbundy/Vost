@@ -23,7 +23,7 @@ Each button shows the tool you used last from its family (the first one at first
 - **Forecasting**: Forecasting, Volume-based and Ranges.
 - **Brush**: Brush, Highlighter and Path.
 - **Shapes**: Shapes and Curves.
-- **Arrows**: Arrow Marker, Arrow, Arrow Mark Left, Arrow Mark Right, Arrow Mark Top, Arrow Mark Bottom and Flag Mark.
+- **Arrows**: Arrow Marker, Arrow, Arrow Mark Left, Arrow Mark Right, Arrow Mark Top, Arrow Mark Bottom and Flag Mark, then the [Stylized marks](#stylized-marks).
 - **Text**: Text and notes, Labels and Content (Image, Emoji, Icons and Stickers; see [Text and notes](drawing-annotations.md#icons-emojis-and-stickers)).
 
 ![Each family's list](../evidence/drawing-rail/drawing-rail-families.png)
@@ -33,6 +33,16 @@ Below a divider, **Measure** has a button of its own: click it to measure. Its t
 Open a family's list with the arrow that shows beside its button on hover, a long press (half a second) or **ArrowRight** while the button has focus. The list groups tools under headings. Click a tool to pick it, which also makes it the family's button. Only one list is open at a time. An outside click or resizing the window closes it. A line divides each section from the one above, and a tool with a keyboard shortcut shows it beside its name.
 
 ![The Lines list with its shortcuts](../evidence/drawing-rail/drawing-rail-flyout-lines-desktop.png)
+
+### Stylized marks
+
+The Arrows list ends with a **Stylized** section of ten icon tiles: **Pulse**, **Wind**, **Flame**, **Feather**, **Waves**, **Fork**, **Route**, **Branch**, **Merge** and **Triangle**. A tile shows its shape only (its name is in the tooltip); **ArrowUp** and **ArrowDown** move through the tiles like the rows, and **F** stars or unstars the tile in focus.
+
+![The Arrows list with the Stylized tiles](../evidence/drawing-icons/drawing-icons-stylized-flyout-openmarket-desktop.png)
+
+Click a tile, then click the chart to place the mark (on a touch screen, tap). It is resized, turned and recoloured like an [icon](drawing-annotations.md#icons-emojis-and-stickers): **Size**, **Angle**, **Opacity** and **Colour** are in its settings.
+
+![The ten Stylized marks on the chart](../evidence/drawing-icons/drawing-icons-stylized-placed-desktop.png)
 
 ### Search tools
 

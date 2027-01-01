@@ -1,8 +1,19 @@
+ok   the flat look is on
+ok   flat: ten tiles in two rows of five, 44px apart, the first 29px inside the box - [{"x":29,"y":0},{"x":73,"y":0},{"x":117,"y":0},{"x":161,"y":0},{"x":205,"y":0},{"x":29,"y":44},{"x":73,"y":44},{"x":117,"y":44},{"x":161,"y":44},{"x":205,"y":44}]
+ok   flat: the tile icons are 20px - {"x":74,"y":755,"width":20,"height":20}
+ok   flat: the Stylized heading is above the grid - 743 / 743
+ok   the openmarket look is on
+ok   openmarket: ten tiles in two rows of five, 44px apart, the first 29px inside the box - [{"x":29,"y":0},{"x":73,"y":0},{"x":117,"y":0},{"x":161,"y":0},{"x":205,"y":0},{"x":29,"y":44},{"x":73,"y":44},{"x":117,"y":44},{"x":161,"y":44},{"x":205,"y":44}]
+ok   openmarket: the tile icons are 20px - {"x":74,"y":755,"width":20,"height":20}
+ok   openmarket: the Stylized heading is above the grid - 743 / 743
+ok   the picked tile is checked
+ok   Pulse is stored with one anchor and no glyph - {"id":"dmyd0trfh1n3ez","tool":"stylizedPulse","anchors":[{"time":1797552000,"price":57.190568219090125}],"scope":{"layout":"lay-myd0tmca4anjo7","chart":"chart-1"}}
+ok   storage is unchanged
 ok   the search box has focus
 ok   the search narrows the grid to arrow icons - 43
-ok   an icon is stored with its glyph id - {"id":"dmvuuyf871n4ph","tool":"icon","anchors":[{"time":1755734400,"price":192.30169771769852}],"glyph":"arrow-up"}
-ok   an emoji is stored - {"id":"dmvuuygzn2ilu2","tool":"emoji","anchors":[{"time":1770854400,"price":192.30169771769852}],"glyph":"1f435"}
-ok   a sticker is stored - {"id":"dmvuuyi9e3qt1m","tool":"sticker","anchors":[{"time":1785974400,"price":164.93167624899058}],"glyph":"1f680"}
+ok   an icon is stored with its glyph id - {"id":"dmyd0tvu31nb2b","tool":"icon","anchors":[{"time":1796774400,"price":64.75561709517105}],"glyph":"arrow-up","scope":{"layout":"lay-myd0tmca4anjo7","chart":"chart-1"}}
+ok   an emoji is stored - {"id":"dmyd0tyoq2bklt","tool":"emoji","anchors":[{"time":1797724800,"price":64.75561709517105}],"glyph":"1f435","scope":{"layout":"lay-myd0tmca4anjo7","chart":"chart-1"}}
+ok   a sticker is stored - {"id":"dmyd0u0s63gbsn","tool":"sticker","anchors":[{"time":1798675200,"price":62.59417440740653}],"glyph":"1f680","scope":{"layout":"lay-myd0tmca4anjo7","chart":"chart-1"}}
 ok   the Recent row holds the rocket
 ok   Escape closes the picker and places nothing
 ok   storage is unchanged

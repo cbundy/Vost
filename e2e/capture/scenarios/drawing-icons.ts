@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { pickRailTool } from '../rail.ts';
+import { openFamily, pickRailTool, tapOutside } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; glyph?: string; style?: Record<string, unknown> };
 
@@ -12,7 +12,7 @@ export const drawingIcons: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Icons, Emoji and Stickers: open the Icons picker, search "arrow", pick one and see it follow the pointer, place it; pick an emoji from a category tab; pick a sticker, then another from the Recent row; drag a corner to resize and the rotation handle with Shift to rotate (snapped to 15 degrees); restyle opacity and colour in the settings, undo and redo; reload and change the timeframe; at 390 px the picker fits the screen and a tap places an item',
+    'The Arrows list\'s Stylized tiles: the grid measured against the reference in both looks, each of the ten placed, one resized, turned and recoloured, a favourite with F, the tool search, a reload and a timeframe change; at 390 px a tap places one. Then Icons, Emoji and Stickers: open the Icons picker, search "arrow", pick one and see it follow the pointer, place it; pick an emoji from a category tab; pick a sticker, then another from the Recent row; drag a corner to resize and the rotation handle with Shift to rotate (snapped to 15 degrees); restyle opacity and colour in the settings, undo and redo; reload and change the timeframe; at 390 px the picker fits the screen and a tap places an item',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -60,6 +60,181 @@ export const drawingIcons: Scenario = {
 
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
+    const startPrefs = (await ctx.settings.get('prefs.v1')) ?? {};
+
+    /*
+     * Where a placed mark's centre really is. Its time snaps to a whole bar, so it lies up to half a bar beside the
+     * click, and the price scale may have refitted since, moving it up or down (both depend on the day). The chart
+     * shows the pointer cursor over a drawing, so the middle of that run, along the row and then the column, is the centre.
+     */
+    const centreOf = async (p: { x: number; y: number }) => {
+      const middle = async (axis: 'x' | 'y', from: { x: number; y: number }) => {
+        const over: number[] = [];
+        for (let d = -80; d <= 80; d += 1) {
+          await page.mouse.move(from.x + (axis === 'x' ? d : 0), from.y + (axis === 'y' ? d : 0));
+          if (await page.locator('.chart-container').evaluate((el) => [el, ...el.querySelectorAll<HTMLElement>('*')].some((e) => (e as HTMLElement).style.cursor === 'pointer'))) over.push(d);
+        }
+        check(`the mark is under the pointer where it was clicked (${axis})`, over.includes(0), `${over[0]}..${over.at(-1)}`);
+        return { ...from, [axis]: from[axis] + (over[0] + over[over.length - 1]) / 2 };
+      };
+      return middle('y', await middle('x', p));
+    };
+    const STYLIZED = ['Pulse', 'Wind', 'Flame', 'Feather', 'Waves', 'Fork', 'Route', 'Branch', 'Merge', 'Triangle'];
+    const arrows = () => page.getByRole('menu', { name: 'Arrows tools', exact: true });
+    const tile = (name: string) => arrows().getByRole('menuitemradio', { name, exact: true });
+    const openArrows = async () => {
+      await openFamily(page, 'Arrows', { touch: narrow });
+      await page.waitForTimeout(400);
+    };
+    const closeArrows = async () => {
+      if (narrow) await tapOutside(page);
+      else {
+        await page.keyboard.press('Escape');
+        await page.locator('.drawing-flyout').waitFor({ state: 'detached' });
+      }
+    };
+    /* The reference (still 0058-05): five columns at a 44px pitch both ways, the first centre 29px inside the box, icons about 20px. */
+    const measureGrid = async (look: string) => {
+      const m = (await arrows().boundingBox())!;
+      const boxes = await Promise.all(STYLIZED.map(async (n) => (await tile(n).boundingBox())!));
+      const centres = boxes.map((b) => ({ x: b.x + b.width / 2 - m.x, y: b.y + b.height / 2 - boxes[0].y - boxes[0].height / 2 }));
+      const off = centres.filter((p, i) => Math.abs(p.x - (29 + 44 * (i % 5))) > 1 || Math.abs(p.y - 44 * Math.floor(i / 5)) > 1);
+      check(`${look}: ten tiles in two rows of five, 44px apart, the first 29px inside the box`, off.length === 0, JSON.stringify(centres));
+      const icon = (await tile('Pulse').locator('svg').boundingBox())!;
+      check(`${look}: the tile icons are 20px`, icon.width === 20 && icon.height === 20, JSON.stringify(icon));
+      const heading = (await arrows().locator('.fly-heading').last().boundingBox())!;
+      check(`${look}: the Stylized heading is above the grid`, heading.y + heading.height <= boxes[0].y + 0.5, `${heading.y + heading.height} / ${boxes[0].y}`);
+    };
+    const setLook = async (look: 'openmarket' | 'flat') => {
+      const prefs = ((await ctx.settings.get('prefs.v1')) ?? {}) as object;
+      await ctx.settings.put('prefs.v1', { ...prefs, mode: 'light', look });
+      await page.reload();
+      await ctx.waitForChart();
+      check(`the ${look} look is on`, (await page.locator('html').getAttribute('data-look')) === look);
+    };
+    const stylizedId = (name: string) => `stylized${name}`;
+    const spot = (i: number) => (narrow ? { x: 0.4, y: 0.65 } : { x: 0.14 + 0.13 * (i % 5), y: 0.58 + 0.16 * Math.floor(i / 5) });
+
+    for (const look of ['flat', 'openmarket'] as const) {
+      await ctx.step(`Stylized, ${look} look: the Arrows list ends with the grid`, async () => {
+        await setLook(look);
+        await openArrows();
+        await measureGrid(look);
+        if (!narrow) await tile('Flame').hover();
+        await page.waitForTimeout(200);
+        await ctx.screenshot(`stylized-flyout-${look}`);
+        await closeArrows();
+      });
+    }
+
+    await ctx.step('Stylized: a tile places its mark; the picked tile shows as selected', async () => {
+      for (const [i, name] of (narrow ? ['Pulse'] : STYLIZED).entries()) {
+        await pickRailTool(page, 'Arrows', name, { touch: narrow });
+        if (i === 0) {
+          await openArrows();
+          check('the picked tile is checked', (await tile(name).getAttribute('aria-checked')) === 'true');
+          await ctx.screenshot('stylized-selected-tile');
+          await closeArrows();
+        }
+        await place(await at(spot(i)));
+        const d = await of(stylizedId(name));
+        check(`${name} is stored with one anchor and no glyph`, !!d && d.anchors.length === 1 && d.glyph === undefined, JSON.stringify(d));
+      }
+      if (!narrow) {
+        const empty = await at({ x: 0.85, y: 0.45 });
+        await page.mouse.click(empty.x, empty.y);
+        await page.mouse.move(empty.x, empty.y);
+      }
+      await ctx.screenshot('stylized-placed');
+    });
+
+    if (!narrow) {
+      await ctx.step('Stylized: resize a mark by a corner, turn it with Shift, recolour it', async () => {
+        const flame = async () => (await of('stylizedFlame'))!.style;
+        const measure = async () => {
+          const empty = await at({ x: 0.85, y: 0.45 });
+          await page.mouse.click(empty.x, empty.y);
+          return centreOf(await at(spot(STYLIZED.indexOf('Flame'))));
+        };
+        let p = await measure();
+        await page.mouse.click(p.x, p.y);
+        await page.mouse.move(p.x + 20, p.y + 20);
+        await page.mouse.down();
+        await page.mouse.move(p.x + 40, p.y + 40, { steps: 6 });
+        await page.mouse.up();
+        const size = (await flame())?.size as number;
+        check('the size follows the corner (about 80)', Math.abs(size - 80) < 10, String(size));
+        p = await measure();
+        await page.mouse.click(p.x, p.y);
+        await page.mouse.move(p.x, p.y - size / 2 - 24);
+        await page.mouse.down();
+        await page.keyboard.down('Shift');
+        await page.mouse.move(p.x + 80 * Math.sin((38 * Math.PI) / 180), p.y - 80 * Math.cos((38 * Math.PI) / 180), { steps: 6 });
+        await page.mouse.up();
+        await page.keyboard.up('Shift');
+        check('the angle is 45 (38 snapped)', (await flame())?.angle === 45, JSON.stringify(await flame()));
+        await page.mouse.dblclick(p.x, p.y);
+        await dialog.waitFor();
+        check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Flame settings');
+        await dialog.getByLabel('Colour', { exact: true }).fill('#f59e0b');
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        check('colour stored', (await flame())?.color === '#f59e0b');
+        await ctx.screenshot('stylized-edited');
+      });
+
+      await ctx.step('Stylized: arrows move through the tiles, F favourites one, the tool search lists them', async () => {
+        await openArrows();
+        await arrows().getByRole('menuitemradio', { name: 'Flag Mark', exact: true }).focus();
+        const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.entry);
+        await page.keyboard.press('ArrowDown');
+        check('Down from Flag Mark reaches Pulse', (await focused()) === 'stylizedPulse');
+        await page.keyboard.press('ArrowDown');
+        check('Down moves to the next tile', (await focused()) === 'stylizedWind');
+        await page.keyboard.press('f');
+        const favourite = page.getByRole('toolbar', { name: 'Favorite drawing tools' }).getByRole('button', { name: 'Wind', exact: true });
+        await favourite.waitFor();
+        await closeArrows();
+        await ctx.screenshot('stylized-favorite');
+        await openArrows();
+        await tile('Wind').focus();
+        await page.keyboard.press('f');
+        await favourite.waitFor({ state: 'detached' });
+        check('F again removes the favourite', true);
+        await closeArrows();
+        await page.getByRole('button', { name: 'Search tools', exact: true }).click();
+        await page.getByRole('combobox', { name: 'Search tools' }).fill('Feather');
+        await page.waitForTimeout(400);
+        const row = page.getByRole('option', { name: /^Feather/ }).first();
+        check('the search lists Feather with its icon and label', (await row.locator('svg').count()) === 1);
+        await ctx.screenshot('stylized-search');
+        await page.keyboard.press('Escape');
+        await page.locator('.drawing-flyout').waitFor({ state: 'detached' });
+      });
+    }
+
+    await ctx.step('Stylized: a reload and a timeframe change keep the marks', async () => {
+      const before = JSON.stringify(await stored());
+      await page.reload();
+      await ctx.waitForChart();
+      await page.waitForTimeout(800);
+      check('storage is unchanged', JSON.stringify(await stored()) === before);
+      await ctx.screenshot('stylized-reloaded');
+      if (!narrow) {
+        await pickTimeframe(page, '1d');
+        await page.waitForTimeout(1500);
+        check('the marks are still stored after a timeframe change', JSON.stringify(await stored()) === before);
+      }
+    });
+
+    // The picker tools below start from an empty chart with the prefs the run began with.
+    await ctx.step('Stylized: clear the chart and restore the prefs', async () => {
+      await page.waitForTimeout(700);
+      await ctx.settings.put('drawings.v2', { version: 2, sources: {} });
+      await ctx.settings.put('prefs.v1', startPrefs);
+      await page.reload();
+      await ctx.waitForChart();
+    });
 
     await ctx.step('Icons: the picker opens focused, search "arrow", pick one, it follows the pointer, a click places it', async () => {
       await pickTool('Icons');
@@ -128,8 +303,9 @@ export const drawingIcons: Scenario = {
         await page.keyboard.press('Escape'); // leaves the armed emoji unplaced
       });
 
-      const c = await at(C);
+      let c = await at(C);
       await ctx.step('select the sticker and drag a corner: it grows about its centre; one undo step', async () => {
+        c = await centreOf(c);
         await page.mouse.click(c.x, c.y);
         const before = (await of('sticker'))!.style?.size;
         check('a default sticker has no size of its own yet', before === undefined, String(before));
@@ -179,7 +355,7 @@ export const drawingIcons: Scenario = {
       });
 
       await ctx.step('the icon has a Colour', async () => {
-        const a = await at(A);
+        const a = await centreOf(await at(A));
         await page.mouse.dblclick(a.x, a.y);
         await dialog.waitFor();
         await dialog.getByLabel('Colour', { exact: true }).fill('#f59e0b');

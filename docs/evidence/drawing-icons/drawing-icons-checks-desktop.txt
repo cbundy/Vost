@@ -1,11 +1,46 @@
+ok   the flat look is on
+ok   flat: ten tiles in two rows of five, 44px apart, the first 29px inside the box - [{"x":29,"y":0},{"x":73,"y":0},{"x":117,"y":0},{"x":161,"y":0},{"x":205,"y":0},{"x":29,"y":44},{"x":73,"y":44},{"x":117,"y":44},{"x":161,"y":44},{"x":205,"y":44}]
+ok   flat: the tile icons are 20px - {"x":74,"y":773,"width":20,"height":20}
+ok   flat: the Stylized heading is above the grid - 761 / 761
+ok   the openmarket look is on
+ok   openmarket: ten tiles in two rows of five, 44px apart, the first 29px inside the box - [{"x":29,"y":0},{"x":73,"y":0},{"x":117,"y":0},{"x":161,"y":0},{"x":205,"y":0},{"x":29,"y":44},{"x":73,"y":44},{"x":117,"y":44},{"x":161,"y":44},{"x":205,"y":44}]
+ok   openmarket: the tile icons are 20px - {"x":74,"y":773,"width":20,"height":20}
+ok   openmarket: the Stylized heading is above the grid - 761 / 761
+ok   the picked tile is checked
+ok   Pulse is stored with one anchor and no glyph - {"id":"dmyd0s3uy18rul","tool":"stylizedPulse","anchors":[{"time":1796515200,"price":58.78194960247501}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Wind is stored with one anchor and no glyph - {"id":"dmyd0s4px22yg1","tool":"stylizedWind","anchors":[{"time":1796947200,"price":58.78194960247501}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Flame is stored with one anchor and no glyph - {"id":"dmyd0s5k03n0gy","tool":"stylizedFlame","anchors":[{"time":1797292800,"price":58.78194960247501}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Feather is stored with one anchor and no glyph - {"id":"dmyd0s6ek4upve","tool":"stylizedFeather","anchors":[{"time":1797724800,"price":58.78194960247501}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Waves is stored with one anchor and no glyph - {"id":"dmyd0s79l5m25g","tool":"stylizedWaves","anchors":[{"time":1798156800,"price":58.78194960247501}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Fork is stored with one anchor and no glyph - {"id":"dmyd0s83p67gt5","tool":"stylizedFork","anchors":[{"time":1796515200,"price":55.345618091865624}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Route is stored with one anchor and no glyph - {"id":"dmyd0s8yb7hu3e","tool":"stylizedRoute","anchors":[{"time":1796947200,"price":55.345618091865624}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Branch is stored with one anchor and no glyph - {"id":"dmyd0s9su8bqat","tool":"stylizedBranch","anchors":[{"time":1797292800,"price":55.345618091865624}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Merge is stored with one anchor and no glyph - {"id":"dmyd0sap59qum0","tool":"stylizedMerge","anchors":[{"time":1797724800,"price":55.345618091865624}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   Triangle is stored with one anchor and no glyph - {"id":"dmyd0sbjfacg7v","tool":"stylizedTriangle","anchors":[{"time":1798156800,"price":55.345618091865624}],"scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   the mark is under the pointer where it was clicked (x) - -37..14
+ok   the mark is under the pointer where it was clicked (y) - -26..26
+ok   the size follows the corner (about 80) - 80
+ok   the mark is under the pointer where it was clicked (x) - -57..34
+ok   the mark is under the pointer where it was clicked (y) - -46..46
+ok   the angle is 45 (38 snapped) - {"size":80,"angle":45}
+ok   titled for the tool
+ok   colour stored
+ok   Down from Flag Mark reaches Pulse
+ok   Down moves to the next tile
+ok   F again removes the favourite
+ok   the search lists Feather with its icon and label
+ok   storage is unchanged
+ok   the marks are still stored after a timeframe change
 ok   the search box has focus
 ok   the search narrows the grid to arrow icons - 43
-ok   an icon is stored with its glyph id - {"id":"dmvuuxzgo1feaw","tool":"icon","anchors":[{"time":1653004800,"price":188.44943902445695}],"glyph":"arrow-up"}
-ok   an emoji is stored - {"id":"dmvuuy1du2swew","tool":"emoji","anchors":[{"time":1700352000,"price":188.44943902445695}],"glyph":"1f435"}
-ok   a sticker is stored - {"id":"dmvuuy2nn370x5","tool":"sticker","anchors":[{"time":1747699200,"price":157.27646516808963}],"glyph":"1f680"}
+ok   an icon is stored with its glyph id - {"id":"dmyd0suol1owe7","tool":"icon","anchors":[{"time":1796688000,"price":64.79553090159219}],"glyph":"arrow-up","scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   an emoji is stored - {"id":"dmyd0swyn2q88i","tool":"emoji","anchors":[{"time":1797465600,"price":64.79553090159219}],"glyph":"1f435","scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
+ok   a sticker is stored - {"id":"dmyd0synl32j2o","tool":"sticker","anchors":[{"time":1798329600,"price":62.64782336079609}],"glyph":"1f680","scope":{"layout":"lay-myd0s097jsa2pi","chart":"chart-1"}}
 ok   the Recent row holds the rocket
 ok   Escape closes the picker and places nothing
 ok   Down enters the grid and Right moves on - 1f609 -> 1f970
+ok   the mark is under the pointer where it was clicked (x) - -32..60
+ok   the mark is under the pointer where it was clicked (y) - -45..46
 ok   a default sticker has no size of its own yet - undefined
 ok   the size follows the corner (about 160) - 160
 ok   one undo restores the size
@@ -16,6 +51,8 @@ ok   Angle shows 45
 ok   a sticker has no Colour
 ok   opacity stored
 ok   undo reverts the opacity alone
+ok   the mark is under the pointer where it was clicked (x) - -24..27
+ok   the mark is under the pointer where it was clicked (y) - -26..26
 ok   colour stored
 ok   storage is unchanged
 ok   the drawings are still stored after a timeframe change

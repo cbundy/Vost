@@ -79,6 +79,8 @@ export interface DrawingTool {
    * chosen entry id is stored as the drawing's `glyph`, and the drawing shows it while it is placed.
    */
   glyph?: true;
+  /** The flyout shows the tool as an icon tile: a section whose tools are all tiles is drawn as a grid. */
+  tile?: true;
   /** The tool's content is a grid of text cells, stored as the drawing's `cells` (a table); the cell editor opens for it. */
   cells?: true;
   /**
