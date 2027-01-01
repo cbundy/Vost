@@ -68,7 +68,7 @@ export interface CommandSource {
   actions: CommandActions;
 }
 
-/** How many favourite tools the empty view shows. */
+/** How many tools the empty view shows: favourites, else the first shortcut tools. */
 const HOME_TOOLS = 5;
 
 export const marketId = (m: MarketPick): string => `market:${m.providerId}:${m.symbol}`;
@@ -112,7 +112,7 @@ export function buildCommands(src: CommandSource): Command[] {
   // The Tape view has no drawing tools.
   const entries = chart.tape ? [] : allEntries();
   const favorites = src.favoriteTools.filter((k) => entries.some((e) => e.key === k)).slice(0, HOME_TOOLS);
-  const homeTools = new Set<string>(favorites.length > 0 ? favorites : Object.values(DRAWING_TOOL_KEYS));
+  const homeTools = new Set<string>(favorites.length > 0 ? favorites : DRAWING_TOOL_KEYS.slice(0, HOME_TOOLS).map((k) => k.tool));
   const tools = entries.map((e) =>
     run(`tool:${e.key}`, 'tools', e.label, GROUP_LABELS[e.group], '', () => actions.pickTool(e.key), { home: homeTools.has(e.key), keywords: [GROUP_LABELS[e.group], e.section, 'drawing'] }),
   );

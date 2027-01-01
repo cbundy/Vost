@@ -11,7 +11,7 @@ import type { DrawingTool } from './types';
 /** A flag mark: one anchor on a bar's time, a small pole with a filled flag. Default colour is TradingView's blue (not confirmed against its settings dialog from here). */
 export const flagMark: DrawingTool = {
   id: 'flagMark',
-  label: 'Flag mark',
+  label: 'Flag Mark',
   group: 'arrows',
   section: 'Arrows',
   icon: (

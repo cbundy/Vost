@@ -15,12 +15,12 @@ const FIB = [{ x: 0.55, y: 0.15 }, { x: 0.75, y: 0.45 }];
 
 /** The rail family (its flyout) each tool sits in. */
 const GROUP_OF: Record<string, string> = {
-  Cross: 'Cursor',
-  'Trend line': 'Lines',
-  'Horizontal line': 'Lines',
+  Crosshair: 'Cursor',
+  'Trend Line': 'Lines',
+  'Horizontal Line': 'Lines',
   Ray: 'Lines',
   Rectangle: 'Shapes',
-  'Fibonacci retracement': 'Fibonacci and Gann',
+  'Fibonacci Retracement': 'Fibonacci and Gann',
   Text: 'Text',
 };
 
@@ -28,7 +28,7 @@ export const drawings: Scenario = {
   name: 'drawings',
   touch: ['narrow'],
   keepPrefs: true,
-    description: 'Drawing tools: rail with magnet, hide all and delete all, the rail by touch on a phone, tap drawing, touch pan and pinch, draw a trend line, a horizontal line, a ray, a rectangle and a Fibonacci retracement, select, drag a handle and the body, delete, undo, reload, timeframe change, pan after drawing, text notes (place, edit, typing keeps the drawings, reload) and the temporary measure, on desktop and with touch',
+    description: 'Drawing tools: rail with magnet, hide all and delete all, the rail by touch on a phone, tap drawing, touch pan and pinch, draw a trend line, a horizontal line, a ray, a rectangle and a Fibonacci Retracement, select, drag a handle and the body, delete, undo, reload, timeframe change, pan after drawing, text notes (place, edit, typing keeps the drawings, reload) and the temporary measure, on desktop and with touch',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -65,7 +65,7 @@ export const drawings: Scenario = {
         else await pickRailTool(page, GROUP_OF[name], name, { touch: true });
       };
       await ctx.step('the rail holds every entry: a long press opens a family or the magnet, a tap opens Delete, a tap outside or Escape closes', async () => {
-        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text']) {
+        for (const name of ['Crosshair', 'Trend Line', 'Horizontal Line', 'Text']) {
           const flyout = await openFamily(page, GROUP_OF[name], { touch: true });
           check(`rail has ${name}`, await flyout.getByRole('menuitemradio', { name, exact: true }).isVisible());
           await tapOutside(page);
@@ -91,8 +91,8 @@ export const drawings: Scenario = {
         const b = await box();
         return { x: b.x + b.width * fx, y: b.y + b.height * fy };
       };
-      await ctx.step('pick Trend line and draw it with two taps', async () => {
-        await pick('Trend line');
+      await ctx.step('pick Trend Line and draw it with two taps', async () => {
+        await pick('Trend Line');
         check('flyout closed after picking', (await page.getByRole('menu', { name: 'Lines tools' }).count()) === 0);
         const a = await at(0.35, 0.6);
         const b = await at(0.7, 0.3);
@@ -228,11 +228,11 @@ export const drawings: Scenario = {
       if (!r) throw new Error('no rail box');
       check('rail left of canvas', r.x + r.width <= b.x + 0.5, `rail right=${r.x + r.width} canvas left=${b.x}`);
       check('rail 53px wide', Math.abs(r.width - 53) <= 1, `${r.width}`);
-      for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Ray', 'Rectangle', 'Fibonacci retracement', 'Text', 'Measure']) {
+      for (const name of ['Crosshair', 'Trend Line', 'Horizontal Line', 'Ray', 'Rectangle', 'Fibonacci Retracement', 'Text', 'Measure']) {
         const s = await toolState(name);
         check(`${name} has title and a pressed state`, s.title === name && s.pressed !== null);
       }
-      check('Cross (the cursor) pressed at start', (await toolState('Cross')).pressed === true);
+      check('Crosshair (the cursor) pressed at start', (await toolState('Crosshair')).pressed === true);
     });
     await ctx.screenshot('rail');
 
@@ -272,7 +272,7 @@ export const drawings: Scenario = {
       await rail.getByRole('menuitemradio', { name: 'Strong magnet', exact: true }).click();
       check('Magnet still pressed', (await pressed('Magnet')) === 'true');
       check('title names the strong magnet', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: Strong magnet');
-      await pickTool('Trend line');
+      await pickTool('Trend Line');
       const a = await aAt(0.5, 0.4);
       const b = await aAt(0.7, 0.3);
       await page.mouse.move(a.x, a.y);
@@ -296,15 +296,15 @@ export const drawings: Scenario = {
       await clickChevron(press('Open Hide options'));
       await page.getByRole('menu', { name: 'Hide', exact: true }).getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
       check('Hide all pressed', (await pressed('Hide all drawings')) === 'true');
-      check('Trend line disabled', (await toolState('Trend line')).disabled);
-      check('Horizontal line disabled', (await toolState('Horizontal line')).disabled);
-      check('title still names the tool', (await toolState('Trend line')).title === 'Trend line');
+      check('Trend Line disabled', (await toolState('Trend Line')).disabled);
+      check('Horizontal Line disabled', (await toolState('Horizontal Line')).disabled);
+      check('title still names the tool', (await toolState('Trend Line')).title === 'Trend Line');
       await page.waitForTimeout(300);
       await ctx.screenshot('hidden');
       check('stored drawings unchanged', JSON.stringify(await stored()) === JSON.stringify(before));
       await press('Hide all drawings').click();
       check('Hide all off again', (await pressed('Hide all drawings')) === 'false');
-      check('Trend line enabled again', !(await toolState('Trend line')).disabled);
+      check('Trend Line enabled again', !(await toolState('Trend Line')).disabled);
       await page.waitForTimeout(300);
     });
 
@@ -343,8 +343,8 @@ export const drawings: Scenario = {
     };
 
     await ctx.step('draw a trend line', async () => {
-      await pickTool('Trend line');
-      check('Trend line pressed', (await toolState('Trend line')).pressed === true);
+      await pickTool('Trend Line');
+      check('Trend Line pressed', (await toolState('Trend Line')).pressed === true);
       const a = await at(TA.x, TA.y);
       const b = await at(TB.x, TB.y);
       await page.mouse.move(a.x, a.y);
@@ -352,11 +352,11 @@ export const drawings: Scenario = {
       await page.mouse.move(b.x, b.y, { steps: 15 });
       await page.mouse.up();
       check('one drawing saved', (await stored()).length === 1);
-      check('tool back to Cursor', (await toolState('Cross')).pressed === true);
+      check('tool back to Cursor', (await toolState('Crosshair')).pressed === true);
     });
 
     await ctx.step('draw a horizontal line', async () => {
-      await pickTool('Horizontal line');
+      await pickTool('Horizontal Line');
       const p = await at(0.5, 0.8);
       await page.mouse.click(p.x, p.y);
       const list = await stored();
@@ -386,8 +386,8 @@ export const drawings: Scenario = {
       check('stored as rectangle', d.tool === 'rectangle');
     });
     await ctx.screenshot('rectangle');
-    await ctx.step('draw a Fibonacci retracement', async () => {
-      const d = await drawDrag('Fibonacci retracement', FIB[0], FIB[1], 5);
+    await ctx.step('draw a Fibonacci Retracement', async () => {
+      const d = await drawDrag('Fibonacci Retracement', FIB[0], FIB[1], 5);
       check('stored as fibRetracement', d.tool === 'fibRetracement');
     });
     await ctx.screenshot('fib');
@@ -521,7 +521,7 @@ export const drawings: Scenario = {
       await page.mouse.click(p.x, p.y);
       await input.waitFor({ state: 'visible' });
       check('the input is focused', await input.evaluate((el) => el === document.activeElement));
-      check('tool back to Cursor', (await toolState('Cross')).pressed === true);
+      check('tool back to Cursor', (await toolState('Crosshair')).pressed === true);
       await page.keyboard.type('first note');
       await page.keyboard.press('Control+Enter');
       const list = await notes();

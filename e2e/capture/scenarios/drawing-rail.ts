@@ -12,14 +12,14 @@ type Prefs = {
 
 /** The rail families that have tools, with the tool each button shows at first. */
 const FAMILIES: { id: string; label: string; first: string; sections: string[] }[] = [
-  { id: 'cursor', label: 'Cursor', first: 'Cross', sections: [] },
-  { id: 'lines', label: 'Lines', first: 'Trend line', sections: ['Lines', 'Channels', 'Pitchforks'] },
-  { id: 'fib-gann', label: 'Fibonacci and Gann', first: 'Fibonacci retracement', sections: ['Fibonacci', 'Gann'] },
-  { id: 'patterns', label: 'Patterns', first: 'XABCD pattern', sections: ['Chart patterns', 'Elliott waves', 'Cycles'] },
-  { id: 'forecasting', label: 'Forecasting', first: 'Long position', sections: ['Forecasting', 'Volume-based', 'Ranges'] },
+  { id: 'cursor', label: 'Cursor', first: 'Crosshair', sections: [] },
+  { id: 'lines', label: 'Lines', first: 'Trend Line', sections: ['Lines', 'Channels', 'Pitchforks'] },
+  { id: 'fib-gann', label: 'Fibonacci and Gann', first: 'Fibonacci Retracement', sections: ['Fibonacci', 'Gann'] },
+  { id: 'patterns', label: 'Patterns', first: 'XABCD Pattern', sections: ['Chart patterns', 'Elliott waves', 'Cycles'] },
+  { id: 'forecasting', label: 'Forecasting', first: 'Long Position', sections: ['Forecasting', 'Volume-based', 'Ranges'] },
   { id: 'brush', label: 'Brush', first: 'Brush', sections: [] },
   { id: 'shapes', label: 'Shapes', first: 'Rectangle', sections: ['Shapes', 'Curves'] },
-  { id: 'arrows', label: 'Arrows', first: 'Arrow marker', sections: ['Arrows'] },
+  { id: 'arrows', label: 'Arrows', first: 'Arrow Marker', sections: ['Arrows'] },
   { id: 'text', label: 'Text', first: 'Text', sections: ['Text and notes', 'Labels', 'Content'] },
 ];
 
@@ -107,7 +107,7 @@ export const drawingRail: Scenario = {
           }
           check(
             `${at}: a long press on a rail button leaves no browser menu`,
-            await groupBtn('Trend line').evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))),
+            await groupBtn('Trend Line').evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))),
           );
         });
 
@@ -115,9 +115,9 @@ export const drawingRail: Scenario = {
           await pickRailTool(page, 'Lines', 'Ray', { touch: true });
           await page.locator('.drawing-flyout').waitFor({ state: 'detached' });
           check(`${at}: Ray is on the Lines button and pressed`, await pressedOf('Ray'));
-          await pickRailTool(page, 'Lines', 'Trend line', { touch: true });
+          await pickRailTool(page, 'Lines', 'Trend Line', { touch: true });
           await page.locator('.drawing-flyout').waitFor({ state: 'detached' });
-          check(`${at}: back to Trend line`, await pressedOf('Trend line'));
+          check(`${at}: back to Trend Line`, await pressedOf('Trend Line'));
         });
 
         await ctx.step(`${at}: a tap on Measure picks the measure`, async () => {
@@ -125,7 +125,7 @@ export const drawingRail: Scenario = {
           check(`${at}: Measure is pressed`, await pressedOf('Measure'));
           check(`${at}: Measure opens no list`, (await page.getByRole('menu').count()) === 0);
           await page.keyboard.press('Escape');
-          check(`${at}: Escape returns to Cross`, await pressedOf('Cross'));
+          check(`${at}: Escape returns to Crosshair`, await pressedOf('Crosshair'));
         });
 
         await ctx.step(`${at}: a long press opens the magnet menu`, async () => {
@@ -283,12 +283,22 @@ export const drawingRail: Scenario = {
       await page.keyboard.press('Escape');
 
       await away();
-      await groupBtn('Trend line').hover();
+      await groupBtn('Trend Line').hover();
       await tip.waitFor();
       await page.waitForTimeout(200);
       check('the tooltip has a chip per key', (await tip.locator('kbd').allTextContents()).join() === 'Alt,T');
       check('a chip is 18px tall', (await tip.locator('kbd').first().boundingBox())!.height === 18);
       await ctx.screenshot('light-tooltip-keys');
+
+      for (const [name, keys] of [['Brush', 'Alt,B'], ['Rectangle', 'Alt,Shift,R']]) {
+        await away();
+        await tip.waitFor({ state: 'detached' });
+        await groupBtn(name).hover();
+        await tip.filter({ has: page.getByText(name, { exact: true }) }).waitFor();
+        await page.waitForTimeout(200);
+        check(`the ${name} tooltip has a chip per key`, (await tip.locator('kbd').allTextContents()).join() === keys);
+        await ctx.screenshot(`light-tooltip-${name.toLowerCase()}`);
+      }
 
       const flyoutShot = async (family: string, shot: string) => {
         await away();
@@ -388,13 +398,13 @@ export const drawingRail: Scenario = {
       await page.keyboard.press('Escape');
 
       await away();
-      await groupBtn('Trend line').focus();
+      await groupBtn('Trend Line').focus();
       await page.keyboard.press('Tab');
       check('Tab reaches the chevron, which shows', (await chevron('Lines').evaluate((el) => el === document.activeElement)) && (await css(chevron('Lines'), 'opacity')) === '1');
       await page.keyboard.press('Shift+Tab');
       await tip.waitFor();
       check('keyboard focus shows the tooltip', true);
-      await groupBtn('Trend line').press('ArrowRight');
+      await groupBtn('Trend Line').press('ArrowRight');
       await page.getByRole('menu', { name: 'Lines tools' }).waitFor();
       await page.keyboard.press('Tab');
       await page.waitForTimeout(300);
@@ -431,9 +441,9 @@ export const drawingRail: Scenario = {
       await ctx.screenshot('light-menu-eye');
       await hide.getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
       await away();
-      await groupBtn('Trend line').hover();
+      await groupBtn('Trend Line').hover();
       await tip.waitFor();
-      check('a disabled button still has its tooltip', (await groupBtn('Trend line').isDisabled()) && (await tip.locator('span').first().textContent()) === 'Trend line');
+      check('a disabled button still has its tooltip', (await groupBtn('Trend Line').isDisabled()) && (await tip.locator('span').first().textContent()) === 'Trend Line');
       await away();
       await ctx.screenshot('light-eye-pressed');
       await groupBtn('Hide all drawings').click();
@@ -467,7 +477,7 @@ export const drawingRail: Scenario = {
         check(`${f.label} shows ${f.first}`, (await b.getAttribute('data-tip')) === f.first);
         check(`${f.label} has aria-pressed`, (await b.getAttribute('aria-pressed')) !== null);
       }
-      check('Cross pressed at start', await pressedOf('Cross'));
+      check('Crosshair pressed at start', await pressedOf('Crosshair'));
       check('two dividers', (await rail.getByRole('separator').count()) === 2);
       for (const name of ['Measure', 'Magnet', 'Stay in drawing mode', 'Lock', 'Hide onchart indicators', 'Drawing options', 'Delete']) check(`${name} is below the families`, await groupBtn(name).isVisible());
     });
@@ -497,7 +507,7 @@ export const drawingRail: Scenario = {
     const toolbar = page.locator('.drawing-toolbar');
     const pickTrendLine = async () => {
       await clickChevron(chevron('Lines'));
-      await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
+      await page.getByRole('menuitemradio', { name: 'Trend Line', exact: true }).click();
     };
 
     await ctx.step('Drawing options: the menu, its defaults, the keyboard', async () => {
@@ -571,7 +581,7 @@ export const drawingRail: Scenario = {
       await activate(0);
       const firstRail = cells.nth(0).getByRole('toolbar', { name: 'Drawing tools', exact: true });
       await clickChevron(firstRail.getByRole('button', { name: 'Open Lines tools', exact: true }));
-      await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
+      await page.getByRole('menuitemradio', { name: 'Trend Line', exact: true }).click();
       await drag(await point(0, 0.25, 0.6), await point(0, 0.65, 0.35));
       check('the line is stored for this chart only', (await stored()).length === 1 && JSON.stringify((await stored() as { scope?: { chart?: string } }[])[0].scope?.chart) === '"chart-1"');
       check('the first chart has it', (await inCell(0)) === 'Remove 1 Tool');
@@ -615,40 +625,40 @@ export const drawingRail: Scenario = {
     });
 
     await ctx.step('keyboard: ArrowRight opens, arrows move and wrap, Escape closes with focus back', async () => {
-      await groupBtn('Trend line').focus();
+      await groupBtn('Trend Line').focus();
       await page.keyboard.press('ArrowRight');
       const menu = page.getByRole('menu', { name: 'Lines tools' });
       await menu.waitFor();
       const items = menu.getByRole('menuitemradio');
       const focused = async () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
-      check('focus starts on the current tool', (await focused()).includes('Trend line') || (await items.first().evaluate((el) => el === document.activeElement)));
+      check('focus starts on the current tool', (await focused()).includes('Trend Line') || (await items.first().evaluate((el) => el === document.activeElement)));
       await page.keyboard.press('ArrowDown');
       check('ArrowDown moves to Ray', (await focused()).includes('Ray'));
       await page.keyboard.press('End');
-      check('End goes to Inside pitchfork', (await focused()).includes('Inside pitchfork'));
+      check('End goes to Inside Pitchfork', (await focused()).includes('Inside Pitchfork'));
       await page.keyboard.press('ArrowDown');
-      check('ArrowDown wraps to Trend line', (await focused()).includes('Trend line'));
+      check('ArrowDown wraps to Trend Line', (await focused()).includes('Trend Line'));
       await page.keyboard.press('ArrowUp');
-      check('ArrowUp wraps to Inside pitchfork', (await focused()).includes('Inside pitchfork'));
+      check('ArrowUp wraps to Inside Pitchfork', (await focused()).includes('Inside Pitchfork'));
       await page.keyboard.press('Home');
-      check('Home goes to Trend line', (await focused()).includes('Trend line'));
+      check('Home goes to Trend Line', (await focused()).includes('Trend Line'));
       await ctx.screenshot('keyboard');
       await page.keyboard.press('Escape');
       check('Escape closes it', (await page.getByRole('menu').count()) === 0);
-      check('focus is back on the group button', await groupBtn('Trend line').evaluate((el) => el === document.activeElement));
+      check('focus is back on the group button', await groupBtn('Trend Line').evaluate((el) => el === document.activeElement));
       await page.keyboard.press('ArrowRight');
       await menu.waitFor();
       await page.keyboard.press('ArrowLeft');
       check('ArrowLeft closes it too', (await page.getByRole('menu').count()) === 0);
-      check('focus is back again', await groupBtn('Trend line').evaluate((el) => el === document.activeElement));
+      check('focus is back again', await groupBtn('Trend Line').evaluate((el) => el === document.activeElement));
       await page.keyboard.press('ArrowRight');
       await menu.waitFor();
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
-      check('Enter picks Extended line and closes the menu', (await page.getByRole('menu').count()) === 0 && (await groupBtn('Extended line').getAttribute('aria-pressed')) === 'true');
+      check('Enter picks Extended Line and closes the menu', (await page.getByRole('menu').count()) === 0 && (await groupBtn('Extended Line').getAttribute('aria-pressed')) === 'true');
       await page.keyboard.press('Escape');
-      check('Escape leaves the tool', await pressedOf('Cross'));
+      check('Escape leaves the tool', await pressedOf('Crosshair'));
     });
 
     await ctx.step('the Lines list has dividers and shortcut hints, and Alt+letter picks those tools', async () => {
@@ -657,7 +667,7 @@ export const drawingRail: Scenario = {
       await menu.waitFor();
       const borders = await menu.locator('.fly-section').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopWidth));
       check('a 1px divider above every section but the first', borders.length > 1 && borders[0] === '0px' && borders.slice(1).every((b) => b === '1px'), borders.join());
-      const hinted: [string, string][] = [['Trend line', 'T'], ['Horizontal line', 'H'], ['Horizontal ray', 'J'], ['Vertical line', 'V'], ['Cross line', 'C']];
+      const hinted: [string, string][] = [['Trend Line', 'T'], ['Horizontal Line', 'H'], ['Horizontal Ray', 'J'], ['Vertical Line', 'V'], ['Cross Line', 'C']];
       for (const [name, letter] of hinted) {
         const item = menu.getByRole('menuitemradio', { name, exact: true });
         check(`${name} shows Alt+${letter}`, (await item.locator('.fly-hint').textContent()) === `Alt+${letter}`);
@@ -674,12 +684,40 @@ export const drawingRail: Scenario = {
       const search = page.locator('.topbar .symbol-search input');
       await search.focus();
       await page.keyboard.press('Alt+T');
-      check('Alt+T does nothing in a text field', await pressedOf('Cross'));
+      check('Alt+T does nothing in a text field', await pressedOf('Crosshair'));
       await search.press('Escape');
       await search.blur();
       await page.keyboard.press('Alt+T');
-      check('Alt+T picks Trend line', await pressedOf('Trend line'));
+      check('Alt+T picks Trend Line', await pressedOf('Trend Line'));
       await ctx.screenshot('alt-t');
+      await page.keyboard.press('Escape');
+    });
+
+    await ctx.step('Fibonacci, Brush, Rectangle and Note show their keys on their rows and are picked by them', async () => {
+      const hinted: [family: string, name: string, chord: string][] = [
+        ['Fibonacci and Gann', 'Fibonacci Retracement', 'Alt+F'],
+        ['Brush', 'Brush', 'Alt+B'],
+        ['Shapes', 'Rectangle', 'Alt+Shift+R'],
+        ['Text', 'Note', 'Alt+N'],
+      ];
+      for (const [family, name, chord] of hinted) {
+        await clickChevron(chevron(family));
+        const item = page.getByRole('menu', { name: `${family} tools` }).getByRole('menuitemradio', { name, exact: true });
+        check(`${name} shows ${chord}`, (await item.locator('.fly-hint').textContent()) === chord);
+        check(`${name} announces its keys`, (await item.getAttribute('aria-keyshortcuts')) === `${chord} F`);
+        await page.keyboard.press('Escape');
+      }
+      for (const [, name, chord] of hinted) {
+        await page.keyboard.press(chord);
+        check(`${chord} picks ${name}`, await pressedOf(name));
+        await page.keyboard.press('Escape');
+      }
+      await page.keyboard.press('Alt+R');
+      await page.keyboard.press('Alt+Shift+T');
+      check('Alt+R and Alt+Shift+T pick nothing', await pressedOf('Crosshair'));
+      // the Text button shows its last tool: put it back for the steps after this one
+      await clickChevron(chevron('Text'));
+      await page.getByRole('menuitemradio', { name: 'Text', exact: true }).click();
       await page.keyboard.press('Escape');
     });
 
@@ -714,10 +752,10 @@ export const drawingRail: Scenario = {
       await clickChevron(chevron('Lines'));
       const menu = page.getByRole('menu', { name: 'Lines tools' });
       await menu.getByRole('button', { name: 'Favorite Ray', exact: true }).click();
-      await menu.getByRole('button', { name: 'Favorite Trend line', exact: true }).click();
+      await menu.getByRole('button', { name: 'Favorite Trend Line', exact: true }).click();
       check('the menu is still open', (await page.getByRole('menu').count()) === 1);
       check('the star is pressed', (await menu.getByRole('button', { name: 'Favorite Ray', exact: true }).getAttribute('aria-pressed')) === 'true');
-      await menu.getByRole('button', { name: 'Favorite Trend line', exact: true }).click();
+      await menu.getByRole('button', { name: 'Favorite Trend Line', exact: true }).click();
       await page.keyboard.press('Escape');
       const order = (await prefs()).drawingFavorites;
       check('favourites saved in order', JSON.stringify(order) === JSON.stringify(['ray']), JSON.stringify(order));
@@ -789,7 +827,7 @@ export const drawingRail: Scenario = {
       const bareStrip = await shoot(strip);
       const bareLabel = await shoot(label);
       const kindShots: Record<string, { strip: Buffer; label: Buffer; cursor: string }> = {};
-      for (const kind of ['Cross', 'Dot', 'Arrow']) {
+      for (const kind of ['Crosshair', 'Dot', 'Arrow']) {
         await clickChevron(chevron('Cursor'));
         await page.getByRole('menuitemradio', { name: kind, exact: true }).click();
         check(`${kind} pressed on the rail`, await pressedOf(kind));
@@ -797,16 +835,16 @@ export const drawingRail: Scenario = {
         await page.waitForTimeout(250);
         const cursor = await page.locator('.chart-container').evaluate((el) => (el as HTMLElement).style.cursor);
         kindShots[kind] = { strip: await shoot(strip), label: await shoot(label), cursor };
-        await ctx.screenshot(`cursor-${kind.toLowerCase()}`);
+        await ctx.screenshot(`cursor-${kind === 'Crosshair' ? 'cross' : kind.toLowerCase()}`); // the file keeps the kind's id
         await page.mouse.move(b.x + 5, b.y + 5);
       }
-      check('Cross draws the crosshair line', !kindShots.Cross.strip.equals(bareStrip));
+      check('Crosshair draws the crosshair line', !kindShots.Crosshair.strip.equals(bareStrip));
       check('Dot draws no crosshair line', kindShots.Dot.strip.equals(bareStrip));
       check('Arrow draws no crosshair line', kindShots.Arrow.strip.equals(bareStrip));
-      for (const kind of ['Cross', 'Dot', 'Arrow']) check(`${kind} keeps the price label`, !kindShots[kind].label.equals(bareLabel));
+      for (const kind of ['Crosshair', 'Dot', 'Arrow']) check(`${kind} keeps the price label`, !kindShots[kind].label.equals(bareLabel));
       check('Dot shows a dot pointer', kindShots.Dot.cursor.includes('svg'), kindShots.Dot.cursor);
       check('Arrow keeps the default pointer', kindShots.Arrow.cursor === '', kindShots.Arrow.cursor);
-      check('Cross keeps the default pointer', kindShots.Cross.cursor === '', kindShots.Cross.cursor);
+      check('Crosshair keeps the default pointer', kindShots.Crosshair.cursor === '', kindShots.Crosshair.cursor);
       await clickChevron(chevron('Cursor'));
       await page.getByRole('menuitemradio', { name: 'Dot', exact: true }).click();
       check('the cursor kind is saved', (await prefs()).cursorKind === 'dot');
@@ -817,7 +855,7 @@ export const drawingRail: Scenario = {
 
     await ctx.step('the eraser deletes a drawing as one undo step', async () => {
       await clickChevron(chevron('Cursor'));
-      await page.getByRole('menuitemradio', { name: 'Cross', exact: true }).click();
+      await page.getByRole('menuitemradio', { name: 'Crosshair', exact: true }).click();
       await groupBtn('Ray').click(); // the Lines button shows the last tool used
       // level: the anchors snap to bar times, and only a level line still runs through the point between them
       const a = await at(0.35, 0.7);

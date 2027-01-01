@@ -20,7 +20,7 @@ function edges(pts: Pt[], view: ToolView): Edges {
 /** Two parallel lines: a-b and the line through the third anchor, with a fill and a dashed middle line. */
 export const parallelChannel: DrawingTool = {
   id: 'parallelChannel',
-  label: 'Parallel channel',
+  label: 'Parallel Line',
   group: 'lines',
   section: 'Channels',
   icon: (

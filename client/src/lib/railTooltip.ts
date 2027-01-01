@@ -1,4 +1,4 @@
-import { toolShortcutLetter } from './drawingKeys';
+import { toolShortcut } from './drawingKeys';
 import { MESSAGES, IMAGE_TOOL } from './drawingImages';
 import { KEEP_HINT, keepable } from './drawingKeep';
 import { MAGNET_MODES, type MagnetMode, type RailEntry } from './drawingRail';
@@ -19,8 +19,8 @@ export function shortcutKeys(shortcut: string, mac: boolean): string[] {
 
 /** The tooltip of a tool's button. */
 export function entryTip(e: RailEntry, c: { imagesOff?: boolean }, mac: boolean): RailTip {
-  const letter = toolShortcutLetter(e.toolId);
-  const tip: RailTip = { label: entryTitle(e, c), keys: letter ? shortcutKeys(`Alt+${letter}`, mac) : [] };
+  const chord = toolShortcut(e.toolId);
+  const tip: RailTip = { label: entryTitle(e, c), keys: chord ? chord.map((key) => keyCap(key, mac)) : [] };
   return keepable(e) ? { ...tip, hint: KEEP_HINT } : tip;
 }
 

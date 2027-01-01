@@ -4,7 +4,7 @@ import { lineTool } from './lineTool';
 export const trendLine = lineTool(
   {
     id: 'trendLine',
-    label: 'Trend line',
+    label: 'Trend Line',
     group: 'lines',
     section: 'Lines',
     icon: (

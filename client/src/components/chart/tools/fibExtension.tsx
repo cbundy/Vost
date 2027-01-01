@@ -41,7 +41,7 @@ export function percentLabel(price: number, c: number): string {
 /** Levels measured from point C in the direction and length of A to B. */
 export const fibExtension: DrawingTool = {
   id: 'fibExtension',
-  label: 'Trend-based fib extension',
+  label: 'Trend-Based Fib Extension',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

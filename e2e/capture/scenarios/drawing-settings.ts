@@ -15,7 +15,7 @@ export const drawingSettings: Scenario = {
   name: 'drawing-settings',
   keepPrefs: true,
   description:
-    'Drawing settings: double-click a trend line to open the dialog, set colour, width, dashed and extend right, OK as one undo step (undo, redo, reload), Cancel restores, a Fibonacci retracement with an added level and a background, the Coordinates tab moves an anchor, Save as default styles the next trend line, the Visibility tab hides a drawing on days and shows it on hours, and the dialog at 360 px; writes the stored v2 payload',
+    'Drawing settings: double-click a trend line to open the dialog, set colour, width, dashed and extend right, OK as one undo step (undo, redo, reload), Cancel restores, a Fibonacci Retracement with an added level and a background, the Coordinates tab moves an anchor, Save as default styles the next trend line, the Visibility tab hides a drawing on days and shows it on hours, and the dialog at 360 px; writes the stored v2 payload',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -93,11 +93,11 @@ export const drawingSettings: Scenario = {
     }
 
     await ctx.step('draw a trend line and double-click it to open the dialog', async () => {
-      await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend line' }).click();
+      await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend Line' }).click();
       await drag(await at(TA), await at(TB));
       check('one drawing, no style', (await stored()).length === 1 && (await stored())[0].style === undefined);
       await openAt(await trendMid());
-      check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Trend line settings');
+      check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Trend Line settings');
       const tabs = await dialog.getByRole('tab').allTextContents();
       check('tabs: Style, Coordinates, Visibility (no Text)', tabs.join(',') === 'Style,Coordinates,Visibility', tabs.join(','));
       check('default width is shown', (await field('Width').inputValue()) === '1.5');
@@ -165,8 +165,8 @@ export const drawingSettings: Scenario = {
       check('the anchor price moved', Math.abs(after.price - before.price * 1.1) < 1e-6 && after.time === before.time, `${before.price} -> ${after.price}`);
     });
 
-    await ctx.step('a Fibonacci retracement with a custom level and a background', async () => {
-      await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Fibonacci retracement' }).click();
+    await ctx.step('a Fibonacci Retracement with a custom level and a background', async () => {
+      await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Fibonacci Retracement' }).click();
       await drag(await at(FIB[0]), await at(FIB[1]));
       await openAt(await at(FIB[0]));
       await field('New level value').fill('0.9');
@@ -192,7 +192,7 @@ export const drawingSettings: Scenario = {
       await page.waitForTimeout(700);
       const prefs = (await ctx.settings.get('prefs.v1')) as { drawingDefaults?: Record<string, Record<string, unknown>> };
       check('the default is saved in prefs', prefs.drawingDefaults?.trendLine?.width === 3, JSON.stringify(prefs.drawingDefaults));
-      await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend line' }).click();
+      await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend Line' }).click();
       await drag(await at(SECOND[0]), await at(SECOND[1]));
       const second = (await stored()).find((d) => d.tool === 'trendLine' && d.style === undefined);
       check('the new line has no style of its own', !!second);

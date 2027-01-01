@@ -5,7 +5,7 @@ import { CYPHER } from '../../../lib/geometry/patterns';
 /** Cypher pattern: five points X A B C D with two filled triangles and the Cypher ratio lines. */
 export const cypherPattern = patternTool({
   id: 'cypherPattern',
-  label: 'Cypher pattern',
+  label: 'Cypher Pattern',
   spec: CYPHER,
   icon: (
     <Svg>

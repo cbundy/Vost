@@ -12,7 +12,7 @@ function arrowMark(dir: MarkDirection): DrawingTool {
   const up = dir === 'up';
   return {
     id: up ? 'arrowMarkUp' : 'arrowMarkDown',
-    label: up ? 'Arrow mark up' : 'Arrow mark down',
+    label: up ? 'Arrow Mark Top' : 'Arrow Mark Bottom',
     group: 'arrows',
     section: 'Arrows',
     icon: (

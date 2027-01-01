@@ -5,7 +5,7 @@ import { TRIANGLE_PATTERN } from '../../../lib/geometry/patterns';
 /** Triangle pattern: four points A B C D and the converging lines A-C and B-D with a background fill. */
 export const trianglePattern = patternTool({
   id: 'trianglePattern',
-  label: 'Triangle pattern',
+  label: 'Triangle Pattern',
   spec: TRIANGLE_PATTERN,
   icon: (
     <Svg>

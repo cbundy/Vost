@@ -13,7 +13,7 @@ export const drawingNotes: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Note tools: Note (a pin whose text pops up on hover, a click pins it open and another unpins it), Anchored note (kept on the pane through a pan), Callout (placed by press-drag-release and by two clicks, its box handle dragged with the target kept, restyled), Comment (a long wrapping text, edited by double-click), then undo, redo and a reload; at 360 px they are placed and pinned with touch',
+    'Note tools: Note (a pin whose text pops up on hover, a click pins it open and another unpins it), Anchored Note (kept on the pane through a pan), Callout (placed by press-drag-release and by two clicks, its box handle dragged with the target kept, restyled), Comment (a long wrapping text, edited by double-click), then undo, redo and a reload; at 360 px they are placed and pinned with touch',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -110,8 +110,8 @@ export const drawingNotes: Scenario = {
     });
 
     const ANCHORED = { x: 0.5, y: 0.2 };
-    await ctx.step('Anchored note: placed, and it keeps its spot after a pan, a zoom and a timeframe change', async () => {
-      await pickTool('Anchored note');
+    await ctx.step('Anchored Note: placed, and it keeps its spot after a pan, a zoom and a timeframe change', async () => {
+      await pickTool('Anchored Note');
       await click(await at(ANCHORED));
       await type('pinned to the pane');
       const d = await last('anchoredNote');

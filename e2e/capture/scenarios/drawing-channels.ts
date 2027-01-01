@@ -8,10 +8,10 @@ type Pt = { x: number; y: number };
 
 /** The four channel tools: label, stored id, where (canvas fractions) each is placed, clear of the others, and how it is drawn with a mouse. */
 const TOOLS = [
-  { label: 'Parallel channel', id: 'parallelChannel', how: 'clicks', at: [{ x: 0.08, y: 0.78 }, { x: 0.3, y: 0.62 }, { x: 0.2, y: 0.9 }] },
-  { label: 'Regression trend', id: 'regressionTrend', how: 'drag', at: [{ x: 0.38, y: 0.7 }, { x: 0.62, y: 0.5 }] },
-  { label: 'Flat top/bottom', id: 'flatTopBottom', how: 'drag then click', at: [{ x: 0.68, y: 0.3 }, { x: 0.92, y: 0.18 }, { x: 0.8, y: 0.5 }] },
-  { label: 'Disjoint channel', id: 'disjointChannel', how: 'clicks', at: [{ x: 0.06, y: 0.12 }, { x: 0.3, y: 0.08 }, { x: 0.12, y: 0.35 }] },
+  { label: 'Parallel Line', id: 'parallelChannel', how: 'clicks', at: [{ x: 0.08, y: 0.78 }, { x: 0.3, y: 0.62 }, { x: 0.2, y: 0.9 }] },
+  { label: 'Regression Trend', id: 'regressionTrend', how: 'drag', at: [{ x: 0.38, y: 0.7 }, { x: 0.62, y: 0.5 }] },
+  { label: 'Flat Top/Bottom', id: 'flatTopBottom', how: 'drag then click', at: [{ x: 0.68, y: 0.3 }, { x: 0.92, y: 0.18 }, { x: 0.8, y: 0.5 }] },
+  { label: 'Disjoint Channel', id: 'disjointChannel', how: 'clicks', at: [{ x: 0.06, y: 0.12 }, { x: 0.3, y: 0.08 }, { x: 0.12, y: 0.35 }] },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -118,7 +118,7 @@ export const drawingChannels: Scenario = {
 
     if (!narrow) {
       await ctx.step('Escape cancels a three-point drawing in flight', async () => {
-        await pickTool('Parallel channel');
+        await pickTool('Parallel Line');
         const [a, b, c] = await Promise.all(TOOLS[0].at.map(at));
         await page.mouse.click(a.x, a.y);
         await page.mouse.move(b.x, b.y, { steps: 8 });

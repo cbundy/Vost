@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { drawingMenuItems } from './drawingMenuItems';
 import type { DrawingInfo } from './useDrawingActions';
 
-const single: DrawingInfo = { ids: ['a'], count: 1, title: 'Trend line', name: '', locked: false, hidden: false, hasSettings: true };
+const single: DrawingInfo = { ids: ['a'], count: 1, title: 'Trend Line', name: '', locked: false, hidden: false, hasSettings: true };
 const fakes = () => ({ edit: vi.fn(), clone: vi.fn(), copy: vi.fn(), toggleLock: vi.fn(), setHidden: vi.fn(), reorder: vi.fn(), remove: vi.fn() });
 
 describe('drawingMenuItems', () => {

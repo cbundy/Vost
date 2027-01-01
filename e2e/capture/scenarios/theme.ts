@@ -382,7 +382,7 @@ export const theme: Scenario = {
       const lineUp = async () => {
         if (narrow) return;
         await clickChevron(page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Open Lines tools', exact: true }));
-        await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
+        await page.getByRole('menuitemradio', { name: 'Trend Line', exact: true }).click();
         await page.mouse.move(b.x + b.width * 0.15, b.y + b.height * 0.7);
         await page.mouse.down();
         await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.5, { steps: 8 });
@@ -812,7 +812,7 @@ export const theme: Scenario = {
       expectStyle(notes, 'flyout padding (ref 4px)', f.pad, '4px');
       expectStyle(notes, 'flyout gap to the rail border (ref 2px)', px(f.gap), '2px');
       expectStyle(notes, 'flyout top level with its button', px(f.level), '0px');
-      await fly.getByRole('button', { name: 'Favorite Trend line', exact: true }).click();
+      await fly.getByRole('button', { name: 'Favorite Trend Line', exact: true }).click();
       await fly.getByRole('button', { name: 'Favorite Ray', exact: true }).click();
       const bar = page.getByRole('toolbar', { name: 'Favorite drawing tools' });
       await bar.waitFor();
@@ -833,7 +833,7 @@ export const theme: Scenario = {
       await ctx.screenshot('openmarket-left-toolbar');
       await page.keyboard.press('Escape');
       // A tool picked from the favourites bar shows there as selected, the same way.
-      const favourite = bar.getByRole('button', { name: 'Trend line', exact: true });
+      const favourite = bar.getByRole('button', { name: 'Trend Line', exact: true });
       await favourite.click();
       await page.mouse.move(0, 0);
       await page.waitForTimeout(300);

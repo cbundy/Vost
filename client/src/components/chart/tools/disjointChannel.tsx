@@ -14,7 +14,7 @@ const shape = ([a, b, c]: Pt[]): { first: [Pt, Pt]; second: [Pt, Pt]; poly: Pt[]
 /** Two edges that are not parallel: the first from two anchors, the second from the third anchor, mirrored; filled between. */
 export const disjointChannel: DrawingTool = {
   id: 'disjointChannel',
-  label: 'Disjoint channel',
+  label: 'Disjoint Channel',
   group: 'lines',
   section: 'Channels',
   icon: (

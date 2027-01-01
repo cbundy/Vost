@@ -5,7 +5,7 @@ import { lineTool } from './lineTool';
 export const infoLine = lineTool(
   {
     id: 'infoLine',
-    label: 'Info line',
+    label: 'Info Line',
     group: 'lines',
     section: 'Lines',
     icon: (

@@ -67,7 +67,7 @@ export const chartTypes: Scenario = {
         const box = await page.locator('.chart-container').boundingBox();
         if (!box) throw new Error('chart container has no box');
         await clickChevron(page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Open Lines tools', exact: true }));
-        await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
+        await page.getByRole('menuitemradio', { name: 'Trend Line', exact: true }).click();
         await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.65);
         await page.mouse.down();
         await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.3, { steps: 12 });

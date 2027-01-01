@@ -9,7 +9,7 @@ const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 /** A rectangle that rotates: points 1 and 2 are one side, point 3 sets the width (its perpendicular distance to that side). */
 export const rotatedRectangle: DrawingTool = {
   id: 'rotatedRectangle',
-  label: 'Rotated rectangle',
+  label: 'Rotated Rectangle',
   group: 'shapes',
   section: 'Shapes',
   icon: (

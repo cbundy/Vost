@@ -13,7 +13,7 @@ function layout(pts: Pt[], view: ToolView): Layout | null {
 /** The volume traded at each price level over the bars between two times, as a histogram with its point of control and value area. */
 export const fixedRangeVolumeProfile: DrawingTool = {
   id: 'fixedRangeVolumeProfile',
-  label: 'Fixed range volume profile',
+  label: 'Fixed Range Volume Profile',
   group: 'forecasting',
   section: 'Volume-based',
   icon: (

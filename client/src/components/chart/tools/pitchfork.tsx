@@ -118,6 +118,6 @@ function pitchforkTool(id: string, label: string, variant: PitchforkVariant, tin
 }
 
 export const pitchfork = pitchforkTool('pitchfork', 'Pitchfork', 'original', [[3, 12], [9, 20]]);
-export const schiffPitchfork = pitchforkTool('schiffPitchfork', 'Schiff pitchfork', 'schiff', [[3, 9], [11, 20]]);
-export const modifiedSchiffPitchfork = pitchforkTool('modifiedSchiffPitchfork', 'Modified Schiff pitchfork', 'modifiedSchiff', [[6, 14], [10, 20]]);
-export const insidePitchfork = pitchforkTool('insidePitchfork', 'Inside pitchfork', 'inside', [[4, 15], [12, 20]]);
+export const schiffPitchfork = pitchforkTool('schiffPitchfork', 'Schiff Pitchfork', 'schiff', [[3, 9], [11, 20]]);
+export const modifiedSchiffPitchfork = pitchforkTool('modifiedSchiffPitchfork', 'Modified Schiff Pitchfork', 'modifiedSchiff', [[6, 14], [10, 20]]);
+export const insidePitchfork = pitchforkTool('insidePitchfork', 'Inside Pitchfork', 'inside', [[4, 15], [12, 20]]);

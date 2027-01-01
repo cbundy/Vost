@@ -416,7 +416,7 @@ async function measureChart(ctx: ScenarioContext, pagePath: string, cdp: CDPSess
     if (before === (await timeAxis())) throw new Error(`${what} did not change the time axis`);
   };
   const pickTrendLine = async () => {
-    await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend line', exact: true }).click();
+    await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend Line', exact: true }).click();
   };
   const drawLine = async (from: [number, number], to: [number, number], steps: number) => {
     const a = await at(...from);

@@ -5,7 +5,7 @@ import type { DrawingTool } from './types';
 /** A note fixed on the pane: it keeps its spot whatever the chart's range, zoom or timeframe. */
 export const anchoredText: DrawingTool = {
   id: 'anchoredText',
-  label: 'Anchored text',
+  label: 'Anchored Text',
   group: 'text',
   section: 'Text and notes',
   icon: (

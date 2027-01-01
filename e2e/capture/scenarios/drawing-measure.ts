@@ -215,7 +215,7 @@ export const drawingMeasure: Scenario = {
     });
 
     await ctx.step('a press on a stored drawing clears it and drags the drawing', async () => {
-      await pickTool('Horizontal line', 'Lines');
+      await pickTool('Horizontal Line', 'Lines');
       const p = await at(0.3, 0.8);
       await page.mouse.click(p.x, p.y);
       const line = (await stored()).at(-1)!;

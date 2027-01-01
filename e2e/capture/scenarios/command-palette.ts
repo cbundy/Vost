@@ -63,10 +63,10 @@ export const commandPalette: Scenario = {
       await closed();
     });
 
-    await ctx.step('"line" ranks Trend line first', async () => {
+    await ctx.step('"line" ranks Trend Line first', async () => {
       await open();
       await input.fill('line');
-      check('Trend line first', (await selected.locator('.palette-label').textContent()) === 'Trend line');
+      check('Trend Line first', (await selected.locator('.palette-label').textContent()) === 'Trend Line');
     });
     await ctx.screenshot('tools');
     await ctx.step('Enter arms it on the chart', async () => {
@@ -80,7 +80,7 @@ export const commandPalette: Scenario = {
 
     await ctx.step('a glyph tool opens its picker', async () => {
       await open();
-      await input.fill('emojis');
+      await input.fill('emoji');
       await page.keyboard.press('Enter');
       await closed();
       await page.locator('.glyph-picker[data-kind="emoji"]').waitFor();

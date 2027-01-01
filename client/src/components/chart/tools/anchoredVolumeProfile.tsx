@@ -22,7 +22,7 @@ function layout(pts: Pt[], view: ToolView): Layout | null {
 /** The volume profile from the anchor bar to the last loaded bar; its range grows as new bars arrive. */
 export const anchoredVolumeProfile: DrawingTool = {
   id: 'anchoredVolumeProfile',
-  label: 'Anchored volume profile',
+  label: 'Anchored Volume Profile',
   group: 'forecasting',
   section: 'Volume-based',
   icon: (

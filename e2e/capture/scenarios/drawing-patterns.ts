@@ -8,12 +8,12 @@ type Pt = { x: number; y: number };
 
 /** The six pattern tools: label, stored id, whether it has ratios and where (canvas fractions) each point is placed, clear of the others (two rows). */
 const TOOLS = [
-  { label: 'XABCD pattern', id: 'xabcdPattern', how: 'clicks', ratios: true, at: [{ x: 0.03, y: 0.44 }, { x: 0.09, y: 0.26 }, { x: 0.15, y: 0.4 }, { x: 0.21, y: 0.28 }, { x: 0.27, y: 0.44 }] },
-  { label: 'Cypher pattern', id: 'cypherPattern', how: 'drag then click', ratios: true, at: [{ x: 0.35, y: 0.46 }, { x: 0.42, y: 0.28 }, { x: 0.47, y: 0.4 }, { x: 0.53, y: 0.24 }, { x: 0.6, y: 0.38 }] },
-  { label: 'ABCD pattern', id: 'abcdPattern', how: 'clicks', ratios: true, at: [{ x: 0.7, y: 0.44 }, { x: 0.78, y: 0.28 }, { x: 0.86, y: 0.4 }, { x: 0.94, y: 0.24 }] },
-  { label: 'Head and shoulders', id: 'headAndShoulders', how: 'clicks', ratios: false, at: [{ x: 0.08, y: 0.8 }, { x: 0.13, y: 0.64 }, { x: 0.18, y: 0.72 }, { x: 0.24, y: 0.54 }, { x: 0.3, y: 0.72 }, { x: 0.35, y: 0.64 }, { x: 0.4, y: 0.8 }] },
-  { label: 'Triangle pattern', id: 'trianglePattern', how: 'clicks', ratios: false, at: [{ x: 0.42, y: 0.54 }, { x: 0.46, y: 0.8 }, { x: 0.52, y: 0.62 }, { x: 0.56, y: 0.74 }] },
-  { label: 'Three drives', id: 'threeDrives', how: 'clicks', ratios: true, at: [{ x: 0.68, y: 0.8 }, { x: 0.73, y: 0.7 }, { x: 0.77, y: 0.74 }, { x: 0.82, y: 0.62 }, { x: 0.86, y: 0.66 }, { x: 0.91, y: 0.54 }, { x: 0.95, y: 0.58 }] },
+  { label: 'XABCD Pattern', id: 'xabcdPattern', how: 'clicks', ratios: true, at: [{ x: 0.03, y: 0.44 }, { x: 0.09, y: 0.26 }, { x: 0.15, y: 0.4 }, { x: 0.21, y: 0.28 }, { x: 0.27, y: 0.44 }] },
+  { label: 'Cypher Pattern', id: 'cypherPattern', how: 'drag then click', ratios: true, at: [{ x: 0.35, y: 0.46 }, { x: 0.42, y: 0.28 }, { x: 0.47, y: 0.4 }, { x: 0.53, y: 0.24 }, { x: 0.6, y: 0.38 }] },
+  { label: 'ABCD Pattern', id: 'abcdPattern', how: 'clicks', ratios: true, at: [{ x: 0.7, y: 0.44 }, { x: 0.78, y: 0.28 }, { x: 0.86, y: 0.4 }, { x: 0.94, y: 0.24 }] },
+  { label: 'Head and Shoulders', id: 'headAndShoulders', how: 'clicks', ratios: false, at: [{ x: 0.08, y: 0.8 }, { x: 0.13, y: 0.64 }, { x: 0.18, y: 0.72 }, { x: 0.24, y: 0.54 }, { x: 0.3, y: 0.72 }, { x: 0.35, y: 0.64 }, { x: 0.4, y: 0.8 }] },
+  { label: 'Triangle Pattern', id: 'trianglePattern', how: 'clicks', ratios: false, at: [{ x: 0.42, y: 0.54 }, { x: 0.46, y: 0.8 }, { x: 0.52, y: 0.62 }, { x: 0.56, y: 0.74 }] },
+  { label: 'Three Drives Pattern', id: 'threeDrives', how: 'clicks', ratios: true, at: [{ x: 0.68, y: 0.8 }, { x: 0.73, y: 0.7 }, { x: 0.77, y: 0.74 }, { x: 0.82, y: 0.62 }, { x: 0.86, y: 0.66 }, { x: 0.91, y: 0.54 }, { x: 0.95, y: 0.58 }] },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -24,7 +24,7 @@ export const drawingPatterns: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'The chart pattern tools (XABCD, Cypher, ABCD, Head and shoulders, Triangle pattern, Three drives): place each point by point with a live preview (clicks, drag then click, or taps) and Escape to cancel, select with axis labels, drag a handle and the body, restyle (width, plus the ratio switch or the fill), undo and redo, reload and a timeframe change',
+    'The chart pattern tools (XABCD, Cypher, ABCD, Head and Shoulders, Triangle Pattern, Three Drives Pattern): place each point by point with a live preview (clicks, drag then click, or taps) and Escape to cancel, select with axis labels, drag a handle and the body, restyle (width, plus the ratio switch or the fill), undo and redo, reload and a timeframe change',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -86,7 +86,7 @@ export const drawingPatterns: Scenario = {
 
     if (!narrow) {
       await ctx.step('Escape cancels an XABCD in flight; the preview shows the placed points', async () => {
-        await pickTool('XABCD pattern');
+        await pickTool('XABCD Pattern');
         const [x, a, b, c] = await Promise.all(TOOLS[0].at.map(at));
         for (const p of [x, a, b]) {
           await page.mouse.move(p.x, p.y, { steps: 6 });

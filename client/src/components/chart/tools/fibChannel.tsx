@@ -28,7 +28,7 @@ function edges(pts: Pt[], view: ToolView): Edge[] {
 /** Lines parallel to A-B at the Fibonacci ratios of the distance from A-B to C. */
 export const fibChannel: DrawingTool = {
   id: 'fibChannel',
-  label: 'Fib channel',
+  label: 'Fib Channel',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

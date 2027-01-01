@@ -120,7 +120,7 @@ export function squareTool(base: Pick<DrawingTool, 'id' | 'label' | 'icon'>, fix
 export const gannSquare: DrawingTool = squareTool(
   {
     id: 'gannSquare',
-    label: 'Gann square',
+    label: 'Gann Square',
     icon: (
       <Svg>
         <rect x="4" y="5" width="16" height="14" />

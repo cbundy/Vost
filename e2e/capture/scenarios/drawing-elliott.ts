@@ -8,11 +8,11 @@ type Pt = { x: number; y: number };
 
 /** The five Elliott wave tools: label, stored id, the labels drawn at the default degree and where (canvas fractions) each point is placed, clear of the others. */
 const TOOLS = [
-  { label: 'Elliott impulse wave', id: 'elliottImpulse', how: 'clicks', ratios: false, at: [{ x: 0.03, y: 0.46 }, { x: 0.08, y: 0.3 }, { x: 0.12, y: 0.38 }, { x: 0.19, y: 0.18 }, { x: 0.23, y: 0.28 }, { x: 0.3, y: 0.12 }] },
-  { label: 'Elliott correction wave', id: 'elliottCorrection', how: 'clicks', ratios: false, at: [{ x: 0.4, y: 0.14 }, { x: 0.46, y: 0.4 }, { x: 0.52, y: 0.26 }, { x: 0.6, y: 0.46 }] },
-  { label: 'Elliott triangle wave', id: 'elliottTriangle', how: 'clicks', ratios: false, at: [{ x: 0.68, y: 0.3 }, { x: 0.72, y: 0.14 }, { x: 0.77, y: 0.44 }, { x: 0.82, y: 0.2 }, { x: 0.87, y: 0.38 }, { x: 0.92, y: 0.26 }] },
-  { label: 'Elliott double combo wave', id: 'elliottDoubleCombo', how: 'clicks', ratios: false, at: [{ x: 0.03, y: 0.62 }, { x: 0.1, y: 0.86 }, { x: 0.17, y: 0.7 }, { x: 0.26, y: 0.9 }] },
-  { label: 'Elliott triple combo wave', id: 'elliottTripleCombo', how: 'clicks', ratios: false, at: [{ x: 0.4, y: 0.62 }, { x: 0.45, y: 0.84 }, { x: 0.5, y: 0.72 }, { x: 0.57, y: 0.9 }, { x: 0.62, y: 0.76 }, { x: 0.7, y: 0.92 }] },
+  { label: 'Elliott Impulse Wave', id: 'elliottImpulse', how: 'clicks', ratios: false, at: [{ x: 0.03, y: 0.46 }, { x: 0.08, y: 0.3 }, { x: 0.12, y: 0.38 }, { x: 0.19, y: 0.18 }, { x: 0.23, y: 0.28 }, { x: 0.3, y: 0.12 }] },
+  { label: 'Elliott Correction Wave', id: 'elliottCorrection', how: 'clicks', ratios: false, at: [{ x: 0.4, y: 0.14 }, { x: 0.46, y: 0.4 }, { x: 0.52, y: 0.26 }, { x: 0.6, y: 0.46 }] },
+  { label: 'Elliott Triangle Wave', id: 'elliottTriangle', how: 'clicks', ratios: false, at: [{ x: 0.68, y: 0.3 }, { x: 0.72, y: 0.14 }, { x: 0.77, y: 0.44 }, { x: 0.82, y: 0.2 }, { x: 0.87, y: 0.38 }, { x: 0.92, y: 0.26 }] },
+  { label: 'Elliott Double Combo', id: 'elliottDoubleCombo', how: 'clicks', ratios: false, at: [{ x: 0.03, y: 0.62 }, { x: 0.1, y: 0.86 }, { x: 0.17, y: 0.7 }, { x: 0.26, y: 0.9 }] },
+  { label: 'Elliott Triple Combo', id: 'elliottTripleCombo', how: 'clicks', ratios: false, at: [{ x: 0.4, y: 0.62 }, { x: 0.45, y: 0.84 }, { x: 0.5, y: 0.72 }, { x: 0.57, y: 0.9 }, { x: 0.62, y: 0.76 }, { x: 0.7, y: 0.92 }] },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -85,7 +85,7 @@ export const drawingElliott: Scenario = {
 
     if (!narrow) {
       await ctx.step('Escape cancels an impulse wave in flight; the preview shows the placed points', async () => {
-        await pickTool('Elliott impulse wave');
+        await pickTool('Elliott Impulse Wave');
         const [x, a, b, c] = await Promise.all(TOOLS[0].at.map(at));
         for (const p of [x, a, b]) {
           await page.mouse.move(p.x, p.y, { steps: 6 });

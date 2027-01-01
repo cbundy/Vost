@@ -49,7 +49,7 @@ export interface RailGroup {
 }
 
 export const CURSOR_ENTRIES: readonly RailEntry[] = [
-  { key: 'cursor.cross', toolId: CURSOR, label: 'Cross', group: 'cursor', section: '', cursorKind: 'cross' },
+  { key: 'cursor.cross', toolId: CURSOR, label: 'Crosshair', group: 'cursor', section: '', cursorKind: 'cross' },
   { key: 'cursor.arrow', toolId: CURSOR, label: 'Arrow', group: 'cursor', section: '', cursorKind: 'arrow' },
   { key: 'cursor.dot', toolId: CURSOR, label: 'Dot', group: 'cursor', section: '', cursorKind: 'dot' },
   { key: ERASER, toolId: ERASER, label: 'Eraser', group: 'cursor', section: '' },

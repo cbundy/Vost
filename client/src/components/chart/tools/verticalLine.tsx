@@ -6,7 +6,7 @@ import type { DrawingTool } from './types';
 /** One anchor and a full-height line; a drag keeps its price, so it works with the price scrolled away. */
 export const verticalLine: DrawingTool = {
   id: 'verticalLine',
-  label: 'Vertical line',
+  label: 'Vertical Line',
   group: 'lines',
   section: 'Lines',
   icon: (

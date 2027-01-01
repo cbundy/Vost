@@ -88,14 +88,14 @@ export const drawingToolbar: Scenario = {
     const body = mid(ta, tb);
 
     await ctx.step('select a trend line: the toolbar shows above it, centred and inside the chart', async () => {
-      await draw('Lines', 'Trend line', TREND);
+      await draw('Lines', 'Trend Line', TREND);
       await page.mouse.click(body.x, body.y);
-      await toolbar('Trend line').waitFor();
-      const b = await bounds('Trend line');
+      await toolbar('Trend Line').waitFor();
+      const b = await bounds('Trend Line');
       check('above the drawing', b.y + b.height < Math.min(ta.y, tb.y));
       check('centred over its box', Math.abs(b.x + b.width / 2 - body.x) < 12 || narrow, `${b.x + b.width / 2} vs ${body.x}`);
-      check('inside the chart area', await inside('Trend line'));
-      const names = await toolbar('Trend line').locator('button, input:not([type="color"]), [role="img"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+      check('inside the chart area', await inside('Trend Line'));
+      const names = await toolbar('Trend Line').locator('button, input:not([type="color"]), [role="img"]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
       check(
         'grip, minus, swatches, plus, width, line style, lock, template, settings, more, delete',
         names.join(',') === 'Move toolbar,Remove colour,Text,Muted,Accent,Green,Red,Amber,Add colour,Width,Line style,Lock,Style template,Settings,More,Delete',
@@ -104,11 +104,11 @@ export const drawingToolbar: Scenario = {
       await ctx.screenshot('selected');
     });
 
-    const recent = () => toolbar('Trend line').locator('.dt-swatch').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    const recent = () => toolbar('Trend Line').locator('.dt-swatch').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
     const style = async () => (await stored())[0].style;
 
     await ctx.step('colour: a swatch is stored and pressed and one undo reverts it; plus adds a colour, minus removes it', async () => {
-      const tb1 = toolbar('Trend line');
+      const tb1 = toolbar('Trend Line');
       await tb1.getByRole('button', { name: 'Green', exact: true }).click();
       check('stored green', (await style())?.color === 'green', JSON.stringify(await style()));
       check('the swatch is pressed', (await tb1.getByRole('button', { name: 'Green', exact: true }).getAttribute('aria-pressed')) === 'true');
@@ -131,7 +131,7 @@ export const drawingToolbar: Scenario = {
     });
 
     await ctx.step('width: typed, stepped by arrows and wheel, a bad entry restores; line style: each one undo step', async () => {
-      const tb1 = toolbar('Trend line');
+      const tb1 = toolbar('Trend Line');
       const width = tb1.getByRole('spinbutton', { name: 'Width', exact: true });
       await width.fill('3');
       await width.press('Enter');
@@ -160,7 +160,7 @@ export const drawingToolbar: Scenario = {
     });
 
     await ctx.step('style template: save the drawing style as the default, change the drawing, apply the default', async () => {
-      const tb1 = toolbar('Trend line');
+      const tb1 = toolbar('Trend Line');
       const template = tb1.getByRole('button', { name: 'Style template', exact: true });
       await template.click();
       check('nothing to apply yet', await page.getByRole('menuitem', { name: 'Apply default' }).isDisabled());
@@ -174,20 +174,20 @@ export const drawingToolbar: Scenario = {
     });
 
     await ctx.step('the gear opens the settings dialog and the toolbar hides; Cancel brings it back', async () => {
-      await toolbar('Trend line').getByRole('button', { name: 'Settings', exact: true }).click();
+      await toolbar('Trend Line').getByRole('button', { name: 'Settings', exact: true }).click();
       await page.getByRole('dialog').waitFor();
       check('toolbar hidden', (await anyToolbar().count()) === 0);
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await toolbar('Trend line').waitFor();
+      await toolbar('Trend Line').waitFor();
       check('toolbar back after Cancel', true);
     });
 
     await ctx.step('lock: the button is pressed and a quick colour still applies', async () => {
-      const lock = toolbar('Trend line').getByRole('button', { name: 'Lock', exact: true });
+      const lock = toolbar('Trend Line').getByRole('button', { name: 'Lock', exact: true });
       await lock.click();
       check('stored locked', (await stored())[0].locked === true);
       check('aria-pressed', (await lock.getAttribute('aria-pressed')) === 'true');
-      await toolbar('Trend line').getByRole('button', { name: 'Red', exact: true }).click();
+      await toolbar('Trend Line').getByRole('button', { name: 'Red', exact: true }).click();
       check('colour applied to the locked drawing', (await stored())[0].style?.color === 'red');
       await ctx.screenshot('locked');
       await lock.click();
@@ -195,7 +195,7 @@ export const drawingToolbar: Scenario = {
     });
 
     await ctx.step('the more menu: Duplicate, Copy, order, Show on and Hide; Escape returns focus to More', async () => {
-      const more = toolbar('Trend line').getByRole('button', { name: 'More', exact: true });
+      const more = toolbar('Trend Line').getByRole('button', { name: 'More', exact: true });
       await more.click();
       const names = (await page.getByRole('menu').locator('button').allTextContents()).join(',');
       check('every item listed', names === 'Duplicate,Copy,Bring to front,Send to back,All intervals,This and above,This and below,Only this,This chart only,All charts in this layout,All my layouts,Hide', names);
@@ -215,34 +215,34 @@ export const drawingToolbar: Scenario = {
     });
 
     await ctx.step('the grip drags the toolbar, kept inside the chart, without touching the chart or the drawing', async () => {
-      const before = await bounds('Trend line');
+      const before = await bounds('Trend Line');
       const anchors = JSON.stringify((await stored())[0].anchors);
       const gripOf = async () => {
-        const g = await toolbar('Trend line').getByRole('img', { name: 'Move toolbar' }).boundingBox();
+        const g = await toolbar('Trend Line').getByRole('img', { name: 'Move toolbar' }).boundingBox();
         if (!g) throw new Error('no grip');
         return { x: g.x + g.width / 2, y: g.y + g.height / 2 };
       };
       let grip = await gripOf();
       await drag(grip, { x: grip.x + 5, y: grip.y + 90 });
       await page.waitForTimeout(300);
-      const moved = await bounds('Trend line');
+      const moved = await bounds('Trend Line');
       check('moved down with the grip', Math.abs(moved.y - before.y - 90) < 2, `${before.y} -> ${moved.y}`);
       await ctx.screenshot('moved');
       grip = await gripOf();
       await drag(grip, { x: 2000, y: 2000 });
       await page.waitForTimeout(300);
-      check('clamped inside the chart area', await inside('Trend line'));
+      check('clamped inside the chart area', await inside('Trend Line'));
       grip = await gripOf();
       await drag(grip, { x: grip.x - 60, y: grip.y - 60 });
       await page.waitForTimeout(300);
-      const kept = await bounds('Trend line');
+      const kept = await bounds('Trend Line');
       // deselect and select again: the offset is kept
       await page.mouse.click(...(Object.values(await at({ x: 0.9, y: 0.85 })) as [number, number]));
       await page.waitForTimeout(300);
       await page.mouse.click(body.x, body.y);
-      await toolbar('Trend line').waitFor();
+      await toolbar('Trend Line').waitFor();
       await page.waitForTimeout(300);
-      const again = await bounds('Trend line');
+      const again = await bounds('Trend Line');
       check('the offset is kept', Math.abs(again.x - kept.x) < 2 && Math.abs(again.y - kept.y) < 2, `${kept.x},${kept.y} -> ${again.x},${again.y}`);
       check('the drawing is unchanged', (await stored()).length === 1 && JSON.stringify((await stored())[0].anchors) === anchors);
       grip = await gripOf();
@@ -251,43 +251,43 @@ export const drawingToolbar: Scenario = {
     });
 
     await ctx.step('the toolbar follows a pan and a price-scale drag', async () => {
-      const before = await bounds('Trend line');
+      const before = await bounds('Trend Line');
       const b = await cell().boundingBox();
       if (!b) throw new Error('no box');
       const y = b.y + b.height * 0.9;
       await drag({ x: b.x + b.width * 0.3, y }, { x: b.x + b.width * 0.4, y });
       await page.waitForTimeout(300);
       check('the pan kept the selection', (await anyToolbar().count()) === 1);
-      const panned = await bounds('Trend line');
+      const panned = await bounds('Trend Line');
       check('moved with the pan', Math.abs(panned.x - before.x) > 5 || Math.abs(panned.y - before.y) > 5, `${before.x},${before.y} -> ${panned.x},${panned.y}`);
       const axisX = b.x + b.width - 25;
       await drag({ x: axisX, y: b.y + b.height * 0.5 }, { x: axisX, y: b.y + b.height * 0.7 });
       await page.waitForTimeout(300);
-      const scaled = await bounds('Trend line');
+      const scaled = await bounds('Trend Line');
       check('moved with a price-scale drag', Math.abs(scaled.y - panned.y) > 3, `${panned.y} -> ${scaled.y}`);
       await ctx.screenshot('followed');
     });
 
     await ctx.step('duplicate: the toolbar is on the copy; delete: no toolbar', async () => {
-      await toolbar('Trend line').getByRole('button', { name: 'More', exact: true }).click();
+      await toolbar('Trend Line').getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Duplicate' }).click();
       await page.waitForTimeout(300);
       check('two trend lines', (await stored()).length === 2);
-      await toolbar('Trend line').waitFor();
+      await toolbar('Trend Line').waitFor();
       check('the toolbar follows the selected copy', (await anyToolbar().count()) === 1);
-      await toolbar('Trend line').getByRole('button', { name: 'Delete', exact: true }).click();
+      await toolbar('Trend Line').getByRole('button', { name: 'Delete', exact: true }).click();
       await page.waitForTimeout(300);
       check('one left', (await stored()).length === 1);
       check('no toolbar after delete', (await anyToolbar().count()) === 0);
     });
 
     await ctx.step('a drawing at the top of the chart gets the toolbar below it', async () => {
-      await draw('Lines', 'Trend line', TOP);
+      await draw('Lines', 'Trend Line', TOP);
       const [a, b] = await Promise.all(TOP.map(at));
       await page.mouse.click((a.x + b.x) / 2, (a.y + b.y) / 2);
-      const t = await toolbar('Trend line').waitFor().then(() => bounds('Trend line'));
+      const t = await toolbar('Trend Line').waitFor().then(() => bounds('Trend Line'));
       check('below the drawing', t.y > Math.max(a.y, b.y));
-      check('inside the chart area', await inside('Trend line'));
+      check('inside the chart area', await inside('Trend Line'));
       await ctx.screenshot('below');
     });
 
@@ -301,14 +301,14 @@ export const drawingToolbar: Scenario = {
     });
 
     await ctx.step('a horizontal line shows only its own pickers; a note shows no line style', async () => {
-      await pickTool('Lines', 'Horizontal line');
+      await pickTool('Lines', 'Horizontal Line');
       const p = await at({ x: 0.5, y: 0.75 });
       await page.mouse.click(p.x, p.y);
       await page.waitForTimeout(300);
       await page.mouse.click(p.x + 40, p.y);
-      await toolbar('Horizontal line').waitFor();
-      const names = await toolbar('Horizontal line').getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-      const width = await toolbar('Horizontal line').getByRole('spinbutton', { name: 'Width' }).count();
+      await toolbar('Horizontal Line').waitFor();
+      const names = await toolbar('Horizontal Line').getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+      const width = await toolbar('Horizontal Line').getByRole('spinbutton', { name: 'Width' }).count();
       check('a horizontal line has its colour, width and line style', names.includes('Add colour') && width === 1 && names.includes('Line style'), names.join(','));
       await ctx.screenshot('horizontal');
       await pickTool('Text', 'Text');
@@ -335,7 +335,7 @@ export const drawingToolbar: Scenario = {
       await page.waitForTimeout(500);
       // the pan above loaded more history, so the first line is elsewhere now: draw it afresh
       await clearDrawings();
-      await draw('Lines', 'Trend line', TREND);
+      await draw('Lines', 'Trend Line', TREND);
       await page.mouse.click(...(Object.values(mid(await at(TREND[0]), await at(TREND[1]))) as [number, number]));
       await anyToolbar().first().waitFor();
       const count = (await stored()).length;
@@ -355,9 +355,9 @@ export const drawingToolbar: Scenario = {
     await ctx.step('Show on: This and above on 1h hides the drawing on 1m', async () => {
       await page.locator('button[title="Show all loaded bars"]').click();
       await clearDrawings();
-      await draw('Lines', 'Trend line', TREND);
+      await draw('Lines', 'Trend Line', TREND);
       await page.mouse.click(body.x, body.y);
-      await toolbar('Trend line').getByRole('button', { name: 'More', exact: true }).click();
+      await toolbar('Trend Line').getByRole('button', { name: 'More', exact: true }).click();
       await page.getByRole('menuitemradio', { name: 'This and above' }).click();
       const s = (await stored())[0].style;
       check('the six switches stored', s?.showMinutes === false && s?.showSeconds === false && s?.showHours === true && s?.showDays === true && s?.showWeeks === true && s?.showMonths === true, JSON.stringify(s));
