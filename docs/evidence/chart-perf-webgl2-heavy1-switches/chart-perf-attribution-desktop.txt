@@ -1,0 +1,84 @@
+commit 4a3072fa1a4772e0c26e9508cf7bb13579beb744 with uncommitted changes
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 74 s
+page: CHART_PERF_PATH=/webgl2
+filtered: CHART_PERF_ONLY=heavy:1:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 12 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-desktop.cpuprofile: busy 1260 ms, idle 43 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	34.9 ms	3%
+  react	4.8 ms	0%
+  other	1220.4 ms	97%
+  time-to-position	1.2 ms	0.09%
+    805.6 ms	[other] (program)
+    73.1 ms	[other] (garbage collector)
+    51.3 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    31.1 ms	[other] set client/src/engine/vela/market.ts:49
+    19.3 ms	[other] measure client/src/engine/vela/panes.ts:121
+    14.4 ms	[other] A client/src/engine/webgl/model/types.ts:116
+    12.9 ms	[other] f client/src/engine/adapter/overlayCustomSeries.ts:100
+    10.6 ms	[other] between client/src/engine/vela/series.ts:110
+
+chart-perf-symbol-switch-away-desktop.cpuprofile: busy 1085 ms, idle 18 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	19.6 ms	2%
+  react	10.5 ms	1%
+  other	1055.1 ms	97%
+  time-to-position	0.5 ms	0.05%
+    596.7 ms	[other] (program)
+    81.1 ms	[other] f client/src/engine/adapter/overlayCustomSeries.ts:100
+    62.8 ms	[other] measure client/src/engine/vela/panes.ts:121
+    50.1 ms	[other] between client/src/engine/vela/series.ts:110
+    46.2 ms	[other] (garbage collector)
+    21.3 ms	[other] set client/src/engine/vela/market.ts:49
+    20.4 ms	[other] firstValue client/src/engine/webgl/model/priceScale.ts:195
+    9.3 ms	[other] A client/src/engine/webgl/model/types.ts:116
+
+chart-perf-symbol-switch-back-desktop.cpuprofile: busy 1080 ms, idle 112 ms
+  lightweight-charts	1.1 ms	0%
+  chart code	63.7 ms	6%
+  react	11.7 ms	1%
+  other	1004.0 ms	93%
+  time-to-position	1.9 ms	0.17%
+    312.3 ms	[other] (program)
+    91.8 ms	[other] measure client/src/engine/vela/panes.ts:121
+    83.0 ms	[other] between client/src/engine/vela/series.ts:110
+    65.4 ms	[other] (garbage collector)
+    60.6 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    26.6 ms	[other] firstValue client/src/engine/webgl/model/priceScale.ts:195
+    18.0 ms	[other] A client/src/engine/webgl/model/types.ts:116
+    14.1 ms	[other] EC client/src/engine/vela/market.ts:26
+
+chart-perf-tf-1d-to-1h-desktop.cpuprofile: busy 1080 ms, idle 125 ms
+  lightweight-charts	1.2 ms	0%
+  chart code	29.4 ms	3%
+  react	9.8 ms	1%
+  other	1039.7 ms	96%
+  time-to-position	1.8 ms	0.16%
+    643.6 ms	[other] (program)
+    53.3 ms	[other] (garbage collector)
+    44.0 ms	[other] set client/src/engine/vela/market.ts:49
+    38.5 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    23.1 ms	[other] measure client/src/engine/vela/panes.ts:121
+    19.9 ms	[other] (anonymous) client/src/state/worker.ts:81
+    12.8 ms	[other] between client/src/engine/vela/series.ts:110
+    11.9 ms	[other] A client/src/engine/webgl/model/types.ts:116
+
+chart-perf-tf-1h-to-1d-desktop.cpuprofile: busy 1402 ms, idle 116 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	28.0 ms	2%
+  react	8.2 ms	1%
+  other	1365.2 ms	97%
+  time-to-position	1.2 ms	0.08%
+    874.2 ms	[other] (program)
+    77.7 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    71.0 ms	[other] (garbage collector)
+    37.0 ms	[other] measure client/src/engine/vela/panes.ts:121
+    26.3 ms	[other] between client/src/engine/vela/series.ts:110
+    17.1 ms	[other] firstFrom client/src/engine/vela/market.ts:79
+    16.9 ms	[other] A client/src/engine/webgl/model/types.ts:116
+    9.3 ms	[other] firstValue client/src/engine/webgl/model/priceScale.ts:195

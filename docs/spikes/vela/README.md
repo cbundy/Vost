@@ -32,3 +32,42 @@ made with `renderer.ensurePane`, not with native indicators:
 
 The overlay draws on a scale the series owns, so the adapter will have to keep that scale (range, margins, axis) for a
 pane Vela makes empty. Vela still owns the panes, the time scale and the market series.
+
+## Speed of `/webgl2`
+
+`/webgl2` runs the app on the [Vela adapter](../../../client/src/engine/vela/README.md). **On this machine it is slower
+than `/` in gestures, and slower than `/webgl` on most of them with the heavy chart.** Switching symbol or timeframe is
+often quicker than on both, except at CPU 4x on the light chart, where it takes 1.3 to 2.7 times as long as on
+`/webgl`.
+
+The `chart-perf` slices and method of [the WebGL engine's spike](../webgl-engine/README.md#method), with
+`CHART_PERF_PATH=/webgl2` (raw results in `docs/evidence/chart-perf-webgl2-*/`):
+
+```sh
+CHART_PERF_PATH=/webgl2 CHART_PERF_ONLY=<slice> timeout 290 npm run -s e2e:capture -- chart-perf --slug chart-perf-webgl2-<name>
+```
+
+Times in milliseconds as **`/` / `/webgl` / `/webgl2`**. The first two are that spike's runs, made some hours earlier on
+the same shared container (software rendering, load average 4 to 12 during the `/webgl2` runs), so read only the large
+differences.
+
+| Chart, CPU | Interaction | frame p95 | longest task | settle median |
+|---|---|---|---|---|
+| light, 1x | pan | 17 / 100 / 67 | 0 / 147 / 94 | |
+| light, 1x | drag a drawing | 17 / 50 / 64 | 0 / 70 / 126 | |
+| light, 1x | symbol switch | | | 136 / 113 / 73 |
+| light, 4x | pan | 50 / 100 / 133 | 70 / 121 / 217 | |
+| light, 4x | symbol switch | | | 122 / 235 / 524 |
+| light, 4x | Bars change | | | 482 / 870 / 1522 |
+| heavy, 1x | pan | 33 / 50 / 117 | 0 / 128 / 144 | |
+| heavy, 1x | zoom | 17 / 50 / 195 | 0 / 69 / 385 | |
+| heavy, 1x | crosshair | 17 / 67 / 107 | 52 / 94 / 146 | |
+| heavy, 1x | drag a drawing | 17 / 50 / 226 | 0 / 83 / 270 | |
+| heavy, 1x | symbol switch | | | 682 / 1245 / 460 |
+| heavy, 4x | pan | 120 / 317 / 734 | 143 / 391 / 744 | |
+| heavy, 4x | drag a drawing | 117 / 183 / 433 | 135 / 252 / 399 | |
+| heavy, 4x | symbol switch | | | 3501 / 3513 / 2582 |
+
+The CPU profiles of the heavy chart's gestures (`chart-perf-attribution-desktop.txt` in those folders) put the most
+time of the adapter's own in fitting the price scales (`between`, `series.ts`) and in reading the pane bounds
+(`measure`, `panes.ts`). Those are where to look first if the page is to be made faster.

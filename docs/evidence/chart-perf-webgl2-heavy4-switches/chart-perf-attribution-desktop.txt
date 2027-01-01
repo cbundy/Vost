@@ -1,0 +1,24 @@
+commit 4a3072fa1a4772e0c26e9508cf7bb13579beb744 with uncommitted changes
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 117 s
+page: CHART_PERF_PATH=/webgl2
+filtered: CHART_PERF_ONLY=heavy:4:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 12 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-heavy-4x-desktop.cpuprofile: busy 3706 ms, idle 42 ms
+  lightweight-charts	4.0 ms	0%
+  chart code	212.5 ms	6%
+  react	34.5 ms	1%
+  other	3454.7 ms	93%
+  time-to-position	1.9 ms	0.05%
+    1224.7 ms	[other] (program)
+    420.1 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    206.0 ms	[other] (garbage collector)
+    184.3 ms	[other] measure client/src/engine/vela/panes.ts:121
+    121.6 ms	[other] EC client/src/engine/vela/market.ts:26
+    107.1 ms	[other] f client/src/engine/adapter/overlayCustomSeries.ts:100
+    89.2 ms	[other] firstFrom client/src/engine/vela/market.ts:79
+    88.6 ms	[other] between client/src/engine/vela/series.ts:110
