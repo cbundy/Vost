@@ -1,5 +1,5 @@
 /** The app's chart options and main series colours as calls on TapeDelta's declared style members. */
-import type { ChartOptions, TickMarkType, Time } from 'lightweight-charts';
+import type { ChartOptions, SeriesType, TickMarkType, Time } from 'lightweight-charts';
 import type { ChartEngine as Engine, ChartTypeName, TimeLabelLevel } from 'kline-orderbook-chart';
 import type { MainSeriesOptions } from '../../components/chart/mainSeries';
 import type { ChartTypeId } from '../../lib/chartTypes';
@@ -22,6 +22,34 @@ export const SERIES_KINDS: Record<ChartTypeId, ChartTypeName> = {
   baseline: 'baseline',
   'volume-footprint': 'candles',
   tpo: 'candles',
+};
+
+/** The drawn series: the app's main series, or one of the library's definitions. */
+export type DrawnType = SeriesType;
+
+/** The TapeDelta kind that draws each of the library's definitions. */
+const DEFINITION_KINDS: Record<Exclude<DrawnType, 'Custom'>, ChartTypeName> = {
+  Candlestick: 'candles',
+  Bar: 'bars',
+  Line: 'line',
+  Area: 'area',
+  Baseline: 'baseline',
+  Histogram: 'columns',
+};
+
+/** What of the drawn series' options TapeDelta is told. */
+export type DrawnOptions = Partial<MainSeriesOptions> & {
+  color?: string;
+  lineColor?: string;
+  lineWidth?: number;
+  lineVisible?: boolean;
+  topColor?: string;
+  bottomColor?: string;
+  baseValue?: { price: number };
+  topLineColor?: string;
+  topFillColor1?: string;
+  bottomLineColor?: string;
+  bottomFillColor2?: string;
 };
 
 /** A `#rgb`, `#rrggbb(aa)` or `rgb(a)` colour as the `#rrggbb` and alpha TapeDelta's setters take; null for any other. */
@@ -68,22 +96,45 @@ export function paintChart(engine: Engine, options: ChartOptions, barTime: (ts: 
   });
 }
 
-/** The main series' type, colours and decimals, each only as far as the app has said. */
-export function paintSeries(engine: Engine, options: Partial<MainSeriesOptions>): void {
-  if (options.chartType) engine.setChartType(SERIES_KINDS[options.chartType]);
+/** The drawn series' type, colours, decimals and what of it shows, each only as far as the app has said. */
+export function paintSeries(engine: Engine, type: DrawnType, options: DrawnOptions): void {
+  if (type !== 'Custom') engine.setChartType(DEFINITION_KINDS[type]);
+  else if (options.chartType) engine.setChartType(SERIES_KINDS[options.chartType]);
   const set = (color: string | undefined, setter: (hex: string) => void) => {
     const parsed = color ? hexAlpha(color) : null;
     if (parsed) setter(parsed.hex);
   };
-  set(options.upColor, (hex) => engine.setCandleBullColor(hex));
-  set(options.downColor, (hex) => engine.setCandleBearColor(hex));
+  // A histogram's columns are one colour, whichever way they closed.
+  const column = type === 'Histogram' ? options.color : undefined;
+  set(column ?? options.upColor, (hex) => engine.setCandleBullColor(hex));
+  set(column ?? options.downColor, (hex) => engine.setCandleBearColor(hex));
   set(options.borderUpColor, (hex) => engine.setCandleBullBorderColor(hex));
   set(options.borderDownColor, (hex) => engine.setCandleBearBorderColor(hex));
   set(options.wickUpColor, (hex) => engine.setCandleBullWickColor(hex));
   set(options.wickDownColor, (hex) => engine.setCandleBearWickColor(hex));
-  // The app draws its line and area types in the up colour.
-  const up = options.upColor;
-  if (up) engine.setSeriesStyle({ lineColor: up, lineWidth: 2, areaTopColor: withOpacity(up, 35), areaBottomColor: withOpacity(up, 0) });
+  const { lineWidth } = options;
+  if (type === 'Custom') {
+    // The app draws its line and area types in the up colour.
+    const up = options.upColor;
+    if (up) engine.setSeriesStyle({ lineColor: up, lineWidth: 2, areaTopColor: withOpacity(up, 35), areaBottomColor: withOpacity(up, 0) });
+  } else if (type === 'Line') {
+    engine.setSeriesStyle({ lineColor: options.color, lineWidth });
+  } else if (type === 'Area') {
+    engine.setSeriesStyle({ lineColor: options.lineColor, lineWidth, areaTopColor: options.topColor, areaBottomColor: options.bottomColor });
+  } else if (type === 'Baseline') {
+    engine.setSeriesStyle({
+      lineWidth,
+      baselinePrice: options.baseValue?.price,
+      baselineUpColor: options.topLineColor,
+      baselineDownColor: options.bottomLineColor,
+      baselineUpFillColor: options.topFillColor1,
+      baselineDownFillColor: options.bottomFillColor2,
+    });
+  }
   const format = options.priceFormat;
   if (format && 'precision' in format && format.precision !== undefined) engine.setPrecision(format.precision);
+  // A series with its line off shows nothing, as the overlay's stand-in for a custom series asks.
+  engine.setKlineVisible(options.visible !== false && options.lineVisible !== false);
+  const [line, label] = [options.visible !== false && options.priceLineVisible !== false, options.visible !== false && options.lastValueVisible !== false];
+  engine.setLastPriceMode(line && label ? 'both' : line ? 'line' : label ? 'label' : 'off');
 }

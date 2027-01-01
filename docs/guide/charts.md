@@ -20,9 +20,9 @@ Adding `/webgl4` opens it with the chart drawn by [alphacharts](https://github.c
 
 ![The chart on /webgl4, drawn by alphacharts](../evidence/engine-pages/engine-pages-webgl4-desktop.png)
 
-Adding `/webgl6` draws the chart with [TapeDelta](https://tapedelta.io) (free tier, its mark on the chart; indicators and drawings are not shown yet).
+Adding `/webgl6` opens it with the chart drawn by [TapeDelta](https://tapedelta.io) (commercial, used in its free tier), whose mark sits on the chart. It is a test page too, and needs a browser with WebGL2. Your drawings, trade markers and price lines (alerts among them) show over its price bars and never over the mark. Of the indicators only volume is drawn, there are no lower panes, and you cannot pick a replay start by clicking the chart or switch the price scale to log or percent. A chart snapshot leaves out your drawings.
 
-![The chart on /webgl6, drawn by TapeDelta](../evidence/engine-pages/engine-pages-webgl6-desktop.png)
+![The chart on /webgl6 with a trend line and trade markers over TapeDelta's candles](../evidence/engine-pages/engine-pages-webgl6-desktop.png)
 
 ## Chart types
 

@@ -1,0 +1,202 @@
+{
+  "adapter": {
+    "renderer": "canvas",
+    "devicePixelRatio": 1,
+    "body": {
+      "expected": "#cc0000",
+      "drawn": "#cc0000",
+      "aboveTheWick": "#ffffff"
+    },
+    "plotWidth": 746,
+    "axisWidth": 54,
+    "timeAxisHeight": 30,
+    "elementsInContainer": [
+      "CANVAS",
+      "CANVAS",
+      "DIV (hidden)",
+      "DIV (hidden)",
+      "DIV"
+    ],
+    "written": [
+      "90.00",
+      "95.00",
+      "105.00",
+      "110.00",
+      "99.34",
+      "15",
+      "01:00",
+      "23:30",
+      "00:30",
+      "23:45",
+      "00:15",
+      "00:45",
+      "01:15",
+      "UTC+0",
+      "91.93",
+      "15 Nov '23   00:44"
+    ]
+  },
+  "bare": {
+    "switchedOnByDefault": [
+      "drawings",
+      "drawingMagnet",
+      "drawingUndoRedo",
+      "trading",
+      "indicators",
+      "panning",
+      "zooming",
+      "crosshair",
+      "crosshairTooltip",
+      "keyboard",
+      "priceAxis",
+      "timeAxis",
+      "grid",
+      "legend",
+      "alignAxisLabels",
+      "drawingAxisSpans",
+      "volume",
+      "watermark",
+      "saveLoad",
+      "screenshot",
+      "alerts",
+      "replay",
+      "sessionBreaks",
+      "marks",
+      "barCountdown",
+      "compareSymbols",
+      "dataExport",
+      "logScale"
+    ],
+    "written": [
+      "90",
+      "95",
+      "105",
+      "110",
+      "99.34",
+      "01:00",
+      "00:30",
+      "01:30",
+      "00:15",
+      "00:45",
+      "01:15",
+      "UTC+0",
+      "Nov 15, 2023",
+      "O",
+      "97.34",
+      "H",
+      "100.84",
+      "L",
+      "95.84",
+      "C",
+      "+0.46 (+0.47%)",
+      "Vol 1.00K"
+    ],
+    "markOrCreditInDom": false
+  },
+  "over-price": {
+    "drawn": true,
+    "chartRect": {
+      "x": 0,
+      "y": 0,
+      "width": 746,
+      "height": 130
+    },
+    "priceRange": {
+      "min": 86.8390420633651,
+      "max": 117.66332589277921
+    }
+  },
+  "own-pane": {
+    "drawn": true,
+    "chartRect": {
+      "x": 0,
+      "y": 150,
+      "width": 746,
+      "height": 100
+    },
+    "priceRange": {
+      "min": 90.2491919181336,
+      "max": 109.75317603801071
+    }
+  },
+  "further": {
+    "added": {
+      "over": "tc_over-price_1",
+      "own": "tc_own-pane_2"
+    },
+    "panes": [
+      {
+        "instanceId": "tc_own-pane_2",
+        "instanceIds": [
+          "tc_own-pane_2"
+        ],
+        "rect": {
+          "x": 0,
+          "y": 130,
+          "width": 746,
+          "height": 120
+        }
+      }
+    ],
+    "plotRect": {
+      "x": 0,
+      "y": 0,
+      "width": 746,
+      "height": 130
+    },
+    "publicConversions": [],
+    "publicSeriesCalls": []
+  },
+  "negative-values": {
+    "drawn": true,
+    "chartRect": {
+      "x": 0,
+      "y": 150,
+      "width": 746,
+      "height": 100
+    },
+    "priceRange": {
+      "min": -9.750808081866392,
+      "max": 9.753176038010704
+    }
+  },
+  "switchedOff": {
+    "addedWhileOff": null,
+    "addedOnceOn": "tc_negative-values_3",
+    "pane": {
+      "x": 0,
+      "y": 130,
+      "width": 746,
+      "height": 120
+    },
+    "drawnIn": {
+      "drawn": true,
+      "chartRect": {
+        "x": 0,
+        "y": 150,
+        "width": 746,
+        "height": 100
+      },
+      "priceRange": {
+        "min": -9.750808081866392,
+        "max": 9.753176038010704
+      }
+    },
+    "paneNameWritten": true
+  },
+  "input": {
+    "before": {
+      "from": 75.85764967229171,
+      "to": 199.19098300562504
+    },
+    "afterDrag": {
+      "from": 55.85764967229172,
+      "to": 179.19098300562504
+    },
+    "afterWheel": {
+      "from": 62.221286035928095,
+      "to": 174.2515890662311
+    }
+  },
+  "errors": []
+}

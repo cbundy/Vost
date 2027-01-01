@@ -118,7 +118,8 @@ export function makeTimeScale(
     subscribeVisibleLogicalRangeChange: (handler) => void logicalListeners.add(handler),
     unsubscribeVisibleLogicalRangeChange: (handler) => void logicalListeners.delete(handler),
     applyOptions: (next) => applyOptions(next as Partial<TimeScaleOptions>),
-    options: () => options() as TimeScaleOptions,
+    // The bar spacing is TapeDelta's own, which zooming changes; the overlay sizes what it draws by it.
+    options: () => ({ ...options(), ...(live() && { barSpacing: live()!.getBarSpacing() }) }) as TimeScaleOptions,
     scrollPosition: () => 0,
     scrollToPosition: () => {},
     scrollToRealTime: () => {},

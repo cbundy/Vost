@@ -1,14 +1,13 @@
 /**
  * What the adapter does not draw yet. Every member here accepts its call, draws nothing and answers with an empty value
  * or another stand-in, so that the app runs on without errors. `inertMembers` names them all; `adapter.test.ts` fails on
- * a member that is neither mapped nor listed.
+ * a member that is neither mapped nor listed. Primitives, markers and price lines are the shared overlay's, which serves
+ * them on the series and panes of `chart.addSeries` and `chart.panes`.
  */
 import type {
   IPaneApi,
-  IPriceLine,
   IPriceScaleApi,
   ISeriesApi,
-  PriceLineOptions,
   PriceScaleMode,
   PriceScaleOptions,
   SeriesType,
@@ -20,49 +19,41 @@ const named = (owner: string, members: string) => members.split(' ').map((member
 export const inertMembers: readonly string[] = [
   ...named(
     'chart',
-    'addSeries removeSeries addPane removePane swapPanes subscribeClick unsubscribeClick subscribeDblClick ' +
+    'addPane removePane swapPanes subscribeClick unsubscribeClick subscribeDblClick ' +
       'unsubscribeDblClick setCrosshairPosition clearCrosshairPosition horzBehaviour priceScale',
   ),
   ...named('timeScale', 'scrollPosition scrollToPosition scrollToRealTime resetTimeScale subscribeSizeChange unsubscribeSizeChange'),
-  // The main series: its data, options and coordinates are mapped.
-  ...named(
-    'mainSeries',
-    'barsInLogicalRange subscribeDataChanged unsubscribeDataChanged createPriceLine removePriceLine priceLines ' +
-      'attachPrimitive detachPrimitive priceScale getPane moveToPane seriesOrder setSeriesOrder lastValueData pop',
-  ),
-  // Every other series, and every pane, price scale and price line.
+  // The series TapeDelta draws: its data, options and coordinates are mapped.
+  ...named('mainSeries', 'barsInLogicalRange priceScale moveToPane seriesOrder setSeriesOrder lastValueData pop'),
+  // Every other series, and every pane and price scale.
   ...named(
     'series',
     'priceFormatter priceToCoordinate coordinateToPrice barsInLogicalRange applyOptions options priceScale setData update ' +
-      'dataByIndex data subscribeDataChanged unsubscribeDataChanged seriesType attachPrimitive detachPrimitive createPriceLine ' +
-      'removePriceLine priceLines moveToPane seriesOrder setSeriesOrder getPane lastValueData pop',
+      'dataByIndex data subscribeDataChanged unsubscribeDataChanged seriesType moveToPane seriesOrder setSeriesOrder ' +
+      'lastValueData pop',
   ),
   ...named(
     'pane',
-    'getHeight setHeight moveTo paneIndex getSeries getHTMLElement attachPrimitive detachPrimitive priceScale ' +
-      'setPreserveEmptyPane preserveEmptyPane getStretchFactor setStretchFactor addCustomSeries addSeries',
+    'getHeight setHeight moveTo paneIndex getSeries getHTMLElement priceScale setPreserveEmptyPane preserveEmptyPane ' +
+      'getStretchFactor setStretchFactor addCustomSeries addSeries',
   ),
   ...named('priceScale', 'applyOptions options width setVisibleRange getVisibleRange setAutoScale'),
-  ...named('priceLine', 'applyOptions options'),
 ];
 
-export function inertPriceLine(options: Partial<PriceLineOptions>): IPriceLine {
-  let own = { ...options } as PriceLineOptions;
-  return {
-    applyOptions: (next) => void (own = { ...own, ...next }),
-    options: () => own,
-  };
-}
+/** What TapeDelta does answer of its price pane's scale. */
+export type PricePaneScale = Pick<IPriceScaleApi, 'width' | 'getVisibleRange'>;
 
-export function inertPriceScale(): IPriceScaleApi {
+/** A price scale that keeps its options and does nothing with them; the price pane's reads its width and prices. */
+export function inertPriceScale(pricePane?: PricePaneScale): IPriceScaleApi {
   let own = { autoScale: true, mode: 0 as PriceScaleMode, invertScale: false, visible: true, scaleMargins: { top: 0.2, bottom: 0.1 } };
   return {
     applyOptions: (next) => void (own = { ...own, ...(next as typeof own) }),
     options: () => own as PriceScaleOptions,
-    width: () => 0,
+    width: pricePane?.width ?? (() => 0),
     setVisibleRange: () => {},
-    getVisibleRange: () => null,
-    setAutoScale: (on) => void (own = { ...own, autoScale: on }),
+    getVisibleRange: pricePane?.getVisibleRange ?? (() => null),
+    // The price pane's scale cannot be told, so it says what it says on its own.
+    setAutoScale: pricePane ? () => {} : (on) => void (own = { ...own, autoScale: on }),
   };
 }
 
@@ -86,40 +77,33 @@ export function inertSeries(type: SeriesType, options: object, pane: () => IPane
     subscribeDataChanged: () => {},
     unsubscribeDataChanged: () => {},
     seriesType: () => type,
-    attachPrimitive: () => {},
-    detachPrimitive: () => {},
-    createPriceLine: inertPriceLine,
-    removePriceLine: () => {},
-    priceLines: () => [],
     moveToPane: () => {},
     seriesOrder: () => 0,
     setSeriesOrder: () => {},
     getPane: pane,
     lastValueData: () => ({ noData: true }),
     pop: () => [],
-  };
+  } as unknown as ISeriesApi<SeriesType, Time>;
 }
 
 /** A pane beside the price pane, or the price pane itself, whose size is then the plot's. */
 export function inertPane(index: () => number, height: () => number): IPaneApi<Time> {
   let stretch = 1;
   const scale = inertPriceScale();
-  const pane: IPaneApi<Time> = {
+  const pane = {
     getHeight: height,
     setHeight: () => {},
     moveTo: () => {},
     paneIndex: index,
     getSeries: () => [],
     getHTMLElement: () => null,
-    attachPrimitive: () => {},
-    detachPrimitive: () => {},
     priceScale: () => scale,
     setPreserveEmptyPane: () => {},
     preserveEmptyPane: () => false,
     getStretchFactor: () => stretch,
-    setStretchFactor: (factor) => void (stretch = factor),
-    addCustomSeries: (_view, options) => inertSeries('Custom', options ?? {}, () => pane) as never,
-    addSeries: (definition, options) => inertSeries(definition.type, options ?? {}, () => pane) as never,
-  };
+    setStretchFactor: (factor: number) => void (stretch = factor),
+    addCustomSeries: (_view: unknown, options?: object) => inertSeries('Custom', options ?? {}, () => pane),
+    addSeries: (definition: { type: SeriesType }, options?: object) => inertSeries(definition.type, options ?? {}, () => pane),
+  } as unknown as IPaneApi<Time>;
   return pane;
 }

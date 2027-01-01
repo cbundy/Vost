@@ -3,6 +3,8 @@ import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 
 const PAGES = ['webgl2', 'webgl3', 'webgl4', 'webgl5', 'webgl6', 'webgl7'];
+/** The pages shot with a drawing and trade markers over the engine's candles. */
+const DRAWN = ['webgl4', 'webgl6'];
 
 /** A trend line drawn with the mouse, and the trade markers of a backtest, over the engine's candles. */
 async function drawOverEngine(ctx: ScenarioContext): Promise<void> {
@@ -39,7 +41,7 @@ async function drawOverEngine(ctx: ScenarioContext): Promise<void> {
 export const enginePages: Scenario = {
   name: 'engine-pages',
   description:
-    'The chart app on each chart engine page, /webgl2 to /webgl7, one desktop screenshot per page; on /webgl4 with a trend line and trade markers over the candles',
+    'The chart app on each chart engine page, /webgl2 to /webgl7, one desktop screenshot per page; on /webgl4 and /webgl6 with a trend line and trade markers over the candles',
   viewports: ['desktop'],
   async run(ctx) {
     for (const name of PAGES) {
@@ -47,10 +49,11 @@ export const enginePages: Scenario = {
       await ctx.waitForChart();
       // TapeDelta downloads its engine after the chart is on the page.
       if (name === 'webgl6') await ctx.step('wait for TapeDelta', () => ctx.page.locator('[data-tapedelta="ready"]').waitFor());
-      if (name === 'webgl4') await drawOverEngine(ctx);
+      const drawn = DRAWN.includes(name);
+      if (drawn) await drawOverEngine(ctx);
       await ctx.screenshot(name);
       // The other pages are shot without it.
-      if (name === 'webgl4') await ctx.step('remove the drawing', () => ctx.settings.put('drawings.v2', null));
+      if (drawn) await ctx.step('remove the drawing', () => ctx.settings.put('drawings.v2', null));
     }
   },
 };
