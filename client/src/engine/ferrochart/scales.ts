@@ -216,29 +216,46 @@ export class PaneScales {
     };
   }
 
-  /** The y of a series' price in a pane of this height, as FerroChart draws it. */
-  priceToY(series: ScaledSeries, price: number, height: number): number | null {
+  /**
+   * A series' price as the right scale's labels show it, which are also the units FerroChart's crosshair reports:
+   * prices, or percentages in the percent modes.
+   */
+  drawnValue(series: ScaledSeries, price: number): number | null {
     const mapping = this.mapping(series);
     const drawn = this.drawn;
-    if (!mapping || !drawn?.range) return null;
-    let value = mapping.draw(price);
-    if (drawn.mode === PriceScaleMode.Logarithmic) value = Math.log(value);
-    else if (drawn.mode !== PriceScaleMode.Normal) {
-      const first = series.firstValue();
-      if (!first) return null;
-      value = this.right.toUnit(value, first.value);
-    }
-    const y = height * share(laid(drawn), value);
+    if (!mapping || !drawn) return null;
+    const value = mapping.draw(price);
+    if (!isPercent(drawn.mode)) return value;
+    const first = series.firstValue();
+    return first ? this.right.toUnit(value, first.value) : null;
+  }
+
+  /** The y at which FerroChart draws one of the values of its scale, in a pane of this height. */
+  valueToY(value: number, height: number): number | null {
+    const drawn = this.drawn;
+    if (!drawn?.range) return null;
+    const y = height * share(laid(drawn), drawn.mode === PriceScaleMode.Logarithmic ? Math.log(value) : value);
     return Number.isFinite(y) ? y : null;
+  }
+
+  yToValue(y: number, height: number): number | null {
+    const drawn = this.drawn;
+    if (!drawn?.range || !height) return null;
+    const at = unshare(laid(drawn), y / height);
+    return drawn.mode === PriceScaleMode.Logarithmic ? Math.exp(at) : at;
+  }
+
+  /** The y of a series' price in a pane of this height, as FerroChart draws it. */
+  priceToY(series: ScaledSeries, price: number, height: number): number | null {
+    const value = this.drawnValue(series, price);
+    return value === null ? null : this.valueToY(value, height);
   }
 
   yToPrice(series: ScaledSeries, y: number, height: number): number | null {
     const mapping = this.mapping(series);
-    const drawn = this.drawn;
-    if (!mapping || !drawn?.range || !height) return null;
-    let value = unshare(laid(drawn), y / height);
-    if (drawn.mode === PriceScaleMode.Logarithmic) value = Math.exp(value);
-    else if (drawn.mode !== PriceScaleMode.Normal) {
+    let value = this.yToValue(y, height);
+    if (!mapping || value === null) return null;
+    if (isPercent(this.drawn!.mode)) {
       const first = series.firstValue();
       if (!first) return null;
       value = this.right.fromUnit(value, first.value);
@@ -247,6 +264,8 @@ export class PaneScales {
     return Number.isFinite(price) ? price : null;
   }
 }
+
+const isPercent = (mode: PriceScaleMode) => mode === PriceScaleMode.Percentage || mode === PriceScaleMode.IndexedTo100;
 
 /** FerroChart's scale as it places a value: a log scale by the logarithm of it. */
 function laid({ mode, range, above, below, inverted }: Drawn): Laid {
