@@ -12,8 +12,8 @@ import type { DrawingTool } from './types';
 export const flagMark: DrawingTool = {
   id: 'flagMark',
   label: 'Flag mark',
-  group: 'annotations',
-  section: 'Notes',
+  group: 'arrows',
+  section: 'Arrows',
   icon: (
     <Svg>
       <path d="M6 21V4M6 5h12l-3 4 3 4H6" />

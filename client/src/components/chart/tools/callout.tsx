@@ -13,8 +13,8 @@ import type { DrawingTool } from './types';
 export const callout: DrawingTool = {
   id: 'callout',
   label: 'Callout',
-  group: 'annotations',
-  section: 'Notes',
+  group: 'text',
+  section: 'Text and notes',
   icon: (
     <Svg>
       <path d="M4 5h12v8H4zM8 13l-3 6 6-6M18 17l2 2" />

@@ -8,6 +8,7 @@ import {
   groupEntry,
   groupPressed,
   MAGNET_MODES,
+  MEASURE_ENTRY,
   railGroups,
   type CursorKind,
   type MagnetMode,
@@ -479,6 +480,32 @@ function HideButton({ c }: { c: DrawingControls }) {
   );
 }
 
+/** The measure: a plain button that picks it. */
+function MeasureButton({ c }: { c: DrawingControls }) {
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const slot = useRailSlot(btnRef);
+  const pressed = entryPressed(MEASURE_ENTRY, c.tool, c.cursorKind);
+  const tip = entryTip(MEASURE_ENTRY, c, IS_MAC);
+  return (
+    <div className="rail-group" data-rail-group="measure" style={slot.style} {...slot.slot}>
+      <button
+        ref={btnRef}
+        type="button"
+        className={`ghost icon rail-btn${pressed ? ' active' : ''}`}
+        data-tip={tip.label}
+        {...slot.trigger}
+        aria-label={MEASURE_ENTRY.label}
+        aria-pressed={pressed}
+        disabled={entryDisabled(MEASURE_ENTRY, c)}
+        onClick={() => c.onPick(MEASURE_ENTRY)}
+      >
+        {entryIcon(MEASURE_ENTRY)}
+      </button>
+      <RailTooltip slot={slot} tip={tip} />
+    </div>
+  );
+}
+
 /** One family on the rail: the button of its last tool, a chevron and, when open, the flyout. */
 function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c: DrawingControls; open: boolean; onOpen: () => void; onClose: () => void }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -566,7 +593,7 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
   );
 }
 
-/** The vertical rail at the chart's left edge: one button per tool family with a flyout, then the switches. */
+/** The vertical rail at the chart's left edge: one button per tool family with a flyout, then the measure and the switches. */
 export function DrawingRail(c: DrawingControls) {
   const groups = railGroups();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -576,12 +603,14 @@ export function DrawingRail(c: DrawingControls) {
         <GroupButton key={g.id} group={g} c={c} open={openId === g.id} onOpen={() => setOpenId(g.id)} onClose={() => setOpenId((cur) => (cur === g.id ? null : cur))} />
       ))}
       <div className="rail-divider" role="separator" />
+      <MeasureButton c={c} />
       <MagnetButton c={c} />
       {toggleList(c).map((t) => (
         <RailSwitch key={t.id} toggle={t} />
       ))}
       <HideButton c={c} />
       <OptionsButton c={c} />
+      <div className="rail-divider" role="separator" />
       <RemoveButton c={c} />
     </div>
   );
@@ -619,6 +648,40 @@ export function DrawingMenu(c: DrawingControls) {
     }
     if (!open) setExpanded(new Set(groups.filter((g) => groupPressed(g, c.tool)).map((g) => g.id)));
     setOpen((v) => !v);
+  };
+
+  const renderRow = (e: RailEntry) => {
+    const fav = c.favorites.includes(e.key);
+    const on = entryPressed(e, c.tool, c.cursorKind);
+    return (
+      <div key={e.key} className="fly-row">
+        <button
+          type="button"
+          className={`fly-item${on ? ' active' : ''}`}
+          title={entryTitle(e, c)}
+          aria-label={e.label}
+          aria-pressed={on}
+          disabled={entryDisabled(e, c)}
+          onClick={() => {
+            setOpen(false);
+            c.onPick(e);
+          }}
+        >
+          <span className="fly-icon">{entryIcon(e)}</span>
+          <span className="fly-label">{e.label}</span>
+        </button>
+        <button
+          type="button"
+          className={`fly-star${fav ? ' on' : ''}`}
+          aria-label={`Favorite ${e.label}`}
+          aria-pressed={fav}
+          title={fav ? 'Remove from favorites' : 'Add to favorites'}
+          onClick={() => c.onToggleFavorite(e.key)}
+        >
+          <StarIcon filled={fav} />
+        </button>
+      </div>
+    );
   };
 
   return (
@@ -672,41 +735,9 @@ export function DrawingMenu(c: DrawingControls) {
                 {isOpen && (
                   <div id={`menu-group-${g.id}`} className="menu-group-body">
                     {g.sections.map((s) => (
-                      <div key={s.title} className="menu-section" role="group" aria-label={s.title}>
-                        {g.sections.length > 1 || s.title !== g.label ? <div className="fly-heading">{s.title}</div> : null}
-                        {s.entries.map((e) => {
-                          const fav = c.favorites.includes(e.key);
-                          const on = entryPressed(e, c.tool, c.cursorKind);
-                          return (
-                            <div key={e.key} className="fly-row">
-                              <button
-                                type="button"
-                                className={`fly-item${on ? ' active' : ''}`}
-                                title={entryTitle(e, c)}
-                                aria-label={e.label}
-                                aria-pressed={on}
-                                disabled={entryDisabled(e, c)}
-                                onClick={() => {
-                                  setOpen(false);
-                                  c.onPick(e);
-                                }}
-                              >
-                                <span className="fly-icon">{entryIcon(e)}</span>
-                                <span className="fly-label">{e.label}</span>
-                              </button>
-                              <button
-                                type="button"
-                                className={`fly-star${fav ? ' on' : ''}`}
-                                aria-label={`Favorite ${e.label}`}
-                                aria-pressed={fav}
-                                title={fav ? 'Remove from favorites' : 'Add to favorites'}
-                                onClick={() => c.onToggleFavorite(e.key)}
-                              >
-                                <StarIcon filled={fav} />
-                              </button>
-                            </div>
-                          );
-                        })}
+                      <div key={s.title || g.id} className="menu-section" role="group" aria-label={s.title || undefined}>
+                        {s.title && (g.sections.length > 1 || s.title !== g.label) ? <div className="fly-heading">{s.title}</div> : null}
+                        {s.entries.map(renderRow)}
                       </div>
                     ))}
                   </div>
@@ -714,6 +745,7 @@ export function DrawingMenu(c: DrawingControls) {
               </div>
             );
           })}
+          {renderRow(MEASURE_ENTRY)}
           <div className="rail-divider" role="separator" />
           <div className="menu-switches">{renderPhoneToggles(c)}</div>
           {renderPhoneHides(c)}

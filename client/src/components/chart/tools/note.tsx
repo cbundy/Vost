@@ -38,8 +38,8 @@ function noteTool(id: string, label: string, pane: boolean): DrawingTool {
   return {
     id,
     label,
-    group: 'annotations',
-    section: 'Notes',
+    group: 'text',
+    section: 'Text and notes',
     icon: (
       <Svg>
         <path d={pane ? 'M12 3a5 5 0 0 1 5 5c0 4-5 9-5 9S7 12 7 8a5 5 0 0 1 5-5zM9 21h6M12 17v4' : 'M12 3a5 5 0 0 1 5 5c0 4-5 11-5 11S7 12 7 8a5 5 0 0 1 5-5zM12 8h.01'} />

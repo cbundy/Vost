@@ -28,14 +28,15 @@ function recorder() {
 const opts = { selected: false };
 
 describe('registration', () => {
-  it('sits in Forecasting right after the projection and before the volume tools', () => {
+  it('sits in Forecasting after the forecast, before the projection and the volume tools', () => {
     const ids = TOOLS.map((t) => t.id);
-    expect(ids.indexOf('barsPattern')).toBe(ids.indexOf('projection') + 1);
-    expect(ids.indexOf('ghostFeed')).toBe(ids.indexOf('projection') + 2);
-    expect(ids.indexOf('ghostFeed')).toBeLessThan(ids.indexOf('anchoredVwap'));
+    expect(ids.indexOf('ghostFeed')).toBe(ids.indexOf('forecast') + 1);
+    expect(ids.indexOf('barsPattern')).toBe(ids.indexOf('forecast') + 2);
+    expect(ids.indexOf('projection')).toBe(ids.indexOf('forecast') + 3);
+    expect(ids.indexOf('projection')).toBeLessThan(ids.indexOf('anchoredVwap'));
     expect([barsPattern, ghostFeed].map((t) => [t.id, t.label, t.group, t.section, t.barTime])).toEqual([
-      ['barsPattern', 'Bars pattern', 'forecast-measure', 'Forecasting', true],
-      ['ghostFeed', 'Ghost feed', 'forecast-measure', 'Forecasting', true],
+      ['barsPattern', 'Bars pattern', 'forecasting', 'Forecasting', true],
+      ['ghostFeed', 'Ghost feed', 'forecasting', 'Forecasting', true],
     ]);
     expect(barsPattern.anchors).toBe(3);
     expect(barsPattern.placed).toBe(2);

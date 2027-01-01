@@ -110,7 +110,7 @@ export function positionTool(side: PositionSide, id: string, label: string, icon
   return {
     id,
     label,
-    group: 'forecast-measure',
+    group: 'forecasting',
     section: 'Forecasting',
     icon,
     anchors: 3,

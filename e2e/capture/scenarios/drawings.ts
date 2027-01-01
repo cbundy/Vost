@@ -15,14 +15,13 @@ const FIB = [{ x: 0.55, y: 0.15 }, { x: 0.75, y: 0.45 }];
 
 /** The rail family (its flyout or phone section) each tool sits in. */
 const GROUP_OF: Record<string, string> = {
-  Cross: 'Cursors',
+  Cross: 'Cursor',
   'Trend line': 'Lines',
   'Horizontal line': 'Lines',
   Ray: 'Lines',
   Rectangle: 'Shapes',
   'Fibonacci retracement': 'Fibonacci and Gann',
-  Text: 'Annotations',
-  Measure: 'Forecasting and measurers',
+  Text: 'Text',
 };
 
 export const drawings: Scenario = {
@@ -63,9 +62,10 @@ export const drawings: Scenario = {
       const menu = page.getByRole('group', { name: 'Drawing tools menu' });
       /** A menu button; a tool inside a collapsed family section opens the section first. */
       const pick = async (name: string) => {
-        const btn = menu.getByRole('button', { name, exact: true });
         const family = GROUP_OF[name];
-        if (family && !(await btn.isVisible())) await menu.getByRole('button', { name: family, exact: true }).tap();
+        // a family's tool is read from its rows: the Text heading and its Text tool share a name
+        const btn = (family ? menu.locator('.fly-row') : menu).getByRole('button', { name, exact: true });
+        if (family && !(await btn.isVisible())) await menu.locator('button.menu-group-head', { hasText: family }).tap();
         return btn;
       };
       await ctx.step('the drawing menu opens, lists every entry and closes on Escape', async () => {

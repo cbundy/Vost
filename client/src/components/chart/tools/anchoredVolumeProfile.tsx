@@ -23,7 +23,7 @@ function layout(pts: Pt[], view: ToolView): Layout | null {
 export const anchoredVolumeProfile: DrawingTool = {
   id: 'anchoredVolumeProfile',
   label: 'Anchored volume profile',
-  group: 'forecast-measure',
+  group: 'forecasting',
   section: 'Volume-based',
   icon: (
     <Svg>

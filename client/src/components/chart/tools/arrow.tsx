@@ -6,8 +6,8 @@ export const arrow = lineTool(
   {
     id: 'arrow',
     label: 'Arrow',
-    group: 'shapes',
-    section: 'Shapes',
+    group: 'arrows',
+    section: 'Arrows',
     icon: (
       <Svg>
         <line x1="5" y1="19" x2="18" y2="6" />

@@ -60,8 +60,8 @@ export const drawingManage: Scenario = {
     const pickTool = async (group: string, label: string) => {
       if (narrow) {
         await menuBtn.click();
-        const btn = toolMenu.getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await toolMenu.getByRole('button', { name: group, exact: true }).click();
+        const btn = toolMenu.locator('.fly-row').getByRole('button', { name: label, exact: true });
+        if (!(await btn.isVisible())) await toolMenu.locator('button.menu-group-head', { hasText: group }).click();
         await btn.click();
         return;
       }
@@ -260,7 +260,7 @@ export const drawingManage: Scenario = {
       check('the close button clears the selection', (await page.locator('.object-row.selected').count()) === 0);
       await closePanel();
 
-      await pickTool('Shapes', 'Path');
+      await pickTool('Brush', 'Path');
       const points = [{ x: 0.15, y: 0.75 }, { x: 0.35, y: 0.45 }, { x: 0.5, y: 0.7 }, { x: 0.65, y: 0.4 }];
       for (const f of points) {
         const p = await at(f);
@@ -718,7 +718,10 @@ export const drawingManage: Scenario = {
       await page.keyboard.press('Escape');
       if (!narrow) check('Escape returns to Cross', (await rail.getByRole('button', { name: 'Cross', exact: true }).getAttribute('aria-pressed')) === 'true');
       await undoTo(1);
-      await pickTool('Forecasting and measurers', 'Measure');
+      if (narrow) {
+        await menuBtn.click();
+        await toolMenu.getByRole('button', { name: 'Measure', exact: true }).click();
+      } else await rail.getByRole('button', { name: 'Measure', exact: true }).click();
       await drag(a1, a2);
       await drag(b1, b2);
       check('a Measure stores nothing', await countIs(1));

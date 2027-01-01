@@ -7,8 +7,8 @@ import { clickChevron } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown> };
 
-const GROUP = 'Forecasting and measurers';
-const FAMILY = 'Forecasting and measurers';
+const GROUP = 'Forecasting';
+const FAMILY = 'Forecasting';
 
 export const drawingForecast: Scenario = {
   name: 'drawing-forecast',

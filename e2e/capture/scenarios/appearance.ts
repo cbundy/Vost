@@ -6,7 +6,6 @@ import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { groundPixel } from './theme.ts';
-import { clickChevron } from '../rail.ts';
 
 const MODES = [
   { id: 'dark', label: /^Dark/, ground: '#121214' },
@@ -317,8 +316,7 @@ export const appearance: Scenario = {
         const b = await page.locator('.chart-container').first().boundingBox();
         if (!b) throw new Error('no chart box');
         // A measure's label box is painted on the canvas in the mode's inks.
-        await clickChevron(page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Open Forecasting and measurers tools', exact: true }));
-        await page.getByRole('menuitemradio', { name: 'Measure', exact: true }).click();
+        await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Measure', exact: true }).click();
         await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.6);
         await page.mouse.click(b.x + b.width * 0.55, b.y + b.height * 0.35);
         await page.waitForTimeout(400);

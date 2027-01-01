@@ -48,9 +48,9 @@ describe('the volume-based tools', () => {
   it('sit in the Forecasting and measurers family, section Volume-based, before the Measure', () => {
     const tools = [anchoredVwap, fixedRangeVolumeProfile, anchoredVolumeProfile];
     expect(tools.map((t) => [t.id, t.group, t.section, t.anchors, t.barTime, t.timeOnly])).toEqual([
-      ['anchoredVwap', 'forecast-measure', 'Volume-based', 1, true, true],
-      ['fixedRangeVolumeProfile', 'forecast-measure', 'Volume-based', 2, true, true],
-      ['anchoredVolumeProfile', 'forecast-measure', 'Volume-based', 1, true, true],
+      ['anchoredVwap', 'forecasting', 'Volume-based', 1, true, true],
+      ['fixedRangeVolumeProfile', 'forecasting', 'Volume-based', 2, true, true],
+      ['anchoredVolumeProfile', 'forecasting', 'Volume-based', 1, true, true],
     ]);
     const idx = (id: string) => ['anchoredVwap', 'fixedRangeVolumeProfile', 'anchoredVolumeProfile', 'measure'].indexOf(getTool(id)?.id ?? '');
     expect([idx('anchoredVwap'), idx('measure')]).toEqual([0, 3]);

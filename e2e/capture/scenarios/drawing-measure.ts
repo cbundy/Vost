@@ -1,7 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
-
-const FAMILY = 'Forecasting and measurers';
+import { clickChevron } from '../rail.ts';
 
 export const drawingMeasure: Scenario = {
   name: 'drawing-measure',
@@ -30,15 +29,20 @@ export const drawingMeasure: Scenario = {
     };
     const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
     const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-    const pickTool = async (name: string, family = FAMILY) => {
+    /** Picks the measure by its own button (a row of its own in the phone menu), any other tool through its family. */
+    const pickTool = async (name: string, family?: string) => {
       if (narrow) {
         await page.getByRole('button', { name: 'Drawing tools', exact: true }).tap();
-        const item = menu.getByRole('button', { name, exact: true });
-        if (!(await item.isVisible())) await menu.getByRole('button', { name: family, exact: true }).tap();
+        const item = menu.locator('.fly-row').getByRole('button', { name, exact: true });
+        if (family && !(await item.isVisible())) await menu.getByRole('button', { name: family, exact: true }).tap();
         await item.tap();
         return;
       }
-      await rail.getByRole('button', { name: `Open ${family} tools`, exact: true }).click();
+      if (!family) {
+        await rail.getByRole('button', { name, exact: true }).click();
+        return;
+      }
+      await clickChevron(rail.getByRole('button', { name: `Open ${family} tools`, exact: true }));
       await page.getByRole('menuitemradio', { name, exact: true }).click();
     };
     /** The Light look, without the bar countdown: its ticking changes the price axis, so no two shots would compare. */

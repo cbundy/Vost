@@ -6,8 +6,8 @@ import type { DrawingTool } from './types';
 export const anchoredText: DrawingTool = {
   id: 'anchoredText',
   label: 'Anchored text',
-  group: 'annotations',
-  section: 'Text',
+  group: 'text',
+  section: 'Text and notes',
   icon: (
     <Svg>
       <path d="M5 6V5h10v1M10 5v9M8 14h4M18 12v7M15 16l3 3 3-3" />

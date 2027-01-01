@@ -35,9 +35,9 @@ const A = { time: 100, price: 10 };
 const B = { time: 200, price: 20 };
 
 describe('registry', () => {
-  it('lists the lines in TradingView order', () => {
+  it('lists the lines in rail order', () => {
     expect(TOOLS.filter((t) => t.group === 'lines').map((t) => t.id)).toEqual([
-      'trendLine', 'ray', 'infoLine', 'extendedLine', 'trendAngle', 'horizontalLine', 'horizontalRay', 'verticalLine', 'crossLine', 'parallelChannel', 'regressionTrend', 'flatTopBottom', 'disjointChannel', 'pitchfork', 'schiffPitchfork', 'modifiedSchiffPitchfork', 'insidePitchfork',
+      'trendLine', 'ray', 'extendedLine', 'horizontalLine', 'horizontalRay', 'verticalLine', 'crossLine', 'infoLine', 'trendAngle', 'parallelChannel', 'regressionTrend', 'flatTopBottom', 'disjointChannel', 'pitchfork', 'schiffPitchfork', 'modifiedSchiffPitchfork', 'insidePitchfork',
     ]);
   });
 });

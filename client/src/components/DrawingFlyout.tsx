@@ -91,10 +91,12 @@ export function DrawingFlyout({ group, anchor, icon, isPressed, isDisabled, favo
       onKeyDown={onKeyDown}
     >
       {group.sections.map((s) => (
-        <div key={s.title} className="fly-section" role="group" aria-label={s.title}>
-          <div className="fly-heading" aria-hidden="true">
-            {s.title}
-          </div>
+        <div key={s.title || group.id} className="fly-section" role="group" aria-label={s.title || undefined}>
+          {s.title && (
+            <div className="fly-heading" aria-hidden="true">
+              {s.title}
+            </div>
+          )}
           {s.entries.map((e) => {
             const fav = favorites.includes(e.key);
             const letter = toolShortcutLetter(e.toolId);

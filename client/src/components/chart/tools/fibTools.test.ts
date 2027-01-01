@@ -45,9 +45,9 @@ const A = { x: 100, y: 200 };
 const B = { x: 200, y: 100 };
 
 describe('registry', () => {
-  it('lists the eleven Fibonacci tools in TradingView order, in the Fibonacci section', () => {
+  it('lists the eleven Fibonacci tools in rail order, in the Fibonacci section', () => {
     const fib = TOOLS.filter((t) => t.section === 'Fibonacci').map((t) => t.id);
-    expect(fib).toEqual(['fibRetracement', 'fibExtension', 'fibChannel', 'fibTimeZone', 'fibSpeedFan', 'fibTrendTime', 'fibCircles', 'fibSpiral', 'fibSpeedArcs', 'fibWedge', 'pitchfan']);
+    expect(fib).toEqual(['fibRetracement', 'fibChannel', 'fibTimeZone', 'fibSpeedFan', 'fibTrendTime', 'fibCircles', 'fibSpiral', 'fibSpeedArcs', 'fibWedge', 'pitchfan', 'fibExtension']);
     for (const t of NEW) {
       expect(t.section).toBe('Fibonacci');
       expect(t.anchors).toBe(2);

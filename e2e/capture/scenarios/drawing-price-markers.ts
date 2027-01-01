@@ -5,7 +5,9 @@ import { clickChevron } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
-const GROUP = 'Annotations';
+const GROUP = 'Text';
+/** Flag mark sits with the arrows; the other markers with the text tools. */
+const familyOf = (label: string) => (label === 'Flag mark' ? 'Arrows' : GROUP);
 
 export const drawingPriceMarkers: Scenario = {
   name: 'drawing-price-markers',
@@ -46,12 +48,13 @@ export const drawingPriceMarkers: Scenario = {
     const pickTool = async (label: string) => {
       if (narrow) {
         await menuBtn.tap();
-        const btn = menu.getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await menu.getByRole('button', { name: GROUP, exact: true }).tap();
-        await btn.tap();
+        // the Text family's heading and its Text tool share a name: open by the heading, then pick inside the body
+        const body = menu.locator(`#menu-group-${familyOf(label).toLowerCase()}`);
+        if ((await body.count()) === 0) await menu.locator('button.menu-group-head', { hasText: familyOf(label) }).tap();
+        await body.getByRole('button', { name: label, exact: true }).tap();
         return;
       }
-      await clickChevron(rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }));
+      await clickChevron(rail.getByRole('button', { name: `Open ${familyOf(label)} tools`, exact: true }));
       await page.getByRole('menuitemradio', { name: label, exact: true }).click();
     };
     const drag = async (a: { x: number; y: number }, b: { x: number; y: number }) => {

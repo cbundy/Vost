@@ -13,7 +13,7 @@ const TOOLS: readonly { label: string; id: string; how: 'drag' | 'clicks' | 'cli
   { label: 'Arrow marker', id: 'arrowMarker', how: 'drag', at: [{ x: 0.65, y: 0.35 }, { x: 0.9, y: 0.2 }] },
   { label: 'Arrow mark up', id: 'arrowMarkUp', how: 'click', at: [{ x: 0.1, y: 0.7 }] },
   { label: 'Arrow mark down', id: 'arrowMarkDown', how: 'click', at: [{ x: 0.5, y: 0.2 }] },
-  { label: 'Rotated rectangle', id: 'rotatedRectangle', how: 'drag', at: [{ x: 0.04, y: 0.1 }, { x: 0.2, y: 0.14 }, { x: 0.12, y: 0.24 }] },
+  { label: 'Rotated rectangle', id: 'rotatedRectangle', how: 'drag', at: [{ x: 0.04, y: 0.17 }, { x: 0.2, y: 0.21 }, { x: 0.12, y: 0.31 }] },
   { label: 'Ellipse', id: 'ellipse', how: 'clicks', at: [{ x: 0.3, y: 0.12 }, { x: 0.46, y: 0.12 }, { x: 0.38, y: 0.2 }] },
   { label: 'Triangle', id: 'triangle', how: 'clicks', at: [{ x: 0.7, y: 0.1 }, { x: 0.78, y: 0.2 }, { x: 0.62, y: 0.2 }] },
   { label: 'Arc', id: 'arc', how: 'clicks', at: [{ x: 0.84, y: 0.1 }, { x: 0.98, y: 0.1 }, { x: 0.91, y: 0.18 }] },
@@ -27,7 +27,8 @@ const PATH_AT = [{ x: 0.12, y: 0.85 }, { x: 0.25, y: 0.78 }, { x: 0.38, y: 0.87 
 const POLY_AT = [{ x: 0.72, y: 0.5 }, { x: 0.9, y: 0.5 }, { x: 0.95, y: 0.68 }, { x: 0.8, y: 0.74 }];
 const ENTER_AT = [{ x: 0.05, y: 0.5 }, { x: 0.15, y: 0.44 }, { x: 0.27, y: 0.56 }];
 
-const GROUP = 'Shapes';
+/** The rail family a tool of this scenario sits in. */
+const familyOf = (label: string) => (['Brush', 'Highlighter', 'Path'].includes(label) ? 'Brush' : label.startsWith('Arrow') ? 'Arrows' : 'Shapes');
 
 export const drawingShapes: Scenario = {
   name: 'drawing-shapes',
@@ -75,12 +76,12 @@ export const drawingShapes: Scenario = {
     const pickTool = async (label: string) => {
       if (narrow) {
         await menuBtn.tap();
-        const section = menu.getByRole('group', { name: label === 'Brush' || label === 'Highlighter' ? 'Brushes' : GROUP, exact: true });
-        if ((await section.count()) === 0) await menu.getByRole('button', { name: GROUP, exact: true }).tap();
-        await section.getByRole('button', { name: label, exact: true }).tap();
+        const body = menu.locator(`#menu-group-${familyOf(label).toLowerCase()}`);
+        if ((await body.count()) === 0) await menu.locator('button.menu-group-head', { hasText: familyOf(label) }).tap();
+        await body.getByRole('button', { name: label, exact: true }).tap();
         return;
       }
-      await clickChevron(rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }));
+      await clickChevron(rail.getByRole('button', { name: `Open ${familyOf(label)} tools`, exact: true }));
       await page.getByRole('menuitemradio', { name: label, exact: true }).click();
     };
     const draw = async (t: ToolSpec) => {

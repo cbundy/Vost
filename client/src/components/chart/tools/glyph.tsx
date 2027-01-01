@@ -39,8 +39,8 @@ function glyphTool(kind: GlyphKind, label: string, icon: DrawingTool['icon']): D
   return {
     id: kind,
     label,
-    group: 'icons',
-    section: 'Pictures',
+    group: 'text',
+    section: 'Content',
     icon,
     anchors: 1,
     glyph: true,
@@ -135,4 +135,4 @@ export const sticker = glyphTool(
   </Svg>,
 );
 
-export const glyphTools: readonly DrawingTool[] = [icon, emoji, sticker];
+export const glyphTools: readonly DrawingTool[] = [emoji, icon, sticker];

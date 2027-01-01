@@ -38,6 +38,16 @@ describe('command list', () => {
     expect(ids.size).toBe(all.length);
   });
 
+  it('gives every tool command its family name, the measure its own', async () => {
+    const { all } = await setup();
+    const { allEntries } = await import('./drawingRail');
+    const detail = new Map(all.map((c) => [c.id, c.detail]));
+    for (const e of allEntries()) expect([e.key, detail.get(`tool:${e.key}`)]).toEqual([e.key, expect.stringMatching(/./)]);
+    expect(detail.get('tool:measure')).toBe('Measure');
+    expect(detail.get('tool:brush')).toBe('Brush');
+    expect(detail.get('tool:cursor.cross')).toBe('Cursor');
+  });
+
   it('runs each command through its action', async () => {
     const { all, actions } = await setup();
     const run = (id: string) => all.find((c) => c.id === id)!.run();

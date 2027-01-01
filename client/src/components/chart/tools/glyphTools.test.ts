@@ -19,16 +19,17 @@ function recorder() {
 const c = { x: 200, y: 150 };
 
 describe('glyph tools', () => {
-  it('are the Icons, Emojis and Stickers tools of the icons family with one anchor each, last in the registry', () => {
-    expect(glyphTools.map((t) => t.id)).toEqual(['icon', 'emoji', 'sticker']);
-    expect(glyphTools.map((t) => t.label)).toEqual(['Icons', 'Emojis', 'Stickers']);
+  it('are the Emojis, Icons and Stickers tools of the Text family with one anchor each, last before the measure', () => {
+    expect(glyphTools.map((t) => t.id)).toEqual(['emoji', 'icon', 'sticker']);
+    expect(glyphTools.map((t) => t.label)).toEqual(['Emojis', 'Icons', 'Stickers']);
     for (const t of glyphTools) {
-      expect(t.group).toBe('icons');
+      expect(t.group).toBe('text');
+      expect(t.section).toBe('Content');
       expect(t.glyph).toBe(true);
       expect(ANCHOR_COUNTS[t.id]).toBe(1);
       expect(GLYPH_TOOLS.has(t.id)).toBe(true);
     }
-    expect(TOOLS.slice(-3).map((t) => t.id)).toEqual(['icon', 'emoji', 'sticker']);
+    expect(TOOLS.slice(-4).map((t) => t.id)).toEqual(['emoji', 'icon', 'sticker', 'measure']);
   });
   it('declare Size, Angle, Opacity (and Colour for icons) whose defaults validate: 40, 40 and 80', () => {
     for (const t of glyphTools) for (const f of t.settings!) expect(validateValue(f, f.default), `${t.id}.${f.key}`).toBeDefined();

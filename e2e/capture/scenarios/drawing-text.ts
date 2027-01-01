@@ -5,7 +5,7 @@ import { clickChevron } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
-const GROUP = 'Annotations';
+const GROUP = 'Text';
 const LONG = 'a long third line that has to wrap onto more than one line inside the box';
 
 export const drawingText: Scenario = {
@@ -59,9 +59,10 @@ export const drawingText: Scenario = {
     const pickTool = async (label: string) => {
       if (narrow) {
         await menuBtn.tap();
-        const btn = menu.getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await menu.getByRole('button', { name: GROUP, exact: true }).tap();
-        await btn.tap();
+        // the family's heading and its Text tool share a name: open by the heading, then pick inside the body
+        const body = menu.locator('#menu-group-text');
+        if ((await body.count()) === 0) await menu.locator('button.menu-group-head', { hasText: GROUP }).tap();
+        await body.getByRole('button', { name: label, exact: true }).tap();
         return;
       }
       await clickChevron(rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }));

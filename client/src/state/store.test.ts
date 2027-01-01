@@ -1034,7 +1034,7 @@ describe('chart registry and flat prefs', () => {
     domSettings: { ...DEFAULT_DOM_SETTINGS, svp: false, theme: 'ocean' },
     tapeSettings: { ...DEFAULT_TAPE_SETTINGS, style: 'sphere', size: 2 },
     domGrouping: { 'binance:BTCUSDT': 10 },
-    drawingLastTool: { lines: 'ray', cursors: 'cursor.dot' },
+    drawingLastTool: { lines: 'ray', cursor: 'cursor.dot' },
     glyphArmed: { emoji: '1f600' },
     glyphRecent: { emoji: ['1f600'] },
     cursorKind: 'dot',
@@ -1224,12 +1224,12 @@ describe('chart registry and flat prefs', () => {
     const { useStore } = await import('./store');
     track(useStore);
     seedRaw('prefs.v1',
-      JSON.stringify({ ...seed(), drawingFavorites: ['ray', 'nope', 'ray', 7], drawingLastTool: { lines: 'rectangle', shapes: 'rectangle' }, cursorKind: 'star', favoritesBarPos: { x: 'a', y: 2 } }),
+      JSON.stringify({ ...seed(), drawingFavorites: ['ray', 'nope', 'ray', 7], drawingLastTool: { lines: 'rectangle', shapes: 'rectangle', cursors: 'eraser', annotations: 'priceLabel' }, cursorKind: 'star', favoritesBarPos: { x: 'a', y: 2 } }),
     );
     useStore.getState().init();
     let app = useStore.getState();
     expect(app.drawingFavorites).toEqual(['ray']);
-    expect(app.drawingLastTool).toEqual({ shapes: 'rectangle' });
+    expect(app.drawingLastTool).toEqual({ shapes: 'rectangle', cursor: 'eraser', text: 'priceLabel' });
     expect(app.cursorKind).toBe('cross');
     expect(app.favoritesBarPos).toEqual({ x: 56, y: 12 });
     const old: Record<string, unknown> = seed();
@@ -1345,7 +1345,7 @@ describe('chart registry and flat prefs', () => {
     expect(saved.timeZone).toBe('Asia/Tehran');
     expect(saved.buildTimeframes).toBe(true);
     expect(saved.drawingFavorites).toEqual(['ray', 'eraser']);
-    expect(saved.drawingLastTool).toEqual({ lines: 'ray', cursors: 'cursor.dot' });
+    expect(saved.drawingLastTool).toEqual({ lines: 'ray', cursor: 'cursor.dot' });
     expect(saved.cursorKind).toBe('dot');
     expect(saved.glyphArmed).toEqual({ emoji: '1f600' });
     expect(saved.favoritesBarPos).toEqual({ x: 120, y: 44 });

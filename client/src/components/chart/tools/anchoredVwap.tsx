@@ -74,7 +74,7 @@ const near = (pts: readonly Pt[], p: Pt, tol: number) => pts.some((a, i) => (i +
 export const anchoredVwap: DrawingTool = {
   id: 'anchoredVwap',
   label: 'Anchored VWAP',
-  group: 'forecast-measure',
+  group: 'forecasting',
   section: 'Volume-based',
   icon: (
     <Svg>

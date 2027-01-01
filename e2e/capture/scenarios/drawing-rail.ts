@@ -12,14 +12,15 @@ type Prefs = {
 
 /** The rail families that have tools, with the tool each button shows at first. */
 const FAMILIES: { id: string; label: string; first: string; sections: string[] }[] = [
-  { id: 'cursors', label: 'Cursors', first: 'Cross', sections: ['Cursors'] },
-  { id: 'lines', label: 'Lines', first: 'Trend line', sections: ['Lines', 'Channels'] },
+  { id: 'cursor', label: 'Cursor', first: 'Cross', sections: [] },
+  { id: 'lines', label: 'Lines', first: 'Trend line', sections: ['Lines', 'Channels', 'Pitchforks'] },
   { id: 'fib-gann', label: 'Fibonacci and Gann', first: 'Fibonacci retracement', sections: ['Fibonacci', 'Gann'] },
-  { id: 'patterns', label: 'Patterns', first: 'XABCD pattern', sections: ['Chart patterns', 'Cycles'] },
-  { id: 'forecast-measure', label: 'Forecasting and measurers', first: 'Long position', sections: ['Forecasting', 'Volume-based', 'Measurers'] },
-  { id: 'shapes', label: 'Shapes', first: 'Brush', sections: ['Brushes', 'Shapes'] },
-  { id: 'annotations', label: 'Annotations', first: 'Text', sections: ['Text', 'Notes'] },
-  { id: 'icons', label: 'Icons', first: 'Icons', sections: ['Pictures'] },
+  { id: 'patterns', label: 'Patterns', first: 'XABCD pattern', sections: ['Chart patterns', 'Elliott waves', 'Cycles'] },
+  { id: 'forecasting', label: 'Forecasting', first: 'Long position', sections: ['Forecasting', 'Volume-based', 'Ranges'] },
+  { id: 'brush', label: 'Brush', first: 'Brush', sections: [] },
+  { id: 'shapes', label: 'Shapes', first: 'Rectangle', sections: ['Shapes', 'Curves'] },
+  { id: 'arrows', label: 'Arrows', first: 'Arrow marker', sections: ['Arrows'] },
+  { id: 'text', label: 'Text', first: 'Text', sections: ['Text and notes', 'Labels', 'Content'] },
 ];
 
 export const drawingRail: Scenario = {
@@ -65,11 +66,14 @@ export const drawingRail: Scenario = {
     if (ctx.viewport === 'narrow') {
       const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
       const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-      const head = (label: string) => menu.getByRole('button', { name: label, exact: true });
+      // the heading only: a family and a tool may share a name (Text, Brush)
+      const head = (label: string) => menu.locator('button.menu-group-head').filter({ has: page.getByText(label, { exact: true }) });
       await ctx.step('the phone menu: collapsible sections, the current tool open', async () => {
         await menuBtn.tap();
         for (const f of FAMILIES) check(`section ${f.label} is a button with aria-expanded`, (await head(f.label).getAttribute('aria-expanded')) !== null);
-        check('the cursors section is open for the cursor mode', (await head('Cursors').getAttribute('aria-expanded')) === 'true');
+        check('the cursor section is open for the cursor mode', (await head('Cursor').getAttribute('aria-expanded')) === 'true');
+        check('the measure has a row of its own', await menu.getByRole('button', { name: 'Measure', exact: true }).isVisible());
+        check('the cursor section has no heading', (await menu.locator('#menu-group-cursor .fly-heading').count()) === 0);
         check('the lines section is closed', (await head('Lines').getAttribute('aria-expanded')) === 'false');
         check('Cross is listed', await menu.getByRole('button', { name: 'Cross', exact: true }).isVisible());
         check('Ray is not listed while Lines is closed', !(await menu.getByRole('button', { name: 'Ray', exact: true }).isVisible()));
@@ -92,6 +96,8 @@ export const drawingRail: Scenario = {
         await ctx.screenshot('menu-remove');
         check('the menu stays inside the screen', !!box && box.x >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box));
         await ctx.screenshot('menu-lines');
+        await menu.getByRole('button', { name: 'Measure', exact: true }).scrollIntoViewIfNeeded();
+        await ctx.screenshot('menu-measure');
       });
       await ctx.step('the phone menu has the Drawing options', async () => {
         for (const name of ['Drag to place points', 'Draw by holding', 'Toolbar after drawing']) check(`${name} is checked`, (await menu.getByRole('checkbox', { name, exact: true }).getAttribute('aria-checked')) === 'true');
@@ -155,7 +161,7 @@ export const drawingRail: Scenario = {
       check('the tooltip is at x 70', Math.round(t.x - railBox.x) === 70, `${t.x - railBox.x}`);
       check('the tooltip is 30px tall and centred on its button', Math.round(t.height) === 30 && Math.abs(t.y + t.height / 2 - (b.y + b.height / 2)) < 0.5, JSON.stringify(t));
       check('the hover fill and ink', (await css(groupBtn('Text'), 'background-color')) === 'rgb(244, 244, 244)' && (await css(groupBtn('Text'), 'color')) === 'rgb(34, 34, 34)');
-      check('the chevron shows on its hovered row', (await css(chevron('Annotations'), 'opacity')) === '1');
+      check('the chevron shows on its hovered row', (await css(chevron('Text'), 'opacity')) === '1');
       check('no native title is left on the rail', (await rail.locator('[title]').count()) === 0);
       await ctx.screenshot('light-hover-tooltip');
       await page.keyboard.press('Escape');
@@ -197,7 +203,8 @@ export const drawingRail: Scenario = {
         const button = (await page.locator(`[data-rail-group] > button[aria-label="Open ${family} tools"]`).locator('..').boundingBox())!;
         check(`${family} flyout: 2px clear of the rail border, level with its button`, Math.round(m.x - railBox.x) === 55 && (Math.abs(m.y - button.y) < 0.5 || Math.round(m.y + m.height) === page.viewportSize()!.height - 8), JSON.stringify(m));
         const row = (await menu.locator('.fly-row').first().boundingBox())!;
-        check(`${family} flyout: 36px rows inset 5px, 27px headers`, row.height === 36 && row.x - m.x === 5 && (await menu.locator('.fly-heading').first().boundingBox())!.height === 27, JSON.stringify(row));
+        const headings = menu.locator('.fly-heading');
+        check(`${family} flyout: 36px rows inset 5px, 27px headers`, row.height === 36 && row.x - m.x === 5 && ((await headings.count()) === 0 || (await headings.first().boundingBox())!.height === 27), JSON.stringify(row));
         check(`${family} flyout fades in over 167ms and out over 100ms`, (await css(menu, 'transition-duration')) === '0.167s');
         await ctx.screenshot(shot);
         return menu;
@@ -213,9 +220,21 @@ export const drawingRail: Scenario = {
       check('a closing flyout is no menu', (await page.getByRole('menu').count()) === 0);
       if ((await closing.count()) === 1) check('and takes no click', (await css(closing, 'pointer-events')) === 'none');
       await closing.waitFor({ state: 'detached' });
-      await flyoutShot('Annotations', 'light-flyout-text');
-      await page.keyboard.press('Escape');
-      await flyoutShot('Shapes', 'light-flyout-shapes');
+      // every other family, each to compare with its reference still
+      for (const f of FAMILIES.filter((f) => f.id !== 'lines')) {
+        await flyoutShot(f.label, `light-flyout-${f.id}`);
+        await page.keyboard.press('Escape');
+      }
+      await away();
+      await groupBtn('Measure').hover();
+      await tip.filter({ has: page.getByText('Measure', { exact: true }) }).waitFor();
+      await page.waitForTimeout(200);
+      check('the measure has no chevron', (await rail.getByRole('button', { name: 'Open Measure tools', exact: true }).count()) === 0);
+      await ctx.screenshot('light-tip-measure');
+      await groupBtn('Measure').click();
+      await away();
+      check('the measure is pressed while it is the tool', await pressedOf('Measure'));
+      await ctx.screenshot('light-measure-selected');
       await page.keyboard.press('Escape');
 
       await away();
@@ -349,7 +368,8 @@ export const drawingRail: Scenario = {
         check(`${f.label} has aria-pressed`, (await b.getAttribute('aria-pressed')) !== null);
       }
       check('Cross pressed at start', await pressedOf('Cross'));
-      for (const name of ['Magnet', 'Stay in drawing mode', 'Lock', 'Hide onchart indicators', 'Drawing options', 'Delete']) check(`${name} stays below the divider`, await groupBtn(name).isVisible());
+      check('two dividers', (await rail.getByRole('separator').count()) === 2);
+      for (const name of ['Measure', 'Magnet', 'Stay in drawing mode', 'Lock', 'Hide onchart indicators', 'Drawing options', 'Delete']) check(`${name} is below the families`, await groupBtn(name).isVisible());
     });
     await ctx.screenshot('rail');
 
@@ -526,7 +546,7 @@ export const drawingRail: Scenario = {
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
-      check('Enter picks Info line and closes the menu', (await page.getByRole('menu').count()) === 0 && (await groupBtn('Info line').getAttribute('aria-pressed')) === 'true');
+      check('Enter picks Extended line and closes the menu', (await page.getByRole('menu').count()) === 0 && (await groupBtn('Extended line').getAttribute('aria-pressed')) === 'true');
       await page.keyboard.press('Escape');
       check('Escape leaves the tool', await pressedOf('Cross'));
     });
@@ -570,8 +590,8 @@ export const drawingRail: Scenario = {
       await page.mouse.down();
       await page.waitForTimeout(650);
       await page.mouse.up();
-      await page.getByRole('menu', { name: 'Shapes tools' }).waitFor();
-      check('long press opened Shapes', true);
+      await page.getByRole('menu', { name: 'Brush tools' }).waitFor();
+      check('long press opened Brush', true);
       check('the long press did not pick the tool', (await groupBtn('Brush').getAttribute('aria-pressed')) === 'false');
       await page.keyboard.press('Escape');
     });
@@ -601,8 +621,8 @@ export const drawingRail: Scenario = {
       await page.keyboard.press('Escape');
       const order = (await prefs()).drawingFavorites;
       check('favourites saved in order', JSON.stringify(order) === JSON.stringify(['ray']), JSON.stringify(order));
-      await clickChevron(chevron('Cursors'));
-      await page.getByRole('menu', { name: 'Cursors tools' }).getByRole('button', { name: 'Favorite Eraser', exact: true }).click();
+      await clickChevron(chevron('Cursor'));
+      await page.getByRole('menu', { name: 'Cursor tools' }).getByRole('button', { name: 'Favorite Eraser', exact: true }).click();
       await page.keyboard.press('Escape');
       check('the bar lists Ray then Eraser', (await favBar.getByRole('button').count()) === 2 && (await favBar.getByRole('button').first().getAttribute('title')) === 'Ray');
       await favBar.getByRole('button', { name: 'Ray', exact: true }).click();
@@ -670,7 +690,7 @@ export const drawingRail: Scenario = {
       const bareLabel = await shoot(label);
       const kindShots: Record<string, { strip: Buffer; label: Buffer; cursor: string }> = {};
       for (const kind of ['Cross', 'Dot', 'Arrow']) {
-        await clickChevron(chevron('Cursors'));
+        await clickChevron(chevron('Cursor'));
         await page.getByRole('menuitemradio', { name: kind, exact: true }).click();
         check(`${kind} pressed on the rail`, await pressedOf(kind));
         await page.mouse.move(px, py, { steps: 4 });
@@ -687,7 +707,7 @@ export const drawingRail: Scenario = {
       check('Dot shows a dot pointer', kindShots.Dot.cursor.includes('svg'), kindShots.Dot.cursor);
       check('Arrow keeps the default pointer', kindShots.Arrow.cursor === '', kindShots.Arrow.cursor);
       check('Cross keeps the default pointer', kindShots.Cross.cursor === '', kindShots.Cross.cursor);
-      await clickChevron(chevron('Cursors'));
+      await clickChevron(chevron('Cursor'));
       await page.getByRole('menuitemradio', { name: 'Dot', exact: true }).click();
       check('the cursor kind is saved', (await prefs()).cursorKind === 'dot');
       await page.reload();
@@ -696,7 +716,7 @@ export const drawingRail: Scenario = {
     });
 
     await ctx.step('the eraser deletes a drawing as one undo step', async () => {
-      await clickChevron(chevron('Cursors'));
+      await clickChevron(chevron('Cursor'));
       await page.getByRole('menuitemradio', { name: 'Cross', exact: true }).click();
       await groupBtn('Ray').click(); // the Lines button shows the last tool used
       // level: the anchors snap to bar times, and only a level line still runs through the point between them
@@ -708,7 +728,7 @@ export const drawingRail: Scenario = {
       await page.mouse.up();
       check('one drawing stored', (await stored()).length === 1);
       await page.keyboard.press('Escape');
-      await clickChevron(chevron('Cursors'));
+      await clickChevron(chevron('Cursor'));
       await page.getByRole('menuitemradio', { name: 'Eraser', exact: true }).click();
       check('Eraser pressed', await pressedOf('Eraser'));
       const empty = await at(0.2, 0.2);
@@ -727,7 +747,7 @@ export const drawingRail: Scenario = {
       await page.keyboard.press('Escape');
       await page.mouse.click(mid.x, mid.y);
       check('after Escape a press on the drawing selects it instead of erasing it', (await stored()).length === 1);
-      await clickChevron(chevron('Cursors'));
+      await clickChevron(chevron('Cursor'));
       check('the cursor mode, not the eraser, is current', (await page.getByRole('menuitemradio', { name: 'Eraser', exact: true }).getAttribute('aria-checked')) === 'false');
       await page.keyboard.press('Escape');
     });
@@ -735,7 +755,7 @@ export const drawingRail: Scenario = {
     await ctx.step('the eraser is disabled while drawings are hidden', async () => {
       await clickChevron(rail.getByRole('button', { name: 'Open Hide options', exact: true }));
       await page.getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
-      await clickChevron(chevron('Cursors'));
+      await clickChevron(chevron('Cursor'));
       const item = page.getByRole('menuitemradio', { name: 'Eraser', exact: true });
       check('Eraser disabled while hidden', await item.isDisabled());
       check('the cursor kinds stay enabled', await page.getByRole('menuitemradio', { name: 'Arrow', exact: true }).isEnabled());

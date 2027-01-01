@@ -31,14 +31,14 @@ const pts = [{ x: 100, y: 300 }, { x: 300, y: 200 }];
 const all = [priceRange, dateRange, datePriceRange];
 
 describe('registration', () => {
-  it('sits in Measurers right before the measure, stored, with two anchors', () => {
+  it('sits in Ranges right after the volume tools, stored, with two anchors', () => {
     const ids = TOOLS.map((t) => t.id);
-    expect(ids.indexOf('priceRange')).toBe(ids.indexOf('measure') - 3);
-    expect(ids.slice(ids.indexOf('measure') - 3, ids.indexOf('measure'))).toEqual(['priceRange', 'dateRange', 'datePriceRange']);
+    const start = ids.indexOf('anchoredVolumeProfile') + 1;
+    expect(ids.slice(start, start + 3)).toEqual(['priceRange', 'dateRange', 'datePriceRange']);
     expect(all.map((t) => [t.id, t.label, t.group, t.section, t.anchors, !!t.transient])).toEqual([
-      ['priceRange', 'Price range', 'forecast-measure', 'Measurers', 2, false],
-      ['dateRange', 'Date range', 'forecast-measure', 'Measurers', 2, false],
-      ['datePriceRange', 'Date and price range', 'forecast-measure', 'Measurers', 2, false],
+      ['priceRange', 'Price range', 'forecasting', 'Ranges', 2, false],
+      ['dateRange', 'Date range', 'forecasting', 'Ranges', 2, false],
+      ['datePriceRange', 'Date and price range', 'forecasting', 'Ranges', 2, false],
     ]);
     expect(measure.transient).toBe(true);
   });

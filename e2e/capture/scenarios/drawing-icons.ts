@@ -5,7 +5,7 @@ import { clickChevron } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; glyph?: string; style?: Record<string, unknown> };
 
-const GROUP = 'Icons';
+const GROUP = 'Text';
 
 export const drawingIcons: Scenario = {
   name: 'drawing-icons',
@@ -45,8 +45,8 @@ export const drawingIcons: Scenario = {
     const pickTool = async (label: string) => {
       if (narrow) {
         await menuBtn.tap();
-        // The family's heading and its Icons tool share a name: open the family by its heading, then pick inside its body.
-        const body = menu.locator('#menu-group-icons');
+        // open the family by its heading, then pick inside its body
+        const body = menu.locator('#menu-group-text');
         if ((await body.count()) === 0) await menu.locator('button.menu-group-head', { hasText: GROUP }).tap();
         await body.getByRole('button', { name: label, exact: true }).tap();
         return;
