@@ -51,7 +51,7 @@ function drawings() {
 export const webgl: Scenario = {
   name: 'webgl',
   description:
-    'The same saved chart (volume, SMA 20, RSI in its own pane, drawings, a Pine indicator with plots and drawings, the crosshair over a bar) on / and on /webgl, one desktop screenshot of each; fails on a console or page error, and on a blank chart canvas on /webgl',
+    'The same saved chart (volume, SMA 20, RSI in its own pane, drawings, a Pine indicator with plots and drawings, the crosshair over a bar) on / and on /webgl, one desktop screenshot of each; fails on a console or page error, and on a blank chart canvas on /webgl; then /webgl without WebGL, which offers the main page',
   viewports: ['desktop'],
   async run(ctx) {
     const { page } = ctx;
@@ -60,6 +60,20 @@ export const webgl: Scenario = {
     const unsaved = (url: string, text: string) => url.includes('/api/settings/') && text.includes('status of 404');
     page.on('console', (m) => m.type() === 'error' && !unsaved(m.location().url, m.text()) && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(String(e)));
+
+    // The library keeps the text sizes it first measured (docs/spikes/webgl-engine/), so here the app starts only once
+    // its fonts are in: else the two shots would differ by how soon each page's font arrived.
+    await page.addInitScript(() => {
+      const ask = async () => {
+        const faces = await Promise.all([400, 500, 600, 700].map((weight) => document.fonts.load(`${weight} 11px "Vost Inter"`)));
+        if (faces.some((found) => found.length === 0)) setTimeout(ask, 20); // the style sheet is not in yet
+      };
+      void ask();
+    });
+    await page.route('**/assets/index-*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.fallback();
+    });
 
     for (const [name, path] of [['main', '/'], ['webgl', '/webgl']]) {
       await ctx.step(`open the saved chart on ${path}`, async () => {
@@ -92,5 +106,21 @@ export const webgl: Scenario = {
         if (errors.length) throw new Error(errors.join(' | '));
       });
     }
+
+    await ctx.step('a browser without WebGL is told so, with a way to the main page', async () => {
+      const bare = await page.context().newPage();
+      await bare.addInitScript(() => {
+        const real = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options?: unknown) {
+          return kind.startsWith('webgl') ? null : real.call(this, kind, options);
+        } as typeof real;
+      });
+      await bare.goto('/webgl');
+      await bare.getByRole('heading', { name: 'This page needs WebGL' }).waitFor();
+      await ctx.screenshot('unavailable', bare);
+      await bare.getByRole('link', { name: 'Open the main page' }).click();
+      await bare.locator('.chart-container canvas').first().waitFor({ state: 'visible' });
+      await bare.close();
+    });
   },
 };

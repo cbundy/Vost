@@ -7,7 +7,7 @@ New here? Start with [Getting started](getting-started.md).
 | Page | What it covers |
 |---|---|
 | [Getting started](getting-started.md) | Running Vost, your first chart, the top bar, the side panel and where your settings live |
-| [Charts](charts.md) | The chart, indicators, legend, quick ranges and the Range picker, the zone clock, reset view, screenshot, CSV export, live candles and the connection light |
+| [Charts](charts.md) | The chart, indicators, legend, quick ranges and the Range picker, the zone clock, reset view, screenshot, CSV export, live candles, the connection light and the `/webgl` engine test page |
 | [Timeframes](timeframes.md) | The interval picker (favourites, typing, the legend list), built timeframes marked `*`, the Build setting and custom intervals |
 | [Layouts](layouts.md) | 1 to 16 charts, the active chart, dividers, the narrow-screen switcher, Sync in layout and named layouts |
 | [Drawings](drawings.md) | Tool families with pop-out lists, favourites, trend lines, rays, rectangles, Fibonacci, text notes, measure, cursor kinds, the eraser, magnet and the touch tools |

@@ -9,6 +9,9 @@ changed; the fixes are the follow-ups under [Proposed issues](#proposed-issues).
 library and the browser's drawing rather than our code; for switches and loads the engine is the floor** - see
 [Final measurement](#final-measurement); nothing measured argues for replacing it.
 
+Vost's own WebGL engine, which `/webgl` runs on, was later measured with the same scenario and was not faster on a
+machine without a graphics card: see [webgl-engine](../webgl-engine/README.md).
+
 At the baseline:
 
 **Replacing the chart engine is not warranted.** The library takes 1-5% of the CPU time of panning, zooming, drawing and switching timeframe on the heavy

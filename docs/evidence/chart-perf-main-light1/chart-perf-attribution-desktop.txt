@@ -1,0 +1,23 @@
+commit 566682fd36250ac851d8d4f8592cc812db740764
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 126 s
+filtered: CHART_PERF_ONLY=light:1
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 10 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-light-1x-desktop.cpuprofile: busy 690 ms, idle 45 ms
+  lightweight-charts	156.5 ms	23%
+  chart code	15.3 ms	2%
+  react	11.4 ms	2%
+  other	506.9 ms	73%
+  time-to-position	1.8 ms	0.25%
+    329.3 ms	[other] (program)
+    97.2 ms	[other] (garbage collector)
+    26.7 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    19.0 ms	[lightweight-charts] save (native) in t.useBitmapCoordinateSpace node_modules/fancy-canvas/canvas-rendering-target.mjs:32
+    14.5 ms	[lightweight-charts] cg node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    13.1 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    10.6 ms	[lightweight-charts] zTe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    9.8 ms	[other] getBoundingClientRect (native) in A client/src/components/usePaneLegends.ts:154

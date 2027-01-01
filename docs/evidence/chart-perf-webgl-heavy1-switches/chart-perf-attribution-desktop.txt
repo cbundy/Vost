@@ -1,0 +1,84 @@
+commit 566682fd36250ac851d8d4f8592cc812db740764
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 84 s
+page: CHART_PERF_PATH=/webgl
+filtered: CHART_PERF_ONLY=heavy:1:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 10 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-desktop.cpuprofile: busy 793 ms, idle 108 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	18.7 ms	2%
+  react	6.4 ms	1%
+  other	767.8 ms	97%
+  time-to-position	0.6 ms	0.08%
+    463.5 ms	[other] (program)
+    45.5 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    40.1 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    35.0 ms	[other] (garbage collector)
+    30.6 ms	[other] c client/src/engine/webgl/customSeries.ts:69
+    19.9 ms	[other] row client/src/engine/webgl/model/dataStore.ts:60
+    9.3 ms	[other] os client/src/engine/webgl/model/timeTicks.ts:62
+    6.9 ms	[other] tee client/src/lib/indicatorCompute.ts:572
+
+chart-perf-symbol-switch-away-desktop.cpuprofile: busy 2312 ms, idle 110 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	53.4 ms	2%
+  react	21.7 ms	1%
+  other	2236.5 ms	97%
+  time-to-position	0.6 ms	0.02%
+    1320.4 ms	[other] (program)
+    228.6 ms	[other] (garbage collector)
+    109.4 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    80.3 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    46.6 ms	[other] c client/src/engine/webgl/customSeries.ts:69
+    45.4 ms	[other] tee client/src/lib/indicatorCompute.ts:572
+    41.1 ms	[other] row client/src/engine/webgl/model/dataStore.ts:60
+    26.6 ms	[other] release client/src/engine/webgl/model/dataStore.ts:218
+
+chart-perf-symbol-switch-back-desktop.cpuprofile: busy 2000 ms, idle 77 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	112.6 ms	6%
+  react	19.6 ms	1%
+  other	1867.2 ms	93%
+  time-to-position	1.1 ms	0.06%
+    979.6 ms	[other] (program)
+    146.7 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    121.0 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    108.8 ms	[other] (garbage collector)
+    46.1 ms	[other] row client/src/engine/webgl/model/dataStore.ts:60
+    32.9 ms	[other] os client/src/engine/webgl/model/timeTicks.ts:62
+    27.1 ms	[other] a client/src/engine/webgl/customSeries.ts:60
+    17.8 ms	[other] kt client/src/engine/webgl/model/types.ts:146
+
+chart-perf-tf-1d-to-1h-desktop.cpuprofile: busy 2276 ms, idle 90 ms
+  lightweight-charts	1.1 ms	0%
+  chart code	43.7 ms	2%
+  react	15.2 ms	1%
+  other	2215.7 ms	97%
+  time-to-position	2.7 ms	0.12%
+    1463.2 ms	[other] (program)
+    121.3 ms	[other] (garbage collector)
+    110.9 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    70.6 ms	[other] c client/src/engine/webgl/customSeries.ts:69
+    67.6 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    60.4 ms	[other] row client/src/engine/webgl/model/dataStore.ts:60
+    40.2 ms	[other] release client/src/engine/webgl/model/dataStore.ts:218
+    23.4 ms	[other] ci client/src/engine/webgl/model/timeTicks.ts:31
+
+chart-perf-tf-1h-to-1d-desktop.cpuprofile: busy 1858 ms, idle 136 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	49.8 ms	3%
+  react	8.1 ms	0%
+  other	1799.4 ms	97%
+  time-to-position	1.2 ms	0.06%
+    1144.6 ms	[other] (program)
+    139.3 ms	[other] (garbage collector)
+    73.2 ms	[other] row client/src/engine/webgl/model/dataStore.ts:60
+    72.1 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    65.5 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    23.8 ms	[other] c client/src/engine/webgl/customSeries.ts:69
+    19.8 ms	[other] os client/src/engine/webgl/model/timeTicks.ts:62
+    14.8 ms	[other] setData client/src/engine/webgl/model/dataStore.ts:84

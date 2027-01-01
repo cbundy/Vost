@@ -1,0 +1,53 @@
+commit 566682fd36250ac851d8d4f8592cc812db740764
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 39 s
+filtered: CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 10 scripts of the source map build equal client/dist
+
+chart-perf-crosshair-desktop.cpuprofile: busy 884 ms, idle 321 ms
+  lightweight-charts	154.2 ms	17%
+  chart code	140.7 ms	16%
+  react	9.8 ms	1%
+  other	579.7 ms	66%
+  time-to-position	2.4 ms	0.27%
+    538.5 ms	[other] (program)
+    61.1 ms	[lightweight-charts] ju node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    13.7 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    13.0 ms	[chart code] fillText (native) in na client/src/components/chart/tools/fibLevels.ts:20
+    11.3 ms	[other] Vr client/src/lib/format.ts:6
+    10.6 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    7.0 ms	[chart code] na client/src/components/chart/tools/fibLevels.ts:20
+    6.5 ms	[chart code] UC client/src/components/chart/tools/textBox.ts:48
+
+chart-perf-pan-desktop.cpuprofile: busy 1092 ms, idle 232 ms
+  lightweight-charts	223.0 ms	20%
+  chart code	121.1 ms	11%
+  react	2.9 ms	0%
+  other	745.4 ms	68%
+  time-to-position	6.0 ms	0.55%
+    694.9 ms	[other] (program)
+    40.7 ms	[lightweight-charts] QTe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    34.9 ms	[lightweight-charts] ju node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    16.0 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    15.2 ms	[other] Vr client/src/lib/format.ts:6
+    10.6 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    10.6 ms	[chart code] fillText (native) in na client/src/components/chart/tools/fibLevels.ts:20
+    10.1 ms	[chart code] (anonymous) client/src/components/ChartPanel.tsx:1008
+
+chart-perf-zoom-desktop.cpuprofile: busy 854 ms, idle 413 ms
+  lightweight-charts	128.3 ms	15%
+  chart code	71.2 ms	8%
+  react	1.2 ms	0%
+  other	653.8 ms	77%
+  time-to-position	1.2 ms	0.14%
+    635.4 ms	[other] (program)
+    23.5 ms	[lightweight-charts] QTe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    18.0 ms	[lightweight-charts] ju node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    12.4 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    7.0 ms	[lightweight-charts] Ts node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    5.4 ms	[other] Vr client/src/lib/format.ts:6
+    4.6 ms	[chart code] pe client/src/components/ChartPanel.tsx:999
+    4.3 ms	[lightweight-charts] Hn node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
