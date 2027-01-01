@@ -12,13 +12,37 @@ export const OVERLAID: ReadonlySet<string> = new Set(['`addCustomSeries(view, op
 
 const NOT_YET: Record<string, (key: string) => boolean> = {
   Module: (key) => key === '`createSeriesMarkers`',
-  Chart: (key) => ['`addPane`', '`removePane`', '`panes`', '`paneSize`', '`priceScale(id, paneIndex)`'].includes(key),
+  Chart: (key) => key === '`priceScale(id, paneIndex)`',
   'Chart options': (key) => key.startsWith('`localization.') || key === '`timeScale.tickMarkFormatter`',
   'Time scale': (key) => key === 'Time scale: `applyOptions`',
   'Price scale': () => false,
+  Pane: () => false,
+  'Series options': (key) => !SERIES_OPTIONS.includes(key),
 };
 
-const MAIN_SERIES = ['`setData`', '`update`', '`data`', '`dataByIndex(index, mismatch)`', '`priceToCoordinate`', '`coordinateToPrice`'];
+const MAIN_SERIES = [
+  '`setData`',
+  '`update`',
+  '`data`',
+  '`dataByIndex(index, mismatch)`',
+  '`priceToCoordinate`',
+  '`coordinateToPrice`',
+  '`priceFormatter`',
+  '`priceScale`',
+  '`getPane`',
+  'Series: `applyOptions`',
+  'Series: `options`',
+  '`subscribeDataChanged` / `unsubscribeDataChanged`',
+];
+
+/** The series options FerroChart draws itself. */
+const SERIES_OPTIONS = [
+  '`priceFormat`',
+  '`base`',
+  '`baseValue`',
+  '`color`, `lineColor`, `topColor`, `bottomColor`',
+  '`topLineColor`, `topFillColor1`, `topFillColor2`, `bottomLineColor`, `bottomFillColor1`, `bottomFillColor2`',
+];
 
 export const COVERED = inventory.filter((entry, i) => {
   const key = keys[i];
