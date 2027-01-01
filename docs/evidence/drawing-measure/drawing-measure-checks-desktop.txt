@@ -11,6 +11,11 @@ ok   the cursor follows it
 ok   the measure was reshaped
 ok   the box reaches where the end was dragged
 ok   the start point is dragged alone, the end stays
+ok   a move cursor over its box, after the release
+ok   nothing stored
+ok   Escape cleared it
+ok   the chart did not pan
+ok   nothing follows the pointer afterwards
 ok   the measure is shown
 ok   nothing stored by it
 ok   the measure is gone
