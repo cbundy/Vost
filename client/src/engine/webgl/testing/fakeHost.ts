@@ -151,6 +151,11 @@ export class FakeElement {
     this.parent = null;
   }
 
+  /** A canvas as a data URL, which the app makes of a screenshot. */
+  toDataURL(type = 'image/png'): string {
+    return `data:${type};base64,`;
+  }
+
   getBoundingClientRect(): Size {
     return this.rect;
   }

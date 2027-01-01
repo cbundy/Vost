@@ -2,7 +2,8 @@
 
 Every method, option and subscription the app uses on a lightweight-charts chart, series, pane, time scale and price
 scale, and the piece of work that delivers it on our own engine. The list comes from a grep of the files under
-`client/src` that import `lightweight-charts` or `lib/chartEngine.ts`. `apiInventory.test.ts` fails on an entry whose
+`client/src` that import `lightweight-charts` or `lib/chartEngine.ts`. The conformance suite in `engine/adapter/` runs a
+probe for each entry on every engine, so a new row needs a probe there. `apiInventory.test.ts` fails on an entry whose
 owner is not one of these:
 
 | Owner | Piece of work |

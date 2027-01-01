@@ -1,26 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseApiEntries } from '../adapter/apiEntries';
 
 const OWNERS = ['#811', '#812', '#813', '#792', '#793'];
 
 /** The entries of API.md's tables (the table of owners aside) whose owner is missing or unknown. */
 function unowned(markdown: string): { entries: number; bad: string[] } {
-  let entries = 0;
-  const bad: string[] = [];
-  let inEntryTable = false;
-  for (const line of markdown.split('\n')) {
-    if (!line.startsWith('|')) {
-      inEntryTable = false;
-      continue;
-    }
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
-    if (cells[0] === 'Entry') inEntryTable = true;
-    else if (inEntryTable && !/^-+$/.test(cells[0])) {
-      entries++;
-      if (!OWNERS.includes(cells[1])) bad.push(cells[0]);
-    }
-  }
-  return { entries, bad };
+  const entries = parseApiEntries(markdown);
+  return { entries: entries.length, bad: entries.filter((e) => !OWNERS.includes(e.owner)).map((e) => e.entry) };
 }
 
 describe('API.md', () => {
