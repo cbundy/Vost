@@ -86,9 +86,14 @@ gaps (in its README) to what its adapter declares.
 
 ## The overlay
 
-`withOverlay(engine, surfaceFor)` returns a `ChartEngine` whose charts have primitives (`attachPrimitive` on series and
+`withOverlay(engine, surfaceFor, options)` returns a `ChartEngine` whose charts have primitives (`attachPrimitive` on series and
 panes, and so the library's series markers), price lines and custom series, drawn on 2D canvases laid over the engine's
 chart: one over each pane and each axis, which the pointer passes through. Every other call reaches the engine.
+
+An engine that draws some custom series itself claims them with `ownsCustomSeries(view, options)`, given in `options`
+of `withOverlay` and on its adapter. Where it answers true, `addCustomSeries(view, options, paneIndex)` reaches the
+engine, and the overlay treats the series it returns like one of `addSeries`: the engine draws and fits it, and the
+overlay still gives it primitives, markers and price lines. The overlay draws every other custom series itself.
 
 What the overlay needs to know of the engine's chart is an `OverlaySurface` (`types.ts`): where each pane and axis is,
 the time and price coordinates, each series' data, when to draw again, and a way to set a series'
@@ -104,7 +109,7 @@ What an overlay cannot do from outside an engine:
 - everything it draws lies over the engine's chart, a primitive's `bottom` views included;
 - its axis labels do not widen the engine's axes, and do not move apart from one another or from the engine's;
 - `takeScreenshot` is the engine's, without what the overlay drew;
-- a custom series has no last value label or price line of its own.
+- a custom series the overlay draws has no last value label or price line of its own.
 
 ## A new row in `API.md`
 

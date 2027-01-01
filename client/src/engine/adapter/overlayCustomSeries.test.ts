@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { LineSeries } from 'lightweight-charts';
+import { createSeriesMarkers, LineSeries } from 'lightweight-charts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupStubDom, stubOverlay, time } from './testing/stubEngine';
 
@@ -132,5 +132,84 @@ describe('a custom series over an engine that has none', () => {
     api.removeSeries(series);
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(chart.removeSeries).toHaveBeenLastCalledWith(backing);
+  });
+});
+
+describe('a custom series the engine draws itself', () => {
+  const claimed = customView('native');
+  const ownsCustomSeries = (view: unknown) => view === claimed.view;
+
+  function setupClaimed() {
+    const overlay = stubOverlay(dom, { ownsCustomSeries });
+    const series = overlay.api.addCustomSeries(claimed.view, { color: '#00ff00' }, 1) as Loose;
+    series.setData([bar(0), bar(1), bar(2)]);
+    overlay.flush();
+    return { ...overlay, series, engineSeries: overlay.chart.addCustomSeries.mock.results[0].value };
+  }
+
+  /** A primitive that writes `text` on whatever canvas it is drawn on. */
+  const mark = (text: string) => ({
+    paneViews: () => [{ renderer: () => ({ draw: (t: Loose) => t.useMediaCoordinateSpace(({ context }: Loose) => context.fillText(text, 0, 0)) }) }],
+  });
+
+  it('is the engine’s own series, with no series of the overlay’s behind it', () => {
+    const { chart, series, engineSeries } = setupClaimed();
+    expect(chart.addCustomSeries.mock.calls).toEqual([[claimed.view, { color: '#00ff00' }, 1]]);
+    expect(chart.addSeries).not.toHaveBeenCalled();
+    expect(claimed.update).not.toHaveBeenCalled();
+    expect(claimed.draw).not.toHaveBeenCalled();
+    expect(series.seriesType()).toBe('Custom');
+    expect(series.data()).toEqual(engineSeries.data());
+    expect(engineSeries.setData).toHaveBeenCalledWith([bar(0), bar(1), bar(2)]);
+  });
+
+  it('takes primitives, price lines and markers, drawn on the overlay’s canvases', () => {
+    const { series, flush, take } = setupClaimed();
+    const attached = mark('attached');
+    series.attachPrimitive(attached);
+    const line = series.createPriceLine({ price: 120, title: 'limit' });
+    expect(series.priceLines()).toEqual([line]);
+    flush();
+    expect(take('pane-1').map((d) => d.text)).toContain('attached');
+    expect(take('right-1').map((d) => d.text)).toContain('120.00');
+    const markers = createSeriesMarkers(series, [{ time: time(1), position: 'inBar', shape: 'circle', color: '#ff0000', text: 'entry' }]);
+    flush();
+    expect(take('pane-1').map((d) => d.text)).toContain('entry');
+    markers.detach();
+    series.detachPrimitive(attached);
+    series.removePriceLine(line);
+    expect(series.priceLines()).toEqual([]);
+    flush();
+    const left = take('pane-1').map((d) => d.text);
+    expect(left).not.toContain('attached');
+    expect(left).not.toContain('entry');
+  });
+
+  it('is removed from the engine, and the overlay stops drawing what it held', () => {
+    const { api, chart, series, engineSeries, flush, take } = setupClaimed();
+    const detached = vi.fn();
+    series.attachPrimitive({ ...mark('attached'), detached });
+    flush();
+    expect(take('pane-1').map((d) => d.text)).toContain('attached');
+    api.removeSeries(series);
+    flush();
+    expect(chart.removeSeries.mock.calls).toEqual([[engineSeries]]);
+    expect(detached).toHaveBeenCalledTimes(1);
+    expect(take('pane-1').map((d) => d.text)).not.toContain('attached');
+  });
+
+  it('is asked of the hook with the view and options, and the overlay draws what it does not claim', () => {
+    const asked = vi.fn(() => false);
+    const other = customView('drawn');
+    for (const hooks of [{ ownsCustomSeries: asked }, { ownsCustomSeries }, {}, undefined]) {
+      const overlay = stubOverlay(dom, hooks);
+      (overlay.api.addCustomSeries(other.view, { color: '#00ff00' }) as Loose).setData([bar(0)]);
+      overlay.flush();
+      expect(overlay.chart.addCustomSeries).not.toHaveBeenCalled();
+      expect(overlay.chart.addSeries).toHaveBeenCalledTimes(1);
+      expect(overlay.take('pane-0').map((d) => d.text)).toContain('drawn');
+      overlay.container.remove();
+    }
+    expect(asked.mock.calls).toEqual([[other.view, { color: '#00ff00' }]]);
   });
 });

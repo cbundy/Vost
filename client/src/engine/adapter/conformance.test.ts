@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { createChart, createSeriesMarkers, type IChartApi } from 'lightweight-charts';
 import ts from 'typescript';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { entryKeys, parseApiEntries, readApiInventory } from './apiEntries';
 import { absentEntries, allNative, conformanceChecks, PROBES } from './conformance';
 import { surfaceFromChart } from './overlay';
@@ -122,6 +122,32 @@ describe('the conformance suite fails, naming the entry', () => {
     const adapter: EngineAdapter = { ...engine, createChart: (container, options) => withoutOverlayEntries(createChart(container, options)), provides };
     await expect(check('`createPriceLine`', sound, adapter).run()).resolves.toBeUndefined();
     await expect(check('`createPriceLine`', sound, { ...adapter, provides: allNative() }).run()).rejects.toThrow('the stand-in engine has no createPriceLine');
+  });
+
+  it('hands the adapter’s ownsCustomSeries to the overlay, so a claimed series reaches the engine', async () => {
+    const title = '`addCustomSeries(view, options)`';
+    const provides = { ...allNative(), '`createPriceLine`': 'overlay' as const };
+    const reached = vi.fn();
+    const adapter: EngineAdapter = {
+      ...engine,
+      provides,
+      createChart: (container, options) => {
+        const chart = withoutOverlayEntries(createChart(container, options), { keepCustomSeries: true }) as Loose;
+        const real = chart.addCustomSeries;
+        chart.addCustomSeries = (...args: unknown[]) => {
+          reached(...args);
+          return real(...args);
+        };
+        return chart;
+      },
+    };
+    // The same engine without the hook: the overlay draws the series, and the engine never hears of it.
+    await expect(check(title, sound, adapter).run()).resolves.toBeUndefined();
+    expect(reached).not.toHaveBeenCalled();
+    const ownsCustomSeries = vi.fn(() => true);
+    await expect(check(title, sound, { ...adapter, ownsCustomSeries }).run()).resolves.toBeUndefined();
+    expect(ownsCustomSeries).toHaveBeenCalledTimes(1);
+    expect(reached).toHaveBeenCalledTimes(1);
   });
 
   it('when the overlay does not deliver an overlay entry', async () => {
