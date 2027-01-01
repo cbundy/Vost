@@ -12,12 +12,12 @@ const byLabel = (label: string): RailEntry => {
 
 describe('rail tooltip', () => {
   it('gives a tool with a shortcut its label and a chip per key, Option for Alt on a Mac', () => {
-    expect(entryTip(byLabel('Trend line'), {}, false)).toEqual({ label: 'Trend line', keys: ['Alt', 'T'] });
-    expect(entryTip(byLabel('Trend line'), {}, true)).toEqual({ label: 'Trend line', keys: ['Option', 'T'] });
+    expect(entryTip(byLabel('Trend line'), {}, false)).toEqual({ label: 'Trend line', keys: ['Alt', 'T'], hint: 'Double-click to keep active' });
+    expect(entryTip(byLabel('Trend line'), {}, true)).toEqual({ label: 'Trend line', keys: ['Option', 'T'], hint: 'Double-click to keep active' });
   });
 
   it('has no chips for a tool without a shortcut, as Brush has none here', () => {
-    expect(entryTip(byLabel('Brush'), {}, false)).toEqual({ label: 'Brush', keys: [] });
+    expect(entryTip(byLabel('Brush'), {}, false)).toEqual({ label: 'Brush', keys: [], hint: 'Double-click to keep active' });
     expect(entryTip(byLabel('Cross'), {}, false).keys).toEqual([]);
   });
 
@@ -40,7 +40,11 @@ describe('rail tooltip', () => {
     expect([magnetTitle('off'), magnetTitle('weak'), magnetTitle('strong')]).toEqual(['Magnet: Off', 'Magnet: Weak magnet', 'Magnet: Strong magnet']);
   });
 
-  it('has no second line: a tip is a label and keys, nothing else', () => {
-    expect(Object.keys(entryTip(byLabel('Trend line'), {}, false))).toEqual(['label', 'keys']);
+  it('adds the keep line to the tools a double-click keeps', () => {
+    for (const label of ['Brush', 'Rectangle']) expect(entryTip(byLabel(label), {}, false).hint).toBe('Double-click to keep active');
+  });
+
+  it('has one line for the cursor, the eraser, the image and the measure', () => {
+    for (const tip of [...['Cross', 'Eraser', 'Image'].map((l) => entryTip(byLabel(l), {}, false)), measureTip()]) expect(tip).not.toHaveProperty('hint');
   });
 });

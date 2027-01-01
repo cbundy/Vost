@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { TOOLS } from './chart/tools';
+import { GLYPH_TOOLS, TOOLS } from './chart/tools';
 import {
   CURSOR,
   ERASER,
@@ -16,6 +16,7 @@ import {
   type RailGroup,
 } from '../lib/drawingRail';
 import { IMAGE_TOOL } from '../lib/drawingImages';
+import { keepable } from '../lib/drawingKeep';
 import { eyeState, type HideTarget } from '../lib/hideMenu';
 import type { ScopeKind } from '../lib/drawings';
 import { IS_MAC } from '../lib/layoutKeys';
@@ -49,6 +50,8 @@ export type DrawingControls = {
   /** How the cursor mode looks. */
   cursorKind: CursorKind;
   onPick: (entry: RailEntry) => void;
+  /** A double-click: the entry's tool stays picked after each drawing. */
+  onKeep: (entry: RailEntry) => void;
   /** Starred entry keys, in favourites-bar order. */
   favorites: readonly string[];
   onToggleFavorite: (key: string) => void;
@@ -159,6 +162,8 @@ function RailSwitch({ toggle }: { toggle: Toggle }) {
 function useLongPress(onLongPress: () => void) {
   const timer = useRef<number | null>(null);
   const longPressed = useRef(false);
+  /** Like longPressed, but kept until the next press: a double-click is reported after its click. */
+  const heldLast = useRef(false);
   const clearTimer = () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
@@ -171,14 +176,18 @@ function useLongPress(onLongPress: () => void) {
       longPressed.current = false;
       return swallow;
     },
+    /** Whether the last press was a long one. */
+    wasLongPress: () => heldLast.current,
     handlers: {
       onPointerDown(e: React.PointerEvent) {
         if (e.button !== 0) return;
         longPressed.current = false;
+        heldLast.current = false;
         clearTimer();
         timer.current = window.setTimeout(() => {
           timer.current = null;
           longPressed.current = true;
+          heldLast.current = true;
           onLongPress();
         }, LONG_PRESS_MS);
       },
@@ -187,6 +196,29 @@ function useLongPress(onLongPress: () => void) {
       onPointerCancel: clearTimer,
       onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     },
+  };
+}
+
+/**
+ * A glyph tool's first click opens its picker over the whole window, so the second press of a double-click lands on
+ * the picker and no dblclick reaches the button. This takes that press, before the picker sees it and closes.
+ * Returns `watch`, called on the first click.
+ */
+function useSecondPress(btnRef: React.RefObject<HTMLButtonElement | null>) {
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
+  return (onSecond: () => void) => {
+    stop.current?.();
+    const onDown = (e: MouseEvent) => {
+      const b = btnRef.current?.getBoundingClientRect();
+      // detail is the browser's click count: 2 only within its double-click time and distance.
+      if (e.button !== 0 || e.detail !== 2 || !b || e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onSecond();
+    };
+    window.addEventListener('mousedown', onDown, { capture: true, once: true });
+    stop.current = () => window.removeEventListener('mousedown', onDown, { capture: true });
   };
 }
 
@@ -492,6 +524,7 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
     onOpen();
   };
   const press = useLongPress(openFlyout);
+  const watchSecondPress = useSecondPress(btnRef);
 
   const close = useCallback(
     (restoreFocus: boolean) => {
@@ -515,8 +548,13 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={entryDisabled(entry, c)}
-        onClick={() => {
-          if (!press.swallowClick()) c.onPick(entry);
+        onClick={(e) => {
+          if (press.swallowClick()) return;
+          c.onPick(entry);
+          if (e.detail === 1 && GLYPH_TOOLS.has(entry.toolId)) watchSecondPress(() => c.onKeep(entry));
+        }}
+        onDoubleClick={() => {
+          if (!press.wasLongPress() && keepable(entry)) c.onKeep(entry);
         }}
         {...press.handlers}
         onKeyDown={(e) => {

@@ -1201,6 +1201,7 @@ export function ChartPanel({
     tool: drawings.tool,
     cursorKind: drawings.cursorKind,
     onPick: drawings.pickEntry,
+    onKeep: drawings.keepEntry,
     favorites,
     onToggleFavorite: toggleFavorite,
     lastTool,

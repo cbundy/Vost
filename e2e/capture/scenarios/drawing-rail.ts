@@ -258,7 +258,7 @@ export const drawingRail: Scenario = {
       const t = (await tip.boundingBox())!;
       const b = (await groupBtn('Text').boundingBox())!;
       check('the tooltip is at x 70', Math.round(t.x - railBox.x) === 70, `${t.x - railBox.x}`);
-      check('the tooltip is 30px tall and centred on its button', Math.round(t.height) === 30 && Math.abs(t.y + t.height / 2 - (b.y + b.height / 2)) < 0.5, JSON.stringify(t));
+      check('the two-line tooltip is 48px tall and centred on its button', Math.round(t.height) === 48 && Math.abs(t.y + t.height / 2 - (b.y + b.height / 2)) < 0.5, JSON.stringify(t));
       check('the hover fill and ink', (await css(groupBtn('Text'), 'background-color')) === 'rgb(244, 244, 244)' && (await css(groupBtn('Text'), 'color')) === 'rgb(34, 34, 34)');
       check('the chevron shows on its hovered row', (await css(chevron('Text'), 'opacity')) === '1');
       check('no native title is left on the rail', (await rail.locator('[title]').count()) === 0);
@@ -861,6 +861,117 @@ export const drawingRail: Scenario = {
       check('the cursor kinds stay enabled', await page.getByRole('menuitemradio', { name: 'Arrow', exact: true }).isEnabled());
       await page.keyboard.press('Escape');
       await groupBtn('Hide all drawings').click();
+    });
+
+    await ctx.step('Light: a double-click keeps that tool, and the tooltip says so', async () => {
+      await page.waitForTimeout(700);
+      await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d', mode: 'light' });
+      await page.reload();
+      await ctx.waitForChart();
+      await clearDrawings();
+      const tip = page.locator('.rail-tip.shown');
+      const hint = page.getByText('Double-click to keep active', { exact: true });
+      const away = async () => {
+        await page.mouse.move(600, 500);
+        await page.waitForTimeout(300);
+      };
+      const hoverTip = async (name: string, label: string) => {
+        await away();
+        await groupBtn(name).hover();
+        await tip.filter({ has: page.getByText(label, { exact: true }) }).waitFor();
+        await page.waitForTimeout(200);
+        return (await tip.boundingBox())!;
+      };
+
+      const two = await hoverTip('Brush', 'Brush');
+      await tip.filter({ has: hint }).waitFor();
+      check('the Brush tooltip is 48px tall', Math.abs(two.height - 48) <= 1, `${two.height}`);
+      const name = (await tip.getByText('Brush', { exact: true }).boundingBox())!;
+      const second = (await tip.locator('.rail-tip-hint').boundingBox())!;
+      check('its second line is 16px, under the label and flush with it', second.height === 16 && second.y >= name.y + name.height - 1 && Math.abs(second.x - name.x) < 0.5, JSON.stringify({ name, second }));
+      await ctx.screenshot('light-tip-keep');
+      for (const [button, label] of [['Measure', 'Measure (Shift+drag on chart)'], ['Cross', 'Cross']]) {
+        const one = await hoverTip(button, label);
+        check(`the ${button} tooltip is one 30px line`, Math.round(one.height) === 30 && (await tip.locator('.rail-tip-hint').count()) === 0, `${one.height}`);
+      }
+      await away();
+
+      /** Draws a rectangle in one of four places, by a drag, and returns how many drawings are stored. */
+      const drawRect = async (slot: number) => {
+        const x = 0.15 + slot * 0.2;
+        await drag(await at(x, 0.6), await at(x + 0.12, 0.75));
+        return (await stored()).length;
+      };
+      const rect = groupBtn('Rectangle');
+      await pickRailTool(page, 'Shapes', 'Rectangle');
+      await page.keyboard.press('Escape');
+      await rect.dblclick();
+      check('a double-clicked Rectangle draws', (await drawRect(0)) === 1);
+      check('and stays picked', await pressedOf('Rectangle'));
+      check('it draws again without a new pick', (await drawRect(1)) === 2);
+      check('and is still picked', await pressedOf('Rectangle'));
+      check('Stay in drawing mode was not switched on', !(await pressedOf('Stay in drawing mode')));
+      await away();
+      await ctx.screenshot('light-keep-two-rects');
+      await page.keyboard.press('Escape');
+      check('Escape returns to the cursor', await pressedOf('Cross'));
+
+      const dropsAfterOne = async (label: string, slot: number) => {
+        const before = (await stored()).length;
+        check(`${label}: it draws`, (await drawRect(slot)) === before + 1);
+        check(`${label}: then the cursor is back`, await pressedOf('Cross'));
+      };
+      await clearDrawings();
+      await rect.click();
+      await dropsAfterOne('a single click', 0);
+      await rect.dblclick();
+      await page.waitForTimeout(600); // past the double-click time: the next press is a click of its own
+      await rect.click();
+      await dropsAfterOne('a single click on the kept tool ends the keep', 1);
+      await rect.dblclick();
+      await page.keyboard.press('Alt+T');
+      await page.keyboard.press('Escape');
+      await rect.click();
+      await dropsAfterOne('another pick ends the keep', 2);
+      await rect.dblclick();
+      await clickChevron(rail.getByRole('button', { name: 'Open Hide options', exact: true }));
+      await page.getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
+      await groupBtn('Hide all drawings').click();
+      check('Hide all returns to the cursor', await pressedOf('Cross'));
+      await rect.click();
+      await dropsAfterOne('Hide all ends the keep', 3);
+      await clearDrawings();
+
+      const brush = (await groupBtn('Brush').boundingBox())!;
+      await page.mouse.move(brush.x + brush.width / 2, brush.y + brush.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(650);
+      await page.mouse.up();
+      await page.getByRole('menu', { name: 'Brush tools' }).waitFor();
+      check('a long press on Brush opens its flyout and picks nothing', !(await pressedOf('Brush')));
+      await page.keyboard.press('Escape');
+
+      // a glyph tool's picker covers the rail after the first click, so the second press lands on it
+      const glyph = async (x: number) => {
+        await page.locator('.glyph-cell').first().click();
+        const p = await at(x, 0.3);
+        await page.mouse.click(p.x, p.y);
+        return (await stored()).length;
+      };
+      await pickRailTool(page, 'Text', 'Icons');
+      await page.keyboard.press('Escape');
+      const icons = groupBtn('Icons');
+      await icons.dblclick();
+      await page.waitForTimeout(300);
+      check('a double-click on Icons leaves the picker open', (await page.locator('.glyph-picker').count()) === 1);
+      check('the chosen icon is placed', (await glyph(0.3)) === 1);
+      check('Icons stays picked', await pressedOf('Icons'));
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(600);
+      await icons.click();
+      check('after a single click the icon is placed', (await glyph(0.6)) === 2);
+      check('and the cursor is back', await pressedOf('Cross'));
+      await clearDrawings();
     });
 
     await ctx.writeText('checks', checks.join('\n') + '\n');
