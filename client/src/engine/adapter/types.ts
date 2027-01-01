@@ -67,8 +67,11 @@ export interface MountedChart {
   chart: IChartApi;
   /** The container the chart was made in. */
   element: HTMLElement;
-  /** Runs the engine's pending frames and timers until it is at rest. */
-  flush(): void;
+  /**
+   * Runs the engine's pending frames and timers until it is at rest. An engine that starts up asynchronously returns a
+   * promise, which the suite waits for.
+   */
+  flush(): void | Promise<void>;
   /** The user's mouse over the first pane, in the pane's own coordinates. */
   pointer: {
     move(x: number, y: number): void;

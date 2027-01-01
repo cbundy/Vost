@@ -1,0 +1,13 @@
+indicators 30
+created webgl2 pending frames 1
+data, before the first frame {"data":{"from":0,"to":99},"view":{"from":102.5,"to":102.5},"y105":null}
+after it {"data":{"from":0,"to":99},"view":{"from":-22.16666666666667,"to":102.5},"y105":175.0230712890625}
+plot of all panes {"x":0,"y":0,"width":748,"height":373} first pane {"x":0,"y":0,"width":748,"height":373}
+x of the last bar 727 bar spacing 6
+a second series added and removed: its times stay {"data":{"from":0,"to":104},"view":{"from":-17.16666666666667,"to":107.5},"y105":175.0230712890625}
+after the first is given its data again {"data":{"from":0,"to":99},"view":{"from":-22.16666666666667,"to":102.5},"y105":175.0230712890625}
+a high below the open refused: invalid OHLC values in bar 0
+a colour name refused: 'color': invalid color 'red'
+a second price scale refused: unknown pane
+2D contexts asked for (FerroChart writes its text inside the WASM): 0
+WebGL2 calls made: 63
