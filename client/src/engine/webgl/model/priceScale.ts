@@ -2,6 +2,7 @@
  * A price scale: how prices map to y within one pane. Its range is stored in the units of its mode (prices, log
  * values, percentages or indexed values) and follows the visible bars while `autoScale` is on.
  */
+import type { SeriesData } from './dataStore.ts';
 import { decimalFormatter, percentFormatter, precisionByMinMove, type PriceFormatter } from './priceFormat.ts';
 import { priceTickMarks } from './priceTicks.ts';
 import {
@@ -23,6 +24,27 @@ export const DEFAULT_PRICE_SCALE_OPTIONS: PriceScaleOptions = {
   visible: true,
   tickMarkDensity: 2.5,
 };
+
+/** The room a series' bars in `visible` ask for on their own: line-like kinds by their values, a histogram its base too. */
+export function barsAutoscaleInfo(data: SeriesData, histogramBase: number, visible: LogicalRange): AutoscaleInfo | null {
+  const { rows, kind } = data;
+  if (rows.length === 0) return null;
+  const closeOnly = kind === 'Line' || kind === 'Area' || kind === 'Baseline' || kind === 'Histogram';
+  let min = Infinity;
+  let max = -Infinity;
+  const end = data.firstRowFrom(visible.to + 1);
+  for (let i = data.firstRowFrom(visible.from); i < end; i++) {
+    const low = closeOnly ? rows[i].close : rows[i].low;
+    const high = closeOnly ? rows[i].close : rows[i].high;
+    if (low < min) min = low;
+    if (high > max) max = high;
+  }
+  if (kind === 'Histogram') {
+    min = Math.min(min, histogramBase);
+    max = Math.max(max, histogramBase);
+  }
+  return { priceRange: min <= max ? { minValue: min, maxValue: max } : null };
+}
 
 /** What a series is to the scale it is on. */
 export interface PriceSource {
@@ -184,6 +206,35 @@ export class PriceScale {
     if (this.opts.mode === PriceScaleMode.Percentage) price = toPercent(price, first);
     else if (this.opts.mode === PriceScaleMode.IndexedTo100) price = toIndexed(price, first);
     return this.valueToY(price);
+  }
+
+  /** A price in the units the range is stored in, for an engine that places prices itself. */
+  toUnit(price: number, first: number): number {
+    if (this.opts.mode === PriceScaleMode.Logarithmic) return toLog(price, this.logFormula);
+    if (this.opts.mode === PriceScaleMode.Percentage) return toPercent(price, first);
+    return this.opts.mode === PriceScaleMode.IndexedTo100 ? toIndexed(price, first) : price;
+  }
+
+  fromUnit(value: number, first: number): number {
+    if (this.opts.mode === PriceScaleMode.Logarithmic) return fromLog(value, this.logFormula);
+    if (this.opts.mode === PriceScaleMode.Percentage) return fromPercent(value, first);
+    return this.opts.mode === PriceScaleMode.IndexedTo100 ? fromIndexed(value, first) : value;
+  }
+
+  /**
+   * The range, fitted first if that is due, and the shares of the height kept free above and below it on screen; null
+   * while there is no range. Pixel margins asked for by a series count once the height is known.
+   */
+  extent(): { range: PriceRange; above: number; below: number } | null {
+    this.ensureRange();
+    if (!this.range) return null;
+    const { top, bottom } = this.opts.scaleMargins;
+    const asked = (pixels: number) => (this.heightPx ? pixels / this.heightPx : 0);
+    return {
+      range: this.range,
+      above: (this.opts.invertScale ? bottom : top) + asked(this.marginAbove),
+      below: (this.opts.invertScale ? top : bottom) + asked(this.marginBelow),
+    };
   }
 
   coordinateToPrice(y: number, first: number): number {

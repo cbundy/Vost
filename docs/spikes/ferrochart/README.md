@@ -59,8 +59,8 @@ the chart opens on: they depend on the plot's size and on how wide FerroChart dr
 answers these at once, so a caller that reads them straight after `setData` on a new chart gets null here. FerroChart
 itself answers nonsense there (a visible range past the data), which the adapter hides.
 
-After the first frame the horizontal answers follow each call at once. The vertical ones (`priceToCoordinate`, a fitted
-range) are those of the last frame, so they trail a `setData` until the next one.
+After the first frame the answers follow each call at once: the adapter fits the price scales and places prices itself
+(section 5).
 
 ## 3. Pane and axis rectangles
 
@@ -76,8 +76,8 @@ it, as the shared overlay uses.
 
 | `API.md` entry | FerroChart gives | How it is built |
 |---|---|---|
-| Several price scales in a pane, `priceScaleId`, `priceScale(id, paneIndex)` | One scale per pane (an indicator's volume scale aside) | #878, in the adapter: keep the other scale's range itself and map its series' values into the right scale's prices, remapping when either range changes; draw its lines through an own layer or the overlay's custom series. A pane of its own (what FerroChart's compatibility layer does) is not the same chart |
-| `autoscaleInfoProvider`, a primitive's `autoscaleInfo` | `applyPriceScaleOptions({ range })` only | #878: the adapter fits the scale itself (visible bars plus what is asked) and sets the range after each change of range or data, while the scale is set to fit |
+| Several price scales in a pane, `priceScaleId`, `priceScale(id, paneIndex)` | One scale per pane (an indicator's volume scale aside) | **Built** (section 5): the adapter holds every scale and gives FerroChart the other scales' values mapped onto the right one. A pane of its own (what FerroChart's compatibility layer does) is not the same chart |
+| `autoscaleInfoProvider`, a primitive's `autoscaleInfo` | `applyPriceScaleOptions({ range })` only | **Built** (section 5): the adapter fits every scale itself and always gives FerroChart a range. What a primitive asks reaches the fit through the shared overlay's provider |
 | `localization.timeFormatter`, `timeScale.tickMarkFormatter`, price formatters | No formatter hooks; a precision per series | #878: hide FerroChart's axes (`timeAxis`, `priceAxis`), keep their room with `padding`, and write the labels on an own canvas. The set crosshair's labels use them already |
 | `setCrosshairPosition` at a price | Only a time, through a sync message | **Built**: both lines and their labels on own layers. The labels sit inside the plot, not on the axes |
 | `lineType` Curved | Straight and step lines | #878: a curve as a `polyline` on an own layer, with the series' own line off. Drawn straight today |
@@ -87,7 +87,7 @@ it, as the shared overlay uses.
 | Wick and border colours | `theme.upWick` / `downWick` for the whole chart; no borders | #878: the theme for the main series' wicks; borders and per series or per bar colours need the candles drawn by an own layer or the overlay's custom series |
 | `priceLineColor` / `priceLineWidth` / `priceLineStyle` (the last value line) | `priceLineVisible` only | #878: turn it off and keep a FerroChart price line at the last value, which takes all three |
 | `takeScreenshot` as a sync call | Only async `toBlob` / `toImageBitmap` | **Built**: the canvas is copied to a new one. A WebGL2 context keeps its picture only if made to, so the adapter makes the context first with `preserveDrawingBuffer` (without it Chromium gave one colour). The overlay's drawings are not in it. The WebGPU path is not verified |
-| Series `visible` | Nothing | #878: give FerroChart gaps (`NaN`) for a hidden series, so that its times stay and its values leave the fit. Drawn today |
+| Series `visible` | Nothing | **Built**: gaps (`NaN`) for a hidden series, so that its times stay and it leaves the fit |
 
 FerroChart's own price lines have `price`, `color`, `lineWidth`, `lineStyle`, `title` and `axisLabelVisible`, but no
 `lineVisible`, `axisLabelColor` or `axisLabelTextColor`: price lines stay the overlay's unless #878 needs them native.
@@ -97,12 +97,34 @@ axis line colour, taken from the right price scale), separate vertical grid and 
 and style, `kineticScroll`, single gestures of `handleScroll` / `handleScale` (pan and zoom are each one switch) and
 `timeVisible` / `secondsVisible`. The shared checks for options only read them back, so passing them says no more.
 
+## 5. Price scales (#890)
+
+`scales.ts` keeps a pane's scales by id, each one our engine's own `PriceScale` (so margins, modes and the fit are those
+of `webgl/model/priceScale.ts`). FerroChart's one scale is the right one, and is always given a range: left to fit, the
+mapped values of another scale would widen it. A series on another scale is given to FerroChart as the right scale's
+prices at the heights its own scale puts them, and is sent again whole whenever either scale comes out differently: after
+a change of data or options at once, after a pan, zoom or resize with the next frame.
+
+Found on the way, and where the build differs from the plan above:
+
+- **Percent modes.** FerroChart measures percentages from each series' own first value in view, so a mapped series
+  cannot be placed in them. With another scale in the pane, FerroChart's scale is a plain one in percentages and the
+  adapter converts the right scale's series too. Its axis then reads `5.00` where it read `5.00%`. Alone, the percent
+  modes are FerroChart's own. The first value is taken as FerroChart takes it: from the bar the plot's left edge is in the
+  middle or right half of, or the next (lightweight-charts also counts a bar cut off on its right half).
+- **Pane drag.** FerroChart moves a range it was given when the pane is dragged. The adapter gives its own back while the
+  scale fits, as lightweight-charts leaves a fitted scale alone. An axis drag or wheel holds the scale, and the axis'
+  double click fits it again.
+- **Margins** must leave some height (`top + bottom < 1`); lightweight-charts also takes 1, which is cut to 0.999.
+- **A pane with nothing on the right scale** shows FerroChart's axis with placeholder numbers (1 to 10).
+- **A series on another scale** has no last value label, as it would show the mapped price. FerroChart colours candles by
+  the values it is given, so up and down are swapped when just one of the two scales is inverted.
+
 ## Shared checks not yet run
 
-The adapter's test runs the entries in `testing/coverage.ts`. Of those #877 was to cover, two are not run, because
-their checks require a feature of the table above that is not built:
+The adapter's test runs the entries in `testing/coverage.ts`. Of those #877 was to cover, one is not run, because its
+check requires a feature of the table above that is not built:
 
-- `priceScale(id, paneIndex)` needs a second price scale in a pane;
 - Time scale: `applyOptions` needs `tickMarkFormatter` on the time axis. `barSpacing`, `maxBarSpacing` and
   `rightOffset` are covered by a unit test instead.
 
@@ -110,8 +132,9 @@ Run through the overlay, and so also checked: `addCustomSeries` and `attachPrimi
 `customSeriesDefaultOptions` need them).
 
 The pane calls, every Pane entry and every series entry but the price lines, primitives and markers run. Of the series
-options, those FerroChart draws itself run (`priceFormat`, `base`, `baseValue`, the line, area, histogram and baseline
-colours); the others are the rows of the table above, and are #878's.
+options, those FerroChart draws, itself or through the adapter, run (`priceScaleId`, `autoscaleInfoProvider`, `visible`,
+`priceFormat`, `base`, `baseValue`, the line, area, histogram and baseline colours); the others are the rows of the table
+above, and are #878's.
 
 ## Other differences to know
 

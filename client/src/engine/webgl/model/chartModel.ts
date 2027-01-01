@@ -5,7 +5,7 @@
 import { DataStore, type DataChange, type SeriesData } from './dataStore.ts';
 import { defaultScaleOptions, layoutPanes, Pane, type Layout, type PaneMember, type ScaleDefaults } from './panes.ts';
 import { createPriceFormatter, DEFAULT_PRICE_FORMAT, mergePriceFormat, priceFormatBase, type PriceFormatter } from './priceFormat.ts';
-import type { PriceScale, PriceScaleEnv } from './priceScale.ts';
+import { barsAutoscaleInfo, type PriceScale, type PriceScaleEnv } from './priceScale.ts';
 import { TimeScale } from './timeScale.ts';
 import {
   Listeners,
@@ -161,7 +161,7 @@ export class Series implements PaneMember {
 
   /** The range this series asks the scale to hold over the visible bars, after its `autoscaleInfoProvider`. */
   autoscaleInfo(visible: LogicalRange): AutoscaleInfo | null {
-    const base = () => this.widened(this.ownAutoscaleInfo(visible), visible);
+    const base = () => this.widened(barsAutoscaleInfo(this.source, this.opts.base, visible), visible);
     return this.opts.autoscaleInfoProvider ? this.opts.autoscaleInfoProvider(base) : base();
   }
 
@@ -175,25 +175,6 @@ export class Series implements PaneMember {
     return { priceRange, margins: extra.margins };
   }
 
-  private ownAutoscaleInfo(visible: LogicalRange): AutoscaleInfo | null {
-    const { rows, kind } = this.source;
-    if (rows.length === 0) return null;
-    const closeOnly = kind === 'Line' || kind === 'Area' || kind === 'Baseline' || kind === 'Histogram';
-    let min = Infinity;
-    let max = -Infinity;
-    const end = this.source.firstRowFrom(visible.to + 1);
-    for (let i = this.source.firstRowFrom(visible.from); i < end; i++) {
-      const low = closeOnly ? rows[i].close : rows[i].low;
-      const high = closeOnly ? rows[i].close : rows[i].high;
-      if (low < min) min = low;
-      if (high > max) max = high;
-    }
-    if (kind === 'Histogram') {
-      min = Math.min(min, this.opts.base);
-      max = Math.max(max, this.opts.base);
-    }
-    return { priceRange: min <= max ? { minValue: min, maxValue: max } : null };
-  }
 }
 
 export class ChartModel {

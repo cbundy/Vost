@@ -12,7 +12,7 @@ export const OVERLAID: ReadonlySet<string> = new Set(['`addCustomSeries(view, op
 
 const NOT_YET: Record<string, (key: string) => boolean> = {
   Module: (key) => key === '`createSeriesMarkers`',
-  Chart: (key) => key === '`priceScale(id, paneIndex)`',
+  Chart: () => false,
   'Chart options': (key) => key.startsWith('`localization.') || key === '`timeScale.tickMarkFormatter`',
   'Time scale': (key) => key === 'Time scale: `applyOptions`',
   'Price scale': () => false,
@@ -35,8 +35,11 @@ const MAIN_SERIES = [
   '`subscribeDataChanged` / `unsubscribeDataChanged`',
 ];
 
-/** The series options FerroChart draws itself. */
+/** The series options FerroChart draws, itself or through what the adapter gives it. */
 const SERIES_OPTIONS = [
+  '`priceScaleId`',
+  '`autoscaleInfoProvider`',
+  '`visible`',
   '`priceFormat`',
   '`base`',
   '`baseValue`',

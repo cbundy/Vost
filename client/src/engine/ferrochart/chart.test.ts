@@ -472,10 +472,15 @@ describe('what the shared checks do not reach yet', () => {
     chart.remove();
   });
 
-  it('refuses a price scale other than the right one', () => {
+  it('refuses a price scale that no series is on', () => {
     const { chart } = make();
-    expect(() => chart.addSeries(LineSeries, { priceScaleId: 'volume' })).toThrow('#878');
-    expect(() => chart.priceScale('left')).toThrow('#878');
+    expect(() => chart.priceScale('volume')).toThrow("no price scale 'volume'");
+    const series = chart.addSeries(LineSeries, { priceScaleId: 'volume' });
+    const scale = chart.priceScale('volume');
+    chart.removeSeries(series);
+    // The last series takes its scale with it, which a handle kept from before says too.
+    expect(() => scale.options()).toThrow("no price scale 'volume'");
+    expect(() => chart.priceScale('volume')).toThrow("no price scale 'volume'");
     chart.remove();
   });
 });
