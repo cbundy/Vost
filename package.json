@@ -1,6 +1,6 @@
 {
   "name": "vost",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "description": "Vost — a self-hosted, open-source TradingView alternative: charting, data from free public APIs or CSV files, and unlimited backtesting.",
   "type": "module",
   "license": "MIT",
@@ -62,6 +62,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "fake-indexeddb": "^6.2.7",
+    "happy-dom": "21.0.4",
     "marked": "^18.3.0",
     "playwright": "1.64.1",
     "typescript": "^5.8.2",

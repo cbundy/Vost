@@ -2,7 +2,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 /** How many pictures the server holds (-1 when it cannot be asked). */
 const SERVER_PICTURES = `fetch('/api/images').then((r) => r.json()).then((j) => j.count, () => -1)`;
@@ -74,24 +74,10 @@ export const drawingImage: Scenario = {
       const b = await box();
       return { x: b.x + b.width * f.x * 0.7, y: b.y + b.height * f.y };
     };
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
     const dialog = page.getByRole('dialog');
     const toast = page.locator('.toast');
 
-    const pickTool = async (label: string) => {
-      if (narrow) {
-        await menuBtn.tap();
-        // the family's heading and its Text tool share a name: open by the heading, then pick inside the body
-        const body = menu.locator('#menu-group-text');
-        if ((await body.count()) === 0) await menu.locator('button.menu-group-head', { hasText: GROUP }).tap();
-        await body.getByRole('button', { name: label, exact: true }).tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (label: string) => pickRailTool(page, GROUP, label, { touch: narrow });
     /** Picks Image; the file chooser it opens is answered with `file`. */
     const pickImage = async (file: { name: string; mimeType: string; buffer: Buffer }) => {
       const chooser = page.waitForEvent('filechooser');

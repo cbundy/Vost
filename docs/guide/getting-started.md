@@ -62,7 +62,7 @@ Before you type, it lists the current symbol and your active watchlist's symbols
 Type to search everything, with a count per section:
 
 - **Drawing tools**: picking one arms it on the active chart, as on the drawing rail.
-- **Settings**: a page opens Settings there. **Countdown to bar close** and **High and low price labels** are switches that flip in place, with the palette still open.
+- **Settings**: a page opens Settings there. **Countdown to bar close**, **High and low price labels** and **Show Draw by holding at start** are switches that flip in place, with the palette still open.
 - **Layouts**: your recently used [layouts](layouts.md).
 - **Markets**: the same search as the symbol box; picking one opens it on the active chart.
 
@@ -171,7 +171,7 @@ A choice repaints the app, the chart (its ground, grid, scales, crosshair, legen
 
 ### Charts
 
-**Chart history** is **Load as you scroll back** (the default; older bars load in pages as you scroll or zoom back) or **Load all bars at once** (the **Number of bars** menu then sets how many bars load); see [Data](data.md#how-history-loads). **Countdown to bar close** and **High and low price labels** turn those labels on the price scale on and off. Under **Pine scripts**, **Higher timeframes on the live bar** is **Follow the forming bar (as TradingView)** (the default) or **Only finished bars (no repaint)**, which keeps a script that declares a higher timeframe from changing its live bar later (see [Repainting](pine.md#repainting)). The chart history choice reloads the open charts and the Pine choice re-runs their Pine indicators.
+**Chart history** is **Load as you scroll back** (the default; older bars load in pages as you scroll or zoom back) or **Load all bars at once** (the **Number of bars** menu then sets how many bars load); see [Data](data.md#how-history-loads). **Countdown to bar close** and **High and low price labels** turn those labels on the price scale on and off. **Show Draw by holding at start** (on at first) opens the [Draw by holding](drawings.md#draw-by-holding) box each time Vost opens. Under **Pine scripts**, **Higher timeframes on the live bar** is **Follow the forming bar (as TradingView)** (the default) or **Only finished bars (no repaint)**, which keeps a script that declares a higher timeframe from changing its live bar later (see [Repainting](pine.md#repainting)). The chart history choice reloads the open charts and the Pine choice re-runs their Pine indicators.
 
 ![The Charts page with Load all bars at once picked](../evidence/settings/settings-charts-desktop.png)
 
@@ -223,7 +223,7 @@ Below the chart: **Backtest**, **Optimizer** and **Results** tabs ([Backtesting]
 
 ## Small screens
 
-At 900px and below the Pine editor is a dialog, dialogs fit phones and the layout shows one chart at a time. Below 600px the chart toolbar has a **Drawing tools** button ([Drawings](drawings.md)).
+At 900px and below the Pine editor is a dialog, dialogs fit phones and the layout shows one chart at a time.
 
 ![Vost on a phone-sized screen](../evidence/responsive/responsive-360x740-desktop.png)
 

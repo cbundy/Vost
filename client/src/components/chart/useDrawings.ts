@@ -37,8 +37,9 @@ import {
   type DrawingsState,
   type DrawingsStorage,
 } from '../../lib/drawings';
-import { addAll, normalizeRect, only, prune, toggle } from '../../lib/drawingSelection';
+import { addAll, emptyPress, normalizeRect, only, prune, toggle } from '../../lib/drawingSelection';
 import { drawingKeyAction } from '../../lib/drawingKeys';
+import { IS_MAC } from '../../lib/layoutKeys';
 import { isEditable } from '../../lib/isEditable';
 import { DRAG_PX, closesOnFirst, endDraft, endFreehand, extendFreehand, isOpenEnded, moveDraft, pressDraft, releaseDraft, secondFinger, startDraft, startFreehand, undoPoint, type Draft } from '../../lib/drawingDraft';
 import { allEntries, CURSOR, ERASER, type CursorKind, type RailEntry } from '../../lib/drawingRail';
@@ -682,7 +683,7 @@ export function useDrawings(
     if (!chart || !el) return;
     let swallow = false;
     let idle: { p: Pt; collapseTo?: string; /** A still release toggles this note's popup. */ pin?: string } | null = null;
-    /** A Shift+press on empty chart: the corner it began at and where the pointer is now. */
+    /** A Ctrl+press (Cmd on a Mac) on empty chart: the corner it began at and where the pointer is now. */
     let box: { start: Pt; cur: Pt } | null = null;
     /** A press on the shown measure: which part it took, where, and the measure as the drag last left it. */
     let measureDrag: { part: Exclude<MeasurePress, 'clear'>; start: Pt; from: Anchor; orig: Anchor[]; origPts: Pt[]; shown: Drawing } | null = null;
@@ -1034,11 +1035,24 @@ export function useDrawings(
       const hit = prim.hit(p, touch ? TOUCH_HIT : MOUSE_HIT);
       const shift = e.shiftKey && !touch;
       if (!hit) {
-        if (shift && !hiddenRef.current && hasDataRef.current) {
-          // Shift+press on empty chart starts a selection box; the chart does not pan under it.
+        const press = emptyPress(e, { touch, mac: IS_MAC, ready: !hiddenRef.current && hasDataRef.current });
+        if (press === 'box') {
+          // Ctrl+press (Cmd on a Mac) on empty chart starts a selection box; the chart does not pan under it.
           claim(e);
           box = { start: p, cur: p };
           return; // the pointerup ends it
+        }
+        if (press === 'measure') {
+          // Shift+press on empty chart draws a measure without picking the tool. As with a picked one, nothing stays selected.
+          const def = getTool('measure');
+          const anchor = prim.toAnchor(p, def);
+          if (anchor) {
+            claim(e);
+            selectedRef.current = [];
+            draftRef.current = { ...startDraft('measure', snap(anchor, def), p), gesture: true };
+            sync();
+            return; // the pointerup ends it
+          }
         }
         idle = { p };
         hold.press({ pointerId: e.pointerId, p, touch, shift: e.shiftKey });
@@ -1249,10 +1263,12 @@ export function useDrawings(
         return;
       }
       if (draft && draft.phase === 'pressing') {
-        const step = releaseDraft(draft, point(e), getTool(draft.tool)?.placed ?? getTool(draft.tool)?.anchors ?? 2, useStore.getState().drawingDragToPlace);
+        // A gesture's drag places whatever Draw by holding says, and a still release leaves nothing behind.
+        const dragPlaces = draft.gesture || useStore.getState().drawingDragToPlace;
+        const step = releaseDraft(draft, point(e), getTool(draft.tool)?.placed ?? getTool(draft.tool)?.anchors ?? 2, dragPlaces);
         if (step.done) finish(step.done, draft.tool);
         else {
-          draftRef.current = step.draft;
+          draftRef.current = draft.gesture ? null : step.draft;
           sync();
         }
         release(e);

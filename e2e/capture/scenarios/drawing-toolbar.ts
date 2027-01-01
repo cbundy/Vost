@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 type Anchor = { time: number; price: number };
 type Stored = { id: string; tool: string; anchors: Anchor[]; style?: Record<string, unknown>; locked?: boolean; scope?: { layout: string; chart?: string } };
@@ -43,31 +43,18 @@ export const drawingToolbar: Scenario = {
       await page.mouse.up();
     };
     const rail = page.getByRole('toolbar', { name: 'Drawing tools', exact: true });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const toolMenu = page.getByRole('group', { name: 'Drawing tools menu' });
-    const pickTool = async (group: string, label: string) => {
-      if (narrow) {
-        await menuBtn.click();
-        const btn = toolMenu.locator('.fly-row').getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await toolMenu.locator('button.menu-group-head', { hasText: group }).click();
-        await btn.click();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${group} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (group: string, label: string) => pickRailTool(page, group, label);
     const draw = async (group: string, label: string, pts: { x: number; y: number }[]) => {
       await pickTool(group, label);
       const [a, b] = await Promise.all(pts.map(at));
       await drag(a, b);
       await page.waitForTimeout(250);
     };
-    /** Deletes every drawing through the rail's Remove menu (the phone menu's items on narrow). */
+    /** Deletes every drawing through the rail's Remove menu. */
     const clearDrawings = async () => {
-      if (narrow) await menuBtn.click();
-      else await rail.getByRole('button', { name: 'Delete', exact: true }).click();
+      await rail.getByRole('button', { name: 'Delete', exact: true }).click();
       page.once('dialog', (d) => void d.accept());
-      await page.getByRole(narrow ? 'button' : 'menuitem', { name: /^Remove \d+ Tools?$/ }).click();
+      await page.getByRole('menuitem', { name: /^Remove \d+ Tools?$/ }).click();
       await page.waitForTimeout(300);
     };
     const toolbar = (title: string) => page.getByRole('toolbar', { name: `${title} tools`, exact: true });

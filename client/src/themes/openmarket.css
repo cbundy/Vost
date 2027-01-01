@@ -201,7 +201,6 @@
 :root[data-theme='openmarket'] .topbar-more-pop,
 :root[data-theme='openmarket'] .profile-submenu,
 :root[data-theme='openmarket'] .chart-context-menu,
-:root[data-theme='openmarket'] .drawing-menu-pop,
 :root[data-theme='openmarket'] .layout-menu,
 :root[data-theme='openmarket'] .chart-switcher-menu,
 :root[data-theme='openmarket'] .lm-menu,
@@ -225,7 +224,6 @@
 :root[data-theme='openmarket'] .topbar-more-pop,
 :root[data-theme='openmarket'] .profile-submenu,
 :root[data-theme='openmarket'] .chart-context-menu,
-:root[data-theme='openmarket'] .drawing-menu-pop,
 :root[data-theme='openmarket'] .layout-menu,
 :root[data-theme='openmarket'] .chart-switcher-menu,
 :root[data-theme='openmarket'] .lm-menu,
@@ -300,14 +298,14 @@
 }
 
 /* buttons */
-:root[data-theme='openmarket'] button:not([class]):not(:is(.symbol-search, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
+:root[data-theme='openmarket'] button:not([class]):not(:is(.symbol-search, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
   background: var(--panel-3);
   border-color: var(--border-2);
   color: var(--text);
   border-radius: var(--radius-sm);
 }
 
-:root[data-theme='openmarket'] button:not([class]):hover:not(:disabled):not(:is(.symbol-search, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .drawing-menu-pop, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
+:root[data-theme='openmarket'] button:not([class]):hover:not(:disabled):not(:is(.symbol-search, .legend-menu, .drawing-flyout, .conn-pop, .zone-pop, .chart-range-panel, .topbar-more-pop, .chart-context-menu, .layout-menu, .chart-switcher-menu, .lm-menu, .dt-popover, .ind-template-menu, .topbar) *) {
   background: var(--panel-3);
   border-color: var(--control-hover-border);
   color: var(--ink-strong);
@@ -391,7 +389,6 @@
 :root[data-theme='openmarket'] .chart-range-panel select,
 :root[data-theme='openmarket'] .topbar-more-pop select,
 :root[data-theme='openmarket'] .chart-context-menu select,
-:root[data-theme='openmarket'] .drawing-menu-pop select,
 :root[data-theme='openmarket'] .layout-menu select,
 :root[data-theme='openmarket'] .chart-switcher-menu select,
 :root[data-theme='openmarket'] .lm-menu select,
@@ -404,7 +401,6 @@
 :root[data-theme='openmarket'] .chart-range-panel input[type="text"],
 :root[data-theme='openmarket'] .topbar-more-pop input[type="text"],
 :root[data-theme='openmarket'] .chart-context-menu input[type="text"],
-:root[data-theme='openmarket'] .drawing-menu-pop input[type="text"],
 :root[data-theme='openmarket'] .layout-menu input[type="text"],
 :root[data-theme='openmarket'] .chart-switcher-menu input[type="text"],
 :root[data-theme='openmarket'] .lm-menu input[type="text"],
@@ -417,7 +413,6 @@
 :root[data-theme='openmarket'] .chart-range-panel input[type="number"],
 :root[data-theme='openmarket'] .topbar-more-pop input[type="number"],
 :root[data-theme='openmarket'] .chart-context-menu input[type="number"],
-:root[data-theme='openmarket'] .drawing-menu-pop input[type="number"],
 :root[data-theme='openmarket'] .layout-menu input[type="number"],
 :root[data-theme='openmarket'] .chart-switcher-menu input[type="number"],
 :root[data-theme='openmarket'] .lm-menu input[type="number"],
@@ -1581,14 +1576,6 @@
 :root[data-theme='openmarket'] .favorites-bar .rail-btn svg {
   width: 18px;
   height: 18px;
-}
-
-@media (max-width: 600px) {
-  :root[data-theme='openmarket'] .chart-toolbar .drawing-menu > button {
-    height: 32px;
-    padding: 0 10px;
-    border-radius: 8px;
-  }
 }
 
 /* frame: right drawer and dock (tokens.md "Right drawer and rail", "Bottom area", "Chart toolbar") */

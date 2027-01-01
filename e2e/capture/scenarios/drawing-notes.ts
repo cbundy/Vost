@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
@@ -37,9 +37,6 @@ export const drawingNotes: Scenario = {
       return { x: b.x + b.width * f.x * 0.7, y: b.y + b.height * f.y };
     };
     const narrow = ctx.viewport === 'narrow';
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
     const input = page.getByLabel('Note text');
     const dialog = page.getByRole('dialog');
     const click = (p: { x: number; y: number }) => (narrow ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
@@ -48,18 +45,7 @@ export const drawingNotes: Scenario = {
       await page.mouse.move(p.x, p.y, { steps: 4 });
       return page.locator('.chart-container').evaluate((el) => (el as HTMLElement).style.cursor);
     };
-    const pickTool = async (label: string) => {
-      if (narrow) {
-        await menuBtn.tap();
-        // the family's heading and its Text tool share a name: open by the heading, then pick inside the body
-        const body = menu.locator('#menu-group-text');
-        if ((await body.count()) === 0) await menu.locator('button.menu-group-head', { hasText: GROUP }).tap();
-        await body.getByRole('button', { name: label, exact: true }).tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (label: string) => pickRailTool(page, GROUP, label, { touch: narrow });
     const type = async (text: string) => {
       await input.waitFor({ state: 'visible' });
       await page.keyboard.type(text);

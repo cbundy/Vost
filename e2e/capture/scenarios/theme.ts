@@ -309,7 +309,7 @@ async function drawerAndDock(ctx: ScenarioContext, notes: string[]): Promise<voi
 
 export const theme: Scenario = {
   name: 'theme',
-  description: 'Settings > Appearance > Mode: Dark is the default; picking Light repaints the app and the chart at once, and Cream repaints the Pine editor and is kept after a reload; the checks record the computed --bg, --accent, --font-ui and the body font, that the Vost Inter face loaded and that no request left the Vost server; in Dark the chart (with a trend line and a hovered crosshair) is read for its ground pixel #121214, the legend title and value colours and the Vost Barlow Semi Condensed face; in Dark the left toolbar, a pop-out list and the favourites bar (desktop) or the drawing-tools button and its menu (phone) are measured against the reference, and so are the toolbar\'s panel openers and Panels menu, the right drawer (a bottom sheet on a phone) and the bottom dock under the chart, and the footer (each box, its order, its pop-ups and controls)',
+  description: 'Settings > Appearance > Mode: Dark is the default; picking Light repaints the app and the chart at once, and Cream repaints the Pine editor and is kept after a reload; the checks record the computed --bg, --accent, --font-ui and the body font, that the Vost Inter face loaded and that no request left the Vost server; in Dark the chart (with a trend line and a hovered crosshair) is read for its ground pixel #121214, the legend title and value colours and the Vost Barlow Semi Condensed face; in Dark the left toolbar, a pop-out list and the favourites bar are measured against the reference (desktop and phone width), and so are the toolbar\'s panel openers and Panels menu, the right drawer (a bottom sheet on a phone) and the bottom dock under the chart, and the footer (each box, its order, its pop-ups and controls)',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page, viewport } = ctx;
@@ -720,29 +720,6 @@ export const theme: Scenario = {
     });
     await ctx.step('OpenMarket left toolbar', async () => {
       const px = (v: number) => `${Math.round(v)}px`;
-      if (narrow) {
-        const trigger = page.locator('.chart-toolbar .drawing-menu > button');
-        const t = await trigger.evaluate((n) => {
-          const cs = getComputedStyle(n);
-          return { h: n.getBoundingClientRect().height, pad: `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`, radius: cs.borderTopLeftRadius };
-        });
-        expectStyle(notes, 'drawing-tools trigger height (ref 32px)', t.h, OM.mobileTriggerH);
-        expectStyle(notes, 'drawing-tools trigger padding (ref 0 10px)', t.pad, '0px 10px 0px 10px');
-        expectStyle(notes, 'drawing-tools trigger radius (ref 8px)', t.radius, OM.radius);
-        expectStyle(notes, 'rail hidden on a phone', await page.locator('.drawing-rail').count() === 0 || !(await page.locator('.drawing-rail').first().isVisible()), true);
-        await trigger.click();
-        const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-        await menu.waitFor();
-        await menu.getByRole('button', { name: 'Lines', exact: true }).click();
-        expectStyle(notes, 'menu lists Trend line', await menu.getByRole('button', { name: 'Trend line', exact: true }).isVisible(), true);
-        expectStyle(notes, 'menu lists a star', await menu.getByRole('button', { name: 'Favorite Trend line', exact: true }).isVisible(), true);
-        expectStyle(notes, 'menu lists the magnet radios', (await menu.getByRole('radiogroup', { name: 'Magnet' }).getByRole('radio').count()) > 0, true);
-        const sw = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
-        expectStyle(notes, 'no horizontal scroll (scrollWidth <= innerWidth)', sw.sw <= sw.iw, true);
-        await ctx.screenshot('openmarket-left-toolbar');
-        await page.keyboard.press('Escape');
-        return;
-      }
       const rail = page.locator('.drawing-rail');
       const r = await rail.evaluate((n) => {
         const cs = getComputedStyle(n);
@@ -824,7 +801,10 @@ export const theme: Scenario = {
         const g = document.querySelector('[data-rail-group="lines"]')!;
         const rail = g.parentElement!.getBoundingClientRect();
         const box = n.getBoundingClientRect();
-        return { minW: cs.minWidth, radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, pad: cs.paddingTop, gap: box.left - rail.right, level: box.top - g.getBoundingClientRect().top };
+        const row = g.getBoundingClientRect();
+        // A flyout too tall to start at its button ends 8px from the window's bottom instead (a phone's height).
+        const clamped = row.top + box.height > innerHeight - 8 && Math.abs(box.bottom - (innerHeight - 8)) <= 1;
+        return { minW: cs.minWidth, radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, pad: cs.paddingTop, gap: box.left - rail.right, level: clamped ? 0 : box.top - row.top };
       });
       expectStyle(notes, 'flyout min-width (ref 160px)', f.minW, '160px');
       expectStyle(notes, 'flyout radius (ref 8px)', f.radius, OM.radius);

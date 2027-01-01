@@ -514,6 +514,35 @@ describe('interval favourites', () => {
   });
 });
 
+describe('drawByHoldingIntro setting', () => {
+  async function fresh(saved?: unknown) {
+    vi.resetModules();
+    stubStorage();
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    seedRaw('prefs.v1', JSON.stringify({ providerId: 'binance', symbol: 'BTCUSDT', timeframe: '1h', bars: 100, drawByHoldingIntro: saved }));
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    return useStore;
+  }
+
+  it.each([
+    [undefined, true],
+    [false, false],
+    [true, true],
+    [null, true],
+  ])('loads a saved value of %j as %j', async (saved, want) => {
+    expect((await fresh(saved)).getState().drawByHoldingIntro).toBe(want);
+  });
+
+  it('setDrawByHoldingIntro saves to prefs.v1', async () => {
+    const useStore = await fresh();
+    useStore.getState().setDrawByHoldingIntro(false);
+    useStore.getState().flushPersist();
+    expect(stored('prefs.v1').drawByHoldingIntro).toBe(false);
+  });
+});
+
 describe('barCountdown setting', () => {
   async function fresh(saved?: unknown) {
     vi.resetModules();
@@ -1046,6 +1075,7 @@ describe('chart registry and flat prefs', () => {
     palette: 'seoul',
     look: 'flat',
     highLowLabels: false,
+    drawByHoldingIntro: false,
     pineHigherBars: 'finished',
     jobPlace: 'server',
     customTimeframes: ['2h'],

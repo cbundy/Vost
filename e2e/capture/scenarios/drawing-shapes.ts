@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe, currentTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown>; text?: string };
 type Pt = { x: number; y: number };
@@ -60,9 +60,6 @@ export const drawingShapes: Scenario = {
       return { x: b.x + b.width * f.x * 0.7, y: b.y + b.height * f.y };
     };
     const narrow = ctx.viewport === 'narrow';
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
     const dialog = page.getByRole('dialog');
 
     /** Whether a time is a bar slot: the demo's bars are floored to the timeframe, so a slot is a multiple of it. */
@@ -73,17 +70,7 @@ export const drawingShapes: Scenario = {
       return step > 0 && time % step === 0;
     };
 
-    const pickTool = async (label: string) => {
-      if (narrow) {
-        await menuBtn.tap();
-        const body = menu.locator(`#menu-group-${familyOf(label).toLowerCase()}`);
-        if ((await body.count()) === 0) await menu.locator('button.menu-group-head', { hasText: familyOf(label) }).tap();
-        await body.getByRole('button', { name: label, exact: true }).tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${familyOf(label)} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (label: string) => pickRailTool(page, familyOf(label), label, { touch: narrow });
     const draw = async (t: ToolSpec) => {
       await pickTool(t.label);
       // On a narrow screen the floating toolbar of the selected drawing covers the top of the chart, so the top row sits lower.

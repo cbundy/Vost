@@ -4,11 +4,10 @@ import { ghostFeedBars } from '../../../client/src/lib/geometry/ghostFeed.ts';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown> };
 
-const GROUP = 'Forecasting';
 const FAMILY = 'Forecasting';
 
 export const drawingBars: Scenario = {
@@ -43,21 +42,8 @@ export const drawingBars: Scenario = {
       const b = await box();
       return { x: b.x + b.width * f.x, y: b.y + (b.height - 28) * f.y };
     };
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
     const dialog = page.getByRole('dialog');
-    const pickTool = async (label: string) => {
-      if (narrow) {
-        await menuBtn.tap();
-        const btn = menu.getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await menu.getByRole('button', { name: GROUP, exact: true }).tap();
-        await btn.tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${FAMILY} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (label: string) => pickRailTool(page, FAMILY, label, { touch: narrow });
     const tap = async (p: { x: number; y: number }) => (narrow ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
     const lastYear = async () => {
       await page.getByRole('button', { name: '1Y', exact: true }).click();
@@ -159,7 +145,9 @@ export const drawingBars: Scenario = {
       });
     }
 
-    const g = [await at({ x: 0.62, y: 0.7 }), await at({ x: 0.72, y: 0.4 }), await at({ x: 0.82, y: 0.5 }), await at({ x: 0.92, y: 0.25 })];
+    // A phone's chart ends in its price scale sooner, so the ghost feed starts further left there.
+    const gx = narrow ? 0.45 : 0.62;
+    const g = [await at({ x: gx, y: 0.7 }), await at({ x: gx + 0.1, y: 0.4 }), await at({ x: gx + 0.2, y: 0.5 }), await at({ x: gx + 0.3, y: 0.25 })];
     await ctx.step('Ghost feed: point by point, ended by a double-click', async () => {
       await pickTool('Ghost feed');
       await tap(g[0]);

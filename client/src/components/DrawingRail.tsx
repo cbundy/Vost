@@ -16,21 +16,19 @@ import {
   type RailGroup,
 } from '../lib/drawingRail';
 import { IMAGE_TOOL } from '../lib/drawingImages';
-import { eyeState, HIDE_CHOICES, isHiding, type HideTarget } from '../lib/hideMenu';
+import { eyeState, type HideTarget } from '../lib/hideMenu';
 import type { ScopeKind } from '../lib/drawings';
 import { IS_MAC } from '../lib/layoutKeys';
 import { entryTip, entryTitle, magnetTitle } from '../lib/railTooltip';
 import { removeItems, type RemoveCounts, type RemoveKind } from '../lib/removeMenu';
 import { DrawingFlyout } from './DrawingFlyout';
-import { DrawingOptionsMenu, PhoneDrawingOptions } from './DrawingOptionsMenu';
+import { DrawingOptionsMenu } from './DrawingOptionsMenu';
 import { HideMenu } from './HideMenu';
 import { MagnetMenu } from './MagnetMenu';
 import { RailTooltip, useRailSlot } from './RailTooltip';
 import { useLinger } from './railPanel';
 import { RemoveMenu } from './RemoveMenu';
 import {
-  CheckIcon,
-  ChevronDownIcon,
   CrossIcon,
   CursorIcon,
   DotIcon,
@@ -39,10 +37,8 @@ import {
   EyeOffIcon,
   LockIcon,
   MagnetIcon,
-  PencilIcon,
   RailChevronIcon,
   SlidersIcon,
-  StarIcon,
   StayIcon,
   TrashIcon,
   UnlockIcon,
@@ -123,7 +119,7 @@ const magnetMode = (c: Pick<DrawingControls, 'magnet' | 'magnetStrength'>): Magn
 /** The eye's two hides and its target. */
 const eyeFlags = (c: Pick<DrawingControls, 'indicatorsHidden' | 'hidden' | 'hideTarget'>) => ({ indicatorsHidden: c.indicatorsHidden, drawingsHidden: c.hidden, target: c.hideTarget });
 
-/** The toggles under the magnet, on the rail and in the phone menu. */
+/** The toggles under the magnet. */
 function toggleList(c: DrawingControls) {
   return [
     { id: 'stay', label: 'Stay in drawing mode', icon: <StayIcon />, pressed: c.stayMode, onClick: c.onStayMode },
@@ -157,32 +153,6 @@ function RailSwitch({ toggle }: { toggle: Toggle }) {
       <RailTooltip slot={slot} tip={{ label: toggle.label, keys: [] }} />
     </>
   );
-}
-
-/** The eye's two hides in the phone menu: named, since one icon could not tell them apart. */
-function renderPhoneHides(c: DrawingControls): ReactNode {
-  return (
-    <div className="menu-hides" role="group" aria-label="Hide">
-      {HIDE_CHOICES.map((h) => {
-        const on = isHiding(eyeFlags(c), h.target);
-        return (
-          <button key={h.target} type="button" className="fly-item opt-item" aria-pressed={on} onClick={() => c.onHidePick(h.target)}>
-            <span className="opt-check">{on && <CheckIcon />}</span>
-            <span className="fly-label">{h.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** The switches in the phone menu. */
-function renderPhoneToggles(c: DrawingControls): ReactNode {
-  return toggleList(c).map((it) => (
-    <button key={it.id} type="button" className={`ghost icon rail-btn${it.pressed ? ' active' : ''}`} title={it.label} aria-label={it.label} aria-pressed={it.pressed} onClick={it.onClick}>
-      {it.icon}
-    </button>
-  ));
 }
 
 /** A press held on a rail button opens its menu; the click that ends such a press is not a click. */
@@ -612,173 +582,6 @@ export function DrawingRail(c: DrawingControls) {
       <OptionsButton c={c} />
       <div className="rail-divider" role="separator" />
       <RemoveButton c={c} />
-    </div>
-  );
-}
-
-/** Below 600px the rail is hidden; this button opens the same families, as collapsible sections, in a popover. */
-export function DrawingMenu(c: DrawingControls) {
-  const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const groups = railGroups();
-
-  useEffect(() => {
-    if (!open) return;
-    // pointerdown, not mousedown: the chart eats mousedown while a draw press is claimed.
-    const onDown = (ev: PointerEvent) => {
-      if (!wrapRef.current?.contains(ev.target as Node)) setOpen(false);
-    };
-    const onResize = () => setOpen(false);
-    document.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('resize', onResize);
-    return () => {
-      document.removeEventListener('pointerdown', onDown, true);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [open]);
-
-  /** The popover's offset from its wrapper: its left edge sits 8px from the screen's (the toolbar clips nothing but is not at the edge). */
-  const [shift, setShift] = useState({ left: 0, maxHeight: 0 });
-  const toggleMenu = () => {
-    if (!open) {
-      const r = wrapRef.current?.getBoundingClientRect();
-      if (r) setShift({ left: 8 - r.left, maxHeight: window.innerHeight - r.bottom - 14 });
-    }
-    if (!open) setExpanded(new Set(groups.filter((g) => groupPressed(g, c.tool)).map((g) => g.id)));
-    setOpen((v) => !v);
-  };
-
-  const renderRow = (e: RailEntry) => {
-    const fav = c.favorites.includes(e.key);
-    const on = entryPressed(e, c.tool, c.cursorKind);
-    return (
-      <div key={e.key} className="fly-row">
-        <button
-          type="button"
-          className={`fly-item${on ? ' active' : ''}`}
-          title={entryTitle(e, c)}
-          aria-label={e.label}
-          aria-pressed={on}
-          disabled={entryDisabled(e, c)}
-          onClick={() => {
-            setOpen(false);
-            c.onPick(e);
-          }}
-        >
-          <span className="fly-icon">{entryIcon(e)}</span>
-          <span className="fly-label">{e.label}</span>
-        </button>
-        <button
-          type="button"
-          className={`fly-star${fav ? ' on' : ''}`}
-          aria-label={`Favorite ${e.label}`}
-          aria-pressed={fav}
-          title={fav ? 'Remove from favorites' : 'Add to favorites'}
-          onClick={() => c.onToggleFavorite(e.key)}
-        >
-          <StarIcon filled={fav} />
-        </button>
-      </div>
-    );
-  };
-
-  return (
-    <div
-      className="drawing-menu"
-      ref={wrapRef}
-      onKeyDown={(e) => {
-        if (open && e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          setOpen(false);
-          btnRef.current?.focus();
-        }
-      }}
-    >
-      <button
-        ref={btnRef}
-        type="button"
-        className="ghost icon"
-        aria-haspopup="true"
-        aria-expanded={open}
-        aria-label="Drawing tools"
-        title="Drawing tools"
-        onClick={toggleMenu}
-      >
-        <PencilIcon />
-      </button>
-      {open && (
-        <div className="drawing-menu-pop" role="group" aria-label="Drawing tools menu" style={{ left: shift.left, maxHeight: shift.maxHeight }}>
-          {groups.map((g) => {
-            const isOpen = expanded.has(g.id);
-            return (
-              <div key={g.id} className="menu-group">
-                <button
-                  type="button"
-                  className={`menu-group-head${groupPressed(g, c.tool) ? ' active' : ''}`}
-                  aria-expanded={isOpen}
-                  aria-controls={`menu-group-${g.id}`}
-                  onClick={() =>
-                    setExpanded((cur) => {
-                      const next = new Set(cur);
-                      if (next.has(g.id)) next.delete(g.id);
-                      else next.add(g.id);
-                      return next;
-                    })
-                  }
-                >
-                  <span>{g.label}</span>
-                  <ChevronDownIcon />
-                </button>
-                {isOpen && (
-                  <div id={`menu-group-${g.id}`} className="menu-group-body">
-                    {g.sections.map((s) => (
-                      <div key={s.title || g.id} className="menu-section" role="group" aria-label={s.title || undefined}>
-                        {s.title && (g.sections.length > 1 || s.title !== g.label) ? <div className="fly-heading">{s.title}</div> : null}
-                        {s.entries.map(renderRow)}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {renderRow(MEASURE_ENTRY)}
-          <div className="rail-divider" role="separator" />
-          <div className="menu-switches">{renderPhoneToggles(c)}</div>
-          {renderPhoneHides(c)}
-          <PhoneDrawingOptions options={c} />
-          <div className="menu-remove" role="group" aria-label="Delete">
-            {removeItems(c.removeCounts()).map((it) => (
-              <button
-                key={it.kind}
-                type="button"
-                className="fly-item"
-                disabled={it.disabled}
-                onClick={() => {
-                  flushSync(() => setOpen(false)); // the popover leaves the DOM before a confirm() opens
-                  c.onRemove(it.kind);
-                }}
-              >
-                <span className="fly-label">{it.label}</span>
-              </button>
-            ))}
-          </div>
-          <div className="menu-magnet" role="radiogroup" aria-label="Magnet">
-            <div className="fly-heading">Magnet</div>
-            {MAGNET_MODES.map((m) => {
-              const on = magnetMode(c) === m.mode;
-              return (
-                <button key={m.mode} type="button" role="radio" aria-checked={on} className={`fly-item${on ? ' active' : ''}`} onClick={() => c.onMagnetMode(m.mode)}>
-                  <span className="fly-label">{m.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

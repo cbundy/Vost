@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
@@ -40,23 +40,9 @@ export const drawingPriceMarkers: Scenario = {
       return { x: b.x + b.width * f.x * 0.7, y: b.y + b.height * f.y };
     };
     const narrow = ctx.viewport === 'narrow';
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
     const dialog = page.getByRole('dialog');
     const click = (p: { x: number; y: number }) => (narrow ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
-    const pickTool = async (label: string) => {
-      if (narrow) {
-        await menuBtn.tap();
-        // the Text family's heading and its Text tool share a name: open by the heading, then pick inside the body
-        const body = menu.locator(`#menu-group-${familyOf(label).toLowerCase()}`);
-        if ((await body.count()) === 0) await menu.locator('button.menu-group-head', { hasText: familyOf(label) }).tap();
-        await body.getByRole('button', { name: label, exact: true }).tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${familyOf(label)} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (label: string) => pickRailTool(page, familyOf(label), label, { touch: narrow });
     const drag = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
       await page.mouse.move(a.x, a.y);
       await page.mouse.down();

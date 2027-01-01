@@ -1,13 +1,13 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 export const drawingMeasure: Scenario = {
   name: 'drawing-measure',
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Measure in the Light look: placed up, down, leftwards and near the right edge, the one-point draft, moved by its box and reshaped by either point (the colour flips), the Shift+drag selection box, a press on a stored drawing and a click that clear it, nothing stored; at 390 px it is placed by taps and moved by a finger',
+    'Measure in the Light look: placed up, down, leftwards and near the right edge, the one-point draft, moved by its box and reshaped by either point (the colour flips), Shift+drag on empty chart measuring without the tool, the Ctrl/Cmd+drag selection box, a press on a stored drawing and a click that clear it, nothing stored; at 390 px it is placed by taps and moved by a finger',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -28,22 +28,12 @@ export const drawingMeasure: Scenario = {
       return { x: b.x + b.width * fx, y: b.y + b.height * fy };
     };
     const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-    /** Picks the measure by its own button (a row of its own in the phone menu), any other tool through its family. */
+    /** Picks the measure by its own button, any other tool through its family. */
     const pickTool = async (name: string, family?: string) => {
-      if (narrow) {
-        await page.getByRole('button', { name: 'Drawing tools', exact: true }).tap();
-        const item = menu.locator('.fly-row').getByRole('button', { name, exact: true });
-        if (family && !(await item.isVisible())) await menu.getByRole('button', { name: family, exact: true }).tap();
-        await item.tap();
-        return;
-      }
-      if (!family) {
-        await rail.getByRole('button', { name, exact: true }).click();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${family} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name, exact: true }).click();
+      if (family) return pickRailTool(page, family, name, { touch: narrow });
+      const btn = rail.getByRole('button', { name, exact: true });
+      if (narrow) await btn.tap();
+      else await btn.click();
     };
     /** The Light look, without the bar countdown: its ticking changes the price axis, so no two shots would compare. */
     const lightLook = async () => {
@@ -178,15 +168,50 @@ export const drawingMeasure: Scenario = {
       await ctx.screenshot('right-edge');
     });
 
-    await ctx.step('Shift+drag on empty chart still draws the selection box', async () => {
-      check('the measure is shown', (await cursorAt(0.8, 0.48)) === 'move');
+    await ctx.step('Shift+drag on empty chart draws a Measure that stays after release', async () => {
+      await page.keyboard.press('Escape');
+      /** The legend of the bar at a fixed spot: its date changes if the chart pans. Not a screenshot, as the price axis's width varies by a few pixels. */
+      const barThere = async () => {
+        await cursorAt(0.49, 0.9);
+        return page.locator('.legend-head').first().innerText();
+      };
+      const before = await barThere();
       await page.keyboard.down('Shift');
+      await dragOn([0.4, 0.6], [0.6, 0.4], true);
+      await ctx.screenshot('shift-drag');
+      await page.mouse.up();
+      await page.keyboard.up('Shift');
+      check('a move cursor over its box, after the release', (await cursorAt(0.5, 0.5)) === 'move');
+      check('nothing stored', (await stored()).length === 0);
+      await page.keyboard.press('Escape');
+      check('Escape cleared it', (await cursorAt(0.5, 0.5)) !== 'move');
+      check('the chart did not pan', (await barThere()) === before);
+    });
+
+    await ctx.step('a Shift press released without a drag leaves no measure and no draft', async () => {
+      const p = await at(0.4, 0.6);
+      await page.keyboard.down('Shift');
+      await page.mouse.click(p.x, p.y);
+      await page.keyboard.up('Shift');
+      // A draft left waiting would end wherever the pointer last was on the chart, so these two shots would differ.
+      await cursorAt(0.6, 0.4);
+      const first = await away();
+      await cursorAt(0.8, 0.2);
+      check('nothing follows the pointer afterwards', first.equals(await away()));
+    });
+
+    await ctx.step('Ctrl+drag (Cmd on a Mac) on empty chart draws the selection box', async () => {
+      await page.keyboard.down('Shift');
+      await dragOn([0.4, 0.6], [0.6, 0.4]);
+      await page.keyboard.up('Shift');
+      check('the measure is shown', (await cursorAt(0.5, 0.5)) === 'move');
+      await page.keyboard.down('ControlOrMeta');
       await dragOn([0.08, 0.2], [0.25, 0.35], true);
       await ctx.screenshot('selection-box');
       await page.mouse.up();
-      await page.keyboard.up('Shift');
+      await page.keyboard.up('ControlOrMeta');
       check('nothing stored by it', (await stored()).length === 0);
-      check('the measure is gone', (await cursorAt(0.8, 0.48)) !== 'move');
+      check('the measure is gone', (await cursorAt(0.5, 0.5)) !== 'move');
     });
 
     await ctx.step('a press on a stored drawing clears it and drags the drawing', async () => {

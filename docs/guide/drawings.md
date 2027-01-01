@@ -6,7 +6,7 @@ A rail beside the chart holds the drawing tools, one button per family of tools.
 
 ## In the OpenMarket theme
 
-A button with a small triangle in its corner has a list or menu behind it: point at the button and an arrow appears beside it to open it. Hovering a button, or reaching it with the keyboard, names it, with its shortcut as key caps. The selected tool is lit, in the rail and in the favourites bar, as are the magnet and lock buttons while they are on. On a phone the rail is hidden and the **Drawing tools** button in the chart's toolbar holds the tools.
+A button with a small triangle in its corner has a list or menu behind it: point at the button and an arrow appears beside it to open it. Hovering a button, or reaching it with the keyboard, names it, with its shortcut as key caps. The selected tool is lit, in the rail and in the favourites bar, as are the magnet and lock buttons while they are on. The rail shows at every screen width, phones included (see [On phones](#on-phones)).
 
 ![The rail, the Lines list and the favourites bar](../evidence/theme/theme-openmarket-left-toolbar-desktop.png)
 
@@ -28,7 +28,7 @@ Each button shows the tool you used last from its family (the first one at first
 
 ![Each family's list](../evidence/drawing-rail/drawing-rail-families.png)
 
-Below a divider, **Measure** has a button of its own: click it to measure (see [Tools](#tools)). It has no list, and can be starred from the phone menu or picked from the search box like any tool.
+Below a divider, **Measure** has a button of its own: click it to measure (see [Tools](#tools)). It has no list (and so no star), and can be picked from the search box like any tool; a Measure favourited earlier stays in the [favourites bar](#favourites).
 
 Open a family's list with the arrow that shows beside its button on hover, a long press (half a second) or **ArrowRight** while the button has focus. The list groups tools under headings. Click a tool to pick it, which also makes it the family's button. Only one list is open at a time. An outside click or resizing the window closes it. A line divides each section from the one above, and a tool with a keyboard shortcut shows it beside its name.
 
@@ -98,7 +98,7 @@ Click the star beside a tool to favourite it; the list stays open. Favourites sh
 - A selected line shows its price on the price axis and its time on the time axis.
 - **Text** and **Anchored text**: click the chart and type a note in place. Enter adds a line, Ctrl+Enter (Cmd+Enter) saves, Escape cancels. Double-click a note to edit it. Anchored text keeps its spot on the pane when the chart moves. The same list adds **Note** and **Anchored note** (a pin whose text pops up on hover and stays open after a click), **Callout** (a text box with a pointer to a bar) and **Comment** (a speech bubble). See [Text and notes](drawing-annotations.md).
 - **Anchored VWAP**, **Fixed range volume profile** and **Anchored volume profile** (the Volume-based section of the Forecasting list): the volume-weighted average price with optional bands, and a histogram of traded volume with its point of control and value area. See [Volume-based tools](drawing-volume.md).
-- **Measure**: drag, or click then click, between two points. A pale box (green up, red down) spans the bars from the first to the second, with a dashed line at the start price, a ring at the start and a dot at the end. The card beside the end point shows the price change and percent, then the bars, the elapsed time and the volume traded in them. Both prices and both times are marked on the axes and the rest of the chart is faded. With the Cursor, drag inside the box to move the whole measure, or drag the ring or the dot to change one end. It is temporary: never saved and not in undo, and it clears on a press anywhere else on the chart, Escape or a rail pick. To keep a measurement, use **Price range**, **Date range** or **Date and price range**: saved tools in the Ranges section of the Forecasting list (see [Forecasting and measuring tools](drawing-forecast.md#measurers)).
+- **Measure**: drag, or click then click, between two points. A pale box (green up, red down) spans the bars from the first to the second, with a dashed line at the start price, a ring at the start and a dot at the end. The card beside the end point shows the price change and percent, then the bars, the elapsed time and the volume traded in them. Both prices and both times are marked on the axes and the rest of the chart is faded. With the Cursor, drag inside the box to move the whole measure, or drag the ring or the dot to change one end. With the Cursor you can also hold **Shift** and drag on empty chart to measure without picking the tool; the measure stays after you let go. It is temporary: never saved and not in undo, and it clears on a press anywhere else on the chart, Escape or a rail pick. To keep a measurement, use **Price range**, **Date range** or **Date and price range**: saved tools in the Ranges section of the Forecasting list (see [Forecasting and measuring tools](drawing-forecast.md#measurers)).
 
 ![The line tools](../evidence/drawing-lines/drawing-lines-all-desktop.png)
 
@@ -127,7 +127,7 @@ Click a drawing to select it, drag to move it and drag a handle to resize it. De
 
 The rail also has:
 
-- **Magnet**: snaps points to a bar's time and its open, high, low or close (a horizontal line snaps price only and a vertical line snaps time only). The button switches it off or on again with the strength you chose last (weak at first), and shows a W or an S on its icon. The arrow that shows beside it on hover (or a long press, or the right arrow key) opens a menu of **Off**, **Weak magnet** and **Strong magnet**. The strong magnet snaps to the nearest open, high, low or close of the bar under the pointer, however far away. The weak magnet snaps only when the pointer is within about 10 pixels of one of those values and otherwise leaves the point where you put it. On a phone the same three modes sit in the drawing menu.
+- **Magnet**: snaps points to a bar's time and its open, high, low or close (a horizontal line snaps price only and a vertical line snaps time only). The button switches it off or on again with the strength you chose last (weak at first), and shows a W or an S on its icon. The arrow that shows beside it on hover (or a long press, or the right arrow key) opens a menu of **Off**, **Weak magnet** and **Strong magnet**. The strong magnet snaps to the nearest open, high, low or close of the bar under the pointer, however far away. The weak magnet snaps only when the pointer is within about 10 pixels of one of those values and otherwise leaves the point where you put it.
 - **Stay in drawing mode**: after each drawing the tool stays picked, so the next press starts another one. Escape or picking another tool returns to the cursor, and the Measure still goes back to the cursor after one use.
 - **Lock**: no drawing can be moved or resized, and none shows handles. You can still select, right-click and delete them. Turning it off restores each drawing's own lock (see the right-click menu).
 - **The eye**: hides what is on the price chart, without deleting anything. At rest it is struck through, and a click hides the indicators drawn on the price chart (**Hide onchart indicators**). While something is hidden the eye is open and pressed, and a click shows everything again. The arrow that shows beside it on hover (or a long press, or the right arrow key) opens a menu of the [two hides](#the-eye-menu).
@@ -142,7 +142,7 @@ The rail scrolls when the window is short.
 
 ### The eye menu
 
-The menu has two choices, each with a check mark while it is on. Picking one switches it on or off, and makes it what a click on the eye hides from then on. Both hides and that choice are remembered. **ArrowUp**, **ArrowDown**, **Home** and **End** move through the menu, **Escape** or **ArrowLeft** closes it. On a phone the drawing menu has the two choices as switches.
+The menu has two choices, each with a check mark while it is on. Picking one switches it on or off, and makes it what a click on the eye hides from then on. Both hides and that choice are remembered. **ArrowUp**, **ArrowDown**, **Home** and **End** move through the menu, **Escape** or **ArrowLeft** closes it. On a phone, press and hold the eye to open the menu.
 
 - **Hide onchart indicators**: every indicator without a pane of its own (moving averages, Volume, TradingView scripts that only draw on the price) is taken off every chart. Its row in the legend stays, dimmed, and the row's own eye still shows and hides that one indicator. Indicators with their own pane, such as RSI and MACD, stay. Turning the hide off brings back exactly what showed before.
 - **Hide all drawings**: hides every drawing and turns the drawing tools off.
@@ -153,7 +153,7 @@ The menu has two choices, each with a check mark while it is on. Picking one swi
 
 ### Drawing options
 
-The sliders button under the eye opens a menu (click it, or press the right arrow key while it has focus; **Escape** closes it). On a phone the drawing menu lists the same items. All the settings are remembered.
+The sliders button under the eye opens a menu (click it, or press the right arrow key while it has focus; **Escape** closes it). On a phone, tap the button. All the settings are remembered.
 
 - **Drag to place points** (on at first): press, drag and release places a drawing's first two points. With it off a release never places a point, so you click or tap each one. **Brush** and **Highlighter** are always drawn by dragging, and the **Image** tool is still sized by dragging. This switch was called Draw by holding before; your choice is kept.
 - **Draw by holding** (on at first): hold still on the chart and draw one stroke to get a drawing. See [Draw by holding](#draw-by-holding).
@@ -187,7 +187,7 @@ With the cursor (no drawing tool picked), press on empty chart, hold still for a
 
 - **Tab** straight afterwards swaps the drawing for the next thing the stroke could be (a trend line for a ray, a retracement for a path). Press it again to go on round.
 - **Escape** straight afterwards removes it. Both keys stop doing this once you press anywhere, pick a tool or change the selection. Escape while you are still drawing drops the stroke.
-- A press that moves before the hold is over pans the chart as usual, and a press on a drawing still selects or drags it. **Shift** keeps drawing its [selection box](#selecting-several-drawings).
+- A press that moves before the hold is over pans the chart as usual, and a press on a drawing still selects or drags it. **Shift** still draws a **Measure** and **Ctrl** (**Cmd** on a Mac) the [selection box](#selecting-several-drawings); neither starts a stroke.
 - With a finger it works the same way, and a second finger cancels the stroke. While the switch is on, a long press on empty chart starts a stroke instead of opening the chart's menu.
 - It does nothing while drawings are hidden or the chart has no data.
 
@@ -203,6 +203,14 @@ With the cursor (no drawing tool picked), press on empty chart, hold still for a
 
 ![A zig-zag over the trend line](../evidence/draw-by-holding/draw-by-holding-scribble-desktop.png)
 
+Each time Vost opens, a **Draw by holding** box shows these strokes and keys in moving pictures. Close it with its close button, **Escape** or a click outside it; it is back the next time you open Vost. To stop that, turn off **Show Draw by holding at start** in Settings > Charts (or in the [command palette](getting-started.md#command-palette)). That switch is about the box only: **Draw by holding** in Drawing options turns the gesture itself on and off. With your system set to reduce motion, the pictures stand still.
+
+![The Draw by holding box](../evidence/draw-by-holding-intro/draw-by-holding-intro-light-desktop.png)
+
+![The cards turning rough strokes into drawings](../evidence/draw-by-holding-intro/draw-by-holding-intro.gif)
+
+![The box on a phone, in Dark](../evidence/draw-by-holding-intro/draw-by-holding-intro-dark-narrow.png)
+
 ### Remove menu
 
 The trash button lists what it can remove from the chart, with a live count on each item:
@@ -213,15 +221,15 @@ The trash button lists what it can remove from the chart, with a live count on e
 - **Remove N Off-chart Indicators**: those with their own pane below the price, such as RSI and MACD.
 - **Remove All**: the drawings and the indicators, after one confirm.
 
-An item with nothing to remove is off. Removing indicators asks first and **cannot be undone**; after **Remove All**, undo brings back only the drawings. **ArrowUp**, **ArrowDown**, **Home** and **End** move through the menu, **Enter** picks and **Escape** closes it. On a phone the drawing menu lists the same five items.
+An item with nothing to remove is off. Removing indicators asks first and **cannot be undone**; after **Remove All**, undo brings back only the drawings. **ArrowUp**, **ArrowDown**, **Home** and **End** move through the menu, **Enter** picks and **Escape** closes it. On a phone, tap the trash button to open it.
 
 ![The Remove menu](../evidence/drawing-manage/drawing-manage-remove-menu-desktop.png)
 
-![The Remove items in the phone's drawing menu](../evidence/drawing-manage/drawing-manage-remove-menu-narrow.png)
+![The Delete menu on a phone](../evidence/drawing-manage/drawing-manage-remove-menu-narrow.png)
 
 ## Selecting several drawings
 
-**Shift+click** a drawing to add it to the selection, or to take it out when it is already in. **Shift+drag** on empty chart draws a selection box (any direction) and selects every drawing that lies wholly inside it, added to what is selected already; the chart does not pan while you drag the box. A horizontal line counts when its price is inside the box and a vertical line when its time is. A click on empty chart clears the selection. On touch there is no Shift, so only one drawing is selected at a time.
+**Shift+click** a drawing to add it to the selection, or to take it out when it is already in. **Ctrl+drag** (**Cmd+drag** on a Mac) on empty chart draws a selection box (any direction) and selects every drawing that lies wholly inside it, added to what is selected already; the chart does not pan while you drag the box. A horizontal line counts when its price is inside the box and a vertical line when its time is. A click on empty chart clears the selection. On touch there is no Shift or Ctrl, so only one drawing is selected at a time.
 
 ![A selection box and the three drawings it selects](../evidence/drawing-manage/drawing-manage-box-desktop.png)
 
@@ -353,6 +361,8 @@ Pictures added with the [Image tool](drawing-annotations.md#image) are kept on t
 
 ## On phones
 
-Below 600px the chart toolbar has a **Drawing tools** button that opens the same families as collapsible sections (the one holding the current tool is open), each tool with its star. **Measure** is a row of its own after the families, and the switches are below it. Picking a tool closes the menu, and Escape closes it too. Tap, tap places a line. One-finger pan and pinch zoom work as before in cursor mode.
+The rail beside the chart is the same as on a wider screen. Tap a button to pick its tool. Press and hold a family's button to open its list, each tool with its star; the magnet and the eye open their menus the same way. The other buttons, Drawing options and Delete work with a tap. On a short screen, such as a phone held sideways, swipe the rail to reach the buttons at the bottom. Tap, tap places a line. One-finger pan and pinch zoom work as before in cursor mode.
 
-![Drawing tools on a phone](../evidence/drawing-rail/drawing-rail-menu-lines-narrow.png)
+![The drawing rail on a phone](../evidence/drawing-rail/drawing-rail-rail-narrow.png)
+
+![The lines list opened by a long press on a phone](../evidence/drawing-rail/drawing-rail-flyout-lines-narrow.png)

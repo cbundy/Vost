@@ -122,6 +122,18 @@ describe('ranking', () => {
     expect(useStore.getState().barCountdown).toBe(before);
   });
 
+  it('lists the Draw by holding box switch, which flips the pref', async () => {
+    const { all, useStore } = await setup();
+    const toggle = all.find((c) => c.id === 'toggle:drawByHoldingIntro');
+    if (toggle?.kind !== 'toggle') throw new Error('not a switch');
+    expect(toggle.label).toBe('Show Draw by holding at start');
+    const before = useStore.getState().drawByHoldingIntro;
+    expect(toggle.isOn()).toBe(before);
+    toggle.run();
+    expect(useStore.getState().drawByHoldingIntro).toBe(!before);
+    expect(toggle.isOn()).toBe(!before);
+  });
+
   it('offers only the ask row for unknown text, once the market search has answered', async () => {
     const { paletteSections, all, actions } = await setup();
     expect(paletteSections('zzqq', all, [], true, actions)).toEqual([]);

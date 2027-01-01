@@ -3,7 +3,7 @@ import type { Scenario } from '../scenario.ts';
 import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { storedSources } from '../saved.ts';
-import { clickChevron } from '../rail.ts';
+import { clickChevron, pickRailTool } from '../rail.ts';
 
 type Anchor = { time: number; price: number };
 type Stored = { id: string; tool: string; anchors: Anchor[]; name?: string; locked?: boolean };
@@ -16,7 +16,7 @@ const RECT2 = [{ x: 0.7, y: 0.45 }, { x: 0.95, y: 0.7 }];
 export const drawingManage: Scenario = {
   name: 'drawing-manage',
   keepPrefs: true,
-  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Shift+drag box) to move, lock, order, copy, paste and delete them together, the rail eye (on-chart indicators and all drawings hidden, its menu, kept across a reload), the rail Delete menu (live counts; tools, off-chart indicators, everything), and the Objects side panel (sources, the selection bar, a drawing\'s properties, Show on, locate, select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
+  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Ctrl/Cmd+drag box) to move, lock, order, copy, paste and delete them together, the rail eye (on-chart indicators and all drawings hidden, its menu, kept across a reload), the rail Delete menu (live counts; tools, off-chart indicators, everything), and the Objects side panel (sources, the selection bar, a drawing\'s properties, Show on, locate, select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -55,19 +55,7 @@ export const drawingManage: Scenario = {
 
     const countIs = async (n: number) => (await stored()).length === n;
     const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const toolMenu = page.getByRole('group', { name: 'Drawing tools menu' });
-    const pickTool = async (group: string, label: string) => {
-      if (narrow) {
-        await menuBtn.click();
-        const btn = toolMenu.locator('.fly-row').getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await toolMenu.locator('button.menu-group-head', { hasText: group }).click();
-        await btn.click();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${group} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (group: string, label: string) => pickRailTool(page, group, label);
     const draw = async (group: string, label: string, pts: { x: number; y: number }[]) => {
       await pickTool(group, label);
       const [a, b] = await Promise.all(pts.map(at));
@@ -333,7 +321,8 @@ export const drawingManage: Scenario = {
       // Deselect first: the floating toolbar would take a right-click.
       await page.mouse.click(box.x + box.width * 0.05, box.y + box.height * 0.95);
       const onScreen = await (async () => {
-        for (let y = box.y + 60; y < box.y + box.height - 40; y += 6) {
+        // A phone's chart is narrow enough that the legend reaches the middle of it: start below the legend there.
+        for (let y = box.y + (narrow ? 120 : 60); y < box.y + box.height - 40; y += 6) {
           await page.mouse.click(plot.x + plot.width / 2, y, { button: 'right' });
           await menu.waitFor();
           const name = await menu.getAttribute('aria-label');
@@ -392,27 +381,27 @@ export const drawingManage: Scenario = {
         await page.locator('.pane-legend').first().waitFor();
       };
       if (narrow) {
-        const sws = async (name: string) => {
-          if ((await menuBtn.getAttribute('aria-expanded')) !== 'true') await menuBtn.click();
-          const b = toolMenu.getByRole('button', { name, exact: true });
-          await b.scrollIntoViewIfNeeded();
-          return b;
-        };
-        const state = async (name: string) => (await sws(name)).getAttribute('aria-pressed');
-        check('the phone menu has both hides, off', (await state('Hide onchart indicators')) === 'false' && (await state('Hide all drawings')) === 'false');
-        await (await sws('Hide onchart indicators')).click();
-        await (await sws('Hide all drawings')).click();
-        check('both are on', (await state('Hide onchart indicators')) === 'true' && (await state('Hide all drawings')) === 'true');
-        await ctx.screenshot('eye-phone-switches');
-        await page.keyboard.press('Escape');
-        check('the two on-chart rows are dimmed and the RSI pane stays', (await dimmed()) === 2 && (await panes()) === 1);
+        const eye = rail.locator('[data-rail-group="hide"] > .rail-btn');
+        const hide = page.getByRole('menu', { name: 'Hide', exact: true });
+        const row = (name: string) => hide.getByRole('menuitemcheckbox', { name, exact: true });
+        const pressed = async () => (await eye.getAttribute('aria-pressed')) === 'true';
+        check('the eye rests not pressed', !(await pressed()));
+        await eye.click();
+        check('a click hides the on-chart indicators', (await pressed()) && (await dimmed()) === 2 && (await panes()) === 1);
+        await eye.hover();
+        await page.mouse.down();
+        await hide.waitFor();
+        await page.mouse.up();
+        check('a long press opens both hides', (await row('Hide onchart indicators').getAttribute('aria-checked')) === 'true' && (await row('Hide all drawings').getAttribute('aria-checked')) === 'false');
+        await ctx.screenshot('eye-phone-menu');
+        await row('Hide all drawings').click();
+        await hide.waitFor({ state: 'detached' });
+        check('the drawing tools are off', await rail.getByRole('button', { name: 'Trend line', exact: true }).isDisabled());
         await ctx.screenshot('eye-phone-hidden');
         await reload();
-        check('both hides survive a reload', (await state('Hide onchart indicators')) === 'true' && (await state('Hide all drawings')) === 'true');
-        await (await sws('Hide onchart indicators')).click();
-        await (await sws('Hide all drawings')).click();
-        await page.keyboard.press('Escape');
-        check('nothing is dimmed again', (await dimmed()) === 0);
+        check('both hides survive a reload', (await pressed()) && (await dimmed()) === 2 && (await rail.getByRole('button', { name: 'Trend line', exact: true }).isDisabled()));
+        await eye.click();
+        check('a click shows everything', !(await pressed()) && (await dimmed()) === 0);
       } else {
         const eye = rail.locator('[data-rail-group="hide"] > .rail-btn');
         const chevron = rail.getByRole('button', { name: 'Open Hide options', exact: true });
@@ -499,20 +488,18 @@ export const drawingManage: Scenario = {
         await eye.click();
       }
 
-      const removeBtn = rail.getByRole('button', { name: 'Delete', exact: true });
-      const list = narrow ? page.getByRole('group', { name: 'Delete', exact: true }) : page.getByRole('menu', { name: 'Delete', exact: true });
-      const entry = (name: string) => list.getByRole(narrow ? 'button' : 'menuitem', { name, exact: true });
+      const removeBtn = page.getByRole('button', { name: 'Delete', exact: true });
+      const list = page.getByRole('menu', { name: 'Delete', exact: true });
+      const entry = (name: string) => list.getByRole('menuitem', { name, exact: true });
       const open = async () => {
-        if (narrow) await page.getByRole('button', { name: 'Drawing tools', exact: true }).click();
-        else await removeBtn.click();
+        await removeBtn.click();
         await list.waitFor();
-        if (narrow) await list.scrollIntoViewIfNeeded();
       };
       const close = async () => {
         await page.keyboard.press('Escape');
         await list.waitFor({ state: 'detached' });
       };
-      const labels = async () => (await list.getByRole(narrow ? 'button' : 'menuitem').allTextContents()).join();
+      const labels = async () => (await list.getByRole('menuitem').allTextContents()).join();
       const expectLabels = async (what: string, ...expected: string[]) => {
         const got = await labels();
         check(what, got === [...expected, 'Remove All'].join(), got);
@@ -532,19 +519,17 @@ export const drawingManage: Scenario = {
 
       await open();
       await expectLabels('live counts with one sub pane', 'Remove 1 Tool', 'Remove 3 Indicators', 'Remove 2 On-chart Indicators', 'Remove 1 Off-chart Indicator');
-      if (!narrow) {
-        check('focus starts on the first item', await entry('Remove 1 Tool').evaluate((el) => el === document.activeElement));
-        await page.keyboard.press('End');
-        check('End goes to Remove All', await entry('Remove All').evaluate((el) => el === document.activeElement));
-        await page.keyboard.press('ArrowDown');
-        check('ArrowDown wraps to the first', await entry('Remove 1 Tool').evaluate((el) => el === document.activeElement));
-        const box = await list.boundingBox();
-        const vp = page.viewportSize()!;
-        check('the menu is inside the viewport', !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box));
-      }
+      check('focus starts on the first item', await entry('Remove 1 Tool').evaluate((el) => el === document.activeElement));
+      await page.keyboard.press('End');
+      check('End goes to Remove All', await entry('Remove All').evaluate((el) => el === document.activeElement));
+      await page.keyboard.press('ArrowDown');
+      check('ArrowDown wraps to the first', await entry('Remove 1 Tool').evaluate((el) => el === document.activeElement));
+      const box = await list.boundingBox();
+      const vp = page.viewportSize()!;
+      check('the menu is inside the viewport', !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box));
       await ctx.screenshot('remove-menu');
       await close();
-      if (!narrow) check('Escape puts focus back on the button', await removeBtn.evaluate((el) => el === document.activeElement));
+      check('Escape puts focus back on the button', await removeBtn.evaluate((el) => el === document.activeElement));
 
       check('the indicator confirm names the count', (await choose('Remove 1 Off-chart Indicator', false)) === 'Remove 1 indicator from this chart?');
       check('a refused confirm keeps the pane', (await page.locator('.pane-legend').count()) === 1);
@@ -564,7 +549,7 @@ export const drawingManage: Scenario = {
       check('the drawings are gone', (await stored()).length === 0);
       await open();
       await expectLabels('nothing left', 'Remove 0 Tools', 'Remove 0 Indicators', 'Remove 0 On-chart Indicators', 'Remove 0 Off-chart Indicators');
-      check('every item is disabled', (await list.getByRole(narrow ? 'button' : 'menuitem', { disabled: true }).count()) === 5);
+      check('every item is disabled', (await list.getByRole('menuitem', { disabled: true }).count()) === 5);
       await ctx.screenshot('remove-menu-empty');
       await close();
       await page.keyboard.press('Control+z');
@@ -640,28 +625,8 @@ export const drawingManage: Scenario = {
       check('unlocked', (await stored())[0].locked === undefined);
     });
 
-    /** A rail switch (on the phone, a button of the drawing menu, which is closed again after a click). */
+    /** A rail switch: clicks it, or reads whether it is pressed. */
     const sw = async (name: string, action: 'click' | 'state' = 'click') => {
-      if (narrow) {
-        await menuBtn.click();
-        if (name === 'Magnet') {
-          // the phone menu has the magnet's modes, not a toggle: pressed is "Off" not being the checked one
-          const off = toolMenu.getByRole('radio', { name: 'Off', exact: true });
-          const v = (await off.getAttribute('aria-checked')) === 'false' ? 'true' : 'false';
-          if (action === 'click') await off.click();
-          await page.keyboard.press('Escape');
-          return action === 'state' ? v : null;
-        }
-        const b = toolMenu.getByRole('button', { name, exact: true });
-        if (action === 'state') {
-          const v = await b.getAttribute('aria-pressed');
-          await page.keyboard.press('Escape');
-          return v;
-        }
-        await b.click();
-        await page.keyboard.press('Escape');
-        return null;
-      }
       const b = rail.getByRole('button', { name, exact: true });
       if (action === 'state') return b.getAttribute('aria-pressed');
       await b.click();
@@ -713,19 +678,16 @@ export const drawingManage: Scenario = {
       await drag(a1, a2);
       await drag(b1, b2);
       check('two more stored without picking again', await countIs(3));
-      if (!narrow) check('Trend line still pressed', (await rail.getByRole('button', { name: 'Trend line', exact: true }).getAttribute('aria-pressed')) === 'true');
+      check('Trend line still pressed', (await rail.getByRole('button', { name: 'Trend line', exact: true }).getAttribute('aria-pressed')) === 'true');
       await ctx.screenshot('stay-mode');
       await page.keyboard.press('Escape');
-      if (!narrow) check('Escape returns to Cross', (await rail.getByRole('button', { name: 'Cross', exact: true }).getAttribute('aria-pressed')) === 'true');
+      check('Escape returns to Cross', (await rail.getByRole('button', { name: 'Cross', exact: true }).getAttribute('aria-pressed')) === 'true');
       await undoTo(1);
-      if (narrow) {
-        await menuBtn.click();
-        await toolMenu.getByRole('button', { name: 'Measure', exact: true }).click();
-      } else await rail.getByRole('button', { name: 'Measure', exact: true }).click();
+      await rail.getByRole('button', { name: 'Measure', exact: true }).click();
       await drag(a1, a2);
       await drag(b1, b2);
       check('a Measure stores nothing', await countIs(1));
-      if (!narrow) check('the Measure went back to the cursor', (await rail.getByRole('button', { name: 'Cross', exact: true }).getAttribute('aria-pressed')) === 'true');
+      check('the Measure went back to the cursor', (await rail.getByRole('button', { name: 'Cross', exact: true }).getAttribute('aria-pressed')) === 'true');
       await sw('Stay in drawing mode');
       check('Stay off', (await sw('Stay in drawing mode', 'state')) === 'false');
       await page.keyboard.press('Escape');
@@ -740,22 +702,10 @@ export const drawingManage: Scenario = {
         return [c.open, c.high, c.low, c.close];
       };
       const pickMode = async (name: string) => {
-        if (narrow) {
-          await menuBtn.click();
-          await toolMenu.getByRole('radio', { name, exact: true }).click();
-          await page.keyboard.press('Escape');
-          return;
-        }
         await clickChevron(rail.getByRole('button', { name: 'Open Magnet modes', exact: true }));
         await page.getByRole('menuitemradio', { name, exact: true }).click();
       };
       const modeChecked = async (name: string) => {
-        if (narrow) {
-          await menuBtn.click();
-          const v = await toolMenu.getByRole('radio', { name, exact: true }).getAttribute('aria-checked');
-          await page.keyboard.press('Escape');
-          return v === 'true';
-        }
         await clickChevron(rail.getByRole('button', { name: 'Open Magnet modes', exact: true }));
         const v = await page.getByRole('menuitemradio', { name, exact: true }).getAttribute('aria-checked');
         await page.keyboard.press('Escape');
@@ -772,7 +722,7 @@ export const drawingManage: Scenario = {
       const f2 = await at({ x: 0.6, y: 0.9 });
 
       await pickMode('Weak magnet');
-      if (!narrow) check('title says weak', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('data-tip')) === 'Magnet: Weak magnet');
+      check('title says weak', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('data-tip')) === 'Magnet: Weak magnet');
       check('Magnet pressed', (await sw('Magnet', 'state')) === 'true');
       const far = await trend(f1, f2);
       for (const [i, a] of far.entries()) {
@@ -914,7 +864,7 @@ export const drawingManage: Scenario = {
       check('undo brings them back', (await stored()).length === 3);
     });
 
-    await ctx.step('select several drawings: Shift+click adds and removes, a Shift+drag box selects, and the group moves, orders, copies and deletes together', async () => {
+    await ctx.step('select several drawings: Shift+click adds and removes, a Ctrl/Cmd+drag box selects, and the group moves, orders, copies and deletes together', async () => {
       const list = await stored();
       check('trend line and two rectangles', list.map((d) => d.tool).join() === 'trendLine,rectangle,rectangle');
       const [r1a, r1b] = await Promise.all(RECT1.map(at));
@@ -938,12 +888,12 @@ export const drawingManage: Scenario = {
       };
       const boxA = await at({ x: 0.05, y: 0.12 });
       const boxB = await at({ x: 0.98, y: 0.95 });
-      /** Selects all three with a Shift+drag box. */
+      /** Selects all three with a Ctrl/Cmd+drag box. */
       const boxAll = async () => {
         await page.mouse.click(empty.x, empty.y);
-        await page.keyboard.down('Shift');
+        await page.keyboard.down('ControlOrMeta');
         await drag(boxA, boxB);
-        await page.keyboard.up('Shift');
+        await page.keyboard.up('ControlOrMeta');
       };
 
       await page.mouse.click(empty.x, empty.y);
@@ -959,13 +909,13 @@ export const drawingManage: Scenario = {
 
       await page.mouse.click(empty.x, empty.y);
       const still = await shot();
-      await page.keyboard.down('Shift');
+      await page.keyboard.down('ControlOrMeta');
       await page.mouse.move(boxA.x, boxA.y);
       await page.mouse.down();
       await page.mouse.move(boxB.x, boxB.y, { steps: 12 });
       await ctx.screenshot('box');
       await page.mouse.up();
-      await page.keyboard.up('Shift');
+      await page.keyboard.up('ControlOrMeta');
       check('the box selected all three', (await title(edge2)) === '3 drawings');
       const names = (await menu.getByRole('menuitem').allTextContents()).join(',');
       check('no Settings or Rename for several', names === 'Clone,Copy,Lock,Hide,Bring to front,Bring forward,Send backward,Send to back,Delete', names);
