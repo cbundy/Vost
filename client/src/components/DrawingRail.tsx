@@ -19,7 +19,7 @@ import { IMAGE_TOOL } from '../lib/drawingImages';
 import { eyeState, type HideTarget } from '../lib/hideMenu';
 import type { ScopeKind } from '../lib/drawings';
 import { IS_MAC } from '../lib/layoutKeys';
-import { entryTip, entryTitle, magnetTitle } from '../lib/railTooltip';
+import { entryTip, entryTitle, magnetTitle, measureTip } from '../lib/railTooltip';
 import { removeItems, type RemoveCounts, type RemoveKind } from '../lib/removeMenu';
 import { DrawingFlyout } from './DrawingFlyout';
 import { DrawingOptionsMenu } from './DrawingOptionsMenu';
@@ -455,7 +455,7 @@ function MeasureButton({ c }: { c: DrawingControls }) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const slot = useRailSlot(btnRef);
   const pressed = entryPressed(MEASURE_ENTRY, c.tool, c.cursorKind);
-  const tip = entryTip(MEASURE_ENTRY, c, IS_MAC);
+  const tip = measureTip();
   return (
     <div className="rail-group" data-rail-group="measure" style={slot.style} {...slot.slot}>
       <button
