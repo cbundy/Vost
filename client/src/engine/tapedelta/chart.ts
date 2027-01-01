@@ -1,4 +1,7 @@
-/** An `IChartApi` on one TapeDelta chart: the price pane is TapeDelta's, every other part a stand-in (`inert.ts`). */
+/**
+ * An `IChartApi` on one TapeDelta chart: the price pane and its first series are TapeDelta's, every other part a stand-in
+ * (`inert.ts`). The shared overlay goes over it in `index.ts`.
+ */
 import type {
   ChartOptions,
   DeepPartial,
@@ -11,10 +14,10 @@ import type {
   Time,
 } from 'lightweight-charts';
 import type { ChartEngine as Engine, ChartPointerEvent } from 'kline-orderbook-chart';
-import { makeHandle } from './handle';
-import { inertPane, inertPriceScale, inertSeries } from './inert';
-import { paintChart } from './look';
-import { mainSeries, noBars, sendBars } from './mainSeries';
+import { makeHandle, type Handle } from './handle';
+import { inertPane, inertPriceScale, inertSeries, type PricePaneScale } from './inert';
+import { paintChart, type DrawnType } from './look';
+import { drawnSeries, noBars, sendBars, type DrawnSeries } from './mainSeries';
 import { nearestIndex } from './time';
 import { makeTimeScale } from './timeScale';
 
@@ -31,10 +34,21 @@ function merge(base: Nested, over: Nested): Nested {
   return out;
 }
 
+/** What the overlay's surface reads of a chart beyond its public API. */
+const handles = new WeakMap<IChartApi, Handle>();
+
+export function handleOf(chart: IChartApi): Handle {
+  const handle = handles.get(chart);
+  if (!handle) throw new Error('Not a chart of the TapeDelta adapter');
+  return handle;
+}
+
 const DEFAULTS = {
   autoSize: false,
   width: 0,
   height: 0,
+  // The library's, which the overlay writes its labels in.
+  layout: { fontSize: 12, fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif" },
   timeScale: { rightOffset: 0, barSpacing: 6 },
   localization: { locale: 'en-US' },
   trackingMode: { exitMode: 1 },
@@ -61,7 +75,8 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
   const crosshair = new Set<MouseEventHandler<Time>>();
   /** The series on TapeDelta's volume scale: it shows its volume while there is one. */
   const volume = new Set<ISeriesApi<SeriesType, Time>>();
-  let main: ISeriesApi<'Custom', Time> | null = null;
+  /** The series TapeDelta draws: the first on the price pane. */
+  let main: DrawnSeries | null = null;
 
   const handle = makeHandle(canvas, (engine) => {
     engine.setLegendOptions({ visible: false }); // the app writes its own
@@ -85,9 +100,10 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
 
   function paint(engine: Engine): void {
     paintChart(engine, options, barTime);
-    engine.setRightOffset(options.timeScale.rightOffset);
+    // TapeDelta leaves half a bar more at the right than it is asked for, as the library counts it.
+    engine.setRightOffset(Math.max(0, options.timeScale.rightOffset - 0.5));
     // The theme sets candle colours of its own.
-    main?.applyOptions({});
+    main?.repaint();
   }
 
   function showVolume(engine: Engine): void {
@@ -132,7 +148,7 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
       logical: bar ? i : undefined,
       point: visible ? { x: event.x, y: event.y } : undefined,
       paneIndex: visible ? 0 : undefined,
-      seriesData: new Map(bar && main ? [[main, bar]] : []),
+      seriesData: new Map(bar && main ? [[main.api, bar]] : []),
       sourceEvent: visible ? sourceEvent(event.x, event.y) : undefined,
     } as unknown as MouseEventParams<Time>;
     for (const handler of crosshair) handler(param);
@@ -157,6 +173,19 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
   const observer = new ResizeObserver(() => handle.engine()?.resize());
   observer.observe(element);
   const priceScales = new Map<string, ReturnType<typeof inertPriceScale>>();
+  const pricePane: PricePaneScale = {
+    // TapeDelta's price axis is what it leaves of the chart beside the price pane.
+    width: () => (handle.engine() ? Math.max(0, element.clientWidth - time.plot().width) : 0),
+    getVisibleRange() {
+      const range = handle.engine() && bars.times.length ? handle.engine()!.getVisibleRange() : null;
+      return range ? { from: range.priceLow, to: range.priceHigh } : null;
+    },
+  };
+
+  const draw = (type: DrawnType, defaults: object, seriesOptions: object) => {
+    main = drawnSeries(handle, bars, type, defaults, seriesOptions, () => paneAt(0), pricePane, time.barsChanged);
+    return main.api;
+  };
 
   const api = {
     applyOptions,
@@ -173,21 +202,29 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
       handle.remove();
       element.remove();
     },
-    addCustomSeries(_view: unknown, seriesOptions: object = {}) {
-      // The app's main series is the first custom series.
-      if (main) return inertSeries('Custom', seriesOptions, () => paneAt(0));
-      main = mainSeries(handle, bars, seriesOptions, () => paneAt(0), time.barsChanged);
-      return main;
+    addCustomSeries(_view: unknown, seriesOptions: object = {}, paneIndex = 0) {
+      if (!main && paneIndex === 0) return draw('Custom', {}, seriesOptions);
+      const pane = paneAt(paneIndex);
+      return inertSeries('Custom', seriesOptions, () => pane);
     },
-    addSeries(definition: { type: SeriesType }, seriesOptions: { priceScaleId?: string } = {}, paneIndex = 0) {
-      const series = inertSeries(definition.type, seriesOptions, () => paneAt(paneIndex));
-      if (seriesOptions.priceScaleId === 'volume') {
+    addSeries(definition: { type: SeriesType; defaultOptions?: object }, seriesOptions: { priceScaleId?: string } = {}, paneIndex = 0) {
+      const onVolume = seriesOptions.priceScaleId === 'volume';
+      if (!main && paneIndex === 0 && !onVolume) return draw(definition.type, definition.defaultOptions ?? {}, seriesOptions);
+      // The pane itself, not its index: removing a pane above moves it.
+      const pane = paneAt(paneIndex);
+      const series = inertSeries(definition.type, seriesOptions, () => pane);
+      if (onVolume) {
         volume.add(series);
         handle.engine() && showVolume(handle.engine()!);
       }
       return series;
     },
     removeSeries(series: ISeriesApi<SeriesType, Time>) {
+      if (main?.api === series) {
+        main.remove();
+        main = null;
+        time.barsChanged();
+      }
       if (volume.delete(series) && handle.engine()) showVolume(handle.engine()!);
     },
     addPane,
@@ -200,7 +237,7 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
     priceScale(id: string, paneIndex = 0) {
       const key = `${paneIndex} ${id}`;
       let scale = priceScales.get(key);
-      if (!scale) priceScales.set(key, (scale = inertPriceScale()));
+      if (!scale) priceScales.set(key, (scale = inertPriceScale(key === '0 right' ? pricePane : undefined)));
       return scale;
     },
     timeScale: () => time.api,
@@ -217,5 +254,6 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
     clearCrosshairPosition: () => {},
     horzBehaviour: () => undefined,
   };
+  handles.set(api as unknown as IChartApi, handle);
   return api as unknown as IChartApi;
 }
