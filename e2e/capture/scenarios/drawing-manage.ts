@@ -16,7 +16,7 @@ const RECT2 = [{ x: 0.7, y: 0.45 }, { x: 0.95, y: 0.7 }];
 export const drawingManage: Scenario = {
   name: 'drawing-manage',
   keepPrefs: true,
-  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Shift+drag box) to move, lock, order, copy, paste and delete them together, the rail eye (on-chart indicators and all drawings hidden, its menu, kept across a reload), the rail Delete menu (live counts; tools, off-chart indicators, everything), and the Objects side panel (sources, the selection bar, a drawing\'s properties, Show on, locate, select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
+  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Ctrl/Cmd+drag box) to move, lock, order, copy, paste and delete them together, the rail eye (on-chart indicators and all drawings hidden, its menu, kept across a reload), the rail Delete menu (live counts; tools, off-chart indicators, everything), and the Objects side panel (sources, the selection bar, a drawing\'s properties, Show on, locate, select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -911,7 +911,7 @@ export const drawingManage: Scenario = {
       check('undo brings them back', (await stored()).length === 3);
     });
 
-    await ctx.step('select several drawings: Shift+click adds and removes, a Shift+drag box selects, and the group moves, orders, copies and deletes together', async () => {
+    await ctx.step('select several drawings: Shift+click adds and removes, a Ctrl/Cmd+drag box selects, and the group moves, orders, copies and deletes together', async () => {
       const list = await stored();
       check('trend line and two rectangles', list.map((d) => d.tool).join() === 'trendLine,rectangle,rectangle');
       const [r1a, r1b] = await Promise.all(RECT1.map(at));
@@ -935,12 +935,12 @@ export const drawingManage: Scenario = {
       };
       const boxA = await at({ x: 0.05, y: 0.12 });
       const boxB = await at({ x: 0.98, y: 0.95 });
-      /** Selects all three with a Shift+drag box. */
+      /** Selects all three with a Ctrl/Cmd+drag box. */
       const boxAll = async () => {
         await page.mouse.click(empty.x, empty.y);
-        await page.keyboard.down('Shift');
+        await page.keyboard.down('ControlOrMeta');
         await drag(boxA, boxB);
-        await page.keyboard.up('Shift');
+        await page.keyboard.up('ControlOrMeta');
       };
 
       await page.mouse.click(empty.x, empty.y);
@@ -956,13 +956,13 @@ export const drawingManage: Scenario = {
 
       await page.mouse.click(empty.x, empty.y);
       const still = await shot();
-      await page.keyboard.down('Shift');
+      await page.keyboard.down('ControlOrMeta');
       await page.mouse.move(boxA.x, boxA.y);
       await page.mouse.down();
       await page.mouse.move(boxB.x, boxB.y, { steps: 12 });
       await ctx.screenshot('box');
       await page.mouse.up();
-      await page.keyboard.up('Shift');
+      await page.keyboard.up('ControlOrMeta');
       check('the box selected all three', (await title(edge2)) === '3 drawings');
       const names = (await menu.getByRole('menuitem').allTextContents()).join(',');
       check('no Settings or Rename for several', names === 'Clone,Copy,Lock,Hide,Bring to front,Bring forward,Send backward,Send to back,Delete', names);
