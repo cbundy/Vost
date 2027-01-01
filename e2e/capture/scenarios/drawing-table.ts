@@ -1,7 +1,7 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; cells?: string[][]; style?: Record<string, unknown> };
 
@@ -36,24 +36,11 @@ export const drawingTable: Scenario = {
       const b = await box();
       return { x: b.x + b.width * f.x * 0.7, y: b.y + b.height * f.y };
     };
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
     const input = page.getByLabel('Cell text');
     const dialog = page.getByRole('dialog');
     const ctxMenu = page.getByRole('menu');
 
-    const pickTool = async (label: string) => {
-      if (narrow) {
-        await menuBtn.tap();
-        const btn = menu.getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await menu.getByRole('button', { name: GROUP, exact: true }).tap();
-        await btn.tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (label: string) => pickRailTool(page, GROUP, label, { touch: narrow });
     /** A double click, or a double tap on a touch screen. */
     const doubleOn = async (p: { x: number; y: number }) => {
       if (narrow) {

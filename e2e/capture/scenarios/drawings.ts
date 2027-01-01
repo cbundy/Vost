@@ -2,7 +2,7 @@ import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { clickChevron, longPress, openFamily, pickRailTool, tapOutside } from '../rail.ts';
 
 /** Reads the saved drawings of the demo source (waits past the 400 ms debounce first). */
 /** The trend line's anchors as fractions of the chart canvas: near the right end, so a timeframe change keeps it in view. */
@@ -13,7 +13,7 @@ const RAY = [{ x: 0.3, y: 0.35 }, { x: 0.45, y: 0.45 }];
 const RECT = [{ x: 0.3, y: 0.55 }, { x: 0.5, y: 0.7 }];
 const FIB = [{ x: 0.55, y: 0.15 }, { x: 0.75, y: 0.45 }];
 
-/** The rail family (its flyout or phone section) each tool sits in. */
+/** The rail family (its flyout) each tool sits in. */
 const GROUP_OF: Record<string, string> = {
   Cross: 'Cursors',
   'Trend line': 'Lines',
@@ -29,7 +29,7 @@ export const drawings: Scenario = {
   name: 'drawings',
   touch: ['narrow'],
   keepPrefs: true,
-    description: 'Drawing tools: rail with magnet, hide all and delete all, the phone drawing menu, tap drawing, touch pan and pinch, draw a trend line, a horizontal line, a ray, a rectangle and a Fibonacci retracement, select, drag a handle and the body, delete, undo, reload, timeframe change, pan after drawing, text notes (place, edit, typing keeps the drawings, reload) and the temporary measure, on desktop and with touch',
+    description: 'Drawing tools: rail with magnet, hide all and delete all, the rail by touch on a phone, tap drawing, touch pan and pinch, draw a trend line, a horizontal line, a ray, a rectangle and a Fibonacci retracement, select, drag a handle and the body, delete, undo, reload, timeframe change, pan after drawing, text notes (place, edit, typing keeps the drawings, reload) and the temporary measure, on desktop and with touch',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -53,46 +53,44 @@ export const drawings: Scenario = {
     await ctx.waitForChart();
 
     if (ctx.viewport === 'narrow') {
-      await ctx.step('the rail is hidden and the chart takes the full width', async () => {
-        check('rail hidden', !(await rail.isVisible()));
+      await ctx.step('the rail is shown and the chart takes the rest of the width', async () => {
+        check('rail visible', await rail.isVisible());
+        const r = (await rail.boundingBox())!;
         const b = await box();
-        check('chart starts at the left edge', Math.round(b.x) === 0, `x=${b.x}`);
+        check('chart starts at the rail', Math.abs(b.x - (r.x + r.width)) < 1, `rail ${r.width}, chart x=${b.x}`);
         await ctx.screenshot('narrow');
       });
-      const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-      const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-      /** A menu button; a tool inside a collapsed family section opens the section first. */
-      const pick = async (name: string) => {
-        const btn = menu.getByRole('button', { name, exact: true });
-        const family = GROUP_OF[name];
-        if (family && !(await btn.isVisible())) await menu.getByRole('button', { name: family, exact: true }).tap();
-        return btn;
-      };
-      await ctx.step('the drawing menu opens, lists every entry and closes on Escape', async () => {
-        check('menu button has title and aria-haspopup', (await menuBtn.getAttribute('title')) === 'Drawing tools' && (await menuBtn.getAttribute('aria-haspopup')) !== null);
-        check('collapsed at start', (await menuBtn.getAttribute('aria-expanded')) === 'false');
-        await menuBtn.tap();
-        check('expanded', (await menuBtn.getAttribute('aria-expanded')) === 'true');
-        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text', 'Measure', 'Stay in drawing mode', 'Lock', 'Hide onchart indicators', 'Hide all drawings', 'Remove 0 Tools', 'Remove All']) {
-          check(`menu has ${name}`, await (await pick(name)).isVisible());
+      const pick = (name: string) => pickRailTool(page, GROUP_OF[name], name, { touch: true });
+      await ctx.step('the rail holds every entry: a long press opens a family or the magnet, a tap opens Delete, a tap outside or Escape closes', async () => {
+        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text', 'Measure']) {
+          const flyout = await openFamily(page, GROUP_OF[name], { touch: true });
+          check(`rail has ${name}`, await flyout.getByRole('menuitemradio', { name, exact: true }).isVisible());
+          await tapOutside(page);
         }
-        for (const name of ['Off', 'Weak magnet', 'Strong magnet']) {
-          check(`menu has the ${name} magnet mode`, await menu.getByRole('radio', { name, exact: true }).isVisible());
-        }
-        check('Remove 0 Tools disabled with no drawings', await (await pick('Remove 0 Tools')).isDisabled());
+        for (const name of ['Stay in drawing mode', 'Lock', 'Hide onchart indicators']) check(`rail has ${name}`, await rail.getByRole('button', { name, exact: true }).isVisible());
+        await longPress(page, rail.getByRole('button', { name: 'Magnet', exact: true }));
+        const magnet = page.getByRole('menu', { name: 'Magnet modes' });
+        await magnet.waitFor();
+        for (const name of ['Off', 'Weak magnet', 'Strong magnet']) check(`magnet menu has ${name}`, await magnet.getByRole('menuitemradio', { name, exact: true }).isVisible());
+        await tapOutside(page);
+        const removeBtn = rail.getByRole('button', { name: 'Delete', exact: true });
+        await removeBtn.tap();
+        const remove = page.getByRole('menu', { name: 'Delete', exact: true });
+        await remove.waitFor();
+        check('Remove has Remove All', await remove.getByRole('menuitem', { name: 'Remove All', exact: true }).isVisible());
+        check('Remove 0 Tools disabled with no drawings', await remove.getByRole('menuitem', { name: 'Remove 0 Tools', exact: true }).isDisabled());
         await ctx.screenshot('menu');
         await page.keyboard.press('Escape');
-        check('Escape closes it', (await menuBtn.getAttribute('aria-expanded')) === 'false');
-        check('focus is back on the button', await menuBtn.evaluate((el) => el === document.activeElement));
+        await remove.waitFor({ state: 'detached' });
+        check('focus is back on the button', await removeBtn.evaluate((el) => el === document.activeElement));
       });
       const at = async (fx: number, fy: number) => {
         const b = await box();
         return { x: b.x + b.width * fx, y: b.y + b.height * fy };
       };
       await ctx.step('pick Trend line and draw it with two taps', async () => {
-        await menuBtn.tap();
-        await (await pick('Trend line')).tap();
-        check('menu closed after picking', (await menuBtn.getAttribute('aria-expanded')) === 'false');
+        await pick('Trend line');
+        check('flyout closed after picking', (await page.getByRole('menu', { name: 'Lines tools' }).count()) === 0);
         const a = await at(0.35, 0.6);
         const b = await at(0.7, 0.3);
         await page.touchscreen.tap(a.x, a.y);
@@ -161,8 +159,7 @@ export const drawings: Scenario = {
       const input = page.getByLabel('Note text');
       await ctx.step('pick Text, tap, type and commit a note with touch', async () => {
         const before = (await stored()).length;
-        await menuBtn.tap();
-        await (await pick('Text')).tap();
+        await pick('Text');
         const p = await at(0.3, 0.25);
         await page.touchscreen.tap(p.x, p.y);
         await input.waitFor({ state: 'visible' });
@@ -179,8 +176,7 @@ export const drawings: Scenario = {
         const before = (await stored()).length;
         const shot = () => page.locator('.chart-container').screenshot();
         const base = await shot();
-        await menuBtn.tap();
-        await (await pick('Measure')).tap();
+        await pick('Measure');
         const a = await at(0.35, 0.7);
         const b = await at(0.65, 0.5);
         await page.touchscreen.tap(a.x, a.y);
@@ -228,7 +224,7 @@ export const drawings: Scenario = {
       const b = await box();
       if (!r) throw new Error('no rail box');
       check('rail left of canvas', r.x + r.width <= b.x + 0.5, `rail right=${r.x + r.width} canvas left=${b.x}`);
-      check('rail about 40px wide', Math.abs(r.width - 40) <= 2, `${r.width}`);
+      check('rail 53px wide', Math.abs(r.width - 53) <= 1, `${r.width}`);
       for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Ray', 'Rectangle', 'Fibonacci retracement', 'Text', 'Measure']) {
         const s = await toolState(name);
         check(`${name} has title and a pressed state`, s.title === name && s.pressed !== null);

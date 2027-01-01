@@ -78,10 +78,9 @@ import { DrawingToolbar } from './DrawingToolbar';
 import { DrawingSettingsDialog } from './DrawingSettingsDialog';
 import { IconPicker } from './IconPicker';
 import { isGlyphKind } from '../lib/iconSets/types';
-import { DrawingMenu, DrawingRail, type DrawingControls } from './DrawingRail';
+import { DrawingRail, type DrawingControls } from './DrawingRail';
 import { performRemove, removeCounts, type RemoveTargets } from '../lib/removeMenu';
 import { FavoritesBar } from './FavoritesBar';
-import { useMediaQuery } from '../lib/useMediaQuery';
 import { historyNeededFrom, resetLogicalRange, resetRangeKey } from '../lib/quickRange';
 import { HISTORY_PREFETCH_BARS } from '../lib/historyPaging';
 import { barSeconds } from '../lib/backtest/higherTimeframe';
@@ -488,7 +487,6 @@ export function ChartPanel({
   const barColors = barColorsRef.current;
   /** The colors the main series was last sent. */
   const sentBarColorsRef = useRef<Map<number, string>>(barColors);
-  const narrow = useMediaQuery('(max-width: 600px)');
   /* The crosshair lines follow the cursor kind (the price and time labels stay in every kind). */
   const cursorKind = useStore((s) => s.cursorKind);
   useEffect(() => {
@@ -1322,7 +1320,6 @@ export function ChartPanel({
       <ChartContextMenu containerRef={containerRef} seriesRef={mainSeriesRef} precision={precision} enabled={candles.length > 0} onAddAlert={onAddAlert} drawings={drawings.actions} priceScaleMode={priceScaleMode} onPriceScaleMode={setPriceScaleMode} autoScale={priceScale.auto} onAutoScale={priceScale.setAuto} trading={trading.menu} />
       <PriceScaleButtons control={priceScale} mode={priceScaleMode} onMode={setPriceScaleMode} disabled={candles.length === 0} />
       <div className="chart-toolbar">
-        {narrow && <DrawingMenu {...drawingControls} />}
         <button
           className="ghost icon"
           title="Reset view"
