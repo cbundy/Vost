@@ -27,7 +27,7 @@ import {
   LineSeries,
   customSeriesDefaultOptions,
 } from '../../lib/chartEngine';
-import { entryKeys, readApiInventory, type ApiEntry } from './apiEntries';
+import { entryKeys, overlayColumnEntries, readApiInventory, type ApiEntry } from './apiEntries';
 import { surfaceFromChart, withOverlay } from './overlay';
 import type { ConformanceHarness, EngineAdapter, MountedChart } from './types';
 
@@ -1058,6 +1058,26 @@ async function runProbe(harness: ConformanceHarness, adapter: EngineAdapter, pro
   }
 }
 
+/**
+ * Holds an engine to an entry its adapter marks absent: the probe must fail on what the chart shows or answers, and
+ * not because a call threw, which would crash the app.
+ */
+async function runAbsentProbe(
+  title: string,
+  harness: ConformanceHarness,
+  adapter: EngineAdapter,
+  probe: (p: Probe) => void | Promise<void>,
+): Promise<void> {
+  try {
+    await runProbe(harness, adapter, probe);
+  } catch (error) {
+    // What vitest's `expect` throws.
+    if ((error as Error).name === 'AssertionError') return;
+    throw new Error(`${title}: the app would crash on the call: ${(error as Error).message}`, { cause: error });
+  }
+  throw new Error(`${title}: the engine now delivers it: mark it 'native' or 'overlay'`);
+}
+
 /** The checks of an engine, one per entry and one on `provides` itself. */
 export function conformanceChecks(
   harness: ConformanceHarness,
@@ -1069,18 +1089,25 @@ export function conformanceChecks(
   const engine = Object.values(adapter.provides).includes('overlay')
     ? { ...adapter, ...withOverlay(adapter, adapter.overlaySurface ?? surfaceFromChart) }
     : adapter;
-  const checks = keys.map((key): ConformanceCheck => {
+  const checks = keys.map((key, i): ConformanceCheck => {
     const probe = Object.hasOwn(PROBES, key) ? PROBES[key] : undefined;
     const provided = Object.hasOwn(adapter.provides, key) ? adapter.provides[key] : undefined;
+    // The title lists the engine's gaps in the test output.
+    const title = provided === 'absent' ? `${key} (absent)` : key;
     return {
-      title: key,
+      title,
       async run() {
-        if (!probe) throw new Error(`${key}: API.md has this entry, but the conformance suite has no probe for it`);
-        if (!provided) throw new Error(`${key}: missing from the adapter's provides`);
+        if (!probe) throw new Error(`${title}: API.md has this entry, but the conformance suite has no probe for it`);
+        if (!provided) throw new Error(`${title}: missing from the adapter's provides`);
+        // By the entry's text, which holds on a subset of rows too, where a key may lack its section.
+        if (provided === 'absent') {
+          if (overlayColumnEntries().has(entries[i].entry)) throw new Error(`${title}: the shared overlay covers this entry: mark it 'overlay'`);
+          return runAbsentProbe(title, harness, engine, probe);
+        }
         try {
           await runProbe(harness, engine, probe);
         } catch (error) {
-          throw new Error(`${key}: ${(error as Error).message}`, { cause: error });
+          throw new Error(`${title}: ${(error as Error).message}`, { cause: error });
         }
       },
     };
@@ -1106,4 +1133,9 @@ export function describeConformance(name: string, harness: ConformanceHarness, a
 /** Every entry the engine's own, which is where an adapter starts from. */
 export function allNative(entries: readonly ApiEntry[] = readApiInventory()): EngineAdapter['provides'] {
   return Object.fromEntries(entryKeys(entries).map((key) => [key, 'native' as const]));
+}
+
+/** The keys of the entries an adapter marks absent, in the order of its `provides`: what the engine's users do without. */
+export function absentEntries(adapter: Pick<EngineAdapter, 'provides'>): string[] {
+  return Object.keys(adapter.provides).filter((key) => adapter.provides[key] === 'absent');
 }

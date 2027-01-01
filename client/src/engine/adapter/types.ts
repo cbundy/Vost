@@ -13,8 +13,11 @@ import type {
 import type { ChartEngine } from '../../lib/chartEngine';
 import type { Area } from './paneViews';
 
-/** Who delivers an entry of the chart inventory: the engine itself, or the shared overlay over it. */
-export type Provision = 'native' | 'overlay';
+/**
+ * Who delivers an entry of the chart inventory: the engine itself, or the shared overlay over it. 'absent' is neither:
+ * the engine still accepts the call without throwing, and does not do what it asks.
+ */
+export type Provision = 'native' | 'overlay' | 'absent';
 
 /** One pane of the engine's chart, its rectangles in CSS pixels from the top left of the surface's `element`. */
 export interface OverlayPane {

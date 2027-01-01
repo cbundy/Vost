@@ -10,7 +10,7 @@ the shared overlay.
 | `overlay.ts` | `withOverlay` and `surfaceFromChart`, the drawing layer over an engine's chart |
 | `overlayPriceLines.ts`, `overlayCustomSeries.ts` | Price lines and custom series on that layer |
 | `paneViews.ts`, `primitives/` | How primitives are run and drawn, which the overlay and our own engine share |
-| `conformance.ts` | `describeConformance`, `allNative` and one probe per entry |
+| `conformance.ts` | `describeConformance`, `allNative`, `absentEntries` and one probe per entry |
 | `apiEntries.ts` | The parser of `API.md` and the keys of its entries |
 | `testing/chartDom.ts` | The DOM emulator setup and harness for an engine that draws into a real element |
 | `conformance.test.ts` | The suite's own tests, with broken stand-in engines |
@@ -52,7 +52,8 @@ overlay where the adapter leaves an entry to it. It gives a chart of 800 by 400 
 
 ## `provides`
 
-`provides` maps every entry to who delivers it: `'native'` (the engine) or `'overlay'` (the shared overlay over it).
+`provides` maps every entry to who delivers it: `'native'` (the engine), `'overlay'` (the shared overlay over it) or
+`'absent'` (neither).
 An entry's key is its exact text in the first column of `API.md`, with the section before it where several sections
 have that text: `` '`setData`' ``, but `` 'Series: `applyOptions`' ``.
 
@@ -67,6 +68,21 @@ An adapter with an `overlay` entry is run wrapped in `withOverlay`, with its `ov
 it, and a `native` one when the overlay does not pass it through. Only the entries with `yes` in the "Overlay" column of
 `API.md` can be left to it. `overlay.conformance.test.ts` runs lightweight-charts this way, with those entries taken
 away. To move an entry from `overlay` to `native`, implement it in the engine and delete its line.
+
+### Absent entries
+
+Mark an entry `'absent'` only where neither the engine nor the overlay can deliver it, such as a feature the engine
+sells separately and is run without. An entry with `yes` in the "Overlay" column of `API.md` is never `absent`: its
+check fails and says to mark it `overlay`. The engine must still accept the call, because the app makes it.
+
+The check is titled `<key> (absent)`, so the test output lists every gap of an engine. It runs the entry's probe:
+
+- it passes when the probe fails on an assertion, so the calls returned and the entry is missing;
+- it fails when a call throws, or gives nothing where the app expects an object: the app would crash there;
+- it fails when the probe passes: the engine delivers the entry now, so mark it `native` or `overlay`.
+
+`absentEntries(adapter)` returns the absent keys in `provides` order, for a test that holds an engine's own list of
+gaps (in its README) to what its adapter declares.
 
 ## The overlay
 
