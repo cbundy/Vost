@@ -14,9 +14,11 @@ The chart engine of `/webgl6`: an `IChartApi` on one [TapeDelta](https://tapedel
   TapeDelta's), its price and time axes, grid, crosshair, last price line and brand mark.
 - The overlay draws primitives (so drawings), markers, price lines (so alerts) and any other custom series, on canvases
   over TapeDelta's. `surface.ts` tells it where things are.
-- Nothing draws the rest yet: indicator and Pine series, sub panes, clicks, moving the crosshair from code and price
-  scale settings. Pine `barcolor()` is not applied, and the indicator rows of the legend show no values.
-  `inertMembers` in `inert.ts` names the members that accept their call and do nothing.
+- The price pane's right scale is TapeDelta's (`priceScale.ts`): mode, auto scale, margins and range, one scale for
+  `chart.priceScale('right', 0)` and the drawn series. Clicks and the crosshair moved from code are TapeDelta's too.
+- Nothing draws the rest: indicator and Pine series and sub panes, which would take TapeDelta's paid custom indicators.
+  Pine `barcolor()` is not applied, and the indicator rows of the legend show no values. `inertMembers` in `inert.ts`
+  names the members that accept their call and do nothing.
 
 The tables hold every entry of the chart inventory ([`webgl/API.md`](../webgl/API.md)): who delivers it (`native` is
 TapeDelta through this adapter, `overlay` the shared overlay, `absent` neither) and what differs.
@@ -37,11 +39,11 @@ conformance suite asks of most options.
 | `BaselineSeries` | native | Drawn only as the first series of the price pane; a later one takes no data |
 | `customSeriesDefaultOptions` | native |  |
 | `ColorType.Solid` | native |  |
-| `CrosshairMode.Normal` | native | Reads back; TapeDelta's crosshair is always shown and free |
-| `LineStyle` | native | Reads back; not drawn |
+| `CrosshairMode.Normal` | native | TapeDelta's magnet off |
+| `LineStyle` | native | On the crosshair and the last price line (`SparseDotted` as dotted, `LargeDashed` as dashed there); series lines are solid |
 | `LineType` | native | Reads back; not drawn (no steps or curves) |
 | `MismatchDirection` | native | On the drawn series |
-| `PriceScaleMode` | absent | The price scale stays linear |
+| `PriceScaleMode` | native | A log scale stays linear while the visible prices are not all positive |
 
 ## Chart
 
@@ -49,21 +51,21 @@ conformance suite asks of most options.
 |---|---|---|
 | `addSeries(definition, options, paneIndex)` | native | The first series of the price pane is drawn; every other takes no data |
 | `addCustomSeries(view, options)` | overlay | TapeDelta draws the app's main series as its nearest kind, not by the app's view; the overlay draws any other view |
-| `removeSeries` | absent | The drawn series and volume go; the other series draw nothing to begin with |
-| `addPane` | absent | A sub pane holds its place in the list and has no height |
-| `removePane` | absent | A sub pane holds its place in the list and has no height |
+| `removeSeries` | absent | The drawn series and volume go; TapeDelta's free tier draws no other series to remove with its pane |
+| `addPane` | absent | A sub pane would take TapeDelta's paid custom indicators, so it holds its place in the list with no height |
+| `removePane` | absent | A sub pane would take TapeDelta's paid custom indicators, so it holds its place in the list with no height |
 | `panes` | native | The sub panes have no height |
-| `paneSize` | absent | A sub pane holds its place in the list and has no height |
-| `priceScale(id, paneIndex)` | absent | Only the price pane's right scale answers, and only its width and visible prices |
+| `paneSize` | absent | A sub pane would take TapeDelta's paid custom indicators, so it holds its place in the list with no height |
+| `priceScale(id, paneIndex)` | absent | Only the price pane's right scale is TapeDelta's; a scale of another pane or series would take its paid custom indicators |
 | `timeScale` | native |  |
 | `applyOptions` | native |  |
 | `options` | native |  |
 | `remove` | native |  |
 | `takeScreenshot` | native | TapeDelta's picture, without what the overlay drew |
 | `subscribeCrosshairMove` / `unsubscribeCrosshairMove` | native | Told of the pointer only, with no browser event of its own |
-| `subscribeClick` / `unsubscribeClick` | absent | No click is reported, so a replay start cannot be picked on the chart |
-| `setCrosshairPosition` | absent | The crosshair follows the pointer alone |
-| `clearCrosshairPosition` | absent | The crosshair follows the pointer alone |
+| `subscribeClick` / `unsubscribeClick` | native | A click on the plot; none on an axis |
+| `setCrosshairPosition` | native | At a price of the drawn series; for another series the line is at mid height |
+| `clearCrosshairPosition` | native |  |
 
 ## Chart options
 
@@ -77,16 +79,16 @@ conformance suite asks of most options.
 | `layout.panes.separatorColor` | native | Reads back; not drawn |
 | `layout.panes.separatorHoverColor` | native | Reads back; not drawn |
 | `grid.vertLines.color` / `grid.horzLines.color` | native | One colour for both, the vertical lines' |
-| `crosshair.mode` | native | Reads back; TapeDelta's crosshair is always shown and free |
-| `crosshair.vertLine` / `crosshair.horzLine` (`color`, `visible`, `labelBackgroundColor`) | native | One colour for both lines, the vertical one's; the rest reads back only |
+| `crosshair.mode` | native | `Magnet` and `MagnetOHLC` are TapeDelta's strong snap to the bar's prices |
+| `crosshair.vertLine` / `crosshair.horzLine` (`color`, `visible`, `labelBackgroundColor`) | native | Colour, width and style are the vertical line's for both; both show unless both are hidden; label colours read back only |
 | `rightPriceScale.borderColor` | native | Reads back; not drawn |
 | `timeScale.borderColor` | native | Reads back; not drawn |
 | `timeScale.timeVisible` / `timeScale.secondsVisible` | native | Reads back; not drawn |
 | `timeScale.rightOffset` | native |  |
 | `timeScale.tickMarkFormatter` | native |  |
-| `localization.locale` | native | Reads back; not drawn |
-| `localization.timeFormatter` | absent | Writes the crosshair's time under the pointer; counted absent because the crosshair cannot be set from code |
-| `handleScroll` / `handleScale` | absent | TapeDelta pans and zooms even where the app turns that off |
+| `localization.locale` | native | Month and weekday names |
+| `localization.timeFormatter` | native |  |
+| `handleScroll` / `handleScale` | absent | TapeDelta has no switch for wheel and pinch zoom or for dragging the pane, which stay on where the app turns them off |
 
 ## Series
 
@@ -98,8 +100,8 @@ conformance suite asks of most options.
 | `dataByIndex(index, mismatch)` | native | The drawn series only |
 | `priceToCoordinate` | native | The drawn series only; another answers null |
 | `coordinateToPrice` | native | The drawn series only; another answers null |
-| `priceFormatter` | native | Decimals only |
-| `priceScale` | absent | A scale of the series' own, which reads back its options: only the drawn series' width and visible prices are real |
+| `priceFormatter` | native |  |
+| `priceScale` | native | The drawn series' is the chart's right scale; another series' reads back its options only |
 | `getPane` | native |  |
 | `applyOptions` | native |  |
 | `options` | native |  |
@@ -116,10 +118,10 @@ conformance suite asks of most options.
 | Entry | Who | Differs from lightweight-charts |
 |---|---|---|
 | `priceScaleId` | native | `volume` is TapeDelta's volume; other ids are not scales of their own |
-| `priceFormat` | absent | The decimals of `price` only; no `volume`, `percent` or `custom` |
-| `autoscaleInfoProvider` | native | Adds room around the data; a range narrower than the data shows the data |
-| `visible` | absent | Hides the drawn series; it does not give its room on the scale back to others |
-| `base` | absent | Columns start at the bottom of the pane |
+| `priceFormat` | native | `price`, `percent`, `volume` and `custom`; TapeDelta writes its own labels for a named type, and `tickmarksFormatter` is not applied |
+| `autoscaleInfoProvider` | native | Adds room around the data, outside the scale's margins; a range narrower than the data shows the data |
+| `visible` | absent | TapeDelta hides the drawn series only; it has no other series to hide or give room to |
+| `base` | absent | TapeDelta's columns start at the bottom of the pane; it takes no base |
 | `baseValue` | native | The base price of the drawn Baseline series |
 | `color`, `lineColor`, `topColor`, `bottomColor` | native | Of the drawn series |
 | `upColor`, `downColor`, `borderVisible`, `wickVisible`, `borderUpColor`, `borderDownColor`, `wickUpColor`, `wickDownColor` | native | Colours of the drawn series; borders and wicks are always shown |
@@ -127,8 +129,8 @@ conformance suite asks of most options.
 | `lineWidth`, `lineStyle`, `lineType`, `lineVisible` | native | Width and visibility of the drawn series' line; no style or type |
 | `pointMarkersVisible`, `pointMarkersRadius` | native | Reads back; not drawn |
 | per-bar colours in data items | native | Kept with the item; bars are drawn in the series' colours |
-| `lastValueVisible`, `title` | absent | TapeDelta's last price label and line follow the visibility options; no titles |
-| `priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle` | native | Visibility only |
+| `lastValueVisible`, `title` | absent | TapeDelta's last price label and line follow the visibility options; it has no series title |
+| `priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle` | native | Visibility, width and dashes; TapeDelta's last price line takes no colour |
 | `crosshairMarkerVisible` | native | Reads back; not drawn |
 | custom series options (`chartType`, `neutralColor`, `footprintOwns`, `tpoHidden`) | overlay | Read back; on the main series TapeDelta follows `chartType` alone |
 
@@ -137,10 +139,10 @@ conformance suite asks of most options.
 | Entry | Who | Differs from lightweight-charts |
 |---|---|---|
 | `getHeight` | native | A sub pane answers 0 |
-| `getStretchFactor` | absent | A sub pane has no height |
-| `setStretchFactor` | absent | A sub pane has no height |
+| `getStretchFactor` | absent | A sub pane would take TapeDelta's paid custom indicators, so it holds its place in the list with no height |
+| `setStretchFactor` | absent | A sub pane would take TapeDelta's paid custom indicators, so it holds its place in the list with no height |
 | `paneIndex` | native |  |
-| `getHTMLElement` | absent | None, so no pane legend is shown |
+| `getHTMLElement` | absent | TapeDelta draws its panes in one canvas, so there is none and no pane legend is shown |
 
 ## Time scale
 
@@ -157,21 +159,24 @@ conformance suite asks of most options.
 | `coordinateToTime` | native |  |
 | `timeToIndex` | native |  |
 | `width` | native |  |
-| `applyOptions` | absent | `rightOffset` and `tickMarkFormatter`; `barSpacing` and `maxBarSpacing` are not applied |
+| `applyOptions` | absent | `rightOffset` and `tickMarkFormatter`; `barSpacing` is not mapped and TapeDelta takes no `maxBarSpacing` |
 | `options` | absent | `barSpacing` is TapeDelta's, which counts the window half a bar narrower at each side |
 | `subscribeVisibleLogicalRangeChange` / `unsubscribeVisibleLogicalRangeChange` | native |  |
 | `subscribeVisibleTimeRangeChange` / `unsubscribeVisibleTimeRangeChange` | native |  |
 
 ## Price scale
 
+The price pane's right scale; every other answers with what it was told. TapeDelta's axis has a fixed width, which clips
+the end of a signed percentage.
+
 | Entry | Who | Differs from lightweight-charts |
 |---|---|---|
-| `applyOptions` | absent | The price scale stays as TapeDelta has it |
-| `options` | absent | Reads back what was asked, not what the user did on the axis |
-| `getVisibleRange` | native | The price pane's right scale only |
-| `setVisibleRange` | absent | The price scale stays as TapeDelta has it |
-| `setAutoScale` | absent | The price scale stays as TapeDelta has it |
-| `width` | absent | The price pane's right axis is measured; `visible: false` does not hide it |
+| `applyOptions` | absent | `mode`, `autoScale` and `scaleMargins` (each side 0 to 0.9) are applied; TapeDelta cannot hide its axis, so `visible` is not |
+| `options` | native | `mode` and `autoScale` are TapeDelta's, so a drag on the axis shows |
+| `getVisibleRange` | native | Percentages and indexed values count from the first close in view |
+| `setVisibleRange` | native | As the library, a log scale takes its own log values |
+| `setAutoScale` | native |  |
+| `width` | absent | The axis is measured; TapeDelta cannot hide it, so `visible: false` leaves its width |
 
 ## What a primitive is given and asked for
 

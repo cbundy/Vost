@@ -7,17 +7,18 @@ import type {
   DeepPartial,
   IChartApi,
   IPaneApi,
+  IPriceScaleApi,
   ISeriesApi,
-  MouseEventHandler,
-  MouseEventParams,
   SeriesType,
   Time,
 } from 'lightweight-charts';
-import type { ChartEngine as Engine, ChartPointerEvent } from 'kline-orderbook-chart';
+import type { ChartEngine as Engine } from 'kline-orderbook-chart';
+import { makePointerEvents } from './events';
 import { makeHandle, type Handle } from './handle';
-import { inertPane, inertPriceScale, inertSeries, type PricePaneScale } from './inert';
+import { inertPane, inertPriceScale, inertSeries } from './inert';
 import { paintChart, type DrawnType } from './look';
 import { drawnSeries, noBars, sendBars, type DrawnSeries } from './mainSeries';
+import { makePriceScale } from './priceScale';
 import { nearestIndex } from './time';
 import { makeTimeScale } from './timeScale';
 
@@ -72,7 +73,6 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
   size(options.width, options.height);
 
   const bars = noBars();
-  const crosshair = new Set<MouseEventHandler<Time>>();
   /** The series on TapeDelta's volume scale: it shows its volume while there is one. */
   const volume = new Set<ISeriesApi<SeriesType, Time>>();
   /** The series TapeDelta draws: the first on the price pane. */
@@ -85,10 +85,11 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
     paint(engine);
     sendBars(engine, bars);
     time.ready(engine);
-    engine.addChartListener('crosshair', onCrosshair);
+    events.listen(engine);
     engine.start();
     // For whatever waits for the engine's first frame (the captures).
     engine.renderFrameNow();
+    scale.ready(engine);
     element.dataset.tapedelta = 'ready';
   });
 
@@ -120,39 +121,7 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
 
   const time = makeTimeScale(handle, bars, element, () => options.timeScale, (next) => applyOptions({ timeScale: next }));
 
-  // The engine reports only the pointer's own moves here, without the browser event; the app tells a person's move from
-  // its own by there being one.
-  function sourceEvent(x: number, y: number) {
-    const rect = canvas.getBoundingClientRect();
-    const [clientX, clientY] = [rect.left + x, rect.top + y];
-    return {
-      clientX,
-      clientY,
-      pageX: clientX + window.scrollX,
-      pageY: clientY + window.scrollY,
-      localX: x,
-      localY: y,
-      ctrlKey: false,
-      altKey: false,
-      shiftKey: false,
-      metaKey: false,
-    };
-  }
-
-  function onCrosshair(event: ChartPointerEvent): void {
-    const visible = event.visible !== false;
-    const i = visible ? bars.times.indexOf(barTime(event.time)) : -1;
-    const bar = i >= 0 ? bars.items[i] : undefined;
-    const param = {
-      time: bar?.time,
-      logical: bar ? i : undefined,
-      point: visible ? { x: event.x, y: event.y } : undefined,
-      paneIndex: visible ? 0 : undefined,
-      seriesData: new Map(bar && main ? [[main.api, bar]] : []),
-      sourceEvent: visible ? sourceEvent(event.x, event.y) : undefined,
-    } as unknown as MouseEventParams<Time>;
-    for (const handler of crosshair) handler(param);
-  }
+  const events = makePointerEvents(canvas, bars, barTime, () => main?.api);
 
   // The price pane first; the others are the app's sub panes, which only hold their place.
   const panes: IPaneApi<Time>[] = [];
@@ -172,18 +141,16 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
 
   const observer = new ResizeObserver(() => handle.engine()?.resize());
   observer.observe(element);
-  const priceScales = new Map<string, ReturnType<typeof inertPriceScale>>();
-  const pricePane: PricePaneScale = {
-    // TapeDelta's price axis is what it leaves of the chart beside the price pane.
-    width: () => (handle.engine() ? Math.max(0, element.clientWidth - time.plot().width) : 0),
-    getVisibleRange() {
-      const range = handle.engine() && bars.times.length ? handle.engine()!.getVisibleRange() : null;
-      return range ? { from: range.priceLow, to: range.priceHigh } : null;
-    },
+  const priceScales = new Map<string, IPriceScaleApi>();
+  // TapeDelta's price axis is what it leaves of the chart beside the price pane.
+  const scale = makePriceScale(handle, bars, () => (handle.engine() ? Math.max(0, element.clientWidth - time.plot().width) : 0));
+  const barsChanged = () => {
+    time.barsChanged();
+    scale.barsChanged();
   };
 
   const draw = (type: DrawnType, defaults: object, seriesOptions: object) => {
-    main = drawnSeries(handle, bars, type, defaults, seriesOptions, () => paneAt(0), pricePane, time.barsChanged);
+    main = drawnSeries(handle, bars, type, defaults, seriesOptions, () => paneAt(0), scale, barsChanged);
     return main.api;
   };
 
@@ -197,7 +164,7 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
     },
     remove() {
       observer.disconnect();
-      crosshair.clear();
+      events.clear();
       time.clear();
       handle.remove();
       element.remove();
@@ -223,7 +190,7 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
       if (main?.api === series) {
         main.remove();
         main = null;
-        time.barsChanged();
+        barsChanged();
       }
       if (volume.delete(series) && handle.engine()) showVolume(handle.engine()!);
     },
@@ -236,22 +203,22 @@ export function createTapeDeltaChart(container: string | HTMLElement, initial?: 
     paneSize: (index = 0) => (index === 0 ? time.plot() : { width: time.plot().width, height: 0 }),
     priceScale(id: string, paneIndex = 0) {
       const key = `${paneIndex} ${id}`;
-      let scale = priceScales.get(key);
-      if (!scale) priceScales.set(key, (scale = inertPriceScale(key === '0 right' ? pricePane : undefined)));
-      return scale;
+      if (key === '0 right') return scale.api;
+      let other = priceScales.get(key);
+      if (!other) priceScales.set(key, (other = inertPriceScale()));
+      return other;
     },
     timeScale: () => time.api,
     takeScreenshot: () => handle.engine()?.captureFrame() ?? document.createElement('canvas'),
     autoSizeActive: () => options.autoSize,
     chartElement: () => element,
-    subscribeCrosshairMove: (handler: MouseEventHandler<Time>) => void crosshair.add(handler),
-    unsubscribeCrosshairMove: (handler: MouseEventHandler<Time>) => void crosshair.delete(handler),
-    subscribeClick: () => {},
-    unsubscribeClick: () => {},
-    subscribeDblClick: () => {},
-    unsubscribeDblClick: () => {},
-    setCrosshairPosition: () => {},
-    clearCrosshairPosition: () => {},
+    ...events.api,
+    // Neither tells the crosshair subscribers, as in the library: TapeDelta's listeners hear the pointer alone.
+    setCrosshairPosition(price: number, at: Time, series: ISeriesApi<SeriesType, Time>) {
+      // A price of another series is on a scale TapeDelta does not have.
+      handle.engine()?.setCrosshairTime(at as number, series === main?.api ? price : undefined);
+    },
+    clearCrosshairPosition: () => handle.engine()?.hideCrosshairExternal(),
     horzBehaviour: () => undefined,
   };
   handles.set(api as unknown as IChartApi, handle);
