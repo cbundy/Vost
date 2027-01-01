@@ -1,32 +1,48 @@
 ok   Circle stored - circle:2
 ok   Arrow stored - circle:2,arrow:2
-ok   Arrow marker stored - circle:2,arrow:2,arrowMarker:2
-ok   Arrow mark up stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1
-ok   Arrow mark down stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1
-ok   Rotated rectangle stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,rotatedRectangle:3
-ok   Ellipse stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,rotatedRectangle:3,ellipse:3
-ok   Triangle stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,rotatedRectangle:3,ellipse:3,triangle:3
-ok   Arc stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,rotatedRectangle:3,ellipse:3,triangle:3,arc:3
-ok   Curve stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,rotatedRectangle:3,ellipse:3,triangle:3,arc:3,curve:3
-ok   Double curve stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,rotatedRectangle:3,ellipse:3,triangle:3,arc:3,curve:3,doubleCurve:4
-ok   arrowMarkUp is on a bar time - 1628380800
-ok   arrowMarkDown is on a bar time - 1681430400
+ok   Arrow Marker stored - circle:2,arrow:2,arrowMarker:2
+ok   Arrow Mark Top stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1
+ok   Arrow Mark Bottom stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1
+ok   Arrow Mark Left stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,arrowMarkLeft:1
+ok   Arrow Mark Right stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,arrowMarkLeft:1,arrowMarkRight:1
+ok   Rotated Rectangle stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,arrowMarkLeft:1,arrowMarkRight:1,rotatedRectangle:3
+ok   Ellipse stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,arrowMarkLeft:1,arrowMarkRight:1,rotatedRectangle:3,ellipse:3
+ok   Triangle stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,arrowMarkLeft:1,arrowMarkRight:1,rotatedRectangle:3,ellipse:3,triangle:3
+ok   Arc stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,arrowMarkLeft:1,arrowMarkRight:1,rotatedRectangle:3,ellipse:3,triangle:3,arc:3
+ok   Curve stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,arrowMarkLeft:1,arrowMarkRight:1,rotatedRectangle:3,ellipse:3,triangle:3,arc:3,curve:3
+ok   Double Curve stored - circle:2,arrow:2,arrowMarker:2,arrowMarkUp:1,arrowMarkDown:1,arrowMarkLeft:1,arrowMarkRight:1,rotatedRectangle:3,ellipse:3,triangle:3,arc:3,curve:3,doubleCurve:4
+ok   arrowMarkLeft is on a bar time - 1797379200
+ok   arrowMarkRight is on a bar time - 1797984000
+ok   arrowMarkUp is on a bar time - 1794614400
+ok   arrowMarkDown is on a bar time - 1797206400
 ok   edge handle resizes, centre stays
 ok   centre handle moves the circle, the edge follows
 ok   undo puts the circle back
-ok   Arrow mark up still on a bar time after a drag - 1634774400
+ok   Arrow Mark Left still on a bar time after a drag - 1797724800
 ok   titled for the tool
 ok   OK is enabled with no label
-ok   Arrow mark up keeps its label
+ok   Arrow Mark Left keeps its label
 ok   undo removes the label
 ok   redo restores it
-ok   Arrow mark down still on a bar time after a drag - 1687824000
+ok   Arrow Mark Right still on a bar time after a drag - 1798243200
 ok   titled for the tool
 ok   OK is enabled with no label
-ok   Arrow mark down keeps its label
+ok   Arrow Mark Right keeps its label
 ok   undo removes the label
 ok   redo restores it
-ok   marker label and bold stored - {"id":"dmvus953h3lj37","tool":"arrowMarker","anchors":[{"time":1701302400,"price":172.86294744204707},{"time":1734393600,"price":219.62242218927668}],"text":"target","style":{"bold":true}}
+ok   Arrow Mark Top still on a bar time after a drag - 1794960000
+ok   titled for the tool
+ok   OK is enabled with no label
+ok   Arrow Mark Top keeps its label
+ok   undo removes the label
+ok   redo restores it
+ok   Arrow Mark Bottom still on a bar time after a drag - 1797552000
+ok   titled for the tool
+ok   OK is enabled with no label
+ok   Arrow Mark Bottom keeps its label
+ok   undo removes the label
+ok   redo restores it
+ok   marker label and bold stored - {"id":"dmycur0zv3s4ey","tool":"arrowMarker","anchors":[{"time":1798156800,"price":69.70391460183137},{"time":1799798400,"price":74.67884738987378}],"scope":{"layout":"lay-mycuqwm8dxhwp8","chart":"chart-1"},"text":"target","style":{"bold":true}}
 ok   no style stored for a default arrow
 ok   rotated rectangle: the width handle moves only the third point
 ok   ellipse fill stored
@@ -48,8 +64,8 @@ ok   a body drag moves every point
 ok   undo is one step for the whole drag
 ok   Path end arrow stored
 ok   Polyline fill stored
-ok   Brush stored with 2 to 200 anchors - 18
-ok   Highlighter stored with 2 to 200 anchors - 14
+ok   Brush stored with 2 to 200 anchors - 21
+ok   Highlighter stored with 2 to 200 anchors - 24
 ok   a body drag moves every brush point
 ok   undo puts the brush back
 ok   redo moves it again
@@ -57,8 +73,8 @@ ok   Brush smoothing 0 stored
 ok   Brush smoothing stored
 ok   smoothing restyles without changing the stored points
 ok   Highlighter width stored
-ok   sixteen drawings after reload
-ok   both strokes keep 2 to 200 points - 18,14
-ok   both strokes keep their exact anchors after reload - 18,14
+ok   eighteen drawings after reload
+ok   both strokes keep 2 to 200 points - 21,24
+ok   both strokes keep their exact anchors after reload - 21,24
 ok   the brush keeps smoothing 20 after reload
 ok   unchanged by the timeframe change

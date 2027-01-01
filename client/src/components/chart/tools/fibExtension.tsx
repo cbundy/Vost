@@ -41,15 +41,13 @@ export function percentLabel(price: number, c: number): string {
 /** Levels measured from point C in the direction and length of A to B. */
 export const fibExtension: DrawingTool = {
   id: 'fibExtension',
-  label: 'Trend-Based Fib Extension',
+  label: 'Fibonacci Trend',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (
     <Svg>
-      <polyline points="3,20 9,10 13,15" />
-      <line x1="11" y1="5" x2="21" y2="5" />
-      <line x1="11" y1="9" x2="21" y2="9" />
-      <line x1="11" y1="13" x2="21" y2="13" />
+      <polyline points="4,4 4,20 20,20" />
+      <polyline points="7,15 11,10 14,13 19,7" />
     </Svg>
   ),
   anchors: 3,

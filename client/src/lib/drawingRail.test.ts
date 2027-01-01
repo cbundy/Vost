@@ -34,7 +34,7 @@ describe('railGroups', () => {
       ['Pitchforks', ['pitchfork', 'schiffPitchfork', 'modifiedSchiffPitchfork', 'insidePitchfork']],
     ]],
     ['fib-gann', 'Fibonacci and Gann', [
-      ['Fibonacci', ['fibRetracement', 'fibChannel', 'fibTimeZone', 'fibSpeedFan', 'fibTrendTime', 'fibCircles', 'fibSpiral', 'fibSpeedArcs', 'fibWedge', 'pitchfan', 'fibExtension']],
+      ['Fibonacci', ['fibRetracement', 'fibExtension', 'fibChannel', 'fibTimeZone', 'fibSpeedFan', 'fibTrendTime', 'fibCircles', 'fibSpiral', 'fibSpeedArcs', 'fibWedge', 'pitchfan']],
       ['Gann', ['gannBox', 'gannSquareFixed', 'gannSquare', 'gannFan']],
     ]],
     ['patterns', 'Patterns', [
@@ -52,7 +52,7 @@ describe('railGroups', () => {
       ['Shapes', ['rectangle', 'rotatedRectangle', 'ellipse', 'circle', 'triangle']],
       ['Curves', ['polyline', 'arc', 'curve', 'doubleCurve']],
     ]],
-    ['arrows', 'Arrows', [['Arrows', ['arrowMarker', 'arrow', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']]]],
+    ['arrows', 'Arrows', [['Arrows', ['arrowMarker', 'arrow', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']]]],
     ['text', 'Text', [
       ['Text and notes', ['text', 'anchoredText', 'note', 'anchoredNote', 'callout', 'table']],
       ['Labels', ['priceLabel', 'priceNote', 'signpost', 'comment']],
@@ -72,7 +72,7 @@ describe('railGroups', () => {
     ['Lines', ['Trend Line', 'Ray', 'Extended Line', 'Horizontal Line', 'Horizontal Ray', 'Vertical Line', 'Cross Line', 'Info Line', 'Trend Angle']],
     ['Channels', ['Parallel Line', 'Regression Trend', 'Flat Top/Bottom', 'Disjoint Channel']],
     ['Pitchforks', ['Pitchfork', 'Schiff Pitchfork', 'Modified Schiff Pitchfork', 'Inside Pitchfork']],
-    ['Fibonacci', ['Fibonacci Retracement', 'Fib Channel', 'Fib Time Zone', 'Fib Speed Resistance Fan', 'Trend-Based Fib Time', 'Fib Circles', 'Fib Spiral', 'Fib Speed Resistance Arcs', 'Fib Wedge', 'Pitchfan', 'Trend-Based Fib Extension']],
+    ['Fibonacci', ['Fibonacci Retracement', 'Fibonacci Trend', 'Fib Channel', 'Fib Time Zone', 'Fib Speed Resistance Fan', 'Trend-Based Fib Time', 'Fib Circles', 'Fib Spiral', 'Fib Speed Resistance Arcs', 'Fib Wedge', 'Pitchfan']],
     ['Gann', ['Gann Box', 'Gann Square Fixed', 'Gann Square', 'Gann Fan']],
     ['Chart patterns', ['XABCD Pattern', 'Cypher Pattern', 'Head and Shoulders', 'ABCD Pattern', 'Triangle Pattern', 'Three Drives Pattern']],
     ['Elliott waves', ['Elliott Impulse Wave', 'Elliott Correction Wave', 'Elliott Triangle Wave', 'Elliott Double Combo', 'Elliott Triple Combo']],
@@ -83,7 +83,7 @@ describe('railGroups', () => {
     ['', ['Brush', 'Highlighter', 'Path']],
     ['Shapes', ['Rectangle', 'Rotated Rectangle', 'Ellipse', 'Circle', 'Triangle']],
     ['Curves', ['Polyline', 'Arc', 'Curve', 'Double Curve']],
-    ['Arrows', ['Arrow Marker', 'Arrow', 'Arrow Mark Top', 'Arrow Mark Bottom', 'Flag Mark']],
+    ['Arrows', ['Arrow Marker', 'Arrow', 'Arrow Mark Left', 'Arrow Mark Right', 'Arrow Mark Top', 'Arrow Mark Bottom', 'Flag Mark']],
     ['Text and notes', ['Text', 'Anchored Text', 'Note', 'Anchored Note', 'Callout', 'Table']],
     ['Labels', ['Price Label', 'Price Note', 'Signpost', 'Comment']],
     ['Content', ['Image', 'Emoji', 'Icons', 'Stickers']],
@@ -93,13 +93,13 @@ describe('railGroups', () => {
     expect(groups.flatMap((g) => g.sections.map((s) => [s.title, s.entries.map((e) => e.label)]))).toEqual(WORDING);
   });
 
-  /* docs/spikes/openmarket-toolbar/README.md, "Flyouts, row by row", without the rows Vost does not have yet. */
+  /* docs/spikes/openmarket-toolbar/README.md, "Flyouts, row by row", without Sector and the Stylized icons, which Vost does not have. */
   const REFERENCE: [string, string][] = [
     ['', 'Crosshair; Arrow'],
     ['Lines', 'Trend Line; Ray; Extended Line; Horizontal Line; Horizontal Ray; Vertical Line; Cross Line'],
     ['Channels', 'Parallel Line; Regression Trend; Flat Top/Bottom; Disjoint Channel'],
     ['Pitchforks', 'Pitchfork'],
-    ['Fibonacci', 'Fibonacci Retracement; Fib Channel; Fib Time Zone; Fib Speed Resistance Fan; Trend-Based Fib Time; Fib Circles; Fib Spiral; Fib Speed Resistance Arcs; Fib Wedge; Pitchfan'],
+    ['Fibonacci', 'Fibonacci Retracement; Fibonacci Trend; Fib Channel; Fib Time Zone; Fib Speed Resistance Fan; Trend-Based Fib Time; Fib Circles; Fib Spiral; Fib Speed Resistance Arcs; Fib Wedge; Pitchfan'],
     ['Gann', 'Gann Box; Gann Square Fixed; Gann Square; Gann Fan'],
     ['Chart patterns', 'XABCD Pattern; Cypher Pattern; Head and Shoulders; ABCD Pattern; Triangle Pattern; Three Drives Pattern'],
     ['Elliott waves', 'Elliott Impulse Wave; Elliott Correction Wave; Elliott Triangle Wave; Elliott Double Combo; Elliott Triple Combo'],
@@ -110,7 +110,7 @@ describe('railGroups', () => {
     ['', 'Brush; Highlighter; Path'],
     ['Shapes', 'Rectangle; Rotated Rectangle; Ellipse; Circle; Triangle'],
     ['Curves', 'Polyline; Arc; Curve; Double Curve'],
-    ['Arrows', 'Arrow Marker; Arrow; Arrow Mark Top; Arrow Mark Bottom; Flag Mark'],
+    ['Arrows', 'Arrow Marker; Arrow; Arrow Mark Left; Arrow Mark Right; Arrow Mark Top; Arrow Mark Bottom; Flag Mark'],
     ['Text and notes', 'Text; Anchored Text; Note; Anchored Note; Callout'],
     ['Labels', 'Price Label; Price Note; Signpost; Comment'],
     ['Content', 'Image; Emoji'],
