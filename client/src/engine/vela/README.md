@@ -3,8 +3,9 @@
 A `ChartEngine` on [Vela](https://github.com/LuxAlgo/Vela) (`@luxalgo/vela`, Apache-2.0, pinned to 0.11.13).
 `index.ts` exports `createVelaChart` and `createSeriesMarkers`. Nothing in the app loads it yet.
 
-This is the base: one Vela chart drawing one series, with its time scale, its right price scale, the crosshair, pan and
-zoom. How the next part draws further series and panes is in [the probe](../../../../docs/spikes/vela/README.md).
+Vela draws the market series, and the adapter holds everything else: series of every type on any pane and price
+scale, with the panes and scales themselves. Drawing the further series' lines, bars and fills is the next part; how it
+draws is in [the probe](../../../../docs/spikes/vela/README.md).
 
 ## What is covered
 
@@ -12,41 +13,67 @@ zoom. How the next part draws further series and panes is in [the probe](../../.
 
 | Section | Done by Vela and the adapter (native) | Done through the shared overlay | Not yet |
 |---|---|---|---|
-| Module | `createChart`, `CandlestickSeries`, `BarSeries`, `ColorType.Solid`, `CrosshairMode.Normal`, `PriceScaleMode` | none | `createSeriesMarkers` and the rest |
-| Chart | `timeScale`, `priceScale` (right), `applyOptions`, `options`, `takeScreenshot`, crosshair and click subscriptions, `setCrosshairPosition`, `clearCrosshairPosition` | `remove` (its check attaches a primitive) | further series, panes, `priceScale(id, paneIndex)` of another pane or an overlay scale |
+| Module | `createChart`, the six series definitions, `ColorType.Solid`, `CrosshairMode.Normal`, `MismatchDirection`, `PriceScaleMode` | none | `createSeriesMarkers` and the rest |
+| Chart | `addSeries` on any pane, `removeSeries`, `addPane`, `removePane`, `panes`, `paneSize`, `priceScale(id, paneIndex)`, `timeScale`, `applyOptions`, `options`, `takeScreenshot`, crosshair and click subscriptions, `setCrosshairPosition`, `clearCrosshairPosition` | `remove` (its check attaches a primitive) | custom series |
 | Chart options | every entry | none | |
 | Time scale | every entry | none | |
-| Price scale | every entry | none | the left and overlay price scales |
+| Price scale | every entry | none | the left price scale's axis |
+| Series | data, coordinates, formatter, options, subscriptions, `priceScale`, `getPane` | none | price lines, primitives, markers |
+| Series options | `priceScaleId`, `priceFormat`, `autoscaleInfoProvider`, `visible`, `base`, `baseValue`, `lastValueVisible`, `title` | none | the looks of further series |
+| Pane | every entry | none | |
 
 What is not done throws `... is not implemented yet in the Vela adapter`.
 
 ## The market series
 
-Vela draws one series of its own, its market data. The first candlestick or bar series added is it. Until there is one,
-a line, area, baseline or histogram series can stand for it; a candlestick or bar series added after takes its place,
-and the earlier one then holds its data without being drawn. Every other further series throws.
+Vela draws one series of its own, its market data: the first candlestick or bar series with data, and until there is one
+the first series with data. Its bars are the time scale. Vela draws it while it is on the price pane's right scale; moved
+to another pane or scale it is held like the others, and its bars stay the time scale.
 
 The app's main series is a custom series (`ChartPanel.tsx`), which the adapter does not draw yet: switching the app to
 this engine needs the next parts.
+
+## Panes and price scales
+
+- Panes (`panes.ts`) are the adapter's. Vela's are slots by position, the price pane first, which take the adapter's
+  stretch factors and show its ranges. Vela cannot remove its price pane, so the pane on top is the price pane.
+- Each pane has an element of its own at the pane's bounds (`getHTMLElement`), over the chart, that takes no pointer
+  events itself.
+- The adapter fits every price scale (`priceScale.ts`, on the WebGL engine's model): every visible series on it, their
+  `autoscaleInfoProvider`, a histogram's `base`, the margins and the mode. Vela's axis of each pane shows the range of
+  that pane's right scale. An overlay scale fits only its own series and has no axis.
+- A user's drag or wheel on an axis switches that scale's autoscale off at the range it was left at, and a double click
+  on the axis switches it back on. The percent modes do not scale by hand. A drag of the plot moves prices only while
+  autoscale is off.
+- Each further series has its last value and `title` on its pane's axis, unless `lastValueVisible` is off or it is
+  hidden. Vela writes the market series' value itself.
 
 ## Where it differs from lightweight-charts
 
 - Credit: Vela's attribution mark is on every chart. `layout.attributionLogo` does not touch it.
 - Crosshair: one style for both lines, the vertical line's; the large dashes and sparse dots are drawn as dashes and
   dots. Per-line `labelVisible` and the horizontal line's label colour are not applied. A position set by the app is
-  drawn dimmed, as Vela draws a crosshair that is not the pointer's.
+  drawn dimmed, as Vela draws a crosshair that is not the pointer's. The magnet modes hold only to the market series,
+  on the price pane. A position set on a series of another pane has its vertical line alone.
 - Text: Vela changes a text colour that does not read on the background. The crosshair's time label is Vela's format
   unless `localization.timeFormatter` is given; `localization.dateFormat` is not read.
 - Kept and read back but not drawn: grid line styles, `layout.panes.separatorHoverColor`, `timeScale.borderColor`,
   `visible`, `borderVisible` and `minimumHeight` of the scales, `minimumWidth`, `ticksVisible`, `tickMarkDensity`,
   `alignLabels`.
-- Time scale: Vela's own limits bound zoom and scroll; `minBarSpacing`, `fixLeftEdge`, `fixRightEdge` and
-  `shiftVisibleRangeOnNewBar` are not applied. A bar's middle is at the coordinate, without the library's 1 px offset.
-  A double click on the time axis fits Vela's view, at most the last 200 bars.
-- Price scale: the axis has Vela's width. The wheel over the axis rescales prices. Vela fits the scale as it paints, so
-  asking for a coordinate paints what is waiting first.
-- Series: per-bar colours, `title`, price line colour, width and style, line style and type, point markers,
-  `autoscaleInfoProvider`, `base` and `crosshairMarkerVisible` are not applied. `data()` leaves whitespace out.
+- Time scale: only the market series' times are on it, not every series' as in the library. Another series' item at a
+  time the market has no bar for is kept in its data, but has no place: it is not fitted or labelled. Vela's own limits
+  bound zoom and scroll; `minBarSpacing`, `fixLeftEdge`, `fixRightEdge` and `shiftVisibleRangeOnNewBar` are not applied.
+  A bar's middle is at the coordinate, without the library's 1 px offset. A double click on the time axis fits Vela's
+  view, at most the last 200 bars.
+- Price scales: the axis has Vela's width, and there is one for the whole chart, so hiding a right scale hides it in
+  every pane. There is no left axis: a series on `left` is fitted to a scale of its own without one. A range set by the
+  app or by hand runs from one edge of the pane to the other, with no margins, and `getVisibleRange` gives what is at
+  the edges, margins included.
+- Panes: they touch, without the library's 1 px between them, and their heights are not whole pixels. `setHeight`,
+  `moveTo`, `swapPanes` and `setPreserveEmptyPane` are not done.
+- Series: further series have no lines, bars or fills yet. On the market series per-bar colours, price line colour, width
+  and style, line style and type, point markers and `crosshairMarkerVisible` are not applied. `data()` leaves whitespace
+  out. `setSeriesOrder` is not done.
 - Events: nothing is ever reported as hovered.
 - Interaction is Vela's: touch gestures, the flick's decay and the drag of a price axis feel as Vela's do.
   `handleScroll`, `handleScale` and `kineticScroll.touch` switch them; a mouse drag never flicks.
@@ -66,8 +93,9 @@ adapter reaches past it. All of it is why the version is pinned: check each on a
 member that moved).
 
 - `renderer.ts`, on a subclass of the exported `NativeRenderer`: `wrapper`, `plot`, `coords`, `scene`, `scheduler`,
-  `input`, `priceAuto`, `scrollButton`, `axisScaleButtons`, `paneControls`, `setLoading`, `dataDblClick`, `paintData`,
-  `handlePointerMove`, `handleClick`, `applyViewport`, `applyConfig`, `applyFeature`, `setPriceAuto`,
-  `setManualScale`, `setExternalCrosshair`, `screenshotCanvas`.
+  `input`, `chromeCanvas`, `chrome`, `priceAxisTicks`, `scrollButton`, `axisScaleButtons`, `paneControls`,
+  `setLoading`, `dataDblClick`, `paintData`, `computeScales`, `handlePointerMove`, `handleClick`, `applyViewport`,
+  `applyConfig`, `applyFeature`, `setManualScale`, `setHolderAuto`, `beginPricePan`, `ensurePane`, `removePane`,
+  `setPaneHeightWeight`, `setExternalCrosshair`, `screenshotCanvas`.
 - `chart.ts`: the chart's `orchestrator.setBarSeries` and `orchestrator.applyBar`. Vela is given no data provider, so
   its market load never ends and never replaces these bars.

@@ -1,11 +1,15 @@
-/** `ISeriesApi` of the series that is Vela's market data. */
+/**
+ * `ISeriesApi` of one series, whichever it is to Vela: the one whose bars are Vela's market data, or one the adapter
+ * holds alone. Either way it is a member of its pane's price scale, which asks it what to fit.
+ */
 import type { PriceStyle } from '@luxalgo/vela';
 import type { Coordinate, IPaneApi, ISeriesApi, MismatchDirection, SeriesType, Time } from 'lightweight-charts';
-import { createPriceFormatter, DEFAULT_PRICE_FORMAT, mergePriceFormat, type PriceFormatter } from '../webgl/model/priceFormat';
-import { merge, type DeepPartial, type PriceFormat } from '../webgl/model/types';
+import type { PaneMember } from '../webgl/model/panes';
+import { createPriceFormatter, DEFAULT_PRICE_FORMAT, mergePriceFormat, priceFormatBase, type PriceFormatter } from '../webgl/model/priceFormat';
+import { merge, type AutoscaleInfo, type DeepPartial, type LogicalRange, type PriceFormat } from '../webgl/model/types';
 import { guarded } from '../webgl/notImplemented';
 import { copyOptions, SERIES_DEFAULTS } from '../webgl/options';
-import { Market, type Item, type SeriesKind } from './market';
+import { Market, type Item, type SeriesKind, type Slot } from './market';
 import { notImplemented } from './notImplemented';
 
 export type Definition = { type: SeriesType; defaultOptions: object };
@@ -19,27 +23,42 @@ const PRICE_STYLES: Record<SeriesKind, PriceStyle> = {
   Histogram: 'columns',
 };
 
-export type SeriesState = Record<string, unknown> & { priceFormat: PriceFormat; visible: boolean; priceScaleId: string };
+export type SeriesState = Record<string, unknown> & {
+  priceFormat: PriceFormat;
+  visible: boolean;
+  priceScaleId: string;
+  title: string;
+  lastValueVisible: boolean;
+  base?: number;
+  autoscaleInfoProvider?: (base: () => AutoscaleInfo | null) => AutoscaleInfo | null;
+};
 
 export interface SeriesContext {
   assertAlive(): void;
-  /** Hands Vela the series' bars: all of them, or only the last after an `update`. */
-  showData(series: MarketSeries, scope: 'full' | 'update'): void;
-  /** Hands Vela the series' look. */
-  showOptions(series: MarketSeries): void;
-  priceToCoordinate(price: number): number | null;
-  coordinateToPrice(y: number): number | null;
-  priceScale(): ReturnType<ISeriesApi<SeriesType, Time>['priceScale']>;
-  pane(): IPaneApi<Time>;
+  /** Throws once the series has been removed. */
+  assertAttached(series: ChartSeries): void;
+  /** The bars the time scale is made of, and the logical indexes of those in view. */
+  timeline(): Market | null;
+  visibleRange(): LogicalRange | null;
+  /** The series' data changed: all of it, or only its last item after an `update`. */
+  dataChanged(series: ChartSeries, scope: 'full' | 'update'): void;
+  /** Applies a change of the series' options, moving it between price scales when they name another. */
+  optionsChanged(series: ChartSeries, change: () => void): void;
+  priceToCoordinate(series: ChartSeries, price: number): number | null;
+  coordinateToPrice(series: ChartSeries, y: number): number | null;
+  priceScale(series: ChartSeries): ReturnType<ISeriesApi<SeriesType, Time>['priceScale']>;
+  pane(series: ChartSeries): IPaneApi<Time>;
+  order(series: ChartSeries): number;
+  moveToPane(series: ChartSeries, paneIndex: number): void;
 }
 
-export class MarketSeries {
+export class ChartSeries implements PaneMember {
   readonly kind: SeriesKind;
   readonly market = new Market();
   readonly options: SeriesState;
-  formatter: PriceFormatter;
+  private format: PriceFormatter;
   readonly api: ISeriesApi<SeriesType, Time>;
-  private readonly dataChanged = new Set<(scope: 'full' | 'update') => void>();
+  private readonly subscribers = new Set<(scope: 'full' | 'update') => void>();
 
   constructor(
     private readonly context: SeriesContext,
@@ -51,7 +70,7 @@ export class MarketSeries {
     this.options = { priceScaleId: 'right', priceFormat: { ...DEFAULT_PRICE_FORMAT }, ...SERIES_DEFAULTS } as unknown as SeriesState;
     this.merge(definition.defaultOptions);
     this.merge(given);
-    this.formatter = createPriceFormatter(this.options.priceFormat);
+    this.format = createPriceFormatter(this.options.priceFormat);
     this.api = this.createApi();
   }
 
@@ -59,16 +78,100 @@ export class MarketSeries {
     return PRICE_STYLES[this.kind];
   }
 
+  priceScaleId(): string {
+    return this.options.priceScaleId;
+  }
+
+  visible(): boolean {
+    return this.options.visible;
+  }
+
+  formatter(): PriceFormatter {
+    return this.format;
+  }
+
+  base(): number {
+    return priceFormatBase(this.options.priceFormat);
+  }
+
+  hasValues(): boolean {
+    return this.market.slots.some((s) => !s.whitespace);
+  }
+
+  /** The last item with a value, which its axis label gives. */
+  lastSlot(): Slot | undefined {
+    const { slots } = this.market;
+    let i = slots.length - 1;
+    while (i >= 0 && slots[i].whitespace) i--;
+    return slots[i];
+  }
+
+  /** Its bars from logical index `from` to `to` of the time scale; an item whose time is not on it has no place. */
+  private *between(from: number, to: number): Generator<Slot> {
+    const timeline = this.context.timeline();
+    const start = timeline?.slots[Math.max(0, from)];
+    if (!timeline || !start) return;
+    const { slots } = this.market;
+    for (let i = this.market.firstFrom(start.bar.time); i < slots.length; i++) {
+      const { time } = slots[i].bar;
+      const index = timeline.firstFrom(time);
+      if (index > to || index >= timeline.length) return;
+      if (!slots[i].whitespace && timeline.slots[index].bar.time === time) yield slots[i];
+    }
+  }
+
+  firstValue(): { value: number; time: number } | null {
+    const visible = this.context.visibleRange();
+    const first = visible && this.between(visible.from, Infinity).next().value;
+    return first ? { value: first.bar.close, time: first.bar.time } : null;
+  }
+
+  /** The range this series asks its scale to hold over the visible bars, after its `autoscaleInfoProvider`. */
+  autoscaleInfo(visible: LogicalRange): AutoscaleInfo | null {
+    const own = () => this.ownAutoscaleInfo(visible);
+    return this.options.autoscaleInfoProvider ? this.options.autoscaleInfoProvider(own) : own();
+  }
+
+  private ownAutoscaleInfo({ from, to }: LogicalRange): AutoscaleInfo | null {
+    if (!this.market.length) return null;
+    let min = Infinity;
+    let max = -Infinity;
+    for (const { bar } of this.between(from, to)) {
+      min = Math.min(min, bar.low);
+      max = Math.max(max, bar.high);
+    }
+    if (this.kind === 'Histogram' && min <= max) {
+      min = Math.min(min, this.options.base ?? 0);
+      max = Math.max(max, this.options.base ?? 0);
+    }
+    return { priceRange: min <= max ? { minValue: min, maxValue: max } : null };
+  }
+
+  /** The item at a logical index of the time scale, on which this series may hold only some of the times. */
+  private itemAt(index: number, direction: MismatchDirection = 0): Item | null {
+    const { market } = this;
+    const timeline = this.context.timeline();
+    if (!timeline || timeline === market) return market.itemAt(index, direction);
+    const time = timeline.slots[index]?.bar.time;
+    const at = index < 0 ? 0 : time === undefined ? market.length : market.firstFrom(time);
+    if (time !== undefined && market.slots[at]?.bar.time === time) return market.itemAt(at, direction);
+    if (direction < 0) return market.itemAt(at - 1, direction);
+    return direction > 0 ? market.itemAt(at, direction) : null;
+  }
+
   private merge(change: object): void {
-    const { priceFormat, ...rest } = change as { priceFormat?: DeepPartial<PriceFormat> };
+    const { priceFormat, ...rest } = change as { priceFormat?: DeepPartial<PriceFormat>; autoscaleInfoProvider?: unknown };
     merge(this.options, rest);
+    // Given as undefined it goes back to the series' own range, as in the library.
+    if ('autoscaleInfoProvider' in rest && rest.autoscaleInfoProvider === undefined) delete this.options.autoscaleInfoProvider;
     if (priceFormat) this.options.priceFormat = mergePriceFormat(this.options.priceFormat, priceFormat);
   }
 
   private changeData(scope: 'full' | 'update', change: () => void): void {
+    this.context.assertAttached(this);
     change();
-    this.context.showData(this, scope);
-    for (const handler of [...this.dataChanged]) handler(scope);
+    this.context.dataChanged(this, scope);
+    for (const handler of [...this.subscribers]) handler(scope);
   }
 
   private createApi(): ISeriesApi<SeriesType, Time> {
@@ -82,26 +185,28 @@ export class MarketSeries {
       },
       data: () => market.items() as unknown as ReturnType<Api['data']>,
       dataByIndex: (index, mismatch) =>
-        market.itemAt(index, mismatch as unknown as MismatchDirection) as unknown as ReturnType<Api['dataByIndex']>,
-      subscribeDataChanged: (handler) => void this.dataChanged.add(handler),
-      unsubscribeDataChanged: (handler) => void this.dataChanged.delete(handler),
+        this.itemAt(index, mismatch as unknown as MismatchDirection) as unknown as ReturnType<Api['dataByIndex']>,
+      subscribeDataChanged: (handler) => void this.subscribers.add(handler),
+      unsubscribeDataChanged: (handler) => void this.subscribers.delete(handler),
       applyOptions: (change) => {
-        const scale = this.options.priceScaleId;
-        const next = (change as { priceScaleId?: string }).priceScaleId;
-        if (next !== undefined && next !== scale) notImplemented('a series on another price scale')();
-        this.merge(change);
-        this.formatter = createPriceFormatter(this.options.priceFormat);
-        context.showOptions(this);
+        context.assertAttached(this);
+        context.optionsChanged(this, () => {
+          this.merge(change);
+          this.format = createPriceFormatter(this.options.priceFormat);
+        });
       },
       options: () => copyOptions(this.options) as unknown as ReturnType<Api['options']>,
-      priceFormatter: () => this.formatter,
-      priceScale: () => context.priceScale(),
-      priceToCoordinate: (price) => context.priceToCoordinate(price) as Coordinate | null,
-      coordinateToPrice: (y) => context.coordinateToPrice(y) as ReturnType<Api['coordinateToPrice']>,
+      priceFormatter: () => this.format,
+      priceScale: () => context.priceScale(this),
+      priceToCoordinate: (price) => context.priceToCoordinate(this, price) as Coordinate | null,
+      coordinateToPrice: (y) => context.coordinateToPrice(this, y) as ReturnType<Api['coordinateToPrice']>,
       seriesType: () => kind,
-      seriesOrder: () => 0,
-      getPane: () => context.pane(),
-      moveToPane: notImplemented('series.moveToPane'),
+      seriesOrder: () => context.order(this),
+      getPane: () => context.pane(this),
+      moveToPane: (paneIndex) => {
+        context.assertAttached(this);
+        context.moveToPane(this, paneIndex);
+      },
       setSeriesOrder: notImplemented('series.setSeriesOrder'),
       barsInLogicalRange: notImplemented('series.barsInLogicalRange'),
       pop: notImplemented('series.pop'),

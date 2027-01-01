@@ -10,15 +10,37 @@ export interface Size {
   height: number;
 }
 
-interface Scale {
+export interface VelaScale {
   min: number;
   max: number;
   log?: boolean;
+  invert?: boolean;
 }
 
-export interface PricePane {
-  scale: Scale;
-  bounds: { top: number; height: number };
+export interface Bounds {
+  top: number;
+  height: number;
+}
+
+type VelaAxisMode = 'price' | 'percent' | 'indexed';
+
+export interface VelaPane {
+  id: string;
+  kind: 'price' | 'study';
+  scale: VelaScale;
+  scaleTarget: VelaScale;
+  /** Set, Vela shows this range instead of fitting one. */
+  manualScale: VelaScale | null;
+  bounds: Bounds;
+  heightWeight: number;
+  /** What the percent modes measure from. */
+  percentBaseline: number;
+  /** `none` leaves the axis without labels. */
+  axisFormat?: string;
+  /** A study pane's own; the price pane's are the scene's. */
+  scaleMode?: VelaAxisMode;
+  logScale?: boolean;
+  invert?: boolean;
 }
 
 /** The members of `NativeRenderer` the adapter uses, most of them private to Vela. */
@@ -31,14 +53,28 @@ export interface RendererInternals {
     height: number;
     logicalToX(logical: number): number;
     xToLogical(x: number): number;
-    priceToY(price: number, scale: Scale, bounds: PricePane['bounds']): number;
-    yToPrice(y: number, scale: Scale, bounds: PricePane['bounds']): number;
+    barCount: number;
+    dpr: number;
+    priceToY(price: number, scale: VelaScale, bounds: Bounds): number;
+    yToPrice(y: number, scale: VelaScale, bounds: Bounds): number;
     getViewport(): { barSpacing: number; rightOffset: number };
     visibleLogicalRange(): { from: number; to: number };
   };
-  scene: { panes: Map<string, PricePane>; crosshair: { x: number; y: number } | null };
+  scene: {
+    panes: Map<string, VelaPane>;
+    crosshair: { x: number; y: number } | null;
+    scaleMode: VelaAxisMode;
+    logScale: boolean;
+    invertScale: boolean;
+  };
   scheduler: { level: number; flushNow(level: number): void; invalidate(level: number): void };
-  priceAuto: boolean;
+  chromeCanvas: HTMLCanvasElement;
+  chrome: {
+    render(...args: unknown[]): void;
+    /** The price labels Vela has put on the pane's axis. */
+    axisChips(paneId: string): { top: number; height: number }[];
+  };
+  priceAxisTicks: { ticksFor(scene: unknown, pane: VelaPane, coords: unknown): unknown };
   input: {
     deps: Record<string, (...args: any[]) => unknown>;
     dragging: boolean;
@@ -52,8 +88,13 @@ export interface RendererInternals {
   applyViewport(viewport: { barSpacing: number; rightOffset: number }): void;
   applyConfig(config: object): void;
   applyFeature(key: string, value: unknown): void;
-  setPriceAuto(auto: boolean): void;
-  setManualScale(pane: PricePane, scale: Scale): void;
+  ensurePane(pane: { id: string; kind: 'study'; order: number; heightWeight: number }): void;
+  removePane(id: string): void;
+  setPaneHeightWeight(id: string, weight: number): void;
+  computeScales(): void;
+  setManualScale(pane: VelaPane, scale: VelaScale): void;
+  setHolderAuto(pane: VelaPane, auto: boolean): void;
+  beginPricePan(y: number, unlock?: boolean): boolean;
   setExternalCrosshair(time: number | null, price?: number | null): void;
   screenshotCanvas(): HTMLCanvasElement | null;
   setLoading(loading: boolean): void;
@@ -82,8 +123,22 @@ export interface RendererHooks {
   interaction(): Interaction;
   /** Whether the pointer now down or over the chart is a finger. */
   touching(): boolean;
-  /** Vela has drawn its data: the view and the price scale are what is on screen. */
+  /** Vela has drawn its data: the view and the price scales are what is on screen. */
   painted(): void;
+  /** Vela is about to set the panes' scales: the adapter gives it the ranges. */
+  fit(): void;
+  /** Vela has set the panes' scales, and what it derives from them is overwritten here. */
+  fitted(): void;
+  /** Vela has drawn the axes. */
+  axesDrawn(): void;
+  /** Runs `ticks`, which writes the labels of the pane's axis. */
+  labelling(pane: VelaPane, ticks: () => unknown): unknown;
+  /** The user dragged or wheeled the pane's axis, or dragged the pane up or down, to this range. */
+  userScaled(pane: VelaPane, scale: VelaScale): void;
+  /** The user double-clicked the pane's axis. */
+  userReset(pane: VelaPane): void;
+  /** Whether a vertical drag of the plot at `y` moves prices. */
+  pans(y: number): boolean;
   /** The pointer moved over the chart, or left it (`null`). */
   pointerMoved(x: number | null, y: number | null): void;
   clicked(x: number, y: number): void;
@@ -140,6 +195,38 @@ function withoutChrome(renderer: RendererInternals): void {
   renderer.applyFeature('zoomAnchor', 'cursor');
 }
 
+/** Vela's panes show the ranges the adapter gives them, and a user's gesture on one is reported to it. */
+function takeScales(renderer: RendererInternals, hooks: RendererHooks): void {
+  const compute = renderer.computeScales.bind(renderer);
+  renderer.computeScales = () => {
+    hooks.fit();
+    compute();
+    hooks.fitted();
+  };
+  const { chrome, priceAxisTicks } = renderer;
+  const draw = chrome.render.bind(chrome);
+  chrome.render = (...args) => {
+    draw(...args);
+    hooks.axesDrawn();
+  };
+  const ticksFor = priceAxisTicks.ticksFor.bind(priceAxisTicks);
+  priceAxisTicks.ticksFor = (scene, pane, coords) => hooks.labelling(pane, () => ticksFor(scene, pane, coords));
+  // Only Vela's own gestures call these: the adapter writes the panes' ranges directly.
+  const manual = renderer.setManualScale.bind(renderer);
+  renderer.setManualScale = (pane, scale) => {
+    manual(pane, scale);
+    hooks.userScaled(pane, scale);
+  };
+  const auto = renderer.setHolderAuto.bind(renderer);
+  renderer.setHolderAuto = (pane, on) => {
+    auto(pane, on);
+    if (on) hooks.userReset(pane);
+  };
+  // Every pane's range is set, which to Vela is a pane that can be dragged.
+  const pan = renderer.beginPricePan.bind(renderer);
+  renderer.beginPricePan = (y, unlock) => hooks.pans(y) && pan(y, unlock);
+}
+
 /** A renderer class for one chart, and the instance Vela makes of it. */
 export function adapterRenderer(hooks: RendererHooks) {
   let instance: RendererInternals | undefined;
@@ -161,6 +248,7 @@ export function adapterRenderer(hooks: RendererHooks) {
       };
       withoutChrome(self);
       gate(self, hooks);
+      takeScales(self, hooks);
       const paint = self.paintData.bind(self);
       self.paintData = () => {
         paint();

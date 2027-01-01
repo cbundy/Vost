@@ -1,6 +1,7 @@
 /**
- * The bars of the series Vela draws as its market: each item the app gave, as Vela's bar and as it was. A whitespace
- * item keeps its slot on the time scale as a bar of NaN, which Vela neither draws nor fits its price scale to.
+ * The bars of one series: each item the app gave, as Vela's bar and as it was. Those of the series that is Vela's
+ * market are what the time scale is made of: a whitespace item keeps its slot there as a bar of NaN, which Vela does
+ * not draw.
  */
 import type { OHLCV } from '@luxalgo/vela';
 import { MismatchDirection, type Time } from 'lightweight-charts';
@@ -74,9 +75,8 @@ export class Market {
     return fromMs(ms, form);
   }
 
-  /** The index of a time; with `findNearest`, of the first bar at or after it, else the last one. */
-  indexOf(time: Time, findNearest = false): number | null {
-    const ms = toMs(time);
+  /** The index of the first slot at or after `ms`, `length` when there is none. */
+  firstFrom(ms: number): number {
     let low = 0;
     let high = this.slots.length;
     while (low < high) {
@@ -84,6 +84,13 @@ export class Market {
       if (this.slots[middle].bar.time < ms) low = middle + 1;
       else high = middle;
     }
+    return low;
+  }
+
+  /** The index of a time; with `findNearest`, of the first bar at or after it, else the last one. */
+  indexOf(time: Time, findNearest = false): number | null {
+    const ms = toMs(time);
+    const low = this.firstFrom(ms);
     if (this.slots[low]?.bar.time === ms) return low;
     return findNearest && this.slots.length ? Math.min(low, this.slots.length - 1) : null;
   }

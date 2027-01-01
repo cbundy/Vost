@@ -2,13 +2,15 @@
  * `IChartApi` over one Vela chart. The chart is a root element in the caller's container, with the element Vela mounts
  * into inside it: Vela keeps its price axis at the right of that element, so a hidden price scale is the element made
  * wider by the axis and clipped by the root.
+ *
+ * The adapter holds the panes, price scales and series (`panes.ts`, `priceScale.ts`, `series.ts`). Vela is given the
+ * bars of one series, the market, and the range of every pane.
  */
 import { Vela, type VelaOptions } from '@luxalgo/vela';
 import {
   CrosshairMode,
   type IChartApi,
   type IPaneApi,
-  type IPriceScaleApi,
   type ISeriesApi,
   type MouseEventParams,
   type SeriesType,
@@ -16,14 +18,19 @@ import {
   type TouchMouseEventData,
 } from 'lightweight-charts';
 import type { ChartEngine } from '../../lib/chartEngine';
-import { Listeners, merge, type DeepPartial } from '../webgl/model/types';
+import { defaultScaleOptions } from '../webgl/model/panes';
+import type { PriceScale, PriceScaleEnv } from '../webgl/model/priceScale';
+import { Listeners, merge, PriceScaleMode, type DeepPartial, type LogicalRange, type PriceScaleOptions } from '../webgl/model/types';
 import { guarded } from '../webgl/notImplemented';
 import { assertSolidBackground, copyOptions, defaultChartOptions, expandShorthands, type ChartState } from '../webgl/options';
+import { drawAxisLabels, type AxisLabel } from './labels';
+import type { Market } from './market';
 import { notImplemented } from './notImplemented';
 import { crosshairLines, velaConfig, type PriceScaleState, type TimeScaleState } from './options';
-import { createPriceScale, pricePane } from './priceScale';
-import { adapterRenderer, type RendererInternals, type Size } from './renderer';
-import { MarketSeries, type Definition, type SeriesContext } from './series';
+import { Panes, type AdapterPane } from './panes';
+import { applyScaleOptions, createPriceScale, holdScale, priceToY, scaleEdges, yToPrice } from './priceScale';
+import { adapterRenderer, type RendererInternals, type Size, type VelaPane } from './renderer';
+import { ChartSeries, type Definition, type SeriesContext } from './series';
 import { createTimeScale } from './timeScale';
 
 type SeriesApi = ISeriesApi<SeriesType, Time>;
@@ -59,11 +66,14 @@ function createChart(
   let observed: Size | null = null;
   let disposed = false;
   let mounted = false;
+  /** Every series, in the order they were added. */
+  let all: ChartSeries[] = [];
   /** The series whose bars are Vela's market data. */
-  let current: MarketSeries | null = null;
+  let current: ChartSeries | null = null;
   /** How many bars Vela holds. */
   let shown = 0;
-  let stretch = 1;
+  /** The pane whose axis Vela is writing the labels of. */
+  let labelled: AdapterPane | null = null;
   let pointer: PointerEvent | null = null;
   const moved = new Listeners<[MouseEventParams<Time>]>();
   const clicked = new Listeners<[MouseEventParams<Time>]>();
@@ -73,6 +83,87 @@ function createChart(
   };
   const market = () => current?.market ?? null;
 
+  /** The bars in view, as the library counts them: those the visible range reaches into. */
+  function visibleRange(): LogicalRange | null {
+    if (!market()?.length) return null;
+    const { from, to } = renderer().coords.visibleLogicalRange();
+    return { from: Math.floor(from + 0.5), to: Math.ceil(to - 0.5) };
+  }
+
+  // The scales fit again when this changes: on any change of the chart, and when the view has moved.
+  let changes = 0;
+  let revision = 0;
+  let fittedTo = '';
+  const env: PriceScaleEnv = {
+    visibleRange,
+    revision() {
+      const range = visibleRange();
+      const now = `${changes}:${range?.from}:${range?.to}`;
+      if (now !== fittedTo) {
+        fittedTo = now;
+        revision++;
+      }
+      return revision;
+    },
+    fontSize: () => options.layout.fontSize,
+  };
+  const panes = new Panes({
+    env,
+    defaults: {
+      left: () => merge(defaultScaleOptions(false), options.leftPriceScale),
+      right: () => merge(defaultScaleOptions(true), options.rightPriceScale),
+      overlay: () => merge(defaultScaleOptions(false), options.overlayPriceScales),
+    },
+    renderer: () => (mounted ? renderer() : null),
+    root,
+    api: createPaneApi,
+    changed: () => changed(),
+  });
+
+  /** Has Vela draw the chart again, its scales fitted anew. */
+  function changed(): void {
+    changes++;
+    if (!mounted) return;
+    panes.measure();
+    renderer().scheduler.invalidate(4);
+  }
+
+  /** The right scale of the pane Vela shows in `slot`. */
+  const slotScale = (slot: VelaPane) => panes.inSlot(slot)?.model.priceScale('right') ?? null;
+
+  /** Gives every slot of Vela's its pane's right scale: the axis Vela draws there. */
+  function fit(): void {
+    if (!mounted) return;
+    changes++;
+    panes.measure();
+    const { scene } = renderer();
+    for (const pane of panes.list) {
+      const slot = panes.slot(pane);
+      if (!slot) continue;
+      const scale = pane.model.priceScale('right')!;
+      const { mode, invertScale } = scale.options();
+      const axis = mode === PriceScaleMode.Percentage ? 'percent' : mode === PriceScaleMode.IndexedTo100 ? 'indexed' : 'price';
+      const log = mode === PriceScaleMode.Logarithmic;
+      if (slot.kind === 'price') Object.assign(scene, { scaleMode: axis, logScale: log, invertScale });
+      else Object.assign(slot, { scaleMode: axis, logScale: log, invert: invertScale });
+      slot.manualScale = scaleEdges(scale);
+    }
+  }
+
+  /** What Vela derives from its own series, which the adapter's panes have none of. */
+  function fitted(): void {
+    if (!mounted) return;
+    for (const pane of panes.list) {
+      const slot = panes.slot(pane);
+      if (!slot) continue;
+      if (slot.manualScale) slot.scale = { ...slot.manualScale };
+      const scale = pane.model.priceScale('right')!;
+      slot.percentBaseline = scale.firstValue() ?? 0;
+      // A scale with nothing on it has no labels.
+      slot.axisFormat = pane.model.series.some((s) => pane.model.scaleOf(s) === scale && s.hasValues()) ? undefined : 'none';
+    }
+  }
+
   const adapter = adapterRenderer({
     size: () => size,
     interaction: () => options,
@@ -80,6 +171,28 @@ function createChart(
     painted() {
       if (mounted && !disposed) timeScale.report();
     },
+    fit,
+    fitted,
+    axesDrawn: () => drawLabels(),
+    labelling(slot, ticks) {
+      labelled = panes.inSlot(slot) ?? null;
+      try {
+        return ticks();
+      } finally {
+        labelled = null;
+      }
+    },
+    userScaled(slot, { min, max }) {
+      const scale = slotScale(slot);
+      // The library's axis does not scale in the percent modes.
+      if (scale && !scale.isPercent()) holdScale(scale, { min, max });
+      changed();
+    },
+    userReset(slot) {
+      slotScale(slot)?.applyOptions({ autoScale: true });
+      changed();
+    },
+    pans: (y) => panes.under(y)?.model.priceScale('right')!.options().autoScale === false,
     pointerMoved(x, y) {
       if (!mounted) return;
       if (x === null || y === null) return moved.fire(param(null));
@@ -92,18 +205,11 @@ function createChart(
   });
   const renderer = (): RendererInternals => adapter.get();
 
-  /** Draws what is waiting to be drawn: Vela fits its price scale only as it paints. */
-  function settle(): RendererInternals {
-    const now = renderer();
-    // Levels 3 and up repaint the data; below that only the crosshair and the axes are out of date.
-    if (now.scheduler.level >= 3) now.scheduler.flushNow(now.scheduler.level);
-    return now;
-  }
-
   function apply(): void {
     renderer().applyConfig(velaConfig(options));
+    renderer().applyFeature('paneResize', options.layout.panes.enableResize);
     renderer().applyFeature('crosshairOverride', crosshairLines(options));
-    renderer().scheduler.invalidate(4);
+    changed();
   }
 
   const timeScale = createTimeScale({
@@ -114,63 +220,123 @@ function createChart(
     apply,
   });
 
-  const priceContext = {
-    renderer,
-    market,
-    options: () => options.rightPriceScale as PriceScaleState,
-    width: () => ((options.rightPriceScale as PriceScaleState).visible === false ? 0 : size.width - renderer().coords.width),
-    assertAlive,
-    // Showing or hiding the axis changes the element's width.
-    apply: () => {
-      apply();
-      resize();
-    },
-    settle,
-  };
-  const rightScale = createPriceScale(priceContext);
-  // Vela has no left price scale: it reads as the hidden one it is.
-  const leftScale = guarded(
-    {
-      options: () => copyOptions(options.leftPriceScale),
-      width: () => 0,
-      applyOptions: notImplemented('the left price scale'),
-      getVisibleRange: notImplemented('the left price scale'),
-      setVisibleRange: notImplemented('the left price scale'),
-      setAutoScale: notImplemented('the left price scale'),
-    } as unknown as IPriceScaleApi,
-    assertAlive,
-  );
-
-  function priceScale(id: string, paneIndex = 0): IPriceScaleApi {
-    if (paneIndex !== 0) notImplemented('a price scale of another pane')();
-    if (id === 'right') return rightScale;
-    if (id === 'left') return leftScale;
-    return notImplemented('an overlay price scale')();
+  function findScale(id: string, paneIndex: number): { pane: AdapterPane; scale: PriceScale } {
+    const pane = panes.list[paneIndex];
+    const scale = pane?.model.priceScale(id);
+    if (!scale) throw new Error(`No price scale ${id} in pane ${paneIndex}`);
+    return { pane, scale };
   }
 
-  const pane: IPaneApi<Time> = guarded(
-    {
-      paneIndex: () => 0,
-      getHeight: () => renderer().coords.height,
-      getStretchFactor: () => stretch,
-      setStretchFactor: (factor: number) => void (stretch = factor),
-      getSeries: () => (current ? [current.api] : []),
-      getHTMLElement: () => mount,
-      priceScale: (id: string) => priceScale(id),
-      preserveEmptyPane: () => false,
-      addSeries: (definition: Definition, seriesOptions?: object) => addSeries(definition, seriesOptions),
-      addCustomSeries: notImplemented('pane.addCustomSeries'),
-      attachPrimitive: notImplemented('pane.attachPrimitive'),
-      detachPrimitive: notImplemented('pane.detachPrimitive'),
-      setHeight: notImplemented('pane.setHeight'),
-      moveTo: notImplemented('pane.moveTo'),
-      setPreserveEmptyPane: notImplemented('pane.setPreserveEmptyPane'),
-    } as unknown as IPaneApi<Time>,
-    assertAlive,
-  );
+  /**
+   * `applyOptions` of one pane's scale. As in the library, a change of `left` or `right` is where panes added later
+   * start from too. Vela has one axis for the whole chart, so a right scale is hidden or shown in every pane.
+   */
+  function applyScale(id: string, paneIndex: number, change: DeepPartial<PriceScaleOptions>): void {
+    const { scale } = findScale(id, paneIndex);
+    panes.measure();
+    changes++;
+    applyScaleOptions(scale, change);
+    if (id === 'left') merge(options.leftPriceScale, change);
+    if (id === 'right') {
+      merge(options.rightPriceScale, change);
+      if (change.visible !== undefined) for (const pane of panes.list) pane.model.priceScale('right')!.applyOptions({ visible: change.visible });
+    }
+    apply();
+    // Showing or hiding the axis changes the element's width.
+    if (id === 'right' && change.visible !== undefined) resize();
+  }
 
-  function showOptions(series: MarketSeries): void {
-    if (series !== current) return;
+  function priceScale(id: string, paneIndex = 0) {
+    return createPriceScale({
+      assertAlive,
+      find() {
+        panes.measure();
+        const { pane, scale } = findScale(id, paneIndex);
+        return { scale, series: pane.model.series.filter((s) => pane.model.scaleOf(s) === scale) };
+      },
+      applyOptions(change) {
+        if (id === 'left' && change.visible) notImplemented('the left price scale')();
+        applyScale(id, paneIndex, change);
+      },
+      width: () => (id === 'right' && findScale(id, paneIndex).scale.options().visible ? size.width - renderer().coords.width : 0),
+      change(run) {
+        changes++;
+        run();
+        changed();
+      },
+    });
+  }
+
+  function createPaneApi(pane: AdapterPane): IPaneApi<Time> {
+    const index = () => panes.list.indexOf(pane);
+    const api: IPaneApi<Time> = guarded(
+      {
+        paneIndex: index,
+        getHeight() {
+          panes.measure();
+          return pane.model.getHeight();
+        },
+        getStretchFactor() {
+          panes.measure();
+          return pane.model.getStretchFactor();
+        },
+        setStretchFactor: (factor: number) => pane.model.setStretchFactor(factor),
+        getSeries: () => pane.model.series.map((s) => s.api),
+        getHTMLElement() {
+          if (index() < 0) return null;
+          panes.measure();
+          return pane.element;
+        },
+        priceScale(id: string) {
+          if (!pane.model.priceScale(id)) throw new Error(`No price scale ${id} in pane ${index()}`);
+          return priceScale(id, index());
+        },
+        preserveEmptyPane: () => pane.model.preserveEmptyPane,
+        addSeries: (definition: Definition, seriesOptions?: object) => addSeries(definition, seriesOptions, index()),
+        addCustomSeries: notImplemented('pane.addCustomSeries'),
+        attachPrimitive: notImplemented('pane.attachPrimitive'),
+        detachPrimitive: notImplemented('pane.detachPrimitive'),
+        setHeight: notImplemented('pane.setHeight'),
+        moveTo: notImplemented('pane.moveTo'),
+        setPreserveEmptyPane: notImplemented('pane.setPreserveEmptyPane'),
+      } as unknown as IPaneApi<Time>,
+      assertAlive,
+    );
+    return api;
+  }
+
+  const isAttached = (series: ChartSeries) => all.includes(series);
+  /** Vela draws its market on the price pane's right scale, so only while that is where the series is. */
+  const drawnByVela = (series: ChartSeries) => series === current && series.priceScaleId() === 'right' && panes.of(series) === panes.list[0];
+
+  /** The first candlestick or bar series with bars; until there is one, the first series with any. */
+  function marketSeries(): ChartSeries | null {
+    const withData = all.filter((s) => s.market.length);
+    return withData.find((s) => isCandles(s.kind)) ?? withData[0] ?? all.find((s) => isCandles(s.kind)) ?? all[0] ?? null;
+  }
+
+  /** Gives Vela the market's bars when `series`, whose data changed, is the market, or the market is another now. */
+  function feed(series?: ChartSeries, scope: 'full' | 'update' = 'full'): void {
+    const next = marketSeries();
+    const swapped = next !== current;
+    current = next;
+    if (!swapped && series !== current) return;
+    const core = (chart as unknown as { orchestrator: Core }).orchestrator;
+    const had = shown;
+    const slots = current?.market.slots ?? [];
+    shown = slots.length;
+    if (!swapped && scope === 'update' && had) core.applyBar({ ...slots.at(-1)!.bar });
+    // A copy: Vela appends to the array it is given.
+    else if (had || shown) core.setBarSeries(slots.map((s) => ({ ...s.bar })), shown ? { preserveView: had > 0 } : { clearing: true });
+    if (!had && shown) timeScale.reset();
+    if (swapped) showOptions();
+  }
+
+  /** Gives Vela the look of the market series, which it draws while the series is where Vela draws. */
+  function showOptions(): void {
+    const series = current;
+    if (!series) return;
+    const drawn = drawnByVela(series);
     const o = series.options as Record<string, any>;
     // Only what the series names: the others stay Vela's.
     const named = (entries: Record<string, unknown>) => Object.fromEntries(Object.entries(entries).filter(([, v]) => v !== undefined && v !== ''));
@@ -206,66 +372,148 @@ function createChart(
           }
         : {}),
       ...(series.kind === 'Histogram' ? { columns: named({ upColor: o.color, downColor: o.color }) } : {}),
-      priceScale: { currentPriceLine: o.priceLineVisible, priceLabel: o.lastValueVisible },
+      priceScale: { currentPriceLine: drawn && o.visible && o.priceLineVisible, priceLabel: drawn && o.visible && o.lastValueVisible },
     });
-    renderer().applyFeature('candleVisible', o.visible);
+    renderer().applyFeature('candleVisible', drawn && o.visible);
     renderer().scheduler.invalidate(4);
+  }
+
+  /** A series' change of pane or scale, which can take it off or onto the scale Vela draws the market on. */
+  function rearranged(): void {
+    changes++;
+    feed();
+    showOptions();
+    changed();
   }
 
   const seriesContext: SeriesContext = {
     assertAlive,
-    showOptions,
-    showData(series, scope) {
-      if (series !== current) return;
-      const core = (chart as unknown as { orchestrator: Core }).orchestrator;
-      const had = shown;
-      shown = series.market.length;
-      if (scope === 'update' && had) core.applyBar({ ...series.market.slots.at(-1)!.bar });
-      else {
-        // A copy: Vela appends to the array it is given.
-        const bars = series.market.slots.map((s) => ({ ...s.bar }));
-        core.setBarSeries(bars, shown ? { preserveView: had > 0 } : { clearing: true });
+    assertAttached(series) {
+      if (!isAttached(series)) throw new Error('Series not found');
+    },
+    timeline: market,
+    visibleRange,
+    dataChanged(series, scope) {
+      changes++;
+      feed(series, scope);
+      changed();
+    },
+    optionsChanged(series, change) {
+      const pane = panes.of(series);
+      const id = series.priceScaleId();
+      change();
+      if (series.priceScaleId() !== id) {
+        pane.model.detach(series);
+        pane.model.attach(series);
       }
-      if (!had && shown) timeScale.reset();
+      rearranged();
     },
-    priceToCoordinate(price) {
-      const at = pricePane(priceContext);
-      return at && renderer().coords.priceToY(price, at.scale, at.bounds);
+    priceToCoordinate(series, price) {
+      panes.measure();
+      if (!series.hasValues()) return null;
+      return priceToY(renderer(), panes.of(series).model.scaleOf(series), price, series.firstValue()?.value ?? null);
     },
-    coordinateToPrice(y) {
-      const at = pricePane(priceContext);
-      return at && renderer().coords.yToPrice(y, at.scale, at.bounds);
+    coordinateToPrice(series, y) {
+      panes.measure();
+      if (!series.hasValues()) return null;
+      return yToPrice(renderer(), panes.of(series).model.scaleOf(series), y, series.firstValue()?.value ?? null);
     },
-    priceScale: () => rightScale,
-    pane: () => pane,
+    priceScale: (series) => priceScale(series.priceScaleId(), panes.list.indexOf(panes.of(series))),
+    pane: (series) => panes.of(series).api,
+    order: (series) => panes.of(series).model.series.indexOf(series),
+    moveToPane(series, paneIndex) {
+      const from = panes.of(series);
+      if (panes.list.indexOf(from) === paneIndex) return;
+      const to = panes.at(paneIndex);
+      from.model.detach(series);
+      to.model.attach(series);
+      panes.dropIfEmpty(from);
+      rearranged();
+    },
   };
 
   function addSeries(definition: Definition, seriesOptions: object = {}, paneIndex = 0): SeriesApi {
     assertAlive();
-    const { priceScaleId } = seriesOptions as { priceScaleId?: string };
-    if (paneIndex !== 0) notImplemented('a series on another pane')();
-    if (priceScaleId !== undefined && priceScaleId !== 'right') notImplemented('a series on another price scale')();
-    // The market is the first candlestick or bar series. Until the app adds one, another series may stand for it.
-    if (current && (isCandles(current.kind) || !isCandles(definition.type))) notImplemented('a second series')();
-    const series = new MarketSeries(seriesContext, definition, seriesOptions);
-    current = series;
-    if (shown) seriesContext.showData(series, 'full');
-    showOptions(series);
+    const series = new ChartSeries(seriesContext, definition, seriesOptions);
+    panes.at(paneIndex).model.attach(series);
+    all.push(series);
+    rearranged();
     return series.api;
   }
 
-  /** The crosshair's horizontal line, held at a price of the bar under it in the magnet modes. */
+  function removeSeries(api: SeriesApi): void {
+    const series = all.find((s) => s.api === api);
+    if (!series) throw new Error('Series not found');
+    const pane = panes.of(series);
+    pane.model.detach(series);
+    all = all.filter((s) => s !== series);
+    panes.dropIfEmpty(pane);
+    rearranged();
+  }
+
+  function removePane(paneIndex: number): void {
+    if (panes.list.length === 1) return;
+    const pane = panes.list[paneIndex];
+    if (!pane) throw new Error('Invalid pane index');
+    for (const series of [...pane.model.series]) {
+      pane.model.detach(series);
+      all = all.filter((s) => s !== series);
+    }
+    panes.remove(pane);
+    rearranged();
+  }
+
+  /** The last value and title of each series Vela does not write them for, on its pane's axis. */
+  function drawLabels(): void {
+    const { chromeCanvas, chrome: axes, coords } = renderer();
+    const context = chromeCanvas.getContext('2d');
+    if (!context || !coords.barCount) return;
+    context.save();
+    context.setTransform(coords.dpr, 0, 0, coords.dpr, 0, 0);
+    context.font = `${options.layout.fontSize}px ${options.layout.fontFamily}`;
+    for (const pane of panes.list) {
+      const slot = panes.slot(pane);
+      if (!slot) continue;
+      const labels = pane.model.series.flatMap((series): AxisLabel[] => {
+        const { title, visible, lastValueVisible } = series.options;
+        const last = series.lastSlot();
+        if (!visible || !lastValueVisible || !last) return [];
+        // Vela writes the value of the market series it draws.
+        const value = !drawnByVela(series);
+        if (!value && !title) return [];
+        const scale = pane.model.scaleOf(series);
+        const first = series.firstValue()?.value ?? null;
+        const y = priceToY(renderer(), scale, last.bar.close, first);
+        if (y === null || y < 0 || y > slot.bounds.height) return [];
+        const text = first === null ? series.formatter().format(last.bar.close) : scale.formatPrice(last.bar.close, first, series.formatter());
+        const look = series.options as Record<string, unknown>;
+        const color = (look.color ?? look.lineColor ?? look.topLineColor ?? look.upColor ?? '#2196f3') as string;
+        return [{ y: slot.bounds.top + y, color, value: value ? text : '', title }];
+      });
+      drawAxisLabels(context, labels, coords.width, axes.axisChips(slot.id));
+    }
+    context.restore();
+  }
+
+  /** The crosshair's horizontal line, held at a price of the market bar under it in the magnet modes. */
   function magnet(x: number, y: number): void {
     // lightweight-charts' `CrosshairMode`: 1 holds it at the close, 3 at the nearest of open, high, low and close.
     const mode = options.crosshair.mode;
+    if (mode !== CrosshairMode.Magnet && mode !== CrosshairMode.MagnetOHLC) return;
     const { scene, coords } = renderer();
-    const at = scene.panes.get('price');
     const found = market()?.slots[Math.round(coords.xToLogical(x))];
-    if ((mode !== CrosshairMode.Magnet && mode !== CrosshairMode.MagnetOHLC) || !scene.crosshair || !at || !found || found.whitespace) return;
+    const pane = panes.under(y);
+    if (!scene.crosshair || !current || !pane || pane !== panes.of(current) || !drawnByVela(current) || !found || found.whitespace) return;
+    const scale = pane.model.scaleOf(current);
+    const top = panes.slot(pane)!.bounds.top;
+    const first = current.firstValue()?.value ?? null;
     const { open, high, low, close } = found.bar;
     const values = mode === CrosshairMode.MagnetOHLC ? [open, high, low, close] : [close];
-    const ys = values.map((value) => coords.priceToY(value, at.scale, at.bounds));
-    scene.crosshair = { x: scene.crosshair.x, y: ys.reduce((best, next) => (Math.abs(next - y) < Math.abs(best - y) ? next : best)) };
+    const ys = values.flatMap((value) => {
+      const at = priceToY(renderer(), scale, value, first);
+      return at === null ? [] : [top + at];
+    });
+    if (ys.length) scene.crosshair = { x: scene.crosshair.x, y: ys.reduce((best, next) => (Math.abs(next - y) < Math.abs(best - y) ? next : best)) };
   }
 
   /** What the subscribers are told of the chart at `point`; of nothing when the crosshair has gone. */
@@ -274,19 +522,43 @@ function createChart(
     const data = market();
     const logical = point && data?.length ? Math.round(renderer().coords.xToLogical(point.x)) : undefined;
     if (logical !== undefined) {
-      const item = data!.itemAt(logical);
-      if (item) seriesData.set(current!.api, item);
+      for (const series of all) {
+        const item = series.api.dataByIndex(logical);
+        if (item) seriesData.set(series.api, item);
+      }
     }
+    const pane = point ? (panes.under(point.y) ?? panes.list[0]) : undefined;
+    const top = (pane && panes.slot(pane)?.bounds.top) ?? 0;
     return {
       time: logical === undefined ? undefined : (data!.timeAt(logical) ?? undefined),
       logical,
-      point: point ?? undefined,
-      paneIndex: point ? 0 : undefined,
+      point: point ? { x: point.x, y: point.y - top } : undefined,
+      paneIndex: pane ? panes.list.indexOf(pane) : undefined,
       hoveredSeries: undefined,
       hoveredObjectId: undefined,
       seriesData,
       sourceEvent: point && event ? sourceEvent(event) : undefined,
     } as unknown as MouseEventParams<Time>;
+  }
+
+  /**
+   * Vela places the price of a crosshair the app sets on the price pane's right scale, so a series on another scale of
+   * that pane gives the price there, and one on another pane only the time.
+   */
+  function setCrosshairPosition(price: number, time: Time, api: SeriesApi): void {
+    const series = all.find((s) => s.api === api);
+    const data = market();
+    const index = series?.hasValues() ? (data?.indexOf(time, true) ?? null) : null;
+    if (index === null) return;
+    panes.measure();
+    const pane = panes.of(series!);
+    const y = priceToY(renderer(), pane.model.scaleOf(series!), price, series!.firstValue()?.value ?? null);
+    if (y === null) return;
+    const top = panes.slot(pane)!.bounds.top;
+    const right = pane.model.priceScale('right')!;
+    const onPricePane = pane === panes.list[0] ? yToPrice(renderer(), right, y, right.firstValue()) : null;
+    renderer().setExternalCrosshair(data!.slots[index].bar.time, onPricePane);
+    moved.fire(param({ x: renderer().coords.logicalToX(index), y: top + y }));
   }
 
   function sourceEvent(event: PointerEvent): TouchMouseEventData {
@@ -328,6 +600,7 @@ function createChart(
       size = { width: size.width + (size.width - renderer().coords.width), height: size.height };
       take();
     }
+    panes.measure();
   }
 
   // Before Vela's own listeners, which ask what kind of pointer this is and what the event said.
@@ -344,6 +617,18 @@ function createChart(
   );
 
   const asTime = (ms: number): Time => market()?.asTime(ms) ?? ((ms / 1000) as Time);
+  /** The price format of what Vela is writing: the last value, a pane's tick labels, or the crosshair's price. */
+  function priceText(value: number, surface: string | undefined, fallback: () => string): string {
+    if (surface === 'lastPrice' && current) return current.formatter().format(value);
+    const { crosshair } = renderer().scene;
+    const pane = labelled ?? (surface === 'crosshair' && crosshair ? panes.under(crosshair.y) : undefined) ?? panes.list[0];
+    const scale = pane.model.priceScale('right')!;
+    const first = pane.model.series.find((s) => pane.model.scaleOf(s) === scale);
+    return first ? first.formatter().format(value) : fallback();
+  }
+
+  // The first pane starts twice as tall as one added later, as in the library.
+  panes.add().model.setStretchFactor(2);
   resize();
   const chart: Vela = new Vela(mount, {
     ...velaOptions,
@@ -356,8 +641,7 @@ function createChart(
     theme: 'light',
     locale: options.localization.locale,
     formatters: {
-      price: (value, ctx) =>
-        current && ctx.mode === 'price' && (ctx.paneId ?? 'price') === 'price' ? current.formatter.format(value) : ctx.fallback(),
+      price: (value, ctx) => (mounted && ctx.mode === 'price' ? priceText(value, ctx.surface, ctx.fallback) : ctx.fallback()),
       timeStamp(ms, ctx) {
         const { timeFormatter } = options.localization;
         if (timeFormatter) return (timeFormatter as (time: Time) => string)(asTime(ms));
@@ -373,6 +657,7 @@ function createChart(
     },
   });
   mounted = true;
+  panes.sync();
   apply();
   resize();
 
@@ -395,15 +680,23 @@ function createChart(
   function applyOptions(change: DeepPartial<ChartState>): void {
     const next = expandShorthands(change) as DeepPartial<ChartState>;
     assertSolidBackground(next.layout?.background);
-    const { timeScale: time, rightPriceScale: price, ...rest } = next;
+    const { timeScale: time, rightPriceScale: right, leftPriceScale: left, overlayPriceScales: overlay, ...rest } = next;
     merge(options, rest);
     if (next.localization?.locale !== undefined) chart.setLocale({ locale: next.localization.locale });
     if (next.autoSize !== undefined) observe();
     apply();
-    if (price) rightScale.applyOptions(price as never);
+    // Each change of a side's options reaches that scale of every pane.
+    panes.list.forEach((pane, index) => {
+      if (left) applyScale('left', index, left as DeepPartial<PriceScaleOptions>);
+      if (right) applyScale('right', index, right as DeepPartial<PriceScaleOptions>);
+      for (const scale of pane.model.priceScales()) {
+        if (overlay && scale.id !== 'left' && scale.id !== 'right') applyScaleOptions(scale, overlay as DeepPartial<PriceScaleOptions>);
+      }
+    });
+    if (overlay) merge(options.overlayPriceScales, overlay);
     if (time) timeScale.api.applyOptions(time as never);
     resize();
-    if (current) showOptions(current);
+    showOptions();
   }
 
   type Api = IChartApi;
@@ -425,29 +718,27 @@ function createChart(
       addSeries(definition as Definition, seriesOptions, paneIndex)) as Api['addSeries'],
     timeScale: () => timeScale.api,
     priceScale: (id, paneIndex) => priceScale(id, paneIndex),
-    panes: () => [pane],
+    panes: () => panes.list.map((pane) => pane.api),
     paneSize(paneIndex = 0) {
-      if (paneIndex !== 0) throw new Error('Invalid pane index');
-      return { width: renderer().coords.width, height: renderer().coords.height };
+      panes.measure();
+      const pane = panes.list[paneIndex];
+      if (!pane) throw new Error('Invalid pane index');
+      return { width: renderer().coords.width, height: pane.model.getHeight() };
     },
     subscribeCrosshairMove: (handler: Handler) => moved.subscribe(handler),
     unsubscribeCrosshairMove: (handler: Handler) => moved.unsubscribe(handler),
     subscribeClick: (handler: Handler) => clicked.subscribe(handler),
     unsubscribeClick: (handler: Handler) => clicked.unsubscribe(handler),
-    setCrosshairPosition(price, time, series) {
-      const data = market();
-      const index = series === current?.api ? (data?.indexOf(time, true) ?? null) : null;
-      const at = pricePane(priceContext);
-      if (index === null || !at) return;
-      renderer().setExternalCrosshair(data!.slots[index].bar.time, price);
-      const { coords } = renderer();
-      moved.fire(param({ x: coords.logicalToX(index), y: coords.priceToY(price, at.scale, at.bounds) }));
-    },
+    setCrosshairPosition: (price, time, series) => setCrosshairPosition(price, time, series as SeriesApi),
     clearCrosshairPosition: () => renderer().setExternalCrosshair(null),
     addCustomSeries: notImplemented('addCustomSeries'),
-    removeSeries: notImplemented('removeSeries'),
-    addPane: notImplemented('addPane'),
-    removePane: notImplemented('removePane'),
+    removeSeries: (series) => removeSeries(series as SeriesApi),
+    addPane(preserveEmptyPane) {
+      const { api: made } = panes.add(preserveEmptyPane);
+      changed();
+      return made;
+    },
+    removePane,
     swapPanes: notImplemented('swapPanes'),
     resize: notImplemented('resize'),
     subscribeDblClick: notImplemented('subscribeDblClick'),
