@@ -7,8 +7,10 @@ const clientRoot = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   root: clientRoot,
-  // Vela is the chart engine of /webgl2 alone, and FerroChart of /webgl3.
-  plugins: [react(), keepOutOfEntry('@luxalgo/vela'), keepOutOfEntry('@ferrochart/core')],
+  // Vela is the chart engine of /webgl2 alone, FerroChart of /webgl3 and TapeDelta of /webgl6.
+  plugins: [react(), keepOutOfEntry('@luxalgo/vela'), keepOutOfEntry('@ferrochart/core'), keepOutOfEntry('kline-orderbook-chart')],
+  // TapeDelta finds its WebAssembly beside its own module, which the dev server's pre-bundling would move.
+  optimizeDeps: { exclude: ['kline-orderbook-chart'] },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

@@ -133,3 +133,10 @@ This file constitutes the NOTICE file described in Section 4(d) of the Apache
 License, Version 2.0: redistributions of this software, in source or binary
 form, must include a readable copy of these attribution notices.
 ```
+
+## TapeDelta
+
+- Used for: the chart engine in `client/src/engine/tapedelta/`, which draws the price chart on `/webgl6`, its JavaScript and WebAssembly used as published and served by the Vost server. The Tape Delta brand mark stays on the chart, not removed, hidden or obscured.
+- Source: <https://tapedelta.io>, package `kline-orderbook-chart` 2.9.1 (<https://github.com/tapedelta/kline-orderbook-chart>).
+- Licence: proprietary commercial software, "Copyright (c) 2025-2026 Tape Delta. All rights reserved." It is not under Vost's MIT licence. Vost runs it without a licence key, as the free tier of section 4 (candles, volume and basic drawing tools, usable in production while the brand mark stays); section 5 forbids distributing it on its own or as part of a charting library, reverse engineering it, and removing or circumventing its licence verification or watermark.
+- Licence text: the `LICENSE` file of the package at version 2.9.1 (licence version of 25 December 2026, revision 5), <https://www.npmjs.com/package/kline-orderbook-chart/v/2.9.1>.

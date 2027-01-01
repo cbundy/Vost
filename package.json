@@ -47,6 +47,7 @@
     "@fontsource/roboto-mono": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
     "@luxalgo/vela": "0.11.13",
+    "kline-orderbook-chart": "2.9.1",
     "lightweight-charts": "^5.0.0",
     "papaparse": "^5.5.2",
     "pinets": "0.13.0",
