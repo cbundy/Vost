@@ -1,0 +1,661 @@
+/**
+ * lightweight-charts' `IChartApi` over an alphacharts `Chart`. The adapter keeps its own data and options, which answer
+ * the getters; alphacharts draws, places and hears the user.
+ *
+ * alphacharts lays itself out in its next frame. A read that depends on the layout (a coordinate, a fitted range, an
+ * axis width) paints what is waiting first, so that it answers at once as lightweight-charts does.
+ */
+import { createChart, type Chart, type CrosshairEvent, type PluginApi, type Series } from '@alphacharts/core';
+import type {
+  AutoscaleInfoProvider,
+  DeepPartial,
+  IChartApi,
+  IPaneApi,
+  ISeriesApi,
+  ITimeScaleApi,
+  MouseEventParams,
+  SeriesType,
+  Time,
+  TouchMouseEventData,
+} from 'lightweight-charts';
+import { DataStore, type SeriesData } from '../webgl/model/dataStore';
+import { createPriceFormatter, DEFAULT_PRICE_FORMAT, mergePriceFormat } from '../webgl/model/priceFormat';
+import { formatTickMark } from '../webgl/model/timeTicks';
+import { merge, type DataItem, type LogicalRange, type SeriesKind, type TimeScaleOptions } from '../webgl/model/types';
+import {
+  assertSolidBackground,
+  copyOptions,
+  defaultChartOptions,
+  expandShorthands,
+  SERIES_DEFAULTS,
+  type ChartState,
+} from '../webgl/options';
+import { formatCrosshairTime } from '../webgl/render/crosshairTime';
+import { chartLook, defined, NATIVE_KINDS, nativeItem, seriesLook, type NativeKind } from './look';
+import { Scales } from './scales';
+import { fromMs, toMs } from './time';
+
+type Loose = any;
+type Handler = (value: any) => void;
+
+const notImplemented =
+  (member: string) =>
+  (..._args: unknown[]): never => {
+    throw new Error(`${member} is not implemented yet in the alphacharts adapter (#884)`);
+  };
+
+/** The gap alphacharts leaves between two panes. */
+const SEPARATOR = 1;
+
+/** The price scale of the series that holds the whitespace times: no app id can be it. */
+const BLANK_SCALE = 'vost:whitespace';
+
+interface SeriesState {
+  kind: NativeKind;
+  options: Record<string, any>;
+  data: SeriesData;
+  /** Every item given, whitespace included: alphacharts is sent those with something to draw. */
+  items: DataItem[];
+  pane: number;
+  native: Series<NativeKind>;
+  changed: Set<Handler>;
+  api: ISeriesApi<SeriesType>;
+}
+
+class Core {
+  readonly element = document.createElement('div');
+  readonly options: ChartState;
+  readonly store = new DataStore();
+  readonly series: SeriesState[] = [];
+  readonly scales: Scales;
+  readonly chart: Chart;
+  removed = false;
+  readonly frameHandlers = new Set<() => void>();
+  readonly logicalRange = { handlers: new Set<Handler>(), last: '' };
+  readonly timeRange = { handlers: new Set<Handler>(), last: '' };
+  readonly moves = new Set<Handler>();
+  readonly clicks = new Set<Handler>();
+  private plugin!: PluginApi;
+  /** A change is waiting for alphacharts' frame. */
+  private stale = false;
+  private frameQueued = false;
+  private pointer: TouchMouseEventData | undefined;
+  /**
+   * alphacharts takes no whitespace, and its time axis has only the times its series hold. This hidden series holds the
+   * times no series draws anything at.
+   */
+  private blank: Series<'line'> | null = null;
+  private blankTimes = new Set<number>();
+  private readonly paneApis: IPaneApi<Time>[] = [];
+
+  constructor(container: HTMLElement, given: Record<string, any>) {
+    this.options = defaultChartOptions(navigator.language);
+    this.merge(given);
+    this.element.style.position = 'relative';
+    this.size();
+    container.appendChild(this.element);
+    for (const type of ['pointermove', 'pointerdown', 'pointerup'] as const) {
+      this.element.addEventListener(type, (event) => this.notePointer(event as PointerEvent), true);
+    }
+    const { barSpacing, rightOffset } = this.options.timeScale;
+    this.chart = createChart(this.element, {
+      ...chartLook(this.options),
+      timeScale: { barSpacing, rightOffset, maxBarSpacing: this.maxBarSpacing() },
+      timeLabel: this.timeLabel(),
+    });
+    // The public way to hear of every frame, and to ask a pane's height.
+    this.chart.addPlugin({
+      id: 'vost:adapter',
+      install: (api) => void (this.plugin = api),
+      drawPane: () => this.queueFrame(),
+    });
+    this.chart.on('crosshairMove', (event) => this.emit(this.moves, event));
+    this.chart.on('click', (event) => this.emit(this.clicks, event));
+    // A double click on a price axis fits it to the data again, which gives up a range the app held.
+    this.element.addEventListener('dblclick', (event) => {
+      const box = this.chart.element.getBoundingClientRect();
+      const at = this.chart.region(event.clientX - box.left, event.clientY - box.top);
+      if (at.kind !== 'priceAxis') return;
+      this.scales.release(at.pane, at.scaleId);
+      this.changed();
+    }, true);
+    this.scales = new Scales(this);
+  }
+
+  assertAlive(): void {
+    if (this.removed) throw new Error('the chart is removed');
+  }
+
+  changed(): void {
+    this.stale = true;
+  }
+
+  sync(): void {
+    if (!this.stale || this.removed) return;
+    this.stale = false;
+    this.chart.render(7);
+  }
+
+  private size(): void {
+    const { width, height, autoSize } = this.options;
+    const size = (pixels: number) => (pixels && !autoSize ? `${pixels}px` : '100%');
+    this.element.style.width = size(width);
+    this.element.style.height = size(height);
+  }
+
+  private maxBarSpacing(): number {
+    // lightweight-charts' default, 0, is half the width.
+    const { maxBarSpacing } = this.options.timeScale as TimeScaleOptions;
+    return maxBarSpacing || Math.max(50, this.element.getBoundingClientRect().width / 2);
+  }
+
+  private merge(change: Record<string, any>): void {
+    const expanded = expandShorthands(change) as Record<string, any>;
+    assertSolidBackground(expanded.layout?.background);
+    merge(this.options as object as Record<string, unknown>, expanded);
+  }
+
+  /** alphacharts asks this for the text of its time axis and crosshair, only while the app formats either. */
+  private timeLabel() {
+    const { localization, timeScale } = this.options;
+    const options = timeScale as TimeScaleOptions;
+    if (!localization.timeFormatter && !options.tickMarkFormatter) return undefined;
+    return (ms: number, kind: 'tick' | 'crosshair') => {
+      const time = fromMs(ms);
+      if (kind === 'crosshair') return formatCrosshairTime(time, localization, options);
+      return formatTickMark(time, this.store.weights[this.store.indexOf(time, true)!] ?? 0, options, localization.locale);
+    };
+  }
+
+  applyOptions(change: Record<string, any>): void {
+    this.assertAlive();
+    const { barSpacing, rightOffset, maxBarSpacing } = change.timeScale ?? {};
+    const moved = barSpacing !== undefined || rightOffset !== undefined || maxBarSpacing !== undefined;
+    const before = moved ? this.visibleLogicalRange() : null;
+    const spacing = this.chart.timeScale.barSpacing();
+    this.merge(change);
+    if (change.leftPriceScale) this.scales.applySide('left', change.leftPriceScale);
+    if (change.rightPriceScale) this.scales.applySide('right', change.rightPriceScale);
+    const options = this.options.timeScale;
+    this.chart.applyOptions({
+      ...chartLook(this.options),
+      timeScale: { barSpacing: options.barSpacing, rightOffset: options.rightOffset, maxBarSpacing: this.maxBarSpacing() },
+      timeLabel: this.timeLabel(),
+    });
+    // alphacharts takes the spacing and the offset only as where a reset goes: the view is moved here.
+    if (before) {
+      const to = rightOffset === undefined ? before.to : this.store.times.length - 1 + rightOffset;
+      const next = Math.min(barSpacing ?? spacing, this.maxBarSpacing());
+      this.setVisibleLogicalRange({ from: to - this.chart.paneWidth() / next + 1, to });
+    }
+    this.size();
+    if (change.width !== undefined || change.height !== undefined || change.autoSize !== undefined) this.chart.remeasure();
+    this.changed();
+  }
+
+  // Panes
+
+  paneCount(): number {
+    return Math.max(1, this.plugin.paneCount);
+  }
+
+  paneSize(index: number): { width: number; height: number } {
+    this.sync();
+    if (index >= this.plugin.paneCount) return { width: 0, height: 0 };
+    return { width: this.chart.paneWidth(), height: this.plugin.paneView(index).height };
+  }
+
+  /** From the top of the chart. */
+  paneTop(index: number): number {
+    let top = 0;
+    for (let i = 0; i < index; i++) top += this.paneSize(i).height + SEPARATOR;
+    return top;
+  }
+
+  paneApi(index: number): IPaneApi<Time> {
+    return (this.paneApis[index] ??= {
+      paneIndex: () => index,
+      getHeight: () => this.paneSize(index).height,
+      getSeries: () => this.series.filter((s) => s.pane === index).map((s) => s.api),
+      priceScale: (id: string) => this.scales.api(index, id),
+      getStretchFactor: notImplemented('pane.getStretchFactor'),
+      setStretchFactor: notImplemented('pane.setStretchFactor'),
+      getHTMLElement: notImplemented('pane.getHTMLElement'),
+      attachPrimitive: notImplemented('pane.attachPrimitive'),
+      detachPrimitive: notImplemented('pane.detachPrimitive'),
+    } as Loose);
+  }
+
+  // Series
+
+  addSeries(definition: Loose, given: Loose = {}, paneIndex = 0): SeriesState {
+    this.assertAlive();
+    const type = definition.type as Exclude<SeriesKind, 'Custom'>;
+    if (!Object.hasOwn(NATIVE_KINDS, type)) throw new Error(`a ${type} series is not implemented yet in the alphacharts adapter (#884)`);
+    const options = copyOptions({ ...SERIES_DEFAULTS, priceFormat: DEFAULT_PRICE_FORMAT, priceScaleId: 'right' }) as Record<string, any>;
+    merge(options, definition.defaultOptions);
+    mergeSeries(options, given);
+    const kind = NATIVE_KINDS[type];
+    const state = {
+      kind,
+      options,
+      data: this.store.createSeries(type),
+      items: [] as DataItem[],
+      pane: paneIndex,
+      changed: new Set<Handler>(),
+    } as SeriesState;
+    const panes = this.plugin.paneCount;
+    state.native = this.chart.addSeries(kind, {
+      ...this.look(state),
+      pane: paneIndex,
+      autoscale: (range: { low: number; high: number } | null) => this.autoscale(state, range),
+    } as Loose) as Series<NativeKind>;
+    // alphacharts makes the first pane three times the others; lightweight-charts makes them all alike.
+    for (let i = panes; i < this.plugin.paneCount; i++) this.chart.setPaneStretch(i, 1);
+    state.api = this.seriesApi(state);
+    this.series.push(state);
+    this.scales.attach(state.pane, options.priceScaleId);
+    this.changed();
+    return state;
+  }
+
+  private look(state: SeriesState) {
+    return seriesLook(state.kind, state.options, createPriceFormatter(state.options.priceFormat));
+  }
+
+  /** The one override alphacharts has on a scale's fit: a range held by hand, else the app's provider over the data's. */
+  private autoscale(state: SeriesState, range: { low: number; high: number } | null): { low: number; high: number } | null {
+    const held = this.scales.fit(state.pane, state.options.priceScaleId);
+    if (held) return held;
+    const provider = state.options.autoscaleInfoProvider as AutoscaleInfoProvider | undefined;
+    if (!provider) return range;
+    const info = provider(() => range && { priceRange: { minValue: range.low, maxValue: range.high } });
+    return info?.priceRange ? { low: info.priceRange.minValue, high: info.priceRange.maxValue } : null;
+  }
+
+  removeSeries(api: unknown): void {
+    this.assertAlive();
+    const at = this.series.findIndex((s) => s.api === api);
+    if (at < 0) throw new Error('the series is not on this chart');
+    const [gone] = this.series.splice(at, 1);
+    this.store.removeSeries(gone.data);
+    this.chart.removeSeries(gone.native);
+    this.syncBlank();
+    this.changed();
+  }
+
+  /** A removed series must not put its times back on the axis. */
+  private assertHeld(state: SeriesState): void {
+    this.assertAlive();
+    if (!this.series.includes(state)) throw new Error('the series is not on this chart');
+  }
+
+  private send(state: SeriesState): void {
+    const drawn = new Set(state.data.rows.map((row) => row.time));
+    const items = state.items.filter((item) => drawn.has(item.time as number));
+    state.native.setData(items.map((item) => nativeItem(state.kind, item)) as Loose);
+  }
+
+  private syncBlank(): void {
+    const filled = new Set(this.series.flatMap((series) => series.data.rows.map((row) => row.time)));
+    const times = this.store.times.filter((time) => !filled.has(time));
+    if (times.length === this.blankTimes.size && times.every((time) => this.blankTimes.has(time))) return;
+    this.blankTimes = new Set(times);
+    this.blank ??= this.chart.addSeries('line', {
+      priceScaleId: BLANK_SCALE,
+      visible: false,
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
+    this.blank.setData(times.map((time) => ({ time: toMs(time), value: 0 })));
+  }
+
+  private seriesApi(state: SeriesState): ISeriesApi<SeriesType> {
+    const changed = (scope: 'full' | 'update') => [...state.changed].forEach((handler) => handler(scope));
+    const coordinate = (value: number) => (Number.isFinite(value) ? value : null);
+    const api = {
+      seriesType: () => state.data.kind,
+      setData: (items: DataItem[]) => {
+        this.assertHeld(state);
+        state.data.setData(items);
+        state.items = items.map((item) => ({ ...item }));
+        this.send(state);
+        this.syncBlank();
+        this.changed();
+        changed('full');
+      },
+      update: (item: DataItem) => {
+        this.assertHeld(state);
+        const drawnBefore = state.data.rows.at(-1)?.time === item.time;
+        state.data.update(item);
+        const copy = { ...item };
+        if (state.items.at(-1)?.time === item.time) state.items[state.items.length - 1] = copy;
+        else state.items.push(copy);
+        const draws = state.data.rows.at(-1)?.time === item.time;
+        if (draws) state.native.update(nativeItem(state.kind, copy) as Loose);
+        // alphacharts cannot take a bar back.
+        else if (drawnBefore) this.send(state);
+        if (!draws || this.blankTimes.has(item.time as number)) this.syncBlank();
+        this.changed();
+        changed('update');
+      },
+      data: () => state.data.data(),
+      dataByIndex: (index: number, mismatch?: number) => state.data.dataByIndex(index, mismatch),
+      priceToCoordinate: (price: number) => {
+        this.assertAlive();
+        this.sync();
+        return coordinate(state.native.priceToCoordinate(price));
+      },
+      coordinateToPrice: (y: number) => {
+        this.assertAlive();
+        this.sync();
+        return coordinate(state.native.coordinateToPrice(y));
+      },
+      priceScale: () => this.scales.api(state.pane, state.options.priceScaleId),
+      priceFormatter: () => createPriceFormatter(state.options.priceFormat),
+      getPane: () => this.paneApi(state.pane),
+      options: () => copyOptions(state.options),
+      applyOptions: (change: Record<string, any>) => {
+        this.assertHeld(state);
+        mergeSeries(state.options, change);
+        state.native.applyOptions(this.look(state) as Loose);
+        this.scales.attach(state.pane, state.options.priceScaleId);
+        this.changed();
+      },
+      subscribeDataChanged: (handler: Handler) => void state.changed.add(handler),
+      unsubscribeDataChanged: (handler: Handler) => void state.changed.delete(handler),
+      createPriceLine: notImplemented('series.createPriceLine'),
+      removePriceLine: notImplemented('series.removePriceLine'),
+      priceLines: () => [],
+      attachPrimitive: notImplemented('series.attachPrimitive'),
+      detachPrimitive: notImplemented('series.detachPrimitive'),
+    };
+    return api as Loose;
+  }
+
+  // Time scale. lightweight-charts' `from` and `to` are the middles of the bars at the edges and count from the first
+  // bar; alphacharts' run to the edges of the plot, half a bar further, and count from wherever its timeline starts.
+
+  private offset(): number {
+    const first = this.store.times[0];
+    return first === undefined ? 0 : (this.chart.timeScale.timeToIndex(toMs(first)) ?? 0);
+  }
+
+  visibleLogicalRange(): LogicalRange | null {
+    if (!this.store.times.length || !this.chart.paneWidth()) return null;
+    const { from, to } = this.chart.timeScale.getVisibleLogicalRange();
+    const offset = this.offset();
+    return { from: from + 0.5 - offset, to: to - 0.5 - offset };
+  }
+
+  visibleTimeRange(): { from: Time; to: Time } | null {
+    const range = this.visibleLogicalRange();
+    if (!range) return null;
+    // Float noise must not drop a bar that sits on an edge.
+    const from = Math.max(0, Math.ceil(range.from - 1e-6));
+    const to = Math.min(this.store.times.length - 1, Math.floor(range.to + 1e-6));
+    if (from > to) return null;
+    const at = (index: number) => fromMs(this.chart.timeScale.indexToTime(index + this.offset()));
+    return { from: at(from), to: at(to) };
+  }
+
+  setVisibleLogicalRange({ from, to }: LogicalRange): void {
+    this.assertAlive();
+    // The plot's width is what the range is spread over, so the price axis has to be laid out first.
+    this.sync();
+    this.chart.timeScale.setVisibleLogicalRange({ from: from - 0.5 + this.offset(), to: to + 0.5 + this.offset() });
+    this.changed();
+  }
+
+  /** x of a logical index from the plot's left edge. */
+  logicalToCoordinate(logical: number): number | null {
+    this.sync();
+    const range = this.visibleLogicalRange();
+    return range && (logical - range.from + 0.5) * this.chart.timeScale.barSpacing();
+  }
+
+  coordinateToLogical(x: number): number | null {
+    this.sync();
+    const range = this.visibleLogicalRange();
+    return range && Math.round(range.from - 0.5 + x / this.chart.timeScale.barSpacing());
+  }
+
+  timeScale(): ITimeScaleApi<Time> {
+    const subscribe = (range: Core['logicalRange'], now: () => unknown, handler: Handler) => {
+      this.sync();
+      // The range as it is now is no change.
+      if (!range.handlers.size) range.last = JSON.stringify(now());
+      range.handlers.add(handler);
+    };
+    const api = {
+      getVisibleLogicalRange: () => {
+        this.sync();
+        return this.visibleLogicalRange();
+      },
+      setVisibleLogicalRange: (range: LogicalRange) => this.setVisibleLogicalRange(range),
+      getVisibleRange: () => {
+        this.sync();
+        return this.visibleTimeRange();
+      },
+      setVisibleRange: ({ from, to }: { from: number; to: number }) => {
+        this.assertAlive();
+        const range = { from: toMs(from), to: toMs(to) };
+        if (!this.store.times.length) return;
+        this.sync();
+        this.chart.timeScale.setVisibleTimeRange(range);
+        this.changed();
+      },
+      fitContent: () => {
+        this.assertAlive();
+        this.sync();
+        this.chart.timeScale.fitContent();
+        this.changed();
+      },
+      logicalToCoordinate: (logical: number) => this.logicalToCoordinate(logical),
+      coordinateToLogical: (x: number) => this.coordinateToLogical(x),
+      timeToCoordinate: (time: number) => {
+        const index = this.store.indexOf(time);
+        return index === null ? null : this.logicalToCoordinate(index);
+      },
+      coordinateToTime: (x: number) => {
+        const index = this.coordinateToLogical(x);
+        return index === null ? null : ((this.store.times[index] as Time | undefined) ?? null);
+      },
+      timeToIndex: (time: number, findNearest?: boolean) => this.store.indexOf(time, !!findNearest),
+      width: () => {
+        this.sync();
+        return this.chart.paneWidth();
+      },
+      height: () => {
+        const last = this.paneCount() - 1;
+        const { height } = this.paneSize(last);
+        return height ? this.chart.element.getBoundingClientRect().height - this.paneTop(last) - height : 0;
+      },
+      scrollToRealTime: () => {
+        this.assertAlive();
+        this.chart.timeScale.scrollToLatest();
+        this.changed();
+      },
+      applyOptions: (change: Record<string, any>) => this.applyOptions({ timeScale: change }),
+      options: () => {
+        this.sync();
+        const range = this.visibleLogicalRange();
+        return {
+          ...copyOptions(this.options.timeScale),
+          ...(range && { barSpacing: this.chart.timeScale.barSpacing(), rightOffset: range.to - (this.store.times.length - 1) }),
+        };
+      },
+      subscribeVisibleLogicalRangeChange: (handler: Handler) =>
+        subscribe(this.logicalRange, () => this.visibleLogicalRange(), handler),
+      unsubscribeVisibleLogicalRangeChange: (handler: Handler) => void this.logicalRange.handlers.delete(handler),
+      subscribeVisibleTimeRangeChange: (handler: Handler) => subscribe(this.timeRange, () => this.visibleTimeRange(), handler),
+      unsubscribeVisibleTimeRangeChange: (handler: Handler) => void this.timeRange.handlers.delete(handler),
+      scrollPosition: notImplemented('timeScale.scrollPosition'),
+      scrollToPosition: notImplemented('timeScale.scrollToPosition'),
+      resetTimeScale: notImplemented('timeScale.resetTimeScale'),
+      subscribeSizeChange: notImplemented('timeScale.subscribeSizeChange'),
+      unsubscribeSizeChange: notImplemented('timeScale.unsubscribeSizeChange'),
+    };
+    return api as Loose;
+  }
+
+  // Frames
+
+  /** A frame is being drawn: subscribers, who may change the chart, hear of it once it is done. */
+  private queueFrame(): void {
+    if (this.frameQueued) return;
+    this.frameQueued = true;
+    queueMicrotask(() => {
+      this.frameQueued = false;
+      if (this.removed) return;
+      const changed = (range: Core['logicalRange'], now: () => unknown) => {
+        if (!range.handlers.size) return;
+        const value = now();
+        const text = JSON.stringify(value);
+        if (text === range.last) return;
+        range.last = text;
+        for (const handler of [...range.handlers]) handler(value);
+      };
+      changed(this.logicalRange, () => this.visibleLogicalRange());
+      changed(this.timeRange, () => this.visibleTimeRange());
+      for (const handler of [...this.frameHandlers]) handler();
+    });
+  }
+
+  // Crosshair and clicks
+
+  private notePointer({ clientX, clientY, pageX, pageY, screenX, screenY, ctrlKey, altKey, shiftKey, metaKey }: PointerEvent): void {
+    const box = this.element.getBoundingClientRect();
+    this.pointer = {
+      clientX, clientY, pageX, pageY, screenX, screenY, ctrlKey, altKey, shiftKey, metaKey,
+      localX: clientX - box.left, localY: clientY - box.top,
+    } as TouchMouseEventData;
+  }
+
+  private emit(handlers: Set<Handler>, event: CrosshairEvent): void {
+    if (this.removed || !handlers.size) return;
+    const index = event.index === undefined ? undefined : event.index - this.offset();
+    const logical = index ?? (event.point ? this.coordinateToLogical(event.point.x) : null);
+    const seriesData = new Map();
+    if (index !== undefined) {
+      for (const series of this.series) {
+        const item = series.data.dataByIndex(index);
+        if (item) seriesData.set(series.api, item);
+      }
+    }
+    const param = {
+      time: event.time === undefined ? undefined : fromMs(event.time),
+      logical: logical ?? undefined,
+      point: event.point && { ...event.point },
+      paneIndex: event.pane,
+      seriesData,
+      // A position the app set (see `setCrosshair`) has no event of the user's behind it.
+      sourceEvent: event.source === 'sync' ? undefined : this.pointer,
+    } as MouseEventParams<Time>;
+    for (const handler of [...handlers]) handler(param);
+  }
+
+  /**
+   * alphacharts' own crosshair, put where the app says. The method is not in its public API; its `sync` source keeps the
+   * magnet from moving the horizontal line off the price given.
+   */
+  setCrosshair(at: { x: number; y: number; pane: number } | null): void {
+    (this.chart as unknown as { setCrosshair(at: unknown, source: 'sync'): void }).setCrosshair(at, 'sync');
+  }
+
+  setCrosshairPosition(price: number, time: Time, api: unknown): void {
+    this.assertAlive();
+    const state = this.series.find((s) => s.api === api);
+    if (!state) throw new Error('the series is not on this chart');
+    this.sync();
+    const x = this.chart.timeToX(toMs(time));
+    const y = state.native.priceToCoordinate(price);
+    if (x === undefined || !Number.isFinite(y)) return this.setCrosshair(null);
+    this.setCrosshair({ x: this.chart.priceAxisWidth('left') + x, y, pane: state.pane });
+  }
+
+  /** The chart's canvases as one picture, drawn now: a WebGL canvas holds its picture only until the browser shows it. */
+  takeScreenshot(): HTMLCanvasElement {
+    this.assertAlive();
+    this.stale = false;
+    this.chart.render(7);
+    const shot = document.createElement('canvas');
+    const dpr = window.devicePixelRatio || 1;
+    const box = this.chart.element.getBoundingClientRect();
+    // A chart that is not on screen has no size of its own yet.
+    shot.width = Math.round((box.width || this.options.width) * dpr);
+    shot.height = Math.round((box.height || this.options.height) * dpr);
+    const context = shot.getContext('2d');
+    for (const canvas of this.chart.element.querySelectorAll('canvas')) context?.drawImage(canvas, 0, 0);
+    return shot;
+  }
+
+  remove(): void {
+    this.assertAlive();
+    this.removed = true;
+    this.chart.remove();
+    this.element.remove();
+  }
+}
+
+function mergeSeries(options: Record<string, any>, change: Record<string, any>): void {
+  const { priceFormat, autoscaleInfoProvider, ...rest } = change;
+  if (priceFormat) options.priceFormat = mergePriceFormat(options.priceFormat, priceFormat);
+  if (Object.hasOwn(change, 'autoscaleInfoProvider')) options.autoscaleInfoProvider = autoscaleInfoProvider;
+  merge(options, defined(rest));
+}
+
+/** Each chart's inside, for the overlay's surface and the tests. */
+const cores = new WeakMap<object, Core>();
+
+export function coreOf(chart: IChartApi): Core {
+  const core = cores.get(chart);
+  if (!core) throw new Error('not a chart of the alphacharts adapter');
+  return core;
+}
+
+export type { Core };
+
+export function createAlphaChart(container: string | HTMLElement, options: DeepPartial<ChartState> | object = {}): IChartApi {
+  const element = typeof container === 'string' ? document.getElementById(container) : container;
+  if (!element) throw new Error(`no element ${String(container)}`);
+  const core = new Core(element, options as Record<string, any>);
+  const timeScale = core.timeScale();
+  const api = {
+    addSeries: (definition: unknown, given?: unknown, paneIndex?: number) => core.addSeries(definition, given, paneIndex).api,
+    removeSeries: (series: unknown) => core.removeSeries(series),
+    panes: () => Array.from({ length: core.paneCount() }, (_, i) => core.paneApi(i)),
+    paneSize: (index = 0) => core.paneSize(index),
+    priceScale: (id: string, paneIndex = 0) => {
+      core.assertAlive();
+      if (paneIndex < 0 || paneIndex >= core.paneCount()) throw new Error(`no pane ${paneIndex}`);
+      return core.scales.api(paneIndex, id);
+    },
+    timeScale: () => timeScale,
+    applyOptions: (change: Record<string, any>) => core.applyOptions(change),
+    options: () => copyOptions(core.options),
+    resize: (width: number, height: number) => core.applyOptions({ width, height }),
+    chartElement: () => core.element,
+    autoSizeActive: () => core.options.autoSize,
+    remove: () => core.remove(),
+    takeScreenshot: () => core.takeScreenshot(),
+    subscribeCrosshairMove: (handler: Handler) => void core.moves.add(handler),
+    unsubscribeCrosshairMove: (handler: Handler) => void core.moves.delete(handler),
+    subscribeClick: (handler: Handler) => void core.clicks.add(handler),
+    unsubscribeClick: (handler: Handler) => void core.clicks.delete(handler),
+    setCrosshairPosition: (price: number, time: Time, series: unknown) => core.setCrosshairPosition(price, time, series),
+    clearCrosshairPosition: () => {
+      core.assertAlive();
+      core.setCrosshair(null);
+    },
+    addCustomSeries: notImplemented('chart.addCustomSeries'),
+    addPane: notImplemented('chart.addPane'),
+    removePane: notImplemented('chart.removePane'),
+    swapPanes: notImplemented('chart.swapPanes'),
+    subscribeDblClick: notImplemented('chart.subscribeDblClick'),
+    unsubscribeDblClick: notImplemented('chart.unsubscribeDblClick'),
+    horzBehaviour: notImplemented('chart.horzBehaviour'),
+  } as unknown as IChartApi;
+  cores.set(api, core);
+  return api;
+}
