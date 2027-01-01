@@ -5,19 +5,30 @@ ok   section Patterns is a button with aria-expanded
 ok   section Forecasting and measurers is a button with aria-expanded
 ok   section Shapes is a button with aria-expanded
 ok   section Annotations is a button with aria-expanded
+ok   section Icons is a button with aria-expanded
 ok   the cursors section is open for the cursor mode
 ok   the lines section is closed
 ok   Cross is listed
 ok   Ray is not listed while Lines is closed
 ok   Lines opens
 ok   Ray is listed now
-ok   the menu stays inside the screen - {"x":8,"y":91,"width":250,"height":745}
+ok   the phone menu has the five Delete items - Remove 0 Tools,Remove 2 Indicators,Remove 2 On-chart Indicators,Remove 0 Off-chart Indicators,Remove All
+ok   a zero item is disabled
+ok   a non-zero item is enabled
+ok   the menu stays inside the screen - {"x":8,"y":153,"width":250,"height":683}
+ok   Drag to place points is checked
+ok   Draw by holding is checked
+ok   Toolbar after drawing is checked
+ok   This chart only is listed
+ok   All charts in this layout is listed
+ok   All my layouts is listed
+ok   This chart only is the default
 ok   menu stays open after a star
 ok   the star is pressed
 ok   Escape closes the menu
 ok   focus is back on the menu button
 ok   the favourites bar shows with Ray
-ok   the bar is inside the chart area - {"x":56,"y":53,"width":60,"height":40}
+ok   the bar is inside the chart area - {"x":56,"y":115,"width":52,"height":35}
 ok   Ray pressed in the bar
 ok   the lines section is open for the current tool
 ok   menu closed after picking

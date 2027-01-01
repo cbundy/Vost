@@ -1,5 +1,6 @@
 import { fmtCompact, fmtPrice } from './format';
 import type { FootprintHistoryNote } from './tradeHistory';
+import { onChartIndicator } from './hideMenu';
 import { escapeHtml } from './legend';
 import { INDICATOR_META, indicatorTitle, isSubPaneKind, legendParams, type IndicatorSpec } from './indicatorCompute';
 import { indicatorDrawn, indicatorShortName } from './indicatorSettings';
@@ -64,6 +65,8 @@ export interface LegendRow {
   nameHidden?: boolean;
   /** Turned off with the eye: the row is dimmed and shows no values. */
   hidden: boolean;
+  /** Not drawn while the rail hides the onchart indicators: the row is dimmed like a hidden one, its eye keeps its own state. */
+  concealed?: boolean;
   /** A Pine script with no result (running, or its run failed): the name only. */
   pending: boolean;
   /** Why a shown study draws nothing. */
@@ -109,7 +112,8 @@ export function builtinParams(spec: IndicatorSpec): string[] {
 /**
  * The rows of the price pane's legend, in list order: overlays, Volume and Pine scripts that draw there, and every
  * hidden indicator (a hidden sub-pane or Pine indicator has no pane of its own, so its dimmed row is listed here).
- * An indicator turned off for the timeframe's kind has no row.
+ * An indicator turned off for the timeframe's kind has no row. While the onchart indicators are hidden, theirs are
+ * dimmed (see `onChartIndicator`).
  */
 export function priceLegendRows(
   indicators: readonly IndicatorSpec[],
@@ -125,12 +129,16 @@ export function priceLegendRows(
   footprint: { note: string | null; wait?: FootprintWait; history?: FootprintHistoryNote } | null = null,
   /** The chart type's row while it is Time Price Opportunity, or null. */
   tpo: { note: string | null } | null = null,
+  /** The rail hides the onchart indicators. */
+  onChartHidden = false,
 ): LegendRow[] {
   const rows: LegendRow[] = [];
   for (const spec of indicators) {
     if (!indicatorDrawn({ ...spec, visible: true }, timeframe)) continue; // off for this kind: no row, hidden or not
     const hidden = !spec.visible;
-    const named = spec.style?.nameInLegend === false ? { nameHidden: true } : {};
+    const concealed = onChartHidden && onChartIndicator(spec, pineRuns[spec.id]);
+    const drawnRow = !hidden && !concealed;
+    const named = { ...(spec.style?.nameInLegend === false && { nameHidden: true }), ...(concealed && { concealed }) };
     if (spec.kind === 'pine') {
       const run = pineRuns[spec.id];
       const plots = run?.result?.plots ?? [];
@@ -163,8 +171,8 @@ export function priceLegendRows(
     }
     // With the inputs off the row is named without them ("EMA", not "EMA 20").
     const name = spec.style?.inputsInStatusLine === false ? indicatorShortName(spec.kind, '') : indicatorTitle(spec);
-    const note = !hidden && isOptionsStudy(spec.kind) ? (optionsNote ?? studyNotes[spec.id]) : undefined;
-    const status = !hidden && spec.kind === 'order-book-heatmap' && heatmap?.note ? heatmap : null;
+    const note = drawnRow && isOptionsStudy(spec.kind) ? (optionsNote ?? studyNotes[spec.id]) : undefined;
+    const status = drawnRow && spec.kind === 'order-book-heatmap' && heatmap?.note ? heatmap : null;
     rows.push({
       id: spec.id,
       kind: 'builtin',

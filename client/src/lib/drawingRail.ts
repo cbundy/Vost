@@ -150,3 +150,11 @@ export function clampBarPos(p: BarPos, size: { w: number; h: number }, area: { w
     y: Math.max(0, Math.min(p.y, Math.max(0, area.h - size.h))),
   };
 }
+
+export type MagnetMode = 'off' | 'weak' | 'strong';
+
+export const MAGNET_MODES: readonly { mode: MagnetMode; label: string }[] = [
+  { mode: 'off', label: 'Off' },
+  { mode: 'weak', label: 'Weak magnet' },
+  { mode: 'strong', label: 'Strong magnet' },
+];

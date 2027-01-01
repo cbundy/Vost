@@ -55,7 +55,7 @@ export function RemoveMenu({ anchor, items, onPick, onClose, closing, onGone }: 
   return (
     <div
       ref={menuRef}
-      {...panelProps('remove-menu', pos, closing, 'Remove')}
+      {...panelProps('remove-menu', pos, closing, 'Delete')}
       onKeyDown={onKeyDown}
     >
       {items.map((it) => (

@@ -1,15 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { flyoutStep } from '../lib/drawingRail';
+import { flyoutStep, MAGNET_MODES, type MagnetMode } from '../lib/drawingRail';
 import { MagnetIcon } from './DrawingIcons';
 import { panelProps, useGone, useRailPlacement } from './railPanel';
-
-export type MagnetMode = 'off' | 'weak' | 'strong';
-
-export const MAGNET_MODES: readonly { mode: MagnetMode; label: string }[] = [
-  { mode: 'off', label: 'Off' },
-  { mode: 'weak', label: 'Weak magnet' },
-  { mode: 'strong', label: 'Strong magnet' },
-];
 
 /** The magnet's three modes as a pop-out radio menu beside the rail; keyboard operable like the family flyouts. */
 export function MagnetMenu({ anchor, mode, onPick, onClose, closing, onGone }: { anchor: DOMRect; mode: MagnetMode; onPick: (m: MagnetMode) => void; onClose: (restoreFocus: boolean) => void; closing: boolean; onGone: () => void }) {

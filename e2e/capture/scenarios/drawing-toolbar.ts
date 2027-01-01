@@ -65,7 +65,7 @@ export const drawingToolbar: Scenario = {
     /** Deletes every drawing through the rail's Remove menu (the phone menu's items on narrow). */
     const clearDrawings = async () => {
       if (narrow) await menuBtn.click();
-      else await rail.getByRole('button', { name: 'Remove', exact: true }).click();
+      else await rail.getByRole('button', { name: 'Delete', exact: true }).click();
       page.once('dialog', (d) => void d.accept());
       await page.getByRole(narrow ? 'button' : 'menuitem', { name: /^Remove \d+ Tools?$/ }).click();
       await page.waitForTimeout(300);

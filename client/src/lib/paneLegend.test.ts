@@ -267,3 +267,33 @@ describe('the pane legend of a money study', () => {
     expect(paneLegendHtml({ name: 'Exposure History', params: [], entries, note: null })).not.toContain('pane-legend-note');
   });
 });
+
+describe('priceLegendRows while the onchart indicators are hidden', () => {
+  const rows = (specs: IndicatorSpec[], runs: Record<string, PineRunState> = {}) => priceLegendRows(specs, '1d', runs, 'No options data', null, {}, null, null, true);
+
+  it('dims the on-chart rows, which keep their own hidden state and lose their note', () => {
+    const shown = spec('ema');
+    const off = spec('sma', { visible: false });
+    const study = spec('flow-by-strike');
+    expect(rows([shown, off, study]).map((r) => [r.id, r.hidden, r.concealed, r.note])).toEqual([
+      [shown.id, false, true, undefined],
+      [off.id, true, true, undefined],
+      [study.id, false, true, undefined],
+    ]);
+  });
+
+  it('leaves off-chart rows as they are', () => {
+    const rsi = spec('rsi', { visible: false });
+    const macd = spec('macd');
+    const separate = spec('pine', { visible: false, source: pineSource('Osc') });
+    const got = rows([rsi, macd, separate], { [separate.id]: okRun([{ pane: 'separate' }]) });
+    expect(got.map((r) => [r.id, r.hidden, r.concealed])).toEqual([
+      [rsi.id, true, undefined],
+      [separate.id, true, undefined],
+    ]);
+  });
+
+  it('dims nothing while the hide is off', () => {
+    expect(priceLegendRows([spec('ema')], '1d', {})[0].concealed).toBeUndefined();
+  });
+});

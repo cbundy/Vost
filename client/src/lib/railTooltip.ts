@@ -1,6 +1,6 @@
 import { toolShortcutLetter } from './drawingKeys';
 import { MESSAGES, IMAGE_TOOL } from './drawingImages';
-import type { RailEntry } from './drawingRail';
+import { MAGNET_MODES, type MagnetMode, type RailEntry } from './drawingRail';
 import { keyCap } from './shortcuts';
 
 /** What a rail tooltip shows: the label, then one chip per key of the shortcut. */
@@ -23,6 +23,6 @@ export function entryTip(e: RailEntry, c: { imagesOff?: boolean }, mac: boolean)
 }
 
 /** The magnet's label names its state. */
-export function magnetTitle(mode: 'off' | 'weak' | 'strong'): string {
-  return mode === 'off' ? 'Magnet' : `Magnet: ${mode}`;
+export function magnetTitle(mode: MagnetMode): string {
+  return `Magnet: ${MAGNET_MODES.find((m) => m.mode === mode)!.label}`;
 }

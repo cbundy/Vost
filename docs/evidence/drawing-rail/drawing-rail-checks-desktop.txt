@@ -1,4 +1,53 @@
-ok   one chevron per non-empty family - 7
+ok   the Light appearance is on
+ok   no tooltip and no chevron at rest
+ok   a chevron at rest takes no click from the chart
+ok   the rail is white
+ok   the rest icon colour
+ok   the tooltip is at x 70 - 70
+ok   the tooltip is 30px tall and centred on its button - {"x":70,"y":360,"width":46,"height":30}
+ok   the hover fill and ink
+ok   the chevron shows on its hovered row
+ok   no native title is left on the rail
+ok   Escape hides the tooltip
+ok   the hovered chevron is dark
+ok   the selected button is near black with a white icon
+ok   the tooltip has a chip per key
+ok   a chip is 18px tall
+ok   Lines: no tooltip while the flyout is open
+ok   Lines flyout: 2px clear of the rail border, level with its button - {"x":55,"y":137,"width":241,"height":713}
+ok   Lines flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":169,"width":231,"height":36}
+ok   Lines flyout fades in over 167ms and out over 100ms
+ok   a hovered row is filled and shows its star
+ok   a closing flyout is no menu
+ok   and takes no click
+ok   Annotations: no tooltip while the flyout is open
+ok   Annotations flyout: 2px clear of the rail border, level with its button - {"x":55,"y":357,"width":181,"height":533}
+ok   Annotations flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":389,"width":171,"height":36}
+ok   Annotations flyout fades in over 167ms and out over 100ms
+ok   Shapes: no tooltip while the flyout is open
+ok   Shapes flyout: 2px clear of the rail border, level with its button - {"x":55,"y":247,"width":199,"height":645}
+ok   Shapes flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":279,"width":189,"height":36}
+ok   Shapes flyout fades in over 167ms and out over 100ms
+ok   the selected row is near black
+ok   a menu fades in over 133ms
+ok   Delete menu: at x 55, level with its button or kept on screen - {"x":55,"y":678,"width":216,"height":190}
+ok   Drawing options menu: at x 55, level with its button or kept on screen - {"x":55,"y":597,"width":201,"height":295}
+ok   .rail-tip.shown is part way through its fade - 0.4
+ok   .drawing-flyout.shown is part way through its fade - 0.36374
+ok   Tab reaches the chevron, which shows
+ok   keyboard focus shows the tooltip
+ok   Tab out of a flyout stays in the rail, after its row - fib-gann
+ok   the Lock tooltip is the only one
+ok   the Delete tooltip is the only one
+ok   the Magnet tooltip is the only one
+ok   the Magnet tooltip is the only one
+ok   the Magnet tooltip is the only one
+ok   the Hide onchart indicators tooltip is the only one
+ok   a disabled button still has its tooltip
+ok   with reduced motion the flyout does not fade
+ok   and is gone at once
+ok   nor does the tooltip
+ok   one chevron per non-empty family - 8
 ok   Cursors shows Cross
 ok   Cursors has aria-pressed
 ok   Lines shows Trend line
@@ -13,13 +62,30 @@ ok   Shapes shows Brush
 ok   Shapes has aria-pressed
 ok   Annotations shows Text
 ok   Annotations has aria-pressed
-ok   Icons is hidden until it has tools
+ok   Icons shows Icons
+ok   Icons has aria-pressed
 ok   Cross pressed at start
 ok   Magnet stays below the divider
 ok   Stay in drawing mode stays below the divider
-ok   Lock all drawings stays below the divider
-ok   Hide all drawings stays below the divider
-ok   Delete all drawings stays below the divider
+ok   Lock stays below the divider
+ok   Hide onchart indicators stays below the divider
+ok   Drawing options stays below the divider
+ok   Delete stays below the divider
+ok   Drag to place points, Draw by holding and Toolbar after drawing start checked
+ok   new drawings start on This chart only
+ok   the menu is inside the viewport - {"x":55,"y":597,"width":201,"height":295}
+ok   Escape closes it with focus back
+ok   both are off after a reload
+ok   a press, drag and release places nothing
+ok   the next click places the line
+ok   nothing is selected, so no floating toolbar
+ok   with both on again, one drag places the line
+ok   and its toolbar shows
+ok   the line is stored for this chart only
+ok   the first chart has it
+ok   the second chart does not
+ok   a press where it would be selects nothing there
+ok   no drawings left
 ok   Cursors has the Cursors heading
 ok   Cursors lists tools - 4
 ok   Cursors items have a star
@@ -40,8 +106,9 @@ ok   Patterns lists tools - 14
 ok   Patterns items have a star
 ok   Patterns flyout is inside the viewport
 ok   Forecasting and measurers has the Forecasting heading
+ok   Forecasting and measurers has the Volume-based heading
 ok   Forecasting and measurers has the Measurers heading
-ok   Forecasting and measurers lists tools - 3
+ok   Forecasting and measurers lists tools - 13
 ok   Forecasting and measurers items have a star
 ok   Forecasting and measurers flyout is inside the viewport
 ok   Shapes has the Brushes heading
@@ -54,6 +121,10 @@ ok   Annotations has the Notes heading
 ok   Annotations lists tools - 12
 ok   Annotations items have a star
 ok   Annotations flyout is inside the viewport
+ok   Icons has the Pictures heading
+ok   Icons lists tools - 3
+ok   Icons items have a star
+ok   Icons flyout is inside the viewport
 ok   only one flyout is open
 ok   an outside press closes it
 ok   focus starts on the current tool
@@ -68,6 +139,25 @@ ok   ArrowLeft closes it too
 ok   focus is back again
 ok   Enter picks Info line and closes the menu
 ok   Escape leaves the tool
+ok   a 1px divider above every section but the first - 0px,1px,1px
+ok   Trend line shows Alt+T
+ok   Trend line announces its keys
+ok   Horizontal line shows Alt+H
+ok   Horizontal line announces its keys
+ok   Horizontal ray shows Alt+J
+ok   Horizontal ray announces its keys
+ok   Vertical line shows Alt+V
+ok   Vertical line announces its keys
+ok   Cross line shows Alt+C
+ok   Cross line announces its keys
+ok   only those five have a hint
+ok   Alt+T picks Trend line
+ok   Alt+H picks Horizontal line
+ok   Alt+J picks Horizontal ray
+ok   Alt+V picks Vertical line
+ok   Alt+C picks Cross line
+ok   Alt+T does nothing in a text field
+ok   Alt+T picks Trend line
 ok   long press opened Shapes
 ok   the long press did not pick the tool
 ok   the menu closed
@@ -81,11 +171,11 @@ ok   favourites saved in order - ["ray"]
 ok   the bar lists Ray then Eraser
 ok   picking from the bar presses it
 ok   and the rail
-ok   the bar moved right and down - {"x":96,"y":53,"width":96,"height":40} -> {"x":296,"y":213,"width":96,"height":40}
+ok   the bar moved right and down - {"x":109,"y":97,"width":86,"height":35} -> {"x":309,"y":257,"width":86,"height":35}
 ok   the position is saved - {"x":256,"y":172}
-ok   the position is kept after a reload - {"x":296,"y":213,"width":96,"height":40} vs {"x":296,"y":213,"width":96,"height":40}
-ok   dragged past the corner it stays inside the chart area - {"x":1040,"y":540,"width":96,"height":40}
-ok   dragged past the top-left it stays inside - {"x":40,"y":41,"width":96,"height":40}
+ok   the position is kept after a reload - {"x":309,"y":257,"width":86,"height":35} vs {"x":309,"y":257,"width":86,"height":35}
+ok   dragged past the corner it stays inside the chart area - {"x":1090,"y":787,"width":86,"height":35}
+ok   dragged past the top-left it stays inside - {"x":53,"y":85,"width":86,"height":35}
 ok   Cross pressed on the rail
 ok   Dot pressed on the rail
 ok   Arrow pressed on the rail
