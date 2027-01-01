@@ -2,6 +2,7 @@ import type { Locator, Page } from 'playwright';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { showSideSection } from '../side-panel.ts';
 import { indicatorBrowser } from '../indicator-browser.ts';
+import { clickChevron } from '../rail.ts';
 
 interface Layout {
   scrollWidth: number;
@@ -220,7 +221,7 @@ const CSV = ['time,open,high,low,close,volume', ...Array.from({ length: 12 }, (_
 
 export const responsive: Scenario = {
   name: 'responsive',
-  description: 'Layout at phone, tablet and desktop sizes: no overflow, the toolbar panel openers and the sidebar drawer, the top bar More menu, the footer Range panel, the dock tab strip and both dialogs; then the Flat look, which has no footer, with each control it held opened from the top bar',
+  description: 'Layout at phone, tablet and desktop sizes: no overflow, the drawing toolbar on a phone (scrolled on a landscape one), the toolbar panel openers and the sidebar drawer, the top bar More menu, the footer Range panel, the dock tab strip and both dialogs; then the Flat look, which has no footer, with each control it held opened from the top bar',
   viewports: ['desktop'],
   async run(ctx) {
     const { page } = ctx;
@@ -267,7 +268,44 @@ export const responsive: Scenario = {
       expect((await page.getByRole('button', { name: 'Toggle sidebar' }).count()) === 0, `${w}x${h}: a Toggle sidebar button is present`);
       if (w > 1160) expect(!l.hasMore, `${w}x${h}: More button present on a wide screen`);
       else expect(l.hasMore, `${w}x${h}: More button missing`);
+      if (w === 360 || w === 740) {
+        const rail = page.getByRole('toolbar', { name: 'Drawing tools', exact: true });
+        expect(await rail.isVisible(), `${w}x${h}: the drawing toolbar is hidden`);
+        const r = (await rail.boundingBox())!;
+        const c = (await page.locator('.chart-container').boundingBox())!;
+        const area = (await page.locator('.chart-area').boundingBox())!;
+        expect(Math.abs(c.x - (r.x + r.width)) < 1 && Math.abs(c.x + c.width - (area.x + area.width)) < 1, `${w}x${h}: the chart does not fill the width beside the drawing toolbar`);
+      }
       if (w === 360 || w === 768 || w === 1024 || w === 1920 || w === 740) await ctx.screenshot(`${w}x${h}`);
+      if (w === 740) {
+        await ctx.step(`${w}x${h}: the drawing toolbar scrolls to Delete, and a menu opened then sits beside its button`, async () => {
+          const rail = page.getByRole('toolbar', { name: 'Drawing tools', exact: true });
+          const scroll = await rail.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+          expect(scroll.sh > scroll.ch, `the toolbar does not overflow: ${JSON.stringify(scroll)}`);
+          const remove = rail.getByRole('button', { name: 'Delete', exact: true });
+          await remove.scrollIntoViewIfNeeded();
+          const r = (await rail.boundingBox())!;
+          const b = (await remove.boundingBox())!;
+          expect(b.y >= r.y && b.y + b.height <= r.y + r.height + 0.5, `Delete is not in view: ${JSON.stringify(b)}`);
+          for (const [button, menuName] of [[remove, 'Delete'], [rail.locator('[data-rail-group="icons"] > .rail-btn'), 'Icons tools']] as const) {
+            await button.scrollIntoViewIfNeeded();
+            const at = (await button.boundingBox())!;
+            if (menuName === 'Delete') await button.click();
+            else await clickChevron(rail.getByRole('button', { name: `Open ${menuName}`, exact: true }));
+            const menu = page.getByRole('menu', { name: menuName, exact: true });
+            await menu.waitFor();
+            await page.waitForTimeout(250);
+            const m = (await menu.boundingBox())!;
+            const bottom = page.viewportSize()!.height - 8;
+            expect(Math.abs(m.x - (r.x + r.width + 2)) <= 1 && (Math.abs(m.y - at.y) < 1 || Math.abs(m.y + m.height - bottom) <= 1), `${menuName} is not beside its button: ${JSON.stringify({ menu: m, button: at })}`);
+            expect(m.y >= 0 && m.y + m.height <= page.viewportSize()!.height, `${menuName} is outside the window`);
+            if (menuName === 'Delete') await ctx.screenshot('740x360-rail-scrolled');
+            await page.keyboard.press('Escape');
+            await menu.waitFor({ state: 'detached' });
+          }
+          await rail.evaluate((el) => (el.scrollTop = 0));
+        });
+      }
     }
 
     /** The chart toolbar's own opener of a section (the Panels menu holds all five). */

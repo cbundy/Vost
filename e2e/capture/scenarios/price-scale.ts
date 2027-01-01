@@ -1,5 +1,5 @@
 import type { Scenario } from '../scenario.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[] };
 
@@ -45,20 +45,7 @@ export const priceScale: Scenario = {
       await page.waitForTimeout(700);
       return ((await ctx.settings.get('prefs.v1')) as { priceScaleMode?: string } | null)?.priceScaleMode ?? 'linear';
     };
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-    const pickTool = async (group: string, label: string) => {
-      if (narrow) {
-        await menuBtn.tap();
-        const btn = menu.getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await menu.getByRole('button', { name: group, exact: true }).tap();
-        await btn.tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${group} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (group: string, label: string) => pickRailTool(page, group, label, { touch: narrow });
     const pickMode = async (label: string) => {
       await page.mouse.click(0, 0);
       const p = await inPlot();

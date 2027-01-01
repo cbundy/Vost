@@ -18,8 +18,8 @@ export type DrawingOptions = {
 type Item = { key: string; label: string; hint?: string; checked: boolean; pick(): void };
 type Group = { heading: string; kind: 'checkbox' | 'radio'; items: Item[] };
 
-/** The two groups of the Drawing options, the same on the rail's menu and in the phone menu. */
-export function optionGroups(o: DrawingOptions): Group[] {
+/** The two groups of the Drawing options. */
+function optionGroups(o: DrawingOptions): Group[] {
   return [
     {
       heading: 'Drawing options',
@@ -47,22 +47,6 @@ function ItemButton({ item, role, onPick }: { item: Item; role: string; onPick: 
         {item.hint && <span className="opt-hint">{item.hint}</span>}
       </span>
     </button>
-  );
-}
-
-/** The same items inside the phone's drawing menu. */
-export function PhoneDrawingOptions({ options }: { options: DrawingOptions }) {
-  return (
-    <div className="menu-options">
-      {optionGroups(options).map((g) => (
-        <div key={g.heading} role={g.kind === 'radio' ? 'radiogroup' : 'group'} aria-label={g.heading}>
-          <div className="fly-heading">{g.heading}</div>
-          {g.items.map((it) => (
-            <ItemButton key={it.key} item={it} role={g.kind} onPick={it.pick} />
-          ))}
-        </div>
-      ))}
-    </div>
   );
 }
 

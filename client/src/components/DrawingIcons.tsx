@@ -81,13 +81,6 @@ export const TrashIcon = () => (
   </Svg>
 );
 
-export const PencilIcon = () => (
-  <Svg>
-    <path d="M4 20l1-4L16 5l3 3L8 19z" />
-    <path d="M14 7l3 3" />
-  </Svg>
-);
-
 export const CrossIcon = () => (
   <Svg>
     <circle cx="12" cy="12" r="10" />
@@ -124,12 +117,6 @@ export const ChevronRightIcon = () => (
 export const RailChevronIcon = () => (
   <svg width={4} height={8} viewBox="0 0 4 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" overflow="visible">
     <path d="M0 0l4 4-4 4" />
-  </svg>
-);
-
-export const ChevronDownIcon = () => (
-  <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 8l8 8 8-8" />
   </svg>
 );
 

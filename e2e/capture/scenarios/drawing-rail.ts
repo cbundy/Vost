@@ -1,7 +1,7 @@
 import type { Locator } from 'playwright';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
-import { clickChevron } from '../rail.ts';
+import { clickChevron, longPress, openFamily, pickRailTool, tapOutside } from '../rail.ts';
 
 type Prefs = {
   drawingFavorites?: string[];
@@ -27,7 +27,7 @@ export const drawingRail: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Drawing rail families: one button per family, flyouts with section headings, keyboard use, long press, last tool and favourites kept across a reload, the favourites bar (drag, clamp, kept position), Dot and Arrow cursors, the eraser with undo, the Drawing options menu (drag to place points, draw by holding, toolbar after drawing, a this-chart-only line on one of two charts), and the phone menu with collapsible sections and stars',
+    'Drawing rail families: one button per family, flyouts with section headings, keyboard use, long press, last tool and favourites kept across a reload, the favourites bar (drag, clamp, kept position), Dot and Arrow cursors, the eraser with undo, the Drawing options menu (drag to place points, draw by holding, toolbar after drawing, a this-chart-only line on one of two charts), and on phones (390x844 and 360x740, by touch) the same rail: every family, the magnet and the hides by long press, Drawing options and Delete by tap, the switches, a star and the favourites bar, and the rail at 508x1144',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -63,64 +63,160 @@ export const drawingRail: Scenario = {
     await ctx.waitForChart();
 
     if (ctx.viewport === 'narrow') {
-      const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-      const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-      const head = (label: string) => menu.getByRole('button', { name: label, exact: true });
-      await ctx.step('the phone menu: collapsible sections, the current tool open', async () => {
-        await menuBtn.tap();
-        for (const f of FAMILIES) check(`section ${f.label} is a button with aria-expanded`, (await head(f.label).getAttribute('aria-expanded')) !== null);
-        check('the cursors section is open for the cursor mode', (await head('Cursors').getAttribute('aria-expanded')) === 'true');
-        check('the lines section is closed', (await head('Lines').getAttribute('aria-expanded')) === 'false');
-        check('Cross is listed', await menu.getByRole('button', { name: 'Cross', exact: true }).isVisible());
-        check('Ray is not listed while Lines is closed', !(await menu.getByRole('button', { name: 'Ray', exact: true }).isVisible()));
-        await ctx.screenshot('menu');
-        await head('Lines').tap();
-        check('Lines opens', (await head('Lines').getAttribute('aria-expanded')) === 'true');
-        check('Ray is listed now', await menu.getByRole('button', { name: 'Ray', exact: true }).isVisible());
-        const box = await menu.boundingBox();
+      /** The element's box lies wholly in the window. */
+      const inWindow = async (label: string, el: Locator) => {
+        await page.waitForTimeout(250); // past the fade and the placement
+        const b = (await el.boundingBox())!;
         const vp = page.viewportSize()!;
-        const removeGroup = menu.getByRole('group', { name: 'Delete', exact: true });
-        const removeLabels = await removeGroup.getByRole('button').allTextContents();
-        check(
-          'the phone menu has the five Delete items',
-          removeLabels.join() === 'Remove 0 Tools,Remove 2 Indicators,Remove 2 On-chart Indicators,Remove 0 Off-chart Indicators,Remove All',
-          removeLabels.join(),
-        );
-        check('a zero item is disabled', await removeGroup.getByRole('button', { name: 'Remove 0 Tools', exact: true }).isDisabled());
-        check('a non-zero item is enabled', await removeGroup.getByRole('button', { name: 'Remove All', exact: true }).isEnabled());
-        await removeGroup.scrollIntoViewIfNeeded();
-        await ctx.screenshot('menu-remove');
-        check('the menu stays inside the screen', !!box && box.x >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, JSON.stringify(box));
-        await ctx.screenshot('menu-lines');
-      });
-      await ctx.step('the phone menu has the Drawing options', async () => {
-        for (const name of ['Drag to place points', 'Draw by holding', 'Toolbar after drawing']) check(`${name} is checked`, (await menu.getByRole('checkbox', { name, exact: true }).getAttribute('aria-checked')) === 'true');
-        for (const name of ['This chart only', 'All charts in this layout', 'All my layouts']) check(`${name} is listed`, (await menu.getByRole('radio', { name, exact: true }).count()) === 1);
-        check('This chart only is the default', (await menu.getByRole('radio', { name: 'This chart only', exact: true }).getAttribute('aria-checked')) === 'true');
-        await menu.getByRole('radio', { name: 'All my layouts', exact: true }).scrollIntoViewIfNeeded();
-        await ctx.screenshot('menu-options');
-      });
-      await ctx.step('a star puts a tool in the favourites bar', async () => {
-        await menu.getByRole('button', { name: 'Favorite Ray', exact: true }).tap();
-        check('menu stays open after a star', (await menuBtn.getAttribute('aria-expanded')) === 'true');
-        check('the star is pressed', (await menu.getByRole('button', { name: 'Favorite Ray', exact: true }).getAttribute('aria-pressed')) === 'true');
-        await page.keyboard.press('Escape');
-        check('Escape closes the menu', (await menuBtn.getAttribute('aria-expanded')) === 'false');
-        check('focus is back on the menu button', await menuBtn.evaluate((el) => el === document.activeElement));
+        check(`${label} is inside the ${vp.width}x${vp.height} window`, b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width && b.y + b.height <= vp.height, JSON.stringify(b));
+      };
+      const switches = ['Stay in drawing mode', 'Lock', 'Hide onchart indicators'];
+
+      for (const size of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
+        const at = `${size.width}x${size.height}`;
+        await ctx.step(`${at}: the rail is beside the chart`, async () => {
+          await page.setViewportSize(size);
+          await page.waitForTimeout(250);
+          check(`${at}: the rail is visible`, await rail.isVisible());
+          check(`${at}: no Drawing tools button in the chart toolbar`, (await page.locator('.chart-toolbar').getByRole('button', { name: 'Drawing tools', exact: true }).count()) === 0);
+          const r = (await rail.boundingBox())!;
+          const c = await box();
+          check(`${at}: the rail is 53px wide and the chart starts at it`, Math.round(r.width) === 53 && Math.abs(c.x - (r.x + r.width)) < 1, `rail ${r.width}, chart x=${c.x}`);
+          check(`${at}: the rail selects no text`, (await rail.evaluate((el) => getComputedStyle(el).userSelect)) === 'none');
+        });
+        if (size.width === 390) await ctx.screenshot('rail');
+
+        await ctx.step(`${at}: a long press opens each family without picking, inside the window`, async () => {
+          for (const f of FAMILIES) {
+            const pressed = await pressedOf(f.first);
+            const flyout = await openFamily(page, f.label, { touch: true });
+            await inWindow(`${at}: the ${f.label} flyout`, flyout);
+            check(`${at}: ${f.label} picked nothing`, (await pressedOf(f.first)) === pressed && (await page.getByRole('dialog').count()) === 0);
+            check(`${at}: ${f.label} selected no text`, (await page.evaluate(() => getSelection()!.toString())) === '');
+            const scroll = await flyout.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight, overflow: getComputedStyle(el).overflowY }));
+            if (scroll.sh > scroll.ch) {
+              const last = flyout.locator('.fly-row').last();
+              await last.scrollIntoViewIfNeeded();
+              await inWindow(`${at}: the last row of the scrolled ${f.label} flyout`, last);
+              check(`${at}: the taller ${f.label} flyout scrolls`, scroll.overflow === 'auto', JSON.stringify(scroll));
+              await flyout.evaluate((el) => (el.scrollTop = 0));
+            }
+            if (f.id === 'lines' && size.width === 390) await ctx.screenshot('flyout-lines');
+            await tapOutside(page);
+          }
+          check(
+            `${at}: a long press on a rail button leaves no browser menu`,
+            await groupBtn('Trend line').evaluate((el) => !el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))),
+          );
+        });
+
+        await ctx.step(`${at}: picking a row picks the tool and closes the flyout`, async () => {
+          await pickRailTool(page, 'Lines', 'Ray', { touch: true });
+          await page.locator('.drawing-flyout').waitFor({ state: 'detached' });
+          check(`${at}: Ray is on the Lines button and pressed`, await pressedOf('Ray'));
+          await pickRailTool(page, 'Lines', 'Trend line', { touch: true });
+          await page.locator('.drawing-flyout').waitFor({ state: 'detached' });
+          check(`${at}: back to Trend line`, await pressedOf('Trend line'));
+        });
+
+        await ctx.step(`${at}: a long press opens the magnet menu`, async () => {
+          await longPress(page, groupBtn('Magnet'));
+          const magnet = page.getByRole('menu', { name: 'Magnet modes' });
+          await magnet.waitFor();
+          await inWindow(`${at}: the magnet menu`, magnet);
+          check(`${at}: the long press did not toggle the magnet`, !(await pressedOf('Magnet')));
+          await tapOutside(page);
+        });
+
+        await ctx.step(`${at}: a long press opens both hides`, async () => {
+          const eye = page.locator('[data-rail-group="hide"] > .rail-btn');
+          await longPress(page, eye);
+          const hide = page.getByRole('menu', { name: 'Hide', exact: true });
+          await hide.waitFor();
+          await inWindow(`${at}: the Hide menu`, hide);
+          check(`${at}: the menu has both hides`, (await hide.getByRole('menuitemcheckbox').count()) === 2);
+          check(`${at}: the long press hid nothing`, (await eye.getAttribute('aria-pressed')) === 'false');
+          await tapOutside(page);
+        });
+
+        if (size.height === 740) {
+          await ctx.step(`${at}: a swipe scrolls the rail to Delete and opens nothing`, async () => {
+            const cdp = await page.context().newCDPSession(page);
+            const r = (await rail.boundingBox())!;
+            const x = r.x + r.width / 2;
+            const from = r.y + r.height - 60;
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from, id: 1 }] });
+            for (let i = 1; i <= 16; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from - i * 30, id: 1 }] });
+            await page.waitForTimeout(700); // longer than a long press
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await cdp.detach();
+            await page.waitForTimeout(500);
+            const b = (await groupBtn('Delete').boundingBox())!;
+            check(`${at}: Delete is in view after the swipe`, b.y >= r.y && b.y + b.height <= r.y + r.height + 0.5, JSON.stringify(b));
+            check(`${at}: the swipe opened nothing`, (await page.getByRole('menu').count()) === 0);
+            await rail.evaluate((el) => (el.scrollTop = 0));
+          });
+        }
+
+        await ctx.step(`${at}: the switches toggle with a tap`, async () => {
+          for (const name of switches) {
+            await groupBtn(name).tap();
+            check(`${at}: ${name} on`, await pressedOf(name));
+            await groupBtn(name).tap();
+            check(`${at}: ${name} off`, !(await pressedOf(name)));
+          }
+        });
+
+        await ctx.step(`${at}: a tap opens Drawing options`, async () => {
+          await groupBtn('Drawing options').tap();
+          const menu = page.getByRole('menu', { name: 'Drawing options' });
+          await menu.waitFor();
+          await inWindow(`${at}: Drawing options`, menu);
+          for (const name of ['Drag to place points', 'Draw by holding', 'Toolbar after drawing']) check(`${at}: ${name} is checked`, (await menu.getByRole('menuitemcheckbox', { name, exact: true }).getAttribute('aria-checked')) === 'true');
+          for (const name of ['This chart only', 'All charts in this layout', 'All my layouts']) check(`${at}: ${name} is listed`, (await menu.getByRole('menuitemradio', { name, exact: true }).count()) === 1);
+          if (size.width === 390) await ctx.screenshot('options');
+          await tapOutside(page);
+        });
+
+        await ctx.step(`${at}: a tap opens Delete`, async () => {
+          await groupBtn('Delete').tap();
+          const menu = page.getByRole('menu', { name: 'Delete' });
+          await menu.waitFor();
+          await inWindow(`${at}: Delete`, menu);
+          const labels = (await menu.getByRole('menuitem').allTextContents()).join();
+          check(`${at}: the five Remove items`, labels === 'Remove 0 Tools,Remove 2 Indicators,Remove 2 On-chart Indicators,Remove 0 Off-chart Indicators,Remove All', labels);
+          check(`${at}: a zero item is disabled`, await menu.getByRole('menuitem', { name: 'Remove 0 Tools', exact: true }).isDisabled());
+          check(`${at}: a non-zero item is enabled`, await menu.getByRole('menuitem', { name: 'Remove All', exact: true }).isEnabled());
+          if (size.width === 390) await ctx.screenshot('remove');
+          await tapOutside(page);
+        });
+      }
+
+      await ctx.step('a tapped star puts a tool in the favourites bar', async () => {
+        const flyout = await openFamily(page, 'Lines', { touch: true });
+        const star = flyout.getByRole('button', { name: 'Favorite Ray', exact: true });
+        await star.tap();
+        check('the star is pressed', (await star.getAttribute('aria-pressed')) === 'true');
+        check('the flyout stays open after a star', await flyout.isVisible());
+        await tapOutside(page);
         check('the favourites bar shows with Ray', await favBar.getByRole('button', { name: 'Ray', exact: true }).isVisible());
         const fb = await favBar.boundingBox();
         const cb = await page.locator('.chart-main').boundingBox();
         check('the bar is inside the chart area', !!fb && !!cb && fb.x >= cb.x && fb.x + fb.width <= cb.x + cb.width + 0.5 && fb.y >= cb.y && fb.y + fb.height <= cb.y + cb.height + 0.5, JSON.stringify(fb));
         await ctx.screenshot('favorites');
-      });
-      await ctx.step('picking from the bar presses it, and picking from the menu closes the menu', async () => {
         await favBar.getByRole('button', { name: 'Ray', exact: true }).tap();
         check('Ray pressed in the bar', (await favBar.getByRole('button', { name: 'Ray', exact: true }).getAttribute('aria-pressed')) === 'true');
-        await menuBtn.tap();
-        check('the lines section is open for the current tool', (await head('Lines').getAttribute('aria-expanded')) === 'true');
-        await menu.getByRole('button', { name: 'Trend line', exact: true }).tap();
-        check('menu closed after picking', (await menuBtn.getAttribute('aria-expanded')) === 'false');
-        check('Trend line pressed in the bar-less menu state', (await prefs()).drawingLastTool?.lines === 'trendLine');
+      });
+
+      await ctx.step("508x1144, the reference recording's width", async () => {
+        await page.setViewportSize({ width: 508, height: 1144 });
+        await page.waitForTimeout(400);
+        check('508: the rail is 53px wide', Math.round((await rail.boundingBox())!.width) === 53);
+        const tops: number[] = [];
+        for (const f of FAMILIES) tops.push((await page.locator(`[data-rail-group="${f.id}"] > .rail-btn`).boundingBox())!.y);
+        const pitches = [...new Set(tops.slice(1).map((y, i) => Math.round(y - tops[i])))].join();
+        check('508: the family rows are 44px apart, as on desktop', pitches === '44', pitches);
+        await ctx.screenshot('rail-508');
       });
       await ctx.writeText('checks', checks.join('\n') + '\n');
       return;

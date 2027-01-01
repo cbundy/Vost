@@ -679,6 +679,10 @@ button.icon {
   border-right: 1px solid var(--border);
   min-height: 0;
   overflow-y: auto;
+  /* A long press opens a family: it must not select text or raise the browser's own menu. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .chart-container {
@@ -1283,8 +1287,7 @@ button.icon {
   padding: 0;
 }
 
-.chart-toolbar > button svg,
-.chart-toolbar .drawing-menu > button svg {
+.chart-toolbar > button svg {
   width: 16px;
   height: 16px;
 }
@@ -4338,10 +4341,6 @@ a:hover {
 }
 
 @media (max-width: 600px) {
-  .drawing-rail {
-    display: none;
-  }
-
   .topbar .btn-label {
     display: none;
   }
@@ -5356,105 +5355,9 @@ a:hover {
   flex: 0 0 auto;
 }
 
-.drawing-menu {
-  position: relative;
-}
-
-.drawing-menu-pop {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px;
-  background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-floating, 0 6px 20px rgba(0, 0, 0, 0.4));
-}
-
-.drawing-menu-pop .rail-divider {
-  width: 100%;
-}
-
-.menu-remove {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--border);
-  padding-top: 4px;
-}
-
-.menu-remove .fly-item {
-  flex: 0 0 auto;
-}
-
-.drawing-menu-pop {
-  right: auto;
-  box-sizing: border-box;
-  align-items: stretch;
-  width: min(250px, calc(100vw - 16px));
-  overflow-y: auto;
-}
-
-.menu-group-head:hover:not(:disabled),
 .fly-star:hover:not(:disabled) {
   background: rgba(var(--ink-rgb, 255, 255, 255), 0.06);
   border-color: transparent;
-}
-
-.menu-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 6px 8px;
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text);
-}
-
-.menu-group-head.active {
-  color: var(--accent-2);
-}
-
-.menu-magnet {
-  display: flex;
-  flex-direction: column;
-  padding: 2px 4px 4px;
-}
-
-.menu-options {
-  display: flex;
-  flex-direction: column;
-  padding: 0 4px;
-}
-
-.menu-options > div {
-  display: flex;
-  flex-direction: column;
-}
-
-.menu-options .fly-item {
-  flex: 0 0 auto;
-}
-
-.menu-switches {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-}
-
-.menu-hides {
-  display: flex;
-  flex-direction: column;
-  padding: 0 4px;
-}
-
-.menu-hides .fly-item {
-  flex: 0 0 auto;
 }
 
 .bt-strategy-row {
