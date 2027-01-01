@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 // Runs the real engine: its WebAssembly from the package, over a WebGL2 context that accepts every call.
 import {
+  CrosshairMode,
+  LineStyle,
+  PriceScaleMode,
   TickMarkType,
   createSeriesMarkers,
   type IChartApi,
@@ -14,6 +17,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { MainSeriesView, mainSeriesColors } from '../../components/chart/mainSeries';
 import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries } from '../../lib/chartEngine';
 import { CHART_TYPES, mainItems, type ChartTypeId } from '../../lib/chartTypes';
+import { applyScaleMode, setPriceRange } from '../../lib/priceScaleMode';
 import { setupChartDom } from '../adapter/testing/chartDom';
 import { inertMembers, ownsCustomSeries, tapeDeltaEngine, webgl2Supported } from './index';
 import { SERIES_KINDS, hexAlpha } from './look';
@@ -42,7 +46,9 @@ vi.mock('kline-orderbook-chart', async (original) => {
 const SPIED = [
   'setKlines', 'setKlinesPreserveViewport', 'appendKline', 'updateLastKline', 'setChartType', 'setSeriesStyle', 'destroy', 'resize',
   'enableVolume', 'disableVolume', 'setVisibleRange', 'setTimeFormatter', 'setPrecision', 'setCandleBullColor', 'setTheme',
-  'setQuickTradeBtnEnabled', 'setLegendOptions', 'onPostRender', 'onVisibleRangeChange', 'setPriceScaleMargins',
+  'setQuickTradeBtnEnabled', 'setLegendOptions', 'onPostRender', 'onVisibleRangeChange', 'setPriceScaleMargins', 'setPriceScale', 'setYAutoScale', 'setPriceRange',
+  'setCrosshairTime', 'hideCrosshairExternal', 'setCrosshairStyle', 'setCrosshairWidth', 'setCrosshairMagnet',
+  'setCrosshairVisible', 'setLocale', 'setPriceFormat', 'setPriceFormatter', 'setLastPriceLine',
 ] as const;
 
 const DAY = 86_400;
@@ -357,6 +363,324 @@ describe('the time scale and the coordinates', () => {
   });
 });
 
+/** A pointer event on TapeDelta's canvas, whose offset in it the emulator leaves at 0. */
+function send(container: HTMLElement, types: string[], x: number, y: number): void {
+  const at = { bubbles: true, button: 0, clientX: x, clientY: y, pointerType: 'mouse', pointerId: 1, isPrimary: true };
+  for (const type of types) {
+    const event = type.startsWith('pointer') ? new PointerEvent(type, at) : new MouseEvent(type, at);
+    Object.defineProperties(event, { offsetX: { value: x }, offsetY: { value: y } });
+    container.querySelector('canvas')!.dispatchEvent(event);
+  }
+}
+const CLICK = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'];
+
+/** A loaded chart whose view holds the bars before the gap, and the price scale of it. */
+async function scaled() {
+  const mounted = await loaded();
+  mounted.chart.timeScale().setVisibleLogicalRange({ from: 0, to: 29 });
+  await frames();
+  return { ...mounted, scale: mounted.chart.priceScale('right', 0) };
+}
+
+/** Where a price is on the drawn series. */
+const y = (series: { priceToCoordinate(price: number): number | null }, price: number) => series.priceToCoordinate(price)!;
+
+describe('the price scale', () => {
+  it("is one for the chart's right scale and the drawn series", async () => {
+    const { chart, series } = await scaled();
+    series.priceScale().applyOptions({ mode: PriceScaleMode.Logarithmic });
+    expect(chart.priceScale('right').options().mode).toBe(PriceScaleMode.Logarithmic);
+    // Another pane's, or another scale, is not this one.
+    for (const other of [chart.priceScale('right', 1), chart.priceScale('volume')]) {
+      expect(other.options().mode).toBe(PriceScaleMode.Normal);
+    }
+  });
+
+  it("maps each of the library's modes, and reads it back from TapeDelta", async () => {
+    const { engine, scale } = await scaled();
+    for (const [mode, name] of [
+      [PriceScaleMode.Logarithmic, 'log'],
+      [PriceScaleMode.Percentage, 'percent'],
+      [PriceScaleMode.IndexedTo100, 'indexed'],
+      [PriceScaleMode.Normal, 'linear'],
+    ] as const) {
+      scale.applyOptions({ mode });
+      expect(engine.setPriceScale).toHaveBeenLastCalledWith(name);
+      expect(scale.options().mode).toBe(mode);
+    }
+    engine.setPriceScale('log');
+    expect(scale.options().mode).toBe(PriceScaleMode.Logarithmic);
+  });
+
+  it('turns auto scale on and off, and shows when a drag on the axis turned it off', async () => {
+    const { engine, scale, container } = await scaled();
+    scale.applyOptions({ autoScale: false });
+    expect(engine.setYAutoScale).toHaveBeenLastCalledWith(false);
+    expect(scale.options().autoScale).toBe(false);
+    scale.setAutoScale(true);
+    expect(engine.setYAutoScale).toHaveBeenLastCalledWith(true);
+    expect(scale.options().autoScale).toBe(true);
+    // The user's own, on the price axis.
+    send(container, ['pointerdown', 'mousedown'], 780, 100);
+    send(container, ['pointermove', 'mousemove'], 780, 200);
+    send(container, ['pointerup', 'mouseup'], 780, 200);
+    expect(scale.options().autoScale).toBe(false);
+  });
+
+  it('keeps a scale held by hand as it was through a new mode', async () => {
+    const { scale } = await scaled();
+    scale.setVisibleRange({ from: 50, to: 150 });
+    scale.applyOptions({ mode: PriceScaleMode.Percentage });
+    expect(scale.options().autoScale).toBe(false);
+    scale.applyOptions({ mode: PriceScaleMode.Normal });
+    expect(scale.getVisibleRange()).toEqual({ from: 50, to: 150 });
+  });
+
+  it('answers what was asked before the engine is there, and hands it over with the engine', async () => {
+    const { chart, series, container } = mount();
+    series.setData(items());
+    const scale = chart.priceScale('right', 0);
+    scale.applyOptions({ mode: PriceScaleMode.Logarithmic, autoScale: false, scaleMargins: { top: 0.4, bottom: 0.3 } });
+    expect(scale.options()).toMatchObject({ mode: PriceScaleMode.Logarithmic, autoScale: false, scaleMargins: { top: 0.4 } });
+    const engine = await ready(container);
+    expect(engine.getPriceScale()).toBe('log');
+    expect(engine.getYAutoScale()).toBe(false);
+    expect(engine.getPriceScaleMargins()).toEqual({ top: expect.closeTo(0.4), bottom: expect.closeTo(0.3) });
+  });
+
+  it('turns auto scale off only once there are bars to hold it at', async () => {
+    const { chart, series, container } = mount();
+    const engine = await ready(container);
+    chart.priceScale('right', 0).setAutoScale(false);
+    expect(engine.getYAutoScale()).toBe(true);
+    expect(chart.priceScale('right', 0).options().autoScale).toBe(false);
+    series.setData(items());
+    expect(engine.getYAutoScale()).toBe(false);
+  });
+
+  it('gives margins to TapeDelta within what it takes', async () => {
+    const { engine, scale } = await scaled();
+    scale.applyOptions({ scaleMargins: { top: 0.95, bottom: 0 } });
+    expect(engine.setPriceScaleMargins).toHaveBeenLastCalledWith({ top: 0.9, bottom: 0 });
+  });
+
+  it('is held at prices, which a log scale takes as its own values', async () => {
+    const { engine, scale } = await scaled();
+    scale.setVisibleRange({ from: 50, to: 150 });
+    expect(engine.setPriceRange).toHaveBeenLastCalledWith(50, 150);
+    scale.applyOptions({ mode: PriceScaleMode.Logarithmic });
+    // lightweight-charts 5.2.1: log10(price + 0.0001) + 4.
+    const stored = (price: number) => Math.log10(price + 0.0001) + 4;
+    scale.setVisibleRange({ from: stored(80), to: stored(200) });
+    expect(scale.getVisibleRange()!.from).toBeCloseTo(80, 6);
+    expect(scale.getVisibleRange()!.to).toBeCloseTo(200, 6);
+  });
+
+  it('keeps a range held by hand at its prices through log and back', async () => {
+    const { scale } = await scaled();
+    setPriceRange(scale, 50, 150);
+    for (const mode of ['log', 'linear'] as const) {
+      applyScaleMode(scale, mode);
+      expect(scale.options().autoScale).toBe(false);
+      expect(scale.getVisibleRange()!.from).toBeCloseTo(50, 6);
+      expect(scale.getVisibleRange()!.to).toBeCloseTo(150, 6);
+    }
+    applyScaleMode(scale, 'log');
+    setPriceRange(scale, 20, 30);
+    expect(scale.getVisibleRange()!.from).toBeCloseTo(20, 6);
+    expect(scale.getVisibleRange()!.to).toBeCloseTo(30, 6);
+  });
+
+  it('counts a percent range from the first close in view', async () => {
+    const { scale } = await scaled();
+    scale.applyOptions({ mode: PriceScaleMode.Percentage });
+    const base = CANDLES[0].close;
+    scale.setVisibleRange({ from: -10, to: 50 });
+    expect(scale.getVisibleRange()!.from).toBeCloseTo(-10, 6);
+    scale.applyOptions({ mode: PriceScaleMode.IndexedTo100 });
+    scale.setVisibleRange({ from: 90, to: 150 });
+    scale.applyOptions({ mode: PriceScaleMode.Normal });
+    expect(scale.getVisibleRange()!.from).toBeCloseTo(base * 0.9, 6);
+    expect(scale.getVisibleRange()!.to).toBeCloseTo(base * 1.5, 6);
+  });
+
+  const room = () => ({ priceRange: { minValue: 0, maxValue: 140 } });
+
+  it("keeps the room a series asks when the app's margins change, around them", async () => {
+    const { series, scale, engine } = await scaled();
+    series.applyOptions({ autoscaleInfoProvider: room });
+    await frames();
+    const before = y(series, 100);
+    scale.applyOptions({ scaleMargins: { top: 0.3, bottom: 0.1 } });
+    await frames();
+    const { priceLow, priceHigh } = engine.getVisibleRange()!;
+    // The room asked, with the app's share of the pane free above and below it.
+    expect(priceLow).toBeCloseTo(0 - (0.1 * 140) / 0.6, 0);
+    expect(priceHigh).toBeCloseTo(140 + (0.3 * 140) / 0.6, 0);
+    expect(y(series, 100)).not.toBeCloseTo(before, 0);
+  });
+
+  it("keeps the app's margins when a series asks for room and when it no longer does", async () => {
+    const { series, scale, engine, chart } = await scaled();
+    scale.applyOptions({ scaleMargins: { top: 0.3, bottom: 0.1 } });
+    await frames();
+    const own = engine.getVisibleRange()!;
+    series.applyOptions({ autoscaleInfoProvider: room });
+    await frames();
+    expect(engine.getVisibleRange()!.priceLow).toBeLessThan(0);
+    series.applyOptions({ autoscaleInfoProvider: undefined });
+    await frames();
+    expect(engine.getPriceScaleMargins()).toEqual({ top: expect.closeTo(0.3), bottom: expect.closeTo(0.1) });
+    expect(engine.getVisibleRange()!.priceLow).toBeCloseTo(own.priceLow, 6);
+    series.applyOptions({ autoscaleInfoProvider: room });
+    chart.removeSeries(series);
+    expect(engine.setPriceScaleMargins).toHaveBeenLastCalledWith({ top: 0.3, bottom: 0.1 });
+  });
+
+  it('asks a log scale for the same room', async () => {
+    const { series, scale, engine } = await scaled();
+    scale.applyOptions({ mode: PriceScaleMode.Logarithmic, scaleMargins: { top: 0, bottom: 0 } });
+    series.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: 50, maxValue: 200 } }) });
+    await frames();
+    expect(engine.getVisibleRange()!.priceLow).toBeCloseTo(50, 0);
+    expect(engine.getVisibleRange()!.priceHigh).toBeCloseTo(200, 0);
+  });
+});
+
+describe('clicks and the crosshair', () => {
+  it('tells the click and double click subscribers the bar clicked, until they leave', async () => {
+    const { chart, series, container } = await scaled();
+    const click = vi.fn<(param: MouseEventParams<Time>) => void>();
+    const dblclick = vi.fn<(param: MouseEventParams<Time>) => void>();
+    chart.subscribeClick(click);
+    chart.subscribeDblClick(dblclick);
+    const x = chart.timeScale().timeToCoordinate(TIMES[20] as UTCTimestamp)!;
+    send(container, CLICK, x, 100);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(dblclick).not.toHaveBeenCalled();
+    send(container, ['dblclick'], x, 100);
+    for (const heard of [click, dblclick]) {
+      const param = heard.mock.lastCall![0];
+      expect(param).toMatchObject({ time: TIMES[20], logical: 20, point: { x, y: 100 }, paneIndex: 0 });
+      expect(param.seriesData.get(series)).toEqual(items()[20]);
+      expect(param.sourceEvent).toMatchObject({ clientX: x, clientY: 100 });
+    }
+    // The price axis is not the chart.
+    send(container, CLICK, 780, 100);
+    expect(click).toHaveBeenCalledTimes(1);
+    chart.unsubscribeClick(click);
+    chart.unsubscribeDblClick(dblclick);
+    send(container, [...CLICK, 'dblclick'], x, 100);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(dblclick).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves and hides the crosshair from code, telling no subscriber', async () => {
+    const { chart, series, engine } = await scaled();
+    const moved = vi.fn();
+    chart.subscribeCrosshairMove(moved);
+    chart.setCrosshairPosition(110, TIMES[20] as UTCTimestamp, series);
+    expect(engine.setCrosshairTime).toHaveBeenLastCalledWith(TIMES[20], 110);
+    expect(engine.setCrosshairTime).toHaveLastReturnedWith(true);
+    await frames();
+    chart.clearCrosshairPosition();
+    expect(engine.hideCrosshairExternal).toHaveBeenCalledTimes(1);
+    await frames();
+    expect(moved).not.toHaveBeenCalled();
+    // A price of another series is on a scale TapeDelta does not have.
+    chart.setCrosshairPosition(1, TIMES[20] as UTCTimestamp, chart.addSeries(definition, {}, 1));
+    expect(engine.setCrosshairTime).toHaveBeenLastCalledWith(TIMES[20], undefined);
+  });
+});
+
+describe('the options TapeDelta has setters for', () => {
+  it("sets the crosshair's magnet, width, style and visibility", async () => {
+    const { engine, chart } = await loaded();
+    for (const [mode, magnet] of [
+      [CrosshairMode.Normal, 'off'],
+      [CrosshairMode.Magnet, 'strong'],
+      [CrosshairMode.MagnetOHLC, 'strong'],
+    ] as const) {
+      chart.applyOptions({ crosshair: { mode } });
+      expect(engine.setCrosshairMagnet).toHaveBeenLastCalledWith(magnet);
+      expect(engine.isCrosshairVisible()).toBe(true);
+    }
+    chart.applyOptions({ crosshair: { mode: CrosshairMode.Hidden } });
+    expect(engine.isCrosshairVisible()).toBe(false);
+    chart.applyOptions({ crosshair: { mode: CrosshairMode.Normal, vertLine: { visible: false } } });
+    expect(engine.isCrosshairVisible()).toBe(true);
+    chart.applyOptions({ crosshair: { horzLine: { visible: false } } });
+    expect(engine.isCrosshairVisible()).toBe(false);
+    for (const [style, name] of [
+      [LineStyle.Solid, 'solid'],
+      [LineStyle.Dotted, 'dotted'],
+      [LineStyle.SparseDotted, 'dotted'],
+      [LineStyle.Dashed, 'dashed'],
+      [LineStyle.LargeDashed, 'dashed'],
+    ] as const) {
+      chart.applyOptions({ crosshair: { vertLine: { style, width: 2 } } });
+      expect(engine.setCrosshairStyle).toHaveBeenLastCalledWith(name);
+      expect(engine.setCrosshairWidth).toHaveBeenLastCalledWith(2);
+    }
+  });
+
+  it('names the months and weekdays in the locale', async () => {
+    const { engine, chart } = await loaded();
+    expect(engine.setLocale).toHaveBeenLastCalledWith({ months: null, weekdays: null });
+    chart.applyOptions({ localization: { locale: 'fr-FR' } });
+    const { months, weekdays } = vi.mocked(engine.setLocale).mock.lastCall![0];
+    expect([months![0], months!.length, weekdays![0], weekdays!.length]).toEqual(['janv.', 12, 'dim.', 7]);
+  });
+
+  it("writes prices in the series' format", async () => {
+    const { engine, series } = await loaded();
+    series.applyOptions({ priceFormat: { type: 'volume' } });
+    expect(engine.setPriceFormat).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'volume' }));
+    expect(engine.formatPrice(1_500_000)).toContain('M');
+    series.applyOptions({ priceFormat: { type: 'percent' } });
+    expect(engine.formatPrice(2)).toContain('%');
+    series.applyOptions({ priceFormat: { type: 'custom', formatter: (v: number) => `$${v}`, minMove: 0.01 } });
+    expect(engine.setPriceFormatter).toHaveBeenLastCalledWith(expect.any(Function));
+    expect(engine.formatPrice(2)).toBe('$2');
+    expect(series.priceFormatter().format(2)).toBe('$2');
+    series.applyOptions({ priceFormat: { type: 'price', precision: 3, minMove: 0.001 } });
+    expect(engine.setPriceFormatter).toHaveBeenLastCalledWith(null);
+    expect(engine.formatPrice(2)).toBe('2.000');
+  });
+
+  it('keeps the price axis steps with the smallest move that only says the decimals', async () => {
+    const { engine, series, chart } = await loaded();
+    // A narrow range of prices, where the steps are fine.
+    chart.timeScale().setVisibleLogicalRange({ from: 0, to: 8 });
+    await frames();
+    /** The prices TapeDelta writes on its axis and tags. */
+    const written = async () => {
+      const seen = new Set<number>();
+      engine.setPriceFormatter((price) => (seen.add(price), String(price)));
+      engine.renderFrameNow();
+      await frames();
+      engine.setPriceFormatter(null);
+      return [...seen].sort((a, b) => a - b);
+    };
+    engine.setPriceFormat(null);
+    const own = await written();
+    expect(own.length).toBeGreaterThan(3);
+    series.applyOptions({ priceFormat: { type: 'price', precision: 2, minMove: 0.01 } });
+    expect(await written()).toEqual(own);
+    // A step of the market's own is TapeDelta's to keep to.
+    series.applyOptions({ priceFormat: { type: 'price', precision: 2, minMove: 0.25 } });
+    expect(engine.getPriceFormat()).toMatchObject({ precision: 2, minMove: 0.25 });
+  });
+
+  it("draws the last price line in the series' width and style", async () => {
+    const { engine, series } = await loaded();
+    series.applyOptions({ priceLineWidth: 2, priceLineStyle: LineStyle.Dotted });
+    expect(engine.setLastPriceLine).toHaveBeenLastCalledWith({ width: 2, dashLen: 2, gapLen: 2 });
+    series.applyOptions({ priceLineStyle: LineStyle.Solid });
+    expect(engine.setLastPriceLine).toHaveBeenLastCalledWith({ width: 2, dashLen: 2, gapLen: 0 });
+  });
+});
+
 /** Every member of the chart and of what it hands out, each with arguments the app could pass. */
 const definition = { type: 'Line' } as never;
 const range = { from: 0, to: 10 };
@@ -390,15 +714,16 @@ const ARGS: Record<string, unknown[]> = {
 };
 /** What TapeDelta, or the adapter for it, does answer. */
 const MAPPED = [
-  ...'applyOptions options resize remove addSeries removeSeries addCustomSeries panes paneSize timeScale takeScreenshot autoSizeActive chartElement subscribeCrosshairMove unsubscribeCrosshairMove'
+  ...'applyOptions options resize remove addSeries removeSeries addCustomSeries panes paneSize timeScale takeScreenshot autoSizeActive chartElement subscribeCrosshairMove unsubscribeCrosshairMove subscribeClick unsubscribeClick subscribeDblClick unsubscribeDblClick setCrosshairPosition clearCrosshairPosition priceScale'
     .split(' ')
     .map((m) => `chart.${m}`),
   ...'getVisibleRange setVisibleRange getVisibleLogicalRange setVisibleLogicalRange fitContent timeToCoordinate coordinateToTime logicalToCoordinate coordinateToLogical timeToIndex width height subscribeVisibleTimeRangeChange unsubscribeVisibleTimeRangeChange subscribeVisibleLogicalRangeChange unsubscribeVisibleLogicalRangeChange applyOptions options'
     .split(' ')
     .map((m) => `timeScale.${m}`),
-  ...'priceFormatter priceToCoordinate coordinateToPrice applyOptions options setData update dataByIndex data seriesType subscribeDataChanged unsubscribeDataChanged getPane'
+  ...'priceFormatter priceToCoordinate coordinateToPrice applyOptions options setData update dataByIndex data seriesType subscribeDataChanged unsubscribeDataChanged getPane priceScale'
     .split(' ')
     .map((m) => `mainSeries.${m}`),
+  ...'applyOptions options width setVisibleRange getVisibleRange setAutoScale'.split(' ').map((m) => `priceScale.${m}`),
   // The overlay's.
   'series.getPane',
   'priceLine.applyOptions',

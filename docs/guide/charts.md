@@ -20,7 +20,7 @@ Adding `/webgl4` opens it with the chart drawn by [alphacharts](https://github.c
 
 ![The chart on /webgl4, drawn by alphacharts](../evidence/engine-pages/engine-pages-webgl4-desktop.png)
 
-Adding `/webgl6` opens it with the chart drawn by [TapeDelta](https://tapedelta.io) (commercial, used in its free tier), whose mark sits on the chart. It is a test page too, and needs a browser with WebGL2. Your drawings, trade markers and price lines (alerts among them) show over its price bars and never over the mark. Of the indicators only volume is drawn, there are no lower panes, and you cannot pick a replay start by clicking the chart or switch the price scale to log or percent. A chart snapshot leaves out your drawings.
+Adding `/webgl6` opens it with the chart drawn by [TapeDelta](https://tapedelta.io) (commercial, used in its free tier), whose mark sits on the chart. It is a test page too, and needs a browser with WebGL2. Your drawings, trade markers and price lines (alerts among them) show over its price bars and never over the mark. You can pick a replay start by clicking the chart, switch the price scale to log, percent, indexed to 100 or back to auto fit, and the crosshair follows crosshair sync in a layout. Of the indicators only volume is drawn, and there are no lower panes. Panning and zooming stay on where the app turns them off, and a chart snapshot leaves out your drawings.
 
 ![The chart on /webgl6 with a trend line and trade markers over TapeDelta's candles](../evidence/engine-pages/engine-pages-webgl6-desktop.png)
 

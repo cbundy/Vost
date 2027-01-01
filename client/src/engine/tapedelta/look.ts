@@ -1,6 +1,6 @@
 /** The app's chart options and main series colours as calls on TapeDelta's declared style members. */
-import type { ChartOptions, SeriesType, TickMarkType, Time } from 'lightweight-charts';
-import type { ChartEngine as Engine, ChartTypeName, TimeLabelLevel } from 'kline-orderbook-chart';
+import { CrosshairMode, LineStyle, type ChartOptions, type PriceFormat, type SeriesType, type TickMarkType, type Time } from 'lightweight-charts';
+import type { ChartEngine as Engine, ChartLocale, ChartTypeName, TimeLabelLevel } from 'kline-orderbook-chart';
 import type { MainSeriesOptions } from '../../components/chart/mainSeries';
 import type { ChartTypeId } from '../../lib/chartTypes';
 import { withOpacity } from '../../lib/plotStyle';
@@ -50,6 +50,8 @@ export type DrawnOptions = Partial<MainSeriesOptions> & {
   topFillColor1?: string;
   bottomLineColor?: string;
   bottomFillColor2?: string;
+  priceLineWidth?: number;
+  priceLineStyle?: LineStyle;
 };
 
 /** A `#rgb`, `#rrggbb(aa)` or `rgb(a)` colour as the `#rrggbb` and alpha TapeDelta's setters take; null for any other. */
@@ -72,6 +74,50 @@ function isLight(hex: string): boolean {
 /** lightweight-charts' `TickMarkType` values, which the engine switch alone may import at run time. */
 const TICK_TYPES: Record<TimeLabelLevel, number> = { year: 0, month: 1, day: 2, time: 3, second: 4 };
 
+/** TapeDelta's crosshair line for each of the library's styles. */
+const CROSSHAIR_STYLES: Record<LineStyle, 'solid' | 'dotted' | 'dashed'> = {
+  [LineStyle.Solid]: 'solid',
+  [LineStyle.Dotted]: 'dotted',
+  [LineStyle.Dashed]: 'dashed',
+  [LineStyle.LargeDashed]: 'dashed',
+  [LineStyle.SparseDotted]: 'dotted',
+};
+
+/** The dash and gap of each style, in line widths, as the library draws them. */
+const DASHES: Record<LineStyle, [number, number]> = {
+  [LineStyle.Solid]: [1, 0],
+  [LineStyle.Dotted]: [1, 1],
+  [LineStyle.Dashed]: [2, 2],
+  [LineStyle.LargeDashed]: [6, 6],
+  [LineStyle.SparseDotted]: [1, 4],
+};
+
+/** The locale's month and weekday names; TapeDelta's own for `en-US`, which they are. */
+function localeNames(locale: string): ChartLocale {
+  if (locale === 'en-US') return { months: null, weekdays: null };
+  const names = (count: number, options: Intl.DateTimeFormatOptions, date: (i: number) => number) => {
+    const format = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' });
+    return Array.from({ length: count }, (_, i) => format.format(date(i)));
+  };
+  return {
+    months: names(12, { month: 'short' }, (i) => Date.UTC(2023, i, 1)),
+    // 2023 began on a Sunday.
+    weekdays: names(7, { weekday: 'short' }, (i) => Date.UTC(2023, 0, 1 + i)),
+  };
+}
+
+function paintCrosshair(engine: Engine, { mode, vertLine, horzLine }: Partial<ChartOptions['crosshair']>): void {
+  if (mode !== undefined) {
+    engine.setCrosshairMagnet(mode === CrosshairMode.Magnet || mode === CrosshairMode.MagnetOHLC ? 'strong' : 'off');
+  }
+  if (mode !== undefined || vertLine?.visible !== undefined || horzLine?.visible !== undefined) {
+    // TapeDelta shows both lines or neither.
+    engine.setCrosshairVisible(mode !== CrosshairMode.Hidden && !(vertLine?.visible === false && horzLine?.visible === false));
+  }
+  if (vertLine?.width !== undefined) engine.setCrosshairWidth(vertLine.width);
+  if (vertLine?.style !== undefined) engine.setCrosshairStyle(CROSSHAIR_STYLES[vertLine.style]);
+}
+
 /**
  * Everything the chart options decide. The theme goes first: it sets colours of its own. `barTime` is the time the
  * crosshair's label names for a time under the pointer, which the engine gives anywhere between two bars.
@@ -87,6 +133,8 @@ export function paintChart(engine: Engine, options: ChartOptions, barTime: (ts: 
   if (line) engine.setGridColor(line.hex, line.alpha);
   const cross = hexAlpha(crosshair?.vertLine?.color ?? '');
   if (cross) engine.setCrosshairColor(cross.hex, cross.alpha);
+  paintCrosshair(engine, crosshair ?? {});
+  if (localization?.locale) engine.setLocale(localeNames(localization.locale));
   if (layout?.fontSize) engine.setFontSize(layout.fontSize);
   const tick = timeScale?.tickMarkFormatter;
   const time = localization?.timeFormatter;
@@ -94,6 +142,17 @@ export function paintChart(engine: Engine, options: ChartOptions, barTime: (ts: 
     ...(tick && { axis: (ts, level) => tick(ts as Time, TICK_TYPES[level] as TickMarkType, localization?.locale ?? 'en-US') ?? '' }),
     ...(time && { crosshair: (ts) => time(barTime(ts) as Time) }),
   });
+}
+
+/** How prices are written: the app's own formatter, or TapeDelta's format of the same kind. */
+function paintPriceFormat(engine: Engine, format: PriceFormat): void {
+  if (format.type === 'custom') return engine.setPriceFormatter(format.formatter as (price: number) => string);
+  engine.setPriceFormatter(null);
+  engine.setPrecision(format.precision);
+  // TapeDelta coarsens its axis steps for any smallest move, so one that only says the decimals is left out.
+  const { type, precision, minMove } = format;
+  const own = Math.abs(minMove - 10 ** -precision) < 1e-12;
+  engine.setPriceFormat({ type, precision, ...(!own && { minMove }) });
 }
 
 /** The drawn series' type, colours, decimals and what of it shows, each only as far as the app has said. */
@@ -131,8 +190,13 @@ export function paintSeries(engine: Engine, type: DrawnType, options: DrawnOptio
       baselineDownFillColor: options.bottomFillColor2,
     });
   }
-  const format = options.priceFormat;
-  if (format && 'precision' in format && format.precision !== undefined) engine.setPrecision(format.precision);
+  if (options.priceFormat) paintPriceFormat(engine, options.priceFormat as PriceFormat);
+  const { priceLineWidth, priceLineStyle } = options;
+  if (priceLineWidth !== undefined || priceLineStyle !== undefined) {
+    const width = priceLineWidth ?? 1;
+    const [dash, gap] = DASHES[priceLineStyle ?? LineStyle.Dashed];
+    engine.setLastPriceLine({ width, dashLen: dash * width, gapLen: gap * width });
+  }
   // A series with its line off shows nothing, as the overlay's stand-in for a custom series asks.
   engine.setKlineVisible(options.visible !== false && options.lineVisible !== false);
   const [line, label] = [options.visible !== false && options.priceLineVisible !== false, options.visible !== false && options.lastValueVisible !== false];
