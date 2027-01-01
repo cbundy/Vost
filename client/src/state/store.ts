@@ -112,7 +112,10 @@ interface Prefs {
   drawingMagnetStrength?: 'weak' | 'strong';
   drawingsLocked?: boolean;
   drawingStayMode?: boolean;
+  drawingDragToPlace?: boolean;
+  /** The old key of `drawingDragToPlace`: read when that one is absent, never written. */
   drawingDrawByHolding?: boolean;
+  drawingHoldStroke?: boolean;
   drawingToolbarAfter?: boolean;
   drawingNewScope?: ScopeKind;
   drawingsHidden?: boolean;
@@ -307,8 +310,10 @@ export interface AppState {
   drawingsLocked: boolean;
   /** Stay in drawing mode: the tool stays picked after each drawing. */
   drawingStayMode: boolean;
-  /** Draw by holding: a press, drag and release places a drawing's first two points. */
-  drawingDrawByHolding: boolean;
+  /** Drag to place points: a press, drag and release places a drawing's first two points. */
+  drawingDragToPlace: boolean;
+  /** Draw by holding: hold still on empty chart, draw one stroke, get the drawing it looks like. */
+  drawingHoldStroke: boolean;
   /** Toolbar after drawing: a new drawing is selected, so its floating toolbar shows. */
   drawingToolbarAfter: boolean;
   /** Where new drawings show. */
@@ -497,7 +502,8 @@ export interface AppState {
   setDrawingMagnetStrength(v: 'weak' | 'strong'): void;
   setDrawingsLocked(v: boolean): void;
   setDrawingStayMode(v: boolean): void;
-  setDrawingDrawByHolding(v: boolean): void;
+  setDrawingDragToPlace(v: boolean): void;
+  setDrawingHoldStroke(v: boolean): void;
   setDrawingToolbarAfter(v: boolean): void;
   setDrawingNewScope(v: ScopeKind): void;
   setDrawingsHidden(v: boolean): void;
@@ -563,7 +569,8 @@ export const useStore = create<AppState>()((set, get) => {
       drawingMagnetStrength: s.drawingMagnetStrength,
       drawingsLocked: s.drawingsLocked,
       drawingStayMode: s.drawingStayMode,
-      drawingDrawByHolding: s.drawingDrawByHolding,
+      drawingDragToPlace: s.drawingDragToPlace,
+      drawingHoldStroke: s.drawingHoldStroke,
       drawingToolbarAfter: s.drawingToolbarAfter,
       drawingNewScope: s.drawingNewScope,
       drawingsHidden: s.drawingsHidden,
@@ -828,7 +835,8 @@ export const useStore = create<AppState>()((set, get) => {
     drawingMagnetStrength: 'weak',
     drawingsLocked: false,
     drawingStayMode: false,
-    drawingDrawByHolding: true,
+    drawingDragToPlace: true,
+    drawingHoldStroke: true,
     drawingToolbarAfter: true,
     drawingNewScope: 'chart',
     drawingsHidden: false,
@@ -962,7 +970,8 @@ export const useStore = create<AppState>()((set, get) => {
         drawingMagnetStrength: prefs.drawingMagnetStrength === 'strong' ? 'strong' : 'weak',
         drawingsLocked: prefs.drawingsLocked === true,
         drawingStayMode: prefs.drawingStayMode === true,
-        drawingDrawByHolding: prefs.drawingDrawByHolding !== false,
+        drawingDragToPlace: (prefs.drawingDragToPlace !== undefined ? prefs.drawingDragToPlace : prefs.drawingDrawByHolding) !== false,
+        drawingHoldStroke: prefs.drawingHoldStroke !== false,
         drawingToolbarAfter: prefs.drawingToolbarAfter !== false,
         drawingNewScope: prefs.drawingNewScope === 'layout' || prefs.drawingNewScope === 'all' ? prefs.drawingNewScope : 'chart',
         drawingsHidden: prefs.drawingsHidden === true,
@@ -1468,8 +1477,13 @@ export const useStore = create<AppState>()((set, get) => {
       persistPrefs();
     },
 
-    setDrawingDrawByHolding(v) {
-      set({ drawingDrawByHolding: v });
+    setDrawingDragToPlace(v) {
+      set({ drawingDragToPlace: v });
+      persistPrefs();
+    },
+
+    setDrawingHoldStroke(v) {
+      set({ drawingHoldStroke: v });
       persistPrefs();
     },
 

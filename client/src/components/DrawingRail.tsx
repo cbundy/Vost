@@ -83,8 +83,10 @@ export type DrawingControls = {
   /** A choice picked in the eye's menu. */
   onHidePick: (target: HideTarget) => void;
   /** Draw by holding. */
-  drawByHolding: boolean;
-  onDrawByHolding: () => void;
+  dragToPlace: boolean;
+  onDragToPlace: () => void;
+  holdStroke: boolean;
+  onHoldStroke: () => void;
   /** Toolbar after drawing. */
   toolbarAfter: boolean;
   onToolbarAfter: () => void;
