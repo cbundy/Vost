@@ -19,10 +19,15 @@ export type SeriesView = Pick<DrawView, 'data' | 'time' | 'price' | 'dpr' | 'wid
 /** Bars drawn past each edge of the view: the line enters it from one, and a curve's tangent there needs another. */
 const BEYOND = 2;
 
+/** The colour a colour column holds at `i`, if any. */
+export function packedColor(data: SeriesData, i: number, col: number): string | undefined {
+  const packed = data.get(i, col);
+  return packed ? cssColor(packed) : undefined;
+}
+
 /** The colour the item at `i` was given, if any. */
 export function pointColor(data: SeriesData, i: number): string | undefined {
-  const packed = data.pointColors ? data.get(i, COL_COLOR) : 0;
-  return packed ? cssColor(packed) : undefined;
+  return data.pointColors ? packedColor(data, i, COL_COLOR) : undefined;
 }
 
 /**

@@ -44,6 +44,7 @@ const SERIES_OPTIONS = [
   '`autoscaleInfoProvider`',
   '`visible`',
   '`base`',
+  '`upColor`, `downColor`, `borderVisible`, `wickVisible`, `borderUpColor`, `borderDownColor`, `wickUpColor`, `wickDownColor`',
   '`baseValue`',
   '`topLineColor`, `topFillColor1`, `topFillColor2`, `bottomLineColor`, `bottomFillColor1`, `bottomFillColor2`',
   '`color`, `lineColor`, `topColor`, `bottomColor`',
