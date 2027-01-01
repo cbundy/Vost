@@ -53,8 +53,8 @@ a read that depends on the layout, so that coordinates and widths answer at once
 | `API.md` entry | alphacharts gives | How it is built |
 |---|---|---|
 | `BaselineSeries`, `baseValue`, the six baseline colours | No baseline type | #884: a registered series type. Drawn as a line in `topLineColor` today |
-| `localization.timeFormatter`, `timeScale.tickMarkFormatter` | `timeLabel(time, "tick" / "crosshair")`, which replaces both texts at once | **Built** (native): the adapter writes the other one as lightweight-charts would. Their checks are not in the covered list yet |
-| `localization.locale` | `locale` | #884: native, pass it on. The app's formatters already get it |
+| `localization.timeFormatter`, `timeScale.tickMarkFormatter` | `timeLabel(time, "tick" / "crosshair")`, which replaces both texts at once | **Built** (native), checks covered: the adapter writes the other one as lightweight-charts would |
+| `localization.locale` | `locale` | **Built** (native): passed on when the chart is made and on `applyOptions`. The app's formatters get it too |
 | Price formatters (`priceFormat`, `priceFormatter`) | `priceFormat: { type: "custom" }` | **Built** (native): every series is given the app's own formatter |
 | `setCrosshairPosition`, `clearCrosshairPosition` | Nothing public | **Built** (native): `Chart.setCrosshair`, which is not in the public types, with source `sync` so that the magnet leaves the price alone. A time with no bar clears it |
 | Reading and setting a price scale's range | Options only | **Built**: the range is read off `chart.panes[i].scales` (not public); a held range goes back through the series' `autoscale` option |
@@ -62,7 +62,7 @@ a read that depends on the layout, so that coordinates and widths answer at once
 | `lineType` Curved | Straight lines only, no steps either | #884: a series type, for Curved and WithSteps. Straight today |
 | `lineStyle` of a series | Solid only | #884: the same series type |
 | `pointMarkersVisible` / `pointMarkersRadius`, `crosshairMarkerVisible` | Neither | #884: point markers in the series type; crosshair dots through a plugin's `drawPane` |
-| `priceLineColor` / `priceLineWidth` / `priceLineStyle` | `priceLineVisible`; dashed in the series' colour | #884: turn it off and keep a price line (overlay) at the last value |
+| `priceLineColor` / `priceLineWidth` / `priceLineStyle` | `priceLineVisible`: one look, which takes no colour, width or style | **Built**: alphacharts' line is always off, and the adapter's own pane primitive (`priceLine.ts`) on each series draws the line at the last value, every width and style. Its own `createPriceLine` takes 1 or 2 px only, so it is not used |
 | Border colours, per-bar wick and border colours | No borders; a bar's `color` paints the whole candle | #884: a candle series type |
 | `takeScreenshot` | Nothing | **Built** (native): paint, then copy the chart's canvases in one task, while the WebGL buffer still holds. The overlay's drawings are not in it |
 | Primitives in the lightweight-charts shape (`attachPrimitive`, `attached`, `paneViews`, axis views, `hitTest`, the coordinate spaces) | Its own `PanePrimitive`: one context per pane, no `zOrder`, no time axis views | Overlay |

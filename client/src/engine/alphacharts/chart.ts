@@ -33,6 +33,7 @@ import {
 import { formatCrosshairTime } from '../webgl/render/crosshairTime';
 import { chartLook, defined, NATIVE_KINDS, nativeItem, seriesLook, type NativeKind } from './look';
 import { Panes, type Pane } from './panes';
+import { LastValueLine } from './priceLine';
 import { Scales } from './scales';
 import { fromMs, toMs } from './time';
 
@@ -60,6 +61,7 @@ interface SeriesState {
   pane: Pane;
   native: Series<NativeKind>;
   changed: Set<Handler>;
+  priceLine: LastValueLine;
   api: ISeriesApi<SeriesType>;
 }
 
@@ -326,6 +328,8 @@ class Core {
       if (index === this.paneCount()) this.panes.list.push(pane);
       this.panes.unhold(pane);
     });
+    state.priceLine = new LastValueLine(() => ({ kind: state.data.kind, options: state.options, row: state.data.rows.at(-1) }));
+    state.native.attachPrimitive(state.priceLine);
     state.api = this.seriesApi(state);
     this.series.push(state);
     this.scales.attach(pane, options.priceScaleId);
@@ -367,6 +371,7 @@ class Core {
   private forgetSeries(series: SeriesState): void {
     this.series.splice(this.series.indexOf(series), 1);
     this.store.removeSeries(series.data);
+    series.native.detachPrimitive(series.priceLine);
     this.chart.removeSeries(series.native);
   }
 
@@ -407,6 +412,7 @@ class Core {
         state.items = items.map((item) => ({ ...item }));
         this.send(state);
         this.syncBlank();
+        state.priceLine.changed();
         this.changed();
         changed('full');
       },
@@ -422,6 +428,7 @@ class Core {
         // alphacharts cannot take a bar back.
         else if (drawnBefore) this.send(state);
         if (!draws || this.blankTimes.has(item.time as number)) this.syncBlank();
+        state.priceLine.changed();
         this.changed();
         changed('update');
       },
@@ -446,6 +453,7 @@ class Core {
         mergeSeries(state.options, change);
         state.native.applyOptions(this.look(state) as Loose);
         this.scales.attach(state.pane, state.options.priceScaleId);
+        state.priceLine.changed();
         this.changed();
       },
       subscribeDataChanged: (handler: Handler) => void state.changed.add(handler),
