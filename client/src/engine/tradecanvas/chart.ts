@@ -26,7 +26,7 @@ import { assertSolidBackground, copyOptions, defaultChartOptions, expandShorthan
 import { formatCrosshairTime } from '../webgl/render/crosshairTime';
 import { drawCrosshairMarker, drawLastValue, drawPriceLine, drawTag, type Axis } from './decor';
 import { HOLDER_ID, INDICATOR_IDS, indicatorPlugins, OVERLAY_ID, PANEL_ID, type IndicatorHost, type Painting } from './indicatorSeries';
-import { connect, type Internals, type PanelInfo } from './internals';
+import { connect, hideZoneName, type Internals, type PanelInfo } from './internals';
 import { chartStyle, chartType, crosshairMode, FEATURES, seriesStyle } from './look';
 import { Panes, type AdapterPane } from './panes';
 import { modelScaleApi } from './priceScales';
@@ -91,6 +91,8 @@ class Core implements ScaleHost, SeriesHost, IndicatorHost {
       timeZone: 'UTC',
       numberLocale: this.options.localization.locale,
     });
+    // WebGL 2 for the bars and volume on a real GPU; TradeCanvas stays on Canvas 2D otherwise, and on a lost context.
+    void this.chart.setRenderer('auto');
     this.inner = connect(this.chart);
     this.takeOver();
     // After TradeCanvas's own listeners, which have moved its crosshair by then.
@@ -134,6 +136,7 @@ class Core implements ScaleHost, SeriesHost, IndicatorHost {
   /** Puts the adapter's fit and limits in place of TradeCanvas's, and switches off what no feature switch does. */
   private takeOver(): void {
     const { inner } = this;
+    hideZoneName(inner);
     inner.fitPriceScale = () => this.price.fit();
     // A further pane shows the adapter's fit and formats, not TradeCanvas's.
     const panels = inner.panes.panels.bind(inner.panes);
@@ -361,13 +364,15 @@ class Core implements ScaleHost, SeriesHost, IndicatorHost {
 
   placed(series: AdapterSeries): readonly Placed[] {
     const { main } = this;
-    const key = `${series.version}/${main?.key}/${main?.version}`;
+    const key = `${series.dataVersion}/${main?.key}/${main?.dataVersion}`;
     let found = this.placements.get(series);
     if (found?.key !== key) {
-      const rows = series.rows.flatMap((row, i) => {
+      const rows: Placed[] = [];
+      for (let i = 0; i < series.rows.length; i++) {
+        const row = series.rows[i];
         const index = series === main ? i : (main?.indexOf(row.time as number) ?? null);
-        return index === null ? [] : [{ index, row }];
-      });
+        if (index !== null) rows.push({ index, row });
+      }
       this.placements.set(series, (found = { key, rows }));
     }
     return found.rows;

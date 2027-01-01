@@ -59,7 +59,8 @@ function seriesPlugin(host: IndicatorHost, id: string, placement: 'overlay' | 'p
       const series = host.seriesByKey(key);
       const closes = new Map(series?.rows.map((row) => [(row.time as number) * 1000, row.close]));
       const points = data.map((bar) => (closes.has(bar.time) ? { value: closes.get(bar.time)! } : null));
-      const values = new Map(data.flatMap((bar, i) => (points[i] ? [[bar.time, points[i]!] as const] : [])));
+      const values = new Map<number, { value: number }>();
+      for (let i = 0; i < data.length; i++) if (points[i]) values.set(data[i].time, points[i]!);
       return { values, series: points, meta: { series: key } } as unknown as IndicatorOutput;
     },
     render: (ctx, output, viewport) => {

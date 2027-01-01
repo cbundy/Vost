@@ -7,12 +7,16 @@ const clientRoot = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   root: clientRoot,
-  // Vela is the chart engine of /webgl2 alone, FerroChart of /webgl3, alphacharts of /webgl4 and TapeDelta of /webgl6.
+  // Vela is the chart engine of /webgl2 alone, FerroChart of /webgl3, alphacharts of /webgl4, TradeCanvas of /webgl5
+  // and TapeDelta of /webgl6.
   plugins: [
     react(),
     keepOutOfEntry('@luxalgo/vela'),
     keepOutOfEntry('@ferrochart/core'),
     keepOutOfEntry('@alphacharts/core'),
+    keepOutOfEntry('@tradecanvas/chart'),
+    keepOutOfEntry('@tradecanvas/core'),
+    keepOutOfEntry('@tradecanvas/commons'),
     keepOutOfEntry('kline-orderbook-chart'),
   ],
   // TapeDelta finds its WebAssembly beside its own module, which the dev server's pre-bundling would move.
@@ -22,8 +26,8 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2022',
     sourcemap: false,
-    // The limit is not raised for Vela's chunk (about 1.6 MB, 440 kB gzipped), which Vite warns about beside the main one:
-    // it is one published library, fetched only by /webgl2, the page that tries it out.
+    // The limit is not raised for Vela's chunk (about 1.6 MB, 440 kB gzipped) or TradeCanvas's (about 1 MB, 300 kB
+    // gzipped), which Vite warns about beside the main one: each is a published library, fetched only by its test page.
     chunkSizeWarningLimit: 900,
   },
   worker: {

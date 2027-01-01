@@ -41,7 +41,7 @@ describe('pageFor', () => {
 
 describe('start', () => {
   it('loads the chart engine for the address before the page renders', async () => {
-    for (const [pathname, id] of [['/webgl', 'webgl'], ['/webgl2/', 'vela'], ['/webgl3', 'ferrochart'], ['/webgl4', 'alphacharts'], ['/', 'lwc']] as const) {
+    for (const [pathname, id] of [['/webgl', 'webgl'], ['/webgl2/', 'vela'], ['/webgl3', 'ferrochart'], ['/webgl4', 'alphacharts'], ['/webgl5', 'tradecanvas'], ['/', 'lwc']] as const) {
       let arrive!: (e: ChartEngine) => void;
       const loader = vi.spyOn(CHART_ENGINE_LOADERS, id).mockReturnValue(new Promise((resolve) => (arrive = resolve)));
       const startup = startAt(pathname);

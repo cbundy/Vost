@@ -81,9 +81,10 @@ describe('the chosen engine', () => {
   it('is lightweight-charts until one is loaded', () => {
     expect(chartEngine()).toBe('lwc');
   });
-  it('is lightweight-charts for every id but webgl, vela, ferrochart, alphacharts and tapedelta', async () => {
+  it('is lightweight-charts for every id but webgl, vela, ferrochart, alphacharts, tradecanvas and tapedelta', async () => {
     expect(Object.keys(CHART_ENGINE_LOADERS)).toEqual(IDS);
-    for (const id of IDS.filter((i) => i !== 'webgl' && i !== 'vela' && i !== 'ferrochart' && i !== 'alphacharts' && i !== 'tapedelta')) {
+    const own: ChartEngineId[] = ['webgl', 'vela', 'ferrochart', 'alphacharts', 'tradecanvas', 'tapedelta'];
+    for (const id of IDS.filter((i) => !own.includes(i))) {
       const loaded = await CHART_ENGINE_LOADERS[id]();
       expect(loaded.createChart).toBe(lwc.createChart);
       expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
@@ -160,6 +161,29 @@ describe('the chosen engine', () => {
     await expect(refused).rejects.toBeInstanceOf(ChartEngineUnavailableError);
     // What the screen in the app's place says.
     await expect(refused).rejects.toMatchObject({ page: '/webgl4', engine: 'alphacharts', needs: 'WebGL or a 2D canvas' });
+    expect(chartEngine()).toBe('lwc');
+  });
+  it.each([
+    { has: 'a 2D canvas and WebGL2', contexts: ['2d', 'webgl2'] },
+    { has: 'a 2D canvas only', contexts: ['2d'] },
+  ])("is TradeCanvas under the overlay for tradecanvas in a browser with $has, with the library's markers", async ({ contexts }) => {
+    stubAlphaBrowser(contexts);
+    const folder = await import('../engine/tradecanvas');
+    const made = fakeEngine().engine;
+    const tradeEngine = vi.spyOn(folder, 'tradeEngine').mockReturnValue(made);
+    expect(await CHART_ENGINE_LOADERS.tradecanvas()).toBe(made);
+    expect(tradeEngine).toHaveBeenCalledExactlyOnceWith(lwc.createSeriesMarkers);
+  });
+  // Its WebGL renderer draws the bars and volume alone: all else needs a 2D canvas.
+  it.each([
+    { has: 'no canvas context', contexts: [] },
+    { has: 'WebGL2 only', contexts: ['webgl2'] },
+  ])('says so when the browser gives tradecanvas $has', async ({ contexts }) => {
+    stubAlphaBrowser(contexts);
+    const refused = loadChartEngine('tradecanvas');
+    await expect(refused).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    // What the screen in the app's place says.
+    await expect(refused).rejects.toMatchObject({ page: '/webgl5', engine: 'TradeCanvas', needs: 'a 2D canvas' });
     expect(chartEngine()).toBe('lwc');
   });
   it('says so when the browser gives webgl no context', async () => {

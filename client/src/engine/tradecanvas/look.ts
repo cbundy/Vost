@@ -3,6 +3,7 @@ import type { ChartStyleOverrides, ChartType, FeaturesConfig } from '@tradecanva
 import { CrosshairMode, LineStyle, LineType } from 'lightweight-charts';
 import type { SeriesKind } from '../webgl/model/types';
 import type { ChartState } from '../webgl/options';
+import { ink } from './decor';
 
 /**
  * TradeCanvas's own chrome and tools, all off: the app draws its own. The grid, the two axes, the crosshair, panning and
@@ -76,6 +77,8 @@ export function chartStyle(options: ChartState): ChartStyleOverrides {
     'lastPrice.visible': false,
     // TradeCanvas has one label colour for both lines.
     'crosshair.labelBackground': crosshair.vertLine.labelBackgroundColor,
+    // Else its text keeps the colour of TradeCanvas's light theme, dark on a dark label.
+    'crosshair.labelTextColor': ink(crosshair.vertLine.labelBackgroundColor),
   } as ChartStyleOverrides;
 }
 
