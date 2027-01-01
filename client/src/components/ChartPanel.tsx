@@ -1185,6 +1185,7 @@ export function ChartPanel({
 
   const favorites = useStore((s) => s.drawingFavorites);
   const lastTool = useStore((s) => s.drawingLastTool);
+  const recentTools = useStore((s) => s.drawingRecentTools);
   const toggleFavorite = useStore((s) => s.toggleDrawingFavorite);
   /** What the Remove menu acts on, read when asked: the pane registry is filled after render. */
   const removeTargets = (): RemoveTargets => ({
@@ -1205,6 +1206,8 @@ export function ChartPanel({
     favorites,
     onToggleFavorite: toggleFavorite,
     lastTool,
+    recentTools,
+    searchRequest: drawings.searchRequest,
     disabled: !drawings.hasData || tape,
     imagesOff: !drawings.imagesAvailable,
     magnet: drawings.magnet,

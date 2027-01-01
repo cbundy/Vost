@@ -22,13 +22,15 @@ import type { ScopeKind } from '../lib/drawings';
 import { IS_MAC } from '../lib/layoutKeys';
 import { entryTip, entryTitle, magnetTitle, measureTip } from '../lib/railTooltip';
 import { removeItems, type RemoveCounts, type RemoveKind } from '../lib/removeMenu';
+import { keyCap } from '../lib/shortcuts';
 import { DrawingFlyout } from './DrawingFlyout';
 import { DrawingOptionsMenu } from './DrawingOptionsMenu';
 import { HideMenu } from './HideMenu';
 import { MagnetMenu } from './MagnetMenu';
 import { RailTooltip, useRailSlot } from './RailTooltip';
-import { useLinger } from './railPanel';
+import { OpenPanel, useLinger, usePanelOpen } from './railPanel';
 import { RemoveMenu } from './RemoveMenu';
+import { ToolSearchPanel } from './ToolSearchPanel';
 import {
   CrossIcon,
   CursorIcon,
@@ -41,6 +43,7 @@ import {
   RailChevronIcon,
   SlidersIcon,
   StayIcon,
+  ToolSearchIcon,
   TrashIcon,
   UnlockIcon,
 } from './DrawingIcons';
@@ -57,6 +60,10 @@ export type DrawingControls = {
   onToggleFavorite: (key: string) => void;
   /** The last entry key used from each family. */
   lastTool: Readonly<Record<string, string>>;
+  /** The tools last used, newest first: the tool search's Recent list. */
+  recentTools: readonly string[];
+  /** A counter the `;` key bumps: the tool search opens when it changes. */
+  searchRequest: number;
   /** No data to draw on. */
   disabled: boolean;
   /** The server cannot store pictures right now (it is unreachable or its data folder is not writable): the Image tool is off. Absent: it can. */
@@ -227,7 +234,7 @@ function RemoveButton({ c }: { c: DrawingControls }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePanelOpen('remove');
   /** A picked removal drops the menu at once, with no fade. */
   const [dropped, setDropped] = useState(false);
   const linger = useLinger(open);
@@ -240,7 +247,7 @@ function RemoveButton({ c }: { c: DrawingControls }) {
   const close = useCallback((restoreFocus: boolean) => {
     setOpen(false);
     if (restoreFocus) btnRef.current?.focus();
-  }, []);
+  }, [setOpen]);
 
   return (
     <div className="rail-group" ref={wrapRef} data-rail-group="remove" style={slot.style} {...slot.slot}>
@@ -290,7 +297,7 @@ function OptionsButton({ c }: { c: DrawingControls }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePanelOpen('options');
   const linger = useLinger(open);
   const slot = useRailSlot(btnRef, open);
   const openMenu = () => {
@@ -300,7 +307,7 @@ function OptionsButton({ c }: { c: DrawingControls }) {
   const close = useCallback((restoreFocus: boolean) => {
     setOpen(false);
     if (restoreFocus) btnRef.current?.focus();
-  }, []);
+  }, [setOpen]);
 
   return (
     <div className="rail-group" ref={wrapRef} data-rail-group="options" style={slot.style} {...slot.slot}>
@@ -337,7 +344,7 @@ function MagnetButton({ c }: { c: DrawingControls }) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const mode = magnetMode(c);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePanelOpen('magnet');
   const linger = useLinger(open);
   const slot = useRailSlot(btnRef, open);
   const openMenu = () => {
@@ -348,7 +355,7 @@ function MagnetButton({ c }: { c: DrawingControls }) {
   const close = useCallback((restoreFocus: boolean) => {
     setOpen(false);
     if (restoreFocus) btnRef.current?.focus();
-  }, []);
+  }, [setOpen]);
   const title = magnetTitle(mode);
 
   return (
@@ -412,7 +419,7 @@ function HideButton({ c }: { c: DrawingControls }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePanelOpen('hide');
   const linger = useLinger(open);
   const slot = useRailSlot(btnRef, open);
   const openMenu = () => {
@@ -423,7 +430,7 @@ function HideButton({ c }: { c: DrawingControls }) {
   const close = useCallback((restoreFocus: boolean) => {
     setOpen(false);
     if (restoreFocus) btnRef.current?.focus();
-  }, []);
+  }, [setOpen]);
   const flags = eyeFlags(c);
   const eye = eyeState(flags);
 
@@ -509,29 +516,30 @@ function MeasureButton({ c }: { c: DrawingControls }) {
 }
 
 /** One family on the rail: the button of its last tool, a chevron and, when open, the flyout. */
-function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c: DrawingControls; open: boolean; onOpen: () => void; onClose: () => void }) {
+function GroupButton({ group, c }: { group: RailGroup; c: DrawingControls }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const entry = groupEntry(group, c.lastTool);
   const pressed = groupPressed(group, c.tool);
+  const [open, setOpen] = usePanelOpen(group.id);
   const linger = useLinger(open);
   const slot = useRailSlot(btnRef, open);
   const tip = entryTip(entry, c, IS_MAC);
 
   const openFlyout = () => {
     setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
-    onOpen();
+    setOpen(true);
   };
   const press = useLongPress(openFlyout);
   const watchSecondPress = useSecondPress(btnRef);
 
   const close = useCallback(
     (restoreFocus: boolean) => {
-      onClose();
+      setOpen(false);
       if (restoreFocus) btnRef.current?.focus();
     },
-    [onClose],
+    [setOpen],
   );
 
   return (
@@ -601,14 +609,82 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
   );
 }
 
-/** The vertical rail at the chart's left edge: one button per tool family with a flyout, then the measure and the switches. */
+/** The magnifier at the top of the rail: opens the tool search (click, ArrowRight, or the `;` key through `searchRequest`). */
+function SearchButton({ c }: { c: DrawingControls }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [open, setOpen] = usePanelOpen('search');
+  const linger = useLinger(open);
+  const slot = useRailSlot(btnRef, open);
+  const openPanel = () => {
+    setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+    setOpen(true);
+  };
+  const close = useCallback(
+    (restoreFocus: boolean) => {
+      setOpen(false);
+      if (restoreFocus) btnRef.current?.focus();
+    },
+    [setOpen],
+  );
+  const seen = useRef(c.searchRequest);
+  useEffect(() => {
+    if (c.searchRequest === seen.current) return;
+    seen.current = c.searchRequest;
+    openPanel();
+  }, [c.searchRequest]);
+
+  return (
+    <div className="rail-group" ref={wrapRef} data-rail-group="search" style={slot.style} {...slot.slot}>
+      <button
+        ref={btnRef}
+        type="button"
+        className="ghost icon rail-btn"
+        data-tip="Search tools"
+        {...slot.trigger}
+        aria-label="Search tools"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-keyshortcuts=";"
+        onClick={() => (open ? close(false) : openPanel())}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            openPanel();
+          }
+        }}
+      >
+        <ToolSearchIcon />
+      </button>
+      <RailTooltip slot={slot} tip={{ label: 'Search tools', keys: [keyCap(';', IS_MAC)] }} />
+      {anchor && linger.mounted && (
+        <ToolSearchPanel
+          key={linger.seq}
+          closing={linger.closing}
+          onGone={linger.gone}
+          anchor={anchor}
+          recentTools={c.recentTools}
+          icon={entryIcon}
+          isDisabled={(e) => entryDisabled(e, c)}
+          onPick={c.onPick}
+          onClose={close}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The vertical rail at the chart's left edge: the tool search, one button per tool family with a flyout, then the measure and the switches. */
 export function DrawingRail(c: DrawingControls) {
   const groups = railGroups();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const openPanel = useState<string | null>(null);
   return (
+    <OpenPanel.Provider value={openPanel}>
     <div className="drawing-rail" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
+      <SearchButton c={c} />
       {groups.map((g) => (
-        <GroupButton key={g.id} group={g} c={c} open={openId === g.id} onOpen={() => setOpenId(g.id)} onClose={() => setOpenId((cur) => (cur === g.id ? null : cur))} />
+        <GroupButton key={g.id} group={g} c={c} />
       ))}
       <div className="rail-divider" role="separator" />
       <MeasureButton c={c} />
@@ -621,5 +697,6 @@ export function DrawingRail(c: DrawingControls) {
       <div className="rail-divider" role="separator" />
       <RemoveButton c={c} />
     </div>
+    </OpenPanel.Provider>
   );
 }

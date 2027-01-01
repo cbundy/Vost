@@ -6,7 +6,7 @@
  * `prefs.v1` stays one flat object: the app writes the active chart's fields together with its own.
  */
 import { toPrefixed } from '../../../shared/symbolPrefixes.ts';
-import { DEFAULT_BAR_POS, sanitizeBarPos, sanitizeCursorKind, sanitizeFavorites, sanitizeLastTool, type BarPos, type CursorKind } from '../lib/drawingRail';
+import { DEFAULT_BAR_POS, sanitizeBarPos, sanitizeCursorKind, sanitizeFavorites, sanitizeRecentTools, withRecentTool, sanitizeLastTool, type BarPos, type CursorKind } from '../lib/drawingRail';
 import { create } from 'zustand';
 import { setLook as setActiveLook, setMode as setActiveMode, setPalette as setActivePalette } from '../lib/theme';
 import { DEFAULT_LOOK_ID, DEFAULT_MODE_ID, DEFAULT_PALETTE_ID, isLookId, isModeId, isPaletteId, type LookId, type ModeId, type PaletteId } from '../../../shared/themes.ts';
@@ -130,6 +130,8 @@ interface Prefs {
   /** Named indicator settings, per built-in kind or Pine script title (see lib/indicatorSettings). */
   indicatorTemplates?: IndicatorTemplates;
   drawingFavorites?: string[];
+  /** The drawing tools last used, newest first (see lib/drawingRail). */
+  drawingRecentTools?: string[];
   intervalFavorites?: Interval[];
   /** The indicator browser's starred entries (ids of lib/indicatorCatalog). */
   indicatorFavorites?: string[];
@@ -332,6 +334,7 @@ export interface AppState {
   indicatorTemplates: IndicatorTemplates;
   /** Rail entry keys (see lib/drawingRail.ts) the person starred, in the order the favourites bar shows them. */
   drawingFavorites: string[];
+  drawingRecentTools: string[];
   /** Favourite intervals, each a button on the toolbar. */
   intervalFavorites: Interval[];
   indicatorFavorites: string[];
@@ -524,6 +527,8 @@ export interface AppState {
   toggleDrawingFavorite(key: string): void;
   toggleIntervalFavorite(iv: Interval): void;
   setDrawingLastTool(group: string, key: string): void;
+  /** Puts a picked tool at the front of the recent tools. */
+  addRecentTool(key: string): void;
   /** Arms a glyph tool with an entry and adds it to the tool's recent picks. */
   pickGlyph(tool: string, id: string): void;
   setCursorKind(kind: CursorKind): void;
@@ -585,6 +590,7 @@ export const useStore = create<AppState>()((set, get) => {
       indicatorDefaults: s.indicatorDefaults,
       indicatorTemplates: s.indicatorTemplates,
       drawingFavorites: s.drawingFavorites,
+      drawingRecentTools: s.drawingRecentTools,
       intervalFavorites: s.intervalFavorites,
       indicatorFavorites: s.indicatorFavorites,
       domSettings: s.domSettings,
@@ -852,6 +858,7 @@ export const useStore = create<AppState>()((set, get) => {
     indicatorDefaults: {},
     indicatorTemplates: {},
     drawingFavorites: [],
+    drawingRecentTools: [],
     intervalFavorites: [...DEFAULT_INTERVAL_FAVORITES],
     indicatorFavorites: [],
     indicatorBrowserOpen: false,
@@ -988,6 +995,7 @@ export const useStore = create<AppState>()((set, get) => {
         indicatorDefaults: sanitizeIndicatorDefaults(prefs.indicatorDefaults, customTimeframes),
         indicatorTemplates: sanitizeIndicatorTemplates(prefs.indicatorTemplates, customTimeframes),
         drawingFavorites: sanitizeFavorites(prefs.drawingFavorites),
+        drawingRecentTools: sanitizeRecentTools(prefs.drawingRecentTools),
         intervalFavorites: sanitizeIntervalFavorites(prefs.intervalFavorites),
         indicatorFavorites: sanitizeIndicatorFavorites(prefs.indicatorFavorites),
         domSettings: sanitizeDomSettings(prefs.domSettings),
@@ -1584,6 +1592,14 @@ export const useStore = create<AppState>()((set, get) => {
       const next = sanitizeLastTool({ ...cur, [group]: key });
       if (next[group] !== key) return; // not an entry of that family
       set({ drawingLastTool: { ...cur, [group]: key } });
+      persistPrefs();
+    },
+
+    addRecentTool(key) {
+      const cur = get().drawingRecentTools;
+      const next = withRecentTool(cur, key);
+      if (next.join() === cur.join()) return;
+      set({ drawingRecentTools: next });
       persistPrefs();
     },
 

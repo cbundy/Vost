@@ -34,6 +34,18 @@ describe('drawingKeyAction', () => {
   });
 });
 
+describe('tool search key', () => {
+  it('opens the search with `;` on the active chart', () => {
+    expect(drawingKeyAction(key(';'), ctx())).toBe('search-tools');
+    expect(drawingKeyAction(key(';', { shiftKey: true }), ctx({ hasSelection: false }))).toBe('search-tools'); // layouts that need Shift for it
+  });
+
+  it('does nothing on another chart, in a text field, during a drag, or with Ctrl, Cmd or Alt', () => {
+    for (const over of [{ active: false }, { editable: true }, { dragging: true }]) expect(drawingKeyAction(key(';'), ctx(over))).toBeNull();
+    for (const mods of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) expect(drawingKeyAction(key(';', mods), ctx())).toBeNull();
+  });
+});
+
 describe('copy and paste keys', () => {
   it('maps copy with Ctrl or Cmd and a selection, paste with Ctrl or Cmd', () => {
     expect(drawingKeyAction(key('c', { ctrlKey: true }), ctx())).toBe('copy');

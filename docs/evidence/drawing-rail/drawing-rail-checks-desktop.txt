@@ -4,7 +4,7 @@ ok   a chevron at rest takes no click from the chart
 ok   the rail is white
 ok   the rest icon colour
 ok   the tooltip is at x 70 - 70
-ok   the two-line tooltip is 48px tall and centred on its button - {"x":70,"y":439,"width":167,"height":48}
+ok   the two-line tooltip is 48px tall and centred on its button - {"x":70,"y":483,"width":167,"height":48}
 ok   the hover fill and ink
 ok   the chevron shows on its hovered row
 ok   no native title is left on the rail
@@ -16,39 +16,39 @@ ok   a chip is 18px tall
 ok   the Brush tooltip has a chip per key
 ok   the Rectangle tooltip has a chip per key
 ok   Lines: no tooltip while the flyout is open
-ok   Lines flyout: 2px clear of the rail border, level with its button - {"x":55,"y":137,"width":241,"height":713}
-ok   Lines flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":169,"width":231,"height":36}
+ok   Lines flyout: 2px clear of the rail border, level with its button - {"x":55,"y":179,"width":241,"height":713}
+ok   Lines flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":211,"width":231,"height":36}
 ok   Lines flyout fades in over 167ms and out over 100ms
 ok   a hovered row is filled and shows its star
 ok   a closing flyout is no menu
 ok   and takes no click
 ok   Cursor: no tooltip while the flyout is open
-ok   Cursor flyout: 2px clear of the rail border, level with its button - {"x":55,"y":93,"width":160,"height":154}
-ok   Cursor flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":98,"width":150,"height":36}
+ok   Cursor flyout: 2px clear of the rail border, level with its button - {"x":55,"y":137,"width":160,"height":154}
+ok   Cursor flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":142,"width":150,"height":36}
 ok   Cursor flyout fades in over 167ms and out over 100ms
 ok   Fibonacci and Gann: no tooltip while the flyout is open
-ok   Fibonacci and Gann flyout: 2px clear of the rail border, level with its button - {"x":55,"y":181,"width":283,"height":609}
-ok   Fibonacci and Gann flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":213,"width":273,"height":36}
+ok   Fibonacci and Gann flyout: 2px clear of the rail border, level with its button - {"x":55,"y":225,"width":283,"height":609}
+ok   Fibonacci and Gann flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":257,"width":273,"height":36}
 ok   Fibonacci and Gann flyout fades in over 167ms and out over 100ms
 ok   Patterns: no tooltip while the flyout is open
-ok   Patterns flyout: 2px clear of the rail border, level with its button - {"x":55,"y":225,"width":229,"height":605}
-ok   Patterns flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":257,"width":219,"height":36}
+ok   Patterns flyout: 2px clear of the rail border, level with its button - {"x":55,"y":269,"width":229,"height":605}
+ok   Patterns flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":301,"width":219,"height":36}
 ok   Patterns flyout fades in over 167ms and out over 100ms
 ok   Forecasting: no tooltip while the flyout is open
-ok   Forecasting flyout: 2px clear of the rail border, level with its button - {"x":55,"y":269,"width":259,"height":533}
-ok   Forecasting flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":301,"width":249,"height":36}
+ok   Forecasting flyout: 2px clear of the rail border, level with its button - {"x":55,"y":313,"width":259,"height":533}
+ok   Forecasting flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":345,"width":249,"height":36}
 ok   Forecasting flyout fades in over 167ms and out over 100ms
 ok   Brush: no tooltip while the flyout is open
-ok   Brush flyout: 2px clear of the rail border, level with its button - {"x":55,"y":313,"width":180,"height":118}
-ok   Brush flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":318,"width":170,"height":36}
+ok   Brush flyout: 2px clear of the rail border, level with its button - {"x":55,"y":357,"width":180,"height":118}
+ok   Brush flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":362,"width":170,"height":36}
 ok   Brush flyout fades in over 167ms and out over 100ms
 ok   Shapes: no tooltip while the flyout is open
-ok   Shapes flyout: 2px clear of the rail border, level with its button - {"x":55,"y":357,"width":238,"height":393}
-ok   Shapes flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":389,"width":228,"height":36}
+ok   Shapes flyout: 2px clear of the rail border, level with its button - {"x":55,"y":401,"width":238,"height":393}
+ok   Shapes flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":433,"width":228,"height":36}
 ok   Shapes flyout fades in over 167ms and out over 100ms
 ok   Arrows: no tooltip while the flyout is open
-ok   Arrows flyout: 2px clear of the rail border, level with its button - {"x":55,"y":401,"width":209,"height":217}
-ok   Arrows flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":433,"width":199,"height":36}
+ok   Arrows flyout: 2px clear of the rail border, level with its button - {"x":55,"y":445,"width":209,"height":217}
+ok   Arrows flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":477,"width":199,"height":36}
 ok   Arrows flyout fades in over 167ms and out over 100ms
 ok   Text: no tooltip while the flyout is open
 ok   Text flyout: 2px clear of the rail border, level with its button - {"x":55,"y":287,"width":183,"height":605}
@@ -76,6 +76,54 @@ ok   a disabled button still has its tooltip
 ok   with reduced motion the flyout does not fade
 ok   and is gone at once
 ok   nor does the tooltip
+ok   the openmarket look is on
+ok   the search button is first on the rail
+ok   Cursor is 44px below it, with no divider - 44
+ok   it has no corner mark
+ok   the tooltip reads Search tools with one ; chip
+ok   with nothing used yet there is no Recent heading
+ok   a second click closes it
+ok   the field has focus and its placeholder
+ok   the button is expanded and filled
+ok   Recent lists the five, newest first, after a reload - Short Position,Rectangle,Arrow Marker,Text,Measure
+ok   All tools lists every entry in rail order - Crosshair,Arrow,Dot,Eraser,Trend Line,Ray,Extended Line,Horizontal Line,Horizontal Ray,Vertical Line,Cross Line,Info Line,Trend Angle,Parallel Line,Regression Trend,Flat Top/Bottom,Disjoint Channel,Pitchfork,Schiff Pitchfork,Modified Schiff Pitchfork,Inside Pitchfork,Fibonacci Retracement,Fib Channel,Fib Time Zone,Fib Speed Resistance Fan,Trend-Based Fib Time,Fib Circles,Fib Spiral,Fib Speed Resistance Arcs,Fib Wedge,Pitchfan,Trend-Based Fib Extension,Gann Box,Gann Square Fixed,Gann Square,Gann Fan,XABCD Pattern,Cypher Pattern,Head and Shoulders,ABCD Pattern,Triangle Pattern,Three Drives Pattern,Elliott Impulse Wave,Elliott Correction Wave,Elliott Triangle Wave,Elliott Double Combo,Elliott Triple Combo,Cyclic Lines,Time Cycles,Sine Line,Long Position,Short Position,Forecast,Ghost Feed,Bar Pattern,Projection,Anchored VWAP,Fixed Range Volume Profile,Anchored Volume Profile,Price Range,Date Range,Date and Price Range,Brush,Highlighter,Path,Rectangle,Rotated Rectangle,Ellipse,Circle,Triangle,Polyline,Arc,Curve,Double Curve,Arrow Marker,Arrow,Arrow Mark Top,Arrow Mark Bottom,Flag Mark,Text,Anchored Text,Note,Anchored Note,Callout,Table,Price Label,Price Note,Signpost,Comment,Image,Emoji,Icons,Stickers,Measure
+ok   the first row is active
+ok   the field names its active row
+ok   openmarket: the panel is at x 55, level with its button - {"p":{"x":55,"y":111,"width":296,"height":352},"button":{"x":8,"y":111,"width":36,"height":36}}
+ok   openmarket: 296px wide and 352px tall - {"x":55,"y":111,"width":296,"height":352}
+ok   openmarket: the field is 36px tall, inset 7px - {"x":62,"y":118,"width":282,"height":36}
+ok   openmarket: the heading is 28px, 6px under the field - {"x":62,"y":160,"width":282,"height":28}
+ok   openmarket: rows are 36px, 34px under the field - {"x":62,"y":188,"width":282,"height":36,"top":188,"right":344,"bottom":224,"left":62}
+ok   openmarket: ALL TOOLS is 28px under the last recent row - 64
+ok   openmarket: the list fades at its bottom edge
+ok   typing filters by label, starts first - Fibonacci Retracement,Fib Channel,Fib Time Zone,Fib Speed Resistance Fan,Fib Circles,Fib Spiral,Fib Speed Resistance Arcs,Fib Wedge,Trend-Based Fib Time,Trend-Based Fib Extension
+ok   a section with no match is hidden
+ok   no match shows one line
+ok   Escape closes and focuses the button
+ok   ArrowRight opens it
+ok   ArrowUp wraps to the last row, which is scrolled into view
+ok   and ArrowDown back to the first
+ok   Tab closes it
+ok   an outside press closes it
+ok   a window resize closes it
+ok   `;` closes an open flyout
+ok   a flyout closes the search
+ok   `;` closes an open menu
+ok   `;` opens it with the field focused and empty
+ok   two ArrowDowns reach the third row
+ok   Enter picks it and closes the panel
+ok   the pick moved to the front - Arrow Marker,Short Position,Rectangle,Text,Measure
+ok   a click picks a row
+ok   rows that cannot be picked are disabled, and the arrows skip them - Crosshair
+ok   the flat look is on
+ok   flat: the panel is at x 55, level with its button - {"p":{"x":55,"y":111,"width":296,"height":352},"button":{"x":8,"y":111,"width":36,"height":36}}
+ok   flat: 296px wide and 352px tall - {"x":55,"y":111,"width":296,"height":352}
+ok   flat: the field is 36px tall, inset 7px - {"x":62,"y":118,"width":282,"height":36}
+ok   flat: the heading is 28px, 6px under the field - {"x":62,"y":160,"width":282,"height":28}
+ok   flat: rows are 36px, 34px under the field - {"x":62,"y":188,"width":282,"height":36,"top":188,"right":344,"bottom":224,"left":62}
+ok   flat: ALL TOOLS is 28px under the last recent row - 64
+ok   flat: the list fades at its bottom edge
+ok   the openmarket look is on
 ok   one chevron per non-empty family - 9
 ok   Cursor shows Crosshair
 ok   Cursor has aria-pressed
@@ -252,7 +300,7 @@ ok   the cursor mode, not the eraser, is current
 ok   Eraser disabled while hidden
 ok   the cursor kinds stay enabled
 ok   the Brush tooltip is 48px tall - 48
-ok   its second line is 16px, under the label and flush with it - {"name":{"x":82,"y":316,"width":31,"height":14},"second":{"x":82,"y":331,"width":143,"height":16}}
+ok   its second line is 16px, under the label and flush with it - {"name":{"x":82,"y":315,"width":31,"height":14},"second":{"x":82,"y":330,"width":143,"height":16}}
 ok   the Measure tooltip is one 30px line - 30
 ok   the Crosshair tooltip is one 30px line - 30
 ok   a double-clicked Rectangle draws

@@ -1483,6 +1483,85 @@ button.icon {
   color: #f5b73b;
 }
 
+/* the tool search: a field over a scrolling list of the flyout's rows */
+.drawing-flyout.tool-search {
+  display: flex;
+  flex-direction: column;
+  width: 296px;
+  overflow: hidden;
+  padding: 6px 6px 0;
+}
+
+.tool-search-field {
+  display: flex;
+  flex: 0 0 36px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 9px;
+  padding: 0 9px;
+  background: var(--rail-field-bg, var(--panel-2));
+  border: 1px solid var(--rail-field-border, var(--border-2));
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.tool-search-field svg {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+}
+
+.tool-search-field input[type='text'],
+.tool-search-field input[type='text']:hover,
+.tool-search-field input[type='text']:focus {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* 302px: the panel is 352px tall at most */
+.tool-search-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 302px;
+  margin-top: 6px;
+  padding-bottom: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* a row scrolled to clears the heading above and the fade below */
+  scroll-padding: 28px 0 36px;
+}
+
+.tool-search-list.more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+
+.tool-search .fly-section + .fly-section {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.tool-search .fly-row.current {
+  background: rgba(var(--ink-rgb, 255, 255, 255), 0.07);
+  border-radius: var(--radius-sm);
+}
+
+.tool-search-none {
+  padding: 10px 8px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.drawing-rail .rail-btn[aria-haspopup='dialog'][aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
 /* the favourites, floating over the chart */
 .favorites-bar {
   position: absolute;

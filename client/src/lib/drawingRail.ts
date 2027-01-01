@@ -1,5 +1,6 @@
 import { TOOLS } from '../components/chart/tools';
 import type { DrawingGroup, DrawingTool } from '../components/chart/tools';
+import { rankByLabel } from './labelRank';
 
 /** The tool id of the plain cursor mode (select and move drawings). */
 export const CURSOR = 'cursor';
@@ -118,6 +119,27 @@ export function sanitizeFavorites(v: unknown, known: ReadonlySet<string> = new S
   const out: string[] = [];
   for (const k of v) if (typeof k === 'string' && known.has(k) && !out.includes(k)) out.push(k);
   return out;
+}
+
+/** How many tools the tool search lists as recent. */
+export const RECENT_TOOLS = 5;
+
+const recentKnown = (): ReadonlySet<string> => new Set(allEntries().filter((e) => e.group !== 'cursor').map((e) => e.key));
+
+/** Stored recent tools, newest first: known entry keys outside the cursor family, once each, at most RECENT_TOOLS. */
+export function sanitizeRecentTools(v: unknown, known: ReadonlySet<string> = recentKnown()): string[] {
+  return sanitizeFavorites(v, known).slice(0, RECENT_TOOLS);
+}
+
+/** The recent list after a pick: the key moves to the front. A key that is never recent (a cursor kind, the eraser) changes nothing. */
+export function withRecentTool(list: readonly string[], key: string): string[] {
+  return sanitizeRecentTools([key, ...list]);
+}
+
+/** What the tool search lists for a query: the recent tools and all entries, each best match first. */
+export function toolSearchSections(query: string, recent: readonly string[], entries: readonly RailEntry[] = allEntries()): { recent: RailEntry[]; all: RailEntry[] } {
+  const used = recent.flatMap((key) => entries.find((e) => e.key === key) ?? []);
+  return { recent: rankByLabel(query, used, (e) => e.label), all: rankByLabel(query, entries, (e) => e.label) };
 }
 
 /** The family ids that stored prefs may still use for tools that have moved, in the order they are applied. */
