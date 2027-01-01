@@ -11,6 +11,7 @@ import type {
   Time,
 } from 'lightweight-charts';
 import type { ChartEngine } from '../../lib/chartEngine';
+import type { CustomPaneView } from './overlayCustomSeries';
 import type { Area } from './paneViews';
 
 /**
@@ -59,7 +60,16 @@ export interface OverlaySurface {
 /** Makes the surface of a chart that `createChart` has just made in `container`. */
 export type SurfaceFor = (chart: IChartApi, container: HTMLElement) => OverlaySurface;
 
-export interface EngineAdapter extends ChartEngine {
+/** What an engine tells the overlay of what it does itself, beyond where things are on its chart. */
+export interface OverlayOptions {
+  /**
+   * True for a custom series the engine draws itself: the view and options go to the engine's `addCustomSeries`, and
+   * the overlay treats what it returns as any other of the engine's series. The overlay draws the rest.
+   */
+  ownsCustomSeries?: (view: CustomPaneView, options?: object) => boolean;
+}
+
+export interface EngineAdapter extends ChartEngine, OverlayOptions {
   /** Every entry of `webgl/API.md`, by its key (`entryKeys` in `apiEntries.ts`). */
   provides: Record<string, Provision>;
   /** The engine's own surface for the overlay, where the default one does not serve. */

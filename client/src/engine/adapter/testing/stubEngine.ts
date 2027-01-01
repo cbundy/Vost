@@ -7,7 +7,7 @@ import type { IChartApi, Time, UTCTimestamp } from 'lightweight-charts';
 import { vi } from 'vitest';
 import type { ChartEngine } from '../../../lib/chartEngine';
 import { withOverlay } from '../overlay';
-import type { OverlaySurface } from '../types';
+import type { OverlayOptions, OverlaySurface } from '../types';
 import { recordingContext } from './recordingContext';
 
 type Loose = any;
@@ -66,6 +66,7 @@ export function stubEngine() {
     priceScale: (id: string) => ({ width: () => (id === 'right' ? 60 : 0) }),
     timeScale: () => timeScale,
     addSeries: vi.fn((definition: Loose, options: object = {}, pane = 0) => stubSeries(definition.type, options, () => panes[pane])),
+    addCustomSeries: vi.fn((_view: object, options: object = {}, pane = 0) => stubSeries('Custom', options, () => panes[pane])),
     removeSeries: vi.fn(),
     setCrosshairPosition: vi.fn(),
     remove: vi.fn(),
@@ -101,7 +102,7 @@ export function setupStubDom() {
 }
 
 /** A chart of the stub engine under the overlay, on the stub surface. */
-export function stubOverlay(dom: ReturnType<typeof setupStubDom>) {
+export function stubOverlay(dom: ReturnType<typeof setupStubDom>, options?: OverlayOptions) {
   const engine = stubEngine();
   const container = document.body.appendChild(document.createElement('div'));
   const paneElements = [0, 1].map(() => container.appendChild(document.createElement('div')));
@@ -132,7 +133,7 @@ export function stubOverlay(dom: ReturnType<typeof setupStubDom>) {
       return unsubscribe;
     },
   };
-  const overlaid: ChartEngine = withOverlay({ createChart: (() => engine.chart) as never, createSeriesMarkers: (() => {}) as never }, () => surface);
+  const overlaid: ChartEngine = withOverlay({ createChart: (() => engine.chart) as never, createSeriesMarkers: (() => {}) as never }, () => surface, options);
   const chart: IChartApi = overlaid.createChart(container);
   const canvases = () => [...container.querySelectorAll('canvas')];
   const canvas = (key: string) => canvases().find((c) => c.dataset.overlay === key)!;
