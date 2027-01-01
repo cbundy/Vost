@@ -326,8 +326,9 @@ export const drawingRail: Scenario = {
       }
       await away();
       await groupBtn('Measure').hover();
-      await tip.filter({ has: page.getByText('Measure', { exact: true }) }).waitFor();
+      await tip.filter({ has: page.getByText('Measure (Shift+drag on chart)', { exact: true }) }).waitFor();
       await page.waitForTimeout(200);
+      check('the measure tooltip has its gesture chips', (await tip.locator('kbd').allTextContents()).join() === 'Shift,Left Click');
       check('the measure has no chevron', (await rail.getByRole('button', { name: 'Open Measure tools', exact: true }).count()) === 0);
       await ctx.screenshot('light-tip-measure');
       await groupBtn('Measure').click();

@@ -28,7 +28,7 @@ Each button shows the tool you used last from its family (the first one at first
 
 ![Each family's list](../evidence/drawing-rail/drawing-rail-families.png)
 
-Below a divider, **Measure** has a button of its own: click it to measure (see [Tools](#tools)). It has no list (and so no star), and can be picked from the search box like any tool; a Measure favourited earlier stays in the [favourites bar](#favourites).
+Below a divider, **Measure** has a button of its own: click it to measure. Its tooltip also names the other way in, **Shift**+drag on the chart (see [Tools](#tools)). It has no list (and so no star), and can be picked from the search box like any tool; a Measure favourited earlier stays in the [favourites bar](#favourites).
 
 Open a family's list with the arrow that shows beside its button on hover, a long press (half a second) or **ArrowRight** while the button has focus. The list groups tools under headings. Click a tool to pick it, which also makes it the family's button. Only one list is open at a time. An outside click or resizing the window closes it. A line divides each section from the one above, and a tool with a keyboard shortcut shows it beside its name.
 

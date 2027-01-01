@@ -61,7 +61,7 @@ function toLog(price: number, f: LogFormula): number {
   return price < 0 ? -res : res;
 }
 
-function fromLog(value: number, f: LogFormula): number {
+export function fromLog(value: number, f: LogFormula): number {
   const m = Math.abs(value);
   if (m < 1e-15) return 0;
   const res = 10 ** (m - f.logicalOffset) - f.coordOffset;
@@ -69,7 +69,7 @@ function fromLog(value: number, f: LogFormula): number {
 }
 
 /** A range narrower than 1 gets a finer log formula, so that tiny prices still spread out. */
-function logFormulaFor(range: PriceRange): LogFormula {
+export function logFormulaFor(range: PriceRange): LogFormula {
   const diff = Math.abs(range.maxValue - range.minValue);
   if (diff >= 1 || diff < 1e-15) return DEFAULT_LOG;
   const logicalOffset = DEFAULT_LOG.logicalOffset + Math.ceil(Math.abs(Math.log10(diff)));

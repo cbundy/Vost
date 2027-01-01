@@ -52,6 +52,7 @@ ok   Text: no tooltip while the flyout is open
 ok   Text flyout: 2px clear of the rail border, level with its button - {"x":55,"y":287,"width":181,"height":605}
 ok   Text flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":319,"width":171,"height":36}
 ok   Text flyout fades in over 167ms and out over 100ms
+ok   the measure tooltip has its gesture chips
 ok   the measure has no chevron
 ok   the measure is pressed while it is the tool
 ok   the selected row is near black
