@@ -17,7 +17,7 @@ import { assertSolidBackground, copyOptions, defaultChartOptions, expandShorthan
 import { createPainter, measureAxisWidths, measureTimeAxis } from './painter';
 import { createPaneApi } from './paneApi';
 import { createPriceLineStore } from './priceLines';
-import { createPrimitiveHost } from './primitives/host';
+import { createPrimitiveHost } from '../adapter/primitives/host';
 import { createPriceScaleApi } from './priceScaleApi';
 import { drawOverlay } from './render/crosshairOverlay';
 import type { Scene } from './render/primitiveViews';
@@ -106,6 +106,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
     host: primitives,
     seriesOwner: (series) => context.seriesApi(series),
     paneOwner: (pane) => context.paneApi(pane),
+    paneSeries: (pane) => pane.series,
     hovered: () => crosshair.hovered(),
     custom: (series) => customSeries.get(series),
     priceLines: (series) => priceLines.options(series),

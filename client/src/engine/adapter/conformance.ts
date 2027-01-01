@@ -28,6 +28,7 @@ import {
   customSeriesDefaultOptions,
 } from '../../lib/chartEngine';
 import { entryKeys, readApiInventory, type ApiEntry } from './apiEntries';
+import { surfaceFromChart, withOverlay } from './overlay';
 import type { ConformanceHarness, EngineAdapter, MountedChart } from './types';
 
 // What the probes chart.
@@ -1035,15 +1036,13 @@ export const PROBES: Record<string, (p: Probe) => void> = {
 export interface ConformanceCheck {
   /** The test's title, which names the entry. */
   title: string;
-  /** The entry is left to the overlay host, which is where it is checked. */
-  skipped: boolean;
   /** Throws, naming the entry, when the engine does not meet it. */
   run(): void;
 }
 
 /** Runs one probe on a chart of its own, which is gone again afterwards. */
 function runProbe(harness: ConformanceHarness, adapter: EngineAdapter, probe: (p: Probe) => void): void {
-  const mounted = harness.mount();
+  const mounted = harness.mount(undefined, adapter);
   try {
     probe(probeOn(mounted, adapter));
   } finally {
@@ -1063,20 +1062,20 @@ export function conformanceChecks(
   entries: readonly ApiEntry[] = readApiInventory(),
 ): ConformanceCheck[] {
   const keys = entryKeys(entries);
+  // What the adapter leaves to the overlay is probed on the engine as the app would run it: wrapped in the overlay.
+  const engine = Object.values(adapter.provides).includes('overlay')
+    ? { ...adapter, ...withOverlay(adapter, adapter.overlaySurface ?? surfaceFromChart) }
+    : adapter;
   const checks = keys.map((key): ConformanceCheck => {
     const probe = Object.hasOwn(PROBES, key) ? PROBES[key] : undefined;
     const provided = Object.hasOwn(adapter.provides, key) ? adapter.provides[key] : undefined;
-    // A row with no probe fails whoever provides it, so that a new one cannot skip the suite.
-    const skipped = provided === 'overlay' && !!probe;
     return {
-      title: skipped ? `${key} - left to the overlay host` : key,
-      skipped,
+      title: key,
       run() {
         if (!probe) throw new Error(`${key}: API.md has this entry, but the conformance suite has no probe for it`);
         if (!provided) throw new Error(`${key}: missing from the adapter's provides`);
-        if (skipped) return;
         try {
-          runProbe(harness, adapter, probe);
+          runProbe(harness, engine, probe);
         } catch (error) {
           throw new Error(`${key}: ${(error as Error).message}`, { cause: error });
         }
@@ -1085,7 +1084,6 @@ export function conformanceChecks(
   });
   checks.push({
     title: 'provides names only entries of API.md',
-    skipped: false,
     run() {
       const known = new Set(keys);
       const unknown = Object.keys(adapter.provides).filter((key) => !known.has(key));
@@ -1098,10 +1096,7 @@ export function conformanceChecks(
 /** Runs the suite on an engine: call it from the engine's own test file. */
 export function describeConformance(name: string, harness: ConformanceHarness, adapter: EngineAdapter): void {
   describe(`${name} conforms to the chart inventory`, () => {
-    for (const check of conformanceChecks(harness, adapter)) {
-      if (check.skipped) it.skip(check.title);
-      else it(check.title, () => check.run());
-    }
+    for (const check of conformanceChecks(harness, adapter)) it(check.title, () => check.run());
   });
 }
 

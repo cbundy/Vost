@@ -5,7 +5,7 @@
  */
 import type { IChartApi } from 'lightweight-charts';
 import { vi } from 'vitest';
-import type { ConformanceHarness, EngineAdapter } from '../types';
+import type { ConformanceHarness } from '../types';
 
 export const DEVICE_PIXEL_RATIO = 2;
 
@@ -122,17 +122,13 @@ export const lightweightChartsPane = (chart: IChartApi): Element =>
   chart.panes()[0].getHTMLElement()!.querySelector('td:nth-child(2) canvas:last-of-type')!;
 
 /** The suite's harness for an engine that draws into a real element. `pane` names what hears the mouse. */
-export function domHarness(
-  dom: () => ReturnType<typeof setupChartDom>,
-  adapter: EngineAdapter,
-  pane: (chart: IChartApi) => Element,
-): ConformanceHarness {
+export function domHarness(dom: () => ReturnType<typeof setupChartDom>, pane: (chart: IChartApi) => Element): ConformanceHarness {
   return {
-    mount(options) {
+    mount(options, engine) {
       const element = document.createElement('div');
       document.body.appendChild(element);
       // The emulator lays nothing out, so the size is given outright.
-      const chart = adapter.createChart(element, { width: 800, height: 400, ...options });
+      const chart = engine.createChart(element, { width: 800, height: 400, ...options });
       dom().takeText();
       return {
         chart,

@@ -1,11 +1,12 @@
 /**
  * Runs the app's series and pane primitives as lightweight-charts 5.2.1 runs them: attaching them, collecting their
- * views by z-order, merging their autoscale room and deciding what is under the pointer. It knows nothing of this
- * engine's model or GPU code: the chart and series it hands a primitive are the public objects, and each set of
+ * views by z-order, merging their autoscale room and deciding what is under the pointer. It knows nothing of any
+ * engine's model or drawing code: the chart and series it hands a primitive are the public objects, and each set of
  * primitives is kept under the public object (a series or a pane) they are attached to.
  */
 import type {
   AutoscaleInfo,
+  CustomSeriesHitTestResult,
   IChartApi,
   IPrimitivePaneRenderer,
   IPrimitivePaneView,
@@ -57,6 +58,28 @@ export function betterHit(candidate: Candidate, best: Candidate | null): boolean
   if (!best) return true;
   if ((candidate.priority === 2) !== (best.priority === 2)) return candidate.priority === 2;
   return candidate.distance < best.distance;
+}
+
+/** A hit a custom series' renderer answered, ranked against the other series' as the library ranks it. */
+export interface CustomHit extends Candidate {
+  priority: 0 | 1 | 2;
+  type: 'custom';
+  cursorStyle?: string;
+  externalId?: string;
+  hitTestData?: unknown;
+}
+
+const PRIORITY = { point: 2, range: 0, line: 1, custom: 1 } as const;
+
+export function customHit(hit: CustomSeriesHitTestResult): CustomHit {
+  return {
+    distance: hit.distance,
+    priority: PRIORITY[hit.type ?? 'custom'],
+    type: 'custom',
+    cursorStyle: hit.cursorStyle,
+    externalId: hit.objectId,
+    hitTestData: hit.hitTestData,
+  };
 }
 
 /** A source of a pane for a hit test, with the hit test of what the engine itself draws for it. */

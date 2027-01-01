@@ -15,7 +15,7 @@ import type {
 import type { ChartModel, Series } from './model/chartModel';
 import type { Row } from './model/dataStore';
 import type { CustomSeriesReader, DataItem } from './model/types';
-import type { Candidate, Paint } from './primitives/host';
+import { customHit, type CustomHit, type Paint } from '../adapter/primitives/host';
 import { barColor, styled } from './seriesViews';
 
 export type CustomPaneView = ICustomSeriesPaneView<Time, CustomData<Time>, CustomSeriesOptions>;
@@ -29,17 +29,6 @@ export const customDefinition = (view: CustomPaneView) => ({
   defaultOptions: { ...CUSTOM_DEFAULTS, ...view.defaultOptions() },
   view,
 });
-
-/** A hit a renderer answered, ranked against the other series' as the library ranks it. */
-export interface CustomHit extends Candidate {
-  priority: 0 | 1 | 2;
-  type: 'custom';
-  cursorStyle?: string;
-  externalId?: string;
-  hitTestData?: unknown;
-}
-
-const PRIORITY = { point: 2, range: 0, line: 1, custom: 1 } as const;
 
 type Renderer = ICustomSeriesPaneRenderer;
 
@@ -98,15 +87,7 @@ export function createCustomSeries(model: ChartModel, view: CustomPaneView) {
     /** What the renderer's own hit test finds; null leaves it to the range of the bars. */
     hitTest(series: Series, x: number, y: number): CustomHit | null {
       const hit = updated ? renderer.hitTest?.(x as Coordinate, y as Coordinate, converter(series)) : null;
-      if (!hit) return null;
-      return {
-        distance: hit.distance,
-        priority: PRIORITY[hit.type ?? 'custom'],
-        type: 'custom',
-        cursorStyle: hit.cursorStyle,
-        externalId: hit.objectId,
-        hitTestData: hit.hitTestData,
-      };
+      return hit ? customHit(hit) : null;
     },
 
     destroy: (): void => view.destroy?.(),

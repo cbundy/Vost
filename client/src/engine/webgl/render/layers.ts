@@ -4,8 +4,8 @@
  */
 import type { GlDevice, GlLayer } from '../gl/device';
 import type { Region } from '../gl/driver';
-import { createTarget, type Size } from '../primitives/target';
-import type { Paint } from '../primitives/host';
+import { createTarget, type Size } from '../../adapter/primitives/target';
+import type { Paint } from '../../adapter/primitives/host';
 
 export interface Surface {
   createElement(tag: 'canvas'): HTMLCanvasElement;
