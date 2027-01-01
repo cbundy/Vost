@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 /** The series types on the real alphacharts, which draws them with their Canvas2D renderers here. */
-import { AreaSeries, BaselineSeries, LineSeries, LineStyle, type UTCTimestamp } from 'lightweight-charts';
+import { AreaSeries, BaselineSeries, CandlestickSeries, LineSeries, LineStyle, type UTCTimestamp } from 'lightweight-charts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { coreOf, createAlphaChart } from '../chart';
 import { nativeItem, seriesLook } from '../look';
 import { setupAlphaDom } from '../testing/alphaDom';
+import { CANDLE_TYPE } from './candles';
 import { AREA_TYPE, LINE_TYPE } from './line';
 
 let dom: ReturnType<typeof setupAlphaDom>;
@@ -25,7 +26,7 @@ async function mounted(definition = LineSeries, options: object = {}, items: obj
   series.setData(items as never);
   await dom.flush();
   const contexts = [...element.querySelectorAll('canvas')].map((canvas) => canvas.getContext('2d')!);
-  const spy = (name: 'arc' | 'stroke' | 'setLineDash') => {
+  const spy = (name: 'arc' | 'stroke' | 'setLineDash' | 'fillRect') => {
     const calls = vi.fn();
     for (const context of contexts) Object.assign(context, { [name]: calls });
     return calls;
@@ -53,8 +54,9 @@ describe('a series on alphacharts', () => {
     [LineSeries, LINE_TYPE],
     [AreaSeries, AREA_TYPE],
     [BaselineSeries, LINE_TYPE],
+    [CandlestickSeries, CANDLE_TYPE],
   ])('is drawn by the adapter’s own type (%#)', async (definition, type) => {
-    const { chart } = await mounted(definition as typeof LineSeries);
+    const { chart } = await mounted(definition as typeof LineSeries, {}, []);
 
     expect(coreOf(chart).series[0].native.type).toBe(type);
   });
@@ -115,5 +117,79 @@ describe('a series on alphacharts', () => {
 
     expect(nativeItem(LINE_TYPE, item)).toMatchObject({ color: 'rgba(0,0,1,0)' });
     expect(nativeItem(LINE_TYPE, { ...item, color: '#ff0000' })).toMatchObject({ color: '#ff0000' });
+  });
+});
+
+describe('candles on alphacharts', () => {
+  const bars = Array.from({ length: 40 }, (_, i) => ({ time: time(i), open: 100, high: 104, low: 96, close: 102 }));
+  const look = {
+    upColor: '#000001',
+    borderUpColor: '#000002',
+    wickUpColor: '#000003',
+    priceLineVisible: false,
+  };
+  const own = { color: '#aa0001', borderColor: '#aa0002', wickColor: '#aa0003' };
+  const packed = 'rgba(170,0,1,1.000)';
+
+  /** The colours the rectangles of a fresh frame are filled with. */
+  async function candles(items: object[] = bars, options: object = look) {
+    const made = await mounted(CandlestickSeries as never, options, items);
+    const filled = new Set<string>();
+    for (const context of [...document.body.lastElementChild!.querySelectorAll('canvas')].map((c) => c.getContext('2d')!)) {
+      Object.assign(context, {
+        fillRect(this: CanvasRenderingContext2D) {
+          filled.add(String(this.fillStyle));
+        },
+      });
+    }
+    const painted = async () => {
+      await made.repaint();
+      filled.clear();
+      coreOf(made.chart).chart.render(7);
+      return filled;
+    };
+    return { ...made, painted };
+  }
+
+  it('fill bodies, borders and wicks in their colours, and no border or wick once hidden', async () => {
+    const { series, painted } = await candles();
+    expect([...(await painted())]).toEqual(expect.arrayContaining(['#000001', '#000002', '#000003']));
+
+    series.applyOptions({ borderVisible: false, wickVisible: false } as never);
+    const hidden = await painted();
+
+    expect(hidden).toContain('#000001');
+    expect(hidden).not.toContain('#000002');
+    expect(hidden).not.toContain('#000003');
+  });
+
+  it('take a bar’s own colours on setData, and give them up when it is set without them', async () => {
+    const { series, painted } = await candles(bars.map((bar, i) => (i === 39 ? { ...bar, ...own } : bar)));
+    expect([...(await painted())]).toEqual(expect.arrayContaining([packed, '#aa0002', '#aa0003']));
+
+    series.setData(bars as never);
+    const plain = await painted();
+
+    for (const color of [packed, '#aa0002', '#aa0003']) expect(plain).not.toContain(color);
+  });
+
+  it('take a bar’s own colours on update, and give them up when it is updated without them', async () => {
+    const { series, painted } = await candles();
+
+    series.update({ ...bars[39], ...own } as never);
+    expect([...(await painted())]).toEqual(expect.arrayContaining([packed, '#aa0002', '#aa0003']));
+    series.update(bars[39] as never);
+    const plain = await painted();
+
+    for (const color of [packed, '#aa0002', '#aa0003']) expect(plain).not.toContain(color);
+  });
+
+  it('keep a bar’s own colours when bars are appended or it is taken back', async () => {
+    const { series, painted } = await candles(bars.map((bar, i) => (i === 38 ? { ...bar, ...own } : bar)));
+
+    series.update({ ...bars[39], time: time(40) } as never);
+    series.update({ time: time(40) } as never);
+
+    expect([...(await painted())]).toEqual(expect.arrayContaining([packed, '#aa0002', '#aa0003']));
   });
 });

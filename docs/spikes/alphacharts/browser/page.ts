@@ -33,7 +33,16 @@ const chart = engine.createChart(document.getElementById('chart')!, {
   timeScale: { timeVisible: true, barSpacing: 12 },
   crosshair: { mode: CrosshairMode.Normal },
 });
-const candles = chart.addSeries(CandlestickSeries, { upColor: '#26a69a', downColor: '#ef5350' });
+// Borders and wicks apart from the bodies, which the report counts the pixels of.
+const EDGES = { borderUp: '#1b5e20', borderDown: '#880e4f', wickUp: '#827717', wickDown: '#1a237e' };
+const candles = chart.addSeries(CandlestickSeries, {
+  upColor: '#26a69a',
+  downColor: '#ef5350',
+  borderUpColor: EDGES.borderUp,
+  borderDownColor: EDGES.borderDown,
+  wickUpColor: EDGES.wickUp,
+  wickDownColor: EDGES.wickDown,
+});
 candles.setData(
   Array.from({ length: 150 }, (_, i) => ({ time: time(i), open: close(i - 1), high: close(i) + 3, low: close(i) - 3, close: close(i) })),
 );
@@ -63,7 +72,7 @@ area.setData(wave(92).map((item) => (item.time >= time(120) && item.time < time(
 function inked(canvas: HTMLCanvasElement): Record<string, number> {
   const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
   return Object.fromEntries(
-    Object.entries(LOOKS).map(([name, colour]) => {
+    Object.entries({ ...EDGES, ...LOOKS }).map(([name, colour]) => {
       const [r, g, b] = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
       let count = 0;
       for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) count++;

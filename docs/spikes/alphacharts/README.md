@@ -51,9 +51,9 @@ a read that depends on the layout, so that coordinates and widths answer at once
 `registerSeriesType`, which needs a WebGL renderer and a Canvas2D one.
 
 The library's own series renderers and GL helpers are not public: a type is handed only the context's `GLContext`, whose
-`program()` compiles and caches shaders, and brings its own. The adapter's types (`seriesTypes/`) take our engine's
-shaders and line geometry. The WebGL path is checked by the browser run below, which counts the pixels of each look; the
-Canvas2D path by the tests.
+`program()` compiles and caches shaders, and brings its own. The adapter's types (`seriesTypes/`: line, area and candle)
+take our engine's shaders and its line and candle geometry. The WebGL path is checked by the browser run below, which
+counts the pixels of each look; the Canvas2D path by the tests.
 
 | `API.md` entry | alphacharts gives | How it is built |
 |---|---|---|
@@ -68,7 +68,7 @@ Canvas2D path by the tests.
 | `lineStyle` of a series | Solid only | **Built**: the same series types, all five styles, and `lineVisible` |
 | `pointMarkersVisible` / `pointMarkersRadius`, `crosshairMarkerVisible` | Neither | **Built**: point markers in the series types; crosshair dots, with their radius and colours, through a plugin's `drawPane` |
 | `priceLineColor` / `priceLineWidth` / `priceLineStyle` | `priceLineVisible`: one look, which takes no colour, width or style | **Built**: alphacharts' line is always off, and the adapter's own pane primitive (`priceLine.ts`) on each series draws the line at the last value, every width and style. Its own `createPriceLine` takes 1 or 2 px only, so it is not used |
-| Border colours, per-bar wick and border colours | No borders; a bar's `color` paints the whole candle | #884: a candle series type |
+| Border colours, per-bar wick and border colours | No borders; a bar's `color` paints the whole candle | **Built**: the adapter's `vost-candles` series type draws every candlestick series with our engine's candle geometry. alphacharts keeps a bar's `color` through `setData` and `update` that name none, so the adapter clears it |
 | `takeScreenshot` | Nothing | **Built** (native): paint, then copy the chart's canvases in one task, while the WebGL buffer still holds. The overlay's drawings are not in it |
 | Primitives in the lightweight-charts shape (`attachPrimitive`, `attached`, `paneViews`, axis views, `hitTest`, the coordinate spaces) | Its own `PanePrimitive`: one context per pane, no `zOrder`, no time axis views | Overlay |
 | `createSeriesMarkers`, markers `setMarkers` | `series.setMarkers`, which **throws** for a time that is not a bar of the series, and has no `inBar` or `atPrice*` positions | Overlay: lightweight-charts draws a marker between bars, so the native call cannot stand for it |

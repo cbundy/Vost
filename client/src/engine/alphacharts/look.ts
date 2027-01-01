@@ -4,6 +4,7 @@ import { CrosshairMode, LineStyle } from 'lightweight-charts';
 import type { PriceFormatter } from '../webgl/model/priceFormat';
 import type { DataItem, SeriesKind } from '../webgl/model/types';
 import type { ChartState } from '../webgl/options';
+import { CANDLE_TYPE } from './seriesTypes/candles';
 import { AREA_TYPE, LINE_TYPE } from './seriesTypes/line';
 import { toMs } from './time';
 
@@ -86,11 +87,11 @@ export function chartLook(options: ChartState): ChartOptionsInput {
   };
 }
 
-export type NativeKind = 'candles' | 'bars' | typeof LINE_TYPE | typeof AREA_TYPE | 'histogram';
+export type NativeKind = typeof CANDLE_TYPE | 'bars' | typeof LINE_TYPE | typeof AREA_TYPE | 'histogram';
 
 /** alphacharts has no baseline series: one is drawn as a line until a series type of its own is registered (#884). */
 export const NATIVE_KINDS: Record<Exclude<SeriesKind, 'Custom'>, NativeKind> = {
-  Candlestick: 'candles',
+  Candlestick: CANDLE_TYPE,
   Bar: 'bars',
   Line: LINE_TYPE,
   Area: AREA_TYPE,
@@ -124,11 +125,15 @@ export function seriesLook(kind: NativeKind, options: Record<string, any>, forma
     },
   };
   const own = {
-    candles: () => ({
+    [CANDLE_TYPE]: () => ({
       upColor: color(options.upColor),
       downColor: color(options.downColor),
-      wickUpColor: color(options.wickUpColor, options.wickVisible !== false),
-      wickDownColor: color(options.wickDownColor, options.wickVisible !== false),
+      borderUpColor: color(options.borderUpColor),
+      borderDownColor: color(options.borderDownColor),
+      wickUpColor: color(options.wickUpColor),
+      wickDownColor: color(options.wickDownColor),
+      borderVisible: options.borderVisible,
+      wickVisible: options.wickVisible,
     }),
     bars: () => ({ upColor: color(options.upColor), downColor: color(options.downColor) }),
     [LINE_TYPE]: () => ({ color: color(options.color ?? options.topLineColor), ...line() }),
@@ -153,7 +158,7 @@ export function nativeItem(kind: NativeKind, item: DataItem): OhlcBar | ValuePoi
   // alphacharts packs a colour into a number, where 0 says the item has none: a clear black would be drawn in the
   // series' colour, so another clear colour stands for it.
   const own = color === undefined ? {} : { color: parseColor(color) === 0 ? 'rgba(0,0,1,0)' : color };
-  if (kind !== 'candles' && kind !== 'bars') return { time, value: item.value as number, ...own };
+  if (kind !== CANDLE_TYPE && kind !== 'bars') return { time, value: item.value as number, ...own };
   const { open, high, low, close } = item as unknown as OhlcBar;
   return { time, open, high: Math.max(open, high, low, close), low: Math.min(open, high, low, close), close, ...own };
 }
