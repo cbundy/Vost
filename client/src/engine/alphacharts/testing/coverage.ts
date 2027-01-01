@@ -12,11 +12,12 @@ export const OVERLAID: ReadonlySet<string> = new Set(['`addCustomSeries(view, op
 
 const NOT_YET: Record<string, (key: string) => boolean> = {
   Module: (key) => key === '`createSeriesMarkers`',
-  Chart: (key) => ['`addPane`', '`removePane`', '`panes`', '`paneSize`'].includes(key),
+  Chart: () => false,
   'Chart options': (key) => key.startsWith('`localization.') || key === '`timeScale.tickMarkFormatter`',
   'Time scale': () => false,
   // Each of these checks is of the right scale, the series' own.
   'Price scale': () => false,
+  Pane: () => false,
 };
 
 const MAIN_SERIES = [

@@ -32,6 +32,7 @@ import {
 } from '../webgl/options';
 import { formatCrosshairTime } from '../webgl/render/crosshairTime';
 import { chartLook, defined, NATIVE_KINDS, nativeItem, seriesLook, type NativeKind } from './look';
+import { Panes, type Pane } from './panes';
 import { Scales } from './scales';
 import { fromMs, toMs } from './time';
 
@@ -56,7 +57,7 @@ interface SeriesState {
   data: SeriesData;
   /** Every item given, whitespace included: alphacharts is sent those with something to draw. */
   items: DataItem[];
-  pane: number;
+  pane: Pane;
   native: Series<NativeKind>;
   changed: Set<Handler>;
   api: ISeriesApi<SeriesType>;
@@ -67,6 +68,7 @@ class Core {
   readonly options: ChartState;
   readonly store = new DataStore();
   readonly series: SeriesState[] = [];
+  readonly panes: Panes;
   readonly scales: Scales;
   readonly chart: Chart;
   removed = false;
@@ -86,7 +88,6 @@ class Core {
    */
   private blank: Series<'line'> | null = null;
   private blankTimes = new Set<number>();
-  private readonly paneApis: IPaneApi<Time>[] = [];
 
   constructor(container: HTMLElement, given: Record<string, any>) {
     this.options = defaultChartOptions(navigator.language);
@@ -116,10 +117,12 @@ class Core {
       const box = this.chart.element.getBoundingClientRect();
       const at = this.chart.region(event.clientX - box.left, event.clientY - box.top);
       if (at.kind !== 'priceAxis') return;
-      this.scales.release(at.pane, at.scaleId);
+      this.scales.release(this.panes.list[at.pane], at.scaleId);
       this.changed();
     }, true);
+    this.panes = new Panes(this.chart, this.element, (pane) => this.paneApi(pane));
     this.scales = new Scales(this);
+    this.addPane();
   }
 
   assertAlive(): void {
@@ -196,12 +199,12 @@ class Core {
   // Panes
 
   paneCount(): number {
-    return Math.max(1, this.plugin.paneCount);
+    return this.panes.list.length;
   }
 
   paneSize(index: number): { width: number; height: number } {
     this.sync();
-    if (index >= this.plugin.paneCount) return { width: 0, height: 0 };
+    if (index < 0 || index >= this.paneCount()) return { width: 0, height: 0 };
     return { width: this.chart.paneWidth(), height: this.plugin.paneView(index).height };
   }
 
@@ -212,18 +215,84 @@ class Core {
     return top;
   }
 
-  paneApi(index: number): IPaneApi<Time> {
-    return (this.paneApis[index] ??= {
-      paneIndex: () => index,
-      getHeight: () => this.paneSize(index).height,
-      getSeries: () => this.series.filter((s) => s.pane === index).map((s) => s.api),
-      priceScale: (id: string) => this.scales.api(index, id),
-      getStretchFactor: notImplemented('pane.getStretchFactor'),
-      setStretchFactor: notImplemented('pane.setStretchFactor'),
-      getHTMLElement: notImplemented('pane.getHTMLElement'),
+  addPane(preserveEmpty = false): Pane {
+    this.assertAlive();
+    const pane = this.panes.create(preserveEmpty);
+    this.panes.change(() => {
+      this.panes.list.push(pane);
+      this.panes.hold(pane);
+    });
+    this.changed();
+    return pane;
+  }
+
+  /** As lightweight-charts: the last pane stays, and an index of no pane is refused. */
+  removePane(index: number): void {
+    this.assertAlive();
+    if (this.paneCount() === 1) return;
+    const pane = this.panes.list[index];
+    if (!pane) throw new Error(`no pane ${index}`);
+    const gone = this.series.filter((s) => s.pane === pane);
+    this.panes.change(() => {
+      // Holds the pane's place until it is dropped: alphacharts drops a last pane with its last series.
+      this.panes.hold(pane);
+      for (const series of gone) this.forgetSeries(series);
+      this.dropPane(pane);
+    });
+    this.syncBlank();
+    this.changed();
+  }
+
+  /** Takes an emptied pane away and moves the series of the panes below it up. Only inside `panes.change`. */
+  private dropPane(pane: Pane): void {
+    const index = this.panes.list.indexOf(pane);
+    const below = this.panes.list.slice(index + 1);
+    // alphacharts makes a new scale where a series lands, so what is only on the old one is taken over first.
+    this.sync();
+    for (const series of this.series) {
+      if (below.includes(series.pane)) this.scales.keep(series.pane, series.options.priceScaleId);
+    }
+    this.panes.drop(pane);
+    below.forEach((moved, i) => {
+      const at = { pane: index + i } as Loose;
+      moved.holder?.applyOptions(at);
+      for (const series of this.series.filter((s) => s.pane === moved)) {
+        series.native.applyOptions(at);
+        this.scales.attach(moved, series.options.priceScaleId);
+      }
+    });
+  }
+
+  /** The box over a pane's plot, where the pane is now; null once the pane is gone. */
+  private paneElement(pane: Pane): HTMLElement | null {
+    const index = this.panes.list.indexOf(pane);
+    if (index < 0) return null;
+    this.placePane(pane, index);
+    return pane.element;
+  }
+
+  private placePane(pane: Pane, index: number): void {
+    const { width, height } = this.paneSize(index);
+    this.panes.place(pane, { x: this.chart.priceAxisWidth('left'), y: this.paneTop(index), width, height });
+  }
+
+  private paneApi(pane: Pane): IPaneApi<Time> {
+    const index = () => this.panes.list.indexOf(pane);
+    return {
+      paneIndex: index,
+      getHeight: () => this.paneSize(index()).height,
+      getSeries: () => this.series.filter((s) => s.pane === pane).map((s) => s.api),
+      priceScale: (id: string) => this.scales.api(pane, id),
+      getStretchFactor: () => this.panes.stretch(pane),
+      setStretchFactor: (stretch: number) => {
+        this.assertAlive();
+        this.panes.setStretch(pane, stretch);
+        this.changed();
+      },
+      getHTMLElement: () => this.paneElement(pane),
       attachPrimitive: notImplemented('pane.attachPrimitive'),
       detachPrimitive: notImplemented('pane.detachPrimitive'),
-    } as Loose);
+    } as Loose;
   }
 
   // Series
@@ -236,25 +305,30 @@ class Core {
     merge(options, definition.defaultOptions);
     mergeSeries(options, given);
     const kind = NATIVE_KINDS[type];
+    if (!(paneIndex >= 0)) throw new Error(`no pane ${paneIndex}`);
+    // As lightweight-charts: an index past the end makes one new pane.
+    const index = Math.min(paneIndex, this.paneCount());
+    const pane = this.panes.list[index] ?? this.panes.create();
     const state = {
       kind,
       options,
       data: this.store.createSeries(type),
       items: [] as DataItem[],
-      pane: paneIndex,
+      pane,
       changed: new Set<Handler>(),
     } as SeriesState;
-    const panes = this.plugin.paneCount;
-    state.native = this.chart.addSeries(kind, {
-      ...this.look(state),
-      pane: paneIndex,
-      autoscale: (range: { low: number; high: number } | null) => this.autoscale(state, range),
-    } as Loose) as Series<NativeKind>;
-    // alphacharts makes the first pane three times the others; lightweight-charts makes them all alike.
-    for (let i = panes; i < this.plugin.paneCount; i++) this.chart.setPaneStretch(i, 1);
+    this.panes.change(() => {
+      state.native = this.chart.addSeries(kind, {
+        ...this.look(state),
+        pane: index,
+        autoscale: (range: { low: number; high: number } | null) => this.autoscale(state, range),
+      } as Loose) as Series<NativeKind>;
+      if (index === this.paneCount()) this.panes.list.push(pane);
+      this.panes.unhold(pane);
+    });
     state.api = this.seriesApi(state);
     this.series.push(state);
-    this.scales.attach(state.pane, options.priceScaleId);
+    this.scales.attach(pane, options.priceScaleId);
     this.changed();
     return state;
   }
@@ -273,15 +347,27 @@ class Core {
     return info?.priceRange ? { low: info.priceRange.minValue, high: info.priceRange.maxValue } : null;
   }
 
+  /** As lightweight-charts: a pane the removal empties goes, unless it was added to stay or is the only one. */
   removeSeries(api: unknown): void {
     this.assertAlive();
-    const at = this.series.findIndex((s) => s.api === api);
-    if (at < 0) throw new Error('the series is not on this chart');
-    const [gone] = this.series.splice(at, 1);
-    this.store.removeSeries(gone.data);
-    this.chart.removeSeries(gone.native);
+    const gone = this.series.find((s) => s.api === api);
+    if (!gone) throw new Error('the series is not on this chart');
+    const { pane } = gone;
+    const empties = !this.series.some((s) => s !== gone && s.pane === pane);
+    this.panes.change(() => {
+      // Before the series goes: alphacharts drops a last pane with its last series.
+      if (empties) this.panes.hold(pane);
+      this.forgetSeries(gone);
+      if (empties && !pane.preserveEmpty && this.paneCount() > 1) this.dropPane(pane);
+    });
     this.syncBlank();
     this.changed();
+  }
+
+  private forgetSeries(series: SeriesState): void {
+    this.series.splice(this.series.indexOf(series), 1);
+    this.store.removeSeries(series.data);
+    this.chart.removeSeries(series.native);
   }
 
   /** A removed series must not put its times back on the axis. */
@@ -353,7 +439,7 @@ class Core {
       },
       priceScale: () => this.scales.api(state.pane, state.options.priceScaleId),
       priceFormatter: () => createPriceFormatter(state.options.priceFormat),
-      getPane: () => this.paneApi(state.pane),
+      getPane: () => state.pane.api,
       options: () => copyOptions(state.options),
       applyOptions: (change: Record<string, any>) => {
         this.assertHeld(state);
@@ -518,6 +604,7 @@ class Core {
       };
       changed(this.logicalRange, () => this.visibleLogicalRange());
       changed(this.timeRange, () => this.visibleTimeRange());
+      this.panes.list.forEach((pane, i) => this.placePane(pane, i));
       for (const handler of [...this.frameHandlers]) handler();
     });
   }
@@ -571,7 +658,7 @@ class Core {
     const x = this.chart.timeToX(toMs(time));
     const y = state.native.priceToCoordinate(price);
     if (x === undefined || !Number.isFinite(y)) return this.setCrosshair(null);
-    this.setCrosshair({ x: this.chart.priceAxisWidth('left') + x, y, pane: state.pane });
+    this.setCrosshair({ x: this.chart.priceAxisWidth('left') + x, y, pane: this.panes.list.indexOf(state.pane) });
   }
 
   /** The chart's canvases as one picture, drawn now: a WebGL canvas holds its picture only until the browser shows it. */
@@ -593,6 +680,7 @@ class Core {
   remove(): void {
     this.assertAlive();
     this.removed = true;
+    this.panes.remove();
     this.chart.remove();
     this.element.remove();
   }
@@ -624,12 +712,12 @@ export function createAlphaChart(container: string | HTMLElement, options: DeepP
   const api = {
     addSeries: (definition: unknown, given?: unknown, paneIndex?: number) => core.addSeries(definition, given, paneIndex).api,
     removeSeries: (series: unknown) => core.removeSeries(series),
-    panes: () => Array.from({ length: core.paneCount() }, (_, i) => core.paneApi(i)),
+    panes: () => core.panes.list.map((pane) => pane.api),
     paneSize: (index = 0) => core.paneSize(index),
     priceScale: (id: string, paneIndex = 0) => {
       core.assertAlive();
       if (paneIndex < 0 || paneIndex >= core.paneCount()) throw new Error(`no pane ${paneIndex}`);
-      return core.scales.api(paneIndex, id);
+      return core.scales.api(core.panes.list[paneIndex], id);
     },
     timeScale: () => timeScale,
     applyOptions: (change: Record<string, any>) => core.applyOptions(change),
@@ -649,8 +737,8 @@ export function createAlphaChart(container: string | HTMLElement, options: DeepP
       core.setCrosshair(null);
     },
     addCustomSeries: notImplemented('chart.addCustomSeries'),
-    addPane: notImplemented('chart.addPane'),
-    removePane: notImplemented('chart.removePane'),
+    addPane: (preserveEmpty?: boolean) => core.addPane(preserveEmpty).api,
+    removePane: (index: number) => core.removePane(index),
     swapPanes: notImplemented('chart.swapPanes'),
     subscribeDblClick: notImplemented('chart.subscribeDblClick'),
     unsubscribeDblClick: notImplemented('chart.unsubscribeDblClick'),

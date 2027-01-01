@@ -13,8 +13,8 @@ export const OVERLAID: ReadonlySet<string> = new Set(['`addCustomSeries(view, op
 const NOT_YET: Record<string, (key: string) => boolean> = {
   Module: (key) => key === '`createSeriesMarkers`',
   Chart: () => false,
-  'Chart options': (key) => key.startsWith('`localization.') || key === '`timeScale.tickMarkFormatter`',
-  'Time scale': (key) => key === 'Time scale: `applyOptions`',
+  'Chart options': () => false,
+  'Time scale': () => false,
   'Price scale': () => false,
   Pane: () => false,
   'Series options': (key) => !SERIES_OPTIONS.includes(key),
@@ -40,6 +40,7 @@ const SERIES_OPTIONS = [
   '`priceScaleId`',
   '`autoscaleInfoProvider`',
   '`visible`',
+  '`lastValueVisible`, `title`',
   '`priceFormat`',
   '`base`',
   '`baseValue`',
