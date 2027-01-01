@@ -72,9 +72,9 @@ a read that depends on the layout, so that coordinates and widths answer at once
 | `grid.vertLines.color` apart from `grid.horzLines.color` | One `theme.grid` | Cannot be built natively; the horizontal colour is drawn. A plugin cannot draw under the series |
 | `layout.panes.separatorColor` / `separatorHoverColor`, `rightPriceScale.borderColor`, `timeScale.borderColor` | One `theme.border`, no hover colour | Cannot be built apart; the price axis' colour is drawn for all |
 | `crosshair.vertLine` apart from `horzLine` | One line colour, style, width and label colour | Cannot be built apart; the vertical line's are drawn. `horzLine.labelVisible` is applied, `vertLine.labelVisible` is not |
-| `addPane`, `removePane`, `panes` | Panes come with the series on them; only trailing empty ones are dropped | #884: keep the pane list in the adapter, holding an empty pane with a hidden series, and move series with their `pane` option |
-| `getStretchFactor` / `setStretchFactor` | `setPaneStretch`, no getter | #884: native; read `chart.panes[i].stretch`, which a dragged separator changes |
-| `getHTMLElement` | No pane elements | #884: the adapter lays a box over each pane, as the FerroChart adapter does |
+| `addPane`, `removePane`, `panes` | Panes come with the series on them; only trailing empty ones are dropped | Built: the adapter keeps the pane list, holds a pane without an app series with a hidden series, and moves the series below a removed pane up with their `pane` option, taking each pane's stretch and price scales along |
+| `getStretchFactor` / `setStretchFactor` | `setPaneStretch`, no getter | Built natively; read off `chart.panes[i].stretch`, which a dragged separator changes |
+| `getHTMLElement` | No pane elements | Built: the adapter lays a box over each pane, with the helper the FerroChart adapter uses |
 | `handleScroll` / `handleScale` by input | `interaction.pan` / `zoom` / `kinetic` | Native, coarser: any scroll input on turns panning on, wheel or pinch turns zooming (and axis dragging) on |
 
 ## What else differs
@@ -83,13 +83,11 @@ a read that depends on the layout, so that coordinates and widths answer at once
   series, so that they stay on the time axis. A gap inside a line is joined over, not broken.
 - **Bars** whose high or low does not hold open and close are refused; the adapter widens what it hands over.
 - **Colours** must be `#hex` or `rgb()`; the adapter converts others through a canvas.
-- A chart with no series has no pane: no grid, axis or brand mark until the first one.
-- A series removed from a pane that is not the last leaves the pane empty.
 - `minBarSpacing`, `fixLeftEdge`, `fixRightEdge` and `shiftVisibleRangeOnNewBar` are not applied; a visible range set on
   a chart that is not on screen is lost.
 - alphacharts' keyboard keys are off, as lightweight-charts has none.
 
 ## What it takes from inside alphacharts
 
-`chart.setCrosshair` and `chart.panes` (a scale's `min`, `max`, `base`, `ranged`, `options`). A test in
-`chart.test.ts` fails if either moves, which is why the version is pinned.
+`chart.setCrosshair` and `chart.panes` (a scale's `min`, `max`, `base`, `ranged`, `options`) and `chart.panes[i].stretch`. A test
+in `chart.test.ts` fails if any of them moves, which is why the version is pinned.
