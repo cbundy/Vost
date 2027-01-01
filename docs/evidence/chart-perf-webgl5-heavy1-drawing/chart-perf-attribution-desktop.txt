@@ -1,0 +1,64 @@
+commit 088acceed99ceda4a45d24f9c44558c8e162b628
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 109 s
+page: CHART_PERF_PATH=/webgl5
+filtered: CHART_PERF_ONLY=heavy:1:idle,idle-countdown-off,draw-trend-line,drag-drawing
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 28 scripts of the source map build equal client/dist
+
+chart-perf-drag-drawing-desktop.cpuprofile: busy 1833 ms, idle 92 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	73.3 ms	4%
+  react	9.2 ms	1%
+  other	1749.5 ms	95%
+  time-to-position	0.0 ms	0.00%
+    1211.1 ms	[other] (program)
+    78.5 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    66.7 ms	[other] (garbage collector)
+    28.6 ms	[other] indexOf client/src/engine/webgl/model/dataStore.ts:179
+    27.3 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    24.8 ms	[other] rightSeries client/src/engine/tradecanvas/chart.ts:456
+    23.2 ms	[other] room client/src/engine/adapter/overlayCustomSeries.ts:131
+    19.3 ms	[other] (anonymous) client/src/engine/webgl/paintMesh.ts:77
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 1050 ms, idle 132 ms
+  lightweight-charts	1.2 ms	0%
+  chart code	47.0 ms	4%
+  react	8.7 ms	1%
+  other	993.2 ms	95%
+  time-to-position	0.6 ms	0.06%
+    601.5 ms	[other] (program)
+    54.3 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    26.0 ms	[other] (garbage collector)
+    21.5 ms	[other] indexOf client/src/engine/webgl/model/dataStore.ts:179
+    20.9 ms	[other] room client/src/engine/adapter/overlayCustomSeries.ts:131
+    20.2 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    18.1 ms	[other] rightSeries client/src/engine/tradecanvas/chart.ts:456
+    17.5 ms	[other] (anonymous) client/src/engine/webgl/paintMesh.ts:77
+
+chart-perf-idle-countdown-off-desktop.cpuprofile: busy 240 ms, idle 3158 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	0.0 ms	0%
+  react	0.0 ms	0%
+  other	240.3 ms	100%
+  time-to-position	0.0 ms	0.00%
+    235.4 ms	[other] (program)
+    4.2 ms	[other] requestAnimationFrame
+    0.6 ms	[other] (anonymous)
+
+chart-perf-idle-desktop.cpuprofile: busy 1037 ms, idle 2832 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	32.6 ms	3%
+  react	0.0 ms	0%
+  other	1004.1 ms	97%
+  time-to-position	0.0 ms	0.00%
+    698.5 ms	[other] (program)
+    89.8 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    39.7 ms	[other] (garbage collector)
+    17.1 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    12.1 ms	[other] j client/src/engine/webgl/paintMesh.ts:74
+    10.7 ms	[other] rightSeries client/src/engine/tradecanvas/chart.ts:456
+    9.7 ms	[other] (anonymous) client/src/engine/webgl/paintMesh.ts:77
+    8.4 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
