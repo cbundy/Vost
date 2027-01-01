@@ -188,6 +188,190 @@ describe('before FerroChart is ready', () => {
   });
 });
 
+describe('panes', () => {
+  const box = (element: HTMLElement) => {
+    const { left, top, width, height } = element.style;
+    return [left, top, width, height].map((length) => parseFloat(length));
+  };
+  /** The height of each pane and of its element, and where the element of the second starts. */
+  const expectOverPanes = (chart: IChartApi) => {
+    const [top, bottom] = chart.panes().map((pane) => pane.getHTMLElement()!);
+    for (const [i, element] of [top, bottom].entries()) {
+      const { width, height } = chart.paneSize(i);
+      expect(height).toBeGreaterThan(0);
+      expect(box(element)).toEqual([0, expect.any(Number), width, height]);
+    }
+    expect(box(top)[1]).toBe(0);
+    expect(box(bottom)[1]).toBeGreaterThanOrEqual(chart.paneSize(0).height);
+    expect(box(bottom)[1] + chart.paneSize(1).height).toBeLessThan(parseFloat(chart.chartElement().style.height));
+  };
+
+  /** happy-dom reports no size change, which is how FerroChart hears of one: this one reports what the test says. */
+  function watchSizes() {
+    const real = window.ResizeObserver;
+    const watched: ((width: number, height: number) => void)[] = [];
+    class Entry {
+      constructor(
+        readonly target: Element,
+        readonly contentRect: { width: number; height: number },
+      ) {}
+    }
+    const entryType = (globalThis as { ResizeObserverEntry?: unknown }).ResizeObserverEntry;
+    Object.assign(globalThis, {
+      ResizeObserverEntry: Entry,
+      ResizeObserver: class {
+        constructor(private readonly callback: (entries: Entry[], observer: unknown) => void) {}
+        observe(target: Element) {
+          watched.push((width, height) => this.callback([new Entry(target, { width, height })], this));
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    });
+    return {
+      resize: (width: number, height: number) => watched.forEach((report) => report(width, height)),
+      restore: () => void Object.assign(globalThis, { ResizeObserver: real, ResizeObserverEntry: entryType }),
+    };
+  }
+
+  it('gives each pane one element, laid over its plot and moved with it', async () => {
+    const sizes = watchSizes();
+    const { chart, element } = make();
+    chart.addSeries(LineSeries).setData(many(100, line));
+    chart.addSeries(LineSeries, {}, 1).setData(many(100, line));
+    const [top, bottom] = chart.panes();
+    const over = bottom.getHTMLElement()!;
+    expect(bottom.getHTMLElement()).toBe(over);
+    expect(over.parentElement).toBe(chart.chartElement());
+    expect(over.style.position).toBe('absolute');
+    expect(over.style.pointerEvents).toBe('none');
+    await dom.flush();
+    expectOverPanes(chart);
+
+    const before = box(over);
+    top.setStretchFactor(3);
+    await dom.flush();
+    expectOverPanes(chart);
+    expect(box(over)[1]).toBeGreaterThan(before[1]);
+    expect(box(over)[3]).toBeLessThan(before[3]);
+
+    chart.resize(600, 300);
+    sizes.resize(600, 300);
+    await dom.flush();
+    expect(box(over)[2]).toBe(chart.paneSize(1).width);
+    expect(box(over)[2]).toBeLessThan(before[2]);
+
+    // A frame that moves nothing writes nothing, as a legend watches the element.
+    const writes = vi.fn();
+    const watch = new MutationObserver(writes);
+    watch.observe(over, { attributes: true });
+    chart.applyOptions({ layout: { textColor: '#123456' } });
+    await dom.flush();
+    expect(writes).not.toHaveBeenCalled();
+    watch.disconnect();
+
+    chart.removePane(1);
+    expect(over.isConnected).toBe(false);
+    const kept = top.getHTMLElement()!;
+    expect(kept.isConnected).toBe(true);
+    chart.remove();
+    expect(element.contains(kept)).toBe(false);
+    expect(element.children).toHaveLength(0);
+    sizes.restore();
+  });
+
+  it('keeps a pane a series leaves empty only if it was added to be kept', async () => {
+    for (const [preserveEmpty, panes] of [
+      [true, 2],
+      [false, 1],
+    ] as const) {
+      const { chart } = make();
+      chart.addSeries(LineSeries).setData(many(10, line));
+      const pane = chart.addPane(preserveEmpty);
+      const over = pane.getHTMLElement()!;
+      await dom.flush();
+      expect(chart.panes()).toHaveLength(2);
+      const series = chart.addSeries(LineSeries, {}, 1);
+      series.setData(many(10, line));
+      chart.removeSeries(series);
+      await dom.flush();
+      expect(chart.panes()).toHaveLength(panes);
+      expect(coreOf(chart).fc!.panes()).toHaveLength(panes);
+      expect(over.isConnected).toBe(preserveEmpty);
+      chart.remove();
+    }
+  });
+
+  it('removes a pane with its series and renumbers the ones after it', async () => {
+    const { chart } = make();
+    chart.addSeries(LineSeries).setData(many(10, line));
+    const gone = chart.addSeries(LineSeries, {}, 1);
+    gone.setData(many(10, line, 100));
+    const after = chart.addSeries(LineSeries, {}, 2);
+    after.setData(many(10, line));
+    await dom.flush();
+    const removed = gone.getPane();
+    chart.setCrosshairPosition(105, time(105), gone);
+    chart.removePane(1);
+    await dom.flush();
+    expect(coreOf(chart).crosshair).toBeNull();
+    expect(() => chart.removeSeries(gone)).toThrow('not on this chart');
+    expect(after.getPane().paneIndex()).toBe(1);
+    expect(removed.paneIndex()).toBe(-1);
+    // Its series' times are off the axis too.
+    expect(ferroBars(chart)).toBe(10);
+    expect(coreOf(chart).fc!.panes()).toHaveLength(2);
+    // A handle kept on the removed pane asks FerroChart nothing.
+    removed.setStretchFactor(2);
+    removed.priceScale('right').applyOptions({ mode: 1 });
+    removed.priceScale('right').setVisibleRange({ from: 1, to: 2 });
+    expect(() => chart.removePane(2)).toThrow('no pane 2');
+    chart.remove();
+  });
+
+  it('removes the first pane as any other, and leaves the only one', async () => {
+    const errors = vi.spyOn(console, 'error');
+    for (const early of [false, true]) {
+      const { chart } = make();
+      chart.addSeries(LineSeries).setData(many(10, line));
+      const second = chart.addSeries(LineSeries, { title: 'second' }, 1);
+      second.setData(many(10, line));
+      if (!early) await dom.flush();
+      dom.takeText();
+      const removal = vi.spyOn(FerroChart.prototype, 'removePane');
+      chart.removePane(0);
+      await dom.flush();
+      // By its id, also when it was removed before FerroChart had named it.
+      expect(removal.mock.calls).toEqual([[expect.any(Number)]]);
+      removal.mockRestore();
+      expect(second.getPane().paneIndex()).toBe(0);
+      expect(coreOf(chart).fc!.panes()).toEqual([coreOf(chart).panes[0].id]);
+      expect(chart.paneSize(0).height).toBeGreaterThan(300);
+      expect(second.priceToCoordinate(105)).not.toBeNull();
+      expect(dom.takeText()).toContain('second');
+
+      chart.removePane(0);
+      expect(chart.panes()).toHaveLength(1);
+      chart.remove();
+    }
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it('gives a pane added before FerroChart is ready its place', async () => {
+    const { chart } = make();
+    const pane = chart.addPane();
+    const last = chart.addPane(true);
+    expect([pane.paneIndex(), last.paneIndex(), chart.panes().length]).toEqual([1, 2, 3]);
+    expect(coreOf(chart).fc).toBeNull();
+    await dom.flush();
+    expect([pane.paneIndex(), last.paneIndex()]).toEqual([1, 2]);
+    expect(coreOf(chart).fc!.panes()).toEqual(coreOf(chart).panes.map((state) => state.id));
+    expect(last.getHeight()).toBeGreaterThan(0);
+    chart.remove();
+  });
+});
+
 describe('what the shared checks do not reach yet', () => {
   it('applies the time scale’s barSpacing, maxBarSpacing and rightOffset', async () => {
     const { chart } = make();
