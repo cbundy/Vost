@@ -22,7 +22,8 @@ import {
 export const LINE_TYPE = 'vost-line';
 export const AREA_TYPE = 'vost-area';
 
-interface LineLook {
+/** The line options of a series type with a line. */
+export interface LineLook {
   lineWidth: number;
   lineStyle: LineStyle;
   lineType: LineType;
@@ -54,7 +55,8 @@ declare module '@alphacharts/core' {
   }
 }
 
-function lineBase(view: SeriesView, o: LineLook) {
+/** What our engine's line geometry takes, of all but the colours. */
+export function lineBase(view: SeriesView, o: LineLook) {
   return {
     points: seriesPoints(view, o.gap),
     barSpacing: view.time.spacing,
@@ -100,7 +102,7 @@ function strokeRuns(ctx: CanvasRenderingContext2D, runs: readonly Run[], input: 
 }
 
 /** The line over the runs, and the point markers. */
-function paintSeries(ctx: CanvasRenderingContext2D, input: LineInput, runs: readonly Run[]): void {
+export function paintSeries(ctx: CanvasRenderingContext2D, input: LineInput, runs: readonly Run[]): void {
   if (input.lineVisible !== false) strokeRuns(ctx, runs, input);
   if (!input.pointMarkersVisible) return;
   const { r, correction } = markerShape(markerRadius(input), input.dpr);
@@ -136,7 +138,7 @@ export function paintArea(ctx: CanvasRenderingContext2D, view: SeriesView, optio
   paintSeries(ctx, input, runs);
 }
 
-const LINE_DEFAULTS = { lineWidth: 3, lineStyle: 0, lineType: 0, lineVisible: true, pointMarkersVisible: false };
+export const LINE_DEFAULTS = { lineWidth: 3, lineStyle: 0, lineType: 0, lineVisible: true, pointMarkersVisible: false };
 
 export const LINE_SERIES: SeriesTypeDef<VostLineStyle> = {
   shape: 'value',

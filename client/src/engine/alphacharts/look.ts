@@ -4,6 +4,7 @@ import { CrosshairMode, LineStyle } from 'lightweight-charts';
 import type { PriceFormatter } from '../webgl/model/priceFormat';
 import type { DataItem, SeriesKind } from '../webgl/model/types';
 import type { ChartState } from '../webgl/options';
+import { BASELINE_TYPE } from './seriesTypes/baseline';
 import { AREA_TYPE, LINE_TYPE } from './seriesTypes/line';
 import { toMs } from './time';
 
@@ -86,16 +87,16 @@ export function chartLook(options: ChartState): ChartOptionsInput {
   };
 }
 
-export type NativeKind = 'candles' | 'bars' | typeof LINE_TYPE | typeof AREA_TYPE | 'histogram';
+export type NativeKind = 'candles' | 'bars' | typeof LINE_TYPE | typeof AREA_TYPE | typeof BASELINE_TYPE | 'histogram';
 
-/** alphacharts has no baseline series: one is drawn as a line until a series type of its own is registered (#884). */
+/** The alphacharts series type drawing each kind: the `vost-` ones are the adapter's own. */
 export const NATIVE_KINDS: Record<Exclude<SeriesKind, 'Custom'>, NativeKind> = {
   Candlestick: 'candles',
   Bar: 'bars',
   Line: LINE_TYPE,
   Area: AREA_TYPE,
   Histogram: 'histogram',
-  Baseline: LINE_TYPE,
+  Baseline: BASELINE_TYPE,
 };
 
 /** A series' options as those of the alphacharts series drawing it. */
@@ -131,11 +132,21 @@ export function seriesLook(kind: NativeKind, options: Record<string, any>, forma
       wickDownColor: color(options.wickDownColor, options.wickVisible !== false),
     }),
     bars: () => ({ upColor: color(options.upColor), downColor: color(options.downColor) }),
-    [LINE_TYPE]: () => ({ color: color(options.color ?? options.topLineColor), ...line() }),
+    [LINE_TYPE]: () => ({ color: color(options.color), ...line() }),
     [AREA_TYPE]: () => ({
       lineColor: color(options.lineColor),
       topColor: color(options.topColor),
       bottomColor: color(options.bottomColor),
+      ...line(),
+    }),
+    [BASELINE_TYPE]: () => ({
+      baseValue: options.baseValue?.price,
+      topLineColor: color(options.topLineColor),
+      topFillColor1: color(options.topFillColor1),
+      topFillColor2: color(options.topFillColor2),
+      bottomLineColor: color(options.bottomLineColor),
+      bottomFillColor1: color(options.bottomFillColor1),
+      bottomFillColor2: color(options.bottomFillColor2),
       ...line(),
     }),
     histogram: () => ({ color: color(options.color), base: options.base }),

@@ -44,6 +44,8 @@ const SERIES_OPTIONS = [
   '`autoscaleInfoProvider`',
   '`visible`',
   '`base`',
+  '`baseValue`',
+  '`topLineColor`, `topFillColor1`, `topFillColor2`, `bottomLineColor`, `bottomFillColor1`, `bottomFillColor2`',
   '`color`, `lineColor`, `topColor`, `bottomColor`',
   'per-bar colours in data items',
   '`lastValueVisible`, `title`',
