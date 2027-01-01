@@ -104,7 +104,8 @@ const harness: ConformanceHarness = {
       },
       pointer: {
         move: pointer(['pointerenter', 'mouseenter', 'pointermove', 'mousemove']),
-        click: pointer(['pointerdown', 'mousedown', 'pointerup', 'mouseup']),
+        // A browser follows a release with its `click`, which TapeDelta listens for.
+        click: pointer(['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']),
       },
       drawnText,
     };
@@ -113,19 +114,12 @@ const harness: ConformanceHarness = {
 
 /** What neither TapeDelta, through the adapter, nor the overlay delivers yet; `README.md` says of each what is missing. */
 const ABSENT = [
-  '`PriceScaleMode`',
   '`removeSeries`',
   '`addPane`',
   '`removePane`',
   '`paneSize`',
   '`priceScale(id, paneIndex)`',
-  '`subscribeClick` / `unsubscribeClick`',
-  '`setCrosshairPosition`',
-  '`clearCrosshairPosition`',
-  '`localization.timeFormatter`',
   '`handleScroll` / `handleScale`',
-  '`priceScale`',
-  '`priceFormat`',
   '`visible`',
   '`base`',
   '`lastValueVisible`, `title`',
@@ -135,9 +129,6 @@ const ABSENT = [
   'Time scale: `applyOptions`',
   'Time scale: `options`',
   'Price scale: `applyOptions`',
-  'Price scale: `options`',
-  'Price scale: `setVisibleRange`',
-  '`setAutoScale`',
   'Price scale: `width`',
 ];
 

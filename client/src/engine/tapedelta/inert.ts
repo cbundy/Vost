@@ -19,12 +19,11 @@ const named = (owner: string, members: string) => members.split(' ').map((member
 export const inertMembers: readonly string[] = [
   ...named(
     'chart',
-    'addPane removePane swapPanes subscribeClick unsubscribeClick subscribeDblClick ' +
-      'unsubscribeDblClick setCrosshairPosition clearCrosshairPosition horzBehaviour priceScale',
+    'addPane removePane swapPanes horzBehaviour',
   ),
   ...named('timeScale', 'scrollPosition scrollToPosition scrollToRealTime resetTimeScale subscribeSizeChange unsubscribeSizeChange'),
   // The series TapeDelta draws: its data, options and coordinates are mapped.
-  ...named('mainSeries', 'barsInLogicalRange priceScale moveToPane seriesOrder setSeriesOrder lastValueData pop'),
+  ...named('mainSeries', 'barsInLogicalRange moveToPane seriesOrder setSeriesOrder lastValueData pop'),
   // Every other series, and every pane and price scale.
   ...named(
     'series',
@@ -37,23 +36,18 @@ export const inertMembers: readonly string[] = [
     'getHeight setHeight moveTo paneIndex getSeries getHTMLElement priceScale setPreserveEmptyPane preserveEmptyPane ' +
       'getStretchFactor setStretchFactor addCustomSeries addSeries',
   ),
-  ...named('priceScale', 'applyOptions options width setVisibleRange getVisibleRange setAutoScale'),
 ];
 
-/** What TapeDelta does answer of its price pane's scale. */
-export type PricePaneScale = Pick<IPriceScaleApi, 'width' | 'getVisibleRange'>;
-
-/** A price scale that keeps its options and does nothing with them; the price pane's reads its width and prices. */
-export function inertPriceScale(pricePane?: PricePaneScale): IPriceScaleApi {
+/** A price scale of another series or pane: it keeps its options and does nothing with them. */
+export function inertPriceScale(): IPriceScaleApi {
   let own = { autoScale: true, mode: 0 as PriceScaleMode, invertScale: false, visible: true, scaleMargins: { top: 0.2, bottom: 0.1 } };
   return {
     applyOptions: (next) => void (own = { ...own, ...(next as typeof own) }),
     options: () => own as PriceScaleOptions,
-    width: pricePane?.width ?? (() => 0),
+    width: () => 0,
     setVisibleRange: () => {},
-    getVisibleRange: pricePane?.getVisibleRange ?? (() => null),
-    // The price pane's scale cannot be told, so it says what it says on its own.
-    setAutoScale: pricePane ? () => {} : (on) => void (own = { ...own, autoScale: on }),
+    getVisibleRange: () => null,
+    setAutoScale: (on) => void (own = { ...own, autoScale: on }),
   };
 }
 
