@@ -31,12 +31,21 @@ const lightweightCharts: ChartEngine = { createChart: lwcCreateChart, createSeri
 /** The browser cannot run the engine of this page: unlike a failed download, trying again cannot help. */
 export class ChartEngineUnavailableError extends Error {
   override name = 'ChartEngineUnavailableError';
+
+  constructor(
+    /** The page that asked for the engine, the engine and what it needs, as the screen in the app's place names them. */
+    readonly page: EnginePage,
+    readonly engine: string,
+    readonly needs: string,
+  ) {
+    super(`This browser gives ${engine} no ${needs}`);
+  }
 }
 
 /** Our own engine. The markers stay the library's plugin, which works on any series with its primitive API. */
 async function ownWebgl(): Promise<ChartEngine> {
   const { createWebglChart, webglSupported } = await import('../engine/webgl');
-  if (!webglSupported(document)) throw new ChartEngineUnavailableError('This browser gives no WebGL context');
+  if (!webglSupported(document)) throw new ChartEngineUnavailableError('/webgl', "Vost's own WebGL engine", 'WebGL');
   return { createChart: createWebglChart, createSeriesMarkers: lwcCreateSeriesMarkers };
 }
 
@@ -50,7 +59,7 @@ async function vela(): Promise<ChartEngine> {
 async function ferrochart(): Promise<ChartEngine> {
   const { ferroEngine, ferroSupported } = await import('../engine/ferrochart');
   if (!(await ferroSupported(navigator, document))) {
-    throw new ChartEngineUnavailableError('This browser gives neither WebGPU nor a WebGL2 context');
+    throw new ChartEngineUnavailableError('/webgl3', 'FerroChart', 'WebGPU or WebGL2');
   }
   return ferroEngine(lwcCreateSeriesMarkers);
 }

@@ -808,6 +808,15 @@ class Core {
     this.sync();
   }
 
+  /**
+   * FerroChart puts its logo, an element of its own beside the canvas, a little above the canvas' bottom, which here is
+   * the adapter's time axis: it is moved up to sit as far above the plot's bottom.
+   */
+  private liftLogo(): void {
+    const logo = this.element.querySelector<HTMLElement>('a[aria-label="FerroChart"]');
+    if (logo) logo.style.marginTop = `-${this.room.bottom}px`;
+  }
+
   private axesPane(pane: PaneState, rect: Area): AxesPane {
     return { rect, scales: pane.scales, series: this.series.filter((series) => series.pane === pane) };
   }
@@ -893,6 +902,7 @@ class Core {
     if (this.removed) return;
     // The frame may show other bars or a pane of another height, which the scales are fitted to.
     this.sync();
+    this.liftLogo();
     // The titles were placed while the frame was built, before it was known which bars it shows, and so was everything
     // on a scale of percentages, which are measured from one of them.
     const titles = this.titledTo !== this.lastShown() && this.series.some((s) => s.options.title);

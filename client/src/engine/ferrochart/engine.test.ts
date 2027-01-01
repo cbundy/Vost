@@ -184,4 +184,17 @@ describe('FerroChart under the overlay', () => {
       expect(heard.at(-1)!.hoveredObjectId).toBe(id);
     }
   });
+
+  // FerroChart places its logo from the canvas' bottom, which is the adapter's time axis and not the plot's edge.
+  it('keeps FerroChart’s logo above the time axis', async () => {
+    const { chart, element } = await mount();
+    const lift = () => element.querySelector<HTMLElement>('a[aria-label="FerroChart"]')!.style.marginTop;
+    const height = chart.timeScale().height();
+    expect(height).toBeGreaterThan(0);
+    expect(lift()).toBe(`-${height}px`);
+    chart.applyOptions({ layout: { fontSize: 24 } });
+    await dom.flush();
+    expect(chart.timeScale().height()).toBeGreaterThan(height);
+    expect(lift()).toBe(`-${chart.timeScale().height()}px`);
+  });
 });

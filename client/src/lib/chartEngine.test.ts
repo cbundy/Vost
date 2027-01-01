@@ -110,12 +110,17 @@ describe('the chosen engine', () => {
   });
   it('says so when the browser gives ferrochart neither WebGPU nor WebGL2', async () => {
     stubFerroBrowser({ webgpu: false, webgl2: false });
-    await expect(loadChartEngine('ferrochart')).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    const refused = loadChartEngine('ferrochart');
+    await expect(refused).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    // What the screen in the app's place says.
+    await expect(refused).rejects.toMatchObject({ page: '/webgl3', engine: 'FerroChart', needs: 'WebGPU or WebGL2' });
     expect(chartEngine()).toBe('lwc');
   });
   it('says so when the browser gives webgl no context', async () => {
     stubBrowser(false);
-    await expect(loadChartEngine('webgl')).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    const refused = loadChartEngine('webgl');
+    await expect(refused).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    await expect(refused).rejects.toMatchObject({ page: '/webgl', needs: 'WebGL' });
     expect(chartEngine()).toBe('lwc');
   });
   it('makes the charts and the markers once loaded', async () => {
