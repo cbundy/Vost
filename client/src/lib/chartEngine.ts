@@ -71,6 +71,13 @@ async function ferrochart(): Promise<ChartEngine> {
   return ferroEngine(lwcCreateSeriesMarkers);
 }
 
+/** alphacharts under the shared overlay. It draws with WebGL, or else on a 2D canvas. */
+async function alphacharts(): Promise<ChartEngine> {
+  const { alphaEngine, alphaSupported } = await import('../engine/alphacharts');
+  if (!alphaSupported(document)) throw new ChartEngineUnavailableError('/webgl4', 'alphacharts', 'WebGL or a 2D canvas');
+  return alphaEngine(lwcCreateSeriesMarkers);
+}
+
 /**
  * How to get the engine behind each id. An engine of its own is fetched here with a dynamic `import()`, so that only its
  * page downloads it; until it has one, its loader gives lightweight-charts. `chartEngine.test.ts` fails on a static
@@ -81,7 +88,7 @@ export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngi
   webgl: ownWebgl,
   vela,
   ferrochart,
-  alphacharts: () => Promise.resolve(lightweightCharts),
+  alphacharts,
   tradecanvas: () => Promise.resolve(lightweightCharts),
   tapedelta: tapeDelta,
 };
