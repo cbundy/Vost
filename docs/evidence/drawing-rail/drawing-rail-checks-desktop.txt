@@ -4,7 +4,7 @@ ok   a chevron at rest takes no click from the chart
 ok   the rail is white
 ok   the rest icon colour
 ok   the tooltip is at x 70 - 70
-ok   the tooltip is 30px tall and centred on its button - {"x":70,"y":360,"width":46,"height":30}
+ok   the tooltip is 30px tall and centred on its button - {"x":70,"y":448,"width":46,"height":30}
 ok   the hover fill and ink
 ok   the chevron shows on its hovered row
 ok   no native title is left on the rail
@@ -20,17 +20,44 @@ ok   Lines flyout fades in over 167ms and out over 100ms
 ok   a hovered row is filled and shows its star
 ok   a closing flyout is no menu
 ok   and takes no click
-ok   Annotations: no tooltip while the flyout is open
-ok   Annotations flyout: 2px clear of the rail border, level with its button - {"x":55,"y":357,"width":181,"height":533}
-ok   Annotations flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":389,"width":171,"height":36}
-ok   Annotations flyout fades in over 167ms and out over 100ms
+ok   Cursor: no tooltip while the flyout is open
+ok   Cursor flyout: 2px clear of the rail border, level with its button - {"x":55,"y":93,"width":160,"height":154}
+ok   Cursor flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":98,"width":150,"height":36}
+ok   Cursor flyout fades in over 167ms and out over 100ms
+ok   Fibonacci and Gann: no tooltip while the flyout is open
+ok   Fibonacci and Gann flyout: 2px clear of the rail border, level with its button - {"x":55,"y":181,"width":253,"height":609}
+ok   Fibonacci and Gann flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":213,"width":243,"height":36}
+ok   Fibonacci and Gann flyout fades in over 167ms and out over 100ms
+ok   Patterns: no tooltip while the flyout is open
+ok   Patterns flyout: 2px clear of the rail border, level with its button - {"x":55,"y":225,"width":251,"height":605}
+ok   Patterns flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":257,"width":241,"height":36}
+ok   Patterns flyout fades in over 167ms and out over 100ms
+ok   Forecasting: no tooltip while the flyout is open
+ok   Forecasting flyout: 2px clear of the rail border, level with its button - {"x":55,"y":269,"width":255,"height":533}
+ok   Forecasting flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":301,"width":245,"height":36}
+ok   Forecasting flyout fades in over 167ms and out over 100ms
+ok   Brush: no tooltip while the flyout is open
+ok   Brush flyout: 2px clear of the rail border, level with its button - {"x":55,"y":313,"width":160,"height":118}
+ok   Brush flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":318,"width":150,"height":36}
+ok   Brush flyout fades in over 167ms and out over 100ms
 ok   Shapes: no tooltip while the flyout is open
-ok   Shapes flyout: 2px clear of the rail border, level with its button - {"x":55,"y":247,"width":199,"height":645}
-ok   Shapes flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":279,"width":189,"height":36}
+ok   Shapes flyout: 2px clear of the rail border, level with its button - {"x":55,"y":357,"width":197,"height":393}
+ok   Shapes flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":389,"width":187,"height":36}
 ok   Shapes flyout fades in over 167ms and out over 100ms
+ok   Arrows: no tooltip while the flyout is open
+ok   Arrows flyout: 2px clear of the rail border, level with its button - {"x":55,"y":401,"width":199,"height":217}
+ok   Arrows flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":433,"width":189,"height":36}
+ok   Arrows flyout fades in over 167ms and out over 100ms
+ok   Text: no tooltip while the flyout is open
+ok   Text flyout: 2px clear of the rail border, level with its button - {"x":55,"y":287,"width":181,"height":605}
+ok   Text flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":319,"width":171,"height":36}
+ok   Text flyout fades in over 167ms and out over 100ms
+ok   the measure tooltip has its gesture chips
+ok   the measure has no chevron
+ok   the measure is pressed while it is the tool
 ok   the selected row is near black
 ok   a menu fades in over 133ms
-ok   Delete menu: at x 55, level with its button or kept on screen - {"x":55,"y":678,"width":216,"height":190}
+ok   Delete menu: at x 55, level with its button or kept on screen - {"x":55,"y":702,"width":216,"height":190}
 ok   Drawing options menu: at x 55, level with its button or kept on screen - {"x":55,"y":597,"width":201,"height":295}
 ok   .rail-tip.shown is part way through its fade - 0.4
 ok   .drawing-flyout.shown is part way through its fade - 0.36374
@@ -47,30 +74,34 @@ ok   a disabled button still has its tooltip
 ok   with reduced motion the flyout does not fade
 ok   and is gone at once
 ok   nor does the tooltip
-ok   one chevron per non-empty family - 8
-ok   Cursors shows Cross
-ok   Cursors has aria-pressed
+ok   one chevron per non-empty family - 9
+ok   Cursor shows Cross
+ok   Cursor has aria-pressed
 ok   Lines shows Trend line
 ok   Lines has aria-pressed
 ok   Fibonacci and Gann shows Fibonacci retracement
 ok   Fibonacci and Gann has aria-pressed
 ok   Patterns shows XABCD pattern
 ok   Patterns has aria-pressed
-ok   Forecasting and measurers shows Long position
-ok   Forecasting and measurers has aria-pressed
-ok   Shapes shows Brush
+ok   Forecasting shows Long position
+ok   Forecasting has aria-pressed
+ok   Brush shows Brush
+ok   Brush has aria-pressed
+ok   Shapes shows Rectangle
 ok   Shapes has aria-pressed
-ok   Annotations shows Text
-ok   Annotations has aria-pressed
-ok   Icons shows Icons
-ok   Icons has aria-pressed
+ok   Arrows shows Arrow marker
+ok   Arrows has aria-pressed
+ok   Text shows Text
+ok   Text has aria-pressed
 ok   Cross pressed at start
-ok   Magnet stays below the divider
-ok   Stay in drawing mode stays below the divider
-ok   Lock stays below the divider
-ok   Hide onchart indicators stays below the divider
-ok   Drawing options stays below the divider
-ok   Delete stays below the divider
+ok   two dividers
+ok   Measure is below the families
+ok   Magnet is below the families
+ok   Stay in drawing mode is below the families
+ok   Lock is below the families
+ok   Hide onchart indicators is below the families
+ok   Drawing options is below the families
+ok   Delete is below the families
 ok   Drag to place points, Draw by holding and Toolbar after drawing start checked
 ok   new drawings start on This chart only
 ok   the menu is inside the viewport - {"x":55,"y":597,"width":201,"height":295}
@@ -86,12 +117,12 @@ ok   the first chart has it
 ok   the second chart does not
 ok   a press where it would be selects nothing there
 ok   no drawings left
-ok   Cursors has the Cursors heading
-ok   Cursors lists tools - 4
-ok   Cursors items have a star
-ok   Cursors flyout is inside the viewport
+ok   Cursor lists tools - 4
+ok   Cursor items have a star
+ok   Cursor flyout is inside the viewport
 ok   Lines has the Lines heading
 ok   Lines has the Channels heading
+ok   Lines has the Pitchforks heading
 ok   Lines lists tools - 17
 ok   Lines items have a star
 ok   Lines flyout is inside the viewport
@@ -101,30 +132,35 @@ ok   Fibonacci and Gann lists tools - 15
 ok   Fibonacci and Gann items have a star
 ok   Fibonacci and Gann flyout is inside the viewport
 ok   Patterns has the Chart patterns heading
+ok   Patterns has the Elliott waves heading
 ok   Patterns has the Cycles heading
 ok   Patterns lists tools - 14
 ok   Patterns items have a star
 ok   Patterns flyout is inside the viewport
-ok   Forecasting and measurers has the Forecasting heading
-ok   Forecasting and measurers has the Volume-based heading
-ok   Forecasting and measurers has the Measurers heading
-ok   Forecasting and measurers lists tools - 13
-ok   Forecasting and measurers items have a star
-ok   Forecasting and measurers flyout is inside the viewport
-ok   Shapes has the Brushes heading
+ok   Forecasting has the Forecasting heading
+ok   Forecasting has the Volume-based heading
+ok   Forecasting has the Ranges heading
+ok   Forecasting lists tools - 12
+ok   Forecasting items have a star
+ok   Forecasting flyout is inside the viewport
+ok   Brush lists tools - 3
+ok   Brush items have a star
+ok   Brush flyout is inside the viewport
 ok   Shapes has the Shapes heading
-ok   Shapes lists tools - 16
+ok   Shapes has the Curves heading
+ok   Shapes lists tools - 9
 ok   Shapes items have a star
 ok   Shapes flyout is inside the viewport
-ok   Annotations has the Text heading
-ok   Annotations has the Notes heading
-ok   Annotations lists tools - 12
-ok   Annotations items have a star
-ok   Annotations flyout is inside the viewport
-ok   Icons has the Pictures heading
-ok   Icons lists tools - 3
-ok   Icons items have a star
-ok   Icons flyout is inside the viewport
+ok   Arrows has the Arrows heading
+ok   Arrows lists tools - 5
+ok   Arrows items have a star
+ok   Arrows flyout is inside the viewport
+ok   Text has the Text and notes heading
+ok   Text has the Labels heading
+ok   Text has the Content heading
+ok   Text lists tools - 14
+ok   Text items have a star
+ok   Text flyout is inside the viewport
 ok   only one flyout is open
 ok   an outside press closes it
 ok   focus starts on the current tool
@@ -137,7 +173,7 @@ ok   Escape closes it
 ok   focus is back on the group button
 ok   ArrowLeft closes it too
 ok   focus is back again
-ok   Enter picks Info line and closes the menu
+ok   Enter picks Extended line and closes the menu
 ok   Escape leaves the tool
 ok   a 1px divider above every section but the first - 0px,1px,1px
 ok   Trend line shows Alt+T
@@ -158,7 +194,7 @@ ok   Alt+V picks Vertical line
 ok   Alt+C picks Cross line
 ok   Alt+T does nothing in a text field
 ok   Alt+T picks Trend line
-ok   long press opened Shapes
+ok   long press opened Brush
 ok   the long press did not pick the tool
 ok   the menu closed
 ok   Lines shows Ray, pressed

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES, IMAGE_TOOL } from './drawingImages';
 import { railGroups, type RailEntry } from './drawingRail';
-import { entryTip, magnetTitle, shortcutKeys } from './railTooltip';
+import { entryTip, magnetTitle, measureTip, shortcutKeys } from './railTooltip';
 
 const entries = railGroups().flatMap((g) => g.entries);
 const byLabel = (label: string): RailEntry => {
@@ -30,6 +30,10 @@ describe('rail tooltip', () => {
     const image = entries.find((e) => e.toolId === IMAGE_TOOL)!;
     expect(entryTip(image, { imagesOff: true }, false).label).toBe(MESSAGES.unavailable);
     expect(entryTip(image, {}, false).label).toBe(image.label);
+  });
+
+  it('names the Shift+drag gesture on the measure, with its two chips', () => {
+    expect(measureTip()).toEqual({ label: 'Measure (Shift+drag on chart)', keys: ['Shift', 'Left Click'] });
   });
 
   it('names the state of the magnet', () => {

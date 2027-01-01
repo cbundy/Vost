@@ -1,6 +1,6 @@
 # Text and notes
 
-Six note tools sit in the Annotations family of the [drawing rail](drawings.md). **Text** and **Anchored text** (the Text section) are a note at a time and price and a note fixed on the chart's pane. **Note**, **Anchored note**, **Callout** and **Comment** (the Notes section) are described [below](#notes).
+Six note tools sit in the Text family of the [drawing rail](drawings.md), under **Text and notes** (Comment is under **Labels**). **Text** and **Anchored text** are a note at a time and price and a note fixed on the chart's pane. **Note**, **Anchored note**, **Callout** and **Comment** are described [below](#notes).
 
 ## Typing a note
 
@@ -39,7 +39,7 @@ Anchored text keeps its spot on the pane, whatever the chart does: panning, zoom
 
 ## Table
 
-The **Table** tool (in the Annotations flyout, under Text) puts a grid of text cells on the chart. A table shows under the pointer until you click or tap: it is placed with two rows and two columns, and the first cell opens for typing at once.
+The **Table** tool (in the Text list, under Text and notes) puts a grid of text cells on the chart. A table shows under the pointer until you click or tap: it is placed with two rows and two columns, and the first cell opens for typing at once.
 
 - **Type in a cell**: double-click it (double tap on a touch screen). **Tab** saves the cell and moves to the next one, wrapping to the next row, **Shift+Tab** to the previous one, and Tab from the last cell saves and closes. **Ctrl+Enter** or clicking away saves, **Escape** cancels. A cell may be empty; the table stays.
 - **Add and remove rows and columns**: right-click a cell for **Add row below**, **Add column right**, **Delete row** and **Delete column**. Or open the settings (Shift+double-click) and set **Rows** and **Columns** (1 to 20 each); new cells are added at the end and removed ones come off the end.
@@ -54,7 +54,7 @@ Every edit, a cell, a row or a column, is one undo step, and tables are saved wi
 
 ## Notes
 
-The Notes section has eight tools. Four of them carry text like Text does (Note, Anchored note, Callout and Comment): they are typed, edited, styled and saved the same way, and their settings have the same Text tab. They start as white 14 pixel text on a blue box, wrapped at 240 pixels. On the Style tab you set the box's background colour and opacity and its border colour.
+There are eight note and marker tools (Flag mark is in the Arrows list, the others in the Text list). Four of them carry text like Text does (Note, Anchored note, Callout and Comment): they are typed, edited, styled and saved the same way, and their settings have the same Text tab. They start as white 14 pixel text on a blue box, wrapped at 240 pixels. On the Style tab you set the box's background colour and opacity and its border colour.
 
 ### Note and Anchored note
 
@@ -115,7 +115,7 @@ All the note tools and price markers are saved on the server with the other draw
 
 ## Icons, emojis and stickers
 
-The **Icons** family on the rail holds three tools that place a small picture on the chart: **Icons** (simple line icons in a colour you choose), **Emojis** (full-colour emoji) and **Stickers** (larger full-colour pictures). They are bundled with the app, so nothing is fetched from the internet; their sources and licences are listed in [third-party notices](../third-party-notices.md).
+The **Content** section of the Text family holds three tools that place a small picture on the chart: **Icons** (simple line icons in a colour you choose), **Emojis** (full-colour emoji) and **Stickers** (larger full-colour pictures). They are bundled with the app, so nothing is fetched from the internet; their sources and licences are listed in [third-party notices](../third-party-notices.md).
 
 Picking one of the tools, from the rail or the favourites bar, opens a picker:
 
@@ -137,7 +137,7 @@ Double-click a picture to open its settings: **Size** in pixels (8 to 512; 40 fo
 
 ## Image
 
-The **Image** tool (in the Annotations flyout, in its own **Content** section) puts a picture on the chart. Picking it opens a file chooser for a PNG, JPEG, GIF or WebP picture of up to 5 MB. While the tool is picked you can also paste a picture from the system clipboard (Ctrl+V; with no picture on it Ctrl+V pastes the copied drawings as always) or drop a file on the chart.
+The **Image** tool (in the Text list, in its **Content** section) puts a picture on the chart. Picking it opens a file chooser for a PNG, JPEG, GIF or WebP picture of up to 5 MB. While the tool is picked you can also paste a picture from the system clipboard (Ctrl+V; with no picture on it Ctrl+V pastes the copied drawings as always) or drop a file on the chart.
 
 - **Place**: click or tap to put the picture's top-left corner there at its natural size, scaled down to fit within half the chart. Or press, drag and release to set its box: the picture keeps its ratio and shows live while you drag; hold **Shift** to free the ratio (on a desktop). **Escape** or picking another tool drops the picture before it is placed.
 - **Move and resize**: drag the picture, or one of its four corner handles. A corner drag keeps the ratio, and **Shift** frees it; with **Keep ratio** off in the settings a corner drag is always free.

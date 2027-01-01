@@ -11,8 +11,8 @@ import type { DrawingTool } from './types';
 export const arrowMarker: DrawingTool = {
   id: 'arrowMarker',
   label: 'Arrow marker',
-  group: 'shapes',
-  section: 'Shapes',
+  group: 'arrows',
+  section: 'Arrows',
   icon: (
     <Svg>
       <path d="M3 12h17M13 5l7 7-7 7" />

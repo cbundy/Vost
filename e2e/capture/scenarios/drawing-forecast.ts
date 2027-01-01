@@ -7,7 +7,7 @@ import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown> };
 
-const FAMILY = 'Forecasting and measurers';
+const FAMILY = 'Forecasting';
 
 export const drawingForecast: Scenario = {
   name: 'drawing-forecast',

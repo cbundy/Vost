@@ -14,7 +14,7 @@ const TOOLS = [
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
-const GROUP = 'Forecasting and measurers';
+const GROUP = 'Forecasting';
 
 export const drawingVolume: Scenario = {
   name: 'drawing-volume',
@@ -98,7 +98,7 @@ export const drawingVolume: Scenario = {
     await ctx.waitForChart();
 
     if (!narrow) {
-      await ctx.step('the Volume-based section is in the Forecasting and measurers flyout', async () => {
+      await ctx.step('the Volume-based section is in the Forecasting flyout', async () => {
         await clickChevron(rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }));
         check('section heading', await page.getByText('Volume-based', { exact: true }).isVisible());
         await ctx.screenshot('flyout');

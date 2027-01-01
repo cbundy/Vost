@@ -11,7 +11,7 @@ const OLD_DB = `indexedDB.databases().then((l) => l.some((d) => d.name === 'vost
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; image?: { key: string; w: number; h: number }; style?: Record<string, unknown> };
 
-const GROUP = 'Annotations';
+const GROUP = 'Text';
 
 function chunk(type: string, data: Buffer): Buffer {
   const len = Buffer.alloc(4);

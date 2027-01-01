@@ -60,7 +60,7 @@ function draw(ctx: CanvasRenderingContext2D, pts: Pt[], view: ToolView): void {
 export const image: DrawingTool = {
   id: 'image',
   label: 'Image',
-  group: 'annotations',
+  group: 'text',
   section: 'Content',
   icon: (
     <Svg>

@@ -40,8 +40,8 @@ export function originOf(p: Pt, layout: TableLayout, view: Pick<ToolView, 'width
 export const table: DrawingTool = {
   id: 'table',
   label: 'Table',
-  group: 'annotations',
-  section: 'Text',
+  group: 'text',
+  section: 'Text and notes',
   icon: (
     <Svg>
       <path d="M5 6h14v12H5zM5 10h14M5 14h14M10 6v12M15 6v12" />

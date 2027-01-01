@@ -13,9 +13,9 @@ const ctx = () => new Proxy({}, { get: () => () => {}, set: () => true }) as unk
 const a = { x: 50, y: 60 };
 
 describe('table tool', () => {
-  it('is a cell tool in the Text section of Annotations with one anchor, after Anchored text, and not a text tool', () => {
-    expect(table.group).toBe('annotations');
-    expect(table.section).toBe('Text');
+  it('is a cell tool in the Text and notes section with one anchor, after Callout, and not a text tool', () => {
+    expect(table.group).toBe('text');
+    expect(table.section).toBe('Text and notes');
     expect(table.anchors).toBe(1);
     expect(table.cells).toBe(true);
     expect(table.text).toBeUndefined();
@@ -23,7 +23,7 @@ describe('table tool', () => {
     expect(CELL_TOOLS.has('table')).toBe(true);
     expect(ANCHOR_COUNTS.table).toBe(1);
     const ids = TOOLS.map((t) => t.id);
-    expect(ids.indexOf('table')).toBe(ids.indexOf('anchoredText') + 1);
+    expect(ids.indexOf('table')).toBe(ids.indexOf('callout') + 1);
   });
   it('has defaults that validate, wrap off, no header and a 1 px border', () => {
     for (const f of table.settings!) expect(validateValue(f, f.default), f.key).toBeDefined();

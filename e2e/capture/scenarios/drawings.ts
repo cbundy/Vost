@@ -15,14 +15,13 @@ const FIB = [{ x: 0.55, y: 0.15 }, { x: 0.75, y: 0.45 }];
 
 /** The rail family (its flyout) each tool sits in. */
 const GROUP_OF: Record<string, string> = {
-  Cross: 'Cursors',
+  Cross: 'Cursor',
   'Trend line': 'Lines',
   'Horizontal line': 'Lines',
   Ray: 'Lines',
   Rectangle: 'Shapes',
   'Fibonacci retracement': 'Fibonacci and Gann',
-  Text: 'Annotations',
-  Measure: 'Forecasting and measurers',
+  Text: 'Text',
 };
 
 export const drawings: Scenario = {
@@ -60,14 +59,18 @@ export const drawings: Scenario = {
         check('chart starts at the rail', Math.abs(b.x - (r.x + r.width)) < 1, `rail ${r.width}, chart x=${b.x}`);
         await ctx.screenshot('narrow');
       });
-      const pick = (name: string) => pickRailTool(page, GROUP_OF[name], name, { touch: true });
+      /** The measure has a button of its own; every other tool is picked from its family. */
+      const pick = async (name: string) => {
+        if (name === 'Measure') await rail.getByRole('button', { name, exact: true }).tap();
+        else await pickRailTool(page, GROUP_OF[name], name, { touch: true });
+      };
       await ctx.step('the rail holds every entry: a long press opens a family or the magnet, a tap opens Delete, a tap outside or Escape closes', async () => {
-        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text', 'Measure']) {
+        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text']) {
           const flyout = await openFamily(page, GROUP_OF[name], { touch: true });
           check(`rail has ${name}`, await flyout.getByRole('menuitemradio', { name, exact: true }).isVisible());
           await tapOutside(page);
         }
-        for (const name of ['Stay in drawing mode', 'Lock', 'Hide onchart indicators']) check(`rail has ${name}`, await rail.getByRole('button', { name, exact: true }).isVisible());
+        for (const name of ['Measure', 'Stay in drawing mode', 'Lock', 'Hide onchart indicators']) check(`rail has ${name}`, await rail.getByRole('button', { name, exact: true }).isVisible());
         await longPress(page, rail.getByRole('button', { name: 'Magnet', exact: true }));
         const magnet = page.getByRole('menu', { name: 'Magnet modes' });
         await magnet.waitFor();

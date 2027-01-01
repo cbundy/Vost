@@ -7,8 +7,8 @@ import type { DrawingTool } from './types';
 export const text: DrawingTool = {
   id: 'text',
   label: 'Text',
-  group: 'annotations',
-  section: 'Text',
+  group: 'text',
+  section: 'Text and notes',
   icon: (
     <Svg>
       <path d="M5 6V5h14v1M12 5v14M9 19h6" />

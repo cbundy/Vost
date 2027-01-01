@@ -54,8 +54,8 @@ export function measureText(view: Pick<ToolView, 'anchors' | 'times' | 'candles'
 export const measure: DrawingTool = {
   id: 'measure',
   label: 'Measure',
-  group: 'forecast-measure',
-  section: 'Measurers',
+  group: 'measure',
+  section: 'Measure',
   icon: (
     <Svg>
       <path d="M3 16 16 3l5 5L8 21z" />

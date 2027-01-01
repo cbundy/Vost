@@ -17,7 +17,7 @@ const finiteAnchors = (anchors: readonly { time: number; price: number }[]) => a
 export const projection: DrawingTool = {
   id: 'projection',
   label: 'Projection',
-  group: 'forecast-measure',
+  group: 'forecasting',
   section: 'Forecasting',
   icon: (
     <Svg>

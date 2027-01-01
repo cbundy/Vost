@@ -29,11 +29,11 @@ describe('registration', () => {
   it('sits in Forecasting right after the short position and before the measure', () => {
     const ids = TOOLS.map((t) => t.id);
     expect(ids.indexOf('forecast')).toBe(ids.indexOf('shortPosition') + 1);
-    expect(ids.indexOf('projection')).toBe(ids.indexOf('shortPosition') + 2);
+    expect(ids.indexOf('projection')).toBe(ids.indexOf('barsPattern') + 1);
     expect(ids.indexOf('projection')).toBeLessThan(ids.indexOf('measure'));
     expect([forecast, projection].map((t) => [t.id, t.label, t.group, t.section, t.anchors])).toEqual([
-      ['forecast', 'Forecast', 'forecast-measure', 'Forecasting', 2],
-      ['projection', 'Projection', 'forecast-measure', 'Forecasting', 3],
+      ['forecast', 'Forecast', 'forecasting', 'Forecasting', 2],
+      ['projection', 'Projection', 'forecasting', 'Forecasting', 3],
     ]);
   });
 });

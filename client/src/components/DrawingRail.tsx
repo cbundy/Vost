@@ -8,6 +8,7 @@ import {
   groupEntry,
   groupPressed,
   MAGNET_MODES,
+  MEASURE_ENTRY,
   railGroups,
   type CursorKind,
   type MagnetMode,
@@ -18,7 +19,7 @@ import { IMAGE_TOOL } from '../lib/drawingImages';
 import { eyeState, type HideTarget } from '../lib/hideMenu';
 import type { ScopeKind } from '../lib/drawings';
 import { IS_MAC } from '../lib/layoutKeys';
-import { entryTip, entryTitle, magnetTitle } from '../lib/railTooltip';
+import { entryTip, entryTitle, magnetTitle, measureTip } from '../lib/railTooltip';
 import { removeItems, type RemoveCounts, type RemoveKind } from '../lib/removeMenu';
 import { DrawingFlyout } from './DrawingFlyout';
 import { DrawingOptionsMenu } from './DrawingOptionsMenu';
@@ -449,6 +450,32 @@ function HideButton({ c }: { c: DrawingControls }) {
   );
 }
 
+/** The measure: a plain button that picks it. */
+function MeasureButton({ c }: { c: DrawingControls }) {
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const slot = useRailSlot(btnRef);
+  const pressed = entryPressed(MEASURE_ENTRY, c.tool, c.cursorKind);
+  const tip = measureTip();
+  return (
+    <div className="rail-group" data-rail-group="measure" style={slot.style} {...slot.slot}>
+      <button
+        ref={btnRef}
+        type="button"
+        className={`ghost icon rail-btn${pressed ? ' active' : ''}`}
+        data-tip={tip.label}
+        {...slot.trigger}
+        aria-label={MEASURE_ENTRY.label}
+        aria-pressed={pressed}
+        disabled={entryDisabled(MEASURE_ENTRY, c)}
+        onClick={() => c.onPick(MEASURE_ENTRY)}
+      >
+        {entryIcon(MEASURE_ENTRY)}
+      </button>
+      <RailTooltip slot={slot} tip={tip} />
+    </div>
+  );
+}
+
 /** One family on the rail: the button of its last tool, a chevron and, when open, the flyout. */
 function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c: DrawingControls; open: boolean; onOpen: () => void; onClose: () => void }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -536,7 +563,7 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
   );
 }
 
-/** The vertical rail at the chart's left edge: one button per tool family with a flyout, then the switches. */
+/** The vertical rail at the chart's left edge: one button per tool family with a flyout, then the measure and the switches. */
 export function DrawingRail(c: DrawingControls) {
   const groups = railGroups();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -546,12 +573,14 @@ export function DrawingRail(c: DrawingControls) {
         <GroupButton key={g.id} group={g} c={c} open={openId === g.id} onOpen={() => setOpenId(g.id)} onClose={() => setOpenId((cur) => (cur === g.id ? null : cur))} />
       ))}
       <div className="rail-divider" role="separator" />
+      <MeasureButton c={c} />
       <MagnetButton c={c} />
       {toggleList(c).map((t) => (
         <RailSwitch key={t.id} toggle={t} />
       ))}
       <HideButton c={c} />
       <OptionsButton c={c} />
+      <div className="rail-divider" role="separator" />
       <RemoveButton c={c} />
     </div>
   );

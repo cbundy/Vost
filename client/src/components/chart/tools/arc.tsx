@@ -9,7 +9,7 @@ export const arc: DrawingTool = {
   id: 'arc',
   label: 'Arc',
   group: 'shapes',
-  section: 'Shapes',
+  section: 'Curves',
   icon: (
     <Svg>
       <path d="M4 17a8 10 0 0 1 16 0" />

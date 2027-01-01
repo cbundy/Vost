@@ -39,8 +39,8 @@ const axisLabels: DrawingTool['axisLabels'] = (anchors, _style, selected) => {
 export const path: DrawingTool = {
   id: 'path',
   label: 'Path',
-  group: 'shapes',
-  section: 'Shapes',
+  group: 'brush',
+  section: '',
   icon: (
     <Svg>
       <circle cx="5" cy="19" r="2.5" />
@@ -84,7 +84,7 @@ export const polyline: DrawingTool = {
   id: 'polyline',
   label: 'Polyline',
   group: 'shapes',
-  section: 'Shapes',
+  section: 'Curves',
   icon: (
     <Svg>
       <polygon points="5,17 7,7 14,5 19,12 15,18" />

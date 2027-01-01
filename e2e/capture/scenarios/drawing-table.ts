@@ -5,7 +5,7 @@ import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; cells?: string[][]; style?: Record<string, unknown> };
 
-const GROUP = 'Annotations';
+const GROUP = 'Text';
 
 export const drawingTable: Scenario = {
   name: 'drawing-table',

@@ -32,7 +32,7 @@ describe.each([
 ] as const)('$id', (tool, pts, id, label) => {
   const v = view(tool);
   it('is registered in Forecasting before the measure, with three anchors placed by one click', () => {
-    expect([tool.id, tool.label, tool.group, tool.section]).toEqual([id, label, 'forecast-measure', 'Forecasting']);
+    expect([tool.id, tool.label, tool.group, tool.section]).toEqual([id, label, 'forecasting', 'Forecasting']);
     expect(tool.anchors).toBe(3);
     expect(tool.placed).toBe(1);
     expect(tool.hoverPreview).toBe(true);

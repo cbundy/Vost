@@ -13,8 +13,8 @@ function arrowMark(dir: MarkDirection): DrawingTool {
   return {
     id: up ? 'arrowMarkUp' : 'arrowMarkDown',
     label: up ? 'Arrow mark up' : 'Arrow mark down',
-    group: 'shapes',
-    section: 'Shapes',
+    group: 'arrows',
+    section: 'Arrows',
     icon: (
       <Svg>
         <path d={up ? 'M12 4l6 7h-4v9h-4v-9H6z' : 'M12 20l6-7h-4V4h-4v9H6z'} />

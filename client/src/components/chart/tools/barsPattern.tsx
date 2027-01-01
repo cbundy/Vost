@@ -61,7 +61,7 @@ function layout(pts: Pt[], view: ToolView): Layout | null {
 export const barsPattern: DrawingTool = {
   id: 'barsPattern',
   label: 'Bars pattern',
-  group: 'forecast-measure',
+  group: 'forecasting',
   section: 'Forecasting',
   icon: (
     <Svg>

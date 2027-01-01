@@ -5,7 +5,7 @@ import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; glyph?: string; style?: Record<string, unknown> };
 
-const GROUP = 'Icons';
+const GROUP = 'Text';
 
 export const drawingIcons: Scenario = {
   name: 'drawing-icons',

@@ -22,6 +22,11 @@ export function entryTip(e: RailEntry, c: { imagesOff?: boolean }, mac: boolean)
   return { label: entryTitle(e, c), keys: letter ? shortcutKeys(`Alt+${letter}`, mac) : [] };
 }
 
+/** The measure's tooltip names the gesture that measures without picking it (toolbar reference, still 0050). */
+export function measureTip(): RailTip {
+  return { label: 'Measure (Shift+drag on chart)', keys: ['Shift', 'Left Click'] };
+}
+
 /** The magnet's label names its state. */
 export function magnetTitle(mode: MagnetMode): string {
   return `Magnet: ${MAGNET_MODES.find((m) => m.mode === mode)!.label}`;

@@ -23,7 +23,7 @@ export function forecastState(anchors: readonly { time: number; price: number }[
 export const forecast: DrawingTool = {
   id: 'forecast',
   label: 'Forecast',
-  group: 'forecast-measure',
+  group: 'forecasting',
   section: 'Forecasting',
   icon: (
     <Svg>

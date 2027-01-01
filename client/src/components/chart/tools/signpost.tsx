@@ -44,8 +44,8 @@ function shapeOf(anchor: Pt, view: ToolView) {
 export const signpost: DrawingTool = {
   id: 'signpost',
   label: 'Signpost',
-  group: 'annotations',
-  section: 'Notes',
+  group: 'text',
+  section: 'Labels',
   icon: (
     <Svg>
       <path d="M12 3v18M6 5h10l3 3-3 3H6zM8 14h10v5H8z" />

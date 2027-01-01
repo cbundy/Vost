@@ -2,8 +2,6 @@ import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickRailTool } from '../rail.ts';
 
-const FAMILY = 'Forecasting and measurers';
-
 export const drawingMeasure: Scenario = {
   name: 'drawing-measure',
   touch: ['narrow'],
@@ -29,7 +27,14 @@ export const drawingMeasure: Scenario = {
       if (!b) throw new Error('chart container has no box');
       return { x: b.x + b.width * fx, y: b.y + b.height * fy };
     };
-    const pickTool = (name: string, family = FAMILY) => pickRailTool(page, family, name, { touch: narrow });
+    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
+    /** Picks the measure by its own button, any other tool through its family. */
+    const pickTool = async (name: string, family?: string) => {
+      if (family) return pickRailTool(page, family, name, { touch: narrow });
+      const btn = rail.getByRole('button', { name, exact: true });
+      if (narrow) await btn.tap();
+      else await btn.click();
+    };
     /** The Light look, without the bar countdown: its ticking changes the price axis, so no two shots would compare. */
     const lightLook = async () => {
       await ctx.settings.put('prefs.v1', { ...((await ctx.settings.get('prefs.v1')) as object), mode: 'light', barCountdown: false });

@@ -1,6 +1,6 @@
 # Forecasting and measuring tools
 
-The **Forecasting and measurers** family of the [drawing rail](drawings.md) holds the **Long position**, **Short position**, **Forecast**, **Projection**, **Bars pattern** and **Ghost feed** tools (the Forecasting section) and the **Price range**, **Date range**, **Date and price range** and **Measure** tools (the Measurers section; the temporary Measure is described in [Drawings](drawings.md), the saved range tools [below](#measurers)).
+The **Forecasting** family of the [drawing rail](drawings.md) holds the **Long position**, **Short position**, **Forecast**, **Projection**, **Bars pattern** and **Ghost feed** tools (the Forecasting section) and the **Price range**, **Date range** and **Date and price range** tools (the Ranges section, [below](#measurers)). The temporary **Measure** has its own button on the rail and is described in [Drawings](drawings.md#tools).
 
 ## Positions
 
