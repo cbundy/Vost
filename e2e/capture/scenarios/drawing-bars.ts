@@ -145,7 +145,9 @@ export const drawingBars: Scenario = {
       });
     }
 
-    const g = [await at({ x: 0.62, y: 0.7 }), await at({ x: 0.72, y: 0.4 }), await at({ x: 0.82, y: 0.5 }), await at({ x: 0.92, y: 0.25 })];
+    // A phone's chart ends in its price scale sooner, so the ghost feed starts further left there.
+    const gx = narrow ? 0.45 : 0.62;
+    const g = [await at({ x: gx, y: 0.7 }), await at({ x: gx + 0.1, y: 0.4 }), await at({ x: gx + 0.2, y: 0.5 }), await at({ x: gx + 0.3, y: 0.25 })];
     await ctx.step('Ghost feed: point by point, ended by a double-click', async () => {
       await pickTool('Ghost feed');
       await tap(g[0]);

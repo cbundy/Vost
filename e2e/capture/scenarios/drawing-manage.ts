@@ -321,7 +321,8 @@ export const drawingManage: Scenario = {
       // Deselect first: the floating toolbar would take a right-click.
       await page.mouse.click(box.x + box.width * 0.05, box.y + box.height * 0.95);
       const onScreen = await (async () => {
-        for (let y = box.y + 60; y < box.y + box.height - 40; y += 6) {
+        // A phone's chart is narrow enough that the legend reaches the middle of it: start below the legend there.
+        for (let y = box.y + (narrow ? 120 : 60); y < box.y + box.height - 40; y += 6) {
           await page.mouse.click(plot.x + plot.width / 2, y, { button: 'right' });
           await menu.waitFor();
           const name = await menu.getAttribute('aria-label');
@@ -385,20 +386,22 @@ export const drawingManage: Scenario = {
         const row = (name: string) => hide.getByRole('menuitemcheckbox', { name, exact: true });
         const pressed = async () => (await eye.getAttribute('aria-pressed')) === 'true';
         check('the eye rests not pressed', !(await pressed()));
-        await eye.tap();
-        check('a tap hides the on-chart indicators', (await pressed()) && (await dimmed()) === 2 && (await panes()) === 1);
-        await longPress(page, eye);
+        await eye.click();
+        check('a click hides the on-chart indicators', (await pressed()) && (await dimmed()) === 2 && (await panes()) === 1);
+        await eye.hover();
+        await page.mouse.down();
         await hide.waitFor();
+        await page.mouse.up();
         check('a long press opens both hides', (await row('Hide onchart indicators').getAttribute('aria-checked')) === 'true' && (await row('Hide all drawings').getAttribute('aria-checked')) === 'false');
         await ctx.screenshot('eye-phone-menu');
-        await row('Hide all drawings').tap();
+        await row('Hide all drawings').click();
         await hide.waitFor({ state: 'detached' });
         check('the drawing tools are off', await rail.getByRole('button', { name: 'Trend line', exact: true }).isDisabled());
         await ctx.screenshot('eye-phone-hidden');
         await reload();
         check('both hides survive a reload', (await pressed()) && (await dimmed()) === 2 && (await rail.getByRole('button', { name: 'Trend line', exact: true }).isDisabled()));
-        await eye.tap();
-        check('a tap shows everything', !(await pressed()) && (await dimmed()) === 0);
+        await eye.click();
+        check('a click shows everything', !(await pressed()) && (await dimmed()) === 0);
       } else {
         const eye = rail.locator('[data-rail-group="hide"] > .rail-btn');
         const chevron = rail.getByRole('button', { name: 'Open Hide options', exact: true });

@@ -42,4 +42,6 @@ export async function pickRailTool(page: Page, group: string, tool: string, { to
   const item = (await openFamily(page, group, { touch })).getByRole('menuitemradio', { name: tool, exact: true });
   if (touch) await item.tap();
   else await item.click();
+  // The flyout lingers while it fades, and would take a press meant for the chart under it.
+  await page.locator('.drawing-flyout').waitFor({ state: 'detached' });
 }
