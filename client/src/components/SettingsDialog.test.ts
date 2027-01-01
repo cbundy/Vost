@@ -7,13 +7,14 @@ const setHistoryLoading = vi.fn();
 const setBarCountdown = vi.fn();
 const setHighLowLabels = vi.fn();
 const setPineHigherBars = vi.fn();
+const setDrawByHoldingIntro = vi.fn();
 const setJobPlace = vi.fn();
 const state: Record<string, unknown> = {
   appLook: 'flat', setAppLook,
   mode: 'light', setMode,
   palette: 'seoul', setPalette,
   historyLoading: 'all', setHistoryLoading, barCountdown: true, setBarCountdown,
-  highLowLabels: false, setHighLowLabels, pineHigherBars: 'finished', setPineHigherBars,
+  highLowLabels: false, setHighLowLabels, drawByHoldingIntro: true, setDrawByHoldingIntro, pineHigherBars: 'finished', setPineHigherBars,
   jobPlace: 'server', setJobPlace,
 };
 vi.mock('../state/store', () => ({ useStore: (sel: (s: typeof state) => unknown) => sel(state) }));
@@ -187,7 +188,13 @@ describe('Settings > Charts', () => {
   it('shows the stored values', () => {
     expect(picked(tree, 'historyLoading')).toEqual([['scroll', false], ['all', true]]);
     expect(picked(tree, 'pineHigherBars')).toEqual([['forming', false], ['finished', true]]);
-    expect(boxes.map((b) => b.props.checked)).toEqual([true, false]);
+    expect(boxes.map((b) => b.props.checked)).toEqual([true, false, true]);
+  });
+
+  it('has the switch that stops the Draw by holding box opening at start', () => {
+    expect(text(tree)).toContain('Show Draw by holding at startOpens the Draw by holding box each time Vost opens.');
+    boxes[2].props.onChange({ target: { checked: false } });
+    expect(setDrawByHoldingIntro).toHaveBeenLastCalledWith(false);
   });
 
   it('saves each choice through its setter', () => {

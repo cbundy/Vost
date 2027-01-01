@@ -152,6 +152,7 @@ interface Prefs {
   mode?: ModeId;
   palette?: PaletteId;
   highLowLabels?: boolean;
+  drawByHoldingIntro?: boolean;
   pineHigherBars?: 'forming' | 'finished';
   jobPlace?: JobSetting;
   customTimeframes?: Interval[];
@@ -362,6 +363,8 @@ export interface AppState {
   palette: PaletteId;
   /** Show High and Low labels on the price scale for the bars on screen. */
   highLowLabels: boolean;
+  /** Open the Draw by holding box each time Vost opens. */
+  drawByHoldingIntro: boolean;
   /** Pine: whether the live bar sees the forming higher-timeframe bar or only finished ones. */
   pineHigherBars: 'forming' | 'finished';
   /** Where backtests, optimizer runs and Monte Carlo runs run: in this tab or on the server. */
@@ -467,6 +470,7 @@ export interface AppState {
   setMode(id: string): void;
   setPalette(id: string): void;
   setHighLowLabels(v: boolean): void;
+  setDrawByHoldingIntro(v: boolean): void;
   setPineHigherBars(v: 'forming' | 'finished'): void;
   setJobPlace(v: JobSetting): void;
   /** Saves a custom interval (canonical form assumed); a duplicate or a full list is a no-op. */
@@ -599,6 +603,7 @@ export const useStore = create<AppState>()((set, get) => {
       palette: s.palette,
       assistantModel: s.assistantModel ?? undefined,
       highLowLabels: s.highLowLabels,
+      drawByHoldingIntro: s.drawByHoldingIntro,
       pineHigherBars: s.pineHigherBars,
       jobPlace: s.jobPlace,
       customTimeframes: s.customTimeframes,
@@ -865,6 +870,7 @@ export const useStore = create<AppState>()((set, get) => {
     mode: DEFAULT_MODE_ID,
     palette: DEFAULT_PALETTE_ID,
     highLowLabels: true,
+    drawByHoldingIntro: true,
     pineHigherBars: 'forming',
     jobPlace: 'browser',
     assistantModel: null,
@@ -999,6 +1005,7 @@ export const useStore = create<AppState>()((set, get) => {
         mode: sanitizeMode(prefs.mode),
         palette: sanitizePalette(prefs.palette),
         highLowLabels: prefs.highLowLabels !== false,
+        drawByHoldingIntro: prefs.drawByHoldingIntro !== false,
         pineHigherBars: prefs.pineHigherBars === 'finished' ? 'finished' : 'forming',
         jobPlace: sanitizeJobSetting(prefs.jobPlace),
         customTimeframes,
@@ -1245,6 +1252,11 @@ export const useStore = create<AppState>()((set, get) => {
 
     setHighLowLabels(v) {
       set({ highLowLabels: v !== false });
+      persistPrefs();
+    },
+
+    setDrawByHoldingIntro(v) {
+      set({ drawByHoldingIntro: v !== false });
       persistPrefs();
     },
 

@@ -75,6 +75,7 @@ export function CommandPalette({ actions, onClose }: { actions: CommandActions; 
   // The switches read these through `settings()`: subscribed so that they redraw.
   useStore((s) => s.barCountdown);
   useStore((s) => s.highLowLabels);
+  useStore((s) => s.drawByHoldingIntro);
 
   const list = watchlists.lists.find((l) => l.id === watchlists.activeListId);
   const source: CommandSource = {
