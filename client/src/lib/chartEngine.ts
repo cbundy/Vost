@@ -55,6 +55,13 @@ async function vela(): Promise<ChartEngine> {
   return velaEngine(lwcCreateSeriesMarkers);
 }
 
+/** TapeDelta draws the price chart; it needs WebGL2, asked before its WebAssembly is fetched. */
+async function tapeDelta(): Promise<ChartEngine> {
+  const { tapeDeltaEngine, webgl2Supported } = await import('../engine/tapedelta');
+  if (!webgl2Supported(document)) throw new ChartEngineUnavailableError('/webgl6', 'TapeDelta', 'WebGL2');
+  return tapeDeltaEngine(lwcCreateSeriesMarkers);
+}
+
 /** FerroChart under the shared overlay, which needs WebGPU or WebGL2. */
 async function ferrochart(): Promise<ChartEngine> {
   const { ferroEngine, ferroSupported } = await import('../engine/ferrochart');
@@ -76,7 +83,7 @@ export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngi
   ferrochart,
   alphacharts: () => Promise.resolve(lightweightCharts),
   tradecanvas: () => Promise.resolve(lightweightCharts),
-  tapedelta: () => Promise.resolve(lightweightCharts),
+  tapedelta: tapeDelta,
 };
 
 const ENGINE_BY_PAGE: Record<'/' | EnginePage, ChartEngineId> = {
