@@ -2,6 +2,10 @@
   "renderer": "webgl",
   "screenshotColours": 50,
   "inked": {
+    "borderUp": 1123,
+    "borderDown": 561,
+    "wickUp": 960,
+    "wickDown": 130,
     "dashed": 2097,
     "stepped": 5230,
     "curved": 5470,

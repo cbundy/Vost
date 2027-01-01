@@ -1087,7 +1087,7 @@ export function conformanceChecks(
   const keys = entryKeys(entries);
   // What the adapter leaves to the overlay is probed on the engine as the app would run it: wrapped in the overlay.
   const engine = Object.values(adapter.provides).includes('overlay')
-    ? { ...adapter, ...withOverlay(adapter, adapter.overlaySurface ?? surfaceFromChart) }
+    ? { ...adapter, ...withOverlay(adapter, adapter.overlaySurface ?? surfaceFromChart, { ownsCustomSeries: adapter.ownsCustomSeries }) }
     : adapter;
   const checks = keys.map((key, i): ConformanceCheck => {
     const probe = Object.hasOwn(PROBES, key) ? PROBES[key] : undefined;

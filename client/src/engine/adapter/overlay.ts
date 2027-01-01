@@ -1,6 +1,7 @@
 /**
  * The drawing layer any engine can use: `withOverlay` gives an engine's charts the primitives, markers, price lines and
  * custom series it has none of, drawn on 2D canvases laid over its chart, placed by what an `OverlaySurface` reports.
+ * A custom series the engine claims (`OverlayOptions`) is the engine's own.
  * Everything else goes to the engine's chart and series as it is. README.md says what an engine has to give.
  */
 import type {
@@ -31,7 +32,7 @@ import {
   type TimeViewLabel,
 } from './paneViews';
 import { createPrimitiveHost, type Hovered, type Paint, type Primitive } from './primitives/host';
-import type { OverlaySeries, OverlaySurface, SurfaceFor } from './types';
+import type { OverlayOptions, OverlaySeries, OverlaySurface, SurfaceFor } from './types';
 
 type Series = ISeriesApi<SeriesType, Time>;
 type Pane = IPaneApi<Time>;
@@ -174,7 +175,7 @@ function merged(own: AutoscaleInfo | null, room: AutoscaleInfo | null): Autoscal
 /** What a label on an axis is written with. */
 type Label = Pick<PriceViewLabel | TimeViewLabel, 'text' | 'textColor' | 'backColor'>;
 
-function overlayChart(chart: IChartApi, surface: OverlaySurface): IChartApi {
+function overlayChart(chart: IChartApi, surface: OverlaySurface, hooks: OverlayOptions): IChartApi {
   const entries = new Map<Series, Entry>();
   /** Kept after a series goes, so that the engine still gets its own back for one it left behind with a pane. */
   const byApi = new WeakMap<object, Entry>();
@@ -588,6 +589,9 @@ function overlayChart(chart: IChartApi, surface: OverlaySurface): IChartApi {
   const api: IChartApi = wrap(chart, follow, {
     addSeries: (...args: Parameters<IChartApi['addSeries']>) => adopt(chart.addSeries(...args) as unknown as Series),
     addCustomSeries(view: CustomPaneView, options?: object, paneIndex?: number) {
+      if (hooks.ownsCustomSeries?.(view, options)) {
+        return adopt(chart.addCustomSeries(view as never, options as never, paneIndex) as unknown as Series);
+      }
       const custom = createOverlayCustomSeries(chart, view, options, paneIndex);
       return adopt(custom.backing, custom);
     },
@@ -633,13 +637,16 @@ function overlayChart(chart: IChartApi, surface: OverlaySurface): IChartApi {
   return api;
 }
 
-/** The engine with the overlay over each of its charts. `surfaceFor` tells the overlay where things are on one. */
-export function withOverlay(engine: ChartEngine, surfaceFor: SurfaceFor = surfaceFromChart): ChartEngine {
+/**
+ * The engine with the overlay over each of its charts. `surfaceFor` tells the overlay where things are on one, `hooks`
+ * what the engine does itself.
+ */
+export function withOverlay(engine: ChartEngine, surfaceFor: SurfaceFor = surfaceFromChart, hooks: OverlayOptions = {}): ChartEngine {
   return {
     createChart: ((container: string | HTMLElement, options?: object) => {
       const element = typeof container === 'string' ? document.getElementById(container)! : container;
       const chart = engine.createChart(element, options);
-      return overlayChart(chart, surfaceFor(chart, element));
+      return overlayChart(chart, surfaceFor(chart, element), hooks);
     }) as ChartEngine['createChart'],
     // The library's markers are a series primitive, which the wrapped series takes.
     createSeriesMarkers: engine.createSeriesMarkers,

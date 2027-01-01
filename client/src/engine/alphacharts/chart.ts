@@ -31,12 +31,13 @@ import {
   type ChartState,
 } from '../webgl/options';
 import { formatCrosshairTime } from '../webgl/render/crosshairTime';
-import { chartLook, defined, NATIVE_KINDS, nativeItem, seriesLook, type NativeKind } from './look';
+import { chartLook, cssColor, defined, NATIVE_KINDS, nativeItem, seriesLook, type NativeKind } from './look';
 import { Panes, type Pane } from './panes';
 import { LastValueLine } from './priceLine';
 import { Scales } from './scales';
 import { drawCrosshairDots } from './seriesTypes/crosshairDot';
 import { BASELINE_TYPE } from './seriesTypes/baseline';
+import { CANDLE_TYPE, type EdgeColors } from './seriesTypes/candles';
 import { AREA_TYPE, LINE_TYPE } from './seriesTypes/line';
 import { fromMs, toMs } from './time';
 
@@ -63,6 +64,8 @@ interface SeriesState {
   items: DataItem[];
   /** The times, in milliseconds, of the items with nothing to draw. */
   gaps: Set<number>;
+  /** A candle series' border and wick colours of the bars that have their own, by time in milliseconds. */
+  edges: Map<number, EdgeColors>;
   pane: Pane;
   native: Series<NativeKind>;
   changed: Set<Handler>;
@@ -337,6 +340,7 @@ class Core {
       data: this.store.createSeries(type),
       items: [] as DataItem[],
       gaps: new Set<number>(),
+      edges: new Map<number, EdgeColors>(),
       pane,
       changed: new Set<Handler>(),
     } as SeriesState;
@@ -360,9 +364,11 @@ class Core {
 
   private look(state: SeriesState) {
     const look = seriesLook(state.kind, state.options, createPriceFormatter(state.options.priceFormat));
+    const timeAt = (index: number) => this.chart.timeScale.indexToTime(index);
+    if (state.kind === CANDLE_TYPE) return { ...look, barColors: (index: number) => state.edges.get(timeAt(index)) };
     if (state.kind !== LINE_TYPE && state.kind !== AREA_TYPE && state.kind !== BASELINE_TYPE) return look;
     // alphacharts takes no whitespace: the series type asks which of the times it has no bar at break the line.
-    return { ...look, gap: (index: number) => state.gaps.has(this.chart.timeScale.indexToTime(index)) };
+    return { ...look, gap: (index: number) => state.gaps.has(timeAt(index)) };
   }
 
   /** The one override alphacharts has on a scale's fit: a range held by hand, else the app's provider over the data's. */
@@ -409,7 +415,21 @@ class Core {
     const drawn = new Set(state.data.rows.map((row) => row.time));
     const items = state.items.filter((item) => drawn.has(item.time as number));
     state.gaps = new Set(state.items.filter((item) => !drawn.has(item.time as number)).map((item) => toMs(item.time as number)));
+    state.edges.clear();
+    for (const item of items) this.noteEdges(state, item);
+    // alphacharts carries a bar's colour over to new data at its time that names none.
+    (state.native as Loose).clearBarColors();
     state.native.setData(items.map((item) => nativeItem(state.kind, item)) as Loose);
+  }
+
+  /** Before the item goes to alphacharts, which draws it by these. */
+  private noteEdges(state: SeriesState, item: DataItem): void {
+    if (state.kind !== CANDLE_TYPE) return;
+    const time = toMs(item.time as number);
+    const borderColor = cssColor(item.borderColor);
+    const wickColor = cssColor(item.wickColor);
+    if (borderColor === undefined && wickColor === undefined) state.edges.delete(time);
+    else state.edges.set(time, defined({ borderColor, wickColor }));
   }
 
   private syncBlank(): void {
@@ -451,7 +471,13 @@ class Core {
         const draws = state.data.rows.at(-1)?.time === item.time;
         if (draws) {
           state.gaps.delete(toMs(copy.time as number));
-          state.native.update(nativeItem(state.kind, copy) as Loose);
+          this.noteEdges(state, copy);
+          const bar = nativeItem(state.kind, copy);
+          state.native.update(bar as Loose);
+          // alphacharts keeps the colour a bar has when its update names none.
+          if ((state.kind === CANDLE_TYPE || state.kind === 'bars') && bar.color === undefined) {
+            (state.native as Loose).setBarColors({ time: Float64Array.of(bar.time), color: Uint32Array.of(0) });
+          }
         }
         // alphacharts cannot take a bar back.
         else if (drawnBefore) this.send(state);

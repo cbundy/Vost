@@ -55,6 +55,11 @@ export function recordingContext() {
       note('setTransform', ...transform);
       state.transform = transform;
     },
+    scale(x: number, y: number) {
+      note('scale', x, y);
+      const [a, b, c, d, e, f] = state.transform;
+      state.transform = [a * x, b * x, c * y, d * y, e, f];
+    },
     rect(x: number, y: number, width: number, height: number) {
       note('rect', x, y, width, height);
       path.push([x, y]);
