@@ -89,27 +89,60 @@ export function visibleRows(model: ChartModel, series: Series): Row[] {
   return source.rows.slice(Math.max(0, source.firstRowFrom(visible.from) - 1), source.firstRowFrom(visible.to + 1) + 1);
 }
 
-const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-const isUp = (row: Row) => row.open <= row.close;
+/** A bar of the series, at its logical index on the time scale and the x of it. */
+export interface SourceRow extends Pick<Row, 'open' | 'high' | 'low' | 'close' | 'item'> {
+  index: number;
+  /** CSS pixels. */
+  x: number;
+}
 
-function ohlc(map: Mapper, row: Row): OhlcBar {
+/** What a series shows, and where: all a renderer's input is made of besides the series' options. */
+export interface SeriesSource {
+  /** The bars in view and one beyond each side, in time order. */
+  rows: readonly SourceRow[];
+  /** CSS pixels from the top of the pane. */
+  y(price: number): number;
+  /** CSS pixels, of any logical index. */
+  x(index: number): number;
+  /** The logical indexes in view; null when nothing can be placed. */
+  visible: { from: number; to: number } | null;
+}
+
+function modelSource(model: ChartModel, series: Series): SeriesSource {
+  const map = mapper(model, series);
+  if (!map) return { rows: [], y: () => 0, x: () => 0, visible: null };
   return {
-    x: map.x(map.index(row)),
-    openY: map.y(row.open),
-    highY: map.y(row.high),
-    lowY: map.y(row.low),
-    closeY: map.y(row.close),
+    rows: visibleRows(model, series).map((row) => {
+      const index = map.index(row);
+      return { index, x: map.x(index), open: row.open, high: row.high, low: row.low, close: row.close, item: row.item };
+    }),
+    y: map.y,
+    x: map.x,
+    visible: model.timeScale().visibleStrictRange(),
+  };
+}
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+const isUp = (row: Pick<Row, 'open' | 'close'>) => row.open <= row.close;
+
+function ohlc({ y }: SeriesSource, row: SourceRow): OhlcBar {
+  return {
+    x: row.x,
+    openY: y(row.open),
+    highY: y(row.high),
+    lowY: y(row.low),
+    closeY: y(row.close),
     up: isUp(row),
     color: text(row.item.color),
   };
 }
 
-export function candleInput(model: ChartModel, series: Series, env: ViewEnv): CandleInput {
-  const map = mapper(model, series);
-  const bars: Candle[] = map
-    ? visibleRows(model, series).map((row) => ({ ...ohlc(map, row), borderColor: text(row.item.borderColor), wickColor: text(row.item.wickColor) }))
-    : [];
-  const o = styled(series);
+export function candleLook(source: SeriesSource, o: StyledOptions, env: ViewEnv): CandleInput {
+  const bars: Candle[] = source.rows.map((row) => ({
+    ...ohlc(source, row),
+    borderColor: text(row.item.borderColor),
+    wickColor: text(row.item.wickColor),
+  }));
   return {
     bars,
     barSpacing: env.barSpacing,
@@ -125,11 +158,9 @@ export function candleInput(model: ChartModel, series: Series, env: ViewEnv): Ca
   };
 }
 
-export function barInput(model: ChartModel, series: Series, env: ViewEnv): BarInput {
-  const map = mapper(model, series);
-  const o = styled(series);
+export function barLook(source: SeriesSource, o: StyledOptions, env: ViewEnv): BarInput {
   return {
-    bars: map ? visibleRows(model, series).map((row) => ohlc(map, row)) : [],
+    bars: source.rows.map((row) => ohlc(source, row)),
     barSpacing: env.barSpacing,
     dpr: env.dpr,
     upColor: o.upColor,
@@ -140,14 +171,8 @@ export function barInput(model: ChartModel, series: Series, env: ViewEnv): BarIn
 }
 
 /** Whitespace has no row, so the line joins the values either side of it, as in the library. */
-function linePoints(model: ChartModel, series: Series, colorKey?: string): LinePoint[] {
-  const map = mapper(model, series);
-  if (!map) return [];
-  return visibleRows(model, series).map((row) => ({
-    x: map.x(map.index(row)),
-    y: map.y(row.close),
-    color: colorKey ? text(row.item[colorKey]) : undefined,
-  }));
+function linePoints({ rows, y }: SeriesSource, colorKey?: string): LinePoint[] {
+  return rows.map((row) => ({ x: row.x, y: y(row.close), color: colorKey ? text(row.item[colorKey]) : undefined }));
 }
 
 function lineOptions(o: StyledOptions, env: ViewEnv) {
@@ -163,16 +188,14 @@ function lineOptions(o: StyledOptions, env: ViewEnv) {
   };
 }
 
-export function lineInput(model: ChartModel, series: Series, env: ViewEnv): LineInput {
-  const o = styled(series);
-  return { ...lineOptions(o, env), points: linePoints(model, series, 'color'), color: o.color };
+export function lineLook(source: SeriesSource, o: StyledOptions, env: ViewEnv): LineInput {
+  return { ...lineOptions(o, env), points: linePoints(source, 'color'), color: o.color };
 }
 
-export function areaInput(model: ChartModel, series: Series, env: ViewEnv): AreaInput {
-  const o = styled(series);
+export function areaLook(source: SeriesSource, o: StyledOptions, env: ViewEnv): AreaInput {
   return {
     ...lineOptions(o, env),
-    points: linePoints(model, series, 'lineColor'),
+    points: linePoints(source, 'lineColor'),
     lineColor: o.lineColor,
     topColor: o.topColor,
     bottomColor: o.bottomColor,
@@ -180,12 +203,11 @@ export function areaInput(model: ChartModel, series: Series, env: ViewEnv): Area
   };
 }
 
-export function baselineInput(model: ChartModel, series: Series, env: ViewEnv): BaselineInput {
-  const o = styled(series);
+export function baselineLook(source: SeriesSource, o: StyledOptions, env: ViewEnv): BaselineInput {
   return {
     ...lineOptions(o, env),
-    points: linePoints(model, series),
-    baseY: mapper(model, series)?.y(o.baseValue.price) ?? 0,
+    points: linePoints(source),
+    baseY: source.y(o.baseValue.price),
     topLineColor: o.topLineColor,
     topFillColor1: o.topFillColor1,
     topFillColor2: o.topFillColor2,
@@ -197,22 +219,30 @@ export function baselineInput(model: ChartModel, series: Series, env: ViewEnv): 
 }
 
 /** One point per bar slot, so that neighbouring columns are neighbouring bars. */
-export function histogramInput(model: ChartModel, series: Series, env: ViewEnv): HistogramInput {
-  const map = mapper(model, series);
-  const visible = model.timeScale().visibleStrictRange();
-  const o = styled(series);
+export function histogramLook({ rows, x, y, visible }: SeriesSource, o: StyledOptions, env: ViewEnv): HistogramInput {
   const points: LinePoint[] = [];
-  if (map && visible) {
-    const rows = visibleRows(model, series);
+  if (visible) {
     let next = 0;
     for (let index = visible.from - 1; index <= visible.to + 1; index++) {
-      while (next < rows.length && map.index(rows[next]) < index) next++;
-      const row = next < rows.length && map.index(rows[next]) === index ? rows[next] : null;
-      points.push({ x: map.x(index), y: row ? map.y(row.close) : null, color: text(row?.item.color) });
+      while (next < rows.length && rows[next].index < index) next++;
+      const row = next < rows.length && rows[next].index === index ? rows[next] : null;
+      points.push({ x: x(index), y: row ? y(row.close) : null, color: text(row?.item.color) });
     }
   }
-  return { points, color: o.color, baseY: map?.y(o.base) ?? 0, barSpacing: env.barSpacing, dpr: env.dpr };
+  return { points, color: o.color, baseY: y(o.base), barSpacing: env.barSpacing, dpr: env.dpr };
 }
+
+/** The input a series of the model gives its renderer. */
+function ofModel<Input>(look: (source: SeriesSource, options: StyledOptions, env: ViewEnv) => Input) {
+  return (model: ChartModel, series: Series, env: ViewEnv): Input => look(modelSource(model, series), styled(series), env);
+}
+
+export const candleInput = ofModel(candleLook);
+export const barInput = ofModel(barLook);
+export const lineInput = ofModel(lineLook);
+export const areaInput = ofModel(areaLook);
+export const baselineInput = ofModel(baselineLook);
+export const histogramInput = ofModel(histogramLook);
 
 export interface SeriesView {
   update(model: ChartModel, series: Series, env: ViewEnv): void;
@@ -261,7 +291,7 @@ export interface LastValue {
   text: string;
 }
 
-export function barColor(kind: SeriesKind, o: StyledOptions, row: Row): string {
+export function barColor(kind: SeriesKind, o: StyledOptions, row: Pick<Row, 'open' | 'close' | 'item'>): string {
   switch (kind) {
     case 'Candlestick':
     case 'Bar':

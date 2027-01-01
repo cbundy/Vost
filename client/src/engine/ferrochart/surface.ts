@@ -32,8 +32,7 @@ export const ferroChartSurface: SurfaceFor = (chart) => {
     series: (series) => ({
       priceToCoordinate: (price) => series.priceToCoordinate(price),
       data: () => series.data(),
-      // FerroChart takes no provider, so what a primitive asks of the price scale is not given.
-      setAutoscaleProvider: () => {},
+      setAutoscaleProvider: (provider) => series.applyOptions({ autoscaleInfoProvider: provider }),
     }),
     // A frame follows every change of the chart, the user's included.
     subscribeRedraw(handler) {

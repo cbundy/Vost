@@ -19,8 +19,9 @@ import type {
 } from 'lightweight-charts';
 import type { Area } from '../adapter/paneViews';
 import { DataStore, type SeriesData } from '../webgl/model/dataStore';
-import { createPriceFormatter, DEFAULT_PRICE_FORMAT, mergePriceFormat } from '../webgl/model/priceFormat';
-import { merge, type DataItem, type LogicalRange, type PriceScaleMode, type TimeScaleOptions } from '../webgl/model/types';
+import { createPriceFormatter, DEFAULT_PRICE_FORMAT, mergePriceFormat, priceFormatBase } from '../webgl/model/priceFormat';
+import { barsAutoscaleInfo, DEFAULT_PRICE_SCALE_OPTIONS, type PriceScaleEnv } from '../webgl/model/priceScale';
+import { merge, type DataItem, type LogicalRange, type PriceScaleOptions, type TimeScaleOptions } from '../webgl/model/types';
 import {
   assertSolidBackground,
   copyOptions,
@@ -35,12 +36,12 @@ import {
   cssColor,
   FERRO_KINDS,
   lookOptions,
-  PRICE_SCALE_MODES,
   seriesLook,
   type DrawnKind,
   type LookedAt,
 } from './look';
 import { createPaneElement, placePaneElement } from './panes';
+import { PaneScales, type ScaledSeries } from './scales';
 import { fromMs, toMs } from './time';
 
 type Ferro = FerroChart;
@@ -54,20 +55,11 @@ const notImplemented =
     throw new Error(`${member} is not implemented yet in the FerroChart adapter (#878)`);
   };
 
-interface ScaleState {
-  mode: PriceScaleMode;
-  autoScale: boolean;
-  invertScale: boolean;
-  scaleMargins: { top: number; bottom: number };
-  /** The range given outright, which answers before FerroChart can. */
-  range: { from: number; to: number } | null;
-}
-
 interface PaneState {
   /** FerroChart's id, once it has the pane. */
   id: number | null;
   stretch: number;
-  scale: ScaleState;
+  scales: PaneScales;
   /** Where the last frame drew the pane's plot, in the canvas' CSS pixels. */
   rect: Area | null;
   api: IPaneApi<Time>;
@@ -89,6 +81,10 @@ interface SeriesState {
   handle: FerroSeries | null;
   changed: Set<Handler>;
   api: ISeriesApi<SeriesType>;
+  /** What the series is to its price scale. */
+  source: ScaledSeries;
+  /** What FerroChart's series was last given: how its values were mapped, and up to which item. */
+  sent: { key: string; length: number; last: DataItem | undefined } | null;
 }
 
 class Core {
@@ -115,6 +111,21 @@ class Core {
   private queue: ((fc: Ferro) => void)[] = [];
   private frameLayer: number | null = null;
   private pointer: TouchMouseEventData | undefined;
+  /** Whether the user's last press or wheel was in the plot, not on the price axis. */
+  private inPlot = false;
+  /** Changes whenever the price scales have to fit again. */
+  private revision = 0;
+  /**
+   * As of the last `sync`: the bars the scales fit, and the bar percentages are measured from. Held, as the scales
+   * answer while FerroChart builds a frame, when it must not be asked.
+   */
+  private inView: { fitted: LogicalRange | null; base: number } = { fitted: null, base: 0 };
+  private syncing = false;
+  private readonly scaleEnv: PriceScaleEnv = {
+    visibleRange: () => this.inView.fitted,
+    revision: () => this.revision,
+    fontSize: () => this.options.layout.fontSize,
+  };
 
   constructor(container: HTMLElement, given: Record<string, any>) {
     this.options = defaultChartOptions(navigator.language) as LookedAt;
@@ -126,6 +137,9 @@ class Core {
     container.appendChild(this.element);
     for (const type of ['pointermove', 'pointerdown', 'pointerup'] as const) {
       this.canvas.addEventListener(type, (event) => this.notePointer(event as PointerEvent), true);
+    }
+    for (const type of ['pointerdown', 'wheel', 'dblclick'] as const) {
+      this.canvas.addEventListener(type, (event) => this.noteGesture(event), true);
     }
     // Held by itself: the caller can remove it before FerroChart is there to name it.
     this.ready = this.start(this.addPane());
@@ -172,7 +186,13 @@ class Core {
     this.frameLayer = fc.addLayer({ build: (ctx) => this.onFrame(ctx) });
     main.id = fc.mainPane;
     this.addPaneLayer(fc, main);
-    this.applyScale(fc, main);
+    this.sync();
+    // Added after FerroChart's own listeners, so that what they did to a scale is dealt with before it is drawn.
+    for (const type of ['pointermove', 'wheel', 'dblclick'] as const) {
+      this.canvas.addEventListener(type, (event) => {
+        if (type !== 'pointermove' || (event as PointerEvent).buttons) this.sync();
+      });
+    }
     fc.on('crosshairMove', (event) => this.onMove(event.point));
     fc.on('click', (event) => this.onClick(event));
 
@@ -214,11 +234,12 @@ class Core {
 
   addPane(preserveEmpty = false): PaneState {
     this.assertAlive();
-    const { scaleMargins, mode, autoScale, invertScale } = this.options.rightPriceScale as Loose;
     const pane: PaneState = {
       id: null,
       stretch: 1,
-      scale: { mode, autoScale, invertScale, scaleMargins: { ...scaleMargins }, range: null },
+      scales: new PaneScales(this.scaleEnv, this.scaleOptions(this.options.rightPriceScale), () =>
+        this.scaleOptions((this.options as Loose).overlayPriceScales),
+      ),
       rect: null,
       api: undefined as never,
       layer: null,
@@ -232,7 +253,7 @@ class Core {
       this.run((fc) => {
         pane.id = fc.addPane(pane.stretch);
         this.addPaneLayer(fc, pane);
-        this.applyScale(fc, pane);
+        this.sync();
       });
     }
     return pane;
@@ -267,75 +288,126 @@ class Core {
     pane.layer = fc.addLayer({ pane: pane.id!, build: (ctx) => this.drawPane(pane, ctx) });
   }
 
-  applyScale(fc: Ferro, pane: PaneState): void {
-    const { mode, autoScale, invertScale, scaleMargins, range } = pane.scale;
-    fc.applyPriceScaleOptions(
-      {
-        mode: PRICE_SCALE_MODES[mode],
-        inverted: invertScale,
-        margins: { ...scaleMargins },
-        // A range turns fitting off, and FerroChart refuses the two together.
-        ...(autoScale ? { autoScale: true } : range ? { range: { low: range.from, high: range.to } } : { autoScale: false }),
-      },
-      pane.id,
-    );
+  private scaleOptions(given: unknown): PriceScaleOptions {
+    return merge(merge({} as PriceScaleOptions, DEFAULT_PRICE_SCALE_OPTIONS), given as PriceScaleOptions);
   }
 
-  /** FerroChart's own word on a pane's scale, which the user may have dragged; null before the first frame. */
-  private liveScale(pane: PaneState) {
-    return this.plot && this.fc && pane.id !== null && this.panes.includes(pane) ? this.fc.priceScale(pane.id) : null;
+  /**
+   * The price scales fit the bars in view, or all of them while FerroChart cannot say which are. Percentages are
+   * measured from the bar FerroChart measures them from: the one the plot's left edge is in the middle or right half of,
+   * or the next.
+   */
+  private lookAtView(): Core['inView'] {
+    const last = this.store.times.length - 1;
+    if (last < 0) return { fitted: null, base: 0 };
+    const view = this.visibleLogicalRange();
+    const range = view && { from: Math.floor(view.from + 1e-6), to: Math.ceil(view.to - 1e-6) };
+    if (!range || range.from > last || range.to < 0) return { fitted: { from: 0, to: last }, base: 0 };
+    return { fitted: range, base: Math.floor(view.from - 0.5 + 1e-6) };
   }
 
-  /** Takes `change` into the pane's scale, leaving what it does not name as the scale is drawn now. */
-  private changeScale(pane: PaneState, change: Loose): void {
-    const { scaleMargins, mode, autoScale, invertScale } = change;
-    const drawn = this.liveScale(pane);
-    if (drawn) {
-      pane.scale.autoScale = drawn.autoScale;
-      pane.scale.range = drawn.autoScale ? null : { from: drawn.range.low, to: drawn.range.high };
+  /**
+   * Brings FerroChart up to the adapter's scales: takes over what the user did to them, fits them again, and gives
+   * FerroChart each range and series that came out differently.
+   */
+  sync(): void {
+    // A series' `autoscaleInfoProvider` is called from here and can call back.
+    if (this.removed || this.syncing) return;
+    this.inView = this.lookAtView();
+    const fc = this.fc;
+    if (!fc) return;
+    this.syncing = true;
+    try {
+      const panes = this.panes.filter((pane) => pane.id !== null);
+      if (this.plot) for (const pane of panes) pane.scales.adopt(fc, pane.id!, this.inPlot);
+      this.revision++;
+      for (const pane of panes) {
+        pane.scales.refit(pane.rect?.height ?? 0);
+        pane.scales.apply(fc, pane.id!);
+        for (const series of this.series) if (series.pane === pane && series.handle) this.send(series);
+      }
+    } finally {
+      this.syncing = false;
     }
-    Object.assign(pane.scale, defined({ mode, autoScale, invertScale }));
-    if (scaleMargins) pane.scale.scaleMargins = { ...pane.scale.scaleMargins, ...scaleMargins };
-    if (autoScale) pane.scale.range = null;
+  }
+
+  /** Gives FerroChart's series what it does not have of the adapter's data, as its scale now maps it. */
+  private send(state: SeriesState): void {
+    const { kind, items, sent } = state;
+    const mapping = state.pane.scales.mapping(state.source);
+    const hidden = !state.source.visible() || !mapping;
+    const key = hidden ? 'hidden' : mapping.key;
+    const draw = mapping?.draw;
+    if (sent?.key !== key) {
+      state.handle!.applyOptions(this.look(state));
+      state.handle!.setData(columns(kind, items, draw, hidden));
+    } else {
+      for (let i = Math.max(sent.length - 1, 0); i < items.length; i++) {
+        if (i >= sent.length || items[i] !== sent.last) state.handle!.update(point(kind, items[i], draw, hidden));
+      }
+    }
+    state.sent = { key, length: items.length, last: items.at(-1) };
+  }
+
+  /** The series' options as FerroChart's, with the prices among them mapped like its data. */
+  private look({ kind, options, pane, source }: SeriesState) {
+    const mapping = pane.scales.mapping(source);
+    if (!mapping || (mapping.key === '' && !mapping.overlaid)) return seriesLook(kind, options);
+    const { base, baseValue } = options;
+    const mapped = (price: unknown) => {
+      const value = typeof price === 'number' ? mapping.draw(price) : NaN;
+      return Number.isFinite(value) ? value : undefined;
+    };
+    return seriesLook(kind, {
+      ...options,
+      base: mapped(base),
+      baseValue: baseValue && { ...baseValue, price: mapped(baseValue.price) },
+      // FerroChart's axis is the right scale's, which would show the mapped price.
+      ...(mapping.overlaid && { lastValueVisible: false }),
+    });
   }
 
   priceScale(id: string, pane: PaneState): IPriceScaleApi {
-    if (id !== 'right') throw new Error(`price scale '${id}' is not implemented yet in the FerroChart adapter (#878)`);
-    const live = () => this.liveScale(pane);
+    const scale = () => {
+      const found = pane.scales.get(id);
+      if (!found) throw new Error(`no price scale '${id}' in the pane`);
+      return found;
+    };
+    scale();
+    const right = id === 'right';
     const apply = (change: Loose) => {
-      const { visible, borderColor } = change;
+      const { visible, borderColor, mode, autoScale, invertScale, scaleMargins } = change;
+      // What the user did is taken first, so that the change is made to the scale as it is drawn.
+      this.sync();
+      scale().applyOptions(defined({ mode, autoScale, invertScale, scaleMargins, ...(!right && { visible, borderColor }) }));
       // The axis is the whole chart's in FerroChart, so these are too.
-      if (visible !== undefined || borderColor !== undefined) this.merge({ rightPriceScale: defined({ visible, borderColor }) });
-      this.changeScale(pane, change);
-      this.run((fc) => fc.applyOptions(lookOptions(this.options)));
-      this.runOnPane(pane, (fc) => this.applyScale(fc, pane));
+      if (right && (visible !== undefined || borderColor !== undefined)) {
+        this.merge({ rightPriceScale: defined({ visible, borderColor }) });
+      }
+      this.run((fc) => {
+        fc.applyOptions(lookOptions(this.options));
+        this.sync();
+      });
     };
     return {
       applyOptions: apply,
       options: () => {
-        const drawn = live();
-        return {
-          ...copyOptions(this.options.rightPriceScale),
-          mode: pane.scale.mode,
-          invertScale: pane.scale.invertScale,
-          scaleMargins: { ...pane.scale.scaleMargins },
-          autoScale: drawn ? drawn.autoScale : pane.scale.autoScale,
-        } as Loose;
+        const { mode, autoScale, invertScale, scaleMargins } = scale().options();
+        const own = { mode, autoScale, invertScale, scaleMargins: { ...scaleMargins } };
+        // The right scale's other options are the chart's, as the axis is.
+        return { ...copyOptions(right ? this.options.rightPriceScale : scale().options()), ...own } as Loose;
       },
       width: () => {
-        if (!this.plot || !this.options.rightPriceScale.visible) return 0;
+        if (!right || !this.plot || !this.options.rightPriceScale.visible) return 0;
         return this.canvas.getBoundingClientRect().width - this.plot.x - this.plot.width;
       },
       setVisibleRange: (range) => {
-        pane.scale.range = { from: range.from, to: range.to };
-        pane.scale.autoScale = false;
-        this.runOnPane(pane, (fc) => this.applyScale(fc, pane));
+        this.sync();
+        scale().setVisibleRange(range);
+        this.runOnPane(pane, () => this.sync());
       },
-      getVisibleRange: () => {
-        const drawn = live();
-        if (drawn) return { from: drawn.range.low, to: drawn.range.high };
-        return pane.scale.range && { ...pane.scale.range };
-      },
+      // A fitted range is not known before the first frame.
+      getVisibleRange: () => (!this.plot && scale().options().autoScale ? null : scale().getVisibleRange()),
       setAutoScale: (on) => apply({ autoScale: on }),
     };
   }
@@ -364,9 +436,6 @@ class Core {
     this.assertAlive();
     const kind = definition.type as DrawnKind;
     if (!Object.hasOwn(FERRO_KINDS, kind)) throw new Error(`a ${kind} series is not implemented yet in the FerroChart adapter (#878)`);
-    if ((given.priceScaleId ?? 'right') !== 'right') {
-      throw new Error(`price scale '${given.priceScaleId}' is not implemented yet in the FerroChart adapter (#878)`);
-    }
     while (this.panes.length <= paneIndex) this.addPane();
     const options = copyOptions({ ...SERIES_DEFAULTS, priceFormat: DEFAULT_PRICE_FORMAT, priceScaleId: 'right' }) as Record<string, any>;
     merge(options, definition.defaultOptions);
@@ -380,11 +449,37 @@ class Core {
       handle: null,
       changed: new Set(),
       api: undefined as never,
+      source: undefined as never,
+      sent: null,
     };
     state.api = this.seriesApi(state);
+    state.source = this.priceSource(state);
+    state.pane.scales.attach(state.source);
     this.series.push(state);
-    this.run((fc) => (state.handle = fc.addSeries(FERRO_KINDS[kind], seriesLook(kind, options), state.pane.id!)));
+    this.run((fc) => {
+      state.handle = fc.addSeries(FERRO_KINDS[kind], seriesLook(kind, options), state.pane.id!);
+      this.sync();
+    });
     return state;
+  }
+
+  private priceSource(state: SeriesState): ScaledSeries {
+    const { options, data } = state;
+    const firstValue = () => {
+      const row = data.rows[data.firstRowFrom(this.inView.base)];
+      return row ? { value: row.close, time: row.time } : null;
+    };
+    return {
+      priceScaleId: () => options.priceScaleId,
+      visible: () => options.visible !== false,
+      firstValue,
+      autoscaleInfo: (visible) => {
+        const own = () => barsAutoscaleInfo(data, options.base, visible);
+        return options.autoscaleInfoProvider ? options.autoscaleInfoProvider(own) : own();
+      },
+      formatter: () => createPriceFormatter(options.priceFormat),
+      base: () => priceFormatBase(options.priceFormat),
+    };
   }
 
   removeSeries(api: unknown): void {
@@ -402,6 +497,7 @@ class Core {
 
   /** Takes the series out of the adapter's own state. */
   private forgetSeries(series: SeriesState): void {
+    series.pane.scales.detach(series.source);
     this.series.splice(this.series.indexOf(series), 1);
     this.store.removeSeries(series.data);
     if (this.crosshair?.series === series) this.crosshair = null;
@@ -410,7 +506,8 @@ class Core {
   private resendAxis(): void {
     // FerroChart keeps a removed series' times on its axis until a series is given its data again.
     const kept = this.series[0];
-    if (kept) this.send(kept);
+    if (kept) kept.sent = null;
+    this.run(() => this.sync());
   }
 
   /** A removed series must not put its times back on the axis. */
@@ -419,15 +516,10 @@ class Core {
     if (!this.series.includes(state)) throw new Error('the series is not on this chart');
   }
 
-  private send(state: SeriesState): void {
-    const data = columns(state.kind, state.items);
-    this.run(() => state.handle!.setData(data));
-  }
-
   private seriesApi(state: SeriesState): ISeriesApi<SeriesType> {
     const changed = (scope: 'full' | 'update') => [...state.changed].forEach((handler) => handler(scope));
     /** Where FerroChart draws, once it has drawn a frame with this series. */
-    const drawn = () => (this.plot && state.pane.rect && state.data.rows.length ? state.handle : null);
+    const drawn = () => (this.plot && state.data.rows.length && this.series.includes(state) ? state.pane.rect : null);
     const api = {
       seriesType: () => state.kind,
       setData: (items: DataItem[]) => {
@@ -435,7 +527,8 @@ class Core {
         state.data.setData(items);
         state.items = items.map((item) => ({ ...item }));
         this.pendingRange = null;
-        this.send(state);
+        state.sent = null;
+        this.run(() => this.sync());
         changed('full');
       },
       update: (item: DataItem) => {
@@ -445,26 +538,38 @@ class Core {
         if (state.items.at(-1)?.time === item.time) state.items[state.items.length - 1] = copy;
         else state.items.push(copy);
         this.pendingRange = null;
-        const next = point(state.kind, copy);
-        this.run(() => state.handle!.update(next));
+        this.run(() => this.sync());
         changed('update');
       },
       data: () => state.data.data(),
       dataByIndex: (index: number, mismatch?: number) => state.data.dataByIndex(index, mismatch),
       priceToCoordinate: (price: number) => {
-        const y = drawn()?.priceToCoordinate(price) ?? null;
-        return y === null ? null : y - state.pane.rect!.y;
+        const rect = drawn();
+        return rect && state.pane.scales.priceToY(state.source, price, rect.height);
       },
-      coordinateToPrice: (y: number) => drawn()?.coordinateToPrice(y + state.pane.rect!.y) ?? null,
-      priceScale: () => this.priceScale('right', state.pane),
+      coordinateToPrice: (y: number) => {
+        const rect = drawn();
+        return rect && state.pane.scales.yToPrice(state.source, y, rect.height);
+      },
+      priceScale: () => this.priceScale(state.options.priceScaleId, state.pane),
       priceFormatter: () => createPriceFormatter(state.options.priceFormat),
       getPane: () => state.pane.api,
       options: () => copyOptions(state.options),
       applyOptions: (change: Record<string, any>) => {
         this.assertAlive();
-        if ((change.priceScaleId ?? 'right') !== 'right') notImplemented(`price scale '${change.priceScaleId}'`)();
+        const held = this.series.includes(state);
+        const before = state.options.priceScaleId;
         mergeSeries(state.options, change);
-        this.run(() => state.handle!.applyOptions(seriesLook(state.kind, state.options)));
+        if (held && state.options.priceScaleId !== before) {
+          state.pane.scales.detach(state.source, before);
+          state.pane.scales.attach(state.source);
+        }
+        // Setting the provider refits and no more, which the overlay does often.
+        const looks = Object.keys(change).some((key) => key !== 'autoscaleInfoProvider');
+        this.run(() => {
+          if (looks) state.handle!.applyOptions(this.look(state));
+          this.sync();
+        });
         this.invalidate();
       },
       subscribeDataChanged: (handler: Handler) => void state.changed.add(handler),
@@ -504,7 +609,10 @@ class Core {
 
   setVisibleLogicalRange({ from, to }: LogicalRange): void {
     this.pendingRange = { from, to };
-    this.run((fc) => fc.setVisibleLogicalRange(from - 0.5 + this.offset(), to + 0.5 + this.offset()));
+    this.run((fc) => {
+      fc.setVisibleLogicalRange(from - 0.5 + this.offset(), to + 0.5 + this.offset());
+      this.sync();
+    });
   }
 
   /** x of a logical index from the plot's left edge. Worked out here, as FerroChart's own answer is rounded to f32. */
@@ -579,9 +687,15 @@ class Core {
     const { barSpacing, rightOffset, maxBarSpacing } = change.timeScale ?? {};
     const spacing = barSpacing !== undefined || maxBarSpacing !== undefined ? timeScale.barSpacing : undefined;
     if (spacing !== undefined || rightOffset !== undefined) this.pendingRange = null;
-    const scale = change.rightPriceScale;
-    const panes = scale ? [...this.panes] : [];
-    for (const pane of panes) this.changeScale(pane, scale);
+    const { rightPriceScale, overlayPriceScales } = change;
+    const scales = [
+      ...(rightPriceScale ? this.panes.map((pane) => [pane.scales.right, rightPriceScale] as const) : []),
+      ...(overlayPriceScales ? this.panes.flatMap((pane) => pane.scales.overlays().map((s) => [s, overlayPriceScales] as const)) : []),
+    ];
+    if (scales.length) this.sync();
+    for (const [scale, { mode, autoScale, invertScale, scaleMargins }] of scales) {
+      scale.applyOptions(defined({ mode, autoScale, invertScale, scaleMargins }));
+    }
     this.resize();
     const mode = change.crosshair?.mode;
     this.run((fc) => {
@@ -589,7 +703,7 @@ class Core {
       if (mode !== undefined) fc.setCrosshairMode(CROSSHAIR_MODES[this.options.crosshair.mode]);
       if (spacing !== undefined) fc.setBarSpacing(spacing);
       if (rightOffset !== undefined) fc.setRightOffset(rightOffset);
-      for (const pane of panes) this.applyScale(fc, pane);
+      this.sync();
     });
     this.invalidate();
   }
@@ -605,6 +719,8 @@ class Core {
 
   private afterFrame(): void {
     if (this.removed) return;
+    // The frame may show other bars or a pane of another height, which the scales are fitted to.
+    this.sync();
     const changed = (range: Core['logicalRange'], now: unknown) => {
       if (!range.handlers.size) return;
       const text = JSON.stringify(now);
@@ -630,8 +746,8 @@ class Core {
       const { title, color, upColor, lineColor, topLineColor, visible } = series.options;
       const last = series.data.rows.at(-1);
       if (series.pane !== pane || !title || !visible || !last) continue;
-      const at = ctx.priceToY(last.close);
-      if (at !== null) label(title, x + width - 4, at, 'right', cssColor(color ?? lineColor ?? upColor ?? topLineColor) ?? '#2962ff');
+      const at = pane.scales.priceToY(series.source, last.close, height);
+      if (at !== null) label(title, x + width - 4, y + at, 'right', cssColor(color ?? lineColor ?? upColor ?? topLineColor) ?? '#2962ff');
     }
 
     const set = this.crosshair;
@@ -641,7 +757,8 @@ class Core {
     if (at !== null && vertLine.visible) {
       commands.push({ type: 'line', x1: at, y1: y, x2: at, y2: y + height, color: cssColor(vertLine.color) ?? '#9598a1', dash: 'dashed' });
     }
-    const level = set.series.pane === pane ? ctx.priceToY(set.price) : null;
+    const within = set.series.pane === pane ? pane.scales.priceToY(set.series.source, set.price, height) : null;
+    const level = within === null ? null : y + within;
     if (level !== null && horzLine.visible) {
       commands.push({ type: 'line', x1: x, y1: level, x2: x + width, y2: level, color: cssColor(horzLine.color) ?? '#9598a1', dash: 'dashed' });
       if (horzLine.labelVisible) {
@@ -665,6 +782,11 @@ class Core {
       clientX, clientY, pageX, pageY, screenX, screenY, ctrlKey, altKey, shiftKey, metaKey,
       localX: clientX - box.left, localY: clientY - box.top,
     } as TouchMouseEventData;
+  }
+
+  private noteGesture(event: Event): void {
+    const x = (event as MouseEvent).clientX - this.canvas.getBoundingClientRect().left;
+    this.inPlot = !!this.plot && x <= this.plot.x + this.plot.width;
   }
 
   private params(logicalIndex: number, time: number | null, paneId: number, at: { x: number; y: number } | null): MouseEventParams<Time> {
@@ -735,6 +857,8 @@ function mergeSeries(options: Record<string, any>, change: Record<string, any>):
   const { priceFormat, ...rest } = change;
   if (priceFormat) options.priceFormat = mergePriceFormat(options.priceFormat, priceFormat);
   merge(options, rest);
+  // Given as undefined it goes back to the series' own range, as in the library.
+  if ('autoscaleInfoProvider' in rest && rest.autoscaleInfoProvider === undefined) delete options.autoscaleInfoProvider;
 }
 
 /** Each chart's inside, for `whenReady` and the overlay's surface. */
