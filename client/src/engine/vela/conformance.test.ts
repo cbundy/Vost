@@ -10,19 +10,30 @@ import { velaChartFactory } from './chart';
 import { createSeriesMarkers } from './index';
 
 /** Whole sections of `webgl/API.md`. */
-const SECTIONS = ['Chart options', 'Time scale', 'Price scale'];
-/** Entries of its other sections: those about the chart itself and the series that is its market data. */
+const SECTIONS = ['Chart options', 'Time scale', 'Price scale', 'Pane'];
+/** Entries of its other sections: all but those of a series' lines, bars and fills, price lines, primitives and markers. */
 const NAMED: Record<string, string[]> = {
   'Module (`lib/chartEngine.ts`)': [
     '`createChart`',
     '`CandlestickSeries`',
     '`BarSeries`',
+    '`LineSeries`',
+    '`AreaSeries`',
+    '`HistogramSeries`',
+    '`BaselineSeries`',
+    '`MismatchDirection`',
     '`ColorType.Solid`',
     '`CrosshairMode.Normal`',
     '`PriceScaleMode`',
   ],
-  // Not `priceScale(id, paneIndex)`: its check needs a second pane and an overlay scale, which have no series yet.
   Chart: [
+    '`addSeries(definition, options, paneIndex)`',
+    '`removeSeries`',
+    '`addPane`',
+    '`removePane`',
+    '`panes`',
+    '`paneSize`',
+    '`priceScale(id, paneIndex)`',
     '`timeScale`',
     '`applyOptions`',
     '`options`',
@@ -31,6 +42,29 @@ const NAMED: Record<string, string[]> = {
     '`subscribeClick` / `unsubscribeClick`',
     '`setCrosshairPosition`',
     '`clearCrosshairPosition`',
+  ],
+  Series: [
+    '`setData`',
+    '`update`',
+    '`data`',
+    '`dataByIndex(index, mismatch)`',
+    '`priceToCoordinate`',
+    '`coordinateToPrice`',
+    '`priceFormatter`',
+    '`priceScale`',
+    '`getPane`',
+    '`applyOptions`',
+    '`options`',
+    '`subscribeDataChanged` / `unsubscribeDataChanged`',
+  ],
+  'Series options': [
+    '`priceScaleId`',
+    '`priceFormat`',
+    '`autoscaleInfoProvider`',
+    '`visible`',
+    '`base`',
+    '`baseValue`',
+    '`lastValueVisible`, `title`',
   ],
 };
 /** Its check attaches a primitive to see it go with the chart, which the shared overlay gives the adapter. */
@@ -50,7 +84,8 @@ afterAll(() => dom.restore());
 
 /** Where Vela listens for the pointer: the one canvas of its pile that takes pointer events. */
 const dataCanvas = (chart: IChartApi): Element =>
-  [...chart.panes()[0].getHTMLElement()!.querySelectorAll('canvas')].find((canvas) => canvas.style.pointerEvents !== 'none')!;
+  // The pane elements are beside it in the chart's element.
+  [...chart.panes()[0].getHTMLElement()!.parentElement!.querySelectorAll('canvas')].find((canvas) => canvas.style.pointerEvents !== 'none')!;
 
 const harness = domHarness(() => dom, dataCanvas);
 

@@ -3,6 +3,7 @@
 import {
   ColorType,
   CrosshairMode,
+  MismatchDirection,
   PriceScaleMode,
   type IChartApi,
   type ISeriesApi,
@@ -11,8 +12,16 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { NativeRenderer } from '@luxalgo/vela';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { BarSeries, CandlestickSeries, LineSeries } from '../../lib/chartEngine';
+import {
+  AreaSeries,
+  BarSeries,
+  BaselineSeries,
+  CandlestickSeries,
+  HistogramSeries,
+  LineSeries,
+} from '../../lib/chartEngine';
 import { setPriceRange } from '../../lib/priceScaleMode';
 import { domPointer, setupChartDom } from '../adapter/testing/chartDom';
 import { velaChartFactory } from './chart';
@@ -54,7 +63,8 @@ function candles(options?: Parameters<typeof createChart>[1]) {
   const series = made.chart.addSeries(CandlestickSeries);
   series.setData(BARS);
   vi.runAllTimers();
-  const pane = made.chart.panes()[0].getHTMLElement()!;
+  // Vela's canvases are in the chart's element, beside the panes' own elements.
+  const pane = made.element;
   const canvas = [...pane.querySelectorAll('canvas')].find((c) => c.style.pointerEvents !== 'none')!;
   return { ...made, series, pane, canvas, pointer: domPointer(() => canvas) };
 }
@@ -112,22 +122,19 @@ describe('the market series', () => {
     const series = chart.addSeries(CandlestickSeries);
     series.setData(BARS);
     vi.runAllTimers();
+    // The candles' times are the time scale's, and the line stays on the price scale they share.
+    expect(chart.timeScale().timeToIndex(time(99))).toBe(99);
+    expect(chart.panes()[0].getSeries()).toEqual([line, series]);
+    expect(series.priceScale().getVisibleRange()!.to).toBeGreaterThanOrEqual(5000);
+    line.setData([{ time: time(0), value: 9000 }]);
+    vi.runAllTimers();
+    expect(series.priceScale().getVisibleRange()!.to).toBeGreaterThanOrEqual(9000);
+    chart.removeSeries(line);
     const { from, to } = series.priceScale().getVisibleRange()!;
     expect(from).toBeLessThan(96);
     expect(to).toBeLessThan(200);
-    line.setData([{ time: time(0), value: 9000 }]);
-    vi.runAllTimers();
-    expect(series.priceScale().getVisibleRange()!.to).toBeCloseTo(to, 6);
     expect(chart.panes()[0].getSeries()).toEqual([series]);
-  });
-
-  it('refuses every further series, and one off the price pane or its right scale', () => {
-    const { chart } = mount();
-    expect(() => chart.addSeries(LineSeries, {}, 1)).toThrow('another pane is not implemented');
-    expect(() => chart.addSeries(LineSeries, { priceScaleId: '' })).toThrow('another price scale is not implemented');
-    chart.addSeries(BarSeries);
-    expect(() => chart.addSeries(CandlestickSeries)).toThrow('a second series is not implemented');
-    expect(() => chart.addSeries(LineSeries)).toThrow('a second series is not implemented');
+    expect(() => line.setData([])).toThrow('Series not found');
   });
 
   it('follows updates: the last bar replaced, a newer one appended, an older one refused', () => {
@@ -199,6 +206,347 @@ describe('the price scale', () => {
     vi.runAllTimers();
     expect(scale.getVisibleRange()!.from).toBeCloseTo(-10, 6);
     expect(scale.getVisibleRange()!.to).toBeCloseTo(10, 6);
+  });
+});
+
+const line = (value: (i: number) => number) => BARS.map((_, i) => ({ time: time(i), value: value(i) }));
+const TYPES = [CandlestickSeries, BarSeries, LineSeries, AreaSeries, HistogramSeries, BaselineSeries];
+const itemsFor = (type: (typeof TYPES)[number]) => (type === CandlestickSeries || type === BarSeries ? BARS : line((i) => 100 + (i % 10)));
+
+describe('further series', () => {
+  it.each(TYPES.map((type) => [type.type, type] as const))('holds a %s series on the price pane and on a second pane', (_, type) => {
+    const { chart } = candles();
+    const added = [0, 1].map((pane) => {
+      const series = chart.addSeries(type, {}, pane) as unknown as ISeriesApi<SeriesType>;
+      series.setData(itemsFor(type) as never);
+      return series;
+    });
+    vi.runAllTimers();
+    added.forEach((series, i) => {
+      expect(series.getPane()).toBe(chart.panes()[i]);
+      expect(series.data()).toHaveLength(BARS.length);
+      const y = series.priceToCoordinate(105)!;
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(chart.paneSize(i).height);
+      expect(series.coordinateToPrice(y)).toBeCloseTo(105, 6);
+    });
+  });
+
+  it('fits an overlay scale to its own series only, and moves a series between scales', () => {
+    const { chart, series } = candles();
+    const before = series.priceScale().getVisibleRange()!;
+    const volume = chart.addSeries(HistogramSeries, { priceScaleId: 'volume' });
+    volume.setData(line(() => 1_000_000));
+    vi.runAllTimers();
+    expect(series.priceScale().getVisibleRange()).toEqual(before);
+    expect(volume.priceScale().getVisibleRange()!.to).toBeGreaterThanOrEqual(1_000_000);
+    expect(volume.priceScale().width()).toBe(0);
+
+    volume.applyOptions({ priceScaleId: 'right' });
+    vi.runAllTimers();
+    expect(series.priceScale().getVisibleRange()!.to).toBeGreaterThanOrEqual(1_000_000);
+    expect(() => chart.priceScale('volume').options()).toThrow('No price scale volume in pane 0');
+
+    volume.applyOptions({ priceScaleId: 'left' });
+    vi.runAllTimers();
+    expect(series.priceScale().getVisibleRange()).toEqual(before);
+    expect(() => chart.priceScale('left').applyOptions({ visible: true })).toThrow('left price scale is not implemented');
+  });
+
+  it('fits what an autoscaleInfoProvider asks for, and a histogram’s base', () => {
+    const { chart } = candles();
+    const own = chart.addSeries(LineSeries, {}, 1);
+    own.setData(line(() => 50));
+    const range = () => own.priceScale().getVisibleRange()!;
+    own.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: -20, maxValue: 300 } }) });
+    expect(range().from).toBeLessThan(-20);
+    expect(range().to).toBeGreaterThan(300);
+    own.applyOptions({ autoscaleInfoProvider: undefined });
+    expect(range().to).toBeLessThan(100);
+    const histogram = chart.addSeries(HistogramSeries, { base: -500 }, 1);
+    histogram.setData(line(() => 10));
+    expect(range().from).toBeLessThan(-500);
+  });
+
+  it('places an item by its time on the market series’ bars, and one at no bar’s time nowhere', () => {
+    const { chart } = candles();
+    const sparse = chart.addSeries(LineSeries, {}, 1);
+    sparse.setData([
+      { time: time(10), value: 5 },
+      { time: (time(20) + 1) as UTCTimestamp, value: 9000 },
+      { time: time(30), value: 7 },
+    ]);
+    vi.runAllTimers();
+    expect(sparse.priceScale().getVisibleRange()!.to).toBeLessThan(10);
+    expect(sparse.dataByIndex(10)).toMatchObject({ value: 5 });
+    expect(sparse.dataByIndex(11)).toBeNull();
+    expect(sparse.dataByIndex(11, MismatchDirection.NearestLeft)).toMatchObject({ value: 5 });
+    expect(sparse.dataByIndex(30, MismatchDirection.NearestRight)).toMatchObject({ value: 7 });
+  });
+
+  it('draws Vela’s market only while it is on the price pane’s right scale', () => {
+    const features = vi.spyOn(NativeRenderer.prototype, 'applyFeature');
+    const { chart, series } = candles();
+    const drawn = () => features.mock.calls.filter(([key]) => key === 'candleVisible').at(-1)![1];
+    chart.addSeries(LineSeries).setData(line(() => 100));
+    expect(drawn()).toBe(true);
+    series.applyOptions({ priceScaleId: 'volume' });
+    expect(drawn()).toBe(false);
+    series.applyOptions({ priceScaleId: 'right' });
+    expect(drawn()).toBe(true);
+    series.moveToPane(1);
+    expect(drawn()).toBe(false);
+    // The time scale is still the candles’.
+    expect(chart.timeScale().timeToIndex(time(99))).toBe(99);
+    features.mockRestore();
+  });
+
+  it('measures each series from its own first value in the percent mode', () => {
+    const { chart, series } = candles();
+    const double = chart.addSeries(LineSeries);
+    double.setData(line((i) => 2 * (101 + (i % 10))));
+    chart.priceScale('right').applyOptions({ mode: PriceScaleMode.Percentage });
+    vi.runAllTimers();
+    // The same move from its first value is at the same height.
+    expect(double.priceToCoordinate(220)).toBeCloseTo(series.priceToCoordinate(110)!, 6);
+    expect(double.coordinateToPrice(double.priceToCoordinate(220)!)).toBeCloseTo(220, 6);
+  });
+
+  it('writes each pane’s tick labels in the price format of its series', () => {
+    const { chart } = candles();
+    const below = chart.addSeries(
+      LineSeries,
+      { lastValueVisible: false, priceFormat: { type: 'custom', minMove: 0.01, formatter: (v: number) => `below ${Math.round(v)}` } },
+      1,
+    );
+    below.setData(line((i) => i));
+    dom.takeText();
+    chart.applyOptions({});
+    vi.runAllTimers();
+    const text = dom.takeText();
+    expect(text.some((t) => t.startsWith('below '))).toBe(true);
+    // The price pane keeps its own: its prices are around 100.
+    expect(text).toContain('100.00');
+  });
+
+  it('writes its last value and title on its axis until lastValueVisible is off or it is hidden', () => {
+    const { chart } = candles();
+    const series = chart.addSeries(
+      LineSeries,
+      { title: 'further', priceFormat: { type: 'custom', minMove: 0.01, formatter: (v: number) => `v${v}` } },
+      1,
+    );
+    series.setData(line((i) => 100 + (i % 10) + 0.25));
+    const drawn = () => {
+      vi.runAllTimers();
+      dom.takeText();
+      chart.applyOptions({});
+      vi.runAllTimers();
+      return dom.takeText();
+    };
+    expect(drawn()).toEqual(expect.arrayContaining(['further', 'v109.25']));
+    series.applyOptions({ lastValueVisible: false });
+    expect(drawn()).not.toContain('further');
+    expect(drawn()).not.toContain('v109.25');
+    series.applyOptions({ lastValueVisible: true, visible: false });
+    expect(drawn()).not.toContain('further');
+  });
+});
+
+describe('panes', () => {
+  it('drops a pane with its last series, unless it is to be kept', () => {
+    const { chart } = candles();
+    const second = chart.addSeries(LineSeries, {}, 1);
+    const kept = chart.addPane(true);
+    const third = chart.addSeries(LineSeries, {}, 2);
+    expect(chart.panes()).toHaveLength(3);
+    chart.removeSeries(third);
+    expect(chart.panes()).toHaveLength(3);
+    chart.removeSeries(second);
+    expect(chart.panes()).toHaveLength(2);
+    expect(kept.paneIndex()).toBe(1);
+  });
+
+  it('keeps the others in order when a middle pane goes, each the same object every time', () => {
+    const { chart } = candles();
+    const [middle, last] = [1, 2].map((pane) => {
+      const series = chart.addSeries(LineSeries, {}, pane);
+      series.setData(line(() => pane));
+      return series;
+    });
+    const panes = chart.panes();
+    expect(chart.panes()[2]).toBe(panes[2]);
+    expect(last.getPane()).toBe(panes[2]);
+    last.priceScale().setVisibleRange({ from: -5, to: 5 });
+    chart.removePane(1);
+    vi.runAllTimers();
+    expect(chart.panes()).toEqual([panes[0], panes[2]]);
+    expect(panes[2].paneIndex()).toBe(1);
+    expect(panes[1].paneIndex()).toBe(-1);
+    expect(panes[1].getHTMLElement()).toBeNull();
+    expect(() => middle.setData([])).toThrow('Series not found');
+    expect(last.priceScale().getVisibleRange()).toEqual({ from: -5, to: 5 });
+    expect(() => chart.removePane(5)).toThrow('Invalid pane index');
+  });
+
+  it('lets the price pane’s place be taken by the next one', () => {
+    const { chart, series } = candles();
+    const below = chart.addSeries(LineSeries, {}, 1);
+    below.setData(line(() => 7));
+    chart.removeSeries(series);
+    vi.runAllTimers();
+    expect(chart.panes()).toHaveLength(1);
+    expect(below.getPane().paneIndex()).toBe(0);
+    expect(below.priceScale().getVisibleRange()!.to).toBeLessThan(10);
+    // The one pane has the whole height, and the line is the market now.
+    expect(chart.paneSize(0).height).toBe(chart.panes()[0].getHeight());
+    expect(chart.timeScale().timeToIndex(time(99))).toBe(99);
+  });
+
+  it('gives each pane an element at its bounds', () => {
+    const { chart, element } = candles();
+    chart.addSeries(LineSeries, {}, 1);
+    vi.runAllTimers();
+    const boxes = chart.panes().map((pane) => pane.getHTMLElement()!);
+    boxes.forEach((box, i) => {
+      expect(element.contains(box)).toBe(true);
+      expect(parseFloat(box.style.height)).toBeCloseTo(chart.paneSize(i).height, 6);
+      expect(parseFloat(box.style.width)).toBeCloseTo(chart.paneSize(i).width, 6);
+    });
+    expect(parseFloat(boxes[1].style.top)).toBeCloseTo(chart.paneSize(0).height, 6);
+  });
+
+  it('takes a drag of the separator as new stretch factors, unless resizing is off', () => {
+    const { chart, canvas } = candles();
+    chart.addSeries(LineSeries, {}, 1).setData(line(() => 1));
+    vi.runAllTimers();
+    const [top, bottom] = chart.panes();
+    const drag = (dy: number) => {
+      const y = top.getHeight();
+      const send = (type: string, at: number) =>
+        canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, clientX: 300, clientY: at, pointerId: 1, pointerType: 'mouse' }));
+      send('pointerdown', y);
+      send('pointermove', y + dy);
+      send('pointerup', y + dy);
+      vi.runAllTimers();
+    };
+    const height = top.getHeight();
+    drag(-40);
+    expect(top.getHeight()).toBeCloseTo(height - 40, 6);
+    expect(top.getStretchFactor() / bottom.getStretchFactor()).toBeCloseTo(top.getHeight() / bottom.getHeight(), 6);
+    chart.applyOptions({ layout: { panes: { enableResize: false } } });
+    drag(-40);
+    expect(top.getHeight()).toBeCloseTo(height - 40, 6);
+  });
+
+  it('takes a change of the chart’s price scale options to every pane', () => {
+    const { chart } = candles();
+    chart.addSeries(LineSeries, {}, 1).setData(line(() => 3));
+    chart.applyOptions({ rightPriceScale: { scaleMargins: { top: 0.4, bottom: 0.3 } }, overlayPriceScales: { invertScale: true } });
+    const margins = [0, 1].map((pane) => chart.priceScale('right', pane).options().scaleMargins);
+    expect(margins).toEqual([{ top: 0.4, bottom: 0.3 }, { top: 0.4, bottom: 0.3 }]);
+    chart.addSeries(LineSeries, { priceScaleId: 'volume' }, 1);
+    expect(chart.priceScale('volume', 1).options().invertScale).toBe(true);
+  });
+
+  it('puts a crosshair the app sets on another pane’s series at that series’ height', () => {
+    const { chart } = candles();
+    const below = chart.addSeries(LineSeries, {}, 1);
+    below.setData(line((i) => i));
+    vi.runAllTimers();
+    const heard = vi.fn<(param: MouseEventParams<Time>) => void>();
+    chart.subscribeCrosshairMove(heard);
+    chart.setCrosshairPosition(50, time(50), below);
+    const param = heard.mock.lastCall![0];
+    expect(param.paneIndex).toBe(1);
+    expect(param.point!.y).toBeCloseTo(below.priceToCoordinate(50)!, 6);
+    expect(param.time).toBe(time(50));
+  });
+
+  it('reports the pane the pointer is in, with the y within it', () => {
+    const { chart, pointer } = candles();
+    const below = chart.addSeries(LineSeries, {}, 1);
+    below.setData(line(() => 3));
+    vi.runAllTimers();
+    const heard = vi.fn<(param: MouseEventParams<Time>) => void>();
+    chart.subscribeCrosshairMove(heard);
+    const x = chart.timeScale().timeToCoordinate(time(50))!;
+    const top = chart.paneSize(0).height;
+    pointer.move(x, top + 20);
+    const param = heard.mock.lastCall![0];
+    expect(param.paneIndex).toBe(1);
+    expect(param.point!.y).toBeCloseTo(20, 6);
+    expect(param.seriesData.size).toBe(2);
+    expect(param.seriesData.get(below as ISeriesApi<SeriesType>)).toEqual({ time: time(50), value: 3 });
+  });
+});
+
+describe('a user’s gesture on a price axis', () => {
+  // The pane's axis is right of the plot.
+  const onAxis = (chart: IChartApi) => chart.timeScale().width() + 10;
+  const dragAxis = (canvas: Element, x: number, y: number, dy: number) => {
+    const send = (type: string, at: number) =>
+      canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, clientX: x, clientY: at, pointerId: 1, pointerType: 'mouse' }));
+    send('pointerdown', y);
+    send('pointermove', y + dy);
+    send('pointerup', y + dy);
+    vi.runAllTimers();
+  };
+
+  it.each(['wheel', 'drag'] as const)('by %s holds the scale where the user left it, whatever data follows', (gesture) => {
+    const { chart, series, canvas } = candles();
+    const below = chart.addSeries(LineSeries, {}, 1);
+    below.setData(line((i) => i));
+    vi.runAllTimers();
+    for (const [target, y] of [
+      [series, 100],
+      [below, chart.paneSize(0).height + 30],
+    ] as const) {
+      const scale = target.priceScale();
+      const fitted = scale.getVisibleRange()!;
+      if (gesture === 'drag') dragAxis(canvas, onAxis(chart), y, 30);
+      else {
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 300 });
+        Object.defineProperties(event, { clientX: { value: onAxis(chart) }, clientY: { value: y } });
+        canvas.dispatchEvent(event);
+        vi.runAllTimers();
+      }
+      expect(scale.options().autoScale).toBe(false);
+      const left = scale.getVisibleRange()!;
+      expect(left.to - left.from).toBeGreaterThan(fitted.to - fitted.from);
+      if (target === series) target.setData(BARS.map((b) => ({ ...b, high: 900 })) as never);
+      else target.setData(line((i) => i * 50) as never);
+      vi.runAllTimers();
+      expect(scale.getVisibleRange()).toEqual(left);
+      canvas.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: onAxis(chart), clientY: y }));
+      vi.runAllTimers();
+      expect(scale.options().autoScale).toBe(true);
+      expect(scale.getVisibleRange()!.to).not.toBeCloseTo(left.to, 0);
+    }
+  });
+
+  it('does not scale the axis in the percent mode, as in the library', () => {
+    const { chart, canvas } = candles();
+    const scale = chart.priceScale('right');
+    scale.applyOptions({ mode: PriceScaleMode.Percentage });
+    vi.runAllTimers();
+    const fitted = scale.getVisibleRange();
+    dragAxis(canvas, onAxis(chart), 100, 30);
+    expect(scale.options().autoScale).toBe(true);
+    expect(scale.getVisibleRange()).toEqual(fitted);
+  });
+
+  it('leaves a fitted scale alone on a drag of the plot, and moves a held one', () => {
+    const { chart, series, canvas } = candles();
+    const scale = series.priceScale();
+    const fitted = scale.getVisibleRange()!;
+    dragAxis(canvas, 300, 100, 60);
+    expect(scale.getVisibleRange()).toEqual(fitted);
+    expect(scale.options().autoScale).toBe(true);
+    scale.setAutoScale(false);
+    dragAxis(canvas, 300, 100, 60);
+    expect(scale.getVisibleRange()!.from).toBeGreaterThan(fitted.from);
+    expect(chart.priceScale('right').options().autoScale).toBe(false);
   });
 });
 
