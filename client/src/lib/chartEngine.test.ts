@@ -64,9 +64,9 @@ describe('the chosen engine', () => {
   it('is lightweight-charts until one is loaded', () => {
     expect(chartEngine()).toBe('lwc');
   });
-  it('is lightweight-charts for every id but webgl and vela', async () => {
+  it('is lightweight-charts for every id but webgl, vela and tapedelta', async () => {
     expect(Object.keys(CHART_ENGINE_LOADERS)).toEqual(IDS);
-    for (const id of IDS.filter((i) => i !== 'webgl' && i !== 'vela')) {
+    for (const id of IDS.filter((i) => i !== 'webgl' && i !== 'vela' && i !== 'tapedelta')) {
       const loaded = await CHART_ENGINE_LOADERS[id]();
       expect(loaded.createChart).toBe(lwc.createChart);
       expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
@@ -85,6 +85,19 @@ describe('the chosen engine', () => {
     const velaEngine = vi.spyOn(folder, 'velaEngine').mockReturnValue(made);
     expect(await CHART_ENGINE_LOADERS.vela()).toBe(made);
     expect(velaEngine).toHaveBeenCalledExactlyOnceWith(lwc.createSeriesMarkers);
+  });
+  it("is TapeDelta for tapedelta, with the library's markers", async () => {
+    stubBrowser(true);
+    const folder = await import('../engine/tapedelta');
+    const made = fakeEngine().engine;
+    const tapeDeltaEngine = vi.spyOn(folder, 'tapeDeltaEngine').mockReturnValue(made);
+    expect(await CHART_ENGINE_LOADERS.tapedelta()).toBe(made);
+    expect(tapeDeltaEngine).toHaveBeenCalledExactlyOnceWith(lwc.createSeriesMarkers);
+  });
+  it('says so when the browser gives tapedelta no WebGL2 context', async () => {
+    stubBrowser(false);
+    await expect(loadChartEngine('tapedelta')).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    expect(chartEngine()).toBe('lwc');
   });
   it('says so when the browser gives webgl no context', async () => {
     stubBrowser(false);

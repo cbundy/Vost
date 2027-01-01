@@ -12,6 +12,10 @@ Adding `/webgl2` instead opens the same app with its chart drawn by [Vela](https
 
 ![The chart on /webgl2, drawn by Vela](../evidence/engine-pages/engine-pages-webgl2-desktop.png)
 
+Adding `/webgl6` draws the chart with [TapeDelta](https://tapedelta.io) (free tier, its mark on the chart; indicators and drawings are not shown yet).
+
+![The chart on /webgl6, drawn by TapeDelta](../evidence/engine-pages/engine-pages-webgl6-desktop.png)
+
 ## Chart types
 
 The button beside the timeframe in the toolbar shows the chart type in use and opens the menu of them (on a phone it is in the **More** menu). Each chart of a layout keeps its own type, saved with the layout.

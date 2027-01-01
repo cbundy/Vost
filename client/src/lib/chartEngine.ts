@@ -46,6 +46,13 @@ async function vela(): Promise<ChartEngine> {
   return velaEngine(lwcCreateSeriesMarkers);
 }
 
+/** TapeDelta draws the price chart; it needs WebGL2, asked before its WebAssembly is fetched. */
+async function tapeDelta(): Promise<ChartEngine> {
+  const { tapeDeltaEngine, webgl2Supported } = await import('../engine/tapedelta');
+  if (!webgl2Supported(document)) throw new ChartEngineUnavailableError('This browser gives no WebGL2 context');
+  return tapeDeltaEngine(lwcCreateSeriesMarkers);
+}
+
 /**
  * How to get the engine behind each id. An engine of its own is fetched here with a dynamic `import()`, so that only its
  * page downloads it; until it has one, its loader gives lightweight-charts. `chartEngine.test.ts` fails on a static
@@ -58,7 +65,7 @@ export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngi
   ferrochart: () => Promise.resolve(lightweightCharts),
   alphacharts: () => Promise.resolve(lightweightCharts),
   tradecanvas: () => Promise.resolve(lightweightCharts),
-  tapedelta: () => Promise.resolve(lightweightCharts),
+  tapedelta: tapeDelta,
 };
 
 const ENGINE_BY_PAGE: Record<'/' | EnginePage, ChartEngineId> = {

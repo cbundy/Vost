@@ -10,6 +10,8 @@ export const enginePages: Scenario = {
     for (const name of PAGES) {
       await ctx.step(`open /${name}`, () => ctx.page.goto(`/${name}`));
       await ctx.waitForChart();
+      // TapeDelta downloads its engine after the chart is on the page.
+      if (name === 'webgl6') await ctx.step('wait for TapeDelta', () => ctx.page.locator('[data-tapedelta="ready"]').waitFor());
       await ctx.screenshot(name);
     }
   },
