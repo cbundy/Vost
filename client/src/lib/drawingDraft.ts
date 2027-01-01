@@ -22,6 +22,8 @@ export type Draft = {
   phase: DraftPhase;
   /** A freehand draft: the pane pixels sampled so far (one per anchor). */
   samples?: Pt[];
+  /** Started by a gesture on empty chart, not a picked tool: it ends on its release, never waiting for a click. */
+  gesture?: boolean;
 };
 
 /** What a step leaves: the draft still in flight (or null) and the finished anchors (or null). */

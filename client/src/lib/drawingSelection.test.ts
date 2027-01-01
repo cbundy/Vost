@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addAll, inBox, normalizeRect, only, prune, toggle } from './drawingSelection';
+import { addAll, emptyPress, inBox, normalizeRect, only, prune, toggle } from './drawingSelection';
 
 describe('selection list', () => {
   it('toggle adds at the end and removes, keeping order', () => {
@@ -15,6 +15,37 @@ describe('selection list', () => {
     const sel = ['a', 'b', 'c'];
     expect(prune(sel, [{ id: 'a' }, { id: 'c' }])).toEqual(['a', 'c']);
     expect(prune(sel, [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }])).toBe(sel);
+  });
+});
+
+describe('press on empty chart', () => {
+  const press = (keys: string, c: Partial<{ touch: boolean; mac: boolean; ready: boolean }> = {}) =>
+    emptyPress(
+      { shiftKey: keys.includes('shift'), ctrlKey: keys.includes('ctrl'), metaKey: keys.includes('meta') },
+      { touch: false, mac: false, ready: true, ...c },
+    );
+  it('Shift alone measures', () => {
+    expect(press('shift')).toBe('measure');
+    expect(press('shift', { mac: true })).toBe('measure');
+  });
+  it('Ctrl, or Cmd on a Mac, draws the selection box, with or without Shift', () => {
+    expect(press('ctrl')).toBe('box');
+    expect(press('ctrl shift')).toBe('box');
+    expect(press('meta', { mac: true })).toBe('box');
+    expect(press('meta shift', { mac: true })).toBe('box');
+  });
+  it('the other platform\'s key is not the box', () => {
+    expect(press('ctrl', { mac: true })).toBeNull();
+    expect(press('meta')).toBeNull();
+    expect(press('ctrl shift', { mac: true })).toBe('measure');
+    expect(press('meta shift')).toBe('measure');
+  });
+  it('a plain press, a touch press and a chart that is not ready start nothing', () => {
+    expect(press('')).toBeNull();
+    for (const keys of ['shift', 'ctrl', 'ctrl shift']) {
+      expect(press(keys, { touch: true })).toBeNull();
+      expect(press(keys, { ready: false })).toBeNull();
+    }
   });
 });
 
