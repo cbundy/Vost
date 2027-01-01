@@ -8,6 +8,7 @@ import type { IPriceScaleApi, PriceScaleMode } from 'lightweight-charts';
 import { fromLog, logFormulaFor } from '../webgl/model/priceScale';
 import { copyOptions, type ChartState } from '../webgl/options';
 import { defined } from './look';
+import type { Pane, Panes } from './panes';
 
 const MODES = ['linear', 'log', 'percent', 'indexed'] as const;
 const LOG = 1;
@@ -31,8 +32,8 @@ interface Range {
   to: number;
 }
 
-interface ScaleState {
-  pane: number;
+export interface ScaleState {
+  pane: Pane;
   id: string;
   options: Record<string, any>;
   /** A range held by hand: prices, or percentages in the percentage modes. */
@@ -41,6 +42,7 @@ interface ScaleState {
 
 export interface ScaleHost {
   chart: Chart;
+  panes: Panes;
   options: ChartState;
   assertAlive(): void;
   /** Lays the chart out now if a change is waiting for its frame. */
@@ -50,23 +52,22 @@ export interface ScaleHost {
 }
 
 export class Scales {
-  private readonly states = new Map<string, ScaleState>();
   /** alphacharts' scales that have had their state, so that one the user has dragged is not reset. */
   private readonly given = new WeakSet<NativeScale>();
 
   constructor(private readonly host: ScaleHost) {}
 
-  private native(pane: number, id: string): NativeScale | undefined {
-    return (this.host.chart as unknown as { panes: { scales: Map<string, NativeScale> }[] }).panes[pane]?.scales.get(id);
+  private native(pane: Pane, id: string): NativeScale | undefined {
+    const index = this.host.panes.list.indexOf(pane);
+    return (this.host.chart as unknown as { panes: { scales: Map<string, NativeScale> }[] }).panes[index]?.scales.get(id);
   }
 
-  private state(pane: number, id: string): ScaleState {
-    const key = `${pane}:${id}`;
-    let state = this.states.get(key);
+  private state(pane: Pane, id: string): ScaleState {
+    let state = pane.scales.get(id);
     if (!state) {
       const { leftPriceScale, rightPriceScale, overlayPriceScales } = this.host.options;
       const from = id === 'left' ? leftPriceScale : id === 'right' ? rightPriceScale : overlayPriceScales;
-      this.states.set(key, (state = { pane, id, options: copyOptions(from) as Record<string, any>, held: null }));
+      pane.scales.set(id, (state = { pane, id, options: copyOptions(from) as Record<string, any>, held: null }));
     }
     return state;
   }
@@ -74,7 +75,7 @@ export class Scales {
   private push(state: ScaleState, change: Record<string, any>): void {
     if (!this.native(state.pane, state.id)) return;
     const { mode, autoScale, invertScale, scaleMargins, visible } = change;
-    this.host.chart.priceScale(state.id, state.pane).applyOptions(
+    this.host.chart.priceScale(state.id, this.host.panes.list.indexOf(state.pane)).applyOptions(
       defined({
         mode: mode === undefined ? undefined : MODES[mode as PriceScaleMode],
         autoScale,
@@ -87,7 +88,7 @@ export class Scales {
   }
 
   /** Gives alphacharts' scale of a series, which it may have just made, what the adapter holds for it. */
-  attach(pane: number, id: string): void {
+  attach(pane: Pane, id: string): void {
     const native = this.native(pane, id);
     if (!native || this.given.has(native)) return;
     this.given.add(native);
@@ -107,19 +108,34 @@ export class Scales {
 
   /** `chart.applyOptions({ rightPriceScale })`: every pane's scale of that side. */
   applySide(side: 'left' | 'right', change: Record<string, any>): void {
-    this.state(0, side);
-    for (const state of this.states.values()) if (state.id === side) this.apply(state, change);
+    this.state(this.host.panes.list[0], side);
+    for (const pane of this.host.panes.list) {
+      const state = pane.scales.get(side);
+      if (state) this.apply(state, change);
+    }
   }
 
   /** The user reset the scale, which gives up a range held by hand. */
-  release(pane: number, id: string): void {
-    const state = this.states.get(`${pane}:${id}`);
+  release(pane: Pane, id: string): void {
+    const state = pane.scales.get(id);
     if (state) state.held = null;
   }
 
+  /**
+   * Holds the range of a scale that is not fitted to its data, which the user may have dragged: only alphacharts' scale
+   * object has it, and that does not outlast a move to another pane.
+   */
+  keep(pane: Pane, id: string): void {
+    const native = this.native(pane, id);
+    if (!native?.ranged || native.options.autoScale) return;
+    const state = this.state(pane, id);
+    state.held = this.drawn(state, native);
+    state.options.autoScale = false;
+  }
+
   /** The prices to fit the scale to, when its range is held by hand; null to fit the data. */
-  fit(pane: number, id: string): { low: number; high: number } | null {
-    const state = this.states.get(`${pane}:${id}`);
+  fit(pane: Pane, id: string): { low: number; high: number } | null {
+    const state = pane.scales.get(id);
     if (!state?.held) return null;
     const { from, to } = state.held;
     const base = this.native(pane, id)?.base ?? 1;
@@ -137,11 +153,15 @@ export class Scales {
     this.host.sync();
     const native = this.native(state.pane, state.id);
     if (!native?.ranged) return state.held && { ...state.held };
+    return this.drawn(state, native);
+  }
+
+  private drawn(state: ScaleState, native: NativeScale): Range {
     const value = state.options.mode === LOG ? (v: number) => 10 ** v : (v: number) => v;
     return { from: value(native.min), to: value(native.max) };
   }
 
-  api(pane: number, id: string): IPriceScaleApi {
+  api(pane: Pane, id: string): IPriceScaleApi {
     const state = this.state(pane, id);
     const alive = () => this.host.assertAlive();
     const api = {

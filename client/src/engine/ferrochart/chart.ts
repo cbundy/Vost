@@ -43,7 +43,7 @@ import {
   type DrawnKind,
   type LookedAt,
 } from './look';
-import { createPaneElement, placePaneElement } from './panes';
+import { createPaneElement, placePaneElement } from '../adapter/paneElement';
 import { PaneScales, type ScaledSeries } from './scales';
 import { fromMs, toMs } from './time';
 
