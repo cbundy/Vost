@@ -115,20 +115,31 @@ The rail also has:
 
 - **Magnet**: snaps points to a bar's time and its open, high, low or close (a horizontal line snaps price only and a vertical line snaps time only). The button switches it off or on again with the strength you chose last (weak at first), and shows a W or an S on its icon. The arrow that shows beside it on hover (or a long press, or the right arrow key) opens a menu of **Off**, **Weak magnet** and **Strong magnet**. The strong magnet snaps to the nearest open, high, low or close of the bar under the pointer, however far away. The weak magnet snaps only when the pointer is within about 10 pixels of one of those values and otherwise leaves the point where you put it. On a phone the same three modes sit in the drawing menu.
 - **Stay in drawing mode**: after each drawing the tool stays picked, so the next press starts another one. Escape or picking another tool returns to the cursor, and the Measure still goes back to the cursor after one use.
-- **Lock all drawings**: no drawing can be moved or resized, and none shows handles. You can still select, right-click and delete them. Turning it off restores each drawing's own lock (see the right-click menu).
-- **Hide all drawings**: hides every drawing without deleting it.
+- **Lock**: no drawing can be moved or resized, and none shows handles. You can still select, right-click and delete them. Turning it off restores each drawing's own lock (see the right-click menu).
+- **The eye**: hides what is on the price chart, without deleting anything. At rest it is struck through, and a click hides the indicators drawn on the price chart (**Hide onchart indicators**). While something is hidden the eye is open and pressed, and a click shows everything again. The arrow that shows beside it on hover (or a long press, or the right arrow key) opens a menu of the [two hides](#the-eye-menu).
 - **Drawing options** (the sliders button): opens the [Drawing options](#drawing-options) menu.
-- **Remove** (the trash button): opens the [Remove menu](#remove-menu).
+- **Delete** (the trash button): opens the [Remove menu](#remove-menu).
 
 The rail scrolls when the window is short.
 
 ![The magnet modes menu on the rail](../evidence/drawing-manage/drawing-manage-magnet-menu-desktop.png)
 
-![Magnet, Stay in drawing mode and Lock all drawings switched on](../evidence/drawing-manage/drawing-manage-switches-on-desktop.png)
+![Magnet, Stay in drawing mode and Lock switched on](../evidence/drawing-manage/drawing-manage-switches-on-desktop.png)
+
+### The eye menu
+
+The menu has two choices, each with a check mark while it is on. Picking one switches it on or off, and makes it what a click on the eye hides from then on. Both hides and that choice are remembered. **ArrowUp**, **ArrowDown**, **Home** and **End** move through the menu, **Escape** or **ArrowLeft** closes it. On a phone the drawing menu has the two choices as switches.
+
+- **Hide onchart indicators**: every indicator without a pane of its own (moving averages, Volume, TradingView scripts that only draw on the price) is taken off every chart. Its row in the legend stays, dimmed, and the row's own eye still shows and hides that one indicator. Indicators with their own pane, such as RSI and MACD, stay. Turning the hide off brings back exactly what showed before.
+- **Hide all drawings**: hides every drawing and turns the drawing tools off.
+
+![The eye's menu on the rail](../evidence/drawing-manage/drawing-manage-eye-menu-desktop.png)
+
+![The indicators on the price chart hidden, their legend rows dimmed and the RSI pane kept](../evidence/drawing-manage/drawing-manage-eye-indicators-hidden-desktop.png)
 
 ### Drawing options
 
-The sliders button under **Hide all drawings** opens a menu (click it, or press the right arrow key while it has focus; **Escape** closes it). On a phone the drawing menu lists the same items. All the settings are remembered.
+The sliders button under the eye opens a menu (click it, or press the right arrow key while it has focus; **Escape** closes it). On a phone the drawing menu lists the same items. All the settings are remembered.
 
 - **Drag to place points** (on at first): press, drag and release places a drawing's first two points. With it off a release never places a point, so you click or tap each one. **Brush** and **Highlighter** are always drawn by dragging, and the **Image** tool is still sized by dragging. This switch was called Draw by holding before; your choice is kept.
 - **Draw by holding** (on at first): hold still on the chart and draw one stroke to get a drawing. See [Draw by holding](#draw-by-holding).
@@ -216,7 +227,7 @@ Right-click a drawing to select it and open its menu, headed by its name (or its
 - **Rename**: type a name in the menu and press Enter (Escape cancels). The name is up to 60 characters and shows in the menu header.
 - **Clone**: puts a copy just above the original. Holding **Ctrl or Cmd** while you drag a drawing clones it and drags the copy; one undo removes both. On a locked drawing it clones without moving.
 - **Copy and paste**: **Ctrl or Cmd+C** copies the selected drawing and **Ctrl or Cmd+V** pastes it on top of the active chart, selected. The clipboard is shared by every chart in the tab, so you can paste onto a chart showing another symbol; the copy keeps its times and prices.
-- **Hide**: takes the drawing off the chart (not painted, not clickable, not picked by a selection box, no axis labels). A hidden drawing cannot be right-clicked, so show it again from [Objects](#objects) below, or with undo. This is separate from **Hide all drawings** in the rail.
+- **Hide**: takes the drawing off the chart (not painted, not clickable, not picked by a selection box, no axis labels). A hidden drawing cannot be right-clicked, so show it again from [Objects](#objects) below, or with undo. This is separate from **Hide all drawings** in the [eye's menu](#the-eye-menu).
 - **Order**: drawings paint in order, the last on top. Bring to front, Bring forward, Send backward and Send to back change it.
 
 ![A trend line pasted onto a chart of another symbol](../evidence/drawing-manage/drawing-manage-pasted-other-chart-desktop.png)

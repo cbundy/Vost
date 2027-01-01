@@ -16,7 +16,7 @@ const RECT2 = [{ x: 0.7, y: 0.45 }, { x: 0.95, y: 0.7 }];
 export const drawingManage: Scenario = {
   name: 'drawing-manage',
   keepPrefs: true,
-  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Shift+drag box) to move, lock, order, copy, paste and delete them together, the rail Remove menu (live counts; tools, off-chart indicators, everything), and the Objects side panel (sources, the selection bar, a drawing\'s properties, Show on, locate, select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
+  description: 'Managing drawings: the right-click menu on a drawing and on empty chart, lock (a locked drawing does not move or pan the chart), rename, clone, Ctrl+drag clone (one undo step), copy and paste onto a second chart showing another symbol, bring to front and send to back of two rectangles, Remove drawings with undo, and selecting several drawings (Shift+click, a Shift+drag box) to move, lock, order, copy, paste and delete them together, the rail eye (on-chart indicators and all drawings hidden, its menu, kept across a reload), the rail Delete menu (live counts; tools, off-chart indicators, everything), and the Objects side panel (sources, the selection bar, a drawing\'s properties, Show on, locate, select, hide, lock, rename, drag to reorder and delete from the list, Hide in the menu, following the active chart)',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -381,8 +381,126 @@ export const drawingManage: Scenario = {
         await page.getByRole('dialog', { name: 'Panels' }).getByRole('button', { name: 'Indicators', exact: true }).click();
       }
       await page.locator('.pane-legend').first().waitFor();
-      const removeBtn = page.getByRole('button', { name: 'Remove', exact: true });
-      const list = narrow ? page.getByRole('group', { name: 'Remove', exact: true }) : page.getByRole('menu', { name: 'Remove', exact: true });
+
+      /* The eye, with the two default indicators on the price chart, RSI in its pane and a trend line drawn. */
+      const dimmed = () => page.locator('.legend-row.is-hidden').count();
+      const panes = () => page.locator('.pane-legend').count();
+      const reload = async () => {
+        await page.waitForTimeout(700);
+        await page.reload();
+        await ctx.waitForChart();
+        await page.locator('.pane-legend').first().waitFor();
+      };
+      if (narrow) {
+        const sws = async (name: string) => {
+          if ((await menuBtn.getAttribute('aria-expanded')) !== 'true') await menuBtn.click();
+          const b = toolMenu.getByRole('button', { name, exact: true });
+          await b.scrollIntoViewIfNeeded();
+          return b;
+        };
+        const state = async (name: string) => (await sws(name)).getAttribute('aria-pressed');
+        check('the phone menu has both hides, off', (await state('Hide onchart indicators')) === 'false' && (await state('Hide all drawings')) === 'false');
+        await (await sws('Hide onchart indicators')).click();
+        await (await sws('Hide all drawings')).click();
+        check('both are on', (await state('Hide onchart indicators')) === 'true' && (await state('Hide all drawings')) === 'true');
+        await ctx.screenshot('eye-phone-switches');
+        await page.keyboard.press('Escape');
+        check('the two on-chart rows are dimmed and the RSI pane stays', (await dimmed()) === 2 && (await panes()) === 1);
+        await ctx.screenshot('eye-phone-hidden');
+        await reload();
+        check('both hides survive a reload', (await state('Hide onchart indicators')) === 'true' && (await state('Hide all drawings')) === 'true');
+        await (await sws('Hide onchart indicators')).click();
+        await (await sws('Hide all drawings')).click();
+        await page.keyboard.press('Escape');
+        check('nothing is dimmed again', (await dimmed()) === 0);
+      } else {
+        const eye = rail.locator('[data-rail-group="hide"] > .rail-btn');
+        const chevron = rail.getByRole('button', { name: 'Open Hide options', exact: true });
+        const hide = page.getByRole('menu', { name: 'Hide', exact: true });
+        const row = (name: string) => hide.getByRole('menuitemcheckbox', { name, exact: true });
+        const rowOn = async (name: string) => (await row(name).getAttribute('aria-checked')) === 'true';
+        const focused = (l: typeof eye) => l.evaluate((el) => el === document.activeElement);
+        const is = async (label: string, pressed: boolean, tip: string, name: string) => {
+          const got = [await eye.getAttribute('aria-pressed'), await eye.getAttribute('data-tip'), await eye.getAttribute('aria-label')];
+          check(label, got.join() === [String(pressed), tip, name].join(), got.join());
+        };
+        /** The pointer off the rail, so no tooltip or chevron is in the shot. */
+        const away = async () => {
+          await page.mouse.move(600, 500);
+          await page.waitForTimeout(300);
+        };
+        await is('the eye rests not pressed, on the indicators', false, 'Hide onchart indicators', 'Hide onchart indicators');
+        await away();
+        await ctx.screenshot('eye-rest');
+        const drawnBefore = await shot();
+
+        await eye.click();
+        await is('a click hides the on-chart indicators', true, 'Show onchart indicators', 'Hide onchart indicators');
+        check('the two on-chart rows are dimmed and the RSI pane stays', (await dimmed()) === 2 && (await panes()) === 1);
+        check('the chart changed', !(await shot()).equals(drawnBefore));
+        check('the drawing is kept and its tools stay on', (await stored()).length === 1 && (await rail.getByRole('button', { name: 'Trend line', exact: true }).isEnabled()));
+        await away();
+        await ctx.screenshot('eye-indicators-hidden');
+
+        const first = page.locator('.legend-row.is-hidden').first();
+        const id = await first.getAttribute('data-ind-id');
+        const own = page.locator(`.legend-row[data-ind-id="${id}"]`);
+        await own.hover();
+        await own.getByRole('button', { name: / - Hide$/ }).click();
+        check('a row\'s own eye still hides that indicator', (await own.getByRole('button', { name: / - Show$/ }).count()) === 1);
+        await eye.click();
+        check('showing the rest leaves it hidden', (await dimmed()) === 1);
+        await own.hover();
+        await own.getByRole('button', { name: / - Show$/ }).click();
+        check('and its own eye brings it back', (await dimmed()) === 0);
+        await eye.click();
+
+        await clickChevron(chevron);
+        check('the menu has both choices, the first on', (await hide.getByRole('menuitemcheckbox').count()) === 2 && (await rowOn('Hide onchart indicators')) && !(await rowOn('Hide all drawings')));
+        await away();
+        await ctx.screenshot('eye-menu');
+        await row('Hide all drawings').click();
+        await hide.waitFor({ state: 'detached' });
+        check('picking closes the menu and refocuses the eye', await focused(eye));
+        await is('both are hidden and drawings are the target', true, 'Show onchart indicators and drawings', 'Hide all drawings');
+        check('the drawing tools are off', await rail.getByRole('button', { name: 'Trend line', exact: true }).isDisabled());
+        await away();
+        await ctx.screenshot('eye-both-hidden');
+
+        await eye.press('ArrowRight');
+        await hide.waitFor();
+        check('both rows are checked', (await rowOn('Hide onchart indicators')) && (await rowOn('Hide all drawings')));
+        await page.keyboard.press('End');
+        check('End goes to the last row', await focused(row('Hide all drawings')));
+        await page.keyboard.press('ArrowDown');
+        check('ArrowDown wraps to the first', await focused(row('Hide onchart indicators')));
+        await ctx.screenshot('eye-menu-both');
+        await page.keyboard.press('ArrowLeft');
+        await hide.waitFor({ state: 'detached' });
+        check('ArrowLeft closes it with focus on the eye', await focused(eye));
+        await eye.hover();
+        await page.mouse.down();
+        await hide.waitFor();
+        await page.mouse.up();
+        await is('a long press opens the menu and toggles nothing', true, 'Show onchart indicators and drawings', 'Hide all drawings');
+        await page.mouse.click(600, 500);
+        await hide.waitFor({ state: 'detached' });
+        check('a press outside closes it', true);
+
+        await reload();
+        await is('both hides and the target survive a reload', true, 'Show onchart indicators and drawings', 'Hide all drawings');
+        check('the rows are still dimmed', (await dimmed()) === 2);
+        await eye.click();
+        await is('a click shows everything', false, 'Hide all drawings', 'Hide all drawings');
+        check('nothing is dimmed again', (await dimmed()) === 0);
+        await eye.click();
+        await is('and the next hides the target', true, 'Show all drawings', 'Hide all drawings');
+        check('only the drawings', (await dimmed()) === 0);
+        await eye.click();
+      }
+
+      const removeBtn = rail.getByRole('button', { name: 'Delete', exact: true });
+      const list = narrow ? page.getByRole('group', { name: 'Delete', exact: true }) : page.getByRole('menu', { name: 'Delete', exact: true });
       const entry = (name: string) => list.getByRole(narrow ? 'button' : 'menuitem', { name, exact: true });
       const open = async () => {
         if (narrow) await page.getByRole('button', { name: 'Drawing tools', exact: true }).click();
@@ -557,8 +675,8 @@ export const drawingManage: Scenario = {
     await ctx.step('Lock all drawings: nothing moves, no handles, own locks untouched, off restores them', async () => {
       const before = (await stored())[0];
       await page.mouse.click(body.x, body.y);
-      await sw('Lock all drawings');
-      check('Lock all pressed', (await sw('Lock all drawings', 'state')) === 'true');
+      await sw('Lock');
+      check('Lock all pressed', (await sw('Lock', 'state')) === 'true');
       const still = await shot();
       await drag(body, { x: body.x + 60, y: body.y + 50 });
       check('a body drag moved nothing', JSON.stringify((await stored())[0].anchors) === JSON.stringify(before.anchors));
@@ -573,8 +691,8 @@ export const drawingManage: Scenario = {
       await ctx.screenshot('lock-all');
       await item('Lock').click();
       check('own lock stored', (await stored())[0].locked === true);
-      await sw('Lock all drawings');
-      check('Lock all off', (await sw('Lock all drawings', 'state')) === 'false');
+      await sw('Lock');
+      check('Lock all off', (await sw('Lock', 'state')) === 'false');
       await drag(body, { x: body.x + 60, y: body.y + 50 });
       check('own lock still holds', JSON.stringify((await stored())[0].anchors) === JSON.stringify(before.anchors));
       await rightClick(body);
@@ -651,7 +769,7 @@ export const drawingManage: Scenario = {
       const f2 = await at({ x: 0.6, y: 0.9 });
 
       await pickMode('Weak magnet');
-      if (!narrow) check('title says weak', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('data-tip')) === 'Magnet: weak');
+      if (!narrow) check('title says weak', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('data-tip')) === 'Magnet: Weak magnet');
       check('Magnet pressed', (await sw('Magnet', 'state')) === 'true');
       const far = await trend(f1, f2);
       for (const [i, a] of far.entries()) {
@@ -674,7 +792,7 @@ export const drawingManage: Scenario = {
       await ctx.screenshot('magnet-weak');
 
       await pickMode('Strong magnet');
-      if (!narrow) check('title says strong', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('data-tip')) === 'Magnet: strong');
+      if (!narrow) check('title says strong', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('data-tip')) === 'Magnet: Strong magnet');
       const strong = await trend(f1, f2);
       for (const [i, a] of strong.entries()) {
         check(`strong: far point ${i + 1} snaps to an OHLC`, isBarTime(a.time) && ohlc(a.time).some((v) => Math.abs(v - a.price) < 1e-6), JSON.stringify(a));
@@ -687,19 +805,19 @@ export const drawingManage: Scenario = {
       }
       await undoTo(1);
       await sw('Stay in drawing mode');
-      await sw('Lock all drawings');
+      await sw('Lock');
       await page.waitForTimeout(700);
       await page.reload();
       await ctx.waitForChart();
       check('strength survives a reload', await modeChecked('Strong magnet'));
       check('Magnet survives a reload', (await sw('Magnet', 'state')) === 'true');
       check('Stay survives a reload', (await sw('Stay in drawing mode', 'state')) === 'true');
-      check('Lock all survives a reload', (await sw('Lock all drawings', 'state')) === 'true');
+      check('Lock all survives a reload', (await sw('Lock', 'state')) === 'true');
       await ctx.screenshot('switches-on');
       await sw('Stay in drawing mode');
-      await sw('Lock all drawings');
+      await sw('Lock');
       await sw('Magnet');
-      check('switches off for the steps below', (await sw('Magnet', 'state')) === 'false' && (await sw('Stay in drawing mode', 'state')) === 'false' && (await sw('Lock all drawings', 'state')) === 'false');
+      check('switches off for the steps below', (await sw('Magnet', 'state')) === 'false' && (await sw('Stay in drawing mode', 'state')) === 'false' && (await sw('Lock', 'state')) === 'false');
     });
 
     await ctx.step('Rename in the menu stores the name and titles the menu', async () => {

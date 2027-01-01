@@ -1550,7 +1550,6 @@ export function useDrawings(
     },
     toggleLockAll: () => useStore.getState().setDrawingsLocked(!lockAll),
     toggleStayMode: () => useStore.getState().setDrawingStayMode(!stayMode),
-    toggleHidden: () => useStore.getState().setDrawingsHidden(!hidden),
     dragToPlace,
     toggleDragToPlace: () => useStore.getState().setDrawingDragToPlace(!dragToPlace),
     holdStroke,

@@ -37,6 +37,7 @@ import { seriesFormat, styledLevel, withOpacity, type StyledBuiltin } from '../l
 import { breakColors, nameTitle } from '../lib/plotStyleOptions';
 import { indicatorShortName } from '../lib/indicatorSettings';
 import { indicatorDrawn } from '../lib/indicatorSettings';
+import { eyeClick, onChartIndicator, pickHide, type HideFlags } from '../lib/hideMenu';
 import { drawnSignature } from '../lib/drawnIndicators';
 import { computedIndicator, styledIndicator } from './chart/computedIndicators';
 import { syncFill } from './chart/indicatorFills';
@@ -140,11 +141,19 @@ export function ChartPanel({
   const setProvider = useChart((s) => s.setProvider);
   const timeZone = useStore((s) => s.timeZone);
   const timeframe = useChart((s) => s.timeframe);
+  const indicatorsHidden = useStore((s) => s.indicatorsOnChartHidden);
+  const hideTarget = useStore((s) => s.hideTarget);
+  /** The Pine results that say which scripts are on the price chart: read only while those are hidden. */
+  const concealingRuns = indicatorsHidden ? pineRuns : null;
   /**
-   * The indicators drawn at this timeframe: the one rule (see lib/indicatorSettings) every drawing site uses. The list
-   * stays the same object while it draws the same, so a timeframe switch replaces data and rebuilds nothing.
+   * The indicators drawn at this timeframe: the one rule (see lib/indicatorSettings) every drawing site uses, less the
+   * onchart ones while the rail hides them. The list stays the same object while it draws the same, so a timeframe switch
+   * replaces data and rebuilds nothing.
    */
-  const filtered = useMemo(() => indicators.filter((i) => indicatorDrawn(i, timeframe)), [indicators, timeframe]);
+  const filtered = useMemo(
+    () => indicators.filter((i) => indicatorDrawn(i, timeframe) && !(concealingRuns && onChartIndicator(i, concealingRuns[i.id]))),
+    [indicators, timeframe, concealingRuns],
+  );
   const signature = useMemo(() => drawnSignature(filtered), [filtered]);
   const drawn = useMemo(() => filtered, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
   const replayPhase = useChart((s) => s.replay?.phase ?? null);
@@ -511,7 +520,7 @@ export function ChartPanel({
   useEffect(() => {
     if (!footprint.legend) setClusterSearch(false);
   }, [footprint.legend]);
-  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own, footprint.legend, tpo.legend), [indicators, timeframe, pineRuns, optionsNotes, heatmap, footprint.legend, tpo.legend]);
+  const legendRows = useMemo(() => priceLegendRows(indicators, timeframe, pineRuns, optionsNotes.shared, heatmap, optionsNotes.own, footprint.legend, tpo.legend, indicatorsHidden), [indicators, timeframe, pineRuns, optionsNotes, heatmap, footprint.legend, tpo.legend, indicatorsHidden]);
   useVisibleHighLow(chartApi, chartApi ? mainSeriesRef.current : null);
   /* Tape covers the chart, which stays mounted: what it shows is as it was when Tape goes off. */
   const tape = useChart((s) => s.tape);
@@ -1185,6 +1194,11 @@ export function ChartPanel({
     indicatorIds: chartStore.getState().indicators.map((i) => i.id),
     subPaneIds: paneStateRef.current.panes.keys(),
   });
+  const eye = { indicatorsHidden, drawingsHidden: drawings.hidden, target: hideTarget };
+  const applyHide = (next: HideFlags) => {
+    useStore.getState().setIndicatorsOnChartHidden(next.indicatorsHidden);
+    useStore.getState().setDrawingsHidden(next.drawingsHidden);
+  };
   const drawingControls: DrawingControls = {
     tool: drawings.tool,
     cursorKind: drawings.cursorKind,
@@ -1211,7 +1225,14 @@ export function ChartPanel({
     newScope: drawings.newScope,
     onNewScope: drawings.setNewScope,
     hidden: drawings.hidden,
-    onHidden: drawings.toggleHidden,
+    indicatorsHidden,
+    hideTarget,
+    onEye: () => applyHide(eyeClick(eye)),
+    onHidePick: (target) => {
+      const next = pickHide(eye, target);
+      applyHide(next);
+      useStore.getState().setHideTarget(next.target);
+    },
     removeCounts: () => removeCounts(removeTargets()),
     onRemove: (kind) => performRemove(kind, removeTargets(), { confirm: (m) => window.confirm(m), removeDrawings: drawings.deleteAll, removeIndicators }),
   };

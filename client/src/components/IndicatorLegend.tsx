@@ -150,10 +150,11 @@ export function PriceLegendRows({
   return (
     <div className="legend-rows" ref={rowsRef}>
       {rows.map((r) => {
-        const entries = r.hidden || r.pending ? [] : (overlays.get(r.id)?.entries ?? []);
+        const off = r.hidden || r.concealed;
+        const entries = off || r.pending ? [] : (overlays.get(r.id)?.entries ?? []);
         const label = [r.name, ...r.params].join(' ');
         return (
-          <div key={r.id} className={`legend-row${r.hidden ? ' is-hidden' : ''}`} data-ind-id={r.id} {...(r.nameHidden && { role: 'group', 'aria-label': label })}>
+          <div key={r.id} className={`legend-row${off ? ' is-hidden' : ''}`} data-ind-id={r.id} {...(r.nameHidden && { role: 'group', 'aria-label': label })}>
             {!r.nameHidden && (
               <span className="legend-row-name" onDoubleClick={r.chartType && !r.settings ? undefined : () => onSettings(r.id)}>
                 {r.name}
@@ -173,7 +174,7 @@ export function PriceLegendRows({
                 </span>{' '}
               </span>
             ))}
-            {r.hidden && <b className="legend-row-na">-</b>}{' '}
+            {off && <b className="legend-row-na">-</b>}{' '}
             {!r.chartType && <LegendActions id={r.id} label={label} hidden={r.hidden} pine={r.kind === 'pine'} onSettings={onSettings} />}
             {r.settings && (
               <span className="legend-actions" onPointerDown={(e) => e.stopPropagation()}>

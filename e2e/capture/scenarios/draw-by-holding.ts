@@ -111,7 +111,7 @@ export const drawByHolding: Scenario = {
     const optionsBtn = rail.getByRole('button', { name: 'Drawing options', exact: true });
     const options = page.getByRole('menu', { name: 'Drawing options' });
     const clearDrawings = async () => {
-      await rail.getByRole('button', { name: 'Remove', exact: true }).click();
+      await rail.getByRole('button', { name: 'Delete', exact: true }).click();
       const item = page.getByRole('menuitem', { name: /^Remove \d+ Tools?$/ });
       if (await item.isDisabled()) return page.keyboard.press('Escape');
       page.once('dialog', (d) => void d.accept());

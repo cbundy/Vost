@@ -5447,6 +5447,16 @@ a:hover {
   gap: 4px;
 }
 
+.menu-hides {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+}
+
+.menu-hides .fly-item {
+  flex: 0 0 auto;
+}
+
 .bt-strategy-row {
   grid-column: span 2;
   display: flex;
