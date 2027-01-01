@@ -72,6 +72,7 @@ import { priceRange } from './priceRange';
 import { dateRange } from './dateRange';
 import { datePriceRange } from './datePriceRange';
 import { projection } from './projection';
+import { sector } from './sector';
 import { barsPattern } from './barsPattern';
 import { ghostFeed } from './ghostFeed';
 import { glyphTools } from './glyph';
@@ -83,7 +84,7 @@ import type { AnchorSpec, Validators } from '../../../lib/drawings';
 import type { DrawingTool } from './types';
 
 /** Every drawing tool, in rail order. A new tool adds its module (id, group, section, anchors, icon) and a line here. */
-export const TOOLS: readonly DrawingTool[] = [trendLine, ray, extendedLine, horizontalLine, horizontalRay, verticalLine, crossLine, infoLine, trendAngle, parallelChannel, regressionTrend, flatTopBottom, disjointChannel, pitchfork, schiffPitchfork, modifiedSchiffPitchfork, insidePitchfork, fibRetracement, fibExtension, fibChannel, fibTimeZone, fibSpeedFan, fibTrendTime, fibCircles, fibSpiral, fibSpeedArcs, fibWedge, pitchfan, gannBox, gannSquareFixed, gannSquare, gannFan, xabcdPattern, cypherPattern, headAndShoulders, abcdPattern, trianglePattern, threeDrives, elliottImpulse, elliottCorrection, elliottTriangle, elliottDoubleCombo, elliottTripleCombo, cyclicLines, timeCycles, sineLine, longPosition, shortPosition, forecast, ghostFeed, barsPattern, projection, anchoredVwap, fixedRangeVolumeProfile, anchoredVolumeProfile, priceRange, dateRange, datePriceRange, brush, highlighter, path, rectangle, rotatedRectangle, ellipse, circle, triangle, polyline, arc, curve, doubleCurve, arrowMarker, arrow, arrowMarkLeft, arrowMarkRight, arrowMarkUp, arrowMarkDown, flagMark, text, anchoredText, note, anchoredNote, callout, table, priceLabel, priceNote, signpost, comment, image, ...glyphTools, measure];
+export const TOOLS: readonly DrawingTool[] = [trendLine, ray, extendedLine, horizontalLine, horizontalRay, verticalLine, crossLine, infoLine, trendAngle, parallelChannel, regressionTrend, flatTopBottom, disjointChannel, pitchfork, schiffPitchfork, modifiedSchiffPitchfork, insidePitchfork, fibRetracement, fibExtension, fibChannel, fibTimeZone, fibSpeedFan, fibTrendTime, fibCircles, fibSpiral, fibSpeedArcs, fibWedge, pitchfan, gannBox, gannSquareFixed, gannSquare, gannFan, xabcdPattern, cypherPattern, headAndShoulders, abcdPattern, trianglePattern, threeDrives, elliottImpulse, elliottCorrection, elliottTriangle, elliottDoubleCombo, elliottTripleCombo, cyclicLines, timeCycles, sineLine, longPosition, shortPosition, forecast, ghostFeed, barsPattern, sector, projection, anchoredVwap, fixedRangeVolumeProfile, anchoredVolumeProfile, priceRange, dateRange, datePriceRange, brush, highlighter, path, rectangle, rotatedRectangle, ellipse, circle, triangle, polyline, arc, curve, doubleCurve, arrowMarker, arrow, arrowMarkLeft, arrowMarkRight, arrowMarkUp, arrowMarkDown, flagMark, text, anchoredText, note, anchoredNote, callout, table, priceLabel, priceNote, signpost, comment, image, ...glyphTools, measure];
 
 const BY_ID: ReadonlyMap<string, DrawingTool> = new Map(TOOLS.map((t) => [t.id, t]));
 
