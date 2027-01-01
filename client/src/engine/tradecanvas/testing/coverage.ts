@@ -1,6 +1,6 @@
 /**
- * The entries of `API.md` the adapter passes the shared checks for. #916 widens this list; how the entries left out are
- * to be built is in `docs/spikes/tradecanvas/README.md`.
+ * The entries of `API.md` the adapter passes the shared checks for. What is left out is the overlay's rows of
+ * primitives, price lines and markers (#917); `docs/spikes/tradecanvas/README.md` says how each is to be built.
  */
 import { entryKeys, readApiInventory } from '../../adapter/apiEntries';
 
@@ -11,34 +11,27 @@ const keys = entryKeys(inventory);
  * Given by the shared overlay, which the checks therefore run the adapter under: TradeCanvas takes no custom series. The
  * `remove` check attaches its primitive through the overlay too.
  */
-export const OVERLAID: ReadonlySet<string> = new Set(['`customSeriesDefaultOptions`']);
+export const OVERLAID: ReadonlySet<string> = new Set([
+  '`customSeriesDefaultOptions`',
+  '`addCustomSeries(view, options)`',
+  'custom series options (`chartType`, `neutralColor`, `footprintOwns`, `tpoHidden`)',
+]);
 
-const NOT_YET: Record<string, (key: string) => boolean> = {
+const SERIES_OVERLAY_ROWS = ['`createPriceLine`', '`removePriceLine`', 'price line `applyOptions`', '`attachPrimitive`', '`detachPrimitive`', 'markers `setMarkers`'];
+
+const LEFT_OUT: Record<string, (key: string) => boolean> = {
   Module: (key) => key === '`createSeriesMarkers`',
-  // The last three need a second series, on a second pane: their checks read `panes`.
-  Chart: (key) =>
-    [
-      '`addCustomSeries(view, options)`',
-      '`addPane`',
-      '`removePane`',
-      '`panes`',
-      '`paneSize`',
-      '`addSeries(definition, options, paneIndex)`',
-      '`removeSeries`',
-      '`priceScale(id, paneIndex)`',
-    ].includes(key),
-  'Chart options': (key) => key === '`localization.timeFormatter`' || key === '`localization.locale`' || key === '`timeScale.tickMarkFormatter`',
+  Chart: () => false,
+  'Chart options': () => false,
   'Time scale': () => false,
-  // Each of these checks is of the right scale, the main series' own.
   'Price scale': () => false,
+  Series: (key) => SERIES_OVERLAY_ROWS.includes(key),
+  'Series options': () => false,
+  Pane: () => false,
 };
 
-const MAIN_SERIES = ['`setData`', '`update`', '`data`', '`dataByIndex(index, mismatch)`', '`priceToCoordinate`', '`coordinateToPrice`'];
-
 export const COVERED = inventory.filter((entry, i) => {
-  const key = keys[i];
   // A heading may go on to name a file: "Module (`lib/chartEngine.ts`)".
   const section = entry.section.split(' (')[0];
-  if (section === 'Series') return MAIN_SERIES.includes(key);
-  return Object.hasOwn(NOT_YET, section) && !NOT_YET[section](key);
+  return Object.hasOwn(LEFT_OUT, section) && !LEFT_OUT[section](keys[i]);
 });

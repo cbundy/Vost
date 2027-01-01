@@ -1,7 +1,7 @@
 # TradeCanvas as a chart engine
 
-What was learnt building the base of the adapter in `client/src/engine/tradecanvas/` on `@tradecanvas/chart` 3.19.0
-(#915), and how the rest (#916 on) is to be built.
+What was learnt building the adapter in `client/src/engine/tradecanvas/` on `@tradecanvas/chart` 3.19.0: its base
+(#915), then the further series, panes and price scales (#916). The probe and its output date from the base.
 
 | Here | What it is |
 |---|---|
@@ -12,7 +12,7 @@ What was learnt building the base of the adapter in `client/src/engine/tradecanv
 
 TradeCanvas is a whole chart application around **one** main series. The public `Chart` has no call that adds a
 series and none that converts a price or a time to a pixel (`further.publicSeriesCalls` and `publicConversions` in the
-output are both empty). So this base draws one series, on one pane, against the right price scale.
+output are both empty).
 
 ## 1. Running the real TradeCanvas in tests
 
@@ -45,7 +45,10 @@ The browser run covers the first in part (a candle's body is in its colour where
 | Bar spacing limits | `viewport.minUnit` / `maxUnit` replaced | Only the limits move |
 | Plot rectangle | `getPlotRect()` (public) | None |
 | Price axis width, time axis height | What the container has left beside and under the plot. Hiding the axis takes `layoutManager.setPriceAxisWidth` and `viewport.setPriceAxisWidth`, as `priceAxis: false` keeps its room | The switch is private |
-| Indicator panes' rectangles (for #916) | `getIndicatorPanes()` (public): the whole pane, its 20 px name header included. An indicator's `render` is given the viewport of the body under it (`own-pane` in the output: pane at y 130, 120 high; body at y 150, 100 high) | The header's height is not told |
+| Indicator panes' rectangles | `chart.panes.resolved()`: the whole pane, its 20 px name header included. The body is what is under the header (`own-pane` in the output: pane at y 130, 120 high; body at y 150, 100 high) | The header's height is not told: a test holds the bodies to the chart's height |
+| Pane sizes | `layoutManager.getPanels()` sizes, written after every `layoutManager.resize`; `squeezed` answers none; `setPanelHeightOnScreen`, the divider drag, changes the stretch factors | Private. Tests resize and drag |
+| A further pane's range and labels | `chart.panes.panels` wrapped: each pane's viewport takes the adapter's range, mode and `formatPrice` | Private. A release that builds the viewport elsewhere would show TradeCanvas's fit |
+| The left axis | `chart.computeLeftViewport` wrapped; shown with `setLeftPriceScaleVisible` (public) | Private |
 | Pointer input | Pan, zoom and axis drag are gated by taking TradeCanvas's handlers out of `chart.interactionManager`; Alt-click, Shift-drag and Ctrl-drag are switched off there too, as no feature switch covers them | Private. A test drags and wheels with each off |
 
 `client/src/engine/tradecanvas/internals.ts` lists every private member, and refuses to make a chart when one is gone.
@@ -54,33 +57,45 @@ probe.
 
 ## 3. Further series: registered indicators
 
-**Use TradeCanvas's indicators** (`registerIndicator`, `addIndicator`): one per app series, whose `calculate` hands
-back the series' values and whose `render` draws the series type from the viewport it is given. The probe does this with
-an overlay indicator over the price and one on a pane of its own (the magenta and blue lines).
+**Each series after the first is an instance of a registered indicator** (`registerIndicator`, `addIndicator`). There
+are three plugins, one for the price pane (`overlay`), one for further panes (`panel`) and one that draws nothing and
+holds a pane; `features.indicatorIds` allows no other. A series' `calculate` hands back its values at the main series'
+times, and its `render` paints the series type with the WebGL engine's looks and geometry (`webgl/seriesMeshes.ts`,
+`webgl/paintMesh.ts`, shared with Vela). TradeCanvas owns the pane layout, the separators and each further pane's
+right axis. The indicators are removed and added again whenever which series each pane holds changes.
 
-Why: TradeCanvas then owns what the adapter would otherwise have to write, which is pane layout and separators,
-resizing, each pane's fit (negative values included, `switchedOff.drawnIn`), `moveIndicatorToPane`, `setPanelSize`,
-`setPaneScale` and the pixels of each pane. Any look can be drawn, so one way serves line, area, histogram, baseline,
-bar and candle, on the price pane (`placement: "overlay"`) and on others (`"panel"`, joined with `options.pane`).
-
-What #916 has to deal with:
-
-- `features.indicators` must be on: with it off `addIndicator` answers null (`switchedOff.addedWhileOff`).
-- Every indicator pane writes its indicator's name in its header, also with the legend off
-  (`switchedOff.paneNameWritten`). No switch for it was found.
-- The time axis is the main series' bars. A time only a further series has cannot be on it, and the first series added
-  must go on being the main one, or hand over.
-- There is no named price scale besides the one left scale. A series on a scale of its own over the price pane (volume)
-  maps its values itself in `render`, with its scale margins.
-- A pane's range is TradeCanvas's fit. `autoscaleInfoProvider` and margins per pane need that fit replaced as the price
-  pane's is. Not probed.
-- `addCustomSeries` follows: the shared overlay backs a custom series with a line series, which is then an indicator.
-
-Not chosen:
+Why not the others:
 
 - **Compare symbols** (`addCompareSymbol`): a line in one colour, on the price pane only, on a scale TradeCanvas picks.
 - **Overlay custom series over a TradeCanvas pane**: the overlay's custom series needs a native series behind it for
   the pane and the scale, which is the thing missing. The kit would have to lay out, scale and fit panes itself.
+
+How the build went, where it differs from the plan #915 left:
+
+- **Header text**: an indicator pane writes its indicator's name in its header (`switchedOff.paneNameWritten`).
+  `setPaneTitlesVisible(false)` (public) stops that, and the values written there on hover. The adapter's indicators
+  have no name either. The 20 px header stays, empty.
+- **Panes**: every further pane has a holder indicator of its own, which its series join, so that an empty pane needs
+  nothing special and removing a series never removes a pane by accident. The adapter writes the pane sizes itself
+  rather than calling `setPanelSize`, which keeps a pane under about 60% of the height. Each pane's element is made when
+  first asked for, and takes no pointer: the chart's one element hears it for all.
+- **Main series**: TradeCanvas draws it while it can (`drawsNatively` in `series.ts`): on the price pane and the right
+  scale, with no per-bar colours, no border colour of its own, a solid visible line, no point markers, no curved or
+  stepped area, no histogram base and never a baseline. Otherwise it is hidden (`setMainSeriesVisible(false)`) and an
+  indicator paints it, while its bars stay the time axis. Its price line and last value are always the adapter's.
+- **Hand-over**: when the main series is removed, the first series that remains (in the order they were added) gives its
+  bars to `setData`. TradeCanvas takes no bar below zero or with a high under its low, so such a bar is clamped there
+  and the series is painted from its own values. A series added as the main one still refuses those bars.
+- **Price scales**: the price pane's right scale is TradeCanvas's viewport, fitted by the adapter over every series on
+  it. Every other scale (left, overlay, and the right scale of a further pane) is the WebGL engine's `PriceScale` model,
+  one per pane and id, which fits with `scaleMargins` and `autoscaleInfoProvider`; the series maps its own values in
+  `render`.
+- **Labels**: price lines, last values, titles, crosshair markers, left-axis ticks of further panes and the crosshair's
+  time while it is over a further pane are drawn by an overlay plugin (`decor.ts`), as an indicator's `render` is
+  clipped to its plot.
+- **Time axis**: the main series' bars. **A point of a further series at a time the main series does not have is not
+  drawn**, and `timeToCoordinate` answers null for that time.
+- **Custom series**: the shared overlay backs one with a line series, which is then an indicator.
 
 ## 4. Entries of `API.md` with no equivalent
 
@@ -90,34 +105,18 @@ the primitive the `remove` check attaches. Every entry not on the list is here o
 
 | `API.md` entry | TradeCanvas gives | How it is built, or why not |
 |---|---|---|
-| `localization.timeFormatter`, `localization.locale`, `timeScale.tickMarkFormatter`, `timeScale.timeVisible` / `secondsVisible` | `setTimeFormatter`, `setNumberLocale` | Built (native); checks left for #916 |
-| `priceFormat`, `priceFormatter` | `setPriceFormat` | Built for the main series; a further series formats in its `render`. Checks left for #916 |
-| `lineType` Curved | A `spline` chart type, and no curved area or baseline | Built for a main line series. Area and baseline, and every further series: drawn curved in an indicator's `render` |
-| Primitives in the lightweight-charts shape (`attachPrimitive`, `detachPrimitive`, everything under "What a primitive is given and asked for") | Overlay and drawing plugins in its own shape | Overlay |
-| `createSeriesMarkers`, markers `setMarkers` | Only `setMarks`, event badges at the foot of the pane | Overlay |
-| `createPriceLine`, `removePriceLine`, price line `applyOptions` | Only its last price and order lines | Overlay |
-| `addCustomSeries`, custom series options | Nothing | Overlay, once further series exist (section 3) |
-| `rightPriceScale.scaleMargins`, margins per scale | One fit with no margins | Built for the right scale by replacing the fit. Further scales: section 3 |
-| `autoscaleInfoProvider` | Nothing | Built for the price pane in the same fit. Further panes: section 3 |
-| `series.priceScale()` of an overlay scale, `priceScale(id, paneIndex)`, `priceScaleId` | One right and one left scale | Right only now. Others: the indicator maps its own values (section 3) |
-| `addPane`, `removePane`, `panes`, `paneSize`, `series.getPane` and the Pane entries (`getHeight`, `getStretchFactor`, `setStretchFactor`, `paneIndex`, `getHTMLElement`) | Panes exist only with an indicator on them; sizes in px | Adapter keeps the pane list over indicator panes and `setPanelSize`, and lays a box over each for `getHTMLElement`. An empty pane needs a hidden indicator |
-| `layout.panes.separatorHoverColor` | No hover colour | Cannot be built natively |
+| `localization.timeFormatter`, `localization.locale`, `timeScale.tickMarkFormatter`, `timeScale.timeVisible` / `secondsVisible` | `setTimeFormatter`, `setNumberLocale` | Native |
+| `priceFormat`, `priceFormatter` | `setPriceFormat`, and each pane viewport's `formatPrice` | Native; a series' own labels are written by `decor.ts` |
+| Primitives in the lightweight-charts shape (`attachPrimitive`, `detachPrimitive`, everything under "What a primitive is given and asked for") | Overlay and drawing plugins in its own shape | Overlay (#917) |
+| `createSeriesMarkers`, markers `setMarkers` | Only `setMarks`, event badges at the foot of the pane | Overlay (#917) |
+| `createPriceLine`, `removePriceLine`, price line `applyOptions` | Only its last price and order lines | Overlay (#917) |
+| `addCustomSeries`, custom series options | Nothing | Overlay |
+| `layout.panes.separatorHoverColor` | No hover colour | Held and read back, not drawn |
 | `crosshair.vertLine` / `horzLine` label colours apart | One label background | Cannot be built apart; the vertical line's is drawn |
-| `LineStyle` | Crosshair and last price lines: solid, dashed, dotted. A series' own `lineStyle` has no style key | LargeDashed and SparseDotted draw as the nearest of the three. A series' `lineStyle`: **not applied** on the main series; any style in an indicator's `render` |
-| Per-bar colours, border colours, `borderVisible` | Neither on the built-in types | Cannot be built on the native main series. An indicator draws them; #916 can draw candles that way with the main series hidden |
-| `pointMarkersVisible` / `pointMarkersRadius`, `crosshairMarkerVisible`, `title`, `base` | Nothing | Indicator `render` or overlay |
-| `lastValueVisible`, `priceLineVisible` apart | One line with its tag | Either shows both; apart only by drawing them on the overlay |
+| `LineStyle` on the crosshair lines | Solid, dashed, dotted | LargeDashed and SparseDotted draw as the nearest of the three. A series' `lineStyle` and its price line take all five |
 | `takeScreenshot` with overlay drawings | `toCanvas()` of its own canvases | Built; the overlay's drawings are not in it |
 
-The other entries left out are the rest of what a series does, checked once there are further series:
-
-- `addSeries(definition, options, paneIndex)`, `removeSeries` and `priceScale(id, paneIndex)`: the one series on the
-  first pane works, but each check reads a second series or pane.
-- `subscribeDataChanged` / `unsubscribeDataChanged`, the series' `applyOptions` and `options`, `visible`, the series
-  colours, `lineWidth` and `priceLineColor` / `Width` / `Style`: built for the one series, checks left for #916.
-- `baseValue`, the four baseline fill colours (`topFillColor1` to `bottomFillColor2`) and `lineVisible`: **not
-  applied**. TradeCanvas's style keys have none of them (its baseline takes two colours and a width); an indicator
-  draws them.
+The entries not on the list are the rows above marked #917.
 
 ## 5. Watermark, credit mark and licence
 
@@ -132,8 +131,13 @@ elements it makes hidden and that stay so.
 
 ## What else differs
 
+- The crosshair's vertical line is TradeCanvas's and stays in the pane the pointer is over.
+- A further pane has no grid lines.
+- Last-value labels of series at close prices overlap; lightweight-charts moves them apart.
+- The right axis' width follows TradeCanvas's tick and tag texts, not a series' title.
 - **Whitespace**: TradeCanvas refuses a bar with no price, so a time with no value is not on the time axis.
-- **Bars** with a price below zero or a high under the low are left out by TradeCanvas; the adapter throws instead.
+- **Bars** with a price below zero or a high under the low are left out by TradeCanvas; the adapter throws instead for
+  a series added as the main one (section 3 has the others).
 - TradeCanvas reads the time unit from the last bar's size, so a series ending before March 1973 would be misread.
 - `handleScroll` / `handleScale` are coarse: wheel, drag and pinch, or the two axes, cannot be told apart. A flick
   always coasts, and dragging up or down can hold the price scale.

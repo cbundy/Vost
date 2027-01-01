@@ -9,7 +9,7 @@ import { fromLog, logFormulaFor } from '../webgl/model/priceScale';
 import type { LogicalRange, TimeScaleOptions } from '../webgl/model/types';
 import { copyOptions, type ChartState } from '../webgl/options';
 import type { Internals } from './internals';
-import type { MainSeries } from './series';
+import type { AdapterSeries } from './series';
 
 /** What TradeCanvas gives the right price axis until it measures its labels. */
 const AXIS_WIDTH = 70;
@@ -33,7 +33,10 @@ interface Range {
 export interface ScaleHost {
   readonly inner: Internals;
   readonly options: ChartState;
-  readonly series: MainSeries | null;
+  /** The main series, whose times the time axis is made of. */
+  readonly series: AdapterSeries | null;
+  /** The series on the price pane's right scale. */
+  rightSeries(): AdapterSeries[];
   assertAlive(): void;
   /** The chart's width in CSS pixels. */
   width(): number;
@@ -162,22 +165,30 @@ export class RightPriceScale {
 
   /** Fits the range to the bars in view, as lightweight-charts fits: TradeCanvas's fit takes no margins of its own. */
   fit(): void {
-    const { series, inner } = this.host;
-    const range = inner.viewport.getState().visibleRange;
-    if (!series?.rows.length) return;
+    const { inner } = this.host;
+    const { visibleRange: visible, scaleBaseline: base } = inner.viewport.getState();
+    const { scaleMargins, mode, invertScale } = this.given;
+    const percent = mode === PriceScaleMode.Percentage || mode === PriceScaleMode.IndexedTo100;
     let min = Infinity;
     let max = -Infinity;
-    for (let i = Math.max(0, range.from); i <= Math.min(range.to, series.rows.length - 1); i++) {
-      min = Math.min(min, series.rows[i].low);
-      max = Math.max(max, series.rows[i].high);
+    let above = 0;
+    let below = 0;
+    for (const series of this.host.rightSeries()) {
+      if (!series.visible()) continue;
+      const info = series.autoscaleInfo(visible);
+      if (!info?.priceRange) continue;
+      // In the percent modes each series is measured from its own first value in view.
+      const first = percent && base ? series.firstValue(visible)?.value : undefined;
+      const rebase = (price: number) => (first ? (price / first) * base! : price);
+      min = Math.min(min, rebase(info.priceRange.minValue));
+      max = Math.max(max, rebase(info.priceRange.maxValue));
+      above = Math.max(above, info.margins?.above ?? 0);
+      below = Math.max(below, info.margins?.below ?? 0);
     }
-    const data = min <= max ? { priceRange: { minValue: min, maxValue: max } } : null;
-    const provider = series.autoscaleProvider();
-    const info = provider ? provider(() => data) : data;
-    if (!info?.priceRange) return;
-    ({ minValue: min, maxValue: max } = info.priceRange);
-    const { scaleMargins, mode, invertScale } = this.given;
-    const [top, bottom] = invertScale ? [scaleMargins.bottom, scaleMargins.top] : [scaleMargins.top, scaleMargins.bottom];
+    if (min > max) return;
+    const height = inner.viewport.getState().chartRect.height || Infinity;
+    let [top, bottom] = invertScale ? [scaleMargins.bottom, scaleMargins.top] : [scaleMargins.top, scaleMargins.bottom];
+    [top, bottom] = [top + above / height, bottom + below / height];
     const log = mode === PriceScaleMode.Logarithmic && min > 0;
     const [low, high] = log ? [Math.log(min), Math.log(max)] : [min, max];
     const span = high - low || Math.abs(high) * 0.01 || 1;
@@ -221,8 +232,12 @@ export class RightPriceScale {
     return toShown ? (price / base) * 100 - from : (base * (price + from)) / 100;
   }
 
+  private empty(): boolean {
+    return !this.host.series?.rows.length || !this.host.rightSeries().some((series) => series.rows.length);
+  }
+
   private range(): Range | null {
-    if (!this.host.series?.rows.length) return null;
+    if (this.empty()) return null;
     const { min, max } = this.host.inner.viewport.getState().priceRange;
     return { from: this.shown(min, true), to: this.shown(max, true) };
   }
@@ -240,15 +255,23 @@ export class RightPriceScale {
     inner.updateViewportAndRender();
   }
 
-  priceToCoordinate(price: number): number | null {
-    if (!this.host.series?.rows.length) return null;
-    const y = priceToY(price, this.host.inner.viewport.getState());
+  /** A price of a series whose first value in view is `first` as the price of the axis that stands for it. */
+  private onAxis(price: number, first: number | undefined, toAxis: boolean): number {
+    const { mode } = this.given;
+    const base = this.host.inner.viewport.getState().scaleBaseline;
+    if (!base || !first || (mode !== PriceScaleMode.Percentage && mode !== PriceScaleMode.IndexedTo100)) return price;
+    return toAxis ? (price / first) * base : (price / base) * first;
+  }
+
+  priceToCoordinate(price: number, first?: number): number | null {
+    if (this.empty()) return null;
+    const y = priceToY(this.onAxis(price, first, true), this.host.inner.viewport.getState());
     return Number.isFinite(y) ? y : null;
   }
 
-  coordinateToPrice(y: number): number | null {
-    if (!this.host.series?.rows.length) return null;
-    const price = yToPrice(y, this.host.inner.viewport.getState());
+  coordinateToPrice(y: number, first?: number): number | null {
+    if (this.empty()) return null;
+    const price = this.onAxis(yToPrice(y, this.host.inner.viewport.getState()), first, false);
     return Number.isFinite(price) ? price : null;
   }
 

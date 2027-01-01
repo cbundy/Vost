@@ -4,9 +4,12 @@ import { LineType, type MouseEventParams, type Time, type UTCTimestamp } from 'l
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CandlestickSeries, HistogramSeries, LineSeries } from '../../lib/chartEngine';
 import { domPointer } from '../adapter/testing/chartDom';
+import { recordingContext } from '../adapter/testing/recordingContext';
 import { coreOf, createTradeChart } from './chart';
+import { INDICATOR_IDS, paintSeries } from './indicatorSeries';
 import { connect } from './internals';
 import { FEATURES } from './look';
+import { HEADER_HEIGHT } from './panes';
 import { setupTradeDom, tradePane } from './testing/tradeDom';
 
 let dom: ReturnType<typeof setupTradeDom>;
@@ -57,8 +60,12 @@ describe('what TradeCanvas draws of its own', () => {
     const { native } = await mount();
     const switches = native.getFeatures() as unknown as Record<string, unknown>;
     for (const [name, on] of Object.entries(FEATURES)) expect(switches[name], name).toBe(on);
-    const off = ['drawings', 'trading', 'depth', 'indicators', 'crosshairTooltip', 'keyboard', 'legend', 'volume', 'watermark'] as const;
+    const off = ['drawings', 'trading', 'depth', 'crosshairTooltip', 'keyboard', 'legend', 'volume', 'watermark'] as const;
     for (const name of off) expect(switches[name], name).toBe(false);
+    // Indicators are on for the adapter's own, and no other can be added.
+    for (const id of INDICATOR_IDS) expect(native.isIndicatorAllowed(id), id).toBe(true);
+    expect(native.isIndicatorAllowed('sma')).toBe(false);
+    expect(native.addIndicator('sma')).toBeNull();
   });
 
   it('leaves no toolbar or legend in the container: two canvases, and tooltips that never show', async () => {
@@ -181,14 +188,115 @@ describe('the main series', () => {
     expect(native.isMainSeriesVisible()).toBe(true);
   });
 
-  it('is the only series so far: a second one, a second pane and another scale are refused', async () => {
-    const { chart, series } = await mount();
-    expect(() => chart.addSeries(LineSeries)).toThrow('#916');
-    expect(() => series.applyOptions({ priceScaleId: 'volume' })).toThrow('#916');
+  it('hands the time axis to the first series that remains when it is removed', async () => {
+    const { chart, series, native, scale } = await mount();
+    const second = chart.addSeries(LineSeries);
+    second.setData(Array.from({ length: 50 }, (_, i) => ({ time: at(i * 2), value: 100 + i })));
+    const third = chart.addSeries(LineSeries, {}, 1);
+    third.setData([{ time: at(4), value: 7 }]);
     chart.removeSeries(series);
-    expect(() => chart.addSeries(LineSeries, {}, 1)).toThrow('#916');
-    expect(() => chart.addSeries(LineSeries, { priceScaleId: 'left' })).toThrow('#916');
-    expect(chart.timeScale().getVisibleLogicalRange()).toBeNull();
+    await dom.flush();
+    expect(native.getData().map((bar) => bar.time)).toEqual(second.data().map((item) => (item.time as number) * 1000));
+    expect(second.data()).toHaveLength(50);
+    expect(scale.timeToIndex(at(4))).toBe(2);
+    expect(third.dataByIndex(2)).toMatchObject({ value: 7 });
+    expect(native.getChartType()).toBe('line');
+    chart.removeSeries(second);
+    chart.removeSeries(third);
+    await dom.flush();
+    expect(native.getData()).toHaveLength(0);
+    expect(scale.getVisibleLogicalRange()).toBeNull();
+    expect(native.getIndicatorPanes()).toHaveLength(0);
+  });
+
+  it('is taken over by a series with a value TradeCanvas takes no bar of, which keeps every value', async () => {
+    const { chart, series, native } = await mount();
+    const below = chart.addSeries(LineSeries);
+    below.setData([{ time: at(0), value: -5 }, { time: at(1), value: 5 }]);
+    chart.removeSeries(series);
+    await dom.flush();
+    expect(native.getData()).toHaveLength(2);
+    // TradeCanvas holds the times; the adapter's indicator paints the values as they are.
+    expect(native.isMainSeriesVisible()).toBe(false);
+    expect(below.data()).toMatchObject([{ value: -5 }, { value: 5 }]);
+    expect(below.priceToCoordinate(-5)!).toBeGreaterThan(below.priceToCoordinate(5)!);
+    below.update({ time: at(2), value: -8 });
+    expect(below.data()).toHaveLength(3);
+  });
+
+  it('is painted by the adapter while it has options or colours TradeCanvas cannot show', async () => {
+    const { series, native } = await mount();
+    // The default borders are not the bodies' colours once those are changed.
+    expect(native.isMainSeriesVisible()).toBe(true);
+    series.applyOptions({ upColor: '#123456' });
+    expect(native.isMainSeriesVisible()).toBe(false);
+    series.applyOptions({ borderVisible: false });
+    expect(native.isMainSeriesVisible()).toBe(true);
+    series.update({ ...candle(300), color: '#ff0000' });
+    expect(native.isMainSeriesVisible()).toBe(false);
+    series.setData(candles());
+    expect(native.isMainSeriesVisible()).toBe(true);
+  });
+});
+
+describe('further series', () => {
+  it('are placed at the main series times alone', async () => {
+    const { chart, scale } = await mount();
+    const other = chart.addSeries(LineSeries, {}, 1);
+    const between = (at(1) + 30) as UTCTimestamp;
+    other.setData([{ time: at(0), value: 1 }, { time: between, value: 2 }, { time: at(2), value: 3 }]);
+    await dom.flush();
+    expect(other.data()).toHaveLength(3);
+    expect(scale.timeToCoordinate(between)).toBeNull();
+    expect(scale.timeToIndex(between)).toBeNull();
+    expect(other.dataByIndex(1)).toBeNull();
+    expect(other.dataByIndex(2)).toMatchObject({ value: 3 });
+    const painting = coreOf(chart).painting(coreOf(chart).all[1])!;
+    const ctx = recordingContext();
+    paintSeries(ctx as never, { ...painting, visible: { from: 0, to: 2 } });
+    // The two placed points are joined; the one between has no x.
+    const xs = new Set(ctx.draws.flatMap((draw) => draw.path.map(([x]) => Math.round(x / painting.dpr))));
+    for (const x of xs) expect(Number.isFinite(x)).toBe(true);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(Math.ceil(painting.x(2)) + 1);
+  });
+
+  it('have their own axis label format, on a further pane too', async () => {
+    const { chart, native } = await mount();
+    const other = chart.addSeries(LineSeries, { priceFormat: { type: 'custom', minMove: 0.01, formatter: (v: number) => `£${v.toFixed(1)}` } }, 1);
+    other.setData([{ time: at(298), value: 10 }, { time: at(299), value: 20 }]);
+    await dom.flush();
+    dom.takeText();
+    native.requestRender();
+    await dom.flush();
+    const written = dom.takeText();
+    expect(written).toContain('£20.0');
+    // Its axis ticks too.
+    expect(written.filter((text) => text.startsWith('£')).length).toBeGreaterThan(1);
+    chart.applyOptions({ localization: { timeFormatter: () => 'when' }, timeScale: { tickMarkFormatter: () => 'tick' } });
+    chart.setCrosshairPosition(15, at(298), other);
+    await dom.flush();
+    expect(dom.takeText()).toEqual(expect.arrayContaining(['when', 'tick']));
+  });
+
+  it('are in what the crosshair and a click report, with the pane they are over', async () => {
+    const { chart, pane, series, scale } = await mount();
+    const other = chart.addSeries(LineSeries, {}, 1);
+    other.setData(Array.from({ length: 300 }, (_, i) => ({ time: at(i), value: i })));
+    await dom.flush();
+    const moved = vi.fn<(param: MouseEventParams<Time>) => void>();
+    const clicked = vi.fn<(param: MouseEventParams<Time>) => void>();
+    chart.subscribeCrosshairMove(moved);
+    chart.subscribeClick(clicked);
+    const x = scale.timeToCoordinate(at(280))!;
+    const top = chart.panes()[0].getHeight() + HEADER_HEIGHT;
+    const pointer = domPointer(() => pane);
+    pointer.move(x, top + 10);
+    pointer.click(x, top + 10);
+    for (const param of [moved.mock.lastCall![0], clicked.mock.lastCall![0]]) {
+      expect(param).toMatchObject({ paneIndex: 1, time: at(280), point: { x, y: 10 } });
+      expect(param.seriesData.get(other)).toMatchObject({ value: 280 });
+      expect(param.seriesData.get(series)).toMatchObject(candle(280));
+    }
   });
 });
 
@@ -248,11 +356,14 @@ describe('what the adapter reaches for inside TradeCanvas', () => {
       interactionManager: native.interactionManager,
       layoutManager: native.layoutManager,
       panes: native.panes,
+      computeLeftViewport: () => null,
       fitPriceScale: () => {},
       emitViewportEvents: () => {},
       updateViewportAndRender: () => {},
     };
     expect(() => connect(without('viewport', {}))).toThrow('viewport.getState');
     expect(() => connect(without('fitPriceScale', undefined))).toThrow('fitPriceScale');
+    expect(() => connect(without('computeLeftViewport', undefined))).toThrow('computeLeftViewport');
+    expect(() => connect(without('layoutManager', {}))).toThrow('layoutManager.squeezed');
   });
 });

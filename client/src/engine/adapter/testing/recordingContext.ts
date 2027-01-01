@@ -60,6 +60,11 @@ export function recordingContext() {
       const [a, b, c, d, e, f] = state.transform;
       state.transform = [a * x, b * x, c * y, d * y, e, f];
     },
+    translate(x: number, y: number) {
+      note('translate', x, y);
+      const [a, b, c, d, e, f] = state.transform;
+      state.transform = [a, b, c, d, e + a * x + c * y, f + b * x + d * y];
+    },
     rect(x: number, y: number, width: number, height: number) {
       note('rect', x, y, width, height);
       path.push([x, y]);
