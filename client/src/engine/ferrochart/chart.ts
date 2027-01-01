@@ -30,6 +30,8 @@ import {
   SERIES_DEFAULTS,
   type ChartState,
 } from '../webgl/options';
+import { Axes, lastValues, type AxesPane, type AxesScene } from './axes';
+import { attachAxisInput, type AxisArea } from './axisInput';
 import { columns, point } from './data';
 import {
   CROSSHAIR_MODES,
@@ -37,6 +39,7 @@ import {
   FERRO_KINDS,
   lookOptions,
   seriesLook,
+  type AxisRoom,
   type DrawnKind,
   type LookedAt,
 } from './look';
@@ -100,9 +103,31 @@ class Core {
   removed = false;
   /** The area of all panes in the last frame; null before the first. */
   plot: Area | null = null;
+  /** The adapter's own axes, on a canvas over FerroChart's. */
+  readonly axes: Axes;
+  /** The room for the axes FerroChart was last told to keep. */
+  private room: AxisRoom = { right: 0, bottom: 0 };
+  /** The width the price labels were last measured to need. */
+  private priceWidth = 0;
+  /**
+   * The width the price axis last changed to, and the view it did so in. While the view is the same the axis may only
+   * widen: a change of it moves the plot's edge, which can scroll out the very value that called for it.
+   */
+  private held: { view: string; width: number } | null = null;
   /** The visible logical range last given outright, which answers until the first frame. */
   pendingRange: LogicalRange | null = null;
+  /**
+   * That range until a frame has found the room for the price axis right: a change of the room moves the plot's edge,
+   * and the range is then given again. New data does not take it back, as pendingRange's answer is.
+   */
+  private givenRange: LogicalRange | null = null;
   crosshair: { price: number; time: number; series: SeriesState } | null = null;
+  /** The x of the set crosshair's time, as the last frame drew its line. */
+  private crosshairX: number | null = null;
+  /** The crosshair under the user's pointer, as FerroChart last reported it. */
+  pointed: CrosshairPoint | null = null;
+  /** The last bar the series titles were placed at. */
+  private titledTo: number | null = null;
   readonly frameHandlers = new Set<() => void>();
   readonly logicalRange = { handlers: new Set<Handler>(), last: '' };
   readonly timeRange = { handlers: new Set<Handler>(), last: '' };
@@ -134,6 +159,7 @@ class Core {
     this.canvas.style.display = 'block';
     this.resize();
     this.element.appendChild(this.canvas);
+    this.axes = new Axes(this.element);
     container.appendChild(this.element);
     for (const type of ['pointermove', 'pointerdown', 'pointerup'] as const) {
       this.canvas.addEventListener(type, (event) => this.notePointer(event as PointerEvent), true);
@@ -171,7 +197,7 @@ class Core {
     const { width } = this.options;
     const timeScale = this.options.timeScale as TimeScaleOptions;
     const fc = await FerroChart.create(this.canvas, {
-      ...lookOptions(this.options),
+      ...this.chartLook(),
       renderer: webgpu ? 'webgpu' : 'webgl2',
       // FerroChart takes this only here. lightweight-charts' default, 0, is half the width.
       maxBarSpacing: timeScale.maxBarSpacing || Math.max(50, width / 2),
@@ -193,6 +219,13 @@ class Core {
         if (type !== 'pointermove' || (event as PointerEvent).buttons) this.sync();
       });
     }
+    attachAxisInput({
+      canvas: this.canvas,
+      options: this.options,
+      fc: () => this.fc,
+      areaAt: (x, y) => this.axisAt(x, y),
+      sync: () => this.sync(),
+    });
     fc.on('crosshairMove', (event) => this.onMove(event.point));
     fc.on('click', (event) => this.onClick(event));
 
@@ -362,8 +395,6 @@ class Core {
       ...options,
       base: mapped(base),
       baseValue: baseValue && { ...baseValue, price: mapped(baseValue.price) },
-      // FerroChart's axis is the right scale's, which would show the mapped price.
-      ...(mapping.overlaid && { lastValueVisible: false }),
     });
   }
 
@@ -384,8 +415,9 @@ class Core {
       if (right && (visible !== undefined || borderColor !== undefined)) {
         this.merge({ rightPriceScale: defined({ visible, borderColor }) });
       }
+      this.held = null;
       this.run((fc) => {
-        fc.applyOptions(lookOptions(this.options));
+        fc.applyOptions(this.chartLook());
         this.sync();
       });
     };
@@ -505,6 +537,7 @@ class Core {
 
   private resendAxis(): void {
     // FerroChart keeps a removed series' times on its axis until a series is given its data again.
+    this.held = null;
     const kept = this.series[0];
     if (kept) kept.sent = null;
     this.run(() => this.sync());
@@ -527,6 +560,7 @@ class Core {
         state.data.setData(items);
         state.items = items.map((item) => ({ ...item }));
         this.pendingRange = null;
+        this.held = null;
         state.sent = null;
         this.run(() => this.sync());
         changed('full');
@@ -566,6 +600,7 @@ class Core {
         }
         // Setting the provider refits and no more, which the overlay does often.
         const looks = Object.keys(change).some((key) => key !== 'autoscaleInfoProvider');
+        if (looks) this.held = null;
         this.run(() => {
           if (looks) state.handle!.applyOptions(this.look(state));
           this.sync();
@@ -609,10 +644,17 @@ class Core {
 
   setVisibleLogicalRange({ from, to }: LogicalRange): void {
     this.pendingRange = { from, to };
+    this.givenRange = { from, to };
     this.run((fc) => {
-      fc.setVisibleLogicalRange(from - 0.5 + this.offset(), to + 0.5 + this.offset());
+      this.giveRange(fc, { from, to });
       this.sync();
     });
+    // So that a frame follows even where the range is the one shown already, and the range is not held on to.
+    this.invalidate();
+  }
+
+  private giveRange(fc: Ferro, { from, to }: LogicalRange): void {
+    fc.setVisibleLogicalRange(from - 0.5 + this.offset(), to + 0.5 + this.offset());
   }
 
   /** x of a logical index from the plot's left edge. Worked out here, as FerroChart's own answer is rounded to f32. */
@@ -686,7 +728,7 @@ class Core {
     if (timeScale.maxBarSpacing) timeScale.barSpacing = Math.min(timeScale.barSpacing, timeScale.maxBarSpacing);
     const { barSpacing, rightOffset, maxBarSpacing } = change.timeScale ?? {};
     const spacing = barSpacing !== undefined || maxBarSpacing !== undefined ? timeScale.barSpacing : undefined;
-    if (spacing !== undefined || rightOffset !== undefined) this.pendingRange = null;
+    if (spacing !== undefined || rightOffset !== undefined) this.pendingRange = this.givenRange = null;
     const { rightPriceScale, overlayPriceScales } = change;
     const scales = [
       ...(rightPriceScale ? this.panes.map((pane) => [pane.scales.right, rightPriceScale] as const) : []),
@@ -697,9 +739,10 @@ class Core {
       scale.applyOptions(defined({ mode, autoScale, invertScale, scaleMargins }));
     }
     this.resize();
+    this.held = null;
     const mode = change.crosshair?.mode;
     this.run((fc) => {
-      fc.applyOptions(lookOptions(this.options));
+      fc.applyOptions(this.chartLook());
       if (mode !== undefined) fc.setCrosshairMode(CROSSHAIR_MODES[this.options.crosshair.mode]);
       if (spacing !== undefined) fc.setBarSpacing(spacing);
       if (rightOffset !== undefined) fc.setRightOffset(rightOffset);
@@ -708,10 +751,114 @@ class Core {
     this.invalidate();
   }
 
+  // The room for the axes
+
+  /** The chart's looks for FerroChart, with the room its axes now need, which it is taken to have been told. */
+  private chartLook() {
+    // Nothing of either where an axis is hidden; the price axis is as wide as its labels once they are measured.
+    const empty = this.axes.emptyRoom(this.options);
+    this.room = { right: empty.right && (this.priceWidth || empty.right), bottom: empty.bottom };
+    return lookOptions(this.options, this.room);
+  }
+
+  /**
+   * Draws the axes, and gives the price axis the width its labels need. A change of it moves the plot's edge, and with
+   * it the bars in view, the fit and the labels, so the frame after one draws them again.
+   */
+  private fitAxes(): void {
+    const fc = this.fc;
+    if (!fc || !this.plot) return;
+    const need = this.drawAxes().right;
+    // What a change of the room leaves alone; a live bar's new price does too, but not a new bar.
+    const view = JSON.stringify([fc.barSpacing, fc.rightOffset, this.canvas.width, this.canvas.height, this.store.times.length]);
+    const width = need && this.held?.view === view ? Math.max(need, this.held.width) : need;
+    this.priceWidth = width;
+    if (width === this.room.right) {
+      this.givenRange = null;
+      return;
+    }
+    this.held = { view, width };
+    fc.applyOptions(this.chartLook());
+    if (this.givenRange) this.giveRange(fc, this.givenRange);
+    this.sync();
+  }
+
+  private axesPane(pane: PaneState, rect: Area): AxesPane {
+    return { rect, scales: pane.scales, series: this.series.filter((series) => series.pane === pane) };
+  }
+
+  /** Draws the axes as the chart now is, and returns the room their labels need. */
+  private drawAxes(): AxisRoom {
+    const panes = this.panes.filter((pane) => pane.rect);
+    const { width, height } = this.canvas.getBoundingClientRect();
+    const scene: AxesScene = {
+      options: this.options,
+      store: this.store,
+      canvas: { width, height, pixelWidth: this.canvas.width, pixelHeight: this.canvas.height },
+      room: this.room,
+      panes: panes.map((pane) => this.axesPane(pane, pane.rect!)),
+      visible: this.visibleLogicalRange(),
+      barSpacing: this.fc!.barSpacing,
+      x: (logical) => this.logicalToCoordinate(logical),
+      lastShown: this.lastShown(),
+      crosshair: this.crosshairLabels(panes),
+    };
+    return this.axes.draw(scene);
+  }
+
+  private lastShown(): number | null {
+    return this.inView.fitted?.to ?? null;
+  }
+
+  /** What the crosshair's labels say and where: the set one's, or else the one under the pointer. */
+  private crosshairLabels(panes: readonly PaneState[]): AxesScene['crosshair'] {
+    const labels: AxesScene['crosshair'] = { time: null, price: null };
+    const { mode, vertLine, horzLine } = this.options.crosshair;
+    if (CROSSHAIR_MODES[mode] === 'hidden') return labels;
+    const set = this.crosshair;
+    const at = this.pointed;
+    let pane = -1;
+    let value: number | null = null;
+    if (set) {
+      if (this.crosshairX !== null) labels.time = { time: set.time, x: this.crosshairX };
+      pane = panes.indexOf(set.series.pane);
+      value = set.series.pane.scales.drawnValue(set.series.source, set.price);
+    } else if (at) {
+      const logical = this.coordinateToLogical(at.x!);
+      const time = logical === null ? undefined : this.store.times[logical];
+      if (time !== undefined) labels.time = { time, x: this.logicalToCoordinate(logical!)! };
+      pane = panes.findIndex((p) => p.id === at.pane);
+      const under = panes[pane];
+      // A magnet holds the line to a price; else it is where the pointer is, whatever the scale has become since.
+      if (under) {
+        value =
+          CROSSHAIR_MODES[mode] === 'magnet' ? at.price : under.scales.yToValue(at.y! - under.rect!.y, under.rect!.height);
+      }
+    }
+    if (!vertLine.labelVisible) labels.time = null;
+    const y = value === null || pane < 0 ? null : panes[pane].scales.valueToY(value, panes[pane].rect!.height);
+    if (y !== null && horzLine.visible && horzLine.labelVisible) labels.price = { pane, value: value!, y };
+    return labels;
+  }
+
+  /** The axis at a point of the canvas, if any. */
+  private axisAt(x: number, y: number): AxisArea | null {
+    const plot = this.plot;
+    if (!plot || x < 0) return null;
+    if (x < plot.width) {
+      const below = y - (plot.y + plot.height);
+      return below >= 0 && below < this.room.bottom ? { kind: 'time', width: plot.width } : null;
+    }
+    const rect = x < plot.width + this.room.right ? this.panes.find((p) => p.rect && y >= p.rect.y && y < p.rect.y + p.rect.height) : null;
+    return rect ? { kind: 'price', scale: rect.scales.right, rect: rect.rect! } : null;
+  }
+
   // Frames and the adapter's own layers
 
   private onFrame(ctx: PluginCtx): PluginCommand[] {
-    this.plot = { ...ctx.rect };
+    // A layer of the whole chart is given the whole canvas, of which the room for the axes is not the plot.
+    const { x, y, width, height } = ctx.rect;
+    this.plot = { x, y, width: width - this.room.right, height: height - this.room.bottom };
     // FerroChart must not be called while it builds the frame, and subscribers do call it.
     queueMicrotask(() => this.afterFrame());
     return [];
@@ -721,6 +868,9 @@ class Core {
     if (this.removed) return;
     // The frame may show other bars or a pane of another height, which the scales are fitted to.
     this.sync();
+    // The titles were placed while the frame was built, before it was known which bars it shows.
+    if (this.titledTo !== this.lastShown() && this.series.some((s) => s.options.title)) this.invalidate();
+    this.fitAxes();
     const changed = (range: Core['logicalRange'], now: unknown) => {
       if (!range.handlers.size) return;
       const text = JSON.stringify(now);
@@ -733,27 +883,25 @@ class Core {
     for (const handler of [...this.frameHandlers]) handler();
   }
 
-  /** What FerroChart has no equivalent for, drawn through its layer plugin: series titles and a set crosshair. */
+  /** What FerroChart has no equivalent for, drawn through its layer plugin: series titles and a set crosshair's lines. */
   private drawPane(pane: PaneState, ctx: PluginCtx): PluginCommand[] {
     placePaneElement(pane.element, ctx.rect, pane.rect);
     pane.rect = { ...ctx.rect };
     const { x, y, width, height } = ctx.rect;
     const commands: PluginCommand[] = [];
-    const label = (text: string, atX: number, atY: number, align: 'left' | 'center' | 'right', background: string) =>
-      commands.push({ type: 'text', x: atX, y: atY, text, align, color: '#ffffff', background, padding: 3, size: this.options.layout.fontSize });
 
-    for (const series of this.series) {
-      const { title, color, upColor, lineColor, topLineColor, visible } = series.options;
-      const last = series.data.rows.at(-1);
-      if (series.pane !== pane || !title || !visible || !last) continue;
-      const at = pane.scales.priceToY(series.source, last.close, height);
-      if (at !== null) label(title, x + width - 4, y + at, 'right', cssColor(color ?? lineColor ?? upColor ?? topLineColor) ?? '#2962ff');
+    this.titledTo = this.lastShown();
+    // At the height of the series' label on the price axis, which is moved clear of the others.
+    for (const { title, color, y: at } of lastValues(this.axesPane(pane, pane.rect), this.titledTo, this.options)) {
+      if (!title) continue;
+      commands.push({ type: 'text', x: x + width - 4, y: y + at, text: title, align: 'right', color: '#ffffff', background: cssColor(color) ?? '#2962ff', padding: 3, size: this.options.layout.fontSize });
     }
 
     const set = this.crosshair;
     if (!set || this.options.crosshair.mode === CROSSHAIR_MODES.indexOf('hidden')) return commands;
     const { vertLine, horzLine } = this.options.crosshair;
     const at = ctx.timeToX(toMs(set.time));
+    this.crosshairX = at;
     if (at !== null && vertLine.visible) {
       commands.push({ type: 'line', x1: at, y1: y, x2: at, y2: y + height, color: cssColor(vertLine.color) ?? '#9598a1', dash: 'dashed' });
     }
@@ -761,15 +909,6 @@ class Core {
     const level = within === null ? null : y + within;
     if (level !== null && horzLine.visible) {
       commands.push({ type: 'line', x1: x, y1: level, x2: x + width, y2: level, color: cssColor(horzLine.color) ?? '#9598a1', dash: 'dashed' });
-      if (horzLine.labelVisible) {
-        const formatter = createPriceFormatter(set.series.options.priceFormat);
-        label(formatter.format(set.price), x + width - 4, level, 'right', cssColor(horzLine.labelBackgroundColor) ?? '#131722');
-      }
-    }
-    if (at !== null && vertLine.labelVisible && pane === this.panes.at(-1)) {
-      const formatter = this.options.localization.timeFormatter;
-      const text = formatter ? formatter(set.time) : new Date(toMs(set.time)).toISOString().slice(0, 16).replace('T', ' ');
-      label(text, at, y + height - this.options.layout.fontSize, 'center', cssColor(vertLine.labelBackgroundColor) ?? '#131722');
     }
     return commands;
   }
@@ -815,6 +954,9 @@ class Core {
       this.crosshair = null;
       this.invalidate();
     }
+    this.pointed = at && at.x !== undefined ? at : null;
+    // A move of the crosshair alone makes no frame.
+    if (this.plot) this.drawAxes();
     const param: MouseEventParams<Time> = at
       ? this.params(at.logicalIndex, at.time, at.pane, at.x === undefined ? null : { x: at.x, y: at.y! })
       : { seriesData: new Map(), sourceEvent: this.pointer };
@@ -834,7 +976,10 @@ class Core {
     // Before the first frame there is nothing to copy: a blank picture of the chart's size.
     shot.width = this.plot ? this.canvas.width : Math.round(this.options.width * dpr);
     shot.height = this.plot ? this.canvas.height : Math.round(this.options.height * dpr);
-    if (this.plot) shot.getContext('2d')?.drawImage(this.canvas, 0, 0);
+    if (this.plot) {
+      const context = shot.getContext('2d');
+      for (const layer of [this.canvas, this.axes.canvas]) context?.drawImage(layer, 0, 0);
+    }
     return shot;
   }
 
@@ -910,10 +1055,12 @@ export function createFerroChart(container: string | HTMLElement, options: DeepP
       const state = core.series.find((s) => s.api === series);
       if (!state) throw new Error('the series is not on this chart');
       core.crosshair = { price, time, series: state };
+      core.pointed = null;
       core.invalidate();
     },
     clearCrosshairPosition: () => {
       core.crosshair = null;
+      core.pointed = null;
       core.invalidate();
     },
     addCustomSeries: notImplemented('chart.addCustomSeries'),

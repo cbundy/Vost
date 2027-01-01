@@ -326,20 +326,25 @@ export class PriceScale {
   tickMarks(): PriceTickMark[] {
     // With nothing to measure from, the last marks stay rather than leaving a blank axis.
     if (this.firstValue() === null) return this.lastMarks;
+    this.lastMarks = this.marksOn(this.heightPx, (value) => this.valueToY(value), (y) => this.yToValue(y));
+    return this.lastMarks;
+  }
+
+  /** The marks of a pane of this height on which `valueToY` places the values the labels show. */
+  marksOn(height: number, valueToY: (value: number) => number, yToValue: (y: number) => number): PriceTickMark[] {
     const percentMode = this.opts.mode === PriceScaleMode.Percentage || this.opts.mode === PriceScaleMode.IndexedTo100;
     const source = this.sources[0];
     const marks = priceTickMarks({
-      height: this.heightPx,
+      height,
       fontSize: this.env.fontSize(),
       tickMarkDensity: this.opts.tickMarkDensity,
       base: percentMode || !source ? 100 : Math.round(source.base()),
       isLog: this.opts.mode === PriceScaleMode.Logarithmic,
-      valueToY: (value) => this.valueToY(value),
-      yToValue: (y) => this.yToValue(y),
+      valueToY,
+      yToValue,
     });
     const labels = this.formatter().formatTickmarks(marks.map((m) => m.value));
-    this.lastMarks = marks.map((m, i) => ({ ...m, label: labels[i] }));
-    return this.lastMarks;
+    return marks.map((m, i) => ({ ...m, label: labels[i] }));
   }
 
   private minMove(): number {
