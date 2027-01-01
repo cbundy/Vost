@@ -79,7 +79,8 @@ the time and price coordinates, each series' data, when to draw again, and a way
 `autoscaleInfoProvider`. The default, `surfaceFromChart`, reads all of it from the public chart API (`panes`,
 `getHTMLElement`, `paneSize`, `priceScale(...).width`, the time scale, `priceToCoordinate`, `subscribeDataChanged`), so an
 engine that does those natively writes no surface. An engine whose API cannot answer one of them gives its own as
-`surfaceFor`, and as `overlaySurface` on its adapter. `panes()` and `getPane()` must give the same object for the same
+`surfaceFor`, and as `overlaySurface` on its adapter. Panes may share the `element` that hears the mouse: the pointer's
+place within it says which pane it is over. `panes()` and `getPane()` must give the same object for the same
 pane each time, as the library's do.
 
 What an overlay cannot do from outside an engine:

@@ -1,0 +1,64 @@
+commit 4a3072fa1a4772e0c26e9508cf7bb13579beb744 with uncommitted changes
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 114 s
+page: CHART_PERF_PATH=/webgl2
+filtered: CHART_PERF_ONLY=heavy:1:idle,idle-countdown-off,draw-trend-line,drag-drawing
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 12 scripts of the source map build equal client/dist
+
+chart-perf-drag-drawing-desktop.cpuprofile: busy 2666 ms, idle 183 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	64.6 ms	2%
+  react	11.5 ms	0%
+  other	2589.5 ms	97%
+  time-to-position	0.0 ms	0.00%
+    1210.5 ms	[other] (program)
+    332.2 ms	[other] between client/src/engine/vela/series.ts:110
+    160.9 ms	[other] (garbage collector)
+    93.6 ms	[other] f client/src/engine/adapter/overlayCustomSeries.ts:100
+    80.1 ms	[other] measure client/src/engine/vela/panes.ts:121
+    61.1 ms	[other] takeResize client/src/engine/vela/panes.ts:137
+    58.1 ms	[other] firstValue client/src/engine/webgl/model/priceScale.ts:195
+    53.4 ms	[other] (anonymous) client/src/engine/vela/paint.ts:77
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 1951 ms, idle 116 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	102.5 ms	5%
+  react	5.4 ms	0%
+  other	1842.7 ms	94%
+  time-to-position	0.0 ms	0.00%
+    854.0 ms	[other] (program)
+    184.0 ms	[other] between client/src/engine/vela/series.ts:110
+    105.3 ms	[other] f client/src/engine/adapter/overlayCustomSeries.ts:100
+    94.2 ms	[other] measure client/src/engine/vela/panes.ts:121
+    82.6 ms	[other] (garbage collector)
+    51.9 ms	[other] firstValue client/src/engine/webgl/model/priceScale.ts:195
+    50.8 ms	[other] takeResize client/src/engine/vela/panes.ts:137
+    39.9 ms	[other] A client/src/engine/webgl/model/types.ts:116
+
+chart-perf-idle-countdown-off-desktop.cpuprofile: busy 376 ms, idle 3174 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	0.0 ms	0%
+  react	0.0 ms	0%
+  other	375.8 ms	100%
+  time-to-position	0.0 ms	0.00%
+    369.7 ms	[other] (program)
+    3.2 ms	[other] loop
+    2.8 ms	[other] requestAnimationFrame
+
+chart-perf-idle-desktop.cpuprofile: busy 984 ms, idle 2820 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	25.7 ms	3%
+  react	0.0 ms	0%
+  other	958.4 ms	97%
+  time-to-position	0.6 ms	0.06%
+    554.3 ms	[other] (program)
+    93.2 ms	[other] between client/src/engine/vela/series.ts:110
+    42.3 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    41.8 ms	[other] measure client/src/engine/vela/panes.ts:121
+    31.3 ms	[other] (garbage collector)
+    25.9 ms	[other] firstValue client/src/engine/webgl/model/priceScale.ts:195
+    10.2 ms	[other] A client/src/engine/webgl/model/types.ts:116
+    9.7 ms	[other] Ll client/src/engine/vela/priceScale.ts:16

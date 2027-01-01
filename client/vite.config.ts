@@ -1,17 +1,21 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { keepOutOfEntry } from '../scripts/build/keepOutOfEntry';
 
 const clientRoot = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   root: clientRoot,
-  plugins: [react()],
+  // Vela is the chart engine of /webgl2 alone.
+  plugins: [react(), keepOutOfEntry('@luxalgo/vela')],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
     target: 'es2022',
     sourcemap: false,
+    // The limit is not raised for Vela's chunk (about 1.6 MB, 440 kB gzipped), which Vite warns about beside the main one:
+    // it is one published library, fetched only by /webgl2, the page that tries it out.
     chunkSizeWarningLimit: 900,
   },
   worker: {

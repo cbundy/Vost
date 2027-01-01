@@ -252,6 +252,8 @@ export function adapterRenderer(hooks: RendererHooks) {
         const { width, height } = hooks.size();
         return { left, top, x: left, y: top, width, height, right: left + width, bottom: top + height, toJSON: () => ({}) };
       };
+      // Vela sets a crosshair cursor here. The cursor is the app's, set on the chart's container, as for the library.
+      self.wrapper.style.cursor = '';
       withoutChrome(self);
       gate(self, hooks);
       takeScales(self, hooks);
