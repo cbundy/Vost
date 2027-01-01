@@ -47,6 +47,22 @@ const TICK_TYPES: Record<string, number> = { year: 0, month: 1, day: 2, hour: 3,
 
 const isCandles = (kind: string) => kind === 'Candlestick' || kind === 'Bar';
 
+/**
+ * A series of a kind drawn with a line, whose line is off: the overlay's stand-in for a custom series, which holds its
+ * values and shows nothing.
+ */
+const isHiddenLine = ({ kind, options }: ChartSeries) =>
+  (kind === 'Line' || kind === 'Area' || kind === 'Baseline') && (options as Record<string, unknown>).lineVisible === false;
+
+/** Vela's plot in each chart: the element its canvases are in, which hears the mouse over every pane. */
+const plots = new WeakMap<IChartApi, () => HTMLElement>();
+
+export function plotOf(chart: IChartApi): HTMLElement {
+  const plot = plots.get(chart);
+  if (!plot) throw new Error('Not a chart of the Vela adapter');
+  return plot();
+}
+
 function createChart(
   container: HTMLElement,
   given: DeepPartial<ChartState>,
@@ -315,9 +331,13 @@ function createChart(
   /** Vela draws its market on the price pane's right scale, so only while that is where the series is. */
   const drawnByVela = (series: ChartSeries) => series === current && series.priceScaleId() === 'right' && panes.of(series) === panes.list[0];
 
-  /** The first candlestick or bar series with bars; until there is one, the first series with any. */
+  /**
+   * A hidden line that was the first with bars: the app's main series, a custom one, whose times the time scale is to
+   * keep. Else the first candlestick or bar series with bars; until there is one, the first series with any.
+   */
   function marketSeries(): ChartSeries | null {
     const withData = all.filter((s) => s.market.length);
+    if (withData[0] && isHiddenLine(withData[0])) return withData[0];
     return withData.find((s) => isCandles(s.kind)) ?? withData[0] ?? all.find((s) => isCandles(s.kind)) ?? all[0] ?? null;
   }
 
@@ -380,7 +400,8 @@ function createChart(
       ...(series.kind === 'Histogram' ? { columns: named({ upColor: o.color, downColor: o.color }) } : {}),
       priceScale: { currentPriceLine: drawn && o.visible && o.priceLineVisible, priceLabel: drawn && o.visible && o.lastValueVisible },
     });
-    renderer().applyFeature('candleVisible', drawn && o.visible);
+    // Vela has one switch for all it draws of the market: the shapes, the price line and the last value.
+    renderer().applyFeature('candleVisible', drawn && o.visible && !isHiddenLine(series));
     renderer().scheduler.invalidate(4);
   }
 
@@ -765,7 +786,9 @@ function createChart(
     chartElement: notImplemented('chartElement'),
     horzBehaviour: notImplemented('horzBehaviour'),
   };
-  return guarded(api, assertAlive);
+  const made = guarded(api, assertAlive);
+  plots.set(made, () => renderer().plot);
+  return made;
 }
 
 /** `createChart` for a Vela chart made with `velaOptions` beside the adapter's own. */

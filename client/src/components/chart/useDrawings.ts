@@ -178,6 +178,8 @@ export function useDrawings(
 
   const [tool, setToolState] = useState(CURSOR);
   const [drawingCount, setDrawingCount] = useState(0);
+  /** Bumped by the `;` key: the rail opens its tool search when it changes. */
+  const [searchRequest, setSearchRequest] = useState(0);
   /** The glyph tool whose picker is open (Icons, Emojis or Stickers), or null. */
   const [picker, setPicker] = useState<string | null>(null);
   const [imagesAvailable, setImagesAvailable] = useState(true);
@@ -354,6 +356,7 @@ export function useDrawings(
       const app = useStore.getState();
       if (e.cursorKind) app.setCursorKind(e.cursorKind);
       app.setDrawingLastTool(e.group, e.key);
+      app.addRecentTool(e.key);
       return true;
     },
     [pickTool, adoptPicture],
@@ -1475,6 +1478,12 @@ export function useDrawings(
         if (entry) pickEntry(entry);
         return;
       }
+      if (action === 'search-tools') {
+        if (document.querySelector('.modal-overlay')) return; // not behind an open dialog
+        e.preventDefault(); // else the key is typed into the field it focuses
+        setSearchRequest((n) => n + 1);
+        return;
+      }
       if (action === 'escape') {
         if (draftRef.current || toolRef.current !== CURSOR || measureRef.current) {
           measureRef.current = null;
@@ -1564,6 +1573,7 @@ export function useDrawings(
     pickTool,
     pickEntry,
     keepEntry,
+    searchRequest,
     cursorKind,
     editor,
     hasData,

@@ -383,15 +383,18 @@ function overlayChart(chart: IChartApi, surface: OverlaySurface): IChartApi {
   }
 
   function onMove(event: MouseEvent): void {
+    const origin = surface.element.getBoundingClientRect();
+    const at = ({ rect }: { rect: Area }) => ({ x: event.clientX - origin.left - rect.x, y: event.clientY - origin.top - rect.y });
+    // Panes may share the element that hears the mouse: the pointer's place says which of them it is over.
     const places = surface.panes();
-    const pane = places.findIndex((p) => p.element?.contains(event.target as Node));
+    const pane = places.findIndex((place) => {
+      const { x, y } = at(place);
+      return place.element?.contains(event.target as Node) && x >= 0 && y >= 0 && x <= place.rect.width && y <= place.rect.height;
+    });
     const found = places[pane];
     if (!found) return setHover(null, null);
-    const origin = surface.element.getBoundingClientRect();
-    const x = event.clientX - origin.left - found.rect.x;
-    const y = event.clientY - origin.top - found.rect.y;
-    const inside = x >= 0 && y >= 0 && x <= found.rect.width && y <= found.rect.height;
-    setHover(inside ? hitAt(pane, x, y) : null, found.element);
+    const { x, y } = at(found);
+    setHover(hitAt(pane, x, y), found.element);
   }
   const onLeave = () => setHover(null, null);
 

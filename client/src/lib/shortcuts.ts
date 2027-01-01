@@ -33,6 +33,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'General', label: 'Open the command palette', handler: 'palette', action: 'toggle', chords: [['Mod', 'k']] },
   { group: 'General', label: 'Type to search symbols', handler: 'symbol', action: 'search', chords: [['a']], caps: ['A-Z', '0-9'] },
   ...DRAWING_TOOL_KEYS.map(({ tool }) => chart(getTool(tool)!.label, `tool:${tool}`, toolShortcut(tool)!.map((key) => (key.length === 1 ? key.toLowerCase() : key)))),
+  chart('Search tools', 'search-tools', [';']),
   chart('Cancel or deselect', 'escape', ['Escape']),
   chart('Undo', 'undo', ['Mod', 'z']),
   chart('Redo', 'redo', ['Mod', 'y'], ['Mod', 'Shift', 'z']),

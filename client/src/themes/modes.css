@@ -254,6 +254,8 @@
   --rail-head-ink: #8b8b8b; /* still 0055 */
   --rail-row-ink: #6c6c6f; /* still 0132-20 */
   --rail-row-sub: #8c8c90; /* still 0132-20 */
+  --rail-field-bg: #eeeeee; /* still 0138-25 */
+  --rail-field-border: #c8c8c8; /* still 0138-25 */
 }
 
 /* styles.css gives these floating bars a heavy black shadow meant for a dark ground. */

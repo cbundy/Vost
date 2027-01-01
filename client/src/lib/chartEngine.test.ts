@@ -64,9 +64,9 @@ describe('the chosen engine', () => {
   it('is lightweight-charts until one is loaded', () => {
     expect(chartEngine()).toBe('lwc');
   });
-  it('is lightweight-charts for every id but webgl', async () => {
+  it('is lightweight-charts for every id but webgl and vela', async () => {
     expect(Object.keys(CHART_ENGINE_LOADERS)).toEqual(IDS);
-    for (const id of IDS.filter((i) => i !== 'webgl')) {
+    for (const id of IDS.filter((i) => i !== 'webgl' && i !== 'vela')) {
       const loaded = await CHART_ENGINE_LOADERS[id]();
       expect(loaded.createChart).toBe(lwc.createChart);
       expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
@@ -77,6 +77,14 @@ describe('the chosen engine', () => {
     const loaded = await CHART_ENGINE_LOADERS.webgl();
     expect(loaded.createChart).toBe(createWebglChart);
     expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
+  });
+  it("is Vela under the overlay for vela, with the library's markers", async () => {
+    // A plain engine in its place would lack what the overlay gives, so the Vela folder's own export is watched.
+    const folder = await import('../engine/vela');
+    const made = fakeEngine().engine;
+    const velaEngine = vi.spyOn(folder, 'velaEngine').mockReturnValue(made);
+    expect(await CHART_ENGINE_LOADERS.vela()).toBe(made);
+    expect(velaEngine).toHaveBeenCalledExactlyOnceWith(lwc.createSeriesMarkers);
   });
   it('says so when the browser gives webgl no context', async () => {
     stubBrowser(false);

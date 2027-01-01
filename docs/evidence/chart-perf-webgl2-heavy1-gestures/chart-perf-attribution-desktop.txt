@@ -1,0 +1,54 @@
+commit 4a3072fa1a4772e0c26e9508cf7bb13579beb744 with uncommitted changes
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 70 s
+page: CHART_PERF_PATH=/webgl2
+filtered: CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 12 scripts of the source map build equal client/dist
+
+chart-perf-crosshair-desktop.cpuprofile: busy 1726 ms, idle 263 ms
+  lightweight-charts	1.2 ms	0%
+  chart code	89.0 ms	5%
+  react	2.5 ms	0%
+  other	1633.4 ms	95%
+  time-to-position	3.0 ms	0.17%
+    992.2 ms	[other] (program)
+    181.1 ms	[other] measure client/src/engine/vela/panes.ts:121
+    96.6 ms	[other] A client/src/engine/webgl/model/types.ts:116
+    93.8 ms	[other] between client/src/engine/vela/series.ts:110
+    44.5 ms	[other] (garbage collector)
+    31.4 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    20.6 ms	[other] slot client/src/engine/vela/panes.ts:86
+    16.5 ms	[other] get client/src/engine/adapter/overlay.ts:125
+
+chart-perf-pan-desktop.cpuprofile: busy 1393 ms, idle 191 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	63.6 ms	5%
+  react	1.2 ms	0%
+  other	1327.9 ms	95%
+  time-to-position	1.8 ms	0.13%
+    568.4 ms	[other] (program)
+    159.2 ms	[other] measure client/src/engine/vela/panes.ts:121
+    137.4 ms	[other] between client/src/engine/vela/series.ts:110
+    56.5 ms	[other] (garbage collector)
+    46.4 ms	[other] A client/src/engine/webgl/model/types.ts:116
+    44.1 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    40.8 ms	[other] firstValue client/src/engine/webgl/model/priceScale.ts:195
+    20.8 ms	[other] Ll client/src/engine/vela/priceScale.ts:16
+
+chart-perf-zoom-desktop.cpuprofile: busy 2229 ms, idle 44 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	106.5 ms	5%
+  react	0.0 ms	0%
+  other	2122.1 ms	95%
+  time-to-position	0.0 ms	0.00%
+    769.7 ms	[other] (program)
+    301.2 ms	[other] between client/src/engine/vela/series.ts:110
+    191.2 ms	[other] measure client/src/engine/vela/panes.ts:121
+    142.0 ms	[other] f client/src/engine/adapter/overlayCustomSeries.ts:100
+    84.2 ms	[other] (garbage collector)
+    52.2 ms	[other] A client/src/engine/webgl/model/types.ts:116
+    42.9 ms	[other] (anonymous) client/src/engine/vela/paint.ts:77
+    35.3 ms	[other] Ll client/src/engine/vela/priceScale.ts:16

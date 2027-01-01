@@ -1,6 +1,6 @@
 # Drawings
 
-A rail beside the chart holds the drawing tools, one button per family of tools.
+A rail beside the chart holds the drawing tools: a tool search at the top, then one button per family of tools.
 
 ![The drawing rail with one button per family](../evidence/drawing-rail/drawing-rail-rail-desktop.png)
 
@@ -34,12 +34,29 @@ Open a family's list with the arrow that shows beside its button on hover, a lon
 
 ![The Lines list with its shortcuts](../evidence/drawing-rail/drawing-rail-flyout-lines-desktop.png)
 
+### Search tools
+
+The magnifier at the top of the rail finds any tool by name. Click it, press **ArrowRight** while it has focus, or press **;** on the active chart.
+
+![The Search tools tooltip with its key](../evidence/drawing-rail/drawing-rail-search-tooltip-desktop.png)
+
+The panel opens with the cursor in its search field. **Recent** lists the last five tools you picked, newest first, from wherever you picked them (the cursor kinds and the Eraser are not listed). **All tools** lists every tool in the rail's order, with its shortcut.
+
+![The Search tools panel with recent tools](../evidence/drawing-rail/drawing-rail-search-panel-desktop.png)
+
+Type to filter both lists by name: names that start with your text come first, then names with a word that starts with it, then names that contain it.
+
+![The panel filtered to Fib tools](../evidence/drawing-rail/drawing-rail-search-filtered-desktop.png)
+
+**ArrowUp** and **ArrowDown** move (wrapping), and **Enter** or a click picks the tool and closes the panel. **Escape** closes it and puts focus on the magnifier; **Tab**, a click outside or resizing the window also closes it. Tools that cannot be used now (for example while drawings are hidden) are greyed out.
+
 ### Tool shortcuts
 
-These pick a tool on the active chart (the one the top bar acts on). They do nothing while you type in a text field or drag a drawing, or while drawings are hidden. On a Mac, Alt is the **Option** key.
+These pick a tool (or, with **;**, open the search) on the active chart (the one the top bar acts on). They do nothing while you type in a text field or drag a drawing, or while drawings are hidden. On a Mac, Alt is the **Option** key.
 
 | Keys | Tool |
 | --- | --- |
+| **;** | [Search tools](#search-tools) |
 | **Alt+T** | Trend Line |
 | **Alt+H** | Horizontal Line |
 | **Alt+J** | Horizontal Ray |
@@ -54,7 +71,7 @@ From the keyboard: **ArrowUp** and **ArrowDown** move (wrapping), **Home** and *
 
 ## Favourites
 
-Click the star beside a tool to favourite it; the list stays open. Favourites show on a small bar floating over the chart (only the active chart), one button per favourite in the order you starred them. Drag the grip at its left to move it anywhere on the chart; it stays inside the chart, also when the window is resized. Your favourites, each family's last tool and the bar's place are remembered.
+Click the star beside a tool to favourite it; the list stays open. Favourites show on a small bar floating over the chart (only the active chart), one button per favourite in the order you starred them. Drag the grip at its left to move it anywhere on the chart; it stays inside the chart, also when the window is resized. Your favourites, each family's last tool, the recent tools and the bar's place are remembered.
 
 ![The favourites bar](../evidence/drawing-rail/drawing-rail-bar-dragged-desktop.png)
 
