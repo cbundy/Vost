@@ -371,7 +371,7 @@ class Core {
   private forgetSeries(series: SeriesState): void {
     this.series.splice(this.series.indexOf(series), 1);
     this.store.removeSeries(series.data);
-    series.native.detachPrimitive(series.priceLine);
+    // Detaches the series' primitives too.
     this.chart.removeSeries(series.native);
   }
 
