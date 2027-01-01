@@ -76,11 +76,14 @@ export function setupChartDom() {
       });
     },
   });
+  // A browser's `document` is a `Document`; happy-dom's is an instance of another class of that name than the global.
+  const instance = Object.getOwnPropertyDescriptor(Document, Symbol.hasInstance);
+  Object.defineProperty(Document, Symbol.hasInstance, { configurable: true, value: (node: Node) => node?.nodeType === Node.DOCUMENT_NODE });
   vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'Date', 'performance'],
   });
 
-  const putBack = (target: object, key: string, descriptor: PropertyDescriptor | undefined) => {
+  const putBack = (target: object, key: PropertyKey, descriptor: PropertyDescriptor | undefined) => {
     if (descriptor) Object.defineProperty(target, key, descriptor);
     else Reflect.deleteProperty(target, key);
   };
@@ -92,6 +95,7 @@ export function setupChartDom() {
       putBack(proto, 'getContext', own);
       putBack(window, 'devicePixelRatio', ratio);
       putBack(window, 'getComputedStyle', computed);
+      putBack(Document, Symbol.hasInstance, instance);
       document.body.replaceChildren();
     },
   };
@@ -99,8 +103,12 @@ export function setupChartDom() {
 
 /** A real mouse on the element `target` names, which is where the engine listens for its first pane. */
 export function domPointer(target: () => Element) {
-  const send = (type: string, x: number, y: number) =>
-    target().dispatchEvent(new MouseEvent(type, { bubbles: type !== 'mouseenter', cancelable: true, button: 0, clientX: x, clientY: y }));
+  // A browser sends the pointer event and then the mouse event of it; an engine listens to one kind or the other.
+  const send = (type: string, x: number, y: number) => {
+    const init = { bubbles: type !== 'mouseenter', cancelable: true, button: 0, clientX: x, clientY: y };
+    target().dispatchEvent(new PointerEvent(type.replace('mouse', 'pointer'), { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+    target().dispatchEvent(new MouseEvent(type, init));
+  };
   /** Long enough for an earlier click or touch to be forgotten. */
   const pause = () => void vi.advanceTimersByTime(1000);
   return {
