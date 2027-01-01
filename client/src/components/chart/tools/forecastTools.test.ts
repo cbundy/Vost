@@ -5,6 +5,7 @@ import type { Drawing } from '../../../lib/drawings';
 import { forecast } from './forecast';
 import { fmtTime } from '../../../lib/format';
 import { projection } from './projection';
+import { sector } from './sector';
 import { TOOLS } from './index';
 import type { DrawingTool, ToolView } from './types';
 
@@ -29,10 +30,12 @@ describe('registration', () => {
   it('sits in Forecasting right after the short position and before the measure', () => {
     const ids = TOOLS.map((t) => t.id);
     expect(ids.indexOf('forecast')).toBe(ids.indexOf('shortPosition') + 1);
-    expect(ids.indexOf('projection')).toBe(ids.indexOf('barsPattern') + 1);
+    expect(ids.indexOf('sector')).toBe(ids.indexOf('barsPattern') + 1);
+    expect(ids.indexOf('projection')).toBe(ids.indexOf('sector') + 1);
     expect(ids.indexOf('projection')).toBeLessThan(ids.indexOf('measure'));
-    expect([forecast, projection].map((t) => [t.id, t.label, t.group, t.section, t.anchors])).toEqual([
+    expect([forecast, sector, projection].map((t) => [t.id, t.label, t.group, t.section, t.anchors])).toEqual([
       ['forecast', 'Forecast', 'forecasting', 'Forecasting', 2],
+      ['sector', 'Sector', 'forecasting', 'Forecasting', 3],
       ['projection', 'Projection', 'forecasting', 'Forecasting', 3],
     ]);
   });
@@ -128,5 +131,114 @@ describe('projection', () => {
     expect(() => projection.draw(recorder().ctx, [p], v, opts)).not.toThrow();
     expect(projection.hit([p, p, p], p, v)).toBe(true);
     expect(() => projection.hit([p, p, p], { x: 9, y: 9 }, v)).not.toThrow();
+  });
+});
+
+describe('sector', () => {
+  const a = { x: 100, y: 100 };
+  const b = { x: 200, y: 100 };
+  const c = { x: 100, y: 0 };
+  const anchors = [{ time: 10, price: 300 }, { time: 30, price: 300 }, { time: 10, price: 400 }];
+  const v = view(sector, anchors);
+  /** Records the path of each fill and stroke, and any text. */
+  function paths(pts: { x: number; y: number }[], tv = v, selected = false) {
+    let path: [string, number, number][] = [];
+    const fills: (typeof path)[] = [];
+    const strokes: (typeof path)[] = [];
+    const arcs: number[][] = [];
+    const widths: number[] = [];
+    let texts = 0;
+    const ctx = new Proxy({}, {
+      get: (_, k) => (...args: number[]) => {
+        if (k === 'beginPath') path = [];
+        if (k === 'moveTo' || k === 'lineTo') path.push([k, Math.round(args[0]), Math.round(args[1])]);
+        if (k === 'arc') arcs.push(args);
+        if (k === 'fill') fills.push([...path]);
+        if (k === 'stroke') strokes.push([...path]);
+        if (k === 'fillText' || k === 'strokeText') texts++;
+      },
+      set: (_, k, val) => { if (k === 'lineWidth') widths.push(val); return true; },
+    }) as unknown as CanvasRenderingContext2D;
+    sector.draw(ctx, pts, tv, { selected });
+    return { fills, strokes, arcs, widths, texts };
+  }
+
+  it('fills a quarter disc from the centre, with both edges the radius long', () => {
+    const r = paths([a, b, c]);
+    expect(r.fills).toHaveLength(1);
+    const fill = r.fills[0];
+    expect(fill[0]).toEqual(['moveTo', 100, 100]);
+    expect(fill[1]).toEqual(['lineTo', 200, 100]);
+    expect(fill.at(-1)).toEqual(['lineTo', 100, 0]);
+    for (const [, x, y] of fill.slice(1)) expect(Math.abs(Math.hypot(x - 100, y - 100) - 100)).toBeLessThan(1);
+    expect(r.strokes.at(-1)).toEqual([['moveTo', 100, 100], ['lineTo', 200, 100], ['moveTo', 100, 100], ['lineTo', 100, 0]]);
+    expect(r.arcs).toEqual([[100, 100, 100, 0, -Math.PI / 2, true]]);
+    expect(r.texts).toBe(0);
+  });
+  it("takes only point 3's direction, the short way round", () => {
+    const quarter = paths([a, b, c]);
+    for (const other of [{ x: 100, y: 50 }, { x: 100, y: -300 }]) {
+      const r = paths([a, b, other]);
+      expect(r.fills).toEqual(quarter.fills);
+      expect(r.strokes).toEqual(quarter.strokes);
+    }
+    const below = paths([a, b, { x: 100, y: 200 }]);
+    expect(below.fills[0].at(-1)).toEqual(['lineTo', 100, 200]);
+    expect(below.arcs[0].slice(3)).toEqual([0, Math.PI / 2, false]);
+  });
+  it('is half a pixel heavier while selected', () => {
+    expect(paths([a, b, c]).widths).toEqual([1]);
+    expect(paths([a, b, c], v, true).widths).toEqual([1.5]);
+  });
+  it('hits on each edge, the arc and inside, and nowhere else', () => {
+    const pts = [a, b, { x: 100, y: 50 }];
+    const hit = (x: number, y: number, tv = v) => sector.hit(pts, { x, y }, tv);
+    const arc = { x: 100 + 100 * Math.SQRT1_2, y: 100 - 100 * Math.SQRT1_2 };
+    expect(hit(150, 100)).toBe(true);
+    expect(hit(100, 10)).toBe(true); // beyond point 3, still on the second edge
+    expect(hit(arc.x, arc.y)).toBe(true);
+    expect(hit(130, 70)).toBe(true);
+    expect(hit(100 + 120 * Math.SQRT1_2, 100 - 120 * Math.SQRT1_2)).toBe(false); // outside the radius
+    expect(hit(130, 130)).toBe(false); // inside the radius, outside the sweep
+    expect(hit(70, 70)).toBe(false);
+    const hollow = view(sector, anchors, { style: { ...v.style, fillOpacity: 0 } });
+    expect(hit(130, 70, hollow)).toBe(false);
+    expect(hit(150, 100, hollow)).toBe(true);
+    expect(hit(100, 40, hollow)).toBe(true);
+    expect(hit(arc.x, arc.y, hollow)).toBe(true);
+    expect(sector.hit([a, b], { x: 150, y: 100 }, v)).toBe(true);
+  });
+  it('draws only what has length on partial or coincident points, and never throws', () => {
+    const leg = [['moveTo', 100, 100], ['lineTo', 200, 100]];
+    for (const pts of [[a, b], [a, b, a]]) {
+      const r = paths(pts);
+      expect(r.fills).toEqual([]);
+      expect(r.arcs).toEqual([]);
+      expect(r.strokes).toEqual([leg]);
+    }
+    expect(paths([a, a, c]).fills).toEqual([]);
+    expect(paths([a]).strokes).toEqual([]);
+    expect(() => paths([a, a, a])).not.toThrow();
+    expect(() => sector.hit([a, a, a], c, v)).not.toThrow();
+    expect(sector.hit([a, a, c], { x: 100, y: 50 }, v)).toBe(false);
+    expect(sector.hit([a], a, v)).toBe(false);
+  });
+  it('has exactly the line and fill settings', () => {
+    expect(sector.settings!.map((s) => [s.key, s.label, s.default])).toEqual([
+      ['color', 'Line colour', 'accent'],
+      ['width', 'Line width', 1],
+      ['fillColor', 'Fill colour', 'accent'],
+      ['fillOpacity', 'Fill opacity', 0.2],
+    ]);
+  });
+  it('has a handle at each point, labels while selected only and validates', () => {
+    const pts = [a, b, c];
+    expect(sector.handles(pts, v)).toEqual(pts);
+    expect(sector.axisLabels!(anchors, v.style, true)).toEqual({ price: [300, 300, 400], time: [10, 30, 10] });
+    expect(sector.axisLabels!(anchors, v.style, false)).toEqual({});
+    const d = { id: 'x', tool: 'sector', anchors } as Drawing;
+    expect(sector.validate!(d)).toBe(d);
+    expect(sector.validate!({ ...d, anchors: anchors.slice(0, 2) })).toBeNull();
+    expect(sector.validate!({ ...d, anchors: [anchors[0], anchors[1], { time: 1, price: NaN }] })).toBeNull();
   });
 });

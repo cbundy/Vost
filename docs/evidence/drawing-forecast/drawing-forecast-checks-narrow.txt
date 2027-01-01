@@ -1,6 +1,7 @@
-ok   one forecast with two anchors - [{"id":"dmvuxlzbd1e31i","tool":"forecast","anchors":[{"time":1769472000,"price":142.9724345257984},{"time":1780963200,"price":207.06296218752595}]}]
-ok   the target is later and higher than the source - 1769472000/142.9724345257984 -> 1780963200/207.06296218752595
-ok   one projection with three anchors - [{"id":"dmvuxm04u2ag1h","tool":"projection","anchors":[{"time":1767571200,"price":215.07428100807536},{"time":1777075200,"price":215.07428100807536},{"time":1773273600,"price":247.1195477017726}]}]
-ok   two forecasts and a projection are stored - ["forecast","projection","forecast"]
+ok   one forecast with two anchors - [{"id":"dmycwnkv21go28","tool":"forecast","anchors":[{"time":1775347200,"price":70.5612684422246},{"time":1787097600,"price":106.80401242822668}],"scope":{"layout":"lay-mycwnjjasqqbzb","chart":"chart-1"}}]
+ok   the target is later and higher than the source - 1775347200/70.5612684422246 -> 1787097600/106.80401242822668
+ok   one projection with three anchors - [{"id":"dmycwnmbd2itaz","tool":"projection","anchors":[{"time":1773446400,"price":111.33435484361394},{"time":1783209600,"price":111.33435484361394},{"time":1779321600,"price":129.45572916806702}],"scope":{"layout":"lay-mycwnjjasqqbzb","chart":"chart-1"}}]
+ok   one sector with three anchors - [{"id":"dmycwnnpt3m8y5","tool":"sector","anchors":[{"time":1787875200,"price":66.03092136393323},{"time":1797292800,"price":66.03092136393323},{"time":1790294400,"price":84.15229568838635}],"scope":{"layout":"lay-mycwnjjasqqbzb","chart":"chart-1"}}]
+ok   two forecasts, a projection and a sector are stored - ["forecast","projection","sector","forecast"]
 ok   storage is unchanged after a reload
 ok   no console error

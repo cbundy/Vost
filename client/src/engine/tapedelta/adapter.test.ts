@@ -1,15 +1,24 @@
 // @vitest-environment happy-dom
 // Runs the real engine: its WebAssembly from the package, over a WebGL2 context that accepts every call.
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { TickMarkType, createSeriesMarkers, type IChartApi, type MouseEventParams, type Time, type UTCTimestamp } from 'lightweight-charts';
+import {
+  TickMarkType,
+  createSeriesMarkers,
+  type IChartApi,
+  type ISeriesPrimitive,
+  type MouseEventParams,
+  type Time,
+  type UTCTimestamp,
+} from 'lightweight-charts';
 import * as tapedelta from 'kline-orderbook-chart';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainSeriesView, mainSeriesColors } from '../../components/chart/mainSeries';
+import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, HistogramSeries, LineSeries } from '../../lib/chartEngine';
 import { CHART_TYPES, mainItems, type ChartTypeId } from '../../lib/chartTypes';
 import { setupChartDom } from '../adapter/testing/chartDom';
-import { inertMembers, tapeDeltaEngine, webgl2Supported } from './index';
+import { inertMembers, ownsCustomSeries, tapeDeltaEngine, webgl2Supported } from './index';
 import { SERIES_KINDS, hexAlpha } from './look';
+import { BRAND_MARK } from './surface';
+import { stubEngineDownload, stubWebgl2 } from './testing/engine';
 import { barInterval, logicalAt, nearestIndex, timeAt } from './time';
 
 type Bridge = tapedelta.ChartEngine;
@@ -33,7 +42,7 @@ vi.mock('kline-orderbook-chart', async (original) => {
 const SPIED = [
   'setKlines', 'setKlinesPreserveViewport', 'appendKline', 'updateLastKline', 'setChartType', 'setSeriesStyle', 'destroy', 'resize',
   'enableVolume', 'disableVolume', 'setVisibleRange', 'setTimeFormatter', 'setPrecision', 'setCandleBullColor', 'setTheme',
-  'setQuickTradeBtnEnabled', 'setLegendOptions',
+  'setQuickTradeBtnEnabled', 'setLegendOptions', 'onPostRender', 'onVisibleRangeChange', 'setPriceScaleMargins',
 ] as const;
 
 const DAY = 86_400;
@@ -53,14 +62,8 @@ const items = (type: ChartTypeId = 'candle', candles = CANDLES) => mainItems(can
 
 let dom: ReturnType<typeof setupChartDom>;
 const charts: IChartApi[] = [];
-const wasm = readFileSync(path.join(import.meta.dirname, '../../../../node_modules/kline-orderbook-chart/dist/chart_engine_bg.wasm'));
-
-/** A WebGL2 context: constants are 1, every call answers with an object. */
-const gl = new Proxy({}, { get: (_t, key) => (typeof key === 'string' && /^[A-Z0-9_]+$/.test(key) ? 1 : () => ({})) });
-
 beforeAll(() => {
-  // Node's `fetch` reads no file, and its streaming compile takes no happy-dom `Response`: the engine falls back.
-  vi.stubGlobal('fetch', async () => new Response(wasm));
+  stubEngineDownload();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -69,10 +72,7 @@ beforeEach(() => {
   dom = setupChartDom();
   // The engine starts off the microtask queue and draws on animation frames, so it runs on the real clock.
   vi.useRealTimers();
-  const context2d = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string) => unknown;
-  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
-    return type === 'webgl2' ? gl : context2d.call(this, type);
-  } as never;
+  stubWebgl2();
   // The emulator lays nothing out, and the engine sizes itself by these.
   for (const [key, value] of [['clientWidth', 800], ['clientHeight', 400]] as const) {
     vi.spyOn(HTMLElement.prototype, key, 'get').mockReturnValue(value);
@@ -362,12 +362,12 @@ const definition = { type: 'Line' } as never;
 const range = { from: 0, to: 10 };
 const noop = () => {};
 function objects(chart: IChartApi) {
-  const main = chart.addCustomSeries(new MainSeriesView(), {});
+  const main = chart.addCustomSeries(new MainSeriesView(), { chartType: 'candle' });
   const other = chart.addSeries(definition, { priceScaleId: 'right' }, 1);
   return {
     chart,
     timeScale: chart.timeScale(),
-    mainSeries: chart.addCustomSeries(new MainSeriesView(), {}) && main,
+    mainSeries: main,
     series: other,
     pane: chart.panes()[0],
     priceScale: chart.priceScale('right', 0),
@@ -390,15 +390,19 @@ const ARGS: Record<string, unknown[]> = {
 };
 /** What TapeDelta, or the adapter for it, does answer. */
 const MAPPED = [
-  ...'applyOptions options resize remove addCustomSeries panes paneSize timeScale takeScreenshot autoSizeActive chartElement subscribeCrosshairMove unsubscribeCrosshairMove'
+  ...'applyOptions options resize remove addSeries removeSeries addCustomSeries panes paneSize timeScale takeScreenshot autoSizeActive chartElement subscribeCrosshairMove unsubscribeCrosshairMove'
     .split(' ')
     .map((m) => `chart.${m}`),
   ...'getVisibleRange setVisibleRange getVisibleLogicalRange setVisibleLogicalRange fitContent timeToCoordinate coordinateToTime logicalToCoordinate coordinateToLogical timeToIndex width height subscribeVisibleTimeRangeChange unsubscribeVisibleTimeRangeChange subscribeVisibleLogicalRangeChange unsubscribeVisibleLogicalRangeChange applyOptions options'
     .split(' ')
     .map((m) => `timeScale.${m}`),
-  ...'priceFormatter priceToCoordinate coordinateToPrice applyOptions options setData update dataByIndex data seriesType'
+  ...'priceFormatter priceToCoordinate coordinateToPrice applyOptions options setData update dataByIndex data seriesType subscribeDataChanged unsubscribeDataChanged getPane'
     .split(' ')
     .map((m) => `mainSeries.${m}`),
+  // The overlay's.
+  'series.getPane',
+  'priceLine.applyOptions',
+  'priceLine.options',
 ];
 
 describe('what the adapter does not draw', () => {
@@ -448,12 +452,208 @@ describe('what the adapter does not draw', () => {
     expect(chart.priceScale('right', 0).options().autoScale).toBe(true);
   });
 
-  it('takes the markers of lightweight-charts without drawing or throwing', async () => {
+  it('takes the markers of lightweight-charts and lets them go', async () => {
     const engine = tapeDeltaEngine(createSeriesMarkers);
     const { series } = await loaded();
     const markers = engine.createSeriesMarkers(series, []);
     markers.setMarkers([{ time: TIMES[3] as UTCTimestamp, position: 'aboveBar', shape: 'circle', color: '#fff' }]);
     markers.detach();
+  });
+});
+
+/** A chart with no series yet, its engine there. */
+async function bare() {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const chart = tapeDeltaEngine(createSeriesMarkers).createChart(container, { autoSize: true });
+  charts.push(chart);
+  return { container, chart, engine: await ready(container) };
+}
+
+const values = CANDLES.map((c) => ({ time: c.time as UTCTimestamp, value: c.close }));
+
+describe('the first series of a chart', () => {
+  it('is drawn by TapeDelta, a value as a flat bar, and answers with its data and coordinates', async () => {
+    const { chart, engine } = await bare();
+    const series = chart.addSeries(LineSeries, { color: '#123456' });
+    const changed = vi.fn();
+    series.subscribeDataChanged(changed);
+    series.setData([...values, { time: (TIMES[59] + DAY) as UTCTimestamp }]);
+    await frames();
+    const closes = CANDLES.map((c) => c.close);
+    expect(engine.setKlines).toHaveBeenLastCalledWith(TIMES, closes, closes, closes, closes, TIMES.map(() => 0));
+    expect(engine.getChartTypeName()).toBe('line');
+    expect(engine.getSeriesStyle()?.lineColor?.toLowerCase()).toBe('#123456');
+    expect(series.data()).toEqual(values);
+    const y = series.priceToCoordinate(130)!;
+    expect(series.coordinateToPrice(y)).toBeCloseTo(130, 3);
+    expect(series.priceToCoordinate(150)!).toBeLessThan(y);
+    expect(changed).toHaveBeenLastCalledWith('full');
+    series.update({ time: TIMES[59] as UTCTimestamp, value: 7 });
+    expect(changed).toHaveBeenLastCalledWith('update');
+    expect(engine.updateLastKline).toHaveBeenLastCalledWith(TIMES[59], 7, 7, 7, 7, 0);
+    series.unsubscribeDataChanged(changed);
+    changed.mockClear();
+    series.setData(values);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [CandlestickSeries, 'candles'],
+    [BarSeries, 'bars'],
+    [LineSeries, 'line'],
+    [AreaSeries, 'area'],
+    [BaselineSeries, 'baseline'],
+    [HistogramSeries, 'columns'],
+  ])('is drawn as the kind of its definition (%#)', async (definition, kind) => {
+    const { chart, engine } = await bare();
+    chart.addSeries(definition as typeof LineSeries);
+    expect(engine.getChartTypeName()).toBe(kind);
+  });
+
+  it('is the one drawn: a later one, one on the volume scale and one of a sub pane take no data', async () => {
+    const { chart, engine } = await bare();
+    const volume = chart.addSeries(HistogramSeries, { priceScaleId: 'volume' });
+    const sub = chart.addSeries(LineSeries, {}, 1);
+    const first = chart.addSeries(LineSeries);
+    const later = chart.addSeries(LineSeries);
+    for (const series of [volume, sub, first, later]) series.setData(values);
+    expect([volume, sub, first, later].map((series) => series.data().length)).toEqual([0, 0, 60, 0]);
+    expect(engine.getKlineCount()).toBe(60);
+  });
+
+  it('leaves its place to the next when it is removed', async () => {
+    const { chart, engine } = await bare();
+    const first = chart.addSeries(LineSeries);
+    first.setData(values);
+    chart.removeSeries(first);
+    expect(engine.getKlineCount()).toBe(0);
+    const next = chart.addSeries(AreaSeries);
+    next.setData(values.slice(0, 10));
+    expect(engine.getKlineCount()).toBe(10);
+    expect(engine.getChartTypeName()).toBe('area');
+  });
+
+  it("is hidden under a custom series of the overlay's, which TapeDelta has no kind for", async () => {
+    const { chart, engine } = await bare();
+    const own = { chartType: 'mine' } as never;
+    expect(ownsCustomSeries(new MainSeriesView(), own)).toBe(false);
+    expect(ownsCustomSeries(new MainSeriesView(), { chartType: 'tpo' } as never)).toBe(true);
+    const custom = chart.addCustomSeries(new MainSeriesView(), own);
+    custom.setData(items());
+    expect(engine.getKlineCount()).toBe(60);
+    expect(engine.getKlineVisible()).toBe(false);
+  });
+});
+
+describe('the overlay over TapeDelta', () => {
+  /** A primitive that paints all of its pane. */
+  const everywhere: ISeriesPrimitive<Time> = {
+    paneViews: () => [
+      {
+        renderer: () => ({
+          draw: (target) =>
+            target.useBitmapCoordinateSpace(({ context, bitmapSize }) => context.fillRect(0, 0, bitmapSize.width, bitmapSize.height)),
+        }),
+      },
+    ],
+  };
+
+  it('paints nothing over the brand mark, however much a primitive draws', async () => {
+    // Which device pixels of each canvas are painted, by the two calls this test's canvases get.
+    const painted = new Map<HTMLCanvasElement, Uint8Array>();
+    const plain = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string) => object | null;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
+      const context = plain.call(this, type);
+      if (type !== '2d' || !this.dataset.overlay || !context) return context;
+      const pixels = () => {
+        let found = painted.get(this);
+        if (found?.length !== this.width * this.height) painted.set(this, (found = new Uint8Array(this.width * this.height)));
+        return found;
+      };
+      const set = (on: number) => (x: number, y: number, width: number, height: number) => {
+        for (let row = Math.max(0, y); row < Math.min(this.height, y + height); row++) {
+          pixels().fill(on, row * this.width + Math.max(0, x), row * this.width + Math.min(this.width, x + width));
+        }
+      };
+      return new Proxy(context, {
+        get: (target, key) => (key === 'fillRect' ? set(1) : key === 'clearRect' ? set(0) : Reflect.get(target, key)),
+      });
+    } as never;
+
+    const { chart, series, container } = await loaded();
+    series.attachPrimitive(everywhere);
+    await frames();
+    const pane = container.querySelector<HTMLCanvasElement>('canvas[data-overlay="pane-0"]')!;
+    const ratio = window.devicePixelRatio;
+    const { height } = chart.paneSize(0);
+    // Where 2.9.1 paints the mark: 26 by 36, 24 from the left and 9 from the bottom of the price pane.
+    const mark = { left: 24, right: 50, top: height - 45, bottom: height - 9 };
+    const at = (x: number, y: number) => painted.get(pane)![Math.floor(y * ratio) * pane.width + Math.floor(x * ratio)];
+    const over: number[] = [];
+    for (let y = mark.top; y < mark.bottom; y++) for (let x = mark.left; x < mark.right; x++) over.push(at(x, y));
+    expect(over).toHaveLength(26 * 36);
+    expect(over.every((pixel) => pixel === 0)).toBe(true);
+    // The rest of the pane is painted, right up to the rectangle kept clear.
+    const { left, bottom, width, height: tall } = BRAND_MARK;
+    const clear = { left, right: left + width, top: height - bottom - tall, bottom: height - bottom };
+    expect([at(clear.left - 1, clear.top), at(clear.right + 1, clear.top), at(clear.left, clear.top - 1), at(200, 100)]).toEqual([1, 1, 1, 1]);
+  });
+
+  it('draws again when the view moves, not on every frame TapeDelta paints', async () => {
+    const { series, engine } = await loaded();
+    const updateAllViews = vi.fn();
+    series.attachPrimitive({ updateAllViews });
+    await frames();
+    updateAllViews.mockClear();
+    await frames();
+    expect(updateAllViews).not.toHaveBeenCalled();
+    engine.setVisibleRange(TIMES[10], TIMES[30]);
+    await frames();
+    expect(updateAllViews).toHaveBeenCalled();
+  });
+
+  it("gives up TapeDelta's callbacks with the chart", async () => {
+    const { chart, engine } = await loaded();
+    chart.remove();
+    charts.length = 0;
+    expect(engine.onPostRender).toHaveBeenLastCalledWith(null);
+    expect(engine.onVisibleRangeChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('gives a primitive the room it asks for on the price scale, and takes it back', async () => {
+    const { series, chart, engine } = await loaded();
+    const shown = () => chart.priceScale('right').getVisibleRange()!;
+    const own = shown();
+    // TapeDelta's own margins, which the adapter counts on: a quarter of the data's range on each side.
+    const { from, to } = engine.getVisibleRange()!;
+    const visible = CANDLES.filter((c) => c.time + DAY > from && c.time < to);
+    const [low, high] = [Math.min(...visible.map((c) => c.low)), Math.max(...visible.map((c) => c.high))];
+    expect(own.from).toBeCloseTo(low - (high - low) / 4, 6);
+    expect(own.to).toBeCloseTo(high + (high - low) / 4, 6);
+    const roomy: ISeriesPrimitive<Time> = { autoscaleInfo: () => ({ priceRange: { minValue: 50, maxValue: 200 } }) };
+    series.attachPrimitive(roomy);
+    await frames();
+    // As TapeDelta shows data: a quarter of the asked range on each side.
+    expect(shown().from).toBeCloseTo(50 - 150 / 4, 6);
+    expect(shown().to).toBeCloseTo(200 + 150 / 4, 6);
+    // It goes on fitting the data, so the room is kept as the view moves.
+    engine.setVisibleRange(TIMES[0], TIMES[20]);
+    await frames();
+    expect(shown().from).toBeCloseTo(50 - 150 / 4, 6);
+    expect(engine.getYAutoScale()).toBe(true);
+    series.detachPrimitive(roomy);
+    await frames();
+    expect(engine.setPriceScaleMargins).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps a series in its pane when a pane above it is removed', async () => {
+    const { chart } = await loaded();
+    chart.addSeries(LineSeries, {}, 1);
+    const below = chart.addSeries(LineSeries, {}, 2);
+    chart.removePane(1);
+    expect(below.getPane().paneIndex()).toBe(1);
+    expect(chart.panes()).toHaveLength(2);
   });
 });
 

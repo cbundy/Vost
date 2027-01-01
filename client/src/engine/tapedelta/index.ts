@@ -3,7 +3,11 @@
  * The package is imported only in this folder, so that only its page downloads it. `README.md` says what it does.
  */
 import type { ChartEngine } from '../../lib/chartEngine';
+import { withOverlay } from '../adapter/overlay';
+import type { OverlayOptions } from '../adapter/types';
 import { createTapeDeltaChart } from './chart';
+import { SERIES_KINDS } from './look';
+import { tapeDeltaSurface } from './surface';
 
 export { inertMembers } from './inert';
 
@@ -14,7 +18,15 @@ export function webgl2Supported(owner: Document): boolean {
   return !!context;
 }
 
-/** `createSeriesMarkers` is lightweight-charts', which the engine switch passes in: on a stand-in series it draws nothing. */
+/** TapeDelta draws the app's main series, which is the custom series of a chart type it has a kind for. */
+export const ownsCustomSeries: NonNullable<OverlayOptions['ownsCustomSeries']> = (_view, options) =>
+  Object.hasOwn(SERIES_KINDS, (options as { chartType?: string } | undefined)?.chartType ?? '');
+
+/**
+ * TapeDelta with the shared overlay over each of its charts. `createSeriesMarkers` is lightweight-charts', whose plugin
+ * works on the overlay's series primitives; the engine switch passes it in.
+ */
 export function tapeDeltaEngine(createSeriesMarkers: ChartEngine['createSeriesMarkers']): ChartEngine {
-  return { createChart: createTapeDeltaChart as ChartEngine['createChart'], createSeriesMarkers };
+  const engine = { createChart: createTapeDeltaChart as ChartEngine['createChart'], createSeriesMarkers };
+  return withOverlay(engine, tapeDeltaSurface, { ownsCustomSeries });
 }

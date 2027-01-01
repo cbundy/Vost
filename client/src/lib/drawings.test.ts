@@ -540,6 +540,20 @@ describe('the forecast tools', () => {
   });
 });
 
+describe('the sector tool', () => {
+  it('round trips three anchors, drops a wrong count and a non-finite price', async () => {
+    const { ANCHOR_COUNTS } = await import('../components/chart/tools');
+    expect(ANCHOR_COUNTS.sector).toBe(3);
+    const an = (n: number) => Array.from({ length: n }, (_, i) => ({ time: i + 1, price: 10 + i }));
+    const ok = [{ id: 's', tool: 'sector', anchors: an(3) }];
+    const bad = [
+      { id: 's2', tool: 'sector', anchors: an(2) },
+      { id: 's3', tool: 'sector', anchors: [...an(2), { time: 3, price: Number.NaN }] },
+    ];
+    expect(parseStore({ version: 2, sources: { s: [...ok, ...bad] } }, ANCHOR_COUNTS, undefined, undefined, undefined, undefined, VALIDATORS).sources).toEqual({ s: ok });
+  });
+});
+
 describe('the bars tools', () => {
   it('round trips Bars pattern with three anchors and Ghost feed with two to a hundred, drops a wrong count and a non-finite anchor', async () => {
     const { ANCHOR_COUNTS } = await import('../components/chart/tools');

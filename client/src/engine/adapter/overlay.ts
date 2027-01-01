@@ -468,6 +468,20 @@ function overlayChart(chart: IChartApi, surface: OverlaySurface, hooks: OverlayO
     return context;
   }
 
+  /** Takes back what was drawn on a canvas over any of `areas`, after everything was drawn on it. */
+  function clearAreas(element: HTMLCanvasElement, areas: readonly Area[], dpr: number): void {
+    if (!areas.length) return;
+    const context = element.getContext('2d');
+    context?.setTransform(1, 0, 0, 1, 0, 0);
+    const [left, top] = [parseFloat(element.style.left), parseFloat(element.style.top)];
+    // Outward to whole device pixels, so that no edge of it is left half painted.
+    for (const { x, y, width, height } of areas) {
+      const from = [Math.floor((x - left) * dpr), Math.floor((y - top) * dpr)];
+      const to = [Math.ceil((x - left + width) * dpr), Math.ceil((y - top + height) * dpr)];
+      context?.clearRect(from[0], from[1], to[0] - from[0], to[1] - from[1]);
+    }
+  }
+
   function run(context: CanvasRenderingContext2D, area: Area, dpr: number, paints: readonly Paint[]): void {
     if (!paints.length) return;
     const target = areaTarget(context, { x: 0, y: 0, width: area.width, height: area.height }, dpr);
@@ -555,8 +569,12 @@ function overlayChart(chart: IChartApi, surface: OverlaySurface, hooks: OverlayO
     const time = surface.timeAxis();
     const context = canvas('time', time, dpr);
     if (context) drawTimeAxis(context, time!, dpr, panes);
+    const clear = surface.keepClear?.() ?? [];
     for (const [key, element] of canvases) {
-      if (used.has(key)) continue;
+      if (used.has(key)) {
+        clearAreas(element, clear, dpr);
+        continue;
+      }
       element.remove();
       canvases.delete(key);
     }
