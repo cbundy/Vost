@@ -95,6 +95,9 @@ of `withOverlay` and on its adapter. Where it answers true, `addCustomSeries(vie
 engine, and the overlay treats the series it returns like one of `addSeries`: the engine draws and fits it, and the
 overlay still gives it primitives, markers and price lines. The overlay draws every other custom series itself.
 
+A surface may also name areas the overlay leaves clear (`keepClear`), such as the brand mark an engine's licence says
+nothing may cover: they are cleared on every canvas after everything is drawn.
+
 What the overlay needs to know of the engine's chart is an `OverlaySurface` (`types.ts`): where each pane and axis is,
 the time and price coordinates, each series' data, when to draw again, and a way to set a series'
 `autoscaleInfoProvider`. The default, `surfaceFromChart`, reads all of it from the public chart API (`panes`,

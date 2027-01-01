@@ -50,6 +50,8 @@ export interface OverlaySurface {
   visibleLogicalRange(): LogicalRange | null;
   barSpacing(): number;
   series(series: ISeriesApi<SeriesType, Time>): OverlaySeries;
+  /** Parts of `element` the overlay leaves clear, whatever it is asked to draw there, such as an engine's brand mark. */
+  keepClear?(): readonly Area[];
   /**
    * Calls `handler` when what is on screen may have moved: the visible range, the size, or the data of any series
    * asked of `series`. Returns the unsubscribe.
