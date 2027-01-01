@@ -189,6 +189,14 @@ With the cursor (no drawing tool picked), press on empty chart, hold still for a
 
 ![A zig-zag over the trend line](../evidence/draw-by-holding/draw-by-holding-scribble-desktop.png)
 
+Each time Vost opens, a **Draw by holding** box shows these strokes and keys in moving pictures. Close it with its close button, **Escape** or a click outside it; it is back the next time you open Vost. To stop that, turn off **Show Draw by holding at start** in Settings > Charts (or in the [command palette](getting-started.md#command-palette)). That switch is about the box only: **Draw by holding** in Drawing options turns the gesture itself on and off. With your system set to reduce motion, the pictures stand still.
+
+![The Draw by holding box](../evidence/draw-by-holding-intro/draw-by-holding-intro-light-desktop.png)
+
+![The cards turning rough strokes into drawings](../evidence/draw-by-holding-intro/draw-by-holding-intro.gif)
+
+![The box on a phone, in Dark](../evidence/draw-by-holding-intro/draw-by-holding-intro-dark-narrow.png)
+
 ### Remove menu
 
 The trash button lists what it can remove from the chart, with a live count on each item:

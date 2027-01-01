@@ -183,6 +183,15 @@ export async function runScenario(opts: RunOptions): Promise<string[]> {
   return written;
 }
 
+/**
+ * The app opens its Draw by holding box at every start, which would cover the chart in every capture: saved prefs
+ * that do not say otherwise are written with it off. A scenario that wants the box puts `drawByHoldingIntro: true`.
+ */
+function withIntroOff(name: string, value: unknown): unknown {
+  if (name !== 'prefs.v1' || typeof value !== 'object' || value === null || 'drawByHoldingIntro' in value) return value;
+  return { ...value, drawByHoldingIntro: false };
+}
+
 /** Talks to `/api/settings` of the server under test (Node has no Origin header, which the server accepts). */
 export function settingsClient(baseUrl: string) {
   const url = (name?: string) => `${baseUrl}/api/settings${name ? `/${encodeURIComponent(name)}` : ''}`;
@@ -197,7 +206,7 @@ export function settingsClient(baseUrl: string) {
       if (!res.ok) throw new Error(`GET /api/settings/${name} answered ${res.status}`);
       return res.json();
     },
-    put: (name: string, value: unknown) => write('PUT', name, value),
+    put: (name: string, value: unknown) => write('PUT', name, withIntroOff(name, value)),
     /** Deletes every document (there is no delete-all endpoint). */
     async reset(): Promise<void> {
       const res = await fetch(url());
