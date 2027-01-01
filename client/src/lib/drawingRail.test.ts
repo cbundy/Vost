@@ -17,6 +17,9 @@ import {
   sanitizeCursorKind,
   sanitizeFavorites,
   sanitizeLastTool,
+  sanitizeRecentTools,
+  toolSearchSections,
+  withRecentTool,
 } from './drawingRail';
 
 describe('railGroups', () => {
@@ -228,5 +231,46 @@ describe('sanitizers', () => {
     expect(clampBarPos({ x: 999, y: 999 }, size, area)).toEqual({ x: 300, y: 270 });
     expect(clampBarPos({ x: -5, y: -5 }, size, area)).toEqual({ x: 0, y: 0 });
     expect(clampBarPos({ x: 10, y: 10 }, size, { w: 50, h: 10 })).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('recent tools', () => {
+  it('keeps known tools outside the cursor family once each, in stored order, at most five', () => {
+    const stored = ['rectangle', 'cursor.cross', 'eraser', 'nope', 7, null, 'trendLine', 'rectangle', 'measure', 'ray', 'text', 'brush'];
+    expect(sanitizeRecentTools(stored)).toEqual(['rectangle', 'trendLine', 'measure', 'ray', 'text']);
+    for (const garbage of [undefined, null, 'rectangle', 3, { 0: 'rectangle' }]) expect(sanitizeRecentTools(garbage)).toEqual([]);
+  });
+
+  it('moves a picked tool to the front, once, capped, and ignores cursor kinds and the eraser', () => {
+    const list = ['rectangle', 'trendLine', 'measure', 'ray', 'text'];
+    expect(withRecentTool(list, 'measure')).toEqual(['measure', 'rectangle', 'trendLine', 'ray', 'text']);
+    expect(withRecentTool(list, 'brush')).toEqual(['brush', 'rectangle', 'trendLine', 'measure', 'ray']);
+    for (const key of ['cursor.cross', 'cursor.arrow', 'cursor.dot', 'eraser']) expect(withRecentTool(list, key)).toEqual(list);
+  });
+});
+
+describe('toolSearchSections', () => {
+  const recent = ['rectangle', 'fibRetracement'];
+
+  it('lists the recent tools in stored order and every entry in rail order with nothing typed', () => {
+    const s = toolSearchSections('', recent);
+    expect(s.recent.map((e) => e.key)).toEqual(recent);
+    expect(s.all).toEqual(allEntries());
+  });
+
+  it('filters both by label, case-insensitively, best match first and then list order', () => {
+    const s = toolSearchSections('fib', recent);
+    expect(s.recent.map((e) => e.key)).toEqual(['fibRetracement']);
+    const matching = allEntries().filter((e) => e.label.toLowerCase().includes('fib'));
+    const starts = matching.filter((e) => e.label.toLowerCase().startsWith('fib'));
+    expect(starts.length).toBeGreaterThan(0);
+    expect(starts.length).toBeLessThan(matching.length);
+    expect(s.all).toEqual([...starts, ...matching.filter((e) => !starts.includes(e))]);
+    expect(s.all.every((e) => e.group === 'fib-gann')).toBe(true);
+    expect(toolSearchSections('  FIB ', recent)).toEqual(s);
+  });
+
+  it('leaves both sections empty without a match', () => {
+    expect(toolSearchSections('zzzz', recent)).toEqual({ recent: [], all: [] });
   });
 });

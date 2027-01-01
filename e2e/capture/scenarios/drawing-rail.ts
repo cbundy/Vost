@@ -28,7 +28,7 @@ export const drawingRail: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Drawing rail families: one button per family, flyouts with section headings, keyboard use, long press, last tool and favourites kept across a reload, the favourites bar (drag, clamp, kept position), Dot and Arrow cursors, the eraser with undo, the Drawing options menu (drag to place points, draw by holding, toolbar after drawing, a this-chart-only line on one of two charts), and on phones (390x844 and 360x740, by touch) the same rail: every family, the magnet and the hides by long press, Drawing options and Delete by tap, the switches, a star and the favourites bar, and the rail at 508x1144',
+    'Drawing rail families: the tool search (button, `;`, recent tools, filtering, keyboard), one button per family, flyouts with section headings, keyboard use, long press, last tool and favourites kept across a reload, the favourites bar (drag, clamp, kept position), Dot and Arrow cursors, the eraser with undo, the Drawing options menu (drag to place points, draw by holding, toolbar after drawing, a this-chart-only line on one of two charts), and on phones (390x844 and 360x740, by touch) the same rail: every family, the magnet and the hides by long press, Drawing options and Delete by tap, the switches, a star and the favourites bar, and the rail at 508x1144',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -463,6 +463,188 @@ export const drawingRail: Scenario = {
       check('nor does the tooltip', (await css(tip, 'transition-duration')) === '0s');
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       // the rest of the run starts from the app as it opened
+      await page.waitForTimeout(700);
+      await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d' });
+      await page.reload();
+      await ctx.waitForChart();
+    });
+
+    await ctx.step("the tool search, at the reference recording's 508x1144 in Light", async () => {
+      const desktop = page.viewportSize()!;
+      await page.setViewportSize({ width: 508, height: 1144 });
+      const load = async (look: 'openmarket' | 'flat') => {
+        await page.waitForTimeout(700);
+        const cur = ((await ctx.settings.get('prefs.v1')) ?? {}) as object;
+        await ctx.settings.put('prefs.v1', { ...cur, providerId: 'demo', symbol: 'DEMO', timeframe: '1d', mode: 'light', look });
+        await page.reload();
+        await ctx.waitForChart();
+        check(`the ${look} look is on`, (await page.locator('html').getAttribute('data-look')) === look);
+      };
+      await load('openmarket');
+      const search = groupBtn('Search tools');
+      const panel = page.getByRole('dialog', { name: 'Search tools' });
+      const field = panel.getByRole('combobox', { name: 'Search tools' });
+      const options = panel.getByRole('option');
+      const labels = async (section: 'recent' | 'all') => (await panel.locator(`[data-section="${section}"] [role="option"] .fly-label`).allTextContents()).join();
+      const activeLabel = async () => (await panel.locator('[role="option"][aria-selected="true"] .fly-label').allTextContents()).join();
+      const gone = () => page.locator('.tool-search').waitFor({ state: 'detached' });
+      const away = async () => {
+        await page.mouse.move(470, 800);
+        await page.waitForTimeout(300);
+      };
+
+      check('the search button is first on the rail', await rail.evaluate((el) => el.firstElementChild?.querySelector('button')?.getAttribute('aria-label') === 'Search tools'));
+      const sb = (await search.boundingBox())!;
+      const cursor = (await groupBtn('Crosshair').boundingBox())!;
+      check('Cursor is 44px below it, with no divider', Math.round(cursor.y - sb.y) === 44, `${cursor.y - sb.y}`);
+      check('it has no corner mark', (await search.evaluate((el) => getComputedStyle(el, '::after').display)) === 'none');
+      const tip = page.locator('.rail-tip.shown');
+      await search.hover();
+      await tip.waitFor();
+      await page.waitForTimeout(200);
+      check('the tooltip reads Search tools with one ; chip', (await tip.locator('span').first().textContent()) === 'Search tools' && (await tip.locator('kbd').allTextContents()).join('|') === ';');
+      await ctx.screenshot('search-tooltip');
+
+      await search.click();
+      await panel.waitFor();
+      check('with nothing used yet there is no Recent heading', (await panel.locator('[data-section="recent"]').count()) === 0 && (await panel.locator('[data-section="all"]').count()) === 1);
+      await search.click();
+      await gone();
+      check('a second click closes it', (await search.getAttribute('aria-expanded')) === 'false');
+
+      await groupBtn('Measure').click();
+      for (const [family, tool] of [['Text', 'Text'], ['Arrows', 'Arrow Marker'], ['Shapes', 'Rectangle'], ['Forecasting', 'Short Position']]) await pickRailTool(page, family, tool);
+      await page.keyboard.press('Escape');
+      const used = 'Short Position,Rectangle,Arrow Marker,Text,Measure';
+      await page.waitForTimeout(700);
+      await page.reload();
+      await ctx.waitForChart();
+
+      /** The panel's boxes against still 0138-25; returns nothing, checks each. */
+      const measure = async (look: string) => {
+        const p = (await panel.boundingBox())!;
+        const button = (await search.boundingBox())!;
+        check(`${look}: the panel is at x 55, level with its button`, Math.abs(p.x - 55) <= 1 && Math.abs(p.y - button.y) < 0.5, JSON.stringify({ p, button }));
+        check(`${look}: 296px wide and 352px tall`, Math.abs(p.width - 296) <= 1 && Math.abs(p.height - 352) <= 1, JSON.stringify(p));
+        const f = (await panel.locator('.tool-search-field').boundingBox())!;
+        check(`${look}: the field is 36px tall, inset 7px`, f.height === 36 && Math.abs(f.x - p.x - 7) <= 1 && Math.abs(f.y - p.y - 7) <= 1 && Math.abs(f.width - 282) <= 1, JSON.stringify(f));
+        const heading = (await panel.locator('.fly-heading').first().boundingBox())!;
+        const rows = await panel.locator('.fly-row').evaluateAll((els) => els.slice(0, 6).map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+        check(`${look}: the heading is 28px, 6px under the field`, Math.abs(heading.height - 28) <= 1 && Math.abs(heading.y - (f.y + f.height) - 6) <= 1, JSON.stringify(heading));
+        check(`${look}: rows are 36px, 34px under the field`, rows.every((r) => r.height === 36) && Math.abs(rows[0].y - (f.y + f.height) - 34) <= 1, JSON.stringify(rows[0]));
+        check(`${look}: ALL TOOLS is 28px under the last recent row`, Math.abs(rows[5].y - rows[4].y - 64) <= 1, `${rows[5].y - rows[4].y}`);
+        check(`${look}: the list fades at its bottom edge`, (await panel.locator('.tool-search-list').evaluate((el) => getComputedStyle(el).maskImage)).includes('linear-gradient'));
+      };
+
+      await search.click();
+      await panel.waitFor();
+      await away();
+      check('the field has focus and its placeholder', (await field.evaluate((el) => el === document.activeElement)) && (await field.getAttribute('placeholder')) === 'Search tools');
+      check('the button is expanded and filled', (await search.getAttribute('aria-expanded')) === 'true' && (await search.evaluate((el) => getComputedStyle(el).backgroundColor)) === 'rgb(244, 244, 244)');
+      check('Recent lists the five, newest first, after a reload', (await labels('recent')) === used, await labels('recent'));
+      check('All tools lists every entry in rail order', (await panel.locator('[data-section="all"] [role="option"]').count()) === (await options.count()) - 5 && (await labels('all')).startsWith('Crosshair,Arrow,Dot,Eraser,Trend Line'), await labels('all'));
+      check('the first row is active', (await activeLabel()) === 'Short Position');
+      check('the field names its active row', (await field.getAttribute('aria-activedescendant')) === (await options.first().getAttribute('id')));
+      await measure('openmarket');
+      await ctx.screenshot('search-panel');
+
+      await field.fill('fib');
+      check('typing filters by label, starts first', (await labels('all')).startsWith('Fib') && (await labels('all')).split(',').every((l) => /fib/i.test(l)), await labels('all'));
+      check('a section with no match is hidden', (await panel.locator('[data-section="recent"]').count()) === 0);
+      await ctx.screenshot('search-filtered');
+      await field.fill('zzzz');
+      check('no match shows one line', (await options.count()) === 0 && (await panel.getByText('No tools found', { exact: true }).isVisible()));
+      await field.press('Escape');
+      await gone();
+      check('Escape closes and focuses the button', await search.evaluate((el) => el === document.activeElement));
+
+      await search.press('ArrowRight');
+      await panel.waitFor();
+      check('ArrowRight opens it', true);
+      await page.keyboard.press('ArrowUp');
+      check('ArrowUp wraps to the last row, which is scrolled into view', (await activeLabel()) === (await options.last().locator('.fly-label').textContent()) && (await options.last().isVisible()));
+      await page.keyboard.press('ArrowDown');
+      check('and ArrowDown back to the first', (await activeLabel()) === 'Short Position' && (await panel.locator('.tool-search-list').evaluate((el) => el.scrollTop)) === 0);
+      await page.keyboard.press('Tab');
+      await gone();
+      check('Tab closes it', true);
+      await search.click();
+      await page.mouse.click(470, 800);
+      await gone();
+      check('an outside press closes it', true);
+      await search.click();
+      await panel.waitFor();
+      await page.setViewportSize({ width: 510, height: 1144 });
+      await gone();
+      await page.setViewportSize({ width: 508, height: 1144 });
+      check('a window resize closes it', true);
+
+      // one rail panel at a time, both ways
+      await clickChevron(chevron('Lines'));
+      await page.getByRole('menu', { name: 'Lines tools' }).waitFor();
+      await page.keyboard.press(';');
+      await panel.waitFor();
+      await page.locator('.tool-flyout').waitFor({ state: 'detached' });
+      check('`;` closes an open flyout', (await field.inputValue()) === '');
+      await clickChevron(chevron('Lines'));
+      await gone();
+      check('a flyout closes the search', await page.getByRole('menu', { name: 'Lines tools' }).isVisible());
+      await page.keyboard.press('Escape');
+      await clickChevron(rail.getByRole('button', { name: 'Open Magnet modes', exact: true }));
+      await page.getByRole('menu', { name: 'Magnet modes' }).waitFor();
+      await page.keyboard.press(';');
+      await panel.waitFor();
+      await page.getByRole('menu', { name: 'Magnet modes' }).waitFor({ state: 'detached' });
+      check('`;` closes an open menu', true);
+      await page.keyboard.press('Escape');
+      await gone();
+
+      await page.mouse.click(470, 800);
+      await away();
+      await page.keyboard.press(';');
+      await panel.waitFor();
+      check('`;` opens it with the field focused and empty', (await field.evaluate((el) => el === document.activeElement)) && (await field.inputValue()) === '');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      check('two ArrowDowns reach the third row', (await activeLabel()) === 'Arrow Marker');
+      await page.keyboard.press('Enter');
+      await gone();
+      check('Enter picks it and closes the panel', await pressedOf('Arrow Marker'));
+      await ctx.screenshot('search-keyboard');
+      await page.keyboard.press('Escape');
+
+      await page.keyboard.press(';');
+      await panel.waitFor();
+      check('the pick moved to the front', (await labels('recent')) === 'Arrow Marker,Short Position,Rectangle,Text,Measure', await labels('recent'));
+      await panel.locator('[data-section="all"] [data-entry="ray"]').click();
+      await gone();
+      check('a click picks a row', await pressedOf('Ray'));
+      await page.keyboard.press('Escape');
+
+      await clickChevron(rail.getByRole('button', { name: 'Open Hide options', exact: true }));
+      await page.getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
+      await search.click();
+      await panel.waitFor();
+      check('rows that cannot be picked are disabled, and the arrows skip them', (await panel.locator('[data-entry="ray"]').first().isDisabled()) && (await activeLabel()) === 'Crosshair', await activeLabel());
+      await page.keyboard.press('Escape');
+      await groupBtn('Hide all drawings').click();
+
+      await load('flat');
+      await search.click();
+      await panel.waitFor();
+      await away();
+      await measure('flat');
+      await ctx.screenshot('search-panel-flat');
+      await page.keyboard.press('Escape');
+
+      await page.setViewportSize(desktop);
+      await load('openmarket');
+      await search.click();
+      await panel.waitFor();
+      await page.mouse.move(600, 500);
+      await page.waitForTimeout(300);
+      await ctx.screenshot('search-panel-wide');
+      await page.keyboard.press('Escape');
       await page.waitForTimeout(700);
       await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d' });
       await page.reload();

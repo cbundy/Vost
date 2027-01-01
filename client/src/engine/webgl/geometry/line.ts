@@ -49,6 +49,9 @@ export function seriesRuns(input: LineInput): Run[] {
   });
 }
 
+/** CSS pixels: the radius the app gives, or one that shows round the line. */
+export const markerRadius = (input: LineOptions): number => input.pointMarkersRadius || input.lineWidth / 2 + 2;
+
 /** The line along already built runs, and the point markers. */
 export function strokeSeries(input: LineInput, runs: readonly Run[]): LineMeshes {
   const line = new MeshBuilder();
@@ -61,7 +64,7 @@ export function strokeSeries(input: LineInput, runs: readonly Run[]): LineMeshes
     }
   }
   if (input.pointMarkersVisible) {
-    pointMarkers(markers, input.points, input.pointMarkersRadius || input.lineWidth / 2 + 2, input.color, input.dpr);
+    pointMarkers(markers, input.points, markerRadius(input), input.color, input.dpr);
   }
   return { line: line.toArray(), markers: markers.toArray() };
 }

@@ -26,7 +26,7 @@ export function toolShortcut(toolId: string): string[] | null {
   return hit ? ['Alt', ...(hit.shift ? ['Shift'] : []), hit.code.slice('Key'.length)] : null;
 }
 
-export type DrawingKeyAction = `tool:${ShortcutToolId}` | 'escape' | 'undo' | 'redo' | 'delete' | 'copy' | 'paste' | 'end-draft' | 'undo-point' | null;
+export type DrawingKeyAction = `tool:${ShortcutToolId}` | 'escape' | 'undo' | 'redo' | 'delete' | 'copy' | 'paste' | 'end-draft' | 'undo-point' | 'search-tools' | null;
 
 export interface DrawingKeyContext {
   /** This chart is the one the top bar and panels act on. */
@@ -56,6 +56,7 @@ export function drawingKeyAction(e: KeyLike, ctx: DrawingKeyContext): DrawingKey
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
   if (e.key === 'Escape') return 'escape';
+  if (e.key === ';' && !mod && !e.altKey) return 'search-tools';
   if (ctx.drafting && !mod && !e.altKey && !e.shiftKey) {
     if (e.key === 'Enter') return 'end-draft';
     if (e.key === 'Backspace') return 'undo-point';

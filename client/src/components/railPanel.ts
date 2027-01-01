@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 
 /** Keeps a panel or tooltip mounted after it closes, for its out-fade. `seq` counts the openings: a panel opened again mounts afresh. */
 export function useLinger(open: boolean) {
@@ -26,6 +26,16 @@ export function useGone(ref: RefObject<HTMLElement | null>, closing: boolean, on
   }, [closing]);
 }
 
+/** Which rail panel is open, by id: at most one, so opening a panel closes the others. Held by the rail. */
+export const OpenPanel = createContext<[string | null, Dispatch<SetStateAction<string | null>>]>([null, () => {}]);
+
+/** One panel's open state within the rail's single open one. */
+export function usePanelOpen(id: string): [boolean, (open: boolean) => void] {
+  const [openId, setOpenId] = useContext(OpenPanel);
+  const setOpen = useCallback((open: boolean) => setOpenId((cur) => (open ? id : cur === id ? null : cur)), [id, setOpenId]);
+  return [openId === id, setOpen];
+}
+
 /** Used when the stylesheet leaves --rail-flyout-gap unset. */
 const DEFAULT_GAP = 4;
 const MARGIN = 8;
@@ -48,10 +58,10 @@ export function useRailPlacement(ref: RefObject<HTMLElement | null>, anchor: DOM
 }
 
 /** The attributes of a rail panel in its state: shown once placed; while it fades out it is no menu and takes no pointer or focus. */
-export function panelProps(name: string, pos: { left: number; top: number } | null, closing: boolean, label: string) {
+export function panelProps(name: string, pos: { left: number; top: number } | null, closing: boolean, label: string, role: 'menu' | 'dialog' = 'menu') {
   return {
     className: `drawing-flyout ${name}${pos && !closing ? ' shown' : ''}${closing ? ' closing' : ''}`,
-    role: closing ? undefined : 'menu',
+    role: closing ? undefined : role,
     'aria-label': closing ? undefined : label,
     'aria-hidden': closing || undefined,
     inert: closing,

@@ -12,6 +12,7 @@ import type { ChartState, CrosshairLineOptions } from '../options';
 import { scaleLook, timeLook } from '../painter';
 import { barColor, styled, type StyledOptions } from '../seriesViews';
 import { clipped, contrast, drawPriceLabel, drawTimeAxisLabel } from '../textLayer';
+import { paintCrosshairMarker, type MarkerLook } from './crosshairMarker';
 import { formatCrosshairTime } from './crosshairTime';
 
 export interface OverlayInput {
@@ -32,13 +33,7 @@ export interface OverlayInput {
 /** A separator is grabbed this far above its row and is this tall. */
 export const SEPARATOR_GRAB = { above: 4, height: 9 };
 
-type MarkerOptions = StyledOptions & {
-  crosshairMarkerVisible?: boolean;
-  crosshairMarkerRadius: number;
-  crosshairMarkerBorderColor: string;
-  crosshairMarkerBorderWidth: number;
-  crosshairMarkerBackgroundColor: string;
-};
+type MarkerOptions = StyledOptions & MarkerLook & { crosshairMarkerVisible?: boolean };
 
 /** A line across the given device pixels, at CSS position `at` on the other axis. */
 function line(ctx: CanvasRenderingContext2D, o: CrosshairLineOptions, dpr: number, at: number, from: number, to: number, vertical: boolean): void {
@@ -62,16 +57,7 @@ function markers(ctx: CanvasRenderingContext2D, input: OverlayInput, series: Ser
   const first = series.firstValue();
   if (!row || !first) return;
   const y = top + series.priceScale().priceToCoordinate(row.close, first.value);
-  const circle = (radius: number, color: string) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  if (o.crosshairMarkerBorderWidth > 0) {
-    circle(o.crosshairMarkerRadius + o.crosshairMarkerBorderWidth, o.crosshairMarkerBorderColor || (input.options.layout.background.color ?? ''));
-  }
-  circle(o.crosshairMarkerRadius, o.crosshairMarkerBackgroundColor || barColor(kind, o, row));
+  paintCrosshairMarker(ctx, x, y, o, input.options.layout.background.color ?? '', barColor(kind, o, row));
 }
 
 /** The price on each axis the crosshair's pane shows, in that scale's format. */

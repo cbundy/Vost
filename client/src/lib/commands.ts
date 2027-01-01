@@ -6,8 +6,11 @@ import { SETTINGS_PAGES, type SettingsPageId } from '../components/SettingsDialo
 import { CHART_TOGGLES, type ChartToggleState } from './chartToggles';
 import { DRAWING_TOOL_KEYS } from './drawingKeys';
 import { allEntries, GROUP_LABELS } from './drawingRail';
+import { labelScore } from './labelRank';
 import { toRow } from './providers/searchAll';
 import { activeMarket, recent, type SavedLayoutsState } from './savedLayouts';
+
+export { labelScore, rankByLabel } from './labelRank';
 
 /** The sections, in the order the palette and the list hold them. */
 export const COMMAND_GROUPS = {
@@ -155,14 +158,10 @@ export function buildCommands(src: CommandSource): Command[] {
   return [...markets.values(), ...tools, ...forget, ...build, ...learn, ...pages, ...toggles, ...layouts];
 }
 
-/** 0 the label starts with the text, 1 a word of it does, 2 it contains it, 3 only its group or a keyword does. */
+/** The label's ranking (0 to 2), else 3 when only its group or a keyword holds the text. */
 function score(c: Command, q: string): number | null {
-  const label = c.label.toLowerCase();
-  if (label.startsWith(q)) return 0;
-  for (let i = label.indexOf(q); i > 0; i = label.indexOf(q, i + 1)) {
-    if (!/[\p{L}\p{N}]/u.test(label[i - 1])) return 1;
-  }
-  if (label.includes(q)) return 2;
+  const byLabel = labelScore(c.label, q);
+  if (byLabel !== null) return byLabel;
   return [COMMAND_GROUPS[c.group], ...c.keywords].some((t) => t.toLowerCase().includes(q)) ? 3 : null;
 }
 
