@@ -445,9 +445,13 @@ async function measureChart(ctx: ScenarioContext, pagePath: string, cdp: CDPSess
     await ctx.settings.put('prefs.v1', { providerId: 'demo', symbol: 'DEMO', timeframe: '1d', bars: p.bars, indicators: p.indicators, historyLoading: 'all', intervalFavorites: ['1h', '1d'] }); // both timeframes a toolbar button: the switch is one click
     await page.goto(pagePath);
     await ctx.waitForChart();
+    // TapeDelta arrives after the chart is made: the overlay's canvases are there before it draws.
+    if (pagePath === '/webgl6') await page.locator('[data-tapedelta="ready"]').first().waitFor();
     await page.locator(`button[aria-label="Chart data"][title*="${p.bars.toLocaleString('en-US')} bars"]`).waitFor();
     const titles = p.name === 'heavy' ? ['Heavy pine', 'RSI', 'MACD', 'BB 20', 'VWAP', 'EMA 200'] : ['SMA 20'];
-    for (const title of titles) await page.locator('.chart-main').getByText(title).first().waitFor();
+    // /webgl6 draws no sub panes, so the legends of RSI and MACD are on the page but hidden there.
+    const legend = { state: pagePath === '/webgl6' ? ('attached' as const) : ('visible' as const) };
+    for (const title of titles) await page.locator('.chart-main').getByText(title).first().waitFor(legend);
     await sleep(2000); // Pine results and fonts
     await hold(true);
     await calm();

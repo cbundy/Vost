@@ -4,6 +4,9 @@ The chart engine of `/webgl6`: an `IChartApi` on one [TapeDelta](https://tapedel
 (`kline-orderbook-chart`, pinned in `package.json`), run without a licence key, under the
 [shared overlay](../adapter/README.md#the-overlay).
 
+Its [speed, measured beside the other engine pages](../../../../docs/spikes/tapedelta/README.md#speed-of-webgl6), is in
+[the spike](../../../../docs/spikes/tapedelta/README.md).
+
 ## Who draws what
 
 - TapeDelta draws the price pane's first series from its own bars: the app's main series, as the kind nearest the chart
