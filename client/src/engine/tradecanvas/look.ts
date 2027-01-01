@@ -17,7 +17,8 @@ export const FEATURES = {
   tradingContextMenu: false,
   depth: false,
   priceAxisAddButton: false,
-  indicators: false,
+  // On for the adapter's own, which draw its further series: `chart.ts` lists them as the only ones allowed.
+  indicators: true,
   indicatorValueLabels: false,
   crosshairTooltip: false,
   keyboard: false,
@@ -71,6 +72,8 @@ export function chartStyle(options: ChartState): ChartStyleOverrides {
     'grid.horizontal.visible': grid.horzLines.visible,
     ...line('vertical', crosshair.vertLine),
     ...line('horizontal', crosshair.horzLine),
+    // The adapter draws each series' price line and last value itself.
+    'lastPrice.visible': false,
     // TradeCanvas has one label colour for both lines.
     'crosshair.labelBackground': crosshair.vertLine.labelBackgroundColor,
   } as ChartStyleOverrides;
@@ -86,13 +89,7 @@ export function chartType(kind: SeriesKind, options: Record<string, any>): Chart
 
 export function seriesStyle(kind: SeriesKind, options: Record<string, any>): ChartStyleOverrides {
   const type = chartType(kind, options);
-  const style: Record<string, unknown> = {
-    // One line and one tag at the last value, shown when the series asks for either.
-    'lastPrice.visible': options.visible && (options.priceLineVisible || options.lastValueVisible),
-    'lastPrice.style': lineStyle(options.priceLineStyle),
-    'lastPrice.width': options.priceLineWidth,
-  };
-  if (options.priceLineColor) style['lastPrice.upColor'] = style['lastPrice.downColor'] = options.priceLineColor;
+  const style: Record<string, unknown> = {};
   const set = (key: string, value: unknown) => {
     if (value !== undefined) style[`series.${type}.${key}`] = value;
   };

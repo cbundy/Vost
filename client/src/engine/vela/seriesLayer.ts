@@ -3,55 +3,17 @@
  * works them out, and their price lines under Vela's axes, and their crosshair markers over its crosshair.
  */
 import { CrosshairMode, type LineStyle } from 'lightweight-charts';
-import { areaGeometry } from '../webgl/geometry/area';
-import { barGeometry } from '../webgl/geometry/bars';
-import { baselineGeometry } from '../webgl/geometry/baseline';
-import { candleGeometry } from '../webgl/geometry/candles';
-import { histogramGeometry } from '../webgl/geometry/histogram';
-import { lineGeometry } from '../webgl/geometry/line';
+import { paintMesh } from '../webgl/paintMesh';
+import { SERIES_MESHES } from '../webgl/seriesMeshes';
 import { priceLineGeometry } from '../webgl/geometry/priceLines';
 import type { LogicalRange } from '../webgl/model/types';
 import type { ChartState } from '../webgl/options';
-import {
-  areaLook,
-  barColor,
-  barLook,
-  baselineLook,
-  candleLook,
-  histogramLook,
-  lineLook,
-  type SeriesSource,
-  type SourceRow,
-  type StyledOptions,
-  type ViewEnv,
-} from '../webgl/seriesViews';
+import { barColor, type SourceRow, type StyledOptions } from '../webgl/seriesViews';
 import type { Market, SeriesKind, Slot } from './market';
-import { paintMesh } from './paint';
 import type { AdapterPane, Panes } from './panes';
 import { priceToY } from './priceScale';
 import type { Bounds, RendererInternals } from './renderer';
 import type { ChartSeries } from './series';
-
-type Geometry = (source: SeriesSource, options: StyledOptions, env: ViewEnv) => Float32Array[];
-
-/** The meshes of each kind of series, back to front. */
-const GEOMETRY: Record<SeriesKind, Geometry> = {
-  Candlestick: (source, o, env) => [candleGeometry(candleLook(source, o, env))],
-  Bar: (source, o, env) => [barGeometry(barLook(source, o, env))],
-  Line: (source, o, env) => {
-    const { line, markers } = lineGeometry(lineLook(source, o, env));
-    return [line, markers];
-  },
-  Area: (source, o, env) => {
-    const { fill, line, markers } = areaGeometry(areaLook(source, o, env));
-    return [fill, line, markers];
-  },
-  Baseline: (source, o, env) => {
-    const { fill, line, markers } = baselineGeometry(baselineLook(source, o, env));
-    return [fill, line, markers];
-  },
-  Histogram: (source, o, env) => [histogramGeometry(histogramLook(source, o, env))],
-};
 
 type MarkerOptions = StyledOptions & {
   crosshairMarkerVisible: boolean;
@@ -169,7 +131,7 @@ export function createSeriesLayer(context: SeriesLayerContext): SeriesLayer {
         if (!y) continue;
         const rows = series.visibleSlots(visible).map(({ slot, index }) => ({ index, x: x(index), ...row(slot) }));
         const env = { barSpacing, dpr: coords.dpr, paneHeight: height };
-        for (const mesh of GEOMETRY[series.kind]({ rows, x, y, visible }, options(series), env)) paintMesh(ctx, mesh);
+        for (const mesh of SERIES_MESHES[series.kind]({ rows, x, y, visible }, options(series), env)) paintMesh(ctx, mesh);
         paintPriceLine(ctx, series, y, visible, height);
       }
     });

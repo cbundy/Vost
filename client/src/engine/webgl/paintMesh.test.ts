@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { recordingContext, type RecordedGradient } from '../adapter/testing/recordingContext';
-import type { Rgba } from '../webgl/geometry/color';
-import { fillToBase } from '../webgl/geometry/fill';
-import { MeshBuilder, type Point } from '../webgl/geometry/mesh';
-import { paintMesh } from './paint';
+import type { Rgba } from './geometry/color';
+import { fillToBase } from './geometry/fill';
+import { MeshBuilder, type Point } from './geometry/mesh';
+import { paintMesh } from './paintMesh';
 
 const RED: Rgba = [1, 0, 0, 1];
 const BLUE: Rgba = [0, 0, 1, 1];
