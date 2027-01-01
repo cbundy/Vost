@@ -285,9 +285,10 @@ export const drawingRail: Scenario = {
       const tipShot = async (button: string, text: string, shot: string) => {
         await away();
         await groupBtn(button).hover();
-        await tip.waitFor();
+        // by its text: a tooltip that keyboard focus left showing would pass a bare wait
+        await tip.filter({ has: page.getByText(text, { exact: true }) }).waitFor();
         await page.waitForTimeout(200);
-        check(`the ${button} tooltip reads ${text}`, (await tip.locator('span').first().textContent()) === text);
+        check(`the ${button} tooltip is the only one`, (await tip.count()) === 1);
         await ctx.screenshot(shot);
       };
       await tipShot('Lock', 'Lock', 'light-tip-lock');
@@ -732,7 +733,8 @@ export const drawingRail: Scenario = {
     });
 
     await ctx.step('the eraser is disabled while drawings are hidden', async () => {
-      await groupBtn('Hide all drawings').click();
+      await clickChevron(rail.getByRole('button', { name: 'Open Hide options', exact: true }));
+      await page.getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
       await clickChevron(chevron('Cursors'));
       const item = page.getByRole('menuitemradio', { name: 'Eraser', exact: true });
       check('Eraser disabled while hidden', await item.isDisabled());
