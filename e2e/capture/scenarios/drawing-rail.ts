@@ -928,7 +928,7 @@ export const drawingRail: Scenario = {
       const second = (await tip.locator('.rail-tip-hint').boundingBox())!;
       check('its second line is 16px, under the label and flush with it', second.height === 16 && second.y >= name.y + name.height - 1 && Math.abs(second.x - name.x) < 0.5, JSON.stringify({ name, second }));
       await ctx.screenshot('light-tip-keep');
-      for (const [button, label] of [['Measure', 'Measure (Shift+drag on chart)'], ['Cross', 'Cross']]) {
+      for (const [button, label] of [['Measure', 'Measure (Shift+drag on chart)'], ['Crosshair', 'Crosshair']]) {
         const one = await hoverTip(button, label);
         check(`the ${button} tooltip is one 30px line`, Math.round(one.height) === 30 && (await tip.locator('.rail-tip-hint').count()) === 0, `${one.height}`);
       }
@@ -952,12 +952,12 @@ export const drawingRail: Scenario = {
       await away();
       await ctx.screenshot('light-keep-two-rects');
       await page.keyboard.press('Escape');
-      check('Escape returns to the cursor', await pressedOf('Cross'));
+      check('Escape returns to the cursor', await pressedOf('Crosshair'));
 
       const dropsAfterOne = async (label: string, slot: number) => {
         const before = (await stored()).length;
         check(`${label}: it draws`, (await drawRect(slot)) === before + 1);
-        check(`${label}: then the cursor is back`, await pressedOf('Cross'));
+        check(`${label}: then the cursor is back`, await pressedOf('Crosshair'));
       };
       await clearDrawings();
       await rect.click();
@@ -975,7 +975,7 @@ export const drawingRail: Scenario = {
       await clickChevron(rail.getByRole('button', { name: 'Open Hide options', exact: true }));
       await page.getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
       await groupBtn('Hide all drawings').click();
-      check('Hide all returns to the cursor', await pressedOf('Cross'));
+      check('Hide all returns to the cursor', await pressedOf('Crosshair'));
       await rect.click();
       await dropsAfterOne('Hide all ends the keep', 3);
       await clearDrawings();
@@ -1008,7 +1008,7 @@ export const drawingRail: Scenario = {
       await page.waitForTimeout(600);
       await icons.click();
       check('after a single click the icon is placed', (await glyph(0.6)) === 2);
-      check('and the cursor is back', await pressedOf('Cross'));
+      check('and the cursor is back', await pressedOf('Crosshair'));
       await clearDrawings();
     });
 

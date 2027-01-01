@@ -45,16 +45,31 @@ Chart data radius: 8px (tokens.md 8px)
 chart-controls cluster gap: 2px (tokens.md 2px)
 Layout picker height: 28px (tokens.md 28px)
 Layout picker radius: 6px (tokens.md 6px)
-visual and tab order: Layout: Unnamed > Order ticket > Trade menu > Inbox > Menu > Type a symbol, a name or a prefixed symb > Chart data > Watchlist > Pine Editor > Alerts > Panels > More
+visual and tab order: Layout: Unnamed > Search or ask anything > Order ticket > Trade menu > Inbox > Menu > DEMO:DEMO - type a symbol, a name or a p > 1 day > Chart data > Watchlist > Pine Editor > Alerts > Panels > More
 page width: scrollWidth 390, body 390, innerWidth 390
 profile menu holds: Settings, Import CSV, Mode, Color Theme
-More rows: Vost v0.30.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | CHART TYPE | REPLAY Replay
+More rows: Vost v0.36.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | CHART TYPE | REPLAY Replay
 active tab ink: rgb(255, 255, 255)
 active tab rule: rgb(242, 242, 242)
 number input focus border: rgb(140, 140, 140)
 number input radius: 6px
 number input height: 34
-checkbox accent: rgb(242, 242, 242)
+dialog list: list open: true
+dialog list: list ground: rgb(24, 24, 24)
+dialog list: list border: rgb(51, 51, 51)
+dialog list: list radius: 8px
+dialog list: list shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
+dialog list: hovered row: rgba(219, 219, 219, 0.07)
+dialog list: tick on the current choice: "✓" visible
+dialog list: no tick on another choice: hidden
+dialog list: rows at least 30px (30): true
+dialog list: first row on screen: true
+Escape closes the list: false
+the dialog is still open: true
+a click picks the choice: 0
+and closes the list: false
+the dialog is still open: true
+checkbox fill: rgb(242, 242, 242)
 header button hover wash: rgba(219, 219, 219, 0.07)
 header button hover ink: rgb(255, 255, 255)
 menu background: rgb(24, 24, 24)
@@ -68,14 +83,44 @@ layout menu shadow: rgba(0, 0, 0, 0.4) 0px 4px 12px 0px
 button hover border: rgb(61, 61, 61)
 button hover ink: rgb(255, 255, 255)
 button radius: 6px
-drawing-tools trigger height (ref 32px): 32
-drawing-tools trigger padding (ref 0 10px): 0px 10px 0px 10px
-drawing-tools trigger radius (ref 8px): 8px
-rail hidden on a phone: true
-menu lists Trend line: true
-menu lists a star: true
-menu lists the magnet radios: true
-no horizontal scroll (scrollWidth <= innerWidth): true
+rail width (ref 53px): 53
+rail padding (ref 8px 0): 8px 0px 8px 0px
+rail right border (ref 1px): 1px
+selected tool ink (ref accent): rgb(224, 224, 224)
+selected tool background (ref rgba(219,219,219,.1)): rgba(219, 219, 219, 0.1)
+arrow is hidden at rest: 0
+family row height (ref 36px): 36
+rail button (ref 36 x 36px): 36px x 36px
+rail button radius (ref 8px): 8px
+rail icon (ref 24 x 24px): 24px x 24px
+arrow (ref 16 x 24px): 16px x 24px
+arrow radius (ref 6px): 6px
+arrow glyph (ref 4 x 8px): 4px x 8px
+arrow shows on row hover: 1
+button left edge (ref 8px): 8px
+first button top (ref 8px): 8px
+arrow offset from its button (ref 4px): 4px
+arrow centred on its button: 0px
+flyout mark (ref 4 x 4px, 3px in): 4px x 4px at 3px 3px
+arrow sits right of its button, not over it: true
+button centres are 44px apart: 44
+button centres across a divider (ref 56-58px): 57
+divider height (ref 1px): 1
+rail has no horizontal scroll: true
+flyout min-width (ref 160px): 160px
+flyout radius (ref 8px): 8px
+flyout border (ref 1px): 1px
+flyout padding (ref 4px): 4px
+flyout gap to the rail border (ref 2px): 2px
+flyout top level with its button: 0px
+favourites bar height (ref 35px): 35
+favourites bar radius (ref 5px): 5px
+favourites button (ref 34 x 34px): 34px x 34px
+favourites button radius (ref 3px): 3px
+favourites icon (ref 18 x 18px): 18px x 18px
+favourites divider is 1px: true
+selected favourite ink (ref accent): rgb(224, 224, 224)
+selected favourite background (ref rgba(219,219,219,.1)): rgba(219, 219, 219, 0.1)
 no "Side panel" rail: 0
 Panels trigger height (32px, tokens.md 32px): true
 Panels trigger radius: 8px
@@ -91,7 +136,7 @@ Watchlist button radius: 8px
 Watchlist button width (compact) (32px, tokens.md 32px): true
 Indicators opens the indicator browser, not the panel: 0
 Escape on the browser returns focus to Indicators: Indicators
-Panels menu rows: Watchlist, Options, Orderbook, Data and library, Assistant, Indicators, Object tree, Alerts
+Panels menu rows: Watchlist, Options, Orderbook, Data and library, Assistant, Indicators, Objects, Alerts
 Panels menu headings: Lists, Order flow, Stats, News & chat, Yours
 Panels heading case: uppercase
 Panels group "Lists" is named by its heading: 1
@@ -113,9 +158,9 @@ Panels glyph radius: 6px
 Escape on the menu returns focus to Panels: Panels
 short window: the menu ends inside it (bottom 412 <= 420): true
 short window: the menu scrolls inside itself (437 > 304): true
-Object tree opener: drawer title: Object tree
-Object tree opener: focus on Close: Close sidebar
-Object tree: Escape returns focus to the opener: Layers: Object tree
+Objects opener: drawer title: Objects
+Objects opener: focus on Close: Close sidebar
+Objects: Escape returns focus to the opener: Layers: Objects
 Watchlist opener: drawer title: Watchlist
 Watchlist opener: focus on Close: Close sidebar
 Watchlist: Escape returns focus to the opener: Watchlist
@@ -186,7 +231,7 @@ no Help in the top area: 0
 no GitHub or connection light in the top area: 0
 no Range button under the chart: 0
 one Range button on the page: 1
-More rows hold no Range, Undo, GitHub or Help (Vost v0.30.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | CHART TYPE | REPLAY Replay): false
+More rows hold no Range, Undo, GitHub or Help (Vost v0.36.0 | PROVIDER Binance Coinbase Kraken Bybit OKX MEXC Gate Binance Perps Bybit Perps OKX Perps Hyperliquid Perps Hyperliquid Spot Yahoo Finance China and Hong Kong Demo (offline) | CHART TYPE | REPLAY Replay): false
 drawings saved after drawing a line: 1
 footer Undo takes the line away: 0
 footer Redo brings it back: 1
@@ -219,7 +264,7 @@ connection pop-up: x 8..382, y 8..790 (footer top 794, viewport 390x844)
 connection pop-up is inside the viewport: true
 connection pop-up is above the footer: true
 connection pop-up sits above its button: true
-Range panel: x 12..378, y 614..790 (footer top 794, viewport 390x844)
+Range panel: x 112..378, y 542..790 (footer top 794, viewport 390x844)
 Range panel is inside the viewport: true
 Range panel is above the footer: true
 Range panel right edge is 12px in (378px, tokens.md 378px): true

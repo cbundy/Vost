@@ -1,0 +1,20 @@
+ok   input focused
+ok   groups (Look at a market,Tools,Set and forget,Build your own,Learn)
+ok   empty view: inside the viewport ({"left":8,"right":382,"bottom":752.03125,"w":390,"h":844,"sw":390})
+ok   last row
+ok   first row again
+ok   no tool armed
+ok   no layout list
+ok   Trend Line first
+ok   crosshair cursor
+ok   picker open
+ok   on
+ok   off, palette still open
+ok   on
+ok   ETHUSDT on the chart
+ok   focus back on the box
+ok   focus back in the symbol search
+ok   Settings on Keyboard shortcuts
+ok   focus back in the editor
+ok   one row
+ok   assistant shown
