@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>TradeCanvas probe</title>
+<style>
+  body { margin: 0; font: 13px sans-serif; }
+  p { margin: 4px 8px; }
+  .chart { position: relative; width: 800px; height: 280px; }
+</style>
+<p>The adapter under the shared overlay: candles, a price line, a marker and a set crosshair</p>
+<div id="adapter" class="chart"></div>
+<p>TradeCanvas with no options of the adapter's: what it draws of its own</p>
+<div id="bare" class="chart"></div>
+<p>TradeCanvas's ways to further series: a registered indicator over the price and one on a pane of its own, each drawing itself, and a compare symbol</p>
+<div id="series" class="chart"></div>
+<script type="module" src="./page.ts"></script>

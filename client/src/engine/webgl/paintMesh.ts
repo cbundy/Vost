@@ -1,6 +1,6 @@
 /** The WebGL engine's meshes (`webgl/geometry`) filled on a 2D context, in device pixels. */
-import type { Rgba } from '../webgl/geometry/color';
-import { VERTEX_FLOATS } from '../webgl/gl/format';
+import type { Rgba } from './geometry/color';
+import { VERTEX_FLOATS } from './gl/format';
 
 /** More than rounding in a vertex's colour, less than a step of a channel. */
 const SAME_COLOR = 0.5 / 255;

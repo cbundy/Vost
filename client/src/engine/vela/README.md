@@ -38,7 +38,7 @@ saw no pointer, and a primitive's cursor and hover never showed.
 Every series Vela does not draw is drawn by the adapter (`seriesLayer.ts`) on two canvases of its own in Vela's plot:
 
 - The shapes and price lines go on a canvas under Vela's axes, labels and crosshair, clipped to each pane. They are the
-  WebGL engine's meshes (`../webgl/geometry`, from the same inputs, `../webgl/seriesViews.ts`), which `paint.ts` fills
+  WebGL engine's meshes (`../webgl/geometry`, from the same inputs, `../webgl/seriesViews.ts`, through `../webgl/seriesMeshes.ts`), which `../webgl/paintMesh.ts` fills
   on a 2D context: one path per flat colour, and a linear gradient for each area or baseline fill.
 - The crosshair markers of Line, Area and Baseline series go on a canvas over Vela's crosshair.
 

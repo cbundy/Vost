@@ -16,7 +16,11 @@ Adding `/webgl3` opens it with the chart drawn by [FerroChart](https://ferrochar
 
 ![The chart on /webgl3, drawn by FerroChart](../evidence/engine-pages/engine-pages-webgl3-desktop.png)
 
-Adding `/webgl6` opens it with the chart drawn by [TapeDelta](https://tapedelta.io) (commercial, used in its free tier), whose mark sits on the chart. It is a test page too, and needs a browser with WebGL2. Your drawings, trade markers and price lines (alerts among them) show over its price bars and never over the mark. Of the indicators only volume is drawn, there are no lower panes, and you cannot pick a replay start by clicking the chart or switch the price scale to log or percent. A chart snapshot leaves out your drawings.
+Adding `/webgl4` opens it with the chart drawn by [alphacharts](https://github.com/alphabench/alphacharts), an open-source chart library by Alphabench (MIT), whose mark sits on the chart. It is a test page too, and needs a browser with WebGL or a 2D canvas. On it a chart snapshot leaves out the price bars and your drawings, the price bars have no last price label or line, and a chart with many indicators and drawings responds more slowly than on the main page, most of all when you switch symbol or timeframe.
+
+![The chart on /webgl4, drawn by alphacharts](../evidence/engine-pages/engine-pages-webgl4-desktop.png)
+
+Adding `/webgl6` opens it with the chart drawn by [TapeDelta](https://tapedelta.io) (commercial, used in its free tier), whose mark sits on the chart. It is a test page too, and needs a browser with WebGL2. Your drawings, trade markers and price lines (alerts among them) show over its price bars and never over the mark. You can pick a replay start by clicking the chart, switch the price scale to log, percent, indexed to 100 or back to auto fit, and the crosshair follows crosshair sync in a layout. Of the indicators only volume is drawn, and there are no lower panes. Panning and zooming stay on where the app turns them off, and a chart snapshot leaves out your drawings.
 
 ![The chart on /webgl6 with a trend line and trade markers over TapeDelta's candles](../evidence/engine-pages/engine-pages-webgl6-desktop.png)
 

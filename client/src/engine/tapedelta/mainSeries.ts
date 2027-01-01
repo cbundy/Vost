@@ -3,12 +3,14 @@
  * on its chart.
  */
 import type { AutoscaleInfoProvider, IPaneApi, ISeriesApi, SeriesType, Time } from 'lightweight-charts';
-import type { ChartEngine as Engine, PriceScaleMargins } from 'kline-orderbook-chart';
+import type { ChartEngine as Engine } from 'kline-orderbook-chart';
 import { customSeriesDefaultOptions } from '../../lib/chartEngine';
-import { fitMargins, type Extent } from './autoscale';
-import { inertPriceScale, type PricePaneScale } from './inert';
+import { createPriceFormatter, DEFAULT_PRICE_FORMAT, mergePriceFormat } from '../webgl/model/priceFormat';
+import type { PriceFormat as ModelFormat } from '../webgl/model/types';
+import type { Extent } from './autoscale';
 import { paintSeries, type DrawnOptions, type DrawnType } from './look';
 import type { Handle } from './handle';
+import type { MainPriceScale } from './priceScale';
 import { barInterval } from './time';
 
 /** A data item of the drawn series as the app gave it: a bar, or one value. */
@@ -62,21 +64,21 @@ export function sendBars(engine: Engine, { items, times, interval }: Bars): void
   else engine.setKlines(...columns);
 }
 
-/**
- * The lowest and highest price of the bars TapeDelta fits its scale to, as 2.9.1 takes them: every bar whose interval
- * reaches into the window.
- */
-function visibleExtent(engine: Engine, { items, times, interval }: Bars): Extent | null {
+/** The bars TapeDelta fits its scale to, as 2.9.1 takes them: every bar whose interval reaches into the window. */
+export function visibleBars(engine: Engine, { items, times, interval }: Bars): ReturnType<typeof bar>[] {
   const range = engine.getVisibleRange();
-  if (!range) return null;
+  if (!range) return [];
+  return items.filter((_, i) => times[i] + interval > range.from && times[i] < range.to).map(bar);
+}
+
+/** The lowest and highest price of those bars. */
+export function visibleExtent(engine: Engine, bars: Bars): Extent | null {
   let min = Infinity;
   let max = -Infinity;
-  items.forEach((item, i) => {
-    if (times[i] + interval <= range.from || times[i] >= range.to) return;
-    const { low, high } = bar(item);
+  for (const { low, high } of visibleBars(engine, bars)) {
     min = Math.min(min, low);
     max = Math.max(max, high);
-  });
+  }
   return min <= max ? { min, max } : null;
 }
 
@@ -96,7 +98,7 @@ export function drawnSeries(
   defaults: object,
   initial: object,
   pane: () => IPaneApi<Time>,
-  priceScale: PricePaneScale,
+  scale: MainPriceScale,
   changed: () => void,
 ): DrawnSeries {
   let options = {
@@ -104,24 +106,16 @@ export function drawnSeries(
     visible: true,
     lastValueVisible: true,
     priceLineVisible: true,
-    priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
     ...initial,
   } as DrawnOptions & { autoscaleInfoProvider?: AutoscaleInfoProvider };
-  const scale = inertPriceScale(priceScale);
-  const format = (price: number) => {
-    const { priceFormat } = options;
-    return price.toFixed(priceFormat?.type === 'price' ? (priceFormat.precision ?? 2) : 2);
-  };
-  const formatter = { format, formatTickmarks: (prices: readonly number[]) => prices.map(format) };
+  // The library's type of a format and the model's differ in the brand of a custom formatter's price alone.
+  let format = mergePriceFormat(DEFAULT_PRICE_FORMAT, ((initial as DrawnOptions).priceFormat ?? {}) as Partial<ModelFormat>);
+  let formatter = createPriceFormatter(format);
+  options.priceFormat = format as DrawnOptions['priceFormat'];
   const subscribers = new Set<(scope: 'full' | 'update') => void>();
-  let margins: PriceScaleMargins | null = null;
 
-  const fit = () => {
-    const engine = handle.engine();
-    if (engine && (options.autoscaleInfoProvider || margins)) {
-      margins = fitMargins(engine, options.autoscaleInfoProvider, visibleExtent(engine, bars), margins);
-    }
-  };
+  scale.setProvider(() => options.autoscaleInfoProvider);
+  const fit = scale.fit;
   const repaint = () => {
     const engine = handle.engine();
     if (engine) paintSeries(engine, type, options);
@@ -162,12 +156,17 @@ export function drawnSeries(
     barsInLogicalRange: () => null,
     applyOptions(next: Partial<typeof options>) {
       options = { ...options, ...next };
+      if (next.priceFormat) {
+        format = mergePriceFormat(format, next.priceFormat as Partial<ModelFormat>);
+        formatter = createPriceFormatter(format);
+        options.priceFormat = format as DrawnOptions['priceFormat'];
+      }
       // The overlay sets the provider each time a primitive asks, which paints nothing anew.
       if (Object.keys(next).every((key) => key === 'autoscaleInfoProvider')) fit();
       else repaint();
     },
     options: () => options,
-    priceScale: () => scale,
+    priceScale: () => scale.api,
     setData: (data: readonly unknown[]) => replace(data.filter(drawable)),
     update(item: unknown) {
       if (!drawable(item)) return;
@@ -210,9 +209,10 @@ export function drawnSeries(
       subscribers.clear();
       bars.items = [];
       bars.times = [];
+      scale.setProvider(null);
+      scale.fit();
       const engine = handle.engine();
       if (!engine) return;
-      if (margins) engine.setPriceScaleMargins(null);
       sendBars(engine, bars);
     },
   };

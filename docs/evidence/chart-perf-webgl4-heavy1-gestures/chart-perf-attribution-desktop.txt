@@ -1,0 +1,54 @@
+commit 4a290bf2611d7eaaf17041e167cc5e5affa8ba23
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 67 s
+page: CHART_PERF_PATH=/webgl4
+filtered: CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 22 scripts of the source map build equal client/dist
+
+chart-perf-crosshair-desktop.cpuprofile: busy 1102 ms, idle 231 ms
+  lightweight-charts	1.1 ms	0%
+  chart code	119.1 ms	11%
+  react	2.9 ms	0%
+  other	978.9 ms	89%
+  time-to-position	1.8 ms	0.16%
+    514.6 ms	[other] (program)
+    106.7 ms	[other] R client/src/engine/webgl/model/types.ts:116
+    89.4 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    46.4 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    45.4 ms	[other] (garbage collector)
+    15.8 ms	[other] a client/src/engine/adapter/overlayCustomSeries.ts:65
+    15.2 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    11.1 ms	[other] (anonymous) client/src/engine/webgl/model/dataStore.ts:182
+
+chart-perf-pan-desktop.cpuprofile: busy 1743 ms, idle 27 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	100.3 ms	6%
+  react	1.1 ms	0%
+  other	1640.6 ms	94%
+  time-to-position	2.3 ms	0.13%
+    1144.3 ms	[other] (program)
+    162.7 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    63.4 ms	[other] R client/src/engine/webgl/model/types.ts:116
+    51.1 ms	[other] (garbage collector)
+    39.7 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    12.2 ms	[other] $t client/src/engine/webgl/geometry/stroke.ts:42
+    11.2 ms	[other] rowByIndex client/src/engine/webgl/model/dataStore.ts:130
+    8.4 ms	[other] getBoundingClientRect (native) in height client/src/engine/alphacharts/chart.ts:622
+
+chart-perf-zoom-desktop.cpuprofile: busy 1237 ms, idle 24 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	44.0 ms	4%
+  react	1.7 ms	0%
+  other	1190.9 ms	96%
+  time-to-position	0.6 ms	0.05%
+    923.8 ms	[other] (program)
+    86.5 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    32.7 ms	[other] R client/src/engine/webgl/model/types.ts:116
+    24.3 ms	[other] (garbage collector)
+    20.8 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    8.2 ms	[other] $t client/src/engine/webgl/geometry/stroke.ts:42
+    6.3 ms	[other] data client/src/engine/webgl/model/dataStore.ts:120
+    5.8 ms	[other] toArray client/src/engine/webgl/geometry/mesh.ts:38
