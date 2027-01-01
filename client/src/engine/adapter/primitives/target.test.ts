@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fakeHost, type FakeContext } from '../testing/fakeHost';
+import { recordingContext } from '../testing/recordingContext';
 import { createTarget } from './target';
 
 function setup() {
-  // The fake declares its accessor properties on the object at run time only.
-  const context = fakeHost().contextOf({}) as FakeContext & { fillStyle: string };
+  const context = recordingContext();
   const used = vi.fn();
   const target = createTarget({
     context: context as unknown as CanvasRenderingContext2D,

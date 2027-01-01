@@ -5,7 +5,8 @@
 import type { Series } from '../model/chartModel';
 import type { Layout, Pane } from '../model/panes';
 import { clipped, drawPriceLabel, type TextFont, type TitleBox } from '../textLayer';
-import { areaTarget, groupPaints, priceAxisPaints, timeAxisPaints, type Scene } from './primitiveViews';
+import { areaTarget, groupPaints, priceAxisPaints, timeAxisPaints } from '../../adapter/paneViews';
+import type { Scene } from './primitiveViews';
 
 export interface TopInput {
   context: CanvasRenderingContext2D;

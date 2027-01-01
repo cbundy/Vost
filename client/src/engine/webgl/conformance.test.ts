@@ -24,10 +24,10 @@ const adapter: EngineAdapter = {
 };
 
 const harness: ConformanceHarness = {
-  mount(options) {
+  mount(options, engine) {
     const browser: Fake = { ...fakeHost({ dpr: 2 }), contexts: new Set() };
     browsers.set(browser.element, browser);
-    const chart = adapter.createChart(browser.element, { width: 800, height: 400, ...options });
+    const chart = engine.createChart(browser.element, { width: 800, height: 400, ...options });
     const mouse = gestures(browser);
     return {
       chart,

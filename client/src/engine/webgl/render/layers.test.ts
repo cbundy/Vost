@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Paint } from '../primitives/host';
+import type { Paint } from '../../adapter/primitives/host';
 import { fakeHost, FakeElement } from '../testing/fakeHost';
 import { createLayers, type Surface } from './layers';
 

@@ -6,7 +6,7 @@ import type { AutoscaleInfo } from './model/types';
 import type { Pane } from './model/panes';
 import type { PriceLineStore } from './priceLines';
 import type { ChartState } from './options';
-import type { PrimitiveHost } from './primitives/host';
+import type { PrimitiveHost } from '../adapter/primitives/host';
 
 export interface ChartContext {
   model: ChartModel;

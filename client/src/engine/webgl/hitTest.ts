@@ -1,7 +1,7 @@
 /**
  * Which series of a pane is under a point, as lightweight-charts 5.2.1 decides it: a candle, bar or column by its
  * slot's range, a line, area or baseline by its path and point markers, a custom series by its renderer's own hit
- * test or else by its range, and any by its price lines. Primitives have their own hit tests, which `primitives/host.ts`
+ * test or else by its range, and any by its price lines. Primitives have their own hit tests, which `adapter/primitives/host.ts`
  * weighs against these.
  */
 import { LineType } from 'lightweight-charts';
@@ -10,7 +10,7 @@ import type { ChartModel, Series } from './model/chartModel';
 import type { Row } from './model/dataStore';
 import type { Pane } from './model/panes';
 import { priceLineShapes } from './priceLines';
-import { betterHit, type Hovered } from './primitives/host';
+import { betterHit, type Hovered } from '../adapter/primitives/host';
 import type { Scene } from './render/primitiveViews';
 import { lastValue, styled, visibleRows, type StyledOptions } from './seriesViews';
 

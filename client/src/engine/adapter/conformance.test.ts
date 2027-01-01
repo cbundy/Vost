@@ -7,8 +7,10 @@ import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entryKeys, parseApiEntries, readApiInventory } from './apiEntries';
 import { allNative, conformanceChecks, PROBES } from './conformance';
+import { surfaceFromChart } from './overlay';
 import { domHarness, lightweightChartsPane, setupChartDom } from './testing/chartDom';
-import type { ConformanceHarness, EngineAdapter } from './types';
+import { withoutOverlayEntries } from './testing/standInEngine';
+import type { ConformanceHarness, EngineAdapter, SurfaceFor } from './types';
 
 let dom: ReturnType<typeof setupChartDom>;
 beforeAll(() => {
@@ -19,12 +21,12 @@ afterAll(() => dom.restore());
 const entries = readApiInventory();
 const keys = entryKeys(entries);
 const engine: EngineAdapter = { createChart, createSeriesMarkers, provides: allNative() };
-const sound = domHarness(() => dom, engine, lightweightChartsPane);
+const sound = domHarness(() => dom, lightweightChartsPane);
 
 /** A harness whose charts have been `broken` after they were made. */
 const breaking = (broken: (chart: IChartApi) => void): ConformanceHarness => ({
-  mount(options) {
-    const mounted = sound.mount(options);
+  mount(options, made) {
+    const mounted = sound.mount(options, made);
     broken(mounted.chart);
     return mounted;
   },
@@ -32,17 +34,15 @@ const breaking = (broken: (chart: IChartApi) => void): ConformanceHarness => ({
 
 /** The titles of the checks that fail, each of which must say which entry it was. */
 function failing(harness: ConformanceHarness, adapter = engine, rows = entries): string[] {
-  return conformanceChecks(harness, adapter, rows)
-    .filter((check) => !check.skipped)
-    .flatMap((check) => {
-      try {
-        check.run();
-        return [];
-      } catch (error) {
-        if (check.title.includes('`')) expect((error as Error).message.startsWith(`${check.title}: `)).toBe(true);
-        return [check.title];
-      }
-    });
+  return conformanceChecks(harness, adapter, rows).flatMap((check) => {
+    try {
+      check.run();
+      return [];
+    } catch (error) {
+      if (check.title.includes('`')) expect((error as Error).message.startsWith(`${check.title}: `)).toBe(true);
+      return [check.title];
+    }
+  });
 }
 
 function check(title: string, harness = sound, adapter = engine, rows = entries) {
@@ -110,17 +110,29 @@ describe('the conformance suite fails, naming the entry', () => {
     for (const provision of ['native', 'overlay'] as const) {
       const adapter = { ...engine, provides: { ...allNative(), '`makeCoffee`': provision } };
       const added = check('`makeCoffee`', sound, adapter, rows);
-      expect(added.skipped).toBe(false);
       expect(added.run).toThrow('`makeCoffee`: API.md has this entry, but the conformance suite has no probe for it');
     }
   });
 
-  it('leaves an overlay entry to the overlay host, and says so', () => {
+  it('runs an overlay entry through the overlay, which gives what the engine lacks', () => {
+    const provides = { ...allNative(), '`createPriceLine`': 'overlay' as const };
+    const adapter: EngineAdapter = { ...engine, createChart: (container, options) => withoutOverlayEntries(createChart(container, options)), provides };
+    expect(() => check('`createPriceLine`', sound, adapter).run()).not.toThrow();
+    expect(() => check('`createPriceLine`', sound, { ...adapter, provides: allNative() }).run()).toThrow('the stand-in engine has no createPriceLine');
+  });
+
+  it('when the overlay does not deliver an overlay entry', () => {
+    // A surface that places nothing: the overlay then draws on no pane.
+    const blind: SurfaceFor = (chart, container) => ({ ...surfaceFromChart(chart, container), panes: () => [] });
+    const provides = { ...allNative(), '`attachPrimitive`': 'overlay' as const };
+    expect(() => check('`attachPrimitive`', sound, { ...engine, provides, overlaySurface: blind }).run()).toThrow('`attachPrimitive`: ');
+    expect(() => check('`attachPrimitive`', sound, { ...engine, provides }).run()).not.toThrow();
+  });
+
+  it('when an overlay entry is not one the overlay gives', () => {
     const provides = { ...allNative(), '`removePane`': 'overlay' as const };
     const harness = breaking((chart) => void ((chart as Loose).removePane = undefined));
-    const left = check('`removePane` - left to the overlay host', harness, { ...engine, provides });
-    expect(left.skipped).toBe(true);
-    expect(failing(harness, { ...engine, provides })).toEqual([]);
+    expect(failing(harness, { ...engine, provides })).toEqual(['`removePane`']);
   });
 
   it('has a probe for each entry and none besides', () => {
