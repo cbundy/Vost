@@ -40,6 +40,7 @@ import {
   type DrawnKind,
   type LookedAt,
 } from './look';
+import { createPaneElement, placePaneElement } from './panes';
 import { fromMs, toMs } from './time';
 
 type Ferro = FerroChart;
@@ -72,6 +73,10 @@ interface PaneState {
   api: IPaneApi<Time>;
   /** The adapter's layer on the pane, which FerroChart removes with it. */
   layer: number | null;
+  /** The box over the pane's plot that `getHTMLElement` gives. */
+  element: HTMLElement;
+  /** Whether the pane stays when a series removal leaves it empty. */
+  preserveEmpty: boolean;
 }
 
 interface SeriesState {
@@ -122,8 +127,8 @@ class Core {
     for (const type of ['pointermove', 'pointerdown', 'pointerup'] as const) {
       this.canvas.addEventListener(type, (event) => this.notePointer(event as PointerEvent), true);
     }
-    this.addPane();
-    this.ready = this.start();
+    // Held by itself: the caller can remove it before FerroChart is there to name it.
+    this.ready = this.start(this.addPane());
     // Nothing in the app waits for this promise, so a failure is reported here as well.
     this.ready.catch((error) => console.error('FerroChart could not start:', error));
   }
@@ -139,7 +144,7 @@ class Core {
     if (this.removed) throw new Error('the chart is removed');
   }
 
-  private async start(): Promise<void> {
+  private async start(main: PaneState): Promise<void> {
     // Decided here, not by FerroChart, as a WebGL canvas can be read by `takeScreenshot` only if it was made to keep
     // its picture, which has to be asked for before FerroChart takes the context.
     const webgpu = !!(await (navigator as Loose).gpu?.requestAdapter().catch(() => null));
@@ -165,9 +170,9 @@ class Core {
     this.fc = fc;
     // The layer of the whole chart is built once in every frame, which is how the adapter hears of one.
     this.frameLayer = fc.addLayer({ build: (ctx) => this.onFrame(ctx) });
-    this.panes[0].id = fc.mainPane;
-    this.addPaneLayer(fc, this.panes[0]);
-    this.applyScale(fc, this.panes[0]);
+    main.id = fc.mainPane;
+    this.addPaneLayer(fc, main);
+    this.applyScale(fc, main);
     fc.on('crosshairMove', (event) => this.onMove(event.point));
     fc.on('click', (event) => this.onClick(event));
 
@@ -207,7 +212,8 @@ class Core {
 
   // Panes and price scales
 
-  addPane(): PaneState {
+  addPane(preserveEmpty = false): PaneState {
+    this.assertAlive();
     const { scaleMargins, mode, autoScale, invertScale } = this.options.rightPriceScale as Loose;
     const pane: PaneState = {
       id: null,
@@ -216,6 +222,8 @@ class Core {
       rect: null,
       api: undefined as never,
       layer: null,
+      element: createPaneElement(this.element),
+      preserveEmpty,
     };
     pane.api = this.paneApi(pane);
     this.panes.push(pane);
@@ -228,6 +236,31 @@ class Core {
       });
     }
     return pane;
+  }
+
+  /** As lightweight-charts: the last pane stays, and an index of no pane is refused. */
+  removePane(index: number): void {
+    this.assertAlive();
+    if (this.panes.length === 1) return;
+    const pane = this.panes[index];
+    if (!pane) throw new Error(`no pane ${index}`);
+    for (const series of this.series.filter((s) => s.pane === pane)) this.forgetSeries(series);
+    // FerroChart takes the pane's series and layer with it.
+    this.dropPane(pane);
+    this.resendAxis();
+    this.invalidate();
+  }
+
+  private dropPane(pane: PaneState): void {
+    this.panes.splice(this.panes.indexOf(pane), 1);
+    pane.element.remove();
+    this.run((fc) => fc.removePane(pane.id!));
+  }
+
+  /** Runs `op` unless the pane is gone, as a handle to a removed pane can outlive it and FerroChart refuses its id. */
+  private runOnPane(pane: PaneState, op: (fc: Ferro) => void): void {
+    this.assertAlive();
+    if (this.panes.includes(pane)) this.run(op);
   }
 
   private addPaneLayer(fc: Ferro, pane: PaneState): void {
@@ -250,7 +283,7 @@ class Core {
 
   /** FerroChart's own word on a pane's scale, which the user may have dragged; null before the first frame. */
   private liveScale(pane: PaneState) {
-    return this.plot && this.fc && pane.id !== null ? this.fc.priceScale(pane.id) : null;
+    return this.plot && this.fc && pane.id !== null && this.panes.includes(pane) ? this.fc.priceScale(pane.id) : null;
   }
 
   /** Takes `change` into the pane's scale, leaving what it does not name as the scale is drawn now. */
@@ -274,10 +307,8 @@ class Core {
       // The axis is the whole chart's in FerroChart, so these are too.
       if (visible !== undefined || borderColor !== undefined) this.merge({ rightPriceScale: defined({ visible, borderColor }) });
       this.changeScale(pane, change);
-      this.run((fc) => {
-        fc.applyOptions(lookOptions(this.options));
-        this.applyScale(fc, pane);
-      });
+      this.run((fc) => fc.applyOptions(lookOptions(this.options)));
+      this.runOnPane(pane, (fc) => this.applyScale(fc, pane));
     };
     return {
       applyOptions: apply,
@@ -298,7 +329,7 @@ class Core {
       setVisibleRange: (range) => {
         pane.scale.range = { from: range.from, to: range.to };
         pane.scale.autoScale = false;
-        this.run((fc) => this.applyScale(fc, pane));
+        this.runOnPane(pane, (fc) => this.applyScale(fc, pane));
       },
       getVisibleRange: () => {
         const drawn = live();
@@ -316,11 +347,11 @@ class Core {
       getStretchFactor: () => pane.stretch,
       setStretchFactor: (stretch: number) => {
         pane.stretch = stretch;
-        this.run((fc) => fc.setPaneStretch(pane.id!, stretch));
+        this.runOnPane(pane, (fc) => fc.setPaneStretch(pane.id!, stretch));
       },
       getSeries: () => this.series.filter((s) => s.pane === pane).map((s) => s.api),
       priceScale: (id: string) => this.priceScale(id, pane),
-      getHTMLElement: () => null,
+      getHTMLElement: () => pane.element,
       attachPrimitive: notImplemented('pane.attachPrimitive'),
       detachPrimitive: notImplemented('pane.detachPrimitive'),
     };
@@ -360,19 +391,26 @@ class Core {
     this.assertAlive();
     const at = this.series.findIndex((s) => s.api === api);
     if (at < 0) throw new Error('the series is not on this chart');
-    const [gone] = this.series.splice(at, 1);
-    this.store.removeSeries(gone.data);
-    if (this.crosshair?.series === gone) this.crosshair = null;
+    const gone = this.series[at];
+    this.forgetSeries(gone);
     this.run(() => gone.handle!.remove());
     const pane = gone.pane;
-    if (this.panes.length > 1 && !this.series.some((s) => s.pane === pane)) {
-      this.panes.splice(this.panes.indexOf(pane), 1);
-      this.run((fc) => fc.removePane(pane.id!));
-    }
+    if (this.panes.length > 1 && !pane.preserveEmpty && !this.series.some((s) => s.pane === pane)) this.dropPane(pane);
+    this.resendAxis();
+    this.invalidate();
+  }
+
+  /** Takes the series out of the adapter's own state. */
+  private forgetSeries(series: SeriesState): void {
+    this.series.splice(this.series.indexOf(series), 1);
+    this.store.removeSeries(series.data);
+    if (this.crosshair?.series === series) this.crosshair = null;
+  }
+
+  private resendAxis(): void {
     // FerroChart keeps a removed series' times on its axis until a series is given its data again.
     const kept = this.series[0];
     if (kept) this.send(kept);
-    this.invalidate();
   }
 
   /** A removed series must not put its times back on the axis. */
@@ -581,6 +619,7 @@ class Core {
 
   /** What FerroChart has no equivalent for, drawn through its layer plugin: series titles and a set crosshair. */
   private drawPane(pane: PaneState, ctx: PluginCtx): PluginCommand[] {
+    placePaneElement(pane.element, ctx.rect, pane.rect);
     pane.rect = { ...ctx.rect };
     const { x, y, width, height } = ctx.rect;
     const commands: PluginCommand[] = [];
@@ -754,8 +793,8 @@ export function createFerroChart(container: string | HTMLElement, options: DeepP
       core.invalidate();
     },
     addCustomSeries: notImplemented('chart.addCustomSeries'),
-    addPane: notImplemented('chart.addPane'),
-    removePane: notImplemented('chart.removePane'),
+    addPane: (preserveEmpty?: boolean) => core.addPane(preserveEmpty).api,
+    removePane: (index: number) => core.removePane(index),
     swapPanes: notImplemented('chart.swapPanes'),
     subscribeDblClick: notImplemented('chart.subscribeDblClick'),
     unsubscribeDblClick: notImplemented('chart.unsubscribeDblClick'),

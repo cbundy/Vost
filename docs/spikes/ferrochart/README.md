@@ -107,11 +107,17 @@ their checks require a feature of the table above that is not built:
   `rightOffset` are covered by a unit test instead.
 
 Run through the overlay, and so also checked: `addCustomSeries` and `attachPrimitive` (`remove` and
-`customSeriesDefaultOptions` need them). `series.visible`, `applyOptions` and the other series entries outside the main
-series' data and coordinates are #878's.
+`customSeriesDefaultOptions` need them).
+
+The pane calls, every Pane entry and every series entry but the price lines, primitives and markers run. Of the series
+options, those FerroChart draws itself run (`priceFormat`, `base`, `baseValue`, the line, area, histogram and baseline
+colours); the others are the rows of the table above, and are #878's.
 
 ## Other differences to know
 
+- FerroChart tells no element per pane, as it draws them all in one canvas. The adapter lays an empty one over each
+  pane's plot (`panes.ts`), placed by the pane layer's rectangle, for the pane legends to line up to.
+- FerroChart removes any pane but the last, its main pane included, so the adapter's pane 0 is removed like any other.
 - FerroChart refuses a whole `setData` for one bar whose high or low does not hold its open and close. The adapter
   widens the bar it hands over; `data()` still gives the app's.
 - A removed series' times stay on FerroChart's axis until a series is given its data again; the adapter does so.
