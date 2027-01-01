@@ -6,7 +6,7 @@ import type { DrawingTool } from './types';
 
 export const horizontalLine: DrawingTool = {
   id: 'horizontalLine',
-  label: 'Horizontal line',
+  label: 'Horizontal Line',
   group: 'lines',
   section: 'Lines',
   icon: (

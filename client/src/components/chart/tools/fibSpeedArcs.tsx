@@ -20,7 +20,7 @@ function arcs(pts: { x: number; y: number }[], view: ToolView): Arc[] {
 /** Half circles around point 1, on the side of point 2, through the levels of the distance from point 1 to point 2. */
 export const fibSpeedArcs: DrawingTool = {
   id: 'fibSpeedArcs',
-  label: 'Fib speed resistance arcs',
+  label: 'Fib Speed Resistance Arcs',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

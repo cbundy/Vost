@@ -24,7 +24,7 @@ function lines([a, b]: Pt[], view: ToolView): FanLine[] {
 /** Lines from point 1 at 1x8 ... 8x1 of the box the two points span (1x1 through point 2), to the pane edge. */
 export const gannFan: DrawingTool = {
   id: 'gannFan',
-  label: 'Gann fan',
+  label: 'Gann Fan',
   group: 'fib-gann',
   section: 'Gann',
   icon: (

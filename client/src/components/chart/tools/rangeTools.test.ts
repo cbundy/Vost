@@ -36,9 +36,9 @@ describe('registration', () => {
     const start = ids.indexOf('anchoredVolumeProfile') + 1;
     expect(ids.slice(start, start + 3)).toEqual(['priceRange', 'dateRange', 'datePriceRange']);
     expect(all.map((t) => [t.id, t.label, t.group, t.section, t.anchors, !!t.transient])).toEqual([
-      ['priceRange', 'Price range', 'forecasting', 'Ranges', 2, false],
-      ['dateRange', 'Date range', 'forecasting', 'Ranges', 2, false],
-      ['datePriceRange', 'Date and price range', 'forecasting', 'Ranges', 2, false],
+      ['priceRange', 'Price Range', 'forecasting', 'Ranges', 2, false],
+      ['dateRange', 'Date Range', 'forecasting', 'Ranges', 2, false],
+      ['datePriceRange', 'Date and Price Range', 'forecasting', 'Ranges', 2, false],
     ]);
     expect(measure.transient).toBe(true);
   });

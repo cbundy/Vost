@@ -5,7 +5,7 @@ import { ABCD } from '../../../lib/geometry/patterns';
 /** ABCD pattern: four points A B C D with two ratio lines. */
 export const abcdPattern = patternTool({
   id: 'abcdPattern',
-  label: 'ABCD pattern',
+  label: 'ABCD Pattern',
   spec: ABCD,
   icon: (
     <Svg>

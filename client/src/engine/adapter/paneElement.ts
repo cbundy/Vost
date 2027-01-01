@@ -1,8 +1,8 @@
 /**
- * The element over each pane's plot, which the app's pane legends line up to. FerroChart draws every pane into one
- * canvas, so the adapter lays an empty box of its own over each, which leaves the pointer to the canvas.
+ * The element over each pane's plot, which the app's pane legends line up to. For an engine that has no element per
+ * pane, the adapter lays an empty box of its own over each, which leaves the pointer to the canvas.
  */
-import type { Area } from '../adapter/paneViews';
+import type { Area } from './paneViews';
 
 export function createPaneElement(chart: HTMLElement): HTMLElement {
   const element = document.createElement('div');

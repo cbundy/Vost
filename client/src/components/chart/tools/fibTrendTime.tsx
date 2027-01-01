@@ -21,7 +21,7 @@ function lines(pts: { x: number }[], view: ToolView): Line[] {
 /** Vertical lines at x_C + (x_B - x_A) * ratio. */
 export const fibTrendTime: DrawingTool = {
   id: 'fibTrendTime',
-  label: 'Trend-based fib time',
+  label: 'Trend-Based Fib Time',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

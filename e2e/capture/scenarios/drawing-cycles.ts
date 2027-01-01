@@ -8,9 +8,9 @@ type Pt = { x: number; y: number };
 
 /** The three cycle tools: label, stored id and where (canvas fractions) each of the two points is placed. */
 const TOOLS = [
-  { label: 'Cyclic lines', id: 'cyclicLines', how: 'clicks', at: [{ x: 0.1, y: 0.5 }, { x: 0.2, y: 0.55 }] },
-  { label: 'Time cycles', id: 'timeCycles', how: 'drag', at: [{ x: 0.3, y: 0.85 }, { x: 0.42, y: 0.6 }] },
-  { label: 'Sine line', id: 'sineLine', how: 'clicks', at: [{ x: 0.55, y: 0.3 }, { x: 0.65, y: 0.15 }] },
+  { label: 'Cyclic Lines', id: 'cyclicLines', how: 'clicks', at: [{ x: 0.1, y: 0.5 }, { x: 0.2, y: 0.55 }] },
+  { label: 'Time Cycles', id: 'timeCycles', how: 'drag', at: [{ x: 0.3, y: 0.85 }, { x: 0.42, y: 0.6 }] },
+  { label: 'Sine Line', id: 'sineLine', how: 'clicks', at: [{ x: 0.55, y: 0.3 }, { x: 0.65, y: 0.15 }] },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -21,7 +21,7 @@ export const drawingCycles: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'The cycle tools (Cyclic lines, Time cycles, Sine line): place each with two clicks or press-drag-release (or taps) and a live preview, select with axis labels, drag a handle and the body, restyle, undo and redo, reload, zoom out and a timeframe change',
+    'The cycle tools (Cyclic Lines, Time Cycles, Sine Line): place each with two clicks or press-drag-release (or taps) and a live preview, select with axis labels, drag a handle and the body, restyle, undo and redo, reload, zoom out and a timeframe change',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -79,8 +79,8 @@ export const drawingCycles: Scenario = {
     await ctx.waitForChart();
 
     if (!narrow) {
-      await ctx.step('Escape cancels a Sine line in flight; the preview follows the pointer', async () => {
-        await pickTool('Sine line');
+      await ctx.step('Escape cancels a Sine Line in flight; the preview follows the pointer', async () => {
+        await pickTool('Sine Line');
         const [a, b] = await Promise.all(TOOLS[2].at.map(at));
         await page.mouse.move(a.x, a.y, { steps: 6 });
         await page.mouse.click(a.x, a.y);

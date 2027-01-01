@@ -10,7 +10,7 @@ const samples = (pts: { x: number; y: number }[], view: ToolView) => (pts.length
 /** A sine wave with an extreme at point 1 and the opposite extreme at point 2, across the pane. */
 export const sineLine: DrawingTool = {
   id: 'sineLine',
-  label: 'Sine line',
+  label: 'Sine Line',
   group: 'patterns',
   section: 'Cycles',
   icon: (

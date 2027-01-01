@@ -35,8 +35,8 @@ describe('registration', () => {
     expect(ids.indexOf('projection')).toBe(ids.indexOf('forecast') + 3);
     expect(ids.indexOf('projection')).toBeLessThan(ids.indexOf('anchoredVwap'));
     expect([barsPattern, ghostFeed].map((t) => [t.id, t.label, t.group, t.section, t.barTime])).toEqual([
-      ['barsPattern', 'Bars pattern', 'forecasting', 'Forecasting', true],
-      ['ghostFeed', 'Ghost feed', 'forecasting', 'Forecasting', true],
+      ['barsPattern', 'Bar Pattern', 'forecasting', 'Forecasting', true],
+      ['ghostFeed', 'Ghost Feed', 'forecasting', 'Forecasting', true],
     ]);
     expect(barsPattern.anchors).toBe(3);
     expect(barsPattern.placed).toBe(2);

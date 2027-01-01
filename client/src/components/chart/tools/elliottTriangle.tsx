@@ -4,7 +4,7 @@ import { elliottTool } from './elliottTool';
 /** Elliott triangle wave: the origin and waves A to E. */
 export const elliottTriangle = elliottTool({
   id: 'elliottTriangle',
-  label: 'Elliott triangle wave',
+  label: 'Elliott Triangle Wave',
   kind: 'triangle',
   icon: (
     <Svg>

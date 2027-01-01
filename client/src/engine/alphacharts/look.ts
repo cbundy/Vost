@@ -26,7 +26,7 @@ export function cssColor(color: unknown): string | undefined {
 export const defined = <T extends object>(options: T): Partial<T> =>
   Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as Partial<T>;
 
-const DASHES: Record<LineStyle, LineDash> = {
+export const DASHES: Record<LineStyle, LineDash> = {
   [LineStyle.Solid]: 'solid',
   [LineStyle.Dotted]: 'dotted',
   [LineStyle.Dashed]: 'dashed',
@@ -81,6 +81,7 @@ export function chartLook(options: ChartState): ChartOptionsInput {
       keyboard: false,
     },
     timeVisible: options.timeScale.timeVisible,
+    locale: options.localization.locale,
   };
 }
 
@@ -104,7 +105,8 @@ export function seriesLook(kind: NativeKind, options: Record<string, any>, forma
     priceScaleId: options.priceScaleId as string,
     visible: options.visible as boolean,
     lastValueVisible: options.lastValueVisible as boolean,
-    priceLineVisible: options.priceLineVisible as boolean,
+    // The adapter draws the line itself (`priceLine.ts`): alphacharts' own has one look only.
+    priceLineVisible: false,
     title: options.title as string,
     // The app's own formatter, so that the axis reads as `priceFormatter()` does.
     priceFormat: {

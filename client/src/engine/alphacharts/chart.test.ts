@@ -160,6 +160,41 @@ describe('ranges and events', () => {
     expect(dom.takeText()).toEqual(expect.arrayContaining(['made-tick', `at ${time(70)}`]));
     chart.remove();
   });
+
+  it('formats the time axis and crosshair with formatters set later', async () => {
+    const { chart, series } = candles();
+    await dom.flush();
+    chart.applyOptions({
+      localization: { timeFormatter: (t: Time) => `later ${String(t)}` },
+      timeScale: { tickMarkFormatter: () => 'later-tick' },
+    });
+    await dom.flush();
+    chart.setCrosshairPosition(105, time(70), series);
+    await dom.flush();
+    expect(dom.takeText()).toEqual(expect.arrayContaining(['later-tick', `later ${time(70)}`]));
+    chart.remove();
+  });
+
+  it('writes a series’ own price format on the price axis', async () => {
+    const { chart } = make();
+    const series = chart.addSeries(LineSeries, {
+      priceFormat: { type: 'custom', formatter: (price: number) => `p${price.toFixed(0)}` },
+      lastValueVisible: false,
+    });
+    dom.takeText();
+    series.setData(many(100, (i) => ({ time: time(i), value: 100 + i })));
+    await dom.flush();
+    expect(dom.takeText()).toEqual(expect.arrayContaining([expect.stringMatching(/^p\d+$/)]));
+    chart.remove();
+  });
+
+  it('gives alphacharts the language, at creation and from applyOptions', () => {
+    const { chart } = make({ localization: { locale: 'de-DE' } });
+    expect(native(chart).options().locale).toBe('de-DE');
+    chart.applyOptions({ localization: { locale: 'fr-FR' } });
+    expect(native(chart).options().locale).toBe('fr-FR');
+    chart.remove();
+  });
 });
 
 describe('a price range held by hand', () => {
@@ -221,6 +256,259 @@ describe('a price range held by hand', () => {
   });
 });
 
+describe('panes', () => {
+  const values = (value: number) => many(100, (i) => ({ time: time(i), value }));
+  const line = (chart: IChartApi, pane: number, value = 100) => {
+    const series = chart.addSeries(LineSeries, {}, pane);
+    series.setData(values(value));
+    return series;
+  };
+  /** alphacharts' own panes. */
+  const nativePanes = (chart: IChartApi) =>
+    (native(chart) as unknown as { panes: { stretch: number; top: number; height: number; series: unknown[] }[] }).panes;
+  const seriesCounts = (chart: IChartApi) => nativePanes(chart).map((pane) => pane.series.length);
+  const stretches = (chart: IChartApi) => chart.panes().map((pane) => pane.getStretchFactor());
+  const three = () => {
+    const made = candles();
+    return { ...made, second: line(made.chart, 1), third: line(made.chart, 2) };
+  };
+
+  it('has one pane before the first series, as lightweight-charts does, and every new one stretches alike', async () => {
+    const { chart } = make();
+    await dom.flush();
+    expect(chart.panes()).toHaveLength(1);
+    expect(chart.paneSize(0).height).toBeGreaterThan(0);
+    line(chart, 0);
+    line(chart, 1);
+    expect(stretches(chart)).toEqual([1, 1]);
+    expect(nativePanes(chart).map((pane) => pane.stretch)).toEqual([1, 1]);
+    chart.remove();
+  });
+
+  it('adds an empty pane at once, which an app series takes over and leaves again', async () => {
+    const { chart } = candles();
+    const pane = chart.addPane(true);
+    await dom.flush();
+    expect(chart.panes()).toHaveLength(2);
+    expect(pane.getHeight()).toBeGreaterThan(0);
+    expect(pane.getSeries()).toEqual([]);
+    expect(seriesCounts(chart)).toEqual([1, 1]);
+
+    const series = line(chart, 1);
+    expect(pane.getSeries()).toEqual([series]);
+    expect(series.getPane()).toBe(pane);
+    expect(seriesCounts(chart)).toEqual([1, 1]);
+
+    chart.removeSeries(series);
+    await dom.flush();
+    expect(chart.panes()).toEqual([chart.panes()[0], pane]);
+    expect(pane.getHeight()).toBeGreaterThan(0);
+    expect(pane.getSeries()).toEqual([]);
+    expect(seriesCounts(chart)).toEqual([1, 1]);
+    chart.remove();
+  });
+
+  it('keeps the only pane when its last series goes, and an added empty pane that nothing emptied', async () => {
+    const { chart, series } = candles();
+    chart.removeSeries(series);
+    await dom.flush();
+    expect(chart.panes()).toHaveLength(1);
+    expect(chart.paneSize(0).height).toBeGreaterThan(0);
+    const other = line(chart, 0);
+    chart.addPane();
+    const third = line(chart, 2);
+    chart.removeSeries(third);
+    expect(chart.panes()).toHaveLength(2);
+    expect(other.getPane().paneIndex()).toBe(0);
+    chart.remove();
+  });
+
+  it('drops a middle pane that a removal empties, and moves the panes below up', async () => {
+    const { chart, second, third } = three();
+    const [, , lower] = chart.panes();
+    const empty = chart.addPane(true);
+    chart.removeSeries(second);
+    await dom.flush();
+    expect(chart.panes()).toEqual([chart.panes()[0], lower, empty]);
+    expect(third.getPane()).toBe(lower);
+    expect(third.getPane().paneIndex()).toBe(1);
+    expect(empty.paneIndex()).toBe(2);
+    expect(seriesCounts(chart)).toEqual([1, 1, 1]);
+    chart.remove();
+  });
+
+  it('removes a pane with its series, and refuses only a pane that is not there', async () => {
+    const { chart, second, third } = three();
+    const [first, middle, lower] = chart.panes();
+    expect(() => chart.removePane(3)).toThrow('no pane 3');
+    chart.removePane(1);
+    await dom.flush();
+    expect(chart.panes()).toEqual([first, lower]);
+    expect(lower.paneIndex()).toBe(1);
+    expect(middle.paneIndex()).toBe(-1);
+    expect(middle.getSeries()).toEqual([]);
+    expect(middle.getHTMLElement()).toBeNull();
+    expect(middle.getHeight()).toBe(0);
+    expect(third.getPane()).toBe(lower);
+    expect(seriesCounts(chart)).toEqual([1, 1]);
+    expect(() => second.setData([])).toThrow('not on this chart');
+
+    chart.removePane(1);
+    chart.removePane(0);
+    chart.removePane(5);
+    expect(chart.panes()).toEqual([first]);
+    expect(seriesCounts(chart)).toEqual([1]);
+    chart.remove();
+  });
+
+  it('removes the first pane, and the next one takes its place with its series', async () => {
+    const { chart, series, second } = three();
+    chart.removePane(0);
+    await dom.flush();
+    expect(second.getPane().paneIndex()).toBe(0);
+    expect(seriesCounts(chart)).toEqual([1, 1]);
+    expect(() => series.setData([])).toThrow('not on this chart');
+    expect(second.priceToCoordinate(100)).toBeGreaterThan(0);
+    chart.remove();
+  });
+
+  it('takes the times of a removed pane’s series off the axis', () => {
+    const { chart } = candles();
+    chart.addSeries(LineSeries, {}, 1).setData([{ time: time(100), value: 1 }]);
+    expect(nativeTimes(chart)).toHaveLength(101);
+    chart.removePane(1);
+    expect(nativeTimes(chart)).toEqual(many(100, ms));
+    chart.remove();
+  });
+
+  it('sets and reads stretch factors, a dragged separator’s too', async () => {
+    const { chart } = candles();
+    line(chart, 1);
+    const [top, bottom] = chart.panes();
+    top.setStretchFactor(3);
+    bottom.setStretchFactor(1);
+    await dom.flush();
+    expect(stretches(chart)).toEqual([3, 1]);
+    expect(top.getHeight() / bottom.getHeight()).toBeCloseTo(3, 1);
+    for (const refused of [0, -1, NaN]) expect(() => top.setStretchFactor(refused)).toThrow(RangeError);
+    expect(stretches(chart)).toEqual([3, 1]);
+
+    // What alphacharts does while a separator is dragged.
+    (native(chart) as unknown as { resizePanes(index: number, by: number): void }).resizePanes(1, -100);
+    await dom.flush();
+    expect(top.getStretchFactor()).toBeLessThan(3);
+    expect(top.getStretchFactor()).toBe(nativePanes(chart)[0].stretch);
+    expect(top.getStretchFactor() + bottom.getStretchFactor()).toBeCloseTo(4, 6);
+    chart.remove();
+  });
+
+  it('keeps each pane’s own stretch as the panes change', async () => {
+    const { chart } = three();
+    chart.panes().forEach((pane, i) => pane.setStretchFactor(i + 2));
+    chart.removePane(0);
+    expect(stretches(chart)).toEqual([3, 4]);
+    expect(nativePanes(chart).map((pane) => pane.stretch)).toEqual([3, 4]);
+    // A change of a drag's must outlast the reindex too.
+    (native(chart) as unknown as { resizePanes(index: number, by: number): void }).resizePanes(1, -20);
+    const dragged = stretches(chart);
+    const added = line(chart, 2);
+    expect(stretches(chart)).toEqual([...dragged, 1]);
+    chart.removeSeries(added);
+    expect(stretches(chart)).toEqual(dragged);
+    chart.addPane(true);
+    expect(stretches(chart)).toEqual([...dragged, 1]);
+    chart.remove();
+  });
+
+  it('moves a held price range and the scale’s options with their pane', async () => {
+    const { chart, third } = three();
+    await dom.flush();
+    third.priceScale().applyOptions({ invertScale: true, scaleMargins: { top: 0.3 } });
+    third.priceScale().setVisibleRange({ from: 0, to: 500 });
+    await dom.flush();
+    const at = third.priceToCoordinate(100)! / third.getPane().getHeight();
+    chart.removePane(1);
+    await dom.flush();
+    const scale = chart.priceScale('right', 1);
+    expect(scale.getVisibleRange()).toEqual({ from: 0, to: 500 });
+    expect(scale.options()).toMatchObject({ autoScale: false, invertScale: true, scaleMargins: { top: 0.3 } });
+    expect(third.priceScale().getVisibleRange()).toEqual({ from: 0, to: 500 });
+    // The pane is taller now, and the price is as far down it as before.
+    expect(third.priceToCoordinate(100)! / third.getPane().getHeight()).toBeCloseTo(at, 2);
+    expect(chart.priceScale('right', 0).getVisibleRange()!.to).toBeLessThan(500);
+    chart.remove();
+  });
+
+  it('moves the range of an axis the user dragged with its pane', async () => {
+    const { chart, element, third } = three();
+    await dom.flush();
+    const top = coreOf(chart).paneTop(2);
+    const pointer = (type: string, y: number) =>
+      alphaPane(element).dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: 790, clientY: y, pointerId: 1, button: 0 }));
+    pointer('pointerdown', top + 20);
+    pointer('pointermove', top + 60);
+    pointer('pointerup', top + 60);
+    await dom.flush();
+    const dragged = third.priceScale().getVisibleRange()!;
+    expect(third.priceScale().options().autoScale).toBe(false);
+    chart.removePane(1);
+    await dom.flush();
+    expect(third.priceScale().options().autoScale).toBe(false);
+    expect(third.priceScale().getVisibleRange()!.from).toBeCloseTo(dragged.from, 6);
+    expect(third.priceScale().getVisibleRange()!.to).toBeCloseTo(dragged.to, 6);
+    third.priceScale().setAutoScale(true);
+    await dom.flush();
+    expect(third.priceScale().getVisibleRange()).not.toEqual(dragged);
+    chart.remove();
+  });
+
+  it('lays a box over each pane’s plot, which follows it and goes with it', async () => {
+    const { chart, element } = candles({ leftPriceScale: { visible: true } });
+    chart.addSeries(LineSeries, { priceScaleId: 'left' }).setData(values(100));
+    line(chart, 1);
+    line(chart, 2);
+    await dom.flush();
+    const boxes = chart.panes().map((pane) => pane.getHTMLElement()!);
+    expect(new Set(boxes).size).toBe(3);
+    const matches = (expected = boxes) => {
+      const left = chart.priceScale('left').width();
+      expect(left).toBeGreaterThan(0);
+      chart.panes().forEach((pane, i) => {
+        const box = expected[i];
+        expect(box.parentElement).toBe(chart.chartElement());
+        expect(box.style).toMatchObject({
+          position: 'absolute',
+          pointerEvents: 'none',
+          left: `${left}px`,
+          top: `${coreOf(chart).paneTop(i)}px`,
+          width: `${chart.paneSize(i).width}px`,
+          height: `${chart.paneSize(i).height}px`,
+        });
+      });
+    };
+    matches();
+
+    chart.resize(600, 300);
+    await dom.flush();
+    matches();
+    const height = boxes[0].style.height;
+    chart.panes()[0].setStretchFactor(3);
+    await dom.flush();
+    expect(boxes[0].style.height).not.toBe(height);
+    matches();
+
+    chart.removePane(1);
+    await dom.flush();
+    expect(boxes[1].isConnected).toBe(false);
+    expect(element.contains(boxes[2])).toBe(true);
+    matches([boxes[0], boxes[2]]);
+    expect(chart.panes().map((pane) => pane.getHTMLElement())).toEqual([boxes[0], boxes[2]]);
+
+    chart.remove();
+    expect(boxes.map((box) => box.parentElement)).toEqual([null, null, null]);
+  });
+});
+
 describe('what stays alphacharts’', () => {
   it('shows the brand mark, whatever options the app gives', async () => {
     const { chart } = candles();
@@ -242,6 +530,9 @@ describe('what stays alphacharts’', () => {
       base: expect.any(Number),
       ranged: true,
     });
+    expect(inside.panes[0].stretch).toEqual(expect.any(Number));
+    native(chart).setPaneStretch(0, 2);
+    expect(inside.panes[0].stretch).toBe(2);
     chart.remove();
   });
 });

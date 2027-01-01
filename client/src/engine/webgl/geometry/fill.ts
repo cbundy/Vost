@@ -34,7 +34,7 @@ export function splitAtBase(run: Run, base: number): Run {
 }
 
 /** The part of a convex polygon on the kept side of a horizontal line. */
-function clip(polygon: Point[], y: number, keep: (py: number) => boolean): Point[] {
+export function clip(polygon: Point[], y: number, keep: (py: number) => boolean): Point[] {
   const out: Point[] = [];
   polygon.forEach((a, i) => {
     const b = polygon[(i + 1) % polygon.length];

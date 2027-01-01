@@ -30,7 +30,7 @@ function boxOf(at: Pt, view: ToolView) {
  */
 export const priceNote: DrawingTool = {
   id: 'priceNote',
-  label: 'Price note',
+  label: 'Price Note',
   group: 'text',
   section: 'Labels',
   icon: (

@@ -1,5 +1,5 @@
 ok   above the drawing
-ok   centred over its box - 367.6640625 vs 367.43999999999994
+ok   centred over its box - 367.2578125 vs 367.43999999999994
 ok   inside the chart area
 ok   grip, minus, swatches, plus, width, line style, lock, template, settings, more, delete - Move toolbar,Remove colour,Text,Muted,Accent,Green,Red,Amber,Add colour,Width,Line style,Lock,Style template,Settings,More,Delete
 ok   stored green - {"color":"green"}
@@ -21,15 +21,18 @@ ok   one undo reverts one change - {"width":3}
 ok   dashed stored
 ok   one undo reverts the line style only
 ok   nothing to apply yet
-ok   the saved default is applied - {"color":"accent","opacity":1,"width":3,"lineStyle":"solid","extendLeft":false,"extendRight":false,"arrowStart":false,"arrowEnd":false,"showPriceChange":false,"showAngle":false,"showBars":false,"showDistance":false}
+ok   the saved default is applied - {"width":3,"color":"accent","opacity":1,"lineStyle":"solid","extendLeft":false,"extendRight":false,"arrowStart":false,"arrowEnd":false,"showPriceChange":false,"showAngle":false,"showBars":false,"showDistance":false}
 ok   toolbar hidden
 ok   toolbar back after Cancel
 ok   stored locked
 ok   aria-pressed
 ok   colour applied to the locked drawing
 ok   unlocked
-ok   every item listed - Duplicate,Copy,Bring to front,Send to back,All intervals,This and above,This and below,Only this,Hide
+ok   every item listed - Duplicate,Copy,Bring to front,Send to back,All intervals,This and above,This and below,Only this,This chart only,All charts in this layout,All my layouts,Hide
 ok   All intervals is checked
+ok   This chart only is checked
+ok   All my layouts drops the scope
+ok   one undo brings the scope back - {"layout":"lay-mycl5qrg2lwsd1","chart":"chart-1"}
 ok   Escape closes it
 ok   focus returns to More
 ok   moved down with the grip - 287.140625 -> 377.140625
@@ -37,7 +40,7 @@ ok   clamped inside the chart area
 ok   the offset is kept - 590,720 -> 590,720
 ok   the drawing is unchanged
 ok   the pan kept the selection
-ok   moved with the pan - 106.765625,287.140625 -> 200.765625,287.140625
+ok   moved with the pan - 106.359375,287.140625 -> 200.359375,287.140625
 ok   moved with a price-scale drag - 287.140625 -> 325.671875
 ok   two trend lines
 ok   the toolbar follows the selected copy
@@ -49,7 +52,7 @@ ok   no toolbar for two
 ok   a horizontal line has its colour, width and line style - Remove colour,Text,Muted,Accent,Green,Red,Amber,Add colour,Line style,Lock,Style template,Settings,More,Delete
 ok   a note has no line style picker - Remove text colour,Text,Muted,Accent,Green,Red,Amber,Add text colour,Lock,Style template,Settings,More,Delete
 ok   no drawing was added
-ok   the chart did not pan: the toolbar that follows the drawing has not moved - {"x":106.375,"y":287.140625,"width":521.796875,"height":38}
+ok   the chart did not pan: the toolbar that follows the drawing has not moved - {"x":106.359375,"y":287.140625,"width":521.796875,"height":38}
 ok   the six switches stored - {"showSeconds":false,"showMinutes":false,"showHours":true,"showDays":true,"showWeeks":true,"showMonths":true}
 ok   hidden on 1m: no toolbar
 ok   a brush, a highlighter and a path - brush,highlighter,path
@@ -63,4 +66,4 @@ ok   Path restyled
 ok   Path moved
 ok   Path move undone
 ok   the right-click menu keeps its items - Settings,Rename,Clone,Copy,Lock,Hide,Bring to front,Bring forward,Send backward,Send to back,Delete
-ok   inside the chart area with no horizontal overflow - {"t":{"x":4,"y":338.125,"width":352,"height":68},"main":{"x":0,"y":103,"width":360,"height":545}}
+ok   inside the chart area with no horizontal overflow - {"t":{"x":57,"y":253.25,"width":299,"height":68},"main":{"x":53,"y":103,"width":307,"height":545}}

@@ -15,7 +15,7 @@ export const drawByHolding: Scenario = {
   keepPrefs: true,
   video: true,
   description:
-    'Draw by holding: hold still with the cursor and draw one stroke to get a trend line, a level line on a wick, a rectangle, an ellipse and a Fibonacci retracement; Tab takes the other reading, Escape removes it, a scribble deletes what it crosses, a quick drag still pans, and the two switches in Drawing options; at 390 px the same hold with a finger, without the long-press menu',
+    'Draw by holding: hold still with the cursor and draw one stroke to get a trend line, a level line on a wick, a rectangle, an ellipse and a Fibonacci Retracement; Tab takes the other reading, Escape removes it, a scribble deletes what it crosses, a quick drag still pans, and the two switches in Drawing options; at 390 px the same hold with a finger, without the long-press menu',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;

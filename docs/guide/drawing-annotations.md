@@ -1,6 +1,6 @@
 # Text and notes
 
-Six note tools sit in the Text family of the [drawing rail](drawings.md), under **Text and notes** (Comment is under **Labels**). **Text** and **Anchored text** are a note at a time and price and a note fixed on the chart's pane. **Note**, **Anchored note**, **Callout** and **Comment** are described [below](#notes).
+Six note tools sit in the Text family of the [drawing rail](drawings.md), under **Text and notes** (Comment is under **Labels**). **Text** and **Anchored Text** are a note at a time and price and a note fixed on the chart's pane. **Note**, **Anchored Note**, **Callout** and **Comment** are described [below](#notes).
 
 ## Typing a note
 
@@ -23,19 +23,19 @@ The settings dialog of every note tool has a **Text** tab with the text itself a
 
 The background colour, its opacity and the border colour stay on the **Style** tab. Changes show on the chart as you make them, and **OK** keeps them as one undo step. **Save as default** makes them the start for new notes of that tool.
 
-Text starts at 12 pixels and wraps at 240 pixels, so notes saved earlier look as they always did. Anchored text starts at 14 pixels, left aligned, without wrapping.
+Text starts at 12 pixels and wraps at 240 pixels, so notes saved earlier look as they always did. Anchored Text starts at 14 pixels, left aligned, without wrapping.
 
 ![The Text tab](../evidence/drawing-text/drawing-text-text-tab-desktop.png)
 
-## Anchored text
+## Anchored Text
 
-Anchored text keeps its spot on the pane, whatever the chart does: panning, zooming, another timeframe or a new live bar do not move it. Use it for a title or a remark that belongs to the screen and not to a bar.
+Anchored Text keeps its spot on the pane, whatever the chart does: panning, zooming, another timeframe or a new live bar do not move it. Use it for a title or a remark that belongs to the screen and not to a bar.
 
 - It has no price or time. Its **Coordinates** tab shows the box's top-left corner as **X %** and **Y %** of the pane, from 0 to 100.
 - Dragging moves it inside the pane. The magnet does not apply and it shows no labels on the axes.
 - If the pane gets smaller, the box stays inside it as far as it can.
 
-![Anchored text after a pan, a zoom and a timeframe change](../evidence/drawing-text/drawing-text-timeframe-desktop.png)
+![Anchored Text after a pan, a zoom and a timeframe change](../evidence/drawing-text/drawing-text-timeframe-desktop.png)
 
 ## Table
 
@@ -54,9 +54,9 @@ Every edit, a cell, a row or a column, is one undo step, and tables are saved wi
 
 ## Notes
 
-There are eight note and marker tools (Flag mark is in the Arrows list, the others in the Text list). Four of them carry text like Text does (Note, Anchored note, Callout and Comment): they are typed, edited, styled and saved the same way, and their settings have the same Text tab. They start as white 14 pixel text on a blue box, wrapped at 240 pixels. On the Style tab you set the box's background colour and opacity and its border colour.
+There are eight note and marker tools (Flag Mark is in the Arrows list, the others in the Text list). Four of them carry text like Text does (Note, Anchored Note, Callout and Comment): they are typed, edited, styled and saved the same way, and their settings have the same Text tab. They start as white 14 pixel text on a blue box, wrapped at 240 pixels. On the Style tab you set the box's background colour and opacity and its border colour.
 
-### Note and Anchored note
+### Note and Anchored Note
 
 A **Note** is a pin whose tip sits on the bar and price you clicked. Its text is not on the chart until you ask for it:
 
@@ -68,9 +68,9 @@ A **Note** is a pin whose tip sits on the bar and price you clicked. Its text is
 
 ![A pinned note's popup](../evidence/drawing-notes/drawing-notes-pinned-desktop.png)
 
-**Anchored note** is the same tool fixed on the pane like Anchored text: it keeps its spot through panning, zooming, another timeframe and new live bars, has X % and Y % on its Coordinates tab and ignores the magnet.
+**Anchored Note** is the same tool fixed on the pane like Anchored Text: it keeps its spot through panning, zooming, another timeframe and new live bars, has X % and Y % on its Coordinates tab and ignores the magnet.
 
-![Anchored note](../evidence/drawing-notes/drawing-notes-anchored-desktop.png)
+![Anchored Note](../evidence/drawing-notes/drawing-notes-anchored-desktop.png)
 
 ### Callout
 
@@ -87,17 +87,17 @@ A **Comment** is a rounded speech bubble whose tail tip is on the bar and price 
 
 ![A Comment with a long wrapping text](../evidence/drawing-notes/drawing-notes-comment-desktop.png)
 
-### Price note
+### Price Note
 
-A **Price note** has a dot on the bar and price you press and a straight line from it to a blue box. The box shows the dot's price, in the chart's own price format, and it updates while you drag the dot. Press the dot's place and drag to the box's place, or click the two places; a live preview shows until both are placed. A label set on the **Text** tab goes under the price in the box. Drag the dot handle to change the price, the box handle to move the box, or the body to move both. Selecting it shows the dot's price and time on the axes.
+A **Price Note** has a dot on the bar and price you press and a straight line from it to a blue box. The box shows the dot's price, in the chart's own price format, and it updates while you drag the dot. Press the dot's place and drag to the box's place, or click the two places; a live preview shows until both are placed. A label set on the **Text** tab goes under the price in the box. Drag the dot handle to change the price, the box handle to move the box, or the body to move both. Selecting it shows the dot's price and time on the axes.
 
-![A Price note whose dot was dragged](../evidence/drawing-price-markers/drawing-price-markers-price-note-dragged-desktop.png)
+![A Price Note whose dot was dragged](../evidence/drawing-price-markers/drawing-price-markers-price-note-dragged-desktop.png)
 
-### Price label
+### Price Label
 
-A **Price label** is a pointed blue tag whose point is on the price you clicked, with the price in white inside it. It has no text of its own; its colour, text colour and size are on the Style tab.
+A **Price Label** is a pointed blue tag whose point is on the price you clicked, with the price in white inside it. It has no text of its own; its colour, text colour and size are on the Style tab.
 
-![A Price label](../evidence/drawing-price-markers/drawing-price-markers-price-label-desktop.png)
+![A Price Label](../evidence/drawing-price-markers/drawing-price-markers-price-label-desktop.png)
 
 ### Signpost
 
@@ -105,17 +105,17 @@ A **Signpost** is a pole from a bar to a rounded plate. The plate is above the p
 
 ![A Signpost below its point with a rocket](../evidence/drawing-price-markers/drawing-price-markers-signpost-desktop.png)
 
-### Flag mark
+### Flag Mark
 
-A **Flag mark** is a small pole with a flag at the bar and price you clicked. Its **Colour** is on the Style tab. It always sits on a bar's time.
+A **Flag Mark** is a small pole with a flag at the bar and price you clicked. Its **Colour** is on the Style tab. It always sits on a bar's time.
 
-![A recoloured Flag mark](../evidence/drawing-price-markers/drawing-price-markers-flag-mark-red-desktop.png)
+![A recoloured Flag Mark](../evidence/drawing-price-markers/drawing-price-markers-flag-mark-red-desktop.png)
 
 All the note tools and price markers are saved on the server with the other drawings, with their lines, and can be hidden on timeframes on the **Visibility** tab.
 
 ## Icons, emojis and stickers
 
-The **Content** section of the Text family holds three tools that place a small picture on the chart: **Icons** (simple line icons in a colour you choose), **Emojis** (full-colour emoji) and **Stickers** (larger full-colour pictures). They are bundled with the app, so nothing is fetched from the internet; their sources and licences are listed in [third-party notices](../third-party-notices.md).
+The **Content** section of the Text family holds three tools that place a small picture on the chart: **Icons** (simple line icons in a colour you choose), **Emoji** (full-colour emoji) and **Stickers** (larger full-colour pictures). They are bundled with the app, so nothing is fetched from the internet; their sources and licences are listed in [third-party notices](../third-party-notices.md).
 
 Picking one of the tools, from the rail or the favourites bar, opens a picker:
 

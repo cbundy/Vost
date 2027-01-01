@@ -4,7 +4,7 @@ import { elliottTool } from './elliottTool';
 /** Elliott correction wave: the origin and waves A, B and C. */
 export const elliottCorrection = elliottTool({
   id: 'elliottCorrection',
-  label: 'Elliott correction wave',
+  label: 'Elliott Correction Wave',
   kind: 'correction',
   icon: (
     <Svg>

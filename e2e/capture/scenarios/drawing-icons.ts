@@ -12,7 +12,7 @@ export const drawingIcons: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Icons, Emojis and Stickers: open the Icons picker, search "arrow", pick one and see it follow the pointer, place it; pick an emoji from a category tab; pick a sticker, then another from the Recent row; drag a corner to resize and the rotation handle with Shift to rotate (snapped to 15 degrees); restyle opacity and colour in the settings, undo and redo; reload and change the timeframe; at 390 px the picker fits the screen and a tap places an item',
+    'Icons, Emoji and Stickers: open the Icons picker, search "arrow", pick one and see it follow the pointer, place it; pick an emoji from a category tab; pick a sticker, then another from the Recent row; drag a corner to resize and the rotation handle with Shift to rotate (snapped to 15 degrees); restyle opacity and colour in the settings, undo and redo; reload and change the timeframe; at 390 px the picker fits the screen and a tap places an item',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -83,8 +83,8 @@ export const drawingIcons: Scenario = {
       check('an icon is stored with its glyph id', d?.glyph === 'arrow-up' && (await stored()).length === 1, JSON.stringify(d));
     });
 
-    await ctx.step('Emojis: a category tab, pick, place', async () => {
-      await pickTool('Emojis');
+    await ctx.step('Emoji: a category tab, pick, place', async () => {
+      await pickTool('Emoji');
       await dialog.waitFor();
       await dialog.getByRole('tab', { name: 'Animals and nature' }).click();
       await ctx.screenshot('emoji-category');
@@ -115,7 +115,7 @@ export const drawingIcons: Scenario = {
 
     if (!narrow) {
       await ctx.step('keyboard: arrows move through the grid, Enter picks', async () => {
-        await pickTool('Emojis');
+        await pickTool('Emoji');
         await dialog.waitFor();
         await search.fill('heart');
         await page.keyboard.press('ArrowDown');

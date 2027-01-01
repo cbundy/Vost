@@ -7,7 +7,7 @@ import type { DrawingTool } from './types';
 /** One anchor and a line from it to the right edge of the pane; it moves in time and price. */
 export const horizontalRay: DrawingTool = {
   id: 'horizontalRay',
-  label: 'Horizontal ray',
+  label: 'Horizontal Ray',
   group: 'lines',
   section: 'Lines',
   icon: (

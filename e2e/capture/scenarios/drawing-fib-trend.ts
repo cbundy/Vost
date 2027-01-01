@@ -8,11 +8,11 @@ type Pt = { x: number; y: number };
 
 /** The five three-point Fibonacci tools: label, stored id, where (canvas fractions) each is placed, clear of the others, how it is drawn with a mouse, and which two anchors the body is grabbed between. */
 const TOOLS = [
-  { label: 'Trend-based fib extension', id: 'fibExtension', how: 'clicks', body: [1, 2], at: [{ x: 0.03, y: 0.85 }, { x: 0.1, y: 0.55 }, { x: 0.16, y: 0.7 }] },
-  { label: 'Fib channel', id: 'fibChannel', how: 'drag then click', body: [1, 2], at: [{ x: 0.2, y: 0.85 }, { x: 0.35, y: 0.75 }, { x: 0.3, y: 0.55 }] },
-  { label: 'Fib wedge', id: 'fibWedge', how: 'clicks', body: [0, 1], at: [{ x: 0.45, y: 0.85 }, { x: 0.56, y: 0.8 }, { x: 0.46, y: 0.6 }] },
+  { label: 'Trend-Based Fib Extension', id: 'fibExtension', how: 'clicks', body: [1, 2], at: [{ x: 0.03, y: 0.85 }, { x: 0.1, y: 0.55 }, { x: 0.16, y: 0.7 }] },
+  { label: 'Fib Channel', id: 'fibChannel', how: 'drag then click', body: [1, 2], at: [{ x: 0.2, y: 0.85 }, { x: 0.35, y: 0.75 }, { x: 0.3, y: 0.55 }] },
+  { label: 'Fib Wedge', id: 'fibWedge', how: 'clicks', body: [0, 1], at: [{ x: 0.45, y: 0.85 }, { x: 0.56, y: 0.8 }, { x: 0.46, y: 0.6 }] },
   { label: 'Pitchfan', id: 'pitchfan', how: 'drag then click', body: [1, 2], at: [{ x: 0.4, y: 0.3 }, { x: 0.62, y: 0.12 }, { x: 0.62, y: 0.4 }] },
-  { label: 'Trend-based fib time', id: 'fibTrendTime', how: 'clicks', body: [1, 2], at: [{ x: 0.7, y: 0.7 }, { x: 0.76, y: 0.4 }, { x: 0.8, y: 0.55 }] },
+  { label: 'Trend-Based Fib Time', id: 'fibTrendTime', how: 'clicks', body: [1, 2], at: [{ x: 0.7, y: 0.7 }, { x: 0.76, y: 0.4 }, { x: 0.8, y: 0.55 }] },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -23,7 +23,7 @@ export const drawingFibTrend: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'The three-point Fibonacci tools (Trend-based fib extension, Fib channel, Fib wedge, Pitchfan, Trend-based fib time): draw each (three clicks, press-drag then click, or taps) with a live preview and Escape to cancel, select with axis labels, move, resize by a handle, restyle in the settings dialog (a level switched off or on, a Text tab toggle), undo and redo, reload and a timeframe change',
+    'The three-point Fibonacci tools (Trend-Based Fib Extension, Fib Channel, Fib Wedge, Pitchfan, Trend-Based Fib Time): draw each (three clicks, press-drag then click, or taps) with a live preview and Escape to cancel, select with axis labels, move, resize by a handle, restyle in the settings dialog (a level switched off or on, a Text tab toggle), undo and redo, reload and a timeframe change',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -82,7 +82,7 @@ export const drawingFibTrend: Scenario = {
 
     if (!narrow) {
       await ctx.step('Escape cancels a three-point drawing in flight', async () => {
-        await pickTool('Trend-based fib extension');
+        await pickTool('Trend-Based Fib Extension');
         const [a, b, c] = await Promise.all(TOOLS[0].at.map(at));
         await page.mouse.click(a.x, a.y);
         await page.mouse.move(b.x, b.y, { steps: 8 });

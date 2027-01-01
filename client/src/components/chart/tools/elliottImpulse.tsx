@@ -4,7 +4,7 @@ import { elliottTool } from './elliottTool';
 /** Elliott impulse wave: the origin and waves 1 to 5. */
 export const elliottImpulse = elliottTool({
   id: 'elliottImpulse',
-  label: 'Elliott impulse wave',
+  label: 'Elliott Impulse Wave',
   kind: 'impulse',
   icon: (
     <Svg>

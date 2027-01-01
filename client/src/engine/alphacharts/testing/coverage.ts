@@ -1,6 +1,7 @@
 /**
  * The entries of `API.md` the adapter passes the shared checks for. #884 widens this list; how the entries left out are
- * to be built is in `docs/spikes/alphacharts/README.md`.
+ * to be built is in `docs/spikes/alphacharts/README.md`. Left out are the price lines, the markers and
+ * `detachPrimitive` of a series, and the series options of the series types still to come.
  */
 import { entryKeys, readApiInventory } from '../../adapter/apiEntries';
 
@@ -12,11 +13,13 @@ export const OVERLAID: ReadonlySet<string> = new Set(['`addCustomSeries(view, op
 
 const NOT_YET: Record<string, (key: string) => boolean> = {
   Module: (key) => key === '`createSeriesMarkers`',
-  Chart: (key) => ['`addPane`', '`removePane`', '`panes`', '`paneSize`'].includes(key),
-  'Chart options': (key) => key.startsWith('`localization.') || key === '`timeScale.tickMarkFormatter`',
+  Chart: () => false,
+  'Chart options': () => false,
   'Time scale': () => false,
   // Each of these checks is of the right scale, the series' own.
   'Price scale': () => false,
+  Pane: () => false,
+  'Series options': (key) => !SERIES_OPTIONS.includes(key),
 };
 
 const MAIN_SERIES = [
@@ -26,6 +29,25 @@ const MAIN_SERIES = [
   '`dataByIndex(index, mismatch)`',
   '`priceToCoordinate`',
   '`coordinateToPrice`',
+  '`priceFormatter`',
+  '`priceScale`',
+  '`getPane`',
+  'Series: `applyOptions`',
+  'Series: `options`',
+  '`subscribeDataChanged` / `unsubscribeDataChanged`',
+];
+
+/** The series options alphacharts draws, itself or through what the adapter gives it. */
+const SERIES_OPTIONS = [
+  '`priceScaleId`',
+  '`priceFormat`',
+  '`autoscaleInfoProvider`',
+  '`visible`',
+  '`base`',
+  '`color`, `lineColor`, `topColor`, `bottomColor`',
+  'per-bar colours in data items',
+  '`lastValueVisible`, `title`',
+  '`priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle`',
 ];
 
 export const COVERED = inventory.filter((entry, i) => {

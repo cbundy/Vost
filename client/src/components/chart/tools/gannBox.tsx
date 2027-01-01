@@ -24,7 +24,7 @@ function layout([a, b]: Pt[], view: ToolView) {
 /** Two points are opposite corners of a box with price and time levels, optional diagonals and a fill per band. */
 export const gannBox: DrawingTool = {
   id: 'gannBox',
-  label: 'Gann box',
+  label: 'Gann Box',
   group: 'fib-gann',
   section: 'Gann',
   icon: (

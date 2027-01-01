@@ -39,7 +39,7 @@ function layout(pts: Pt[], view: ToolView): PxBar[] {
  */
 export const ghostFeed: DrawingTool = {
   id: 'ghostFeed',
-  label: 'Ghost feed',
+  label: 'Ghost Feed',
   group: 'forecasting',
   section: 'Forecasting',
   icon: (

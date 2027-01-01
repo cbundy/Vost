@@ -13,6 +13,8 @@ ok   the hovered chevron is dark
 ok   the selected button is near black with a white icon
 ok   the tooltip has a chip per key
 ok   a chip is 18px tall
+ok   the Brush tooltip has a chip per key
+ok   the Rectangle tooltip has a chip per key
 ok   Lines: no tooltip while the flyout is open
 ok   Lines flyout: 2px clear of the rail border, level with its button - {"x":55,"y":137,"width":241,"height":713}
 ok   Lines flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":169,"width":231,"height":36}
@@ -25,32 +27,32 @@ ok   Cursor flyout: 2px clear of the rail border, level with its button - {"x":5
 ok   Cursor flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":98,"width":150,"height":36}
 ok   Cursor flyout fades in over 167ms and out over 100ms
 ok   Fibonacci and Gann: no tooltip while the flyout is open
-ok   Fibonacci and Gann flyout: 2px clear of the rail border, level with its button - {"x":55,"y":181,"width":253,"height":609}
-ok   Fibonacci and Gann flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":213,"width":243,"height":36}
+ok   Fibonacci and Gann flyout: 2px clear of the rail border, level with its button - {"x":55,"y":181,"width":283,"height":609}
+ok   Fibonacci and Gann flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":213,"width":273,"height":36}
 ok   Fibonacci and Gann flyout fades in over 167ms and out over 100ms
 ok   Patterns: no tooltip while the flyout is open
-ok   Patterns flyout: 2px clear of the rail border, level with its button - {"x":55,"y":225,"width":251,"height":605}
-ok   Patterns flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":257,"width":241,"height":36}
+ok   Patterns flyout: 2px clear of the rail border, level with its button - {"x":55,"y":225,"width":229,"height":605}
+ok   Patterns flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":257,"width":219,"height":36}
 ok   Patterns flyout fades in over 167ms and out over 100ms
 ok   Forecasting: no tooltip while the flyout is open
-ok   Forecasting flyout: 2px clear of the rail border, level with its button - {"x":55,"y":269,"width":255,"height":533}
-ok   Forecasting flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":301,"width":245,"height":36}
+ok   Forecasting flyout: 2px clear of the rail border, level with its button - {"x":55,"y":269,"width":259,"height":533}
+ok   Forecasting flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":301,"width":249,"height":36}
 ok   Forecasting flyout fades in over 167ms and out over 100ms
 ok   Brush: no tooltip while the flyout is open
-ok   Brush flyout: 2px clear of the rail border, level with its button - {"x":55,"y":313,"width":160,"height":118}
-ok   Brush flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":318,"width":150,"height":36}
+ok   Brush flyout: 2px clear of the rail border, level with its button - {"x":55,"y":313,"width":180,"height":118}
+ok   Brush flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":318,"width":170,"height":36}
 ok   Brush flyout fades in over 167ms and out over 100ms
 ok   Shapes: no tooltip while the flyout is open
-ok   Shapes flyout: 2px clear of the rail border, level with its button - {"x":55,"y":357,"width":197,"height":393}
-ok   Shapes flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":389,"width":187,"height":36}
+ok   Shapes flyout: 2px clear of the rail border, level with its button - {"x":55,"y":357,"width":238,"height":393}
+ok   Shapes flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":389,"width":228,"height":36}
 ok   Shapes flyout fades in over 167ms and out over 100ms
 ok   Arrows: no tooltip while the flyout is open
-ok   Arrows flyout: 2px clear of the rail border, level with its button - {"x":55,"y":401,"width":199,"height":217}
-ok   Arrows flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":433,"width":189,"height":36}
+ok   Arrows flyout: 2px clear of the rail border, level with its button - {"x":55,"y":401,"width":209,"height":217}
+ok   Arrows flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":433,"width":199,"height":36}
 ok   Arrows flyout fades in over 167ms and out over 100ms
 ok   Text: no tooltip while the flyout is open
-ok   Text flyout: 2px clear of the rail border, level with its button - {"x":55,"y":287,"width":181,"height":605}
-ok   Text flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":319,"width":171,"height":36}
+ok   Text flyout: 2px clear of the rail border, level with its button - {"x":55,"y":287,"width":183,"height":605}
+ok   Text flyout: 36px rows inset 5px, 27px headers - {"x":60,"y":319,"width":173,"height":36}
 ok   Text flyout fades in over 167ms and out over 100ms
 ok   the measure tooltip has its gesture chips
 ok   the measure has no chevron
@@ -75,25 +77,25 @@ ok   with reduced motion the flyout does not fade
 ok   and is gone at once
 ok   nor does the tooltip
 ok   one chevron per non-empty family - 9
-ok   Cursor shows Cross
+ok   Cursor shows Crosshair
 ok   Cursor has aria-pressed
-ok   Lines shows Trend line
+ok   Lines shows Trend Line
 ok   Lines has aria-pressed
-ok   Fibonacci and Gann shows Fibonacci retracement
+ok   Fibonacci and Gann shows Fibonacci Retracement
 ok   Fibonacci and Gann has aria-pressed
-ok   Patterns shows XABCD pattern
+ok   Patterns shows XABCD Pattern
 ok   Patterns has aria-pressed
-ok   Forecasting shows Long position
+ok   Forecasting shows Long Position
 ok   Forecasting has aria-pressed
 ok   Brush shows Brush
 ok   Brush has aria-pressed
 ok   Shapes shows Rectangle
 ok   Shapes has aria-pressed
-ok   Arrows shows Arrow marker
+ok   Arrows shows Arrow Marker
 ok   Arrows has aria-pressed
 ok   Text shows Text
 ok   Text has aria-pressed
-ok   Cross pressed at start
+ok   Crosshair pressed at start
 ok   two dividers
 ok   Measure is below the families
 ok   Magnet is below the families
@@ -165,35 +167,48 @@ ok   only one flyout is open
 ok   an outside press closes it
 ok   focus starts on the current tool
 ok   ArrowDown moves to Ray
-ok   End goes to Inside pitchfork
-ok   ArrowDown wraps to Trend line
-ok   ArrowUp wraps to Inside pitchfork
-ok   Home goes to Trend line
+ok   End goes to Inside Pitchfork
+ok   ArrowDown wraps to Trend Line
+ok   ArrowUp wraps to Inside Pitchfork
+ok   Home goes to Trend Line
 ok   Escape closes it
 ok   focus is back on the group button
 ok   ArrowLeft closes it too
 ok   focus is back again
-ok   Enter picks Extended line and closes the menu
+ok   Enter picks Extended Line and closes the menu
 ok   Escape leaves the tool
 ok   a 1px divider above every section but the first - 0px,1px,1px
-ok   Trend line shows Alt+T
-ok   Trend line announces its keys
-ok   Horizontal line shows Alt+H
-ok   Horizontal line announces its keys
-ok   Horizontal ray shows Alt+J
-ok   Horizontal ray announces its keys
-ok   Vertical line shows Alt+V
-ok   Vertical line announces its keys
-ok   Cross line shows Alt+C
-ok   Cross line announces its keys
+ok   Trend Line shows Alt+T
+ok   Trend Line announces its keys
+ok   Horizontal Line shows Alt+H
+ok   Horizontal Line announces its keys
+ok   Horizontal Ray shows Alt+J
+ok   Horizontal Ray announces its keys
+ok   Vertical Line shows Alt+V
+ok   Vertical Line announces its keys
+ok   Cross Line shows Alt+C
+ok   Cross Line announces its keys
 ok   only those five have a hint
-ok   Alt+T picks Trend line
-ok   Alt+H picks Horizontal line
-ok   Alt+J picks Horizontal ray
-ok   Alt+V picks Vertical line
-ok   Alt+C picks Cross line
+ok   Alt+T picks Trend Line
+ok   Alt+H picks Horizontal Line
+ok   Alt+J picks Horizontal Ray
+ok   Alt+V picks Vertical Line
+ok   Alt+C picks Cross Line
 ok   Alt+T does nothing in a text field
-ok   Alt+T picks Trend line
+ok   Alt+T picks Trend Line
+ok   Fibonacci Retracement shows Alt+F
+ok   Fibonacci Retracement announces its keys
+ok   Brush shows Alt+B
+ok   Brush announces its keys
+ok   Rectangle shows Alt+Shift+R
+ok   Rectangle announces its keys
+ok   Note shows Alt+N
+ok   Note announces its keys
+ok   Alt+F picks Fibonacci Retracement
+ok   Alt+B picks Brush
+ok   Alt+Shift+R picks Rectangle
+ok   Alt+N picks Note
+ok   Alt+R and Alt+Shift+T pick nothing
 ok   long press opened Brush
 ok   the long press did not pick the tool
 ok   the menu closed
@@ -212,18 +227,18 @@ ok   the position is saved - {"x":256,"y":172}
 ok   the position is kept after a reload - {"x":309,"y":257,"width":86,"height":35} vs {"x":309,"y":257,"width":86,"height":35}
 ok   dragged past the corner it stays inside the chart area - {"x":1090,"y":787,"width":86,"height":35}
 ok   dragged past the top-left it stays inside - {"x":53,"y":85,"width":86,"height":35}
-ok   Cross pressed on the rail
+ok   Crosshair pressed on the rail
 ok   Dot pressed on the rail
 ok   Arrow pressed on the rail
-ok   Cross draws the crosshair line
+ok   Crosshair draws the crosshair line
 ok   Dot draws no crosshair line
 ok   Arrow draws no crosshair line
-ok   Cross keeps the price label
+ok   Crosshair keeps the price label
 ok   Dot keeps the price label
 ok   Arrow keeps the price label
 ok   Dot shows a dot pointer - url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%2216%22%3E%3Ccircle%20cx%3D%228%22%20cy%3D%228%22%20r%3D%223%22%20fill%3D%22%23e5e7eb%22%20stroke%3D%22%23111827%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E") 8 8, default
 ok   Arrow keeps the default pointer
-ok   Cross keeps the default pointer
+ok   Crosshair keeps the default pointer
 ok   the cursor kind is saved
 ok   the Dot kind is kept after a reload
 ok   one drawing stored
@@ -239,7 +254,7 @@ ok   the cursor kinds stay enabled
 ok   the Brush tooltip is 48px tall - 48
 ok   its second line is 16px, under the label and flush with it - {"name":{"x":82,"y":316,"width":31,"height":14},"second":{"x":82,"y":331,"width":143,"height":16}}
 ok   the Measure tooltip is one 30px line - 30
-ok   the Cross tooltip is one 30px line - 30
+ok   the Crosshair tooltip is one 30px line - 30
 ok   a double-clicked Rectangle draws
 ok   and stays picked
 ok   it draws again without a new pick

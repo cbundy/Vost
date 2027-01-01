@@ -7,12 +7,12 @@ type Stored = { id: string; tool: string; anchors: { time: number; price: number
 
 /** The six line tools: label, stored id, anchors, and where (canvas fractions) each is placed, clear of the others. */
 const TOOLS = [
-  { label: 'Info line', id: 'infoLine', at: [{ x: 0.1, y: 0.7 }, { x: 0.3, y: 0.55 }] },
-  { label: 'Extended line', id: 'extendedLine', at: [{ x: 0.4, y: 0.85 }, { x: 0.5, y: 0.8 }] },
-  { label: 'Trend angle', id: 'trendAngle', at: [{ x: 0.6, y: 0.55 }, { x: 0.85, y: 0.3 }] },
-  { label: 'Horizontal ray', id: 'horizontalRay', at: [{ x: 0.2, y: 0.12 }] },
-  { label: 'Vertical line', id: 'verticalLine', at: [{ x: 0.7, y: 0.3 }] },
-  { label: 'Cross line', id: 'crossLine', at: [{ x: 0.5, y: 0.35 }] },
+  { label: 'Info Line', id: 'infoLine', at: [{ x: 0.1, y: 0.7 }, { x: 0.3, y: 0.55 }] },
+  { label: 'Extended Line', id: 'extendedLine', at: [{ x: 0.4, y: 0.85 }, { x: 0.5, y: 0.8 }] },
+  { label: 'Trend Angle', id: 'trendAngle', at: [{ x: 0.6, y: 0.55 }, { x: 0.85, y: 0.3 }] },
+  { label: 'Horizontal Ray', id: 'horizontalRay', at: [{ x: 0.2, y: 0.12 }] },
+  { label: 'Vertical Line', id: 'verticalLine', at: [{ x: 0.7, y: 0.3 }] },
+  { label: 'Cross Line', id: 'crossLine', at: [{ x: 0.5, y: 0.35 }] },
 ] as const;
 
 const GROUP = 'Lines';

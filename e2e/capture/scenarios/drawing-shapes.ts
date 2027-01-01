@@ -10,15 +10,15 @@ type Pt = { x: number; y: number };
 const TOOLS: readonly { label: string; id: string; how: 'drag' | 'clicks' | 'click'; stores?: number; at: readonly Pt[] }[] = [
   { label: 'Circle', id: 'circle', how: 'drag', at: [{ x: 0.2, y: 0.3 }, { x: 0.28, y: 0.3 }] },
   { label: 'Arrow', id: 'arrow', how: 'clicks', at: [{ x: 0.4, y: 0.75 }, { x: 0.6, y: 0.55 }] },
-  { label: 'Arrow marker', id: 'arrowMarker', how: 'drag', at: [{ x: 0.65, y: 0.35 }, { x: 0.9, y: 0.2 }] },
-  { label: 'Arrow mark up', id: 'arrowMarkUp', how: 'click', at: [{ x: 0.1, y: 0.7 }] },
-  { label: 'Arrow mark down', id: 'arrowMarkDown', how: 'click', at: [{ x: 0.5, y: 0.2 }] },
-  { label: 'Rotated rectangle', id: 'rotatedRectangle', how: 'drag', at: [{ x: 0.04, y: 0.17 }, { x: 0.2, y: 0.21 }, { x: 0.12, y: 0.31 }] },
+  { label: 'Arrow Marker', id: 'arrowMarker', how: 'drag', at: [{ x: 0.65, y: 0.35 }, { x: 0.9, y: 0.2 }] },
+  { label: 'Arrow Mark Top', id: 'arrowMarkUp', how: 'click', at: [{ x: 0.1, y: 0.7 }] },
+  { label: 'Arrow Mark Bottom', id: 'arrowMarkDown', how: 'click', at: [{ x: 0.5, y: 0.2 }] },
+  { label: 'Rotated Rectangle', id: 'rotatedRectangle', how: 'drag', at: [{ x: 0.04, y: 0.17 }, { x: 0.2, y: 0.21 }, { x: 0.12, y: 0.31 }] },
   { label: 'Ellipse', id: 'ellipse', how: 'clicks', at: [{ x: 0.3, y: 0.12 }, { x: 0.46, y: 0.12 }, { x: 0.38, y: 0.2 }] },
   { label: 'Triangle', id: 'triangle', how: 'clicks', at: [{ x: 0.7, y: 0.1 }, { x: 0.78, y: 0.2 }, { x: 0.62, y: 0.2 }] },
   { label: 'Arc', id: 'arc', how: 'clicks', at: [{ x: 0.84, y: 0.1 }, { x: 0.98, y: 0.1 }, { x: 0.91, y: 0.18 }] },
   { label: 'Curve', id: 'curve', how: 'drag', stores: 3, at: [{ x: 0.3, y: 0.42 }, { x: 0.5, y: 0.42 }] },
-  { label: 'Double curve', id: 'doubleCurve', how: 'clicks', stores: 4, at: [{ x: 0.7, y: 0.82 }, { x: 0.95, y: 0.9 }] },
+  { label: 'Double Curve', id: 'doubleCurve', how: 'clicks', stores: 4, at: [{ x: 0.7, y: 0.82 }, { x: 0.95, y: 0.9 }] },
 ];
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -35,7 +35,7 @@ export const drawingShapes: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'The shape tools (Circle, Arrow, Arrow marker, Arrow mark up, Arrow mark down, Path, Polyline, Rotated rectangle, Ellipse, Triangle, Arc, Curve, Double curve, Brush, Highlighter): draw each (clicks, press-drag-release or taps) with a live preview, check an arrow mark lands on a bar time and stays on one when dragged sideways, select with handles, resize the circle, restyle in settings including a label on the marker and a mark, place a Path and a Polyline point by point (ended by double-click or double tap, a click on the first point or Enter; Backspace removes a point, Escape cancels), drag one point or the body, undo and redo, reload and a timeframe change',
+    'The shape tools (Circle, Arrow, Arrow Marker, Arrow Mark Top, Arrow Mark Bottom, Path, Polyline, Rotated Rectangle, Ellipse, Triangle, Arc, Curve, Double Curve, Brush, Highlighter): draw each (clicks, press-drag-release or taps) with a live preview, check an arrow mark lands on a bar time and stays on one when dragged sideways, select with handles, resize the circle, restyle in settings including a label on the marker and a mark, place a Path and a Polyline point by point (ended by double-click or double tap, a click on the first point or Enter; Backspace removes a point, Escape cancels), drag one point or the body, undo and redo, reload and a timeframe change',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -174,7 +174,7 @@ export const drawingShapes: Scenario = {
         });
       }
 
-      await ctx.step('Arrow marker: label at the tail, restyled in settings', async () => {
+      await ctx.step('Arrow Marker: label at the tail, restyled in settings', async () => {
         await page.keyboard.press('Escape');
         const [a, b] = await Promise.all(TOOLS[2].at.map(at));
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -208,7 +208,7 @@ export const drawingShapes: Scenario = {
         const same = (x: Stored['anchors'][number], y: Stored['anchors'][number]) => x.time === y.time && x.price === y.price;
         await page.keyboard.press('Escape');
 
-        // Rotated rectangle: the far-side handle changes only the width.
+        // Rotated Rectangle: the far-side handle changes only the width.
         const [ra, rb, rc] = await pix('rotatedRectangle');
         const rn = normal(ra, rb);
         const w = (rc.x - ra.x) * rn.x + (rc.y - ra.y) * rn.y;
@@ -268,7 +268,7 @@ export const drawingShapes: Scenario = {
         check('curve: the control handle moves only the control point', same(curveAfter.anchors[0], curveBefore.anchors[0]) && same(curveAfter.anchors[1], curveBefore.anchors[1]) && !same(curveAfter.anchors[2], curveBefore.anchors[2]));
         await page.keyboard.press('Escape');
 
-        // Double curve: select at its middle, put an arrow on its end in settings.
+        // Double Curve: select at its middle, put an arrow on its end in settings.
         const [da, db] = await pix('doubleCurve');
         await page.mouse.click(mid(da, db).x, mid(da, db).y);
         await page.waitForTimeout(300);

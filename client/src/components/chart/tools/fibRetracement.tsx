@@ -32,7 +32,7 @@ function xRange(pts: { x: number }[], view: ToolView): [number, number] {
 
 export const fibRetracement: DrawingTool = {
   id: 'fibRetracement',
-  label: 'Fibonacci retracement',
+  label: 'Fibonacci Retracement',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

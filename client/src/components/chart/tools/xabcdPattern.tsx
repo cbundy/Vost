@@ -5,7 +5,7 @@ import { XABCD } from '../../../lib/geometry/patterns';
 /** XABCD pattern: five points X A B C D with two filled triangles and four ratio lines. */
 export const xabcdPattern = patternTool({
   id: 'xabcdPattern',
-  label: 'XABCD pattern',
+  label: 'XABCD Pattern',
   spec: XABCD,
   icon: (
     <Svg>

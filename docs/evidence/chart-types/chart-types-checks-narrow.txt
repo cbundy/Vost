@@ -1,0 +1,45 @@
+ok   13 price types, footprint and TPO
+ok   Candle checked
+ok   Volume Footprint enabled
+ok   Time Price Opportunity enabled
+ok   Hide bars disabled with its subtitle
+ok   menu inside the viewport - {"x":150,"y":106,"width":232,"height":575}
+ok   Hollow Candle saved
+ok   Hollow Candle: drawing unchanged
+ok   Hollow Candle: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   Heikin Ashi saved
+ok   Heikin Ashi: drawing unchanged
+ok   legend shows Heikin Ashi values - O 56.59 H 58.62 L 56.59 C 57.43 +0.8391 (+1.48%)
+ok   Bars saved
+ok   Bars: drawing unchanged
+ok   Bars: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   Volume Bars saved
+ok   Volume Bars: drawing unchanged
+ok   Volume Bars: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   Columns saved
+ok   Columns: drawing unchanged
+ok   Columns: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   High-Low saved
+ok   High-Low: drawing unchanged
+ok   High-Low: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   Line saved
+ok   Line: drawing unchanged
+ok   Line: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   Line with Markers saved
+ok   Line with Markers: drawing unchanged
+ok   Line with Markers: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   Step Line saved
+ok   Step Line: drawing unchanged
+ok   Step Line: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   HLC Area saved
+ok   HLC Area: drawing unchanged
+ok   HLC Area: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   Area saved
+ok   Area: drawing unchanged
+ok   Area: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   Baseline saved
+ok   Baseline: drawing unchanged
+ok   Baseline: legend shows the real bar - O 56.71 H 58.62 L 56.59 C 57.79 +1.08 (+1.90%)
+ok   heikin-ashi after reload
+ok   button names it
+ok   candle saved as absent

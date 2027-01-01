@@ -12,13 +12,18 @@ const byLabel = (label: string): RailEntry => {
 
 describe('rail tooltip', () => {
   it('gives a tool with a shortcut its label and a chip per key, Option for Alt on a Mac', () => {
-    expect(entryTip(byLabel('Trend line'), {}, false)).toEqual({ label: 'Trend line', keys: ['Alt', 'T'], hint: 'Double-click to keep active' });
-    expect(entryTip(byLabel('Trend line'), {}, true)).toEqual({ label: 'Trend line', keys: ['Option', 'T'], hint: 'Double-click to keep active' });
+    expect(entryTip(byLabel('Trend Line'), {}, false)).toEqual({ label: 'Trend Line', keys: ['Alt', 'T'], hint: 'Double-click to keep active' });
+    expect(entryTip(byLabel('Trend Line'), {}, true)).toEqual({ label: 'Trend Line', keys: ['Option', 'T'], hint: 'Double-click to keep active' });
   });
 
-  it('has no chips for a tool without a shortcut, as Brush has none here', () => {
-    expect(entryTip(byLabel('Brush'), {}, false)).toEqual({ label: 'Brush', keys: [], hint: 'Double-click to keep active' });
-    expect(entryTip(byLabel('Cross'), {}, false).keys).toEqual([]);
+  it('gives Rectangle a chip for each of its three keys', () => {
+    expect(entryTip(byLabel('Rectangle'), {}, false).keys).toEqual(['Alt', 'Shift', 'R']);
+    expect(entryTip(byLabel('Rectangle'), {}, true).keys).toEqual(['Option', 'Shift', 'R']);
+  });
+
+  it('has no chips for a tool without a shortcut', () => {
+    expect(entryTip(byLabel('Ray'), {}, false)).toEqual({ label: 'Ray', keys: [], hint: 'Double-click to keep active' });
+    expect(entryTip(byLabel('Crosshair'), {}, false).keys).toEqual([]);
   });
 
   it('splits a three key shortcut into three chips', () => {
@@ -45,6 +50,6 @@ describe('rail tooltip', () => {
   });
 
   it('has one line for the cursor, the eraser, the image and the measure', () => {
-    for (const tip of [...['Cross', 'Eraser', 'Image'].map((l) => entryTip(byLabel(l), {}, false)), measureTip()]) expect(tip).not.toHaveProperty('hint');
+    for (const tip of [...['Crosshair', 'Eraser', 'Image'].map((l) => entryTip(byLabel(l), {}, false)), measureTip()]) expect(tip).not.toHaveProperty('hint');
   });
 });

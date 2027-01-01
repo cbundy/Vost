@@ -5,7 +5,7 @@ import { HEAD_AND_SHOULDERS } from '../../../lib/geometry/patterns';
 /** Head and shoulders: seven points, a neckline through the two neck points and a fill per shoulder and the head. */
 export const headAndShoulders = patternTool({
   id: 'headAndShoulders',
-  label: 'Head and shoulders',
+  label: 'Head and Shoulders',
   spec: HEAD_AND_SHOULDERS,
   icon: (
     <Svg>

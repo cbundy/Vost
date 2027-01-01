@@ -6,7 +6,7 @@ What was learnt building the base of the adapter in `client/src/engine/ferrochar
 | Here | What it is |
 |---|---|
 | `probe.mjs` | The real WASM in Node: `node docs/spikes/ferrochart/probe.mjs`; output in `evidence/probe-output.txt` |
-| `browser/` | The adapter under the shared overlay in headless Chromium: `node docs/spikes/ferrochart/browser/run.mjs`; it writes `evidence/adapter-in-chromium.png` and prints `evidence/browser-output.json` |
+| `browser/` | The adapter under the shared overlay in headless Chromium: `node docs/spikes/ferrochart/browser/run.mjs`; it writes `evidence/adapter-in-chromium.png` and prints `evidence/browser-output.json`. With `looks` it draws section 6's comparison |
 
 ![The adapter in Chromium: candles, a second pane, an overlay price line, a series title and a set crosshair](evidence/adapter-in-chromium.png)
 
@@ -82,13 +82,13 @@ it, as the shared overlay uses.
 | `autoscaleInfoProvider`, a primitive's `autoscaleInfo` | `applyPriceScaleOptions({ range })` only | **Built** (section 5): the adapter fits every scale itself and always gives FerroChart a range. What a primitive asks reaches the fit through the shared overlay's provider |
 | `localization.timeFormatter`, `timeScale.tickMarkFormatter`, price formatters | No formatter hooks; a precision per series | **Built** (#891, `axes.ts`): FerroChart's axes are off, `padding` keeps their room, and the adapter writes the time axis, each pane's right price axis, the last values and the crosshair's labels on its own canvas with our engine's ticks and drawing. `takeScreenshot` includes it. The left price axis is not built |
 | `setCrosshairPosition` at a price | Only a time, through a sync message | **Built**: both lines on own layers, their labels on the axes |
-| `lineType` Curved | Straight and step lines | #878: a curve as a `polyline` on an own layer, with the series' own line off. Drawn straight today |
-| `pointMarkersVisible` / `pointMarkersRadius` | A `points` series kind | #878: a `points` series beside the line. Not drawn today |
-| `crosshairMarkerVisible` | `crosshairStyle.dot`, one for the chart, on the first series | #878: dots on an own layer at the crosshair's bar. None is drawn today |
+| `lineType` Curved | Straight and step lines | **Built** (#892, section 6): a curve as `polyline`s on the adapter's layer, with FerroChart's line and, for area and baseline, its fills off |
+| `pointMarkersVisible` / `pointMarkersRadius` | A `points` series kind, with no radius | **Built** (#892): circles on the adapter's layer, not a `points` series, which could not take the radius |
+| `crosshairMarkerVisible` | `crosshairStyle.dot`, one for the chart, on the first series | **Built** (#892): dots on the adapter's layer at the crosshair's bar, redrawn when the pointer moves to another bar |
 | Series `title` | Nothing | **Built**: text on an own layer beside the series' last value label, at the plot's right edge |
 | `lastValueVisible` | A label in a precision only, on the one scale | **Built** (#891): FerroChart's is off; the adapter labels each series at the height its own scale gives it, in its own format |
-| Wick and border colours | `theme.upWick` / `downWick` for the whole chart; no borders | #878: the theme for the main series' wicks; borders and per series or per bar colours need the candles drawn by an own layer or the overlay's custom series |
-| `priceLineColor` / `priceLineWidth` / `priceLineStyle` (the last value line) | `priceLineVisible` only | #878: turn it off and keep a FerroChart price line at the last value, which takes all three |
+| Wick and border colours, per bar colours | `theme.upWick` / `downWick` for the whole chart; no borders; per point colours on histograms only | **Built** (#892): where FerroChart cannot draw a candle, bar or line series' look, the adapter draws all of its candles, bars or line. The theme is left alone, as one wick colour cannot serve several series |
+| `priceLineColor` / `priceLineWidth` / `priceLineStyle` (the last value line) | `priceLineVisible` only, and a price line whose prices would have to be sent again on every pan of another scale | **Built** (#892): FerroChart's is always off and no price line is made; the adapter draws the line on its layer, in the nearest of FerroChart's dashes |
 | `takeScreenshot` as a sync call | Only async `toBlob` / `toImageBitmap` | **Built**: the canvas is copied to a new one. A WebGL2 context keeps its picture only if made to, so the adapter makes the context first with `preserveDrawingBuffer` (without it Chromium gave one colour). The overlay's drawings are not in it. The WebGPU path is not verified |
 | Series `visible` | Nothing | **Built**: gaps (`NaN`) for a hidden series, so that its times stay and it leaves the fit |
 
@@ -128,6 +128,31 @@ Found on the way, and where the build differs from the plan above:
 - **Inverted candles.** FerroChart colours candles by the values it is given, so up and down are swapped when just one
   of the two scales is inverted.
 
+## 6. Series looks on the adapter's layer (#892)
+
+`seriesLayers.ts` builds the commands, with the WebGL engine's paths, widths and colours. `node
+docs/spikes/ferrochart/browser/run.mjs looks` draws lightweight-charts (left) beside the adapter (right):
+
+![Curves, fills, markers, dots, candles, bars and last value lines, lightweight-charts beside the adapter](evidence/series-looks-in-chromium.png)
+
+What FerroChart's layer commands do, found on the way:
+
+- **A polygon is filled as a fan from its first point**, so it must be convex. A gradient is bands of one colour (4px
+  tall, at most 64 to a fill, which wins on a fill over 256px), each made of one rectangle for the segments wholly past
+  it and one shape for each segment that crosses it. Abutting polygons leave no seam.
+- **A polyline's dashes start again on every segment**, which draws a dashed curve solid. The adapter cuts the dashes
+  itself, as the WebGL engine does.
+- **A polyline joins no segments**, which shows as beads along a curve. An opaque line gets a dot on its joins; a
+  translucent one does not, as the dots would show darker than the line.
+- **An `icon` circle** has `size` as its diameter, and its border inside that.
+- A histogram's per bar colours stay FerroChart's, which draws the series colour instead once it merges bars far out.
+- The adapter's candles and lines sit above FerroChart's series, so a FerroChart line added before such candles is drawn
+  under them.
+- **Cost.** With 200 bars in view a curved area is about 3,000 commands a frame, and with 2,000 bars about 6,000 to
+  9,000 (random walk, 1200 by 600). Prices that jump far from bar to bar cross many bands: a sawtooth of that kind with
+  2,000 bars in view took 56,000 to 78,000 commands and over half a second a frame under SwiftShader. A GPU was not
+  measured.
+
 ## Shared checks not yet run
 
 The adapter's test runs the entries in `testing/coverage.ts`. Of those #877 was to cover, all are run. Not built, and in
@@ -136,10 +161,10 @@ no shared entry: the left price axis.
 Run through the overlay, and so also checked: `addCustomSeries` and `attachPrimitive` (`remove` and
 `customSeriesDefaultOptions` need them).
 
-The pane calls, every Pane entry and every series entry but the price lines, primitives and markers run. Of the series
-options, those FerroChart draws, itself or through the adapter, run (`priceScaleId`, `autoscaleInfoProvider`, `visible`,
-`lastValueVisible`, `title`, `priceFormat`, `base`, `baseValue`, the line, area, histogram and baseline colours); the others are the rows of the table
-above, and are #878's.
+The pane calls, every Pane entry and every series entry but the price lines, primitives and markers run, and of the
+series options all that the inventory lists as one of these: #892 added the candle colours, the line's width, style, type
+and visibility, point markers, per bar colours, the last value line and the crosshair's dot. Those checks only read
+options and data back; `seriesLayers.test.ts` and `chart.test.ts` check what is drawn.
 
 ## Other differences to know
 

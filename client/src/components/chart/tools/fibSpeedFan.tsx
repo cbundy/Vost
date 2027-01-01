@@ -23,7 +23,7 @@ function layout(pts: Pt[], view: ToolView): Layout {
 /** Fan lines from point 1 through the price and time levels of the box that point 1 and point 2 span. */
 export const fibSpeedFan: DrawingTool = {
   id: 'fibSpeedFan',
-  label: 'Fib speed resistance fan',
+  label: 'Fib Speed Resistance Fan',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

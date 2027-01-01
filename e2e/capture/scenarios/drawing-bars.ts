@@ -15,7 +15,7 @@ export const drawingBars: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Bars pattern and Ghost feed: a bars pattern by two clicks and by a press-drag-release with the preview, Mirrored, Flipped, a display mode change and a move of the copy; a ghost feed placed point by point and ended by double-click; each selected, resized by a handle and restyled; then a reload and a timeframe change, with the ghost feed bars worked out from the stored anchors and a pixel comparison of the chart compared before and after the reload; at 390 px both are placed by taps',
+    'Bar Pattern and Ghost Feed: a bar pattern by two clicks and by a press-drag-release with the preview, Mirrored, Flipped, a display mode change and a move of the copy; a ghost feed placed point by point and ended by double-click; each selected, resized by a handle and restyled; then a reload and a timeframe change, with the ghost feed bars worked out from the stored anchors and a pixel comparison of the chart compared before and after the reload; at 390 px both are placed by taps',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -61,8 +61,8 @@ export const drawingBars: Scenario = {
 
     const s1 = await at({ x: 0.25, y: 0.55 });
     const s2 = await at({ x: 0.4, y: 0.55 });
-    await ctx.step('Bars pattern: two clicks place it and the copy follows the run', async () => {
-      await pickTool('Bars pattern');
+    await ctx.step('Bar Pattern: two clicks place it and the copy follows the run', async () => {
+      await pickTool('Bar Pattern');
       await tap(s1);
       if (!narrow) {
         await page.mouse.move(s2.x, s2.y, { steps: 6 });
@@ -78,8 +78,8 @@ export const drawingBars: Scenario = {
 
     if (!narrow) {
       const d1 = await at({ x: 0.1, y: 0.25 });
-      await ctx.step('Bars pattern: a press-drag-release places a second one', async () => {
-        await pickTool('Bars pattern');
+      await ctx.step('Bar Pattern: a press-drag-release places a second one', async () => {
+        await pickTool('Bar Pattern');
         const d2 = await at({ x: 0.2, y: 0.25 });
         await page.mouse.move(d1.x, d1.y);
         await page.mouse.down();
@@ -123,7 +123,7 @@ export const drawingBars: Scenario = {
         const moved = { x: s1.x + 20, y: edge.y };
         await page.mouse.dblclick(moved.x, moved.y);
         await dialog.waitFor();
-        check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Bars pattern settings');
+        check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Bar Pattern settings');
         for (const label of ['Colour', 'Opacity', 'Display mode', 'Mirrored', 'Flipped']) {
           check(`bars pattern offers ${label}`, (await dialog.getByText(label, { exact: true }).count()) > 0);
         }
@@ -148,8 +148,8 @@ export const drawingBars: Scenario = {
     // A phone's chart ends in its price scale sooner, so the ghost feed starts further left there.
     const gx = narrow ? 0.45 : 0.62;
     const g = [await at({ x: gx, y: 0.7 }), await at({ x: gx + 0.1, y: 0.4 }), await at({ x: gx + 0.2, y: 0.5 }), await at({ x: gx + 0.3, y: 0.25 })];
-    await ctx.step('Ghost feed: point by point, ended by a double-click', async () => {
-      await pickTool('Ghost feed');
+    await ctx.step('Ghost Feed: point by point, ended by a double-click', async () => {
+      await pickTool('Ghost Feed');
       await tap(g[0]);
       await tap(g[1]);
       if (!narrow) {
@@ -165,7 +165,7 @@ export const drawingBars: Scenario = {
     });
 
     if (!narrow) {
-      await ctx.step('Ghost feed: select, resize by a handle, restyle', async () => {
+      await ctx.step('Ghost Feed: select, resize by a handle, restyle', async () => {
         await page.keyboard.press('Escape');
         await page.mouse.click((g[0].x + g[1].x) / 2, (g[0].y + g[1].y) / 2);
         await ctx.screenshot('ghost-selected');
@@ -179,7 +179,7 @@ export const drawingBars: Scenario = {
         await ctx.screenshot('ghost-resized');
         await page.mouse.dblclick((g[0].x + g[1].x) / 2, (g[0].y + g[1].y) / 2 - 25);
         await dialog.waitFor();
-        check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Ghost feed settings');
+        check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Ghost Feed settings');
         for (const label of ['Up colour', 'Down colour', 'Border colour', 'Opacity', 'Average height (ticks)', 'Variance (%)']) {
           check(`ghost feed offers ${label}`, (await dialog.getByText(label, { exact: true }).count()) > 0);
         }

@@ -1,14 +1,14 @@
 # Forecasting and measuring tools
 
-The **Forecasting** family of the [drawing rail](drawings.md) holds the **Long position**, **Short position**, **Forecast**, **Projection**, **Bars pattern** and **Ghost feed** tools (the Forecasting section) and the **Price range**, **Date range** and **Date and price range** tools (the Ranges section, [below](#measurers)). The temporary **Measure** has its own button on the rail and is described in [Drawings](drawings.md#tools).
+The **Forecasting** family of the [drawing rail](drawings.md) holds the **Long Position**, **Short Position**, **Forecast**, **Projection**, **Bar Pattern** and **Ghost Feed** tools (the Forecasting section) and the **Price Range**, **Date Range** and **Date and Price Range** tools (the Ranges section, [below](#measurers)). The temporary **Measure** has its own button on the rail and is described in [Drawings](drawings.md#tools).
 
 ## Positions
 
-A position plans a trade on the chart: an entry, a **target** zone on the profitable side and a **stop** zone on the other, with the risk, the quantity and the profit or loss they imply. A **Long position** profits when price rises (target above the entry, stop below); a **Short position** is the mirror.
+A position plans a trade on the chart: an entry, a **target** zone on the profitable side and a **stop** zone on the other, with the risk, the quantity and the profit or loss they imply. A **Long Position** profits when price rises (target above the entry, stop below); a **Short Position** is the mirror.
 
 ### Placing one
 
-Pick **Long position** or **Short position**. Before you click, the shape follows the pointer so you see what the click will place. One click (or one tap on a phone) places it: the entry where you clicked, the target and stop a fixed fraction of the pane above and below (the target twice as far as the stop), and the right edge a fixed distance to the right. With the magnet on, the entry snaps to the bar.
+Pick **Long Position** or **Short Position**. Before you click, the shape follows the pointer so you see what the click will place. One click (or one tap on a phone) places it: the entry where you clicked, the target and stop a fixed fraction of the pane above and below (the target twice as far as the stop), and the right edge a fixed distance to the right. With the magnet on, the entry snaps to the bar.
 
 ![The shape follows the pointer before the click](../evidence/drawing-positions/drawing-positions-preview-desktop.png)
 
@@ -90,17 +90,17 @@ Settings: **Line colour**, **Line width**, **Fill colour**, **Fill opacity**, **
 
 Forecasts and projections are saved on the server and survive a reload, a zoom, a pan and a timeframe change; **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo every change.
 
-## Bars pattern
+## Bar Pattern
 
-A bars pattern copies a run of bars and shows it ahead, so you can lay an earlier move over where price may go next. The copy is worked out from the chart's bars every time it is drawn (nothing is stored but the three points), so it is the same after a reload, a zoom, a pan or a timeframe change.
+A bar pattern copies a run of bars and shows it ahead, so you can lay an earlier move over where price may go next. The copy is worked out from the chart's bars every time it is drawn (nothing is stored but the three points), so it is the same after a reload, a zoom, a pan or a timeframe change.
 
-Pick **Bars pattern**, then click the two ends of the run you want to copy (or press at one end, drag and release at the other); the frame and the copy follow the pointer while you place the second point. The copy starts one bar after the end of the run, at the price of the run's first bar. A dashed frame marks the source run; the copy is drawn to its right. With no loaded bar in the run only the frame shows.
+Pick **Bar Pattern**, then click the two ends of the run you want to copy (or press at one end, drag and release at the other); the frame and the copy follow the pointer while you place the second point. The copy starts one bar after the end of the run, at the price of the run's first bar. A dashed frame marks the source run; the copy is drawn to its right. With no loaded bar in the run only the frame shows.
 
-![A bars pattern placed](../evidence/drawing-bars/drawing-bars-bars-placed-desktop.png)
+![A bar pattern placed](../evidence/drawing-bars/drawing-bars-bars-placed-desktop.png)
 
 Click it to select: a handle shows at each of the three points. The first two move the run (and so what is copied); the third moves the copy - its time is the copy's first bar and its price the copy's first open. Drag the frame or a copied bar to move all three points together.
 
-![A selected bars pattern](../evidence/drawing-bars/drawing-bars-bars-selected-desktop.png)
+![A selected bar pattern](../evidence/drawing-bars/drawing-bars-bars-selected-desktop.png)
 
 Double-click for settings (defaults in brackets):
 
@@ -112,13 +112,13 @@ Double-click for settings (defaults in brackets):
 
 plus the Coordinates and Visibility tabs.
 
-![A mirrored bars pattern](../evidence/drawing-bars/drawing-bars-bars-mirrored-desktop.png)
+![A mirrored bar pattern](../evidence/drawing-bars/drawing-bars-bars-mirrored-desktop.png)
 
-![A flipped bars pattern shown as OC bars](../evidence/drawing-bars/drawing-bars-bars-flipped-desktop.png)
+![A flipped bar pattern shown as OC bars](../evidence/drawing-bars/drawing-bars-bars-flipped-desktop.png)
 
-## Ghost feed
+## Ghost Feed
 
-A ghost feed is bars you draw by hand into the future, to sketch a scenario. Pick **Ghost feed** and click each point in turn (a tap on a phone); the bars up to the pointer show as you go. End it with a double-click, **Enter**, or a click on the first point; it takes up to 100 points. Between each two points there is one bar for every bar slot between them: the bars step along the straight line from one price to the next, each opening where the last closed, with a body and wicks that vary around the average height.
+A ghost feed is bars you draw by hand into the future, to sketch a scenario. Pick **Ghost Feed** and click each point in turn (a tap on a phone); the bars up to the pointer show as you go. End it with a double-click, **Enter**, or a click on the first point; it takes up to 100 points. Between each two points there is one bar for every bar slot between them: the bars step along the straight line from one price to the next, each opening where the last closed, with a body and wicks that vary around the average height.
 
 ![A ghost feed placed](../evidence/drawing-bars/drawing-bars-ghost-placed-desktop.png)
 
@@ -130,24 +130,24 @@ Click it to select: a handle shows at every point and a dashed line joins them. 
 
 Settings (defaults in brackets): **Up colour** (green), **Down colour** (red), **Border colour** (grey), **Opacity** (0.6), **Average height** (300 ticks - the instrument's tick size times this number, or price units when the chart has no tick size) and **Variance** (50 percent; 0 gives bars of exactly the average height, 100 lets a bar's height range from nothing to twice the average), plus Coordinates and Visibility. A bar is never shorter than its body.
 
-![The Ghost feed settings](../evidence/drawing-bars/drawing-bars-ghost-settings-desktop.png)
+![The Ghost Feed settings](../evidence/drawing-bars/drawing-bars-ghost-settings-desktop.png)
 
-Bars patterns and ghost feeds are saved on the server and survive a reload, a zoom, a pan and a timeframe change; **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo every change.
+Bar patterns and ghost feeds are saved on the server and survive a reload, a zoom, a pan and a timeframe change; **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo every change.
 
 ## Measurers
 
 Three saved tools measure between two points. Pick one and drag, or click then click (on a narrow screen, tap twice); a preview follows the pointer. Select it to see a handle at each point and its prices or times on the axes.
 
-- **Price range**: a box across the two points' time span with an arrow from the first price to the second. The label gives the change, the percent and the change in ticks (left out when the symbol has no tick size). It sits below the box when the move is down and above it when up.
-- **Date range**: a box across the two points' price span with an arrow from the first time to the second. The label gives the bar count (negative when the second point is earlier), the elapsed time and **Vol**, the volume of the loaded bars from the earlier time to the later one, both included.
-- **Date and price range**: the box with both arrows and one label: change, percent and ticks, then bars and elapsed time, then volume.
+- **Price Range**: a box across the two points' time span with an arrow from the first price to the second. The label gives the change, the percent and the change in ticks (left out when the symbol has no tick size). It sits below the box when the move is down and above it when up.
+- **Date Range**: a box across the two points' price span with an arrow from the first time to the second. The label gives the bar count (negative when the second point is earlier), the elapsed time and **Vol**, the volume of the loaded bars from the earlier time to the later one, both included.
+- **Date and Price Range**: the box with both arrows and one label: change, percent and ticks, then bars and elapsed time, then volume.
 
 ![The three range tools placed](../evidence/drawing-ranges/drawing-ranges-placed-desktop.png)
 
-![A selected Date and price range](../evidence/drawing-ranges/drawing-ranges-date-price-range-selected-desktop.png)
+![A selected Date and Price Range](../evidence/drawing-ranges/drawing-ranges-date-price-range-selected-desktop.png)
 
-Settings: **Line colour**, **Line width**, **Line style**, **Background** (on or off), **Background colour** and **Background opacity**, **Text colour**, **Font size** and **Label background** with its colour. The Price range adds **Extend left** and **Extend right** and the Date range **Extend top** and **Extend bottom**, which stretch the box's edges to the pane edge. The colours do not change with the direction of the move.
+Settings: **Line colour**, **Line width**, **Line style**, **Background** (on or off), **Background colour** and **Background opacity**, **Text colour**, **Font size** and **Label background** with its colour. The Price Range adds **Extend left** and **Extend right** and the Date Range **Extend top** and **Extend bottom**, which stretch the box's edges to the pane edge. The colours do not change with the direction of the move.
 
-![The Date range settings](../evidence/drawing-ranges/drawing-ranges-date-range-settings-desktop.png)
+![The Date Range settings](../evidence/drawing-ranges/drawing-ranges-date-range-settings-desktop.png)
 
 Range tools are saved on the server, survive a reload, a zoom, a pan and a timeframe change, and take part in undo and redo.

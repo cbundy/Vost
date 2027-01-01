@@ -1,0 +1,6 @@
+ok   a trend line was made (trendLine)
+ok   the long-press menu did not open
+ok   lifting the finger leaves no crosshair behind
+ok   the chart moved
+ok   nothing added (trendLine)
+ok   the long-press menu opens

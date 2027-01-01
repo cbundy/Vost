@@ -25,7 +25,7 @@ function tagOf(view: ToolView) {
  */
 export const priceLabel: DrawingTool = {
   id: 'priceLabel',
-  label: 'Price label',
+  label: 'Price Label',
   group: 'text',
   section: 'Labels',
   icon: (
