@@ -1,0 +1,65 @@
+commit f854a067bd4a7a0ad3a81269bae619f971ff2712
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 78 s
+page: CHART_PERF_PATH=/webgl6
+filtered: CHART_PERF_ONLY=heavy:1:idle,idle-countdown-off,draw-trend-line,drag-drawing
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 23 scripts of the source map build equal client/dist
+
+chart-perf-drag-drawing-desktop.cpuprofile: busy 414 ms, idle 487 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	94.6 ms	23%
+  react	12.2 ms	3%
+  other	306.2 ms	74%
+  time-to-position	0.0 ms	0.00%
+    220.9 ms	[other] (program)
+    12.0 ms	[chart code] fillText (native) in la client/src/components/chart/tools/fibLevels.ts:20
+    5.7 ms	[chart code] lh client/src/lib/drawingStyle.ts:52
+    4.9 ms	[other] (garbage collector)
+    4.7 ms	[chart code] (anonymous) client/src/components/chart/drawingPrimitive.ts:463
+    4.6 ms	[chart code] draw client/src/components/chart/tools/positionTool.ts:136
+    4.1 ms	[other] get node_modules/kline-orderbook-chart/dist/chart-engine.mjs:806
+    4.0 ms	[chart code] la client/src/components/chart/tools/fibLevels.ts:20
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 369 ms, idle 369 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	80.0 ms	22%
+  react	2.3 ms	1%
+  other	286.7 ms	78%
+  time-to-position	0.6 ms	0.16%
+    189.3 ms	[other] (program)
+    7.1 ms	[chart code] fillText (native) in la client/src/components/chart/tools/fibLevels.ts:20
+    6.9 ms	[other] visible_range node_modules/kline-orderbook-chart/dist/chart_engine.js:14
+    5.8 ms	[chart code] draw client/src/components/chart/tools/positionTool.ts:136
+    5.8 ms	[chart code] draw client/src/components/chart/tools/fibRetracement.tsx:60
+    5.2 ms	[other] h0 client/src/engine/tapedelta/mainSeries.ts:68
+    5.2 ms	[other] (anonymous) client/src/engine/tapedelta/mainSeries.ts:71
+    5.2 ms	[other] (garbage collector)
+
+chart-perf-idle-countdown-off-desktop.cpuprofile: busy 140 ms, idle 3137 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	0.0 ms	0%
+  react	0.0 ms	0%
+  other	139.6 ms	100%
+  time-to-position	0.0 ms	0.00%
+    129.3 ms	[other] (program)
+    7.8 ms	[other] requestAnimationFrame
+    1.9 ms	[other] loop
+    0.6 ms	[other] (anonymous)
+
+chart-perf-idle-desktop.cpuprofile: busy 435 ms, idle 3110 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	32.8 ms	8%
+  react	0.0 ms	0%
+  other	402.4 ms	92%
+  time-to-position	0.6 ms	0.13%
+    357.8 ms	[other] (program)
+    9.6 ms	[other] requestAnimationFrame
+    7.8 ms	[chart code] draw client/src/components/chart/tools/positionTool.ts:136
+    3.6 ms	[other] loop
+    3.5 ms	[other] h0 client/src/engine/tapedelta/mainSeries.ts:68
+    2.4 ms	[other] get node_modules/kline-orderbook-chart/dist/chart-engine.mjs:806
+    1.8 ms	[chart code] draw client/src/components/chart/tools/fibRetracement.tsx:60
+    1.8 ms	[chart code] (anonymous) client/src/components/chart/drawingPrimitive.ts:463

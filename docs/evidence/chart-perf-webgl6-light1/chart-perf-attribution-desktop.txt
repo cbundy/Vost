@@ -1,0 +1,24 @@
+commit f854a067bd4a7a0ad3a81269bae619f971ff2712
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 99 s
+page: CHART_PERF_PATH=/webgl6
+filtered: CHART_PERF_ONLY=light:1
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 23 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-light-1x-desktop.cpuprofile: busy 345 ms, idle 128 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	5.9 ms	2%
+  react	14.5 ms	4%
+  other	324.8 ms	94%
+  time-to-position	0.6 ms	0.16%
+    245.4 ms	[other] (program)
+    12.7 ms	[other] (garbage collector)
+    7.6 ms	[other] Ite client/src/lib/chartTypes.ts:98
+    6.3 ms	[other] Y3 client/src/lib/providers/demo.ts:11
+    5.8 ms	[other] (anonymous) client/src/lib/random.ts:4
+    3.2 ms	[other] (anonymous) client/src/components/TopBarMore.tsx:65
+    2.4 ms	[react] N2 node_modules/react-dom/cjs/react-dom-client.production.js:17907
+    2.3 ms	[other] getBoundingClientRect (native) in I client/src/components/usePaneLegends.ts:154

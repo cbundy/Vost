@@ -1,0 +1,84 @@
+commit f854a067bd4a7a0ad3a81269bae619f971ff2712
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 58 s
+page: CHART_PERF_PATH=/webgl6
+filtered: CHART_PERF_ONLY=heavy:1:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 23 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-desktop.cpuprofile: busy 374 ms, idle 107 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	18.8 ms	5%
+  react	7.5 ms	2%
+  other	348.0 ms	93%
+  time-to-position	0.6 ms	0.15%
+    258.7 ms	[other] (program)
+    12.6 ms	[other] (anonymous) client/src/state/worker.ts:81
+    8.6 ms	[other] getBoundingClientRect (native) in I client/src/components/usePaneLegends.ts:154
+    6.6 ms	[other] (garbage collector)
+    6.5 ms	[other] As shared/market.ts:70
+    5.5 ms	[chart code] (anonymous) client/src/components/ChartPanel.tsx:782
+    4.1 ms	[chart code] draw client/src/components/chart/tools/fibRetracement.tsx:60
+    4.1 ms	[other] Oee client/src/lib/indicatorCompute.ts:572
+
+chart-perf-symbol-switch-away-desktop.cpuprofile: busy 505 ms, idle 74 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	19.5 ms	4%
+  react	23.7 ms	5%
+  other	461.5 ms	91%
+  time-to-position	0.6 ms	0.12%
+    335.0 ms	[other] (program)
+    19.0 ms	[other] (garbage collector)
+    10.1 ms	[chart code] tk client/src/components/ChartPanel.tsx:104
+    7.2 ms	[other] Oee client/src/lib/indicatorCompute.ts:572
+    6.6 ms	[other] Ha client/src/lib/indicatorCompute.ts:562
+    5.9 ms	[other] (anonymous) client/src/state/worker.ts:81
+    4.4 ms	[other] Ite client/src/lib/chartTypes.ts:98
+    4.2 ms	[other] (anonymous) client/src/lib/useScrollView.ts:9
+
+chart-perf-symbol-switch-back-desktop.cpuprofile: busy 453 ms, idle 51 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	50.3 ms	11%
+  react	11.6 ms	3%
+  other	390.6 ms	86%
+  time-to-position	1.2 ms	0.26%
+    265.8 ms	[other] (program)
+    30.2 ms	[other] (garbage collector)
+    10.7 ms	[chart code] Th client/src/components/ChartPanel.tsx:609
+    6.7 ms	[other] Ha client/src/lib/indicatorCompute.ts:562
+    6.4 ms	[other] (anonymous) client/src/state/worker.ts:81
+    6.4 ms	[other] getBoundingClientRect (native) in I client/src/components/usePaneLegends.ts:154
+    4.5 ms	[other] Oee client/src/lib/indicatorCompute.ts:572
+    4.0 ms	[other] ct client/src/lib/format.ts:53
+
+chart-perf-tf-1d-to-1h-desktop.cpuprofile: busy 355 ms, idle 62 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	21.5 ms	6%
+  react	10.7 ms	3%
+  other	322.5 ms	91%
+  time-to-position	0.6 ms	0.16%
+    224.2 ms	[other] (program)
+    7.6 ms	[other] getBoundingClientRect (native) in I client/src/components/usePaneLegends.ts:154
+    7.3 ms	[other] Oee client/src/lib/indicatorCompute.ts:572
+    6.6 ms	[other] (anonymous) client/src/state/worker.ts:81
+    5.9 ms	[other] Ha client/src/lib/indicatorCompute.ts:562
+    5.4 ms	[other] (garbage collector)
+    4.8 ms	[other] ike client/src/lib/vwap.ts:150
+    3.5 ms	[chart code] (anonymous) client/src/components/ChartPanel.tsx:782
+
+chart-perf-tf-1h-to-1d-desktop.cpuprofile: busy 706 ms, idle 94 ms
+  lightweight-charts	0.3 ms	0%
+  chart code	16.6 ms	2%
+  react	8.8 ms	1%
+  other	680.7 ms	96%
+  time-to-position	0.0 ms	0.00%
+    577.2 ms	[other] (program)
+    12.4 ms	[other] getBoundingClientRect (native) in I client/src/components/usePaneLegends.ts:154
+    10.0 ms	[other] Ite client/src/lib/chartTypes.ts:98
+    9.6 ms	[other] (anonymous) client/src/state/worker.ts:81
+    7.3 ms	[other] Oee client/src/lib/indicatorCompute.ts:572
+    6.5 ms	[other] Ha client/src/lib/indicatorCompute.ts:562
+    5.8 ms	[other] (garbage collector)
+    5.3 ms	[chart code] fillText (native) in la client/src/components/chart/tools/fibLevels.ts:20

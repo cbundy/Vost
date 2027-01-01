@@ -1,0 +1,54 @@
+commit f854a067bd4a7a0ad3a81269bae619f971ff2712
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 42 s
+page: CHART_PERF_PATH=/webgl6
+filtered: CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 23 scripts of the source map build equal client/dist
+
+chart-perf-crosshair-desktop.cpuprofile: busy 864 ms, idle 249 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	138.7 ms	16%
+  react	2.3 ms	0%
+  other	722.0 ms	84%
+  time-to-position	3.6 ms	0.41%
+    348.5 ms	[other] (program)
+    29.6 ms	[other] wasm-function[2931]
+    22.2 ms	[other] wasm-function[4037]
+    19.4 ms	[other] getPaneState node_modules/kline-orderbook-chart/dist/chart-engine.mjs:796
+    16.1 ms	[chart code] gM client/src/components/chart/tools/textBox.ts:48
+    15.8 ms	[other] wasm-function[3522]
+    15.5 ms	[other] decode (native) in mt node_modules/kline-orderbook-chart/dist/chart_engine.js:14
+    13.0 ms	[other] wasm-function[6250]
+
+chart-perf-pan-desktop.cpuprofile: busy 901 ms, idle 219 ms
+  lightweight-charts	1.2 ms	0%
+  chart code	154.0 ms	17%
+  react	32.6 ms	4%
+  other	713.1 ms	79%
+  time-to-position	4.8 ms	0.53%
+    390.4 ms	[other] (program)
+    16.6 ms	[other] getPaneState node_modules/kline-orderbook-chart/dist/chart-engine.mjs:796
+    13.6 ms	[chart code] fillText (native) in la client/src/components/chart/tools/fibLevels.ts:20
+    11.1 ms	[other] getBoundingClientRect (native) in f client/src/engine/tapedelta/events.ts:21
+    11.1 ms	[other] wasm-function[3522]
+    10.7 ms	[other] get client/src/engine/adapter/overlay.ts:126
+    10.5 ms	[other] wasm-function[2931]
+    9.4 ms	[chart code] measureText (native) in gM client/src/components/chart/tools/textBox.ts:48
+
+chart-perf-zoom-desktop.cpuprofile: busy 460 ms, idle 421 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	81.2 ms	18%
+  react	17.6 ms	4%
+  other	360.4 ms	78%
+  time-to-position	1.8 ms	0.38%
+    272.2 ms	[other] (program)
+    12.9 ms	[chart code] fillText (native) in la client/src/components/chart/tools/fibLevels.ts:20
+    6.4 ms	[other] s client/src/engine/webgl/model/priceFormat.ts:21
+    4.8 ms	[chart code] la client/src/components/chart/tools/fibLevels.ts:20
+    4.0 ms	[other] (anonymous) client/src/components/DrawingToolbar.tsx:56
+    3.6 ms	[other] get node_modules/kline-orderbook-chart/dist/chart-engine.mjs:806
+    3.6 ms	[other] get client/src/engine/adapter/overlay.ts:126
+    3.0 ms	[chart code] (anonymous) client/src/components/chart/drawingPrimitive.ts:463

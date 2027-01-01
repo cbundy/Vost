@@ -1,0 +1,24 @@
+commit f854a067bd4a7a0ad3a81269bae619f971ff2712
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 65 s
+page: CHART_PERF_PATH=/webgl6
+filtered: CHART_PERF_ONLY=heavy:4:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 23 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-heavy-4x-desktop.cpuprofile: busy 1227 ms, idle 28 ms
+  lightweight-charts	1.1 ms	0%
+  chart code	134.7 ms	11%
+  react	24.2 ms	2%
+  other	1067.2 ms	87%
+  time-to-position	3.2 ms	0.26%
+    694.1 ms	[other] (program)
+    31.6 ms	[other] (garbage collector)
+    30.1 ms	[chart code] (anonymous) client/src/components/ChartPanel.tsx:784
+    26.9 ms	[other] Ha client/src/lib/indicatorCompute.ts:562
+    24.4 ms	[other] (anonymous) client/src/state/worker.ts:81
+    20.4 ms	[chart code] fillText (native) in la client/src/components/chart/tools/fibLevels.ts:20
+    14.2 ms	[other] s client/src/engine/webgl/model/priceFormat.ts:21
+    14.2 ms	[other] Ite client/src/lib/chartTypes.ts:98
