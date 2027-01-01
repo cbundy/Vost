@@ -449,7 +449,9 @@ async function measureChart(ctx: ScenarioContext, pagePath: string, cdp: CDPSess
     if (pagePath === '/webgl6') await page.locator('[data-tapedelta="ready"]').first().waitFor();
     await page.locator(`button[aria-label="Chart data"][title*="${p.bars.toLocaleString('en-US')} bars"]`).waitFor();
     const titles = p.name === 'heavy' ? ['Heavy pine', 'RSI', 'MACD', 'BB 20', 'VWAP', 'EMA 200'] : ['SMA 20'];
-    for (const title of titles) await page.locator('.chart-main').getByText(title).first().waitFor();
+    // /webgl6 draws no sub panes, so the legends of RSI and MACD are on the page but hidden there.
+    const legend = { state: pagePath === '/webgl6' ? ('attached' as const) : ('visible' as const) };
+    for (const title of titles) await page.locator('.chart-main').getByText(title).first().waitFor(legend);
     await sleep(2000); // Pine results and fonts
     await hold(true);
     await calm();
