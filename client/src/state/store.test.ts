@@ -1058,6 +1058,7 @@ describe('chart registry and flat prefs', () => {
     indicatorDefaults: { ema: { params: { length: 55 }, showOn: ['1d'] } },
     indicatorTemplates: { ema: [{ name: 'Swing', params: { length: 21 } }] },
     drawingFavorites: ['ray', 'eraser'],
+    drawingRecentTools: ['ray', 'measure'],
     intervalFavorites: ['5m', '1d'],
     indicatorFavorites: ['rsi'],
     domSettings: { ...DEFAULT_DOM_SETTINGS, svp: false, theme: 'ocean' },
@@ -1254,20 +1255,21 @@ describe('chart registry and flat prefs', () => {
     const { useStore } = await import('./store');
     track(useStore);
     seedRaw('prefs.v1',
-      JSON.stringify({ ...seed(), drawingFavorites: ['ray', 'nope', 'ray', 7], drawingLastTool: { lines: 'rectangle', shapes: 'rectangle', cursors: 'eraser', annotations: 'priceLabel' }, cursorKind: 'star', favoritesBarPos: { x: 'a', y: 2 } }),
+      JSON.stringify({ ...seed(), drawingFavorites: ['ray', 'nope', 'ray', 7], drawingRecentTools: ['ray', 'eraser', 'cursor.dot', 'nope', 'ray', 7, 'measure'], drawingLastTool: { lines: 'rectangle', shapes: 'rectangle', cursors: 'eraser', annotations: 'priceLabel' }, cursorKind: 'star', favoritesBarPos: { x: 'a', y: 2 } }),
     );
     useStore.getState().init();
     let app = useStore.getState();
     expect(app.drawingFavorites).toEqual(['ray']);
+    expect(app.drawingRecentTools).toEqual(['ray', 'measure']);
     expect(app.drawingLastTool).toEqual({ shapes: 'rectangle', cursor: 'eraser', text: 'priceLabel' });
     expect(app.cursorKind).toBe('cross');
     expect(app.favoritesBarPos).toEqual({ x: 56, y: 12 });
     const old: Record<string, unknown> = seed();
-    for (const k of ['drawingFavorites', 'drawingLastTool', 'cursorKind', 'favoritesBarPos']) delete old[k];
+    for (const k of ['drawingFavorites', 'drawingRecentTools', 'drawingLastTool', 'cursorKind', 'favoritesBarPos']) delete old[k];
     seedRaw('prefs.v1', JSON.stringify(old));
     useStore.getState().init();
     app = useStore.getState();
-    expect([app.drawingFavorites, app.drawingLastTool, app.cursorKind, app.favoritesBarPos]).toEqual([[], {}, 'cross', { x: 56, y: 12 }]);
+    expect([app.drawingFavorites, app.drawingRecentTools, app.drawingLastTool, app.cursorKind, app.favoritesBarPos]).toEqual([[], [], {}, 'cross', { x: 56, y: 12 }]);
   });
 
   it('reads the indicator favorites with sanitising, and old prefs without them load none', async () => {
@@ -1355,6 +1357,17 @@ describe('chart registry and flat prefs', () => {
     expect(useStore.getState().drawingLastTool).toEqual({ lines: 'ray' });
   });
 
+  it('records picked tools as recent, newest first, without cursor kinds', async () => {
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    const s = useStore.getState();
+    for (const key of ['ray', 'text', 'cursor.dot', 'eraser', 'bogus', 'ray']) s.addRecentTool(key);
+    expect(useStore.getState().drawingRecentTools).toEqual(['ray', 'text']);
+    s.flushPersist();
+    expect(stored('prefs.v1').drawingRecentTools).toEqual(['ray', 'text']);
+  });
+
   it('writes prefs.v1 back flat with the same keys, from the chart and the app together', async () => {
     const prefs = seed();
     seedRaw('prefs.v1', JSON.stringify(prefs));
@@ -1375,6 +1388,7 @@ describe('chart registry and flat prefs', () => {
     expect(saved.timeZone).toBe('Asia/Tehran');
     expect(saved.buildTimeframes).toBe(true);
     expect(saved.drawingFavorites).toEqual(['ray', 'eraser']);
+    expect(saved.drawingRecentTools).toEqual(['ray', 'measure']);
     expect(saved.drawingLastTool).toEqual({ lines: 'ray', cursor: 'cursor.dot' });
     expect(saved.cursorKind).toBe('dot');
     expect(saved.glyphArmed).toEqual({ emoji: '1f600' });

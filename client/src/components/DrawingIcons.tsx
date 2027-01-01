@@ -18,6 +18,14 @@ export function Svg({ children }: { children: ReactNode }) {
   );
 }
 
+/** The tool search's magnifier, drawn at the rail's size (toolbar reference, still 0137-20). */
+export const ToolSearchIcon = () => (
+  <Svg>
+    <circle cx="11" cy="11" r="8" />
+    <path d="M21 21l-4.3-4.3" />
+  </Svg>
+);
+
 export const CursorIcon = () => (
   <Svg>
     <path d="M5 3l14 7-6 2-2 6z" />

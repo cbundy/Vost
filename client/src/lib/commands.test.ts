@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { afterEachCleanup, stubStorage, track } from '../state/stateTestKit';
 import type { Command, CommandActions, CommandSource } from './commands';
+import { labelScore, rankByLabel } from './labelRank';
 
 afterEach(afterEachCleanup);
 
@@ -151,5 +152,17 @@ describe('ranking', () => {
     expect(last.title).toBe('Look at a market');
     expect(last.commands.map((c) => c.id)).toEqual(['market:demo:DEMO', 'market:binance:DEMOUSDT']);
     expect(sections.filter((s) => s.title === 'Look at a market')).toHaveLength(1);
+  });
+});
+
+describe('label ranking', () => {
+  it('scores a label start, then a word start, then a substring', () => {
+    expect(['Fib Channel', 'Trend-Based Fib Time', 'Confibulator', 'Rectangle'].map((l) => labelScore(l, 'FIB'))).toEqual([0, 1, 2, null]);
+  });
+
+  it('orders matches best first, then in list order, and keeps all of them with nothing typed', () => {
+    const items = ['Confib', 'Pitch fib', 'Fib B', 'Nothing', 'Fib A'];
+    expect(rankByLabel(' fib ', items, (s) => s)).toEqual(['Fib B', 'Fib A', 'Pitch fib', 'Confib']);
+    expect(rankByLabel('', items, (s) => s)).toEqual(items);
   });
 });
