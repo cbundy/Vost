@@ -3,9 +3,9 @@
 A `ChartEngine` on [Vela](https://github.com/LuxAlgo/Vela) (`@luxalgo/vela`, Apache-2.0, pinned to 0.11.13).
 `index.ts` exports `createVelaChart` and `createSeriesMarkers`. Nothing in the app loads it yet.
 
-Vela draws the market series, and the adapter holds everything else: series of every type on any pane and price
-scale, with the panes and scales themselves. Drawing the further series' lines, bars and fills is the next part; how it
-draws is in [the probe](../../../../docs/spikes/vela/README.md).
+Vela draws the market series, and the adapter holds and draws everything else: series of every type on any pane and
+price scale, with the panes and scales themselves. Why it draws on canvases of its own is in
+[the probe](../../../../docs/spikes/vela/README.md).
 
 ## What is covered
 
@@ -13,16 +13,28 @@ draws is in [the probe](../../../../docs/spikes/vela/README.md).
 
 | Section | Done by Vela and the adapter (native) | Done through the shared overlay | Not yet |
 |---|---|---|---|
-| Module | `createChart`, the six series definitions, `ColorType.Solid`, `CrosshairMode.Normal`, `MismatchDirection`, `PriceScaleMode` | none | `createSeriesMarkers` and the rest |
+| Module | `createChart`, the six series definitions, `ColorType.Solid`, `LineStyle`, `LineType`, `CrosshairMode.Normal`, `MismatchDirection`, `PriceScaleMode` | none | `createSeriesMarkers` and the rest |
 | Chart | `addSeries` on any pane, `removeSeries`, `addPane`, `removePane`, `panes`, `paneSize`, `priceScale(id, paneIndex)`, `timeScale`, `applyOptions`, `options`, `takeScreenshot`, crosshair and click subscriptions, `setCrosshairPosition`, `clearCrosshairPosition` | `remove` (its check attaches a primitive) | custom series |
 | Chart options | every entry | none | |
 | Time scale | every entry | none | |
 | Price scale | every entry | none | the left price scale's axis |
-| Series | data, coordinates, formatter, options, subscriptions, `priceScale`, `getPane` | none | price lines, primitives, markers |
-| Series options | `priceScaleId`, `priceFormat`, `autoscaleInfoProvider`, `visible`, `base`, `baseValue`, `lastValueVisible`, `title` | none | the looks of further series |
+| Series | data, coordinates, formatter, options, subscriptions, `priceScale`, `getPane` | none | custom price lines, primitives, markers |
+| Series options | `priceScaleId`, `priceFormat`, `autoscaleInfoProvider`, `visible`, `base`, `baseValue`, `lastValueVisible`, `title`, colours (also per bar), line looks, point markers, the price line, `crosshairMarkerVisible` (all on further series) | none | `baseLine*`, `hitTestTolerance` |
 | Pane | every entry | none | |
 
 What is not done throws `... is not implemented yet in the Vela adapter`.
+
+## Further series
+
+Every series Vela does not draw is drawn by the adapter (`seriesLayer.ts`) on two canvases of its own in Vela's plot:
+
+- The shapes and price lines go on a canvas under Vela's axes, labels and crosshair, clipped to each pane. They are the
+  WebGL engine's meshes (`../webgl/geometry`, from the same inputs, `../webgl/seriesViews.ts`), which `paint.ts` fills
+  on a 2D context: one path per flat colour, and a linear gradient for each area or baseline fill.
+- The crosshair markers of Line, Area and Baseline series go on a canvas over Vela's crosshair.
+
+Both are drawn anew after every data paint of Vela's (data, options, pan, zoom, scale and pane changes), and the
+markers on every pointer move. `takeScreenshot` has the shapes and, as the library's, leaves the crosshair out.
 
 ## The market series
 
@@ -71,9 +83,9 @@ this engine needs the next parts.
   the edges, margins included.
 - Panes: they touch, without the library's 1 px between them, and their heights are not whole pixels. `setHeight`,
   `moveTo`, `swapPanes` and `setPreserveEmptyPane` are not done.
-- Series: further series have no lines, bars or fills yet. On the market series per-bar colours, price line colour, width
-  and style, line style and type, point markers and `crosshairMarkerVisible` are not applied. `data()` leaves whitespace
-  out. `setSeriesOrder` is not done.
+- Series: further series are all drawn above the market series Vela draws, whatever order they were added in. On the
+  market series per-bar colours, price line colour, width and style, line style and type, point markers and
+  `crosshairMarkerVisible` are not applied. `data()` leaves whitespace out. `setSeriesOrder` is not done.
 - Events: nothing is ever reported as hovered.
 - Interaction is Vela's: touch gestures, the flick's decay and the drag of a price axis feel as Vela's do.
   `handleScroll`, `handleScale` and `kineticScroll.touch` switch them; a mouse drag never flicks.
@@ -97,5 +109,7 @@ member that moved).
   `setLoading`, `dataDblClick`, `paintData`, `computeScales`, `handlePointerMove`, `handleClick`, `applyViewport`,
   `applyConfig`, `applyFeature`, `setManualScale`, `setHolderAuto`, `beginPricePan`, `ensurePane`, `removePane`,
   `setPaneHeightWeight`, `setExternalCrosshair`, `screenshotCanvas`.
+- `seriesLayer.ts`: `createPlotCanvas` for the adapter's two canvases, put in `plot` before `chromeCanvas` and after
+  `cursorCanvas` and sized as `dataCanvas`; `canvasPile` is wrapped so that a screenshot has the series.
 - `chart.ts`: the chart's `orchestrator.setBarSeries` and `orchestrator.applyBar`. Vela is given no data provider, so
   its market load never ends and never replaces these bars.

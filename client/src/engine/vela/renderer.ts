@@ -69,6 +69,12 @@ export interface RendererInternals {
   };
   scheduler: { level: number; flushNow(level: number): void; invalidate(level: number): void };
   chromeCanvas: HTMLCanvasElement;
+  /** The crosshair's canvas. */
+  cursorCanvas: HTMLCanvasElement;
+  /** A canvas sized, styled and watched as Vela's own in `plot`. */
+  createPlotCanvas(): HTMLCanvasElement;
+  /** The canvases under the axes, which a screenshot draws in this order. */
+  canvasPile(): HTMLCanvasElement[];
   chrome: {
     render(...args: unknown[]): void;
     /** The price labels Vela has put on the pane's axis. */

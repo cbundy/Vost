@@ -31,6 +31,7 @@ import { Panes, type AdapterPane } from './panes';
 import { applyScaleOptions, createPriceScale, holdScale, priceToY, scaleEdges, yToPrice } from './priceScale';
 import { adapterRenderer, type RendererInternals, type Size, type VelaPane } from './renderer';
 import { ChartSeries, type Definition, type SeriesContext } from './series';
+import { createSeriesLayer, type SeriesLayer } from './seriesLayer';
 import { createTimeScale } from './timeScale';
 
 type SeriesApi = ISeriesApi<SeriesType, Time>;
@@ -66,6 +67,8 @@ function createChart(
   let observed: Size | null = null;
   let disposed = false;
   let mounted = false;
+  /** Draws the series Vela does not. */
+  let layer: SeriesLayer | null = null;
   /** Every series, in the order they were added. */
   let all: ChartSeries[] = [];
   /** The series whose bars are Vela's market data. */
@@ -169,7 +172,9 @@ function createChart(
     interaction: () => options,
     touching: () => pointer?.pointerType === 'touch',
     painted() {
-      if (mounted && !disposed) timeScale.report();
+      if (!mounted || disposed) return;
+      layer?.paint();
+      timeScale.report();
     },
     fit,
     fitted,
@@ -195,6 +200,7 @@ function createChart(
     pans: (y) => panes.under(y)?.model.priceScale('right')!.options().autoScale === false,
     pointerMoved(x, y) {
       if (!mounted) return;
+      layer?.setCrosshair('pointer');
       if (x === null || y === null) return moved.fire(param(null));
       magnet(x, y);
       if (moved.size) moved.fire(param({ x, y }, pointer));
@@ -558,6 +564,7 @@ function createChart(
     const right = pane.model.priceScale('right')!;
     const onPricePane = pane === panes.list[0] ? yToPrice(renderer(), right, y, right.firstValue()) : null;
     renderer().setExternalCrosshair(data!.slots[index].bar.time, onPricePane);
+    layer?.setCrosshair(data!.slots[index].bar.time);
     moved.fire(param({ x: renderer().coords.logicalToX(index), y: top + y }));
   }
 
@@ -657,6 +664,14 @@ function createChart(
     },
   });
   mounted = true;
+  layer = createSeriesLayer({
+    renderer: renderer(),
+    panes,
+    options: () => options,
+    timeline: market,
+    visibleRange,
+    drawnByVela,
+  });
   panes.sync();
   apply();
   resize();
@@ -730,7 +745,10 @@ function createChart(
     subscribeClick: (handler: Handler) => clicked.subscribe(handler),
     unsubscribeClick: (handler: Handler) => clicked.unsubscribe(handler),
     setCrosshairPosition: (price, time, series) => setCrosshairPosition(price, time, series as SeriesApi),
-    clearCrosshairPosition: () => renderer().setExternalCrosshair(null),
+    clearCrosshairPosition() {
+      renderer().setExternalCrosshair(null);
+      layer?.setCrosshair('none');
+    },
     addCustomSeries: notImplemented('addCustomSeries'),
     removeSeries: (series) => removeSeries(series as SeriesApi),
     addPane(preserveEmptyPane) {
