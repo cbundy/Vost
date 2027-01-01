@@ -2,14 +2,16 @@
   "renderer": "webgl",
   "screenshotColours": 50,
   "inked": {
-    "borderUp": 1257,
-    "borderDown": 686,
-    "wickUp": 1284,
-    "wickDown": 175,
-    "dashed": 2133,
-    "stepped": 5447,
-    "curved": 5662,
-    "area": 3786
+    "borderUp": 1123,
+    "borderDown": 561,
+    "wickUp": 960,
+    "wickDown": 130,
+    "dashed": 2097,
+    "stepped": 5230,
+    "curved": 5470,
+    "area": 3759,
+    "above": 1393,
+    "below": 2990
   },
   "visible": {
     "from": 87.75,
@@ -21,15 +23,19 @@
   "panes": [
     {
       "width": 747,
-      "height": 190
+      "height": 142
     },
     {
       "width": 747,
-      "height": 190
+      "height": 142
     },
     {
       "width": 747,
-      "height": 189
+      "height": 142
+    },
+    {
+      "width": 747,
+      "height": 142
     }
   ],
   "regions": [
@@ -50,9 +56,15 @@
       "pane": 2,
       "x": 10,
       "y": 6
+    },
+    {
+      "kind": "pane",
+      "pane": 3,
+      "x": 10,
+      "y": 6
     }
   ],
-  "y104": 93.92914424820381,
+  "y104": 70.19967622760495,
   "roundTrip104": 104,
   "brandMarkOptions": {
     "visible": true,

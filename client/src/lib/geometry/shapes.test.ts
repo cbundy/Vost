@@ -91,6 +91,33 @@ describe('arrow mark', () => {
     expect(inRect(r, { x: 12, y: 5 }, 3)).toBe(true);
     expect(inRect(null, { x: 0, y: 0 })).toBe(false);
   });
+  it('points a left mark at the point with its body to the right, and mirrors it for a right mark', () => {
+    const left = arrowMarkOutline(tip, 'left');
+    expect(left).toHaveLength(7);
+    expect(left[0]).toEqual(tip);
+    for (const q of left.slice(1)) {
+      expect(q.x).toBeGreaterThan(tip.x);
+      expect(q.x).toBeLessThanOrEqual(tip.x + MARK.LENGTH);
+      expect(Math.abs(q.y - tip.y)).toBeLessThanOrEqual(MARK.HEAD_W / 2);
+    }
+    expect(Math.max(...left.map((q) => q.x))).toBe(tip.x + MARK.LENGTH);
+    expect(Math.max(...left.map((q) => q.y)) - Math.min(...left.map((q) => q.y))).toBe(MARK.HEAD_W);
+    /* Clockwise on screen (y down), as the top mark is: a positive shoelace area. */
+    const area = (o: { x: number; y: number }[]) => o.reduce((n, a, i) => n + a.x * o[(i + 1) % o.length].y - o[(i + 1) % o.length].x * a.y, 0);
+    expect(area(arrowMarkOutline(tip, 'up'))).toBeGreaterThan(0);
+    expect(area(left)).toBeGreaterThan(0);
+    const key = (o: { x: number; y: number }[]) => o.map((q) => `${q.x},${q.y}`).sort();
+    expect(key(arrowMarkOutline(tip, 'right'))).toEqual(key(left.map((q) => ({ x: 2 * tip.x - q.x, y: q.y }))));
+  });
+  it('puts a left or right label beyond the tail, centred on the point\'s height', () => {
+    const left = arrowMarkLabelRect(tip, 'left', 30, 14);
+    expect(left.x).toBeGreaterThan(tip.x + MARK.LENGTH);
+    expect(left.y + left.h / 2).toBe(tip.y);
+    const right = arrowMarkLabelRect(tip, 'right', 30, 14);
+    expect(right.x + right.w).toBeLessThan(tip.x - MARK.LENGTH);
+    expect(right.y + right.h / 2).toBe(tip.y);
+    expect(tip.x - (right.x + right.w)).toBe(left.x - tip.x);
+  });
 });
 
 describe('polyline hit', () => {

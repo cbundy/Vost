@@ -51,36 +51,36 @@ export function pointInPolygon(p: Pt, poly: readonly Pt[], tolerance = 0): boole
 /** Pixel size of an arrow mark: the head is `HEAD_W` wide and `HEAD_H` long, the shaft `SHAFT_W` wide, the whole arrow `LENGTH` long. */
 export const MARK = { HEAD_W: 16, HEAD_H: 10, SHAFT_W: 6, LENGTH: 22 } as const;
 
-export type MarkDirection = 'up' | 'down';
+export type MarkDirection = 'up' | 'down' | 'left' | 'right';
+
+/** From the tip towards the tail, as a unit step on screen: an "up" mark's body is below its tip, a "left" mark's to its right. */
+const MARK_TAIL: Record<MarkDirection, Pt> = { up: { x: 0, y: 1 }, down: { x: 0, y: -1 }, left: { x: 1, y: 0 }, right: { x: -1, y: 0 } };
 
 /**
- * The outline of an arrow mark with its tip at `tip`: an "up" mark points up and sits below the point, a "down" mark
- * points down and sits above it. Seven points, clockwise from the tip.
+ * The outline of an arrow mark with its tip at `tip`, pointing `dir`: its body trails the other way, so an "up" mark
+ * sits below the point and a "left" mark to the right of it. Seven points, from the tip round the head and shaft.
  */
 export function arrowMarkOutline(tip: Pt, dir: MarkDirection): Pt[] {
-  const s = dir === 'up' ? 1 : -1;
+  const t = MARK_TAIL[dir];
   const { HEAD_W, HEAD_H, SHAFT_W, LENGTH } = MARK;
   const hw = HEAD_W / 2;
   const sw = SHAFT_W / 2;
-  return [
-    { x: tip.x, y: tip.y },
-    { x: tip.x + hw, y: tip.y + s * HEAD_H },
-    { x: tip.x + sw, y: tip.y + s * HEAD_H },
-    { x: tip.x + sw, y: tip.y + s * LENGTH },
-    { x: tip.x - sw, y: tip.y + s * LENGTH },
-    { x: tip.x - sw, y: tip.y + s * HEAD_H },
-    { x: tip.x - hw, y: tip.y + s * HEAD_H },
-  ];
+  /* `along` runs from the tip to the tail, `across` is square to it. */
+  const at = (across: number, along: number): Pt =>
+    t.x === 0 ? { x: tip.x + across, y: tip.y + t.y * along } : { x: tip.x + t.x * along, y: tip.y - across };
+  return [at(0, 0), at(hw, HEAD_H), at(sw, HEAD_H), at(sw, LENGTH), at(-sw, LENGTH), at(-sw, HEAD_H), at(-hw, HEAD_H)];
 }
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
 const LABEL_GAP = 4;
 
-/** The box of a label (`w` by `h`) beyond an arrow mark's tail: below an "up" mark, above a "down" mark, centred on the point. */
+/** The box of a label (`w` by `h`) beyond an arrow mark's tail (below an "up" mark, right of a "left" one), centred on the point across the arrow. */
 export function arrowMarkLabelRect(tip: Pt, dir: MarkDirection, w: number, h: number): Rect {
-  const y = dir === 'up' ? tip.y + MARK.LENGTH + LABEL_GAP : tip.y - MARK.LENGTH - LABEL_GAP - h;
-  return { x: tip.x - w / 2, y, w, h };
+  const t = MARK_TAIL[dir];
+  /* From the tip to the label's centre: past the tail and the gap, then half the label. */
+  const reach = MARK.LENGTH + LABEL_GAP;
+  return { x: tip.x + t.x * (reach + w / 2) - w / 2, y: tip.y + t.y * (reach + h / 2) - h / 2, w, h };
 }
 
 /** The box of a label (`w` by `h`) at the arrow marker's tail, pushed away from the tip; null for equal points. */
