@@ -3,8 +3,19 @@
  * The adapter on the real FerroChart, beyond the shared checks: calls made before FerroChart is ready, the times on both
  * sides of it, and what it does for entries whose shared check needs more than this adapter gives yet.
  */
-import init, { FerroChart } from '@ferrochart/core';
-import { CandlestickSeries, LineSeries, type IChartApi, type MouseEventParams, type Time, type UTCTimestamp } from 'lightweight-charts';
+import init, { FerroChart, type PluginCommand } from '@ferrochart/core';
+import {
+  AreaSeries,
+  CandlestickSeries,
+  CrosshairMode,
+  LineSeries,
+  LineType,
+  PriceScaleMode,
+  type IChartApi,
+  type MouseEventParams,
+  type Time,
+  type UTCTimestamp,
+} from 'lightweight-charts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { coreOf, createFerroChart, whenReady } from './chart';
 import { ferroChartSurface } from './surface';
@@ -481,6 +492,193 @@ describe('what the shared checks do not reach yet', () => {
     // The last series takes its scale with it, which a handle kept from before says too.
     expect(() => scale.options()).toThrow("no price scale 'volume'");
     expect(() => chart.priceScale('volume')).toThrow("no price scale 'volume'");
+    chart.remove();
+  });
+});
+
+describe('the series looks the adapter draws', () => {
+  type Command = PluginCommand;
+  const of = <T extends Command['type']>(commands: Command[], type: T) =>
+    commands.filter((c): c is Extract<Command, { type: T }> => c.type === type);
+  const paneId = (chart: IChartApi, index = 0) => coreOf(chart).panes[index].id!;
+  /** What the pane's layer built in the frames since the last take; undefined if it was not built. */
+  const built = (chart: IChartApi, pane = 0) => dom.takeCommands().get(paneId(chart, pane));
+  /** FerroChart's options of the adapter's series. */
+  const ferro = (chart: IChartApi, index = 0) => coreOf(chart).series[index].handle!.options() as Record<string, any>;
+  const xs = (command: { points: ({ x: number; y: number } | [number, number])[] }) =>
+    command.points.map((p) => (Array.isArray(p) ? p : ([p.x, p.y] as const)));
+  /** The crosshair's dots: the circles with a ring. */
+  const dots = (commands: Command[]) => of(commands, 'icon').filter((icon) => icon.border);
+  const top = (chart: IChartApi, pane = 0) => coreOf(chart).panes[pane].rect!.y;
+  const data = many(20, line);
+  /** 'transparent', as FerroChart reads it back. */
+  const CLEAR = 'rgba(0, 0, 0, 0)';
+
+  async function drawn(options: object = {}, chartOptions: object = {}) {
+    const { chart, element } = make(chartOptions);
+    const series = chart.addSeries(LineSeries, options);
+    series.setData(data);
+    await dom.flush();
+    return { chart, element, series };
+  }
+  /** Runs `op` and gives what the pane then built. */
+  async function after(chart: IChartApi, op: () => void, pane = 0) {
+    dom.takeCommands();
+    op();
+    await dom.flush();
+    return built(chart, pane);
+  }
+  /** Where the series' value at a bar is on the canvas. */
+  const at = (chart: IChartApi, series: { priceToCoordinate(price: number): number | null }, bar: number, value = data[bar].value) =>
+    [chart.timeScale().timeToCoordinate(time(bar))!, top(chart) + series.priceToCoordinate(value)!] as const;
+  const passes = (path: readonly (readonly [number, number])[], [x, y]: readonly [number, number]) =>
+    path.some(([px, py]) => Math.abs(px - x) < 0.1 && Math.abs(py - y) <= 1);
+
+  it('hides FerroChart’s line for a curve of its own, and gives it back', async () => {
+    const { chart, series } = await drawn({ color: '#123456' });
+    expect(ferro(chart).color).toBe('#123456');
+
+    const curved = (await after(chart, () => series.applyOptions({ lineType: LineType.Curved })))!;
+    expect(ferro(chart).color).toBe(CLEAR);
+    const [curve] = of(curved, 'polyline');
+    expect(curve.color).toBe('#123456');
+    for (const bar of [0, 7, 19]) expect(passes(xs(curve), at(chart, series, bar)), `bar ${bar}`).toBe(true);
+
+    const straight = (await after(chart, () => series.applyOptions({ lineType: LineType.Simple })))!;
+    expect(ferro(chart).color).toBe('#123456');
+    expect(of(straight, 'polyline')).toEqual([]);
+    chart.remove();
+  });
+
+  it('turns FerroChart’s fills off under a curve, and draws its own', async () => {
+    const { chart } = make();
+    const series = chart.addSeries(AreaSeries, { topColor: '#112233', bottomColor: '#445566' });
+    series.setData(data);
+    const straight = await after(chart, () => {});
+    expect(ferro(chart)).toMatchObject({ topFill: '#112233', bottomFill: '#445566' });
+    expect(of(straight ?? [], 'polygon')).toEqual([]);
+
+    const curved = (await after(chart, () => series.applyOptions({ lineType: LineType.Curved })))!;
+    expect(ferro(chart)).toMatchObject({ color: CLEAR, topFill: CLEAR, bottomFill: CLEAR });
+    expect(of(curved, 'polygon').length).toBeGreaterThan(0);
+    chart.remove();
+  });
+
+  it('keeps the markers of a hidden line', async () => {
+    const { chart } = await drawn();
+    const commands = (await after(chart, () => coreOf(chart).series[0].api.applyOptions({ lineVisible: false, pointMarkersVisible: true })))!;
+    expect(ferro(chart).color).toBe(CLEAR);
+    expect(of(commands, 'polyline')).toEqual([]);
+    expect(of(commands, 'icon')).toHaveLength(20);
+    chart.remove();
+  });
+
+  it('takes a series over for a bar’s own colour, and hands it back without', async () => {
+    const { chart } = make();
+    const series = chart.addSeries(CandlestickSeries);
+    series.setData(many(20, ohlc));
+    await dom.flush();
+    expect(ferro(chart).color).toBe('#26a69a');
+
+    const own = (await after(chart, () => series.update({ ...ohlc(20), color: '#123456' } as never)))!;
+    expect(ferro(chart)).toMatchObject({ color: CLEAR, downColor: CLEAR });
+    // Every candle of the series is the adapter's then.
+    expect(new Set(of(own, 'rect').map((r) => r.color))).toEqual(new Set(['#123456', '#26a69a']));
+
+    // Only the colour changes, which FerroChart's own data does not show.
+    const again = (await after(chart, () => series.update({ ...ohlc(20), color: '#654321' } as never)))!;
+    expect(of(again, 'rect').map((r) => r.color)).toContain('#654321');
+
+    const plain = await after(chart, () => series.update(ohlc(20)));
+    expect(ferro(chart).color).toBe('#26a69a');
+    expect(of(plain!, 'rect')).toEqual([]);
+    chart.remove();
+  });
+
+  it('puts the crosshair’s dot at the set bar, and at the pointer’s', async () => {
+    const { chart, element, series } = await drawn();
+    const set = (await after(chart, () => chart.setCrosshairPosition(data[5].value, time(5), series)))!;
+    expect(dots(set)).toHaveLength(1);
+    expect([dots(set)[0].x, dots(set)[0].y]).toEqual([expect.closeTo(at(chart, series, 5)[0], 1), expect.closeTo(at(chart, series, 5)[1], 1)]);
+
+    const pointer = canvasPointer(() => element.querySelector('canvas')!);
+    const [x] = at(chart, series, 12);
+    const moved = (await after(chart, () => pointer.move(x, 100)))!;
+    expect(dots(moved).map((dot) => dot.x)).toEqual([expect.closeTo(x, 1)]);
+    // Within the same bar nothing has to be built again.
+    expect(await after(chart, () => pointer.move(x + 1, 110))).toBeUndefined();
+    const next = (await after(chart, () => pointer.move(at(chart, series, 13)[0], 110)))!;
+    expect(dots(next).map((dot) => dot.x)).toEqual([expect.closeTo(at(chart, series, 13)[0], 1)]);
+
+    expect(dots((await after(chart, () => series.applyOptions({ crosshairMarkerVisible: false })))!)).toEqual([]);
+    series.applyOptions({ crosshairMarkerVisible: true });
+    expect(dots((await after(chart, () => chart.applyOptions({ crosshair: { mode: CrosshairMode.Hidden } })))!)).toEqual([]);
+    chart.remove();
+  });
+
+  it('draws a series of another scale where that scale has it', async () => {
+    const { chart } = await drawn();
+    const other = chart.addSeries(LineSeries, { priceScaleId: 'other', lineType: LineType.Curved });
+    other.setData(many(20, (i) => ({ time: time(i), value: 5000 - i * i })));
+    other.priceScale().applyOptions({ scaleMargins: { top: 0.6, bottom: 0.05 } });
+    const commands = (await after(chart, () => {}, 0)) ?? (await after(chart, () => coreOf(chart).invalidate()))!;
+    const height = chart.paneSize(0).height;
+    for (const bar of [0, 9, 19]) {
+      const point = at(chart, other, bar, 5000 - bar * bar);
+      expect(point[1]).toBeGreaterThan(height * 0.55);
+      expect(of(commands, 'polyline').some((curve) => passes(xs(curve), point)), `bar ${bar}`).toBe(true);
+    }
+    const priced = of(commands, 'line').map((l) => l.y1);
+    expect(priced).toContainEqual(expect.closeTo(at(chart, other, 19, 5000 - 361)[1], 0));
+    chart.remove();
+  });
+
+  it('draws the last value line itself, and never FerroChart’s', async () => {
+    const { chart, series } = await drawn({ priceLineColor: '#123456', priceLineWidth: 2 });
+    expect(ferro(chart).priceLineVisible).toBe(false);
+    const shown = (await after(chart, () => coreOf(chart).invalidate()))!;
+    const [, y] = at(chart, series, 19);
+    expect(of(shown, 'line')).toMatchObject([{ color: '#123456', width: 2, dash: 'dashed', y1: expect.closeTo(y, 0) }]);
+
+    const hidden = (await after(chart, () => series.applyOptions({ priceLineVisible: false })))!;
+    expect(of(hidden, 'line')).toEqual([]);
+    expect(ferro(chart).priceLineVisible).toBe(false);
+    series.applyOptions({ priceLineVisible: true });
+    expect(of((await after(chart, () => series.applyOptions({ visible: false })))!, 'line')).toEqual([]);
+    chart.remove();
+  });
+
+  it('draws a series of a second pane in that pane’s layer', async () => {
+    const { chart } = await drawn();
+    const below = chart.addSeries(LineSeries, { lineType: LineType.Curved, color: '#123456' }, 1);
+    below.setData(data);
+    await dom.flush();
+    dom.takeCommands();
+    coreOf(chart).invalidate();
+    await dom.flush();
+    const layers = dom.takeCommands();
+    expect(of(layers.get(paneId(chart, 0))!, 'polyline')).toEqual([]);
+    const [curve] = of(layers.get(paneId(chart, 1))!, 'polyline');
+    expect(xs(curve).every(([, y]) => y >= top(chart, 1))).toBe(true);
+    chart.remove();
+  });
+
+  it('follows a pan on a held scale of percentages, which are measured from the bar at the left', async () => {
+    const { chart } = make();
+    const series = chart.addSeries(LineSeries, { pointMarkersVisible: true });
+    const rising = many(100, (i) => ({ time: time(i), value: 100 + i }));
+    series.setData(rising);
+    chart.priceScale('right').applyOptions({ mode: PriceScaleMode.Percentage });
+    chart.timeScale().setVisibleLogicalRange({ from: 0, to: 20 });
+    await dom.flush();
+    chart.priceScale('right').setAutoScale(false);
+    await dom.flush();
+
+    // A move the adapter hears of only with its frame, which is built before the bar at the left is looked at again.
+    const commands = (await after(chart, () => chart.timeScale().scrollToRealTime()))!;
+    const markers = of(commands, 'icon');
+    const [x, y] = at(chart, series, 95, rising[95].value);
+    expect(markers.find((m) => Math.abs(m.x - x) < 0.1)?.y).toBeCloseTo(y, 1);
     chart.remove();
   });
 });
