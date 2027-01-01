@@ -14,7 +14,7 @@ export const drawingForecast: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Forecast and Projection: the forecast follows a press-drag-release, the projection takes three clicks, each shows handles and axis labels when selected and is resized by a handle, the settings dialogs and a restyle, three seeded forecasts (a past target reached shows Success, a past target missed shows Failure, a future target shows no verdict) checked against the maths on the same bars, then a reload and a timeframe change; at 390 px both are placed by taps',
+    'Forecast, Projection and Sector: the forecast follows a press-drag-release, the projection and the sector take three clicks, the sector is reshaped by a handle and restyled, each shows handles and axis labels when selected and is resized by a handle, the settings dialogs and a restyle, three seeded forecasts (a past target reached shows Success, a past target missed shows Failure, a future target shows no verdict) checked against the maths on the same bars, then a reload and a timeframe change; at 390 px all three are placed by taps',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -24,14 +24,16 @@ export const drawingForecast: Scenario = {
       if (!ok) throw new Error(`check failed: ${label} ${detail}`);
     };
     const consoleErrors: string[] = [];
-    page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+    // The browser logs every 404, and a settings document nobody has saved yet answers one.
+    const unsaved = (url: string, text: string) => url.includes('/api/settings/') && text.includes('status of 404');
+    page.on('console', (m) => m.type() === 'error' && !unsaved(m.location().url, m.text()) && consoleErrors.push(m.text()));
     page.on('pageerror', (e) => consoleErrors.push(String(e)));
     const narrow = ctx.viewport === 'narrow';
     const stored = async () => {
       await page.waitForTimeout(700);
       return (await storedDrawings(ctx)) as Stored[];
     };
-    const mine = async () => (await stored()).filter((d) => d.tool === 'forecast' || d.tool === 'projection');
+    const mine = async () => (await stored()).filter((d) => d.tool === 'forecast' || d.tool === 'projection' || d.tool === 'sector');
     const box = async () => {
       const b = await page.locator('.chart-container').boundingBox();
       if (!b) throw new Error('chart container has no box');
@@ -91,7 +93,59 @@ export const drawingForecast: Scenario = {
       await ctx.screenshot('projection-placed');
     });
 
+    // apex, first edge and second direction, clear of the forecast and the projection
+    // (on a phone, further in from the price axis)
+    const s1 = await at({ x: narrow ? 0.52 : 0.7, y: 0.75 });
+    const s2 = await at({ x: narrow ? 0.76 : 0.86, y: 0.75 });
+    const s3 = await at({ x: narrow ? 0.58 : 0.74, y: 0.55 });
+    const sectorNow = async () => (await mine()).find((d) => d.tool === 'sector')!;
+    await ctx.step('Sector: three clicks place it', async () => {
+      await pickTool('Sector');
+      await tap(s1);
+      if (!narrow) {
+        await page.mouse.move(s2.x, s2.y, { steps: 4 });
+        await ctx.screenshot('sector-first-edge');
+      }
+      await tap(s2);
+      if (!narrow) {
+        await page.mouse.move(s3.x, s3.y, { steps: 4 });
+        await ctx.screenshot('sector-preview');
+      }
+      await tap(s3);
+      const list = (await mine()).filter((d) => d.tool === 'sector');
+      check('one sector with three anchors', list.length === 1 && list[0].anchors.length === 3, JSON.stringify(list));
+      await ctx.screenshot('sector-placed');
+    });
+
     if (!narrow) {
+      await ctx.step('Sector: selected, reshaped by a handle and restyled', async () => {
+        const onEdge = { x: (s1.x + s2.x) / 2, y: s1.y };
+        await page.mouse.click(onEdge.x, onEdge.y);
+        await ctx.screenshot('sector-selected');
+        const before = await sectorNow();
+        await page.mouse.move(s3.x, s3.y);
+        await page.mouse.down();
+        await page.mouse.move(s3.x - 110, s3.y + 20, { steps: 6 });
+        await page.mouse.up();
+        const after = await sectorNow();
+        check('the sector\'s third point moved, the centre and radius stayed', JSON.stringify(after.anchors.slice(0, 2)) === JSON.stringify(before.anchors.slice(0, 2)) && JSON.stringify(after.anchors[2]) !== JSON.stringify(before.anchors[2]), JSON.stringify([before.anchors, after.anchors]));
+        await ctx.screenshot('sector-reshaped');
+        await page.mouse.dblclick(onEdge.x, onEdge.y);
+        await dialog.waitFor();
+        check('sector titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Sector settings');
+        for (const label of ['Line colour', 'Line width', 'Fill colour', 'Fill opacity']) {
+          check(`sector offers ${label}`, (await dialog.getByText(label, { exact: true }).count()) > 0);
+        }
+        check('sector offers no text setting', (await dialog.getByText(/Text colour|Font size/).count()) === 0);
+        await ctx.screenshot('sector-settings');
+        await dialog.getByLabel('Line width').fill('3');
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        check('the sector\'s width is stored', (await sectorNow()).style?.width === 3);
+        await page.mouse.click(f1.x, (await box()).y + 40);
+        await ctx.screenshot('sector-restyled');
+      });
+
       await ctx.step('select shows handles and axis labels; a handle resizes the forecast', async () => {
         const mid = { x: (f1.x + f2.x) / 2, y: (f1.y + f2.y) / 2 };
         await page.mouse.click(mid.x, mid.y);
@@ -178,7 +232,7 @@ export const drawingForecast: Scenario = {
         await pickTool('Forecast');
         await tap(await at({ x: 0.3, y: 0.85 }));
         await tap(await at({ x: 0.65, y: 0.6 }));
-        { const list = await mine(); check('two forecasts and a projection are stored', list.length === 3, JSON.stringify(list.map((d) => d.tool))); }
+        { const list = await mine(); check('two forecasts, a projection and a sector are stored', list.length === 4, JSON.stringify(list.map((d) => d.tool))); }
         await ctx.screenshot('tapped');
       });
     }

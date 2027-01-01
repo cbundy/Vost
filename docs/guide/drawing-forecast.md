@@ -1,6 +1,6 @@
 # Forecasting and measuring tools
 
-The **Forecasting** family of the [drawing rail](drawings.md) holds the **Long Position**, **Short Position**, **Forecast**, **Projection**, **Bar Pattern** and **Ghost Feed** tools (the Forecasting section) and the **Price Range**, **Date Range** and **Date and Price Range** tools (the Ranges section, [below](#measurers)). The temporary **Measure** has its own button on the rail and is described in [Drawings](drawings.md#tools).
+The **Forecasting** family of the [drawing rail](drawings.md) holds the **Long Position**, **Short Position**, **Forecast**, **Ghost Feed**, **Bar Pattern**, **Sector** and **Projection** tools (the Forecasting section) and the **Price Range**, **Date Range** and **Date and Price Range** tools (the Ranges section, [below](#measurers)). The temporary **Measure** has its own button on the rail and is described in [Drawings](drawings.md#tools).
 
 ## Positions
 
@@ -133,6 +133,20 @@ Settings (defaults in brackets): **Up colour** (green), **Down colour** (red), *
 ![The Ghost Feed settings](../evidence/drawing-bars/drawing-bars-ghost-settings-desktop.png)
 
 Bar patterns and ghost feeds are saved on the server and survive a reload, a zoom, a pan and a timeframe change; **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo every change.
+
+## Sector
+
+A sector is a filled circular wedge, for marking out a fan of directions from one point. Pick **Sector** and click three points: the centre, a point that sets the radius and the first edge, then a point in the direction of the second edge (how far away you click does not matter). The wedge always spans the short way round between the two edges, and its preview follows the pointer before the third click. On a phone, tap the three points.
+
+![A sector placed by three clicks](../evidence/drawing-forecast/drawing-forecast-sector-placed-desktop.png)
+
+Click an edge, the arc or the filled area to select it: a handle shows at each of the three points, with their prices and times on the axes. Drag a handle to reshape the wedge, or drag the wedge to move it. With a fill opacity of 0 only the edges and the arc can be clicked.
+
+![A selected sector](../evidence/drawing-forecast/drawing-forecast-sector-selected-desktop.png)
+
+Settings: **Line colour**, **Line width**, **Fill colour** and **Fill opacity**, plus Coordinates and Visibility.
+
+Sectors are saved on the server and survive a reload, a zoom, a pan and a timeframe change; **Ctrl+Z** and **Ctrl+Shift+Z** undo and redo every change.
 
 ## Measurers
 
