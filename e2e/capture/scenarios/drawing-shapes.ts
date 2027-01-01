@@ -13,6 +13,8 @@ const TOOLS: readonly { label: string; id: string; how: 'drag' | 'clicks' | 'cli
   { label: 'Arrow Marker', id: 'arrowMarker', how: 'drag', at: [{ x: 0.65, y: 0.35 }, { x: 0.9, y: 0.2 }] },
   { label: 'Arrow Mark Top', id: 'arrowMarkUp', how: 'click', at: [{ x: 0.1, y: 0.7 }] },
   { label: 'Arrow Mark Bottom', id: 'arrowMarkDown', how: 'click', at: [{ x: 0.5, y: 0.2 }] },
+  { label: 'Arrow Mark Left', id: 'arrowMarkLeft', how: 'click', at: [{ x: 0.53, y: 0.3 }] },
+  { label: 'Arrow Mark Right', id: 'arrowMarkRight', how: 'click', at: [{ x: 0.62, y: 0.47 }] },
   { label: 'Rotated Rectangle', id: 'rotatedRectangle', how: 'drag', at: [{ x: 0.04, y: 0.17 }, { x: 0.2, y: 0.21 }, { x: 0.12, y: 0.31 }] },
   { label: 'Ellipse', id: 'ellipse', how: 'clicks', at: [{ x: 0.3, y: 0.12 }, { x: 0.46, y: 0.12 }, { x: 0.38, y: 0.2 }] },
   { label: 'Triangle', id: 'triangle', how: 'clicks', at: [{ x: 0.7, y: 0.1 }, { x: 0.78, y: 0.2 }, { x: 0.62, y: 0.2 }] },
@@ -21,6 +23,15 @@ const TOOLS: readonly { label: string; id: string; how: 'drag' | 'clicks' | 'cli
   { label: 'Double Curve', id: 'doubleCurve', how: 'clicks', stores: 4, at: [{ x: 0.7, y: 0.82 }, { x: 0.95, y: 0.9 }] },
 ];
 type ToolSpec = (typeof TOOLS)[number];
+
+/** The arrow marks: where on its body (pixels from the point) each is grabbed, and the label typed on it. */
+const MARKS = [
+  { id: 'arrowMarkLeft', grip: { x: 14, y: 0 }, text: 'entry' },
+  { id: 'arrowMarkRight', grip: { x: -14, y: 0 }, text: 'exit' },
+  { id: 'arrowMarkUp', grip: { x: 0, y: 14 }, text: 'buy' },
+  // The selected mark's floating toolbar reaches down over the top of a "down" mark, so it is grabbed near its tip.
+  { id: 'arrowMarkDown', grip: { x: 0, y: -6 }, text: 'sell' },
+] as const;
 
 /** The point-by-point tools: where (canvas fractions) each is placed, clear of the shapes above. */
 const PATH_AT = [{ x: 0.12, y: 0.85 }, { x: 0.25, y: 0.78 }, { x: 0.38, y: 0.87 }, { x: 0.52, y: 0.8 }, { x: 0.66, y: 0.88 }];
@@ -35,7 +46,7 @@ export const drawingShapes: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'The shape tools (Circle, Arrow, Arrow Marker, Arrow Mark Top, Arrow Mark Bottom, Path, Polyline, Rotated Rectangle, Ellipse, Triangle, Arc, Curve, Double Curve, Brush, Highlighter): draw each (clicks, press-drag-release or taps) with a live preview, check an arrow mark lands on a bar time and stays on one when dragged sideways, select with handles, resize the circle, restyle in settings including a label on the marker and a mark, place a Path and a Polyline point by point (ended by double-click or double tap, a click on the first point or Enter; Backspace removes a point, Escape cancels), drag one point or the body, undo and redo, reload and a timeframe change',
+    'The shape tools (Circle, Arrow, Arrow Marker, Arrow Mark Left, Arrow Mark Right, Arrow Mark Top, Arrow Mark Bottom, Path, Polyline, Rotated Rectangle, Ellipse, Triangle, Arc, Curve, Double Curve, Brush, Highlighter): draw each (clicks, press-drag-release or taps) with a live preview, check an arrow mark lands on a bar time and stays on one when dragged sideways, select with handles, resize the circle, restyle in settings including a label on the marker and a mark, place a Path and a Polyline point by point (ended by double-click or double tap, a click on the first point or Enter; Backspace removes a point, Escape cancels), drag one point or the body, undo and redo, reload and a timeframe change',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -103,6 +114,19 @@ export const drawingShapes: Scenario = {
     await ctx.step('open app', () => page.goto('/'));
     await ctx.waitForChart();
 
+    if (!narrow) {
+      // Anchors snap to bar times, and the checks below grab drawings at pixels worked out from where they were clicked:
+      // zoom out so that a snap moves a point only a few pixels.
+      await ctx.step('zoom out to narrow bars', async () => {
+        const p = await at({ x: 0.5, y: 0.5 });
+        await page.mouse.move(p.x, p.y);
+        for (let i = 0; i < 10; i++) {
+          await page.mouse.wheel(0, 400);
+          await page.waitForTimeout(150);
+        }
+      });
+    }
+
     for (const [i, t] of TOOLS.entries()) {
       await ctx.step(`draw ${t.label}${narrow ? ' by taps' : ` (${t.how})`}`, async () => {
         await draw(t);
@@ -113,7 +137,7 @@ export const drawingShapes: Scenario = {
     }
 
     await ctx.step('arrow marks sit on a bar time', async () => {
-      for (const id of ['arrowMarkUp', 'arrowMarkDown']) {
+      for (const { id } of MARKS) {
         const d = await one(id);
         check(`${id} is on a bar time`, await onBar(d.anchors[0].time), String(d.anchors[0].time));
       }
@@ -147,12 +171,12 @@ export const drawingShapes: Scenario = {
         await page.keyboard.press('Control+Shift+z');
       });
 
-      for (const id of ['arrowMarkUp', 'arrowMarkDown'] as const) {
+      for (const { id, grip, text } of MARKS) {
         const t = TOOLS.find((x) => x.id === id)!;
         await ctx.step(`${t.label}: dragged sideways it stays on a bar time, label set in settings`, async () => {
           await page.keyboard.press('Escape');
           const p = await at(t.at[0]);
-          const grab = { x: p.x, y: p.y + (id === 'arrowMarkUp' ? 14 : -14) };
+          const grab = { x: p.x + grip.x, y: p.y + grip.y };
           await drag(grab, { x: grab.x + 37, y: grab.y });
           const d = await one(id);
           check(`${t.label} still on a bar time after a drag`, await onBar(d.anchors[0].time), String(d.anchors[0].time));
@@ -162,11 +186,11 @@ export const drawingShapes: Scenario = {
           check('titled for the tool', (await dialog.getByRole('heading').textContent()) === `${t.label} settings`);
           await dialog.getByRole('tab', { name: 'Text', exact: true }).click();
           check('OK is enabled with no label', await dialog.getByRole('button', { name: 'OK' }).isEnabled());
-          await dialog.locator('textarea').fill(id === 'arrowMarkUp' ? 'buy' : 'sell');
+          await dialog.locator('textarea').fill(text);
           await ctx.screenshot(`settings-${id}`);
           await dialog.getByRole('button', { name: 'OK' }).click();
           await dialog.waitFor({ state: 'hidden' });
-          check(`${t.label} keeps its label`, (await one(id)).text === (id === 'arrowMarkUp' ? 'buy' : 'sell'));
+          check(`${t.label} keeps its label`, (await one(id)).text === text);
           await page.keyboard.press('Control+z');
           check('undo removes the label', (await one(id)).text === undefined);
           await page.keyboard.press('Control+Shift+z');
@@ -437,7 +461,8 @@ export const drawingShapes: Scenario = {
       const b = (await stored()).find((x) => x.tool === 'brush');
       check('Brush stored with 2 to 200 anchors', !!b && b.anchors.length >= 2 && b.anchors.length <= 200, String(b?.anchors.length));
       await pickTool('Highlighter');
-      await stroke(wave(0.12, 0.45, 0.12, 0.03, 50), 'preview-highlighter');
+      // On a narrow screen the legend's buttons cover the top of the chart.
+      await stroke(wave(0.12, 0.45, narrow ? 0.3 : 0.12, 0.03, 50), 'preview-highlighter');
       const h = (await stored()).find((x) => x.tool === 'highlighter');
       check('Highlighter stored with 2 to 200 anchors', !!h && h.anchors.length >= 2 && h.anchors.length <= 200, String(h?.anchors.length));
       await ctx.screenshot('drawn-brushes');
@@ -496,7 +521,7 @@ export const drawingShapes: Scenario = {
       await page.reload();
       await ctx.waitForChart();
       await page.waitForTimeout(500);
-      check('sixteen drawings after reload', (await stored()).length === 16);
+      check('eighteen drawings after reload', (await stored()).length === 18);
       const strokes = (await stored()).filter((x) => x.tool === 'brush' || x.tool === 'highlighter');
       check('both strokes keep 2 to 200 points', strokes.length === 2 && strokes.every((x) => x.anchors.length >= 2 && x.anchors.length <= 200), strokes.map((x) => x.anchors.length).join());
       const box = (x: Stored) => JSON.stringify(x.anchors);

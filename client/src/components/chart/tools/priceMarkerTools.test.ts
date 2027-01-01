@@ -33,7 +33,7 @@ describe.each(tools)('$id', (tool) => {
   });
   it('is registered in rail order in its section', () => {
     const ids = TOOLS.filter((t) => t.section === section).map((t) => t.id);
-    expect(ids).toEqual(tool === flagMark ? ['arrowMarker', 'arrow', 'arrowMarkUp', 'arrowMarkDown', 'flagMark'] : ['priceLabel', 'priceNote', 'signpost', 'comment']);
+    expect(ids).toEqual(tool === flagMark ? ['arrowMarker', 'arrow', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark'] : ['priceLabel', 'priceNote', 'signpost', 'comment']);
   });
   it('labels the axes only while selected', () => {
     const anchors = [{ time: 1, price: 5 }, { time: 2, price: 6 }].slice(0, tool.anchors as number);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { smoothPath } from '../../../lib/geometry/freehand';
 import { resolveStyle } from '../../../lib/drawingStyle';
 import { arrow } from './arrow';
-import { arrowMarkDown, arrowMarkUp } from './arrowMark';
+import { arrowMarkDown, arrowMarkLeft, arrowMarkRight, arrowMarkUp } from './arrowMark';
 import { arrowMarker } from './arrowMarker';
 import { circle } from './circle';
 import { brush, highlighter } from './brush';
@@ -42,9 +42,9 @@ describe('registry', () => {
     const of = (group: string) => TOOLS.filter((t) => t.group === group).map((t) => t.id);
     expect(of('brush')).toEqual(['brush', 'highlighter', 'path']);
     expect(of('shapes')).toEqual(['rectangle', 'rotatedRectangle', 'ellipse', 'circle', 'triangle', 'polyline', 'arc', 'curve', 'doubleCurve']);
-    expect(of('arrows')).toEqual(['arrowMarker', 'arrow', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']);
-    expect([...CAPTION_TOOLS].sort()).toEqual(['arrowMarkDown', 'arrowMarkUp', 'arrowMarker', 'priceNote', 'signpost']);
-    expect(TOOLS.filter((t) => t.barTime).map((t) => t.id)).toEqual(['ghostFeed', 'barsPattern', 'anchoredVwap', 'fixedRangeVolumeProfile', 'anchoredVolumeProfile', 'arrowMarkUp', 'arrowMarkDown', 'flagMark', 'signpost', 'measure']);
+    expect(of('arrows')).toEqual(['arrowMarker', 'arrow', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']);
+    expect([...CAPTION_TOOLS].sort()).toEqual(['arrowMarkDown', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarker', 'priceNote', 'signpost']);
+    expect(TOOLS.filter((t) => t.barTime).map((t) => t.id)).toEqual(['ghostFeed', 'barsPattern', 'anchoredVwap', 'fixedRangeVolumeProfile', 'anchoredVolumeProfile', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark', 'signpost', 'measure']);
   });
 });
 
@@ -113,7 +113,7 @@ describe('arrow marker', () => {
 describe('arrow marks', () => {
   const tip = [{ x: 100, y: 100 }];
   it('are one anchor on a bar time with a Text tab', () => {
-    for (const t of [arrowMarkUp, arrowMarkDown]) {
+    for (const t of [arrowMarkLeft, arrowMarkRight, arrowMarkUp, arrowMarkDown]) {
       expect(t.anchors).toBe(1);
       expect(t.barTime).toBe(true);
       expect(t.caption).toBe(true);
@@ -126,6 +126,23 @@ describe('arrow marks', () => {
     expect(arrowMarkUp.hit(tip, { x: 100, y: 85 }, view(arrowMarkUp))).toBe(false);
     expect(arrowMarkDown.hit(tip, { x: 100, y: 85 }, view(arrowMarkDown))).toBe(true);
     expect(arrowMarkDown.hit(tip, { x: 100, y: 115 }, view(arrowMarkDown))).toBe(false);
+  });
+  it('left sits right of the point, right left of it, and neither above or below its head', () => {
+    for (const [t, s] of [[arrowMarkLeft, 1], [arrowMarkRight, -1]] as const) {
+      const hit = (dx: number, dy = 0) => t.hit(tip, { x: 100 + s * dx, y: 100 + dy }, view(t), 2);
+      expect([hit(15), hit(9, 4), hit(-5), hit(27), hit(15, 12)]).toEqual([true, true, false, false, false]);
+    }
+  });
+  it('left and right are hit on their label beyond the tail', () => {
+    for (const [t, s] of [[arrowMarkLeft, 1], [arrowMarkRight, -1]] as const) {
+      const p = { x: 100 + s * 35, y: 100 };
+      expect(t.hit(tip, p, view(t))).toBe(false);
+      expect(t.hit(tip, p, view(t, 'buy'))).toBe(true);
+      expect(t.hit(tip, { x: 100 - s * 35, y: 100 }, view(t, 'buy'))).toBe(false);
+    }
+  });
+  it('left and right start in the accent colour, top green and bottom red', () => {
+    expect([arrowMarkLeft, arrowMarkRight, arrowMarkUp, arrowMarkDown].map((t) => view(t).style.color)).toEqual(['accent', 'accent', 'green', 'red']);
   });
   it('are hit on their label beyond the tail', () => {
     expect(arrowMarkUp.hit(tip, { x: 100, y: 135 }, view(arrowMarkUp))).toBe(false);
