@@ -33,16 +33,18 @@ const breaking = (broken: (chart: IChartApi) => void): ConformanceHarness => ({
 });
 
 /** The titles of the checks that fail, each of which must say which entry it was. */
-function failing(harness: ConformanceHarness, adapter = engine, rows = entries): string[] {
-  return conformanceChecks(harness, adapter, rows).flatMap((check) => {
+async function failing(harness: ConformanceHarness, adapter = engine, rows = entries): Promise<string[]> {
+  const failed: string[] = [];
+  // One after the other: the checks share the emulator.
+  for (const check of conformanceChecks(harness, adapter, rows)) {
     try {
-      check.run();
-      return [];
+      await check.run();
     } catch (error) {
       if (check.title.includes('`')) expect((error as Error).message.startsWith(`${check.title}: `)).toBe(true);
-      return [check.title];
+      failed.push(check.title);
     }
-  });
+  }
+  return failed;
 }
 
 function check(title: string, harness = sound, adapter = engine, rows = entries) {
@@ -87,52 +89,52 @@ function replace(object: Loose, wanted: (name: string) => boolean, make: (real: 
 const inSection = (section: string) => keys.filter((_, i) => entries[i].section === section);
 
 describe('the conformance suite fails, naming the entry', () => {
-  it('when the engine has no such method', () => {
+  it('when the engine has no such method', async () => {
     const harness = breaking((chart) => void ((chart as Loose).removePane = undefined));
-    expect(failing(harness)).toEqual(['`removePane`']);
+    expect(await failing(harness)).toEqual(['`removePane`']);
   });
 
-  it('when provides leaves the entry out', () => {
+  it('when provides leaves the entry out', async () => {
     const provides = allNative();
     delete provides['`fitContent`'];
-    expect(() => check('`fitContent`', sound, { ...engine, provides }).run()).toThrow("`fitContent`: missing from the adapter's provides");
-    expect(() => check('`panes`', sound, { ...engine, provides }).run()).not.toThrow();
+    await expect(check('`fitContent`', sound, { ...engine, provides }).run()).rejects.toThrow("`fitContent`: missing from the adapter's provides");
+    await expect(check('`panes`', sound, { ...engine, provides }).run()).resolves.toBeUndefined();
   });
 
-  it('when provides names an entry API.md does not have', () => {
+  it('when provides names an entry API.md does not have', async () => {
     const provides = { ...allNative(), '`makeCoffee`': 'native' as const };
-    expect(() => check('provides names only entries of API.md', sound, { ...engine, provides }).run()).toThrow('`makeCoffee`');
-    expect(() => check('provides names only entries of API.md').run()).not.toThrow();
+    await expect(check('provides names only entries of API.md', sound, { ...engine, provides }).run()).rejects.toThrow('`makeCoffee`');
+    await expect(check('provides names only entries of API.md').run()).resolves.toBeUndefined();
   });
 
-  it('when API.md has a row the suite has no probe for, however it is provided', () => {
+  it('when API.md has a row the suite has no probe for, however it is provided', async () => {
     const rows = [...entries, ...parseApiEntries('## Chart\n| Entry | Owner |\n|---|---|\n| `makeCoffee` | #813 |')];
     for (const provision of ['native', 'overlay'] as const) {
       const adapter = { ...engine, provides: { ...allNative(), '`makeCoffee`': provision } };
       const added = check('`makeCoffee`', sound, adapter, rows);
-      expect(added.run).toThrow('`makeCoffee`: API.md has this entry, but the conformance suite has no probe for it');
+      await expect(added.run()).rejects.toThrow('`makeCoffee`: API.md has this entry, but the conformance suite has no probe for it');
     }
   });
 
-  it('runs an overlay entry through the overlay, which gives what the engine lacks', () => {
+  it('runs an overlay entry through the overlay, which gives what the engine lacks', async () => {
     const provides = { ...allNative(), '`createPriceLine`': 'overlay' as const };
     const adapter: EngineAdapter = { ...engine, createChart: (container, options) => withoutOverlayEntries(createChart(container, options)), provides };
-    expect(() => check('`createPriceLine`', sound, adapter).run()).not.toThrow();
-    expect(() => check('`createPriceLine`', sound, { ...adapter, provides: allNative() }).run()).toThrow('the stand-in engine has no createPriceLine');
+    await expect(check('`createPriceLine`', sound, adapter).run()).resolves.toBeUndefined();
+    await expect(check('`createPriceLine`', sound, { ...adapter, provides: allNative() }).run()).rejects.toThrow('the stand-in engine has no createPriceLine');
   });
 
-  it('when the overlay does not deliver an overlay entry', () => {
+  it('when the overlay does not deliver an overlay entry', async () => {
     // A surface that places nothing: the overlay then draws on no pane.
     const blind: SurfaceFor = (chart, container) => ({ ...surfaceFromChart(chart, container), panes: () => [] });
     const provides = { ...allNative(), '`attachPrimitive`': 'overlay' as const };
-    expect(() => check('`attachPrimitive`', sound, { ...engine, provides, overlaySurface: blind }).run()).toThrow('`attachPrimitive`: ');
-    expect(() => check('`attachPrimitive`', sound, { ...engine, provides }).run()).not.toThrow();
+    await expect(check('`attachPrimitive`', sound, { ...engine, provides, overlaySurface: blind }).run()).rejects.toThrow('`attachPrimitive`: ');
+    await expect(check('`attachPrimitive`', sound, { ...engine, provides }).run()).resolves.toBeUndefined();
   });
 
-  it('when an overlay entry is not one the overlay gives', () => {
+  it('when an overlay entry is not one the overlay gives', async () => {
     const provides = { ...allNative(), '`removePane`': 'overlay' as const };
     const harness = breaking((chart) => void ((chart as Loose).removePane = undefined));
-    expect(failing(harness, { ...engine, provides })).toEqual(['`removePane`']);
+    expect(await failing(harness, { ...engine, provides })).toEqual(['`removePane`']);
   });
 
   it('has a probe for each entry and none besides', () => {
@@ -141,7 +143,7 @@ describe('the conformance suite fails, naming the entry', () => {
 });
 
 describe('the probes are not satisfied by an engine that', () => {
-  it('ignores the options it is given', () => {
+  it('ignores the options it is given', async () => {
     const harness = breaking((chart) =>
       everyObject(chart, (object) =>
         // An empty change stays, which the suite asks a repaint with.
@@ -149,7 +151,7 @@ describe('the probes are not satisfied by an engine that', () => {
       ),
     );
     const notByApplyOptions = ['per-bar colours in data items', '`priceScaleId`'];
-    expect(failing(harness)).toEqual(
+    expect(await failing(harness)).toEqual(
       expect.arrayContaining([
         ...inSection('Chart options'),
         ...inSection('Series options').filter((key) => !notByApplyOptions.includes(key)),
@@ -162,27 +164,27 @@ describe('the probes are not satisfied by an engine that', () => {
     );
   });
 
-  it('never unsubscribes', () => {
+  it('never unsubscribes', async () => {
     const harness = breaking((chart) => everyObject(chart, (object) => replace(object, (name) => name.startsWith('unsubscribe'), () => () => {})));
-    expect(failing(harness).sort()).toEqual(keys.filter((key) => key.includes('`unsubscribe')).sort());
+    expect((await failing(harness)).sort()).toEqual(keys.filter((key) => key.includes('`unsubscribe')).sort());
   });
 
-  it('never attaches a primitive', () => {
+  it('never attaches a primitive', async () => {
     const harness = breaking((chart) => everyObject(chart, (object) => replace(object, (name) => name === 'attachPrimitive', () => () => {})));
-    expect(failing(harness)).toEqual(
+    expect(await failing(harness)).toEqual(
       expect.arrayContaining([...inSection('What a primitive is given and asked for'), '`attachPrimitive`', '`detachPrimitive`', '`remove`']),
     );
   });
 
-  it('draws no markers', () => {
+  it('draws no markers', async () => {
     const markers = { setMarkers() {}, markers: () => [], detach() {} };
     const adapter: EngineAdapter = { ...engine, createSeriesMarkers: (() => markers) as Loose };
-    expect(failing(sound, adapter)).toEqual(['`createSeriesMarkers`', 'markers `setMarkers`']);
+    expect(await failing(sound, adapter)).toEqual(['`createSeriesMarkers`', 'markers `setMarkers`']);
   });
 
-  it('leaves its elements behind on remove', () => {
+  it('leaves its elements behind on remove', async () => {
     const harness = breaking((chart) => void (chart.remove = () => {}));
-    expect(failing(harness)).toEqual(['`remove`']);
+    expect(await failing(harness)).toEqual(['`remove`']);
   });
 });
 

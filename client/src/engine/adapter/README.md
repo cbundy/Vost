@@ -44,7 +44,8 @@ and no WebGL: an engine that needs WebGL or WASM stubs that itself. An engine wi
 A harness's `mount(options, engine)` makes the chart with `engine.createChart`, which is the adapter's, wrapped in the
 overlay where the adapter leaves an entry to it. It gives a chart of 800 by 400 pixels with:
 
-- `flush()`: run pending frames and timers until the chart is at rest;
+- `flush()`: run pending frames and timers until the chart is at rest. An engine that starts up asynchronously may
+  return a promise, which the suite waits for (`../ferrochart/conformance.test.ts`);
 - `pointer.move(x, y)` and `pointer.click(x, y)`: the user's mouse over the first pane;
 - `drawnText()`: the texts written on screen since the last call. The suite sees what a chart shows only through this
   (axis and price line labels, titles, marker texts), so an engine that writes text by other means must report it here.

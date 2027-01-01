@@ -1,0 +1,122 @@
+# FerroChart as a chart engine
+
+What was learnt building the base of the adapter in `client/src/engine/ferrochart/` on `@ferrochart/core` 0.9.0
+(#877), and how the rest (#878 on) is to be built.
+
+| Here | What it is |
+|---|---|
+| `probe.mjs` | The real WASM in Node: `node docs/spikes/ferrochart/probe.mjs`; output in `evidence/probe-output.txt` |
+| `browser/` | The adapter under the shared overlay in headless Chromium: `node docs/spikes/ferrochart/browser/run.mjs`; it writes `evidence/adapter-in-chromium.png` and prints `evidence/browser-output.json` |
+
+![The adapter in Chromium: candles, a second pane, an overlay price line, a series title and a set crosshair](evidence/adapter-in-chromium.png)
+
+## 1. Running the real WASM in tests
+
+`testing/ferroDom.ts` in the adapter folder, on top of the kit's `chartDom.ts`:
+
+- `initSync` with the `.wasm` read from `node_modules`.
+- A WebGL2 context that answers without drawing. wgpu needs it to be `instanceof WebGL2RenderingContext` and to give a
+  WebGL 2 version string and plausible limits (a uniform block of 16 KiB or more, an offset alignment of 256).
+- `window` in FerroChart is `globalThis` only if that is `instanceof Window`, which the emulator's is not.
+- Small animation frame ids. FerroChart keeps one in 32 bits; the fake timers' ids do not fit, `cancelAnimationFrame`
+  then misses, and a destroyed chart's frame still runs and throws.
+- A `getBoundingClientRect` for the canvas, as nothing is laid out. FerroChart sizes itself from it.
+- Pointer events need `offsetX` and `offsetY`, which happy-dom does not give and FerroChart's click reads.
+
+The layout, scales, data, events and errors are then the real ones. **The stub cannot show:**
+
+- any pixel: what is drawn, in which colour, or whether a screenshot is blank;
+- any text FerroChart writes itself (axis labels, last value labels, its price lines' titles). It rasterises text
+  inside the WASM and never asks for a 2D context. The harness hears only the text on 2D canvases (the shared overlay)
+  and the text the adapter's own layers hand FerroChart;
+- WebGPU, real layout and resizing.
+
+The browser run covers the first and last in part: Chromium with SwiftShader, WebGL2 only. WebGPU was not run.
+
+**A production build needs `init()`.** The package wraps `FerroChart.create` to load the WASM, but says in its
+`package.json` that it has no side effects, so a Vite build drops the wrapper and `create` fails. The adapter calls
+`init()` itself. Tests cannot see this by themselves (they load the WASM first); a unit test watches for the call.
+
+## 2. Calls made before FerroChart is ready
+
+`createChart` returns at once. Every call that changes the chart is queued and applied in order when FerroChart is
+there. The adapter holds its own options and data, so what it answers before the first frame is:
+
+| Call | Answer |
+|---|---|
+| `data`, `dataByIndex`, `timeToIndex`, series / chart / pane options, `priceFormatter`, `getPane`, `panes` | The adapter's own, final |
+| `timeScale().getVisibleLogicalRange()` / `getVisibleRange()` | A range set outright (`setVisibleLogicalRange`, `setVisibleRange`, `fitContent`) until data or spacing changes it; else null |
+| `timeScale().options()` | The options as given |
+| `priceScale().getVisibleRange()` | A range set outright; else null |
+| `priceScale().options()` | As given |
+| `priceToCoordinate`, `coordinateToPrice`, `timeToCoordinate`, `logicalToCoordinate`, `coordinateToLogical`, `coordinateToTime` | null |
+| `timeScale().width()` / `height()`, `priceScale().width()`, `paneSize` | 0 |
+| `takeScreenshot` | A blank canvas of the size the chart was given |
+| `subscribe*` | Held by the adapter; nothing is lost |
+
+**No answer is possible before the first frame** for a coordinate, a fitted price range, an axis width, or the range
+the chart opens on: they depend on the plot's size and on how wide FerroChart draws its axis labels. lightweight-charts
+answers these at once, so a caller that reads them straight after `setData` on a new chart gets null here. FerroChart
+itself answers nonsense there (a visible range past the data), which the adapter hides.
+
+After the first frame the horizontal answers follow each call at once. The vertical ones (`priceToCoordinate`, a fitted
+range) are those of the last frame, so they trail a `setData` until the next one.
+
+## 3. Pane and axis rectangles
+
+FerroChart reports none. A layer plugin is given the rectangle it draws in on every frame: one layer per pane records
+the pane's, one chart-wide layer records the area of all panes. The price axis is the canvas width less that area, the
+time axis the height less it. The chart-wide layer is also how the adapter hears of a frame (through a microtask, as
+FerroChart must not be called while it builds one). `surface.ts` gives these to the shared overlay.
+
+## 4. Entries FerroChart has no equivalent for
+
+"Own layer" is FerroChart's layer plugin (drawn into its canvas, clipped to the plot). "Own canvas" is a 2D canvas over
+it, as the shared overlay uses.
+
+| `API.md` entry | FerroChart gives | How it is built |
+|---|---|---|
+| Several price scales in a pane, `priceScaleId`, `priceScale(id, paneIndex)` | One scale per pane (an indicator's volume scale aside) | #878, in the adapter: keep the other scale's range itself and map its series' values into the right scale's prices, remapping when either range changes; draw its lines through an own layer or the overlay's custom series. A pane of its own (what FerroChart's compatibility layer does) is not the same chart |
+| `autoscaleInfoProvider`, a primitive's `autoscaleInfo` | `applyPriceScaleOptions({ range })` only | #878: the adapter fits the scale itself (visible bars plus what is asked) and sets the range after each change of range or data, while the scale is set to fit |
+| `localization.timeFormatter`, `timeScale.tickMarkFormatter`, price formatters | No formatter hooks; a precision per series | #878: hide FerroChart's axes (`timeAxis`, `priceAxis`), keep their room with `padding`, and write the labels on an own canvas. The set crosshair's labels use them already |
+| `setCrosshairPosition` at a price | Only a time, through a sync message | **Built**: both lines and their labels on own layers. The labels sit inside the plot, not on the axes |
+| `lineType` Curved | Straight and step lines | #878: a curve as a `polyline` on an own layer, with the series' own line off. Drawn straight today |
+| `pointMarkersVisible` / `pointMarkersRadius` | A `points` series kind | #878: a `points` series beside the line. Not drawn today |
+| `crosshairMarkerVisible` | `crosshairStyle.dot`, one for the chart, on the first series | #878: dots on an own layer at the crosshair's bar. None is drawn today |
+| Series `title` | Nothing | **Built**: text on an own layer at the series' last value, at the plot's right edge |
+| Wick and border colours | `theme.upWick` / `downWick` for the whole chart; no borders | #878: the theme for the main series' wicks; borders and per series or per bar colours need the candles drawn by an own layer or the overlay's custom series |
+| `priceLineColor` / `priceLineWidth` / `priceLineStyle` (the last value line) | `priceLineVisible` only | #878: turn it off and keep a FerroChart price line at the last value, which takes all three |
+| `takeScreenshot` as a sync call | Only async `toBlob` / `toImageBitmap` | **Built**: the canvas is copied to a new one. A WebGL2 context keeps its picture only if made to, so the adapter makes the context first with `preserveDrawingBuffer` (without it Chromium gave one colour). The overlay's drawings are not in it. The WebGPU path is not verified |
+| Series `visible` | Nothing | #878: give FerroChart gaps (`NaN`) for a hidden series, so that its times stay and its values leave the fit. Drawn today |
+
+FerroChart's own price lines have `price`, `color`, `lineWidth`, `lineStyle`, `title` and `axisLabelVisible`, but no
+`lineVisible`, `axisLabelColor` or `axisLabelTextColor`: price lines stay the overlay's unless #878 needs them native.
+
+Options kept and read back but not drawn: `layout.fontFamily`, the pane separator colours, `timeScale.borderColor` (one
+axis line colour, taken from the right price scale), separate vertical grid and crosshair colours, crosshair line width
+and style, `kineticScroll`, single gestures of `handleScroll` / `handleScale` (pan and zoom are each one switch) and
+`timeVisible` / `secondsVisible`. The shared checks for options only read them back, so passing them says no more.
+
+## Shared checks not yet run
+
+The adapter's test runs the entries in `testing/coverage.ts`. Of those #877 was to cover, two are not run, because
+their checks require a feature of the table above that is not built:
+
+- `priceScale(id, paneIndex)` needs a second price scale in a pane;
+- Time scale: `applyOptions` needs `tickMarkFormatter` on the time axis. `barSpacing`, `maxBarSpacing` and
+  `rightOffset` are covered by a unit test instead.
+
+Run through the overlay, and so also checked: `addCustomSeries` and `attachPrimitive` (`remove` and
+`customSeriesDefaultOptions` need them). `series.visible`, `applyOptions` and the other series entries outside the main
+series' data and coordinates are #878's.
+
+## Other differences to know
+
+- FerroChart refuses a whole `setData` for one bar whose high or low does not hold its open and close. The adapter
+  widens the bar it hands over; `data()` still gives the app's.
+- A removed series' times stay on FerroChart's axis until a series is given its data again; the adapter does so.
+- Colour names are refused; the adapter has the canvas turn them into a form FerroChart takes.
+- `maxBarSpacing` is a creation option. A later one holds `barSpacing` set by a call, not the user's zoom.
+- The attribution logo is left as FerroChart shows it (canvases of 320 by 160 and up).
+- For the `ferrochart` loader: call `init()` there too, and throw `ChartEngineUnavailableError` where neither WebGPU
+  nor WebGL2 is to be had.
