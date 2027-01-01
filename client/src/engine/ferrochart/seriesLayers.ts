@@ -5,7 +5,7 @@
  * lightweight-charts'. A polygon here must be convex: FerroChart fills one as a fan from its first point.
  */
 import type { PluginCommand } from '@ferrochart/core';
-import { LineStyle, LineType, PriceLineSource } from 'lightweight-charts';
+import { LineStyle, LineType, type PriceLineSource } from 'lightweight-charts';
 import type { Area } from '../adapter/paneViews';
 import { barRects } from '../webgl/geometry/bars';
 import { candleRects, type RectSink } from '../webgl/geometry/candles';
@@ -36,6 +36,9 @@ type Options = Record<string, any>;
 /** The tallest a band of a gradient is, and the most bands a fill is cut into, which wins on a tall fill. */
 const BAND_HEIGHT = 4;
 const MAX_BANDS = 64;
+
+/** `PriceLineSource.LastVisible`, which is not among the constants the engines take from the library at run time. */
+const LAST_VISIBLE: PriceLineSource = 1;
 
 const hasLine = (kind: DrawnKind) => kind === 'Line' || kind === 'Area' || kind === 'Baseline';
 
@@ -309,7 +312,7 @@ export function priceLine(kind: DrawnKind, options: Options, rows: readonly Row[
   const { rect, dpr } = view;
   const end = rect.x + rect.width;
   const row =
-    options.priceLineSource === PriceLineSource.LastVisible
+    options.priceLineSource === LAST_VISIBLE
       ? rows[lowerBound(rows.length, (i) => view.x(rows[i].time)! <= end) - 1]
       : rows[rows.length - 1];
   const at = row ? view.y(row.close) : null;
