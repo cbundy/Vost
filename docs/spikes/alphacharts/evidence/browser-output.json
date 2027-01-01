@@ -1,0 +1,48 @@
+{
+  "renderer": "webgl",
+  "screenshotColours": 50,
+  "visible": {
+    "from": 25.5,
+    "to": 149
+  },
+  "timeScaleWidth": 747,
+  "priceAxisWidth": 53,
+  "timeAxisHeight": 29,
+  "panes": [
+    {
+      "width": 747,
+      "height": 185
+    },
+    {
+      "width": 747,
+      "height": 185
+    }
+  ],
+  "regions": [
+    {
+      "kind": "pane",
+      "pane": 0,
+      "x": 10,
+      "y": 6
+    },
+    {
+      "kind": "pane",
+      "pane": 1,
+      "x": 10,
+      "y": 6
+    }
+  ],
+  "y104": 91.49657047561018,
+  "roundTrip104": 104,
+  "brandMarkOptions": {
+    "visible": true,
+    "opacity": 1
+  },
+  "library": {
+    "markerBetweenBars": "alphacharts: marker #0 (time 1700000100000) is not on a bar of the series",
+    "valueGap": "value at row 0 is not a finite number",
+    "namedColour": "unsupported colour \"rebeccapurple\": use #rgb, #rrggbb, #rrggbbaa, rgb() or rgba()",
+    "baselineType": "alphacharts: unknown series type \"baseline\""
+  },
+  "errors": []
+}
