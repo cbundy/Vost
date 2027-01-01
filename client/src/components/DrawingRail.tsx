@@ -7,23 +7,28 @@ import {
   entryPressed,
   groupEntry,
   groupPressed,
+  MAGNET_MODES,
   railGroups,
   type CursorKind,
+  type MagnetMode,
   type RailEntry,
   type RailGroup,
 } from '../lib/drawingRail';
 import { IMAGE_TOOL } from '../lib/drawingImages';
+import { eyeState, HIDE_CHOICES, isHiding, type HideTarget } from '../lib/hideMenu';
 import type { ScopeKind } from '../lib/drawings';
 import { IS_MAC } from '../lib/layoutKeys';
 import { entryTip, entryTitle, magnetTitle } from '../lib/railTooltip';
 import { removeItems, type RemoveCounts, type RemoveKind } from '../lib/removeMenu';
 import { DrawingFlyout } from './DrawingFlyout';
 import { DrawingOptionsMenu, PhoneDrawingOptions } from './DrawingOptionsMenu';
-import { MAGNET_MODES, MagnetMenu, type MagnetMode } from './MagnetMenu';
+import { HideMenu } from './HideMenu';
+import { MagnetMenu } from './MagnetMenu';
 import { RailTooltip, useRailSlot } from './RailTooltip';
 import { useLinger } from './railPanel';
 import { RemoveMenu } from './RemoveMenu';
 import {
+  CheckIcon,
   ChevronDownIcon,
   CrossIcon,
   CursorIcon,
@@ -67,8 +72,16 @@ export type DrawingControls = {
   /** Stay in drawing mode. */
   stayMode: boolean;
   onStayMode: () => void;
+  /** Hide all drawings. */
   hidden: boolean;
-  onHidden: () => void;
+  /** Hide onchart indicators. */
+  indicatorsHidden: boolean;
+  /** What a click on the eye hides. */
+  hideTarget: HideTarget;
+  /** A click on the eye. */
+  onEye: () => void;
+  /** A choice picked in the eye's menu. */
+  onHidePick: (target: HideTarget) => void;
   /** Draw by holding. */
   drawByHolding: boolean;
   onDrawByHolding: () => void;
@@ -104,12 +117,14 @@ export { entryTitle };
 /** The magnet's current mode. */
 const magnetMode = (c: Pick<DrawingControls, 'magnet' | 'magnetStrength'>): MagnetMode => (c.magnet ? c.magnetStrength : 'off');
 
+/** The eye's two hides and its target. */
+const eyeFlags = (c: Pick<DrawingControls, 'indicatorsHidden' | 'hidden' | 'hideTarget'>) => ({ indicatorsHidden: c.indicatorsHidden, drawingsHidden: c.hidden, target: c.hideTarget });
+
 /** The toggles under the magnet, on the rail and in the phone menu. */
 function toggleList(c: DrawingControls) {
   return [
     { id: 'stay', label: 'Stay in drawing mode', icon: <StayIcon />, pressed: c.stayMode, onClick: c.onStayMode },
-    { id: 'lock', label: 'Lock all drawings', icon: c.locked ? <LockIcon /> : <UnlockIcon />, pressed: c.locked, onClick: c.onLocked },
-    { id: 'hide', label: 'Hide all drawings', icon: c.hidden ? <EyeOffIcon /> : <EyeIcon />, pressed: c.hidden, onClick: c.onHidden },
+    { id: 'lock', label: 'Lock', icon: c.locked ? <LockIcon /> : <UnlockIcon />, pressed: c.locked, onClick: c.onLocked },
   ];
 }
 
@@ -141,6 +156,23 @@ function RailSwitch({ toggle }: { toggle: Toggle }) {
   );
 }
 
+/** The eye's two hides in the phone menu: named, since one icon could not tell them apart. */
+function renderPhoneHides(c: DrawingControls): ReactNode {
+  return (
+    <div className="menu-hides" role="group" aria-label="Hide">
+      {HIDE_CHOICES.map((h) => {
+        const on = isHiding(eyeFlags(c), h.target);
+        return (
+          <button key={h.target} type="button" className="fly-item opt-item" aria-pressed={on} onClick={() => c.onHidePick(h.target)}>
+            <span className="opt-check">{on && <CheckIcon />}</span>
+            <span className="fly-label">{h.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The switches in the phone menu. */
 function renderPhoneToggles(c: DrawingControls): ReactNode {
   return toggleList(c).map((it) => (
@@ -150,7 +182,42 @@ function renderPhoneToggles(c: DrawingControls): ReactNode {
   ));
 }
 
-/** The trash button: opens the Remove menu (click, or ArrowRight), also with nothing to remove, to show the zero counts. */
+/** A press held on a rail button opens its menu; the click that ends such a press is not a click. */
+function useLongPress(onLongPress: () => void) {
+  const timer = useRef<number | null>(null);
+  const longPressed = useRef(false);
+  const clearTimer = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => clearTimer, []);
+  return {
+    /** Whether this click ends a long press. */
+    swallowClick() {
+      const swallow = longPressed.current;
+      longPressed.current = false;
+      return swallow;
+    },
+    handlers: {
+      onPointerDown(e: React.PointerEvent) {
+        if (e.button !== 0) return;
+        longPressed.current = false;
+        clearTimer();
+        timer.current = window.setTimeout(() => {
+          timer.current = null;
+          longPressed.current = true;
+          onLongPress();
+        }, LONG_PRESS_MS);
+      },
+      onPointerUp: clearTimer,
+      onPointerLeave: clearTimer,
+      onPointerCancel: clearTimer,
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    },
+  };
+}
+
+/** The trash button: opens the Delete menu (click, or ArrowRight), also with nothing to remove, to show the zero counts. */
 function RemoveButton({ c }: { c: DrawingControls }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -176,9 +243,9 @@ function RemoveButton({ c }: { c: DrawingControls }) {
         ref={btnRef}
         type="button"
         className="ghost icon rail-btn"
-        data-tip="Remove"
+        data-tip="Delete"
         {...slot.trigger}
-        aria-label="Remove"
+        aria-label="Delete"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close(false) : openMenu())}
@@ -191,7 +258,7 @@ function RemoveButton({ c }: { c: DrawingControls }) {
       >
         <TrashIcon />
       </button>
-      <RailTooltip slot={slot} tip={{ label: 'Remove', keys: [] }} />
+      <RailTooltip slot={slot} tip={{ label: 'Delete', keys: [] }} />
       {anchor && linger.mounted && !dropped && (
         <RemoveMenu
           key={linger.seq}
@@ -263,8 +330,6 @@ function OptionsButton({ c }: { c: DrawingControls }) {
 function MagnetButton({ c }: { c: DrawingControls }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
-  const timer = useRef<number | null>(null);
-  const longPressed = useRef(false);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const mode = magnetMode(c);
   const [open, setOpen] = useState(false);
@@ -274,11 +339,7 @@ function MagnetButton({ c }: { c: DrawingControls }) {
     setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
     setOpen(true);
   };
-  const clearTimer = () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = null;
-  };
-  useEffect(() => clearTimer, []);
+  const press = useLongPress(openMenu);
   const close = useCallback((restoreFocus: boolean) => {
     setOpen(false);
     if (restoreFocus) btnRef.current?.focus();
@@ -299,26 +360,9 @@ function MagnetButton({ c }: { c: DrawingControls }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
-          if (longPressed.current) {
-            longPressed.current = false;
-            return;
-          }
-          c.onMagnet();
+          if (!press.swallowClick()) c.onMagnet();
         }}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          longPressed.current = false;
-          clearTimer();
-          timer.current = window.setTimeout(() => {
-            timer.current = null;
-            longPressed.current = true;
-            openMenu();
-          }, LONG_PRESS_MS);
-        }}
-        onPointerUp={clearTimer}
-        onPointerLeave={clearTimer}
-        onPointerCancel={clearTimer}
-        onContextMenu={(e) => e.preventDefault()}
+        {...press.handlers}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') {
             e.preventDefault();
@@ -358,12 +402,85 @@ function MagnetButton({ c }: { c: DrawingControls }) {
   );
 }
 
+/** The eye: hides its target or shows everything, a chevron (or long press, ArrowRight) for the menu of both hides. */
+function HideButton({ c }: { c: DrawingControls }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [open, setOpen] = useState(false);
+  const linger = useLinger(open);
+  const slot = useRailSlot(btnRef, open);
+  const openMenu = () => {
+    setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
+    setOpen(true);
+  };
+  const press = useLongPress(openMenu);
+  const close = useCallback((restoreFocus: boolean) => {
+    setOpen(false);
+    if (restoreFocus) btnRef.current?.focus();
+  }, []);
+  const flags = eyeFlags(c);
+  const eye = eyeState(flags);
+
+  return (
+    <div className="rail-group" ref={wrapRef} data-rail-group="hide" style={slot.style} {...slot.slot}>
+      <button
+        ref={btnRef}
+        type="button"
+        className={`ghost icon rail-btn${eye.pressed ? ' active' : ''}`}
+        data-tip={eye.tip}
+        {...slot.trigger}
+        aria-label={eye.label}
+        aria-pressed={eye.pressed}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => {
+          if (!press.swallowClick()) c.onEye();
+        }}
+        {...press.handlers}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            openMenu();
+          }
+        }}
+      >
+        {eye.icon === 'eye' ? <EyeIcon /> : <EyeOffIcon />}
+      </button>
+      <button
+        type="button"
+        className="rail-chevron"
+        aria-label="Open Hide options"
+        {...slot.trigger}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => (open ? close(false) : openMenu())}
+      >
+        <RailChevronIcon />
+      </button>
+      <RailTooltip slot={slot} tip={{ label: eye.tip, keys: [] }} />
+      {anchor && linger.mounted && (
+        <HideMenu
+          key={linger.seq}
+          closing={linger.closing}
+          onGone={linger.gone}
+          anchor={anchor}
+          flags={flags}
+          onPick={(target) => {
+            c.onHidePick(target);
+            close(true);
+          }}
+          onClose={close}
+        />
+      )}
+    </div>
+  );
+}
+
 /** One family on the rail: the button of its last tool, a chevron and, when open, the flyout. */
 function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c: DrawingControls; open: boolean; onOpen: () => void; onClose: () => void }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
-  const timer = useRef<number | null>(null);
-  const longPressed = useRef(false);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const entry = groupEntry(group, c.lastTool);
   const pressed = groupPressed(group, c.tool);
@@ -375,11 +492,7 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
     setAnchor(wrapRef.current?.getBoundingClientRect() ?? null);
     onOpen();
   };
-  const clearTimer = () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = null;
-  };
-  useEffect(() => clearTimer, []);
+  const press = useLongPress(openFlyout);
 
   const close = useCallback(
     (restoreFocus: boolean) => {
@@ -404,26 +517,9 @@ function GroupButton({ group, c, open, onOpen, onClose }: { group: RailGroup; c:
         aria-expanded={open}
         disabled={entryDisabled(entry, c)}
         onClick={() => {
-          if (longPressed.current) {
-            longPressed.current = false;
-            return;
-          }
-          c.onPick(entry);
+          if (!press.swallowClick()) c.onPick(entry);
         }}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          longPressed.current = false;
-          clearTimer();
-          timer.current = window.setTimeout(() => {
-            timer.current = null;
-            longPressed.current = true;
-            openFlyout();
-          }, LONG_PRESS_MS);
-        }}
-        onPointerUp={clearTimer}
-        onPointerLeave={clearTimer}
-        onPointerCancel={clearTimer}
-        onContextMenu={(e) => e.preventDefault()}
+        {...press.handlers}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') {
             e.preventDefault();
@@ -482,6 +578,7 @@ export function DrawingRail(c: DrawingControls) {
       {toggleList(c).map((t) => (
         <RailSwitch key={t.id} toggle={t} />
       ))}
+      <HideButton c={c} />
       <OptionsButton c={c} />
       <RemoveButton c={c} />
     </div>
@@ -617,8 +714,9 @@ export function DrawingMenu(c: DrawingControls) {
           })}
           <div className="rail-divider" role="separator" />
           <div className="menu-switches">{renderPhoneToggles(c)}</div>
+          {renderPhoneHides(c)}
           <PhoneDrawingOptions options={c} />
-          <div className="menu-remove" role="group" aria-label="Remove">
+          <div className="menu-remove" role="group" aria-label="Delete">
             {removeItems(c.removeCounts()).map((it) => (
               <button
                 key={it.kind}

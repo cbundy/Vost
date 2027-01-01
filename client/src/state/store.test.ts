@@ -1021,6 +1021,8 @@ describe('chart registry and flat prefs', () => {
     drawingToolbarAfter: false,
     drawingNewScope: 'layout',
     drawingsHidden: true,
+    indicatorsOnChartHidden: true,
+    hideTarget: 'drawings',
     drawingDefaults: { trendLine: { width: 3 } },
     drawingRecentColors: ['#112233', 'green'],
     indicatorDefaults: { ema: { params: { length: 55 }, showOn: ['1d'] } },
@@ -1073,6 +1075,18 @@ describe('chart registry and flat prefs', () => {
     expect([app.drawingMagnetStrength, app.drawingsLocked, app.drawingStayMode]).toEqual(['strong', true, true]);
     expect([app.drawingDrawByHolding, app.drawingToolbarAfter, app.drawingNewScope]).toEqual([false, false, 'layout']);
     expect([app.sidePanel, app.sidePanelCollapsed, app.drawingMagnet, app.drawingsHidden, app.buildTimeframes]).toEqual(['data', true, true, true, true]);
+    expect([app.indicatorsOnChartHidden, app.hideTarget]).toEqual([true, 'drawings']);
+  });
+
+  it('loads a missing or bad saved eye choice as nothing hidden, with indicators as its target', async () => {
+    for (const bad of [undefined, 'yes', 1]) {
+      vi.resetModules();
+      seedRaw('prefs.v1', JSON.stringify({ ...seed(), indicatorsOnChartHidden: bad, hideTarget: bad }));
+      const { useStore } = await import('./store');
+      track(useStore);
+      useStore.getState().init();
+      expect([useStore.getState().indicatorsOnChartHidden, useStore.getState().hideTarget]).toEqual([false, 'indicators']);
+    }
   });
 
   it('loads a missing or bad saved price scale mode as linear', async () => {
@@ -1618,5 +1632,18 @@ describe('drawing options prefs', () => {
     track(useStore);
     useStore.getState().init();
     expect(read(useStore.getState())).toEqual([false, false, 'all']);
+  });
+
+  it('persists the onchart hide and the eye target and reads them back', async () => {
+    const first = await load({});
+    first.getState().setIndicatorsOnChartHidden(true);
+    first.getState().setHideTarget('drawings');
+    first.getState().flushPersist();
+    expect(stored('prefs.v1')).toMatchObject({ indicatorsOnChartHidden: true, hideTarget: 'drawings' });
+    vi.resetModules();
+    const { useStore } = await import('./store');
+    track(useStore);
+    useStore.getState().init();
+    expect([useStore.getState().indicatorsOnChartHidden, useStore.getState().hideTarget]).toEqual([true, 'drawings']);
   });
 });

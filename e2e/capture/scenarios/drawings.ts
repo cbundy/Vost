@@ -73,7 +73,7 @@ export const drawings: Scenario = {
         check('collapsed at start', (await menuBtn.getAttribute('aria-expanded')) === 'false');
         await menuBtn.tap();
         check('expanded', (await menuBtn.getAttribute('aria-expanded')) === 'true');
-        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text', 'Measure', 'Stay in drawing mode', 'Lock all drawings', 'Hide all drawings', 'Remove 0 Tools', 'Remove All']) {
+        for (const name of ['Cross', 'Trend line', 'Horizontal line', 'Text', 'Measure', 'Stay in drawing mode', 'Lock', 'Hide onchart indicators', 'Hide all drawings', 'Remove 0 Tools', 'Remove All']) {
           check(`menu has ${name}`, await (await pick(name)).isVisible());
         }
         for (const name of ['Off', 'Weak magnet', 'Strong magnet']) {
@@ -239,22 +239,22 @@ export const drawings: Scenario = {
 
     const press = (name: string) => rail.getByRole('button', { name, exact: true });
     const pressed = async (name: string) => await press(name).getAttribute('aria-pressed');
-    const removeItem = (name: string | RegExp) => page.getByRole('menu', { name: 'Remove', exact: true }).getByRole('menuitem', { name, exact: true });
+    const removeItem = (name: string | RegExp) => page.getByRole('menu', { name: 'Delete', exact: true }).getByRole('menuitem', { name, exact: true });
     /** The rail's Remove menu, "Remove N Tools". */
     const removeTools = async () => {
-      await press('Remove').click();
+      await press('Delete').click();
       await removeItem(/^Remove \d+ Tools?$/).click();
     };
 
     await ctx.step('the rail extras: magnet, hide all, delete all', async () => {
-      for (const name of ['Magnet', 'Hide all drawings', 'Remove']) {
-        check(`${name} button has title`, (await press(name).getAttribute('data-tip')) === name);
+      for (const [name, tip] of [['Magnet', 'Magnet: Off'], ['Hide onchart indicators', 'Hide onchart indicators'], ['Delete', 'Delete']]) {
+        check(`${name} button has title`, (await press(name).getAttribute('data-tip')) === tip);
       }
       check('Magnet off at start', (await pressed('Magnet')) === 'false');
-      check('Hide all off at start', (await pressed('Hide all drawings')) === 'false');
-      check('Remove has no aria-pressed', (await press('Remove').getAttribute('aria-pressed')) === null);
-      check('Remove opens a menu', (await press('Remove').getAttribute('aria-haspopup')) === 'menu');
-      await press('Remove').click();
+      check('nothing hidden at start', (await pressed('Hide onchart indicators')) === 'false');
+      check('Delete has no aria-pressed', (await press('Delete').getAttribute('aria-pressed')) === null);
+      check('Delete opens a menu', (await press('Delete').getAttribute('aria-haspopup')) === 'menu');
+      await press('Delete').click();
       check('Remove 0 Tools disabled with no drawings', await removeItem('Remove 0 Tools').isDisabled());
       await page.keyboard.press('Escape');
     });
@@ -267,12 +267,12 @@ export const drawings: Scenario = {
     await ctx.step('magnet snaps a dragged trend line to a bar', async () => {
       await press('Magnet').click();
       check('Magnet pressed', (await pressed('Magnet')) === 'true');
-      check('the first magnet is the weak one', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: weak');
+      check('the first magnet is the weak one', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: Weak magnet');
       // the exact-OHLC checks below are the strong magnet
       await clickChevron(press('Open Magnet modes'));
       await rail.getByRole('menuitemradio', { name: 'Strong magnet', exact: true }).click();
       check('Magnet still pressed', (await pressed('Magnet')) === 'true');
-      check('title names the strong magnet', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: strong');
+      check('title names the strong magnet', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: Strong magnet');
       await pickTool('Trend line');
       const a = await aAt(0.5, 0.4);
       const b = await aAt(0.7, 0.3);
@@ -294,7 +294,8 @@ export const drawings: Scenario = {
 
     await ctx.step('hide all hides, disables the tools and keeps the drawings', async () => {
       const before = await stored();
-      await press('Hide all drawings').click();
+      await clickChevron(press('Open Hide options'));
+      await page.getByRole('menu', { name: 'Hide', exact: true }).getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
       check('Hide all pressed', (await pressed('Hide all drawings')) === 'true');
       check('Trend line disabled', (await toolState('Trend line')).disabled);
       check('Horizontal line disabled', (await toolState('Horizontal line')).disabled);
@@ -313,7 +314,7 @@ export const drawings: Scenario = {
       await page.reload();
       await ctx.waitForChart();
       check('Magnet still pressed', (await pressed('Magnet')) === 'true');
-      check('Magnet strength still strong', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: strong');
+      check('Magnet strength still strong', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: Strong magnet');
       check('Hide all still off', (await pressed('Hide all drawings')) === 'false');
     });
 
@@ -324,7 +325,7 @@ export const drawings: Scenario = {
       page.once('dialog', (d) => void d.accept());
       await removeTools();
       check('storage is empty', (await stored()).length === 0);
-      await press('Remove').click();
+      await press('Delete').click();
       check('Remove 0 Tools disabled again', await removeItem('Remove 0 Tools').isDisabled());
       await page.keyboard.press('Escape');
       await page.keyboard.press('Control+z');

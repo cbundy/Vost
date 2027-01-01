@@ -79,10 +79,10 @@ export const drawingRail: Scenario = {
         check('Ray is listed now', await menu.getByRole('button', { name: 'Ray', exact: true }).isVisible());
         const box = await menu.boundingBox();
         const vp = page.viewportSize()!;
-        const removeGroup = menu.getByRole('group', { name: 'Remove', exact: true });
+        const removeGroup = menu.getByRole('group', { name: 'Delete', exact: true });
         const removeLabels = await removeGroup.getByRole('button').allTextContents();
         check(
-          'the phone menu has the five Remove items',
+          'the phone menu has the five Delete items',
           removeLabels.join() === 'Remove 0 Tools,Remove 2 Indicators,Remove 2 On-chart Indicators,Remove 0 Off-chart Indicators,Remove All',
           removeLabels.join(),
         );
@@ -232,7 +232,7 @@ export const drawingRail: Scenario = {
       await page.waitForTimeout(200);
       await ctx.screenshot('light-menu-row-hover');
       await page.keyboard.press('Escape');
-      for (const [name, shot] of [['Remove', 'light-menu-remove'], ['Drawing options', 'light-menu-options']] as const) {
+      for (const [name, shot] of [['Delete', 'light-menu-remove'], ['Drawing options', 'light-menu-options']] as const) {
         await away();
         await groupBtn(name).click();
         const menu = page.getByRole('menu', { name });
@@ -282,11 +282,40 @@ export const drawingRail: Scenario = {
       const landed = await page.evaluate(() => document.activeElement?.closest('[data-rail-group]')?.getAttribute('data-rail-group') ?? document.activeElement?.tagName);
       check('Tab out of a flyout stays in the rail, after its row', landed === 'lines' || landed === 'fib-gann', `${landed}`);
 
-      await groupBtn('Hide all drawings').click();
+      const tipShot = async (button: string, text: string, shot: string) => {
+        await away();
+        await groupBtn(button).hover();
+        await tip.waitFor();
+        await page.waitForTimeout(200);
+        check(`the ${button} tooltip reads ${text}`, (await tip.locator('span').first().textContent()) === text);
+        await ctx.screenshot(shot);
+      };
+      await tipShot('Lock', 'Lock', 'light-tip-lock');
+      await tipShot('Delete', 'Delete', 'light-tip-delete');
+      await tipShot('Magnet', 'Magnet: Off', 'light-tip-magnet-off');
+      for (const mode of ['Weak magnet', 'Strong magnet']) {
+        await clickChevron(magnetChevron);
+        await magnet.getByRole('menuitemradio', { name: mode, exact: true }).click();
+        await tipShot('Magnet', `Magnet: ${mode}`, `light-tip-magnet-${mode.split(' ')[0].toLowerCase()}`);
+      }
+      await groupBtn('Magnet').click();
+      await tipShot('Hide onchart indicators', 'Hide onchart indicators', 'light-tip-eye');
+
+      const eyeChevron = rail.getByRole('button', { name: 'Open Hide options', exact: true });
+      await away();
+      await clickChevron(eyeChevron);
+      const hide = page.getByRole('menu', { name: 'Hide', exact: true });
+      await hide.waitFor();
+      await page.mouse.move(600, 500);
+      await page.waitForTimeout(300);
+      await ctx.screenshot('light-menu-eye');
+      await hide.getByRole('menuitemcheckbox', { name: 'Hide all drawings', exact: true }).click();
       await away();
       await groupBtn('Trend line').hover();
       await tip.waitFor();
       check('a disabled button still has its tooltip', (await groupBtn('Trend line').isDisabled()) && (await tip.locator('span').first().textContent()) === 'Trend line');
+      await away();
+      await ctx.screenshot('light-eye-pressed');
       await groupBtn('Hide all drawings').click();
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -319,7 +348,7 @@ export const drawingRail: Scenario = {
         check(`${f.label} has aria-pressed`, (await b.getAttribute('aria-pressed')) !== null);
       }
       check('Cross pressed at start', await pressedOf('Cross'));
-      for (const name of ['Magnet', 'Stay in drawing mode', 'Lock all drawings', 'Hide all drawings', 'Drawing options', 'Remove']) check(`${name} stays below the divider`, await groupBtn(name).isVisible());
+      for (const name of ['Magnet', 'Stay in drawing mode', 'Lock', 'Hide onchart indicators', 'Drawing options', 'Delete']) check(`${name} stays below the divider`, await groupBtn(name).isVisible());
     });
     await ctx.screenshot('rail');
 
@@ -332,7 +361,7 @@ export const drawingRail: Scenario = {
       await option(name).click();
     };
     const clearDrawings = async () => {
-      await groupBtn('Remove').click();
+      await groupBtn('Delete').click();
       const item = page.getByRole('menuitem', { name: /^Remove \d+ Tools?$/ });
       if (await item.isDisabled()) return page.keyboard.press('Escape');
       page.once('dialog', (d) => void d.accept());
@@ -412,7 +441,7 @@ export const drawingRail: Scenario = {
       const inCell = async (n: number) => {
         await activate(n);
         const cellRail = cells.nth(n).getByRole('toolbar', { name: 'Drawing tools', exact: true });
-        await cellRail.getByRole('button', { name: 'Remove', exact: true }).click();
+        await cellRail.getByRole('button', { name: 'Delete', exact: true }).click();
         const label = await page.getByRole('menuitem', { name: /^Remove \d+ Tools?$/ }).textContent();
         await page.keyboard.press('Escape');
         return label;
@@ -432,7 +461,7 @@ export const drawingRail: Scenario = {
       await page.mouse.move(2, 2);
       await ctx.screenshot('this-chart-only');
       await activate(0);
-      await cells.nth(0).getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Remove', exact: true }).click();
+      await cells.nth(0).getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click();
       page.once('dialog', (d) => void d.accept());
       await page.getByRole('menuitem', { name: 'Remove 1 Tool', exact: true }).click();
       await page.getByRole('button', { name: 'Select layout' }).click();

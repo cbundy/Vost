@@ -33,7 +33,7 @@ describe('rail tooltip', () => {
   });
 
   it('names the state of the magnet', () => {
-    expect([magnetTitle('off'), magnetTitle('weak'), magnetTitle('strong')]).toEqual(['Magnet', 'Magnet: weak', 'Magnet: strong']);
+    expect([magnetTitle('off'), magnetTitle('weak'), magnetTitle('strong')]).toEqual(['Magnet: Off', 'Magnet: Weak magnet', 'Magnet: Strong magnet']);
   });
 
   it('has no second line: a tip is a label and keys, nothing else', () => {

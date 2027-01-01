@@ -46,6 +46,7 @@ import {
 import type { HistoryLoading } from '../lib/historyPaging';
 import * as sl from '../lib/savedLayouts';
 import type { ScopeKind } from '../lib/drawings';
+import type { HideTarget } from '../lib/hideMenu';
 import * as lt from '../lib/layoutTemplates';
 import { DEFAULT_SHOWN_TABS, sanitizeShownTabs, type DockTab, type OptionalDockTab } from '../lib/dockTabs';
 import { createChartStore, defaultChartInitial, type ChartEnv, type ChartInitial, type ChartStore } from './chart';
@@ -115,6 +116,8 @@ interface Prefs {
   drawingToolbarAfter?: boolean;
   drawingNewScope?: ScopeKind;
   drawingsHidden?: boolean;
+  indicatorsOnChartHidden?: boolean;
+  hideTarget?: HideTarget;
   /** The style new drawings of a tool start with, per tool id (see lib/drawingStyle). */
   drawingDefaults?: Record<string, Record<string, unknown>>;
   /** The drawing toolbar's recent colours, newest first. */
@@ -311,6 +314,10 @@ export interface AppState {
   /** Where new drawings show. */
   drawingNewScope: ScopeKind;
   drawingsHidden: boolean;
+  /** Hide onchart indicators: those on the price chart are not drawn (their own `visible` is untouched). */
+  indicatorsOnChartHidden: boolean;
+  /** What a click on the rail's eye hides: the last choice picked in its menu. */
+  hideTarget: HideTarget;
   drawingDefaults: Record<string, Record<string, unknown>>;
   /** The drawing toolbar's swatches: theme tokens or hex colours. */
   drawingRecentColors: string[];
@@ -494,6 +501,8 @@ export interface AppState {
   setDrawingToolbarAfter(v: boolean): void;
   setDrawingNewScope(v: ScopeKind): void;
   setDrawingsHidden(v: boolean): void;
+  setIndicatorsOnChartHidden(v: boolean): void;
+  setHideTarget(v: HideTarget): void;
   /** Saves (or with null clears) the style new drawings of a tool start with. */
   setDrawingDefault(tool: string, style: Record<string, unknown> | null): void;
   setDrawingRecentColors(colors: readonly string[]): void;
@@ -558,6 +567,8 @@ export const useStore = create<AppState>()((set, get) => {
       drawingToolbarAfter: s.drawingToolbarAfter,
       drawingNewScope: s.drawingNewScope,
       drawingsHidden: s.drawingsHidden,
+      indicatorsOnChartHidden: s.indicatorsOnChartHidden,
+      hideTarget: s.hideTarget,
       drawingDefaults: s.drawingDefaults,
       drawingRecentColors: s.drawingRecentColors,
       indicatorDefaults: s.indicatorDefaults,
@@ -821,6 +832,8 @@ export const useStore = create<AppState>()((set, get) => {
     drawingToolbarAfter: true,
     drawingNewScope: 'chart',
     drawingsHidden: false,
+    indicatorsOnChartHidden: false,
+    hideTarget: 'indicators',
     drawingDefaults: {},
     drawingRecentColors: sanitizeRecentColors(undefined),
     indicatorDefaults: {},
@@ -953,6 +966,8 @@ export const useStore = create<AppState>()((set, get) => {
         drawingToolbarAfter: prefs.drawingToolbarAfter !== false,
         drawingNewScope: prefs.drawingNewScope === 'layout' || prefs.drawingNewScope === 'all' ? prefs.drawingNewScope : 'chart',
         drawingsHidden: prefs.drawingsHidden === true,
+        indicatorsOnChartHidden: prefs.indicatorsOnChartHidden === true,
+        hideTarget: prefs.hideTarget === 'drawings' ? 'drawings' : 'indicators',
         drawingDefaults: sanitizeDefaults(prefs.drawingDefaults, toolSettings),
         drawingRecentColors: sanitizeRecentColors(prefs.drawingRecentColors),
         indicatorDefaults: sanitizeIndicatorDefaults(prefs.indicatorDefaults, customTimeframes),
@@ -1470,6 +1485,16 @@ export const useStore = create<AppState>()((set, get) => {
 
     setDrawingsHidden(v) {
       set({ drawingsHidden: v });
+      persistPrefs();
+    },
+
+    setIndicatorsOnChartHidden(v) {
+      set({ indicatorsOnChartHidden: v });
+      persistPrefs();
+    },
+
+    setHideTarget(v) {
+      set({ hideTarget: v });
       persistPrefs();
     },
 

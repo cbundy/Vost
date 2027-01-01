@@ -1447,7 +1447,6 @@ export function useDrawings(
     },
     toggleLockAll: () => useStore.getState().setDrawingsLocked(!lockAll),
     toggleStayMode: () => useStore.getState().setDrawingStayMode(!stayMode),
-    toggleHidden: () => useStore.getState().setDrawingsHidden(!hidden),
     drawByHolding,
     toggleDrawByHolding: () => useStore.getState().setDrawingDrawByHolding(!drawByHolding),
     toolbarAfter,
