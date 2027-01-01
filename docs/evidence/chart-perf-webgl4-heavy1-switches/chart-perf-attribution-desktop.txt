@@ -1,0 +1,84 @@
+commit 4a290bf2611d7eaaf17041e167cc5e5affa8ba23
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 131 s
+page: CHART_PERF_PATH=/webgl4
+filtered: CHART_PERF_ONLY=heavy:1:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 22 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-desktop.cpuprofile: busy 1917 ms, idle 52 ms
+  lightweight-charts	2.4 ms	0%
+  chart code	87.2 ms	5%
+  react	7.7 ms	0%
+  other	1819.7 ms	95%
+  time-to-position	0.6 ms	0.03%
+    491.7 ms	[other] (program)
+    223.1 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    173.5 ms	[other] syncBlank client/src/engine/alphacharts/chart.ts:435
+    154.9 ms	[other] (garbage collector)
+    60.7 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    56.0 ms	[other] $ client/src/engine/alphacharts/time.ts:4
+    54.2 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    49.8 ms	[other] (anonymous) client/src/engine/alphacharts/chart.ts:436
+
+chart-perf-symbol-switch-away-desktop.cpuprofile: busy 3492 ms, idle 119 ms
+  lightweight-charts	0.8 ms	0%
+  chart code	65.7 ms	2%
+  react	15.3 ms	0%
+  other	3410.7 ms	98%
+  time-to-position	0.6 ms	0.02%
+    1465.4 ms	[other] (program)
+    326.0 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    303.6 ms	[other] syncBlank client/src/engine/alphacharts/chart.ts:435
+    209.7 ms	[other] (garbage collector)
+    122.6 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    101.3 ms	[other] (anonymous) client/src/engine/alphacharts/chart.ts:436
+    84.1 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    77.1 ms	[other] Wt node_modules/@alphacharts/core/dist/window-WvcPCDkK.js:643
+
+chart-perf-symbol-switch-back-desktop.cpuprofile: busy 3765 ms, idle 97 ms
+  lightweight-charts	3.0 ms	0%
+  chart code	202.7 ms	5%
+  react	15.7 ms	0%
+  other	3543.8 ms	94%
+  time-to-position	4.3 ms	0.11%
+    1476.8 ms	[other] (program)
+    481.5 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    311.7 ms	[other] syncBlank client/src/engine/alphacharts/chart.ts:435
+    228.8 ms	[other] (garbage collector)
+    121.2 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    97.1 ms	[other] (anonymous) client/src/engine/alphacharts/chart.ts:436
+    84.8 ms	[other] R client/src/engine/webgl/model/types.ts:116
+    67.9 ms	[other] Wt node_modules/@alphacharts/core/dist/window-WvcPCDkK.js:643
+
+chart-perf-tf-1d-to-1h-desktop.cpuprofile: busy 3291 ms, idle 72 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	105.8 ms	3%
+  react	10.4 ms	0%
+  other	3175.2 ms	96%
+  time-to-position	0.0 ms	0.00%
+    1327.4 ms	[other] (program)
+    355.1 ms	[other] syncBlank client/src/engine/alphacharts/chart.ts:435
+    308.4 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    219.3 ms	[other] (garbage collector)
+    128.0 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    72.6 ms	[other] Wt node_modules/@alphacharts/core/dist/window-WvcPCDkK.js:643
+    59.8 ms	[other] R client/src/engine/webgl/model/types.ts:116
+    52.1 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+
+chart-perf-tf-1h-to-1d-desktop.cpuprofile: busy 3405 ms, idle 87 ms
+  lightweight-charts	1.7 ms	0%
+  chart code	144.2 ms	4%
+  react	14.6 ms	0%
+  other	3244.6 ms	95%
+  time-to-position	4.7 ms	0.14%
+    1203.6 ms	[other] (program)
+    337.9 ms	[other] syncBlank client/src/engine/alphacharts/chart.ts:435
+    325.2 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    217.1 ms	[other] (garbage collector)
+    124.8 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    111.4 ms	[other] (anonymous) client/src/engine/alphacharts/chart.ts:436
+    93.6 ms	[other] Wt node_modules/@alphacharts/core/dist/window-WvcPCDkK.js:643
+    83.6 ms	[other] R client/src/engine/webgl/model/types.ts:116
