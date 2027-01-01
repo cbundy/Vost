@@ -1,0 +1,24 @@
+{
+  "renderer": "webgl2",
+  "screenshotColours": 50,
+  "visible": {
+    "from": 26,
+    "to": 149
+  },
+  "timeScaleWidth": 744,
+  "priceAxisWidth": 56,
+  "panes": [
+    {
+      "width": 744,
+      "height": 186
+    },
+    {
+      "width": 744,
+      "height": 185
+    }
+  ],
+  "y104": 91.99114990234375,
+  "roundTrip104": 104.00000058067893,
+  "logo": true,
+  "errors": []
+}
