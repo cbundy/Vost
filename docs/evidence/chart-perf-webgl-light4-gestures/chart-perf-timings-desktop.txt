@@ -1,0 +1,8 @@
+profile	throttle	interaction	runs	frames	frame_median_ms	frame_p95_ms	frame_max_ms	over_16_7	over_50	longtask_max_ms	loaf_max_ms	input_delay_max_ms	event_max_ms	settle_median_ms	settle_max_ms
+light	4x	idle	5	885	16.7	16.7	183.3	358	16	198	131.8	-	-	-	-
+light	4x	idle-countdown-off	5	956	16.7	16.8	16.8	407	0	0	0	-	-	-	-
+light	4x	pan	5	145	16.7	100.1	133.4	74	42	121	97.9	18.7	56	-	-
+light	4x	zoom	5	79	16.7	118.5	150	47	33	147	111	-	-	-	-
+light	4x	crosshair	5	212	16.7	83.3	116.7	81	14	111	66.2	18.9	48	-	-
+light	4x	draw-trend-line	5	98	16.7	119.2	133.4	48	39	126	125.1	114.7	224	-	-
+light	4x	drag-drawing	5	138	16.7	100	133.4	61	47	120	99	39.7	168	-	-

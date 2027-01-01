@@ -1,0 +1,24 @@
+commit 566682fd36250ac851d8d4f8592cc812db740764
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 139 s
+page: CHART_PERF_PATH=/webgl
+filtered: CHART_PERF_ONLY=heavy:4:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 10 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-heavy-4x-desktop.cpuprofile: busy 5137 ms, idle 145 ms
+  lightweight-charts	4.7 ms	0%
+  chart code	289.9 ms	6%
+  react	47.8 ms	1%
+  other	4794.9 ms	93%
+  time-to-position	4.9 ms	0.09%
+    1887.3 ms	[other] (program)
+    473.2 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    406.6 ms	[other] (garbage collector)
+    311.6 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    288.4 ms	[other] setData client/src/engine/webgl/model/dataStore.ts:84
+    264.5 ms	[other] c client/src/engine/webgl/customSeries.ts:69
+    112.4 ms	[other] os client/src/engine/webgl/model/timeTicks.ts:62
+    55.5 ms	[other] K client/src/engine/webgl/model/types.ts:116

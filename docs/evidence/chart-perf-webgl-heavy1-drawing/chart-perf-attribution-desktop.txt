@@ -1,0 +1,64 @@
+commit 566682fd36250ac851d8d4f8592cc812db740764
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 91 s
+page: CHART_PERF_PATH=/webgl
+filtered: CHART_PERF_ONLY=heavy:1:idle,idle-countdown-off,draw-trend-line,drag-drawing
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 10 scripts of the source map build equal client/dist
+
+chart-perf-drag-drawing-desktop.cpuprofile: busy 1077 ms, idle 207 ms
+  lightweight-charts	1.2 ms	0%
+  chart code	54.9 ms	5%
+  react	14.7 ms	1%
+  other	1006.6 ms	93%
+  time-to-position	1.2 ms	0.11%
+    678.7 ms	[other] (program)
+    73.2 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    21.0 ms	[other] fo client/src/engine/webgl/render/syncedMesh.ts:16
+    18.2 ms	[other] a client/src/engine/webgl/customSeries.ts:60
+    15.1 ms	[other] (anonymous) client/src/engine/webgl/model/timeTicks.ts:64
+    14.1 ms	[other] c client/src/engine/webgl/customSeries.ts:69
+    13.5 ms	[other] ct client/src/lib/format.ts:53
+    9.5 ms	[other] (garbage collector)
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 897 ms, idle 157 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	50.9 ms	6%
+  react	6.0 ms	1%
+  other	839.2 ms	94%
+  time-to-position	0.0 ms	0.00%
+    563.0 ms	[other] (program)
+    56.8 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    25.2 ms	[other] (anonymous) client/src/engine/webgl/customSeries.ts:73
+    13.0 ms	[other] Xe client/src/engine/webgl/textLayer.ts:111
+    12.1 ms	[other] K client/src/engine/webgl/model/types.ts:116
+    10.6 ms	[other] (anonymous) client/src/engine/webgl/model/timeTicks.ts:64
+    9.1 ms	[other] fo client/src/engine/webgl/render/syncedMesh.ts:16
+    9.1 ms	[other] (anonymous) client/src/engine/webgl/model/dataStore.ts:126
+
+chart-perf-idle-countdown-off-desktop.cpuprofile: busy 242 ms, idle 3161 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	0.0 ms	0%
+  react	0.0 ms	0%
+  other	242.4 ms	100%
+  time-to-position	0.0 ms	0.00%
+    234.1 ms	[other] (program)
+    7.8 ms	[other] requestAnimationFrame
+    0.6 ms	[other] kQ client/src/lib/time.ts:92
+
+chart-perf-idle-desktop.cpuprofile: busy 478 ms, idle 2963 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	11.8 ms	2%
+  react	0.0 ms	0%
+  other	466.0 ms	98%
+  time-to-position	0.6 ms	0.12%
+    367.0 ms	[other] (program)
+    25.7 ms	[other] texImage2D (native) in textureSource client/src/engine/webgl/gl/webglDriver.ts:87
+    11.0 ms	[other] (anonymous) client/src/engine/webgl/customSeries.ts:73
+    6.4 ms	[other] fo client/src/engine/webgl/render/syncedMesh.ts:16
+    4.6 ms	[other] Wt client/src/engine/webgl/geometry/line.ts:53
+    4.0 ms	[other] requestAnimationFrame
+    3.5 ms	[other] os client/src/engine/webgl/model/timeTicks.ts:62
+    3.4 ms	[other] priceToCoordinate client/src/engine/webgl/model/chartModel.ts:130

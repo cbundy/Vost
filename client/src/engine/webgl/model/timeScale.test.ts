@@ -228,6 +228,16 @@ describe('tick marks', () => {
     expect(ticks()[1].x).toBe(600 - (49 - 12 + 0.5) * 12 - 1);
   });
 
+  it('takes the bold from the marks in view, not from one scrolled off', () => {
+    const { time } = scale(48, { timeVisible: true, secondsVisible: false });
+    // Both days (bars 0 and 24) are out of view.
+    time.setVisibleLogicalRange({ from: 30, to: 79 });
+    expect(time.tickMarks().map((t) => [t.label, t.bold])).toEqual([
+      ['12:00', true],
+      ['21:00', true],
+    ]);
+  });
+
   it('passes each mark through tickMarkFormatter', () => {
     const labels = ticks((t, type) => `${(t - T0) / HOUR}h/${type}`).map((t) => t.label);
     expect(labels).toEqual(['0h/2', '12h/3', '24h/2', '36h/3', '45h/3']);

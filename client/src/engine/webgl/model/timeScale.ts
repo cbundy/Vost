@@ -292,12 +292,11 @@ export class TimeScale {
     if (!strict) return [];
     const gap = Math.ceil(maxTickLabelWidth(this.env.fontSize(), this.opts.tickMarkMaxCharacterLength) / this.spacing);
     const { times, weights } = this.data;
-    const all = selectTickIndexes(weights, gap);
-    if (all.length === 0) return [];
-    const bold = boldWeight(all.map((i) => weights[i]));
-    return all
-      .filter((i) => i >= strict.from && i <= strict.to)
-      .map((index) => ({
+    const shown = selectTickIndexes(weights, gap).filter((i) => i >= strict.from && i <= strict.to);
+    if (shown.length === 0) return [];
+    // Of the marks in view: a new year scrolled off must not take the bold from the months.
+    const bold = boldWeight(shown.map((i) => weights[i]));
+    return shown.map((index) => ({
         index,
         x: this.logicalToCoordinate(index)!,
         time: times[index],

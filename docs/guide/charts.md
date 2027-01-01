@@ -6,6 +6,8 @@
 
 A candlestick chart with a volume pane, drawn with TradingView's open-source lightweight-charts. Drag to pan and use the wheel or pinch to zoom. Right-click the chart for its menu, which has "Add alert at" the price you clicked: it opens the Alerts panel with that level filled in ([Alerts](alerts.md)).
 
+Adding `/webgl` to Vost's address opens a test page: the same app, with its chart drawn by Vost's own WebGL chart engine. Nothing is saved differently there, and your layouts, drawings and settings are the same ones. The main page still draws with lightweight-charts. `/webgl` needs a browser with WebGL, and is slower than the main page on a machine without a graphics card.
+
 ## Chart types
 
 The button beside the timeframe in the toolbar shows the chart type in use and opens the menu of them (on a phone it is in the **More** menu). Each chart of a layout keeps its own type, saved with the layout.

@@ -34,8 +34,11 @@ function label(t: Test, words: string) {
   t.chart.applyOptions({});
   t.runFrames();
   const draws = sinceClear(t.contextOf(t.parts().textCanvas).draws);
-  return draws.flatMap((draw, i) => (draw.op === 'fillText' && draw.text === words ? [{ box: draws[i - 1], text: draw }] : []));
+  return draws.flatMap((draw, i) => (draw.op === 'fillText' && draw.text === words ? [{ box: draws.slice(0, i).filter((d) => d.op === 'fill').at(-1)!, text: draw }] : []));
 }
+
+/** Where a label at `y` is written: the library's box, 17 px tall at this font, is centred half a pixel below. */
+const row = (y: number) => Math.round(y) + 0.5;
 
 describe('price lines', () => {
   it('draws each line after the series’ own, at its price, and labels it on the axis', () => {
@@ -46,17 +49,18 @@ describe('price lines', () => {
     expect(frame(t)).toContainEqual(mesh(t, [own, at(111)]));
     const paneWidth = t.chart.paneSize().width;
     const [value] = label(t, '111.00');
-    expect(value.box).toMatchObject({ op: 'fillRect', fillStyle: 'rgb(255, 0, 0)', x: paneWidth, y: expect.closeTo(at(111).y - 8.5, 0) });
-    expect(value.text).toMatchObject({ fillStyle: contrast('#ff0000').text, y: at(111).y });
+    expect(value.box).toMatchObject({ fillStyle: 'rgb(255, 0, 0)', x: paneWidth, y: Math.round(at(111).y) - 8, height: 17 });
+    expect(value.text).toMatchObject({ fillStyle: contrast('#ff0000').text, y: row(at(111).y) });
     const [title] = label(t, 'entry');
-    expect(title.box.x + title.box.width!).toBe(paneWidth);
-    expect(title.text.y).toBe(at(111).y);
+    // Parted from the axis by one pixel.
+    expect(title.box.x + title.box.width!).toBe(paneWidth - 1);
+    expect(title.text.y).toBe(row(at(111).y));
 
     line.applyOptions({ price: 121 });
     expect(frame(t)).toContainEqual(mesh(t, [own, at(121)]));
     expect(label(t, '111.00')).toEqual([]);
-    expect(label(t, '121.00')[0].text.y).toBe(at(121).y);
-    expect(label(t, 'entry')[0].text.y).toBe(at(121).y);
+    expect(label(t, '121.00')[0].text.y).toBe(row(at(121).y));
+    expect(label(t, 'entry')[0].text.y).toBe(row(at(121).y));
 
     t.series.removePriceLine(line);
     expect(frame(t)).toContainEqual(mesh(t, [own]));

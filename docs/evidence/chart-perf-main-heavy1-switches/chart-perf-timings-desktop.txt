@@ -1,0 +1,6 @@
+profile	throttle	interaction	runs	frames	frame_median_ms	frame_p95_ms	frame_max_ms	over_16_7	over_50	longtask_max_ms	loaf_max_ms	input_delay_max_ms	event_max_ms	settle_median_ms	settle_max_ms
+heavy	1x	symbol-switch-away	5	142	16.7	65.8	83.4	98	11	72	77.5	17	40	682.3	885
+heavy	1x	symbol-switch-back	5	151	16.7	66.8	83.5	94	24	83	100.8	30.4	80	877.1	1143.3
+heavy	1x	tf-1d-to-1h	5	122	16.7	49.1	100	69	3	81	97.8	23.7	48	576.6	593.4
+heavy	1x	tf-1h-to-1d	5	135	16.7	50	83.4	69	6	69	80.9	35.1	96	626.5	744.3
+heavy	1x	bars-1000-to-20000	5	65	16.7	50.1	83.4	39	4	52	80.2	8.4	32	328.7	412.2

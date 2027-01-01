@@ -37,6 +37,7 @@ import { FRAME_BUDGET_MS, SLOW_FRAME_MS, countOver, max, median, parsePerfFilter
 import type { PerfFilter, PerfInteraction, PerfProfile, PerfProfiling } from '../perf.ts';
 import type { Scenario, ScenarioContext } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
+import { paintedTimeAxis, TIME_AXIS_HEIGHT } from '../timeAxis.ts';
 import { pickTimeframe } from '../topbar.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -272,7 +273,7 @@ async function measureChart(ctx: ScenarioContext, pagePath: string, cdp: CDPSess
   };
   /** The time axis as painted (dates and the crosshair label): cheap to read, and any pan, zoom or sweep changes it. */
   const timeAxis = async () => {
-    const painted = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLCanvasElement>('.chart-container tr:last-child canvas'), (c) => c.toDataURL()).join());
+    const painted = await page.evaluate(paintedTimeAxis, TIME_AXIS_HEIGHT);
     if (!painted) throw new Error('no time axis canvas');
     return painted;
   };

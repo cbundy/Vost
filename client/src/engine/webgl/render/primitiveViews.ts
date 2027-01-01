@@ -22,13 +22,35 @@ export interface Scene {
   priceLines(series: Series): readonly PriceLineOptions[];
 }
 
-/** A pane's sources in the library's order: the pane itself, then its series from the bottom. */
-const owners = (scene: Scene, pane: Pane<Series>): object[] => [scene.paneOwner(pane), ...pane.series.map((s) => scene.seriesOwner(s))];
+/** The pane's series the pointer is on: the series itself or what it has attached. */
+export function hoveredSeries(scene: Scene, pane: Pane<Series>): Series | undefined {
+  const hit = scene.hovered();
+  return hit?.isSeries ? pane.series.find((series) => scene.seriesOwner(series) === hit.owner) : undefined;
+}
+
+/** The series of which the library raises the line alone when hovered, leaving the fill where it is. */
+export const raisesLineOnly = (series: Series) => series.seriesType() === 'Area' || series.seriesType() === 'Baseline';
+
+/**
+ * A pane's series as they are drawn: from the bottom, the hovered one last (the library's `hoveredSeriesOnTop`). An area
+ * or baseline series keeps its place below the top views.
+ */
+export function drawOrder(scene: Scene, pane: Pane<Series>, zOrder: PrimitivePaneViewZOrder): readonly Series[] {
+  const hovered = hoveredSeries(scene, pane);
+  if (!hovered || (zOrder !== 'top' && raisesLineOnly(hovered))) return pane.series;
+  return [...pane.series.filter((series) => series !== hovered), hovered];
+}
+
+/** A pane's sources in that order, the pane itself first. */
+const owners = (scene: Scene, pane: Pane<Series>, zOrder: PrimitivePaneViewZOrder): object[] => [
+  scene.paneOwner(pane),
+  ...drawOrder(scene, pane, zOrder).map((s) => scene.seriesOwner(s)),
+];
 
 /** A whole z-order group of a pane: every source's background, then every source's foreground. */
 export function groupPaints(scene: Scene, pane: Pane<Series>, zOrder: PrimitivePaneViewZOrder): Paint[] {
   const hovered = scene.hovered();
-  const all = owners(scene, pane);
+  const all = owners(scene, pane, zOrder);
   return (['drawBackground', 'draw'] as const).flatMap((pass) => all.flatMap((owner) => scene.host.paneViews(owner, zOrder, pass, hovered)));
 }
 
