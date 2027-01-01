@@ -8,7 +8,7 @@ type Pt = { x: number; y: number };
 
 /** The five three-point Fibonacci tools: label, stored id, where (canvas fractions) each is placed, clear of the others, how it is drawn with a mouse, and which two anchors the body is grabbed between. */
 const TOOLS = [
-  { label: 'Trend-Based Fib Extension', id: 'fibExtension', how: 'clicks', body: [1, 2], at: [{ x: 0.03, y: 0.85 }, { x: 0.1, y: 0.55 }, { x: 0.16, y: 0.7 }] },
+  { label: 'Fibonacci Trend', id: 'fibExtension', how: 'clicks', body: [1, 2], at: [{ x: 0.03, y: 0.85 }, { x: 0.1, y: 0.55 }, { x: 0.16, y: 0.7 }] },
   { label: 'Fib Channel', id: 'fibChannel', how: 'drag then click', body: [1, 2], at: [{ x: 0.2, y: 0.85 }, { x: 0.35, y: 0.75 }, { x: 0.3, y: 0.55 }] },
   { label: 'Fib Wedge', id: 'fibWedge', how: 'clicks', body: [0, 1], at: [{ x: 0.45, y: 0.85 }, { x: 0.56, y: 0.8 }, { x: 0.46, y: 0.6 }] },
   { label: 'Pitchfan', id: 'pitchfan', how: 'drag then click', body: [1, 2], at: [{ x: 0.4, y: 0.3 }, { x: 0.62, y: 0.12 }, { x: 0.62, y: 0.4 }] },
@@ -23,7 +23,7 @@ export const drawingFibTrend: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'The three-point Fibonacci tools (Trend-Based Fib Extension, Fib Channel, Fib Wedge, Pitchfan, Trend-Based Fib Time): draw each (three clicks, press-drag then click, or taps) with a live preview and Escape to cancel, select with axis labels, move, resize by a handle, restyle in the settings dialog (a level switched off or on, a Text tab toggle), undo and redo, reload and a timeframe change',
+    'The three-point Fibonacci tools (Fibonacci Trend, Fib Channel, Fib Wedge, Pitchfan, Trend-Based Fib Time): draw each (three clicks, press-drag then click, or taps) with a live preview and Escape to cancel, select with axis labels, move, resize by a handle, restyle in the settings dialog (a level switched off or on, a Text tab toggle), undo and redo, reload and a timeframe change',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -81,8 +81,21 @@ export const drawingFibTrend: Scenario = {
     await ctx.waitForChart();
 
     if (!narrow) {
+      // Anchors snap to bar times, and the checks below grab drawings at pixels worked out from where they were clicked:
+      // zoom out so that a snap moves a point only a few pixels.
+      await ctx.step('zoom out to narrow bars', async () => {
+        const p = await at({ x: 0.5, y: 0.5 });
+        await page.mouse.move(p.x, p.y);
+        for (let i = 0; i < 10; i++) {
+          await page.mouse.wheel(0, 400);
+          await page.waitForTimeout(150);
+        }
+      });
+    }
+
+    if (!narrow) {
       await ctx.step('Escape cancels a three-point drawing in flight', async () => {
-        await pickTool('Trend-Based Fib Extension');
+        await pickTool('Fibonacci Trend');
         const [a, b, c] = await Promise.all(TOOLS[0].at.map(at));
         await page.mouse.click(a.x, a.y);
         await page.mouse.move(b.x, b.y, { steps: 8 });

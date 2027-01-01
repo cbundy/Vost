@@ -797,6 +797,18 @@ describe('caption tools', () => {
     const list = [['circle', 2], ['arrow', 2], ['arrowMarker', 2], ['arrowMarkUp', 1], ['arrowMarkDown', 1]].map(([tool, n]) => ({ id: String(tool), tool, anchors: an(n as number) }));
     expect(parse(list)).toEqual(list);
   });
+  it('takes one anchor for the left and right marks, keeps their labels and loads a Fibonacci Trend as stored', async () => {
+    const { ANCHOR_COUNTS, CAPTION_TOOLS } = await import('../components/chart/tools');
+    expect([ANCHOR_COUNTS.arrowMarkLeft, ANCHOR_COUNTS.arrowMarkRight, ANCHOR_COUNTS.fibExtension]).toEqual([1, 1, 3]);
+    const load = (list: unknown[]) => parseStore({ version: 2, sources: { s: list } }, ANCHOR_COUNTS, TEXT, TRANSIENT, new Set(), CAPTION_TOOLS, VALIDATORS).sources.s;
+    const list = [
+      { id: 'l', tool: 'arrowMarkLeft', anchors: an(1), text: 'buy', style: { color: 'red' } },
+      { id: 'r', tool: 'arrowMarkRight', anchors: an(1) },
+      { id: 'f', tool: 'fibExtension', anchors: an(3) },
+    ];
+    expect(load(list)).toEqual(list);
+    expect(load([{ id: 'x', tool: 'arrowMarkLeft', anchors: an(2) }, { id: 'y', tool: 'arrowMarkRight', anchors: an(2) }, list[1]])).toEqual([list[1]]);
+  });
   it('round trips the three and four anchor shapes and drops a wrong count alone', () => {
     const list = [['rotatedRectangle', 3], ['ellipse', 3], ['triangle', 3], ['arc', 3], ['curve', 3], ['doubleCurve', 4]].map(([tool, n]) => ({ id: String(tool), tool, anchors: an(n as number) }));
     expect(parse(list)).toEqual(list);
