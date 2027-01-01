@@ -40,6 +40,12 @@ async function ownWebgl(): Promise<ChartEngine> {
   return { createChart: createWebglChart, createSeriesMarkers: lwcCreateSeriesMarkers };
 }
 
+/** Vela under the shared overlay. It draws on 2D canvases where there is no WebGL, so no browser is refused. */
+async function vela(): Promise<ChartEngine> {
+  const { velaEngine } = await import('../engine/vela');
+  return velaEngine(lwcCreateSeriesMarkers);
+}
+
 /**
  * How to get the engine behind each id. An engine of its own is fetched here with a dynamic `import()`, so that only its
  * page downloads it; until it has one, its loader gives lightweight-charts. `chartEngine.test.ts` fails on a static
@@ -48,7 +54,7 @@ async function ownWebgl(): Promise<ChartEngine> {
 export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngine>> = {
   lwc: () => Promise.resolve(lightweightCharts),
   webgl: ownWebgl,
-  vela: () => Promise.resolve(lightweightCharts),
+  vela,
   ferrochart: () => Promise.resolve(lightweightCharts),
   alphacharts: () => Promise.resolve(lightweightCharts),
   tradecanvas: () => Promise.resolve(lightweightCharts),

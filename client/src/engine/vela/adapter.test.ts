@@ -2,6 +2,7 @@
 /** What the Vela adapter does that the chart inventory's checks do not ask. */
 import {
   ColorType,
+  createSeriesMarkers,
   CrosshairMode,
   MismatchDirection,
   PriceScaleMode,
@@ -25,6 +26,7 @@ import {
 import { setPriceRange } from '../../lib/priceScaleMode';
 import { domPointer, setupChartDom } from '../adapter/testing/chartDom';
 import { velaChartFactory } from './chart';
+import { velaEngine } from './index';
 
 const createChart = velaChartFactory({ nativeBackend: 'canvas2d' });
 const time = (i: number) => (1_700_000_040 + i * 60) as UTCTimestamp;
@@ -618,5 +620,111 @@ describe('a removed chart', () => {
     chart.remove();
     expect(element.children).toHaveLength(0);
     for (const call of [() => chart.options(), () => scale.width(), () => series.data()]) expect(call).toThrow('Object is disposed');
+  });
+});
+
+/** A custom series' view that draws nothing itself: all that shows of the series is what Vela makes of its stand-in. */
+const blankView = {
+  defaultOptions: () => ({ color: '#123456', lineWidth: 2 }),
+  priceValueBuilder: (item: { close: number }) => [item.close],
+  isWhitespace: (item: object) => !('close' in item),
+  renderer: () => ({ draw() {} }),
+  update() {},
+} as never;
+
+/** Records the colour of every line and shape painted on any canvas of `element`, dashed price lines among them. */
+function paintedColors(element: Element): string[] {
+  const colors: string[] = [];
+  for (const canvas of element.querySelectorAll('canvas')) {
+    const context = canvas.getContext('2d')! as unknown as Record<string, unknown>;
+    context.stroke = () => void colors.push(String(context.strokeStyle).toLowerCase());
+    context.fill = context.fillRect = () => void colors.push(String(context.fillStyle).toLowerCase());
+  }
+  return colors;
+}
+
+function overlaid() {
+  const element = document.createElement('div');
+  document.body.appendChild(element);
+  const engine = velaEngine(createSeriesMarkers);
+  const chart = engine.createChart(element, { width: 800, height: 400 });
+  charts.push(chart);
+  vi.runAllTimers();
+  return { chart, element };
+}
+
+/** The colours painted by a redraw of the whole chart. */
+function repainted(chart: IChartApi, element: Element): string[] {
+  const colors = paintedColors(element);
+  chart.applyOptions({ layout: { textColor: '#654321' } });
+  vi.runAllTimers();
+  return colors;
+}
+
+describe('under the overlay', () => {
+  it('paints nothing of the hidden series that stands in for a custom one', () => {
+    const { chart, element } = overlaid();
+    const custom = chart.addCustomSeries(blankView);
+    custom.setData(BARS);
+    vi.runAllTimers();
+    expect(chart.timeScale().timeToIndex(time(99))).toBe(99);
+    expect(repainted(chart, element)).not.toContain('#123456');
+    custom.applyOptions({ color: '#123457' });
+    vi.runAllTimers();
+    expect(repainted(chart, element)).not.toContain('#123457');
+  });
+
+  it('paints a line that is on, in the same place (what the check above would see)', () => {
+    const { chart, element } = overlaid();
+    const series = chart.addSeries(LineSeries, { color: '#123456' });
+    series.setData(line((i) => 101 + (i % 10)));
+    vi.runAllTimers();
+    expect(repainted(chart, element)).toContain('#123456');
+    series.applyOptions({ lineVisible: false });
+    vi.runAllTimers();
+    expect(repainted(chart, element)).not.toContain('#123456');
+    series.applyOptions({ lineVisible: true });
+    vi.runAllTimers();
+    expect(repainted(chart, element)).toContain('#123456');
+  });
+
+  it('keeps the custom series’ times when candles come after it, and draws those with their bar colours', () => {
+    const { chart, element } = overlaid();
+    chart.addCustomSeries(blankView).setData(BARS);
+    const candles = chart.addSeries(CandlestickSeries);
+    candles.setData([10, 20].map((i) => ({ ...bar(i), color: '#abcdef' })));
+    vi.runAllTimers();
+    expect(chart.timeScale().timeToIndex(time(99))).toBe(99);
+    // The adapter's canvas fills with the colour as its mesh has it.
+    expect(repainted(chart, element)).toContain('rgba(171, 205, 239, 1)');
+  });
+
+  it('shows the cursor a primitive asks for, over any pane, and keeps the app’s elsewhere', () => {
+    const { chart, element } = overlaid();
+    chart.addSeries(CandlestickSeries).setData(BARS);
+    const below = chart.addSeries(LineSeries, {}, 1);
+    below.setData(line(() => 7));
+    below.attachPrimitive({ hitTest: () => ({ cursorStyle: 'move', externalId: 'a', zOrder: 'top' }) });
+    vi.runAllTimers();
+    // The emulator lays nothing out: each pane's element is where its style puts it, as in a browser.
+    for (const pane of chart.panes()) {
+      const box = pane.getHTMLElement()!;
+      box.getBoundingClientRect = () => new DOMRect(0, parseFloat(box.style.top), parseFloat(box.style.width), parseFloat(box.style.height));
+    }
+    const canvas = [...element.querySelectorAll('canvas')].find((c) => c.style.pointerEvents !== 'none')!;
+    const pointer = domPointer(() => canvas);
+    /** The cursor over the canvas, as CSS inherits it from the nearest element that sets one. */
+    const cursor = () => {
+      let at: HTMLElement | null = canvas;
+      while (at && !at.style.cursor) at = at.parentElement;
+      return at?.style.cursor ?? '';
+    };
+    element.style.cursor = 'help';
+    pointer.move(300, chart.paneSize(0).height + 40);
+    vi.runAllTimers();
+    expect(cursor()).toBe('move');
+    pointer.move(300, 50);
+    vi.runAllTimers();
+    expect(cursor()).toBe('help');
   });
 });
