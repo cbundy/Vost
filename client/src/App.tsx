@@ -6,6 +6,7 @@ import { AppFooter } from './components/AppFooter';
 import { Inbox } from './components/Inbox';
 import { IndicatorBrowser } from './components/IndicatorBrowser';
 import { CsvImportModal } from './components/CsvImportModal';
+import { DrawByHoldingIntro, introOpensAtStart } from './components/DrawByHoldingIntro';
 import { PinePane } from './components/PinePane';
 import { Sidebar } from './components/Sidebar';
 import { Toasts } from './components/Toasts';
@@ -41,6 +42,8 @@ export default function App() {
   const init = useStore((s) => s.init);
   const [csvOpen, setCsvOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
+  /** Closed until init() has applied the saved prefs, so it never flashes open while its switch is off. */
+  const [introOpen, setIntroOpen] = useState(false);
   // The desktop panel's collapsed state is a saved pref; the narrow-screen drawer's open state is local.
   const panelCollapsed = useStore((s) => s.sidePanelCollapsed);
   const desktopSidebarOpen = !panelCollapsed;
@@ -130,6 +133,7 @@ export default function App() {
     setSettings(null);
     setInboxOpen(false);
     setCsvOpen(false);
+    setIntroOpen(false);
     setDrawerOpen(false);
     useStore.getState().closeIndicatorBrowser();
   };
@@ -179,6 +183,7 @@ export default function App() {
 
   useEffect(() => {
     init();
+    setIntroOpen(introOpensAtStart(useStore.getState().drawByHoldingIntro));
     const taken = takeBacktestHandoff();
     if (!taken) return;
     if (taken.handoff) useStore.getState().applyBacktestHandoff(taken.handoff);
@@ -269,6 +274,7 @@ export default function App() {
         <AlertPopup onOpenAlerts={(alert) => openAlerts({ alert })} />
         <TradeDialogs />
         <TradeConfirm />
+        {introOpen && <DrawByHoldingIntro onClose={() => setIntroOpen(false)} />}
         <Toasts />
         {paletteOpen && <CommandPalette actions={paletteActions} onClose={closePalette} />}
       </div>

@@ -21,6 +21,8 @@ export function ChartsPage() {
     setBarCountdown: useStore((s) => s.setBarCountdown),
     highLowLabels: useStore((s) => s.highLowLabels),
     setHighLowLabels: useStore((s) => s.setHighLowLabels),
+    drawByHoldingIntro: useStore((s) => s.drawByHoldingIntro),
+    setDrawByHoldingIntro: useStore((s) => s.setDrawByHoldingIntro),
   };
   const pineHigherBars = useStore((s) => s.pineHigherBars);
   const setPineHigherBars = useStore((s) => s.setPineHigherBars);

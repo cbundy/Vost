@@ -10701,3 +10701,211 @@ fieldset.settings-row + fieldset.settings-row {
     display: none;
   }
 }
+
+/* ------------------------------ Draw by holding box ------------------------------ */
+
+.dbh-intro .modal-body {
+  --dbh-loop: 3s;
+}
+.dbh-lead,
+.dbh-foot {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.dbh-lead {
+  margin-bottom: 14px;
+}
+.dbh-foot {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.dbh-grid {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dbh-shapes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dbh-gestures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 16px;
+}
+.dbh-card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.dbh-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--bg-2);
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dbh-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px 9px;
+}
+.dbh-text strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.dbh-text span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+@media (max-width: 600px) {
+  .dbh-shapes,
+  .dbh-gestures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Each element's style here is its finished state; the animations below start from nothing and arrive at it. */
+.dbh-rough,
+.dbh-zigzag {
+  stroke: var(--muted);
+  stroke-dasharray: 1;
+  opacity: 0;
+}
+.dbh-clean,
+.dbh-doomed {
+  stroke: var(--accent);
+}
+.dbh-axis {
+  stroke: var(--border-2);
+  stroke-width: 1;
+}
+.dbh-doomed {
+  opacity: 0;
+}
+.dbh-ghost {
+  display: none;
+  stroke: var(--muted);
+  stroke-dasharray: 3 4;
+  opacity: 0.6;
+}
+.dbh-zigzag {
+  stroke: var(--text);
+}
+.dbh-pill,
+.dbh-key rect {
+  fill: var(--panel);
+  stroke: var(--border-2);
+  stroke-width: 1;
+}
+.dbh-picture text {
+  fill: var(--text);
+  font-size: 8.5px;
+  font-weight: 600;
+}
+.dbh-key text {
+  font-size: 7px;
+}
+.dbh-label-first {
+  opacity: 0;
+}
+.dbh-pan {
+  transform: translateX(-9px);
+}
+.dbh-up {
+  stroke: var(--green);
+  fill: var(--green);
+}
+.dbh-down {
+  stroke: var(--red);
+  fill: var(--red);
+}
+.dbh-up rect,
+.dbh-down rect {
+  stroke: none;
+}
+.dbh-dot {
+  fill: var(--muted);
+  stroke: var(--panel);
+}
+
+.dbh-rough {
+  animation: dbh-rough var(--dbh-loop) linear infinite;
+}
+.dbh-clean {
+  animation: dbh-clean var(--dbh-loop) linear infinite;
+}
+.dbh-doomed {
+  animation: dbh-doomed var(--dbh-loop) linear infinite;
+}
+.dbh-zigzag {
+  animation: dbh-zigzag var(--dbh-loop) linear infinite;
+}
+.dbh-label-first {
+  animation: dbh-first var(--dbh-loop) linear infinite;
+}
+.dbh-label-second {
+  animation: dbh-second var(--dbh-loop) linear infinite;
+}
+.dbh-pan {
+  animation: dbh-pan var(--dbh-loop) ease-in-out infinite;
+}
+.dbh-key {
+  animation: dbh-key var(--dbh-loop) linear infinite;
+}
+
+@keyframes dbh-rough {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  35%, 48% { stroke-dashoffset: 0; opacity: 1; }
+  60%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes dbh-clean {
+  0%, 48% { opacity: 0; }
+  60%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes dbh-doomed {
+  0% { opacity: 0; }
+  10%, 60% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+@keyframes dbh-zigzag {
+  0%, 19% { stroke-dashoffset: 1; opacity: 0; }
+  20% { stroke-dashoffset: 1; opacity: 1; }
+  55%, 60% { stroke-dashoffset: 0; opacity: 1; }
+  70%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes dbh-first {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes dbh-second {
+  0%, 49% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+@keyframes dbh-pan {
+  0%, 10% { transform: translateX(9px); }
+  50%, 60% { transform: translateX(-9px); }
+  100% { transform: translateX(9px); }
+}
+/* The key goes down as the label flips and as the line goes. */
+@keyframes dbh-key {
+  0%, 44%, 60%, 100% { transform: translateY(0); }
+  48%, 56% { transform: translateY(1.5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dbh-intro .dbh-picture * {
+    animation: none;
+  }
+  .dbh-ghost {
+    display: inline;
+  }
+}

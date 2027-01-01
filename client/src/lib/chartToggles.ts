@@ -1,7 +1,10 @@
 /** The chart's on/off settings, shown on Settings > Charts and in the command palette. */
 import type { AppState } from '../state/store';
 
-export type ChartToggleState = Pick<AppState, 'barCountdown' | 'highLowLabels' | 'setBarCountdown' | 'setHighLowLabels'>;
+export type ChartToggleState = Pick<
+  AppState,
+  'barCountdown' | 'highLowLabels' | 'drawByHoldingIntro' | 'setBarCountdown' | 'setHighLowLabels' | 'setDrawByHoldingIntro'
+>;
 
 export const CHART_TOGGLES = [
   {
@@ -17,5 +20,12 @@ export const CHART_TOGGLES = [
     hint: 'Shows the highest and lowest price of the bars on screen on the price scale.',
     keywords: ['Charts'],
     set: (s: ChartToggleState, on: boolean) => s.setHighLowLabels(on),
+  },
+  {
+    key: 'drawByHoldingIntro',
+    label: 'Show Draw by holding at start',
+    hint: 'Opens the Draw by holding box each time Vost opens.',
+    keywords: ['Charts', 'Drawing'],
+    set: (s: ChartToggleState, on: boolean) => s.setDrawByHoldingIntro(on),
   },
 ] as const;
