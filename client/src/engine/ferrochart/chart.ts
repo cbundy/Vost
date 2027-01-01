@@ -54,6 +54,7 @@ import {
   showsDot,
   type PaneView,
 } from './seriesLayers';
+import { webgpuAdapter } from './support';
 import { fromMs, toMs } from './time';
 
 type Ferro = FerroChart;
@@ -202,7 +203,7 @@ class Core {
   private async start(main: PaneState): Promise<void> {
     // Decided here, not by FerroChart, as a WebGL canvas can be read by `takeScreenshot` only if it was made to keep
     // its picture, which has to be asked for before FerroChart takes the context.
-    const webgpu = !!(await (navigator as Loose).gpu?.requestAdapter().catch(() => null));
+    const webgpu = await webgpuAdapter(navigator);
     if (this.removed) return;
     // Loads the WASM, once for the page. The package's own wrapper of `create` would do it, but a production build drops
     // that wrapper: the package says it has no side effects.

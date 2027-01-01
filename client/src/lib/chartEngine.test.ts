@@ -24,6 +24,15 @@ function stubBrowser(webgl: boolean) {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => (webgl ? gl : null) }) });
 }
 
+/** A browser with a WebGPU adapter and a WebGL2 context, or without either. */
+function stubFerroBrowser({ webgpu, webgl2 }: { webgpu: boolean; webgl2: boolean }) {
+  const loseContext = vi.fn();
+  const gl = { getExtension: () => ({ loseContext }) };
+  vi.stubGlobal('navigator', webgpu ? { gpu: { requestAdapter: () => Promise.resolve({}) } } : { gpu: { requestAdapter: () => Promise.resolve(null) } });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: (type: string) => (webgl2 && type === 'webgl2' ? gl : null) }) });
+  return { loseContext };
+}
+
 /** Makes a chart and a marker set through the switch and checks that `fake` made both. */
 function expectMadeBy(fake: ReturnType<typeof fakeEngine>) {
   const el = {} as HTMLElement;
@@ -64,9 +73,9 @@ describe('the chosen engine', () => {
   it('is lightweight-charts until one is loaded', () => {
     expect(chartEngine()).toBe('lwc');
   });
-  it('is lightweight-charts for every id but webgl and vela', async () => {
+  it('is lightweight-charts for every id but webgl, vela and ferrochart', async () => {
     expect(Object.keys(CHART_ENGINE_LOADERS)).toEqual(IDS);
-    for (const id of IDS.filter((i) => i !== 'webgl' && i !== 'vela')) {
+    for (const id of IDS.filter((i) => i !== 'webgl' && i !== 'vela' && i !== 'ferrochart')) {
       const loaded = await CHART_ENGINE_LOADERS[id]();
       expect(loaded.createChart).toBe(lwc.createChart);
       expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
@@ -85,6 +94,24 @@ describe('the chosen engine', () => {
     const velaEngine = vi.spyOn(folder, 'velaEngine').mockReturnValue(made);
     expect(await CHART_ENGINE_LOADERS.vela()).toBe(made);
     expect(velaEngine).toHaveBeenCalledExactlyOnceWith(lwc.createSeriesMarkers);
+  });
+  it.each([
+    { has: 'WebGPU', webgpu: true, webgl2: false },
+    { has: 'WebGL2', webgpu: false, webgl2: true },
+  ])("is FerroChart under the overlay for ferrochart in a browser with $has, with the library's markers", async (browser) => {
+    const { loseContext } = stubFerroBrowser(browser);
+    const folder = await import('../engine/ferrochart');
+    const made = fakeEngine().engine;
+    const ferroEngine = vi.spyOn(folder, 'ferroEngine').mockReturnValue(made);
+    expect(await CHART_ENGINE_LOADERS.ferrochart()).toBe(made);
+    expect(ferroEngine).toHaveBeenCalledExactlyOnceWith(lwc.createSeriesMarkers);
+    // The context asked for to find out is given back.
+    expect(loseContext).toHaveBeenCalledTimes(browser.webgpu ? 0 : 1);
+  });
+  it('says so when the browser gives ferrochart neither WebGPU nor WebGL2', async () => {
+    stubFerroBrowser({ webgpu: false, webgl2: false });
+    await expect(loadChartEngine('ferrochart')).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    expect(chartEngine()).toBe('lwc');
   });
   it('says so when the browser gives webgl no context', async () => {
     stubBrowser(false);

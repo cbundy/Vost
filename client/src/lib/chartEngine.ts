@@ -46,6 +46,15 @@ async function vela(): Promise<ChartEngine> {
   return velaEngine(lwcCreateSeriesMarkers);
 }
 
+/** FerroChart under the shared overlay, which needs WebGPU or WebGL2. */
+async function ferrochart(): Promise<ChartEngine> {
+  const { ferroEngine, ferroSupported } = await import('../engine/ferrochart');
+  if (!(await ferroSupported(navigator, document))) {
+    throw new ChartEngineUnavailableError('This browser gives neither WebGPU nor a WebGL2 context');
+  }
+  return ferroEngine(lwcCreateSeriesMarkers);
+}
+
 /**
  * How to get the engine behind each id. An engine of its own is fetched here with a dynamic `import()`, so that only its
  * page downloads it; until it has one, its loader gives lightweight-charts. `chartEngine.test.ts` fails on a static
@@ -55,7 +64,7 @@ export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngi
   lwc: () => Promise.resolve(lightweightCharts),
   webgl: ownWebgl,
   vela,
-  ferrochart: () => Promise.resolve(lightweightCharts),
+  ferrochart,
   alphacharts: () => Promise.resolve(lightweightCharts),
   tradecanvas: () => Promise.resolve(lightweightCharts),
   tapedelta: () => Promise.resolve(lightweightCharts),
