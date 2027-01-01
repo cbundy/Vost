@@ -6,7 +6,7 @@ import { createChart, createSeriesMarkers, type IChartApi } from 'lightweight-ch
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entryKeys, parseApiEntries, readApiInventory } from './apiEntries';
-import { allNative, conformanceChecks, PROBES } from './conformance';
+import { absentEntries, allNative, conformanceChecks, PROBES } from './conformance';
 import { surfaceFromChart } from './overlay';
 import { domHarness, lightweightChartsPane, setupChartDom } from './testing/chartDom';
 import { withoutOverlayEntries } from './testing/standInEngine';
@@ -109,10 +109,11 @@ describe('the conformance suite fails, naming the entry', () => {
 
   it('when API.md has a row the suite has no probe for, however it is provided', async () => {
     const rows = [...entries, ...parseApiEntries('## Chart\n| Entry | Owner |\n|---|---|\n| `makeCoffee` | #813 |')];
-    for (const provision of ['native', 'overlay'] as const) {
+    for (const provision of ['native', 'overlay', 'absent'] as const) {
       const adapter = { ...engine, provides: { ...allNative(), '`makeCoffee`': provision } };
-      const added = check('`makeCoffee`', sound, adapter, rows);
-      await expect(added.run()).rejects.toThrow('`makeCoffee`: API.md has this entry, but the conformance suite has no probe for it');
+      const title = provision === 'absent' ? '`makeCoffee` (absent)' : '`makeCoffee`';
+      const added = check(title, sound, adapter, rows);
+      await expect(added.run()).rejects.toThrow(`${title}: API.md has this entry, but the conformance suite has no probe for it`);
     }
   });
 
@@ -139,6 +140,68 @@ describe('the conformance suite fails, naming the entry', () => {
 
   it('has a probe for each entry and none besides', () => {
     expect(new Set(Object.keys(PROBES))).toEqual(new Set(keys));
+  });
+});
+
+/** The sound engine's adapter with these entries marked absent. */
+const lacking = (...absent: string[]): EngineAdapter => ({
+  ...engine,
+  provides: { ...allNative(), ...Object.fromEntries(absent.map((key) => [key, 'absent' as const])) },
+});
+
+describe('an absent entry', () => {
+  it('passes on an engine that ignores the call, under a title that says so', async () => {
+    const noRemovePane = breaking((chart) => void (chart.removePane = () => {}));
+    await expect(check('`removePane` (absent)', noRemovePane, lacking('`removePane`')).run()).resolves.toBeUndefined();
+    const noFitContent = breaking((chart) => everyObject(chart, (object) => replace(object, (name) => name === 'fitContent', () => () => {})));
+    await expect(check('`fitContent` (absent)', noFitContent, lacking('`fitContent`')).run()).resolves.toBeUndefined();
+    // The same engine without the mark fails.
+    expect(await failing(noRemovePane)).toEqual(['`removePane`']);
+    expect(await failing(noRemovePane, lacking('`removePane`'))).toEqual([]);
+  });
+
+  it('fails when the engine throws out of the call', async () => {
+    const thrown = new Error('removePane is not licensed');
+    const harness = breaking((chart) => {
+      chart.removePane = () => {
+        throw thrown;
+      };
+    });
+    const run = check('`removePane` (absent)', harness, lacking('`removePane`')).run();
+    await expect(run).rejects.toThrow('`removePane` (absent): the app would crash on the call: removePane is not licensed');
+    await expect(run).rejects.toHaveProperty('cause', thrown);
+  });
+
+  it('fails when the engine has no such method, or gives nothing where the app expects an object', async () => {
+    const noMethod = breaking((chart) => void ((chart as Loose).removePane = undefined));
+    expect(await failing(noMethod, lacking('`removePane`'))).toEqual(['`removePane` (absent)']);
+    const noPane = breaking((chart) => void ((chart as Loose).addPane = () => undefined));
+    expect(await failing(noPane, lacking('`addPane`'))).toEqual(['`addPane` (absent)']);
+  });
+
+  it('fails when the engine delivers it after all', async () => {
+    await expect(check('`removePane` (absent)', sound, lacking('`removePane`')).run()).rejects.toThrow(
+      "`removePane` (absent): the engine now delivers it: mark it 'native' or 'overlay'",
+    );
+  });
+
+  it('fails where the overlay covers the entry, also on a subset of rows', async () => {
+    const message = "`createPriceLine` (absent): the shared overlay covers this entry: mark it 'overlay'";
+    const adapter: EngineAdapter = {
+      ...lacking('`createPriceLine`'),
+      createChart: (container, options) => withoutOverlayEntries(createChart(container, options)),
+    };
+    await expect(check('`createPriceLine` (absent)', sound, adapter).run()).rejects.toThrow(message);
+    const subset = entries.filter((row) => row.entry === '`createPriceLine`');
+    await expect(check('`createPriceLine` (absent)', sound, adapter, subset).run()).rejects.toThrow(message);
+  });
+
+  it('is listed by absentEntries, in the order of provides', () => {
+    expect(absentEntries(lacking('`removePane`', '`fitContent`'))).toEqual(
+      keys.filter((key) => key === '`removePane`' || key === '`fitContent`'),
+    );
+    expect(absentEntries({ provides: { b: 'absent', a: 'native', c: 'overlay', d: 'absent' } })).toEqual(['b', 'd']);
+    expect(absentEntries({ provides: allNative() })).toEqual([]);
   });
 });
 

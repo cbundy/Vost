@@ -41,18 +41,23 @@ export function readApiInventory(): ApiEntry[] {
   return parseApiEntries(apiMarkdown());
 }
 
-/**
- * The `provides` of an engine under the overlay which does every other entry itself: 'overlay' for those `API.md`
- * marks `yes` in its "Overlay" column.
- */
-export function overlayColumnProvides(): Record<string, 'native' | 'overlay'> {
-  const marked = new Set(
+/** The text of every entry `API.md` marks `yes` in its "Overlay" column: those the shared overlay can give. */
+export function overlayColumnEntries(): Set<string> {
+  return new Set(
     apiMarkdown()
       .split('\n')
       .map((line) => line.split('|').map((cell) => cell.trim()))
       .filter((cells) => cells[5] === 'yes')
       .map((cells) => cells[1]),
   );
+}
+
+/**
+ * The `provides` of an engine under the overlay which does every other entry itself: 'overlay' for those `API.md`
+ * marks `yes` in its "Overlay" column.
+ */
+export function overlayColumnProvides(): Record<string, 'native' | 'overlay'> {
+  const marked = overlayColumnEntries();
   const entries = readApiInventory();
   return Object.fromEntries(entryKeys(entries).map((key, i) => [key, marked.has(entries[i].entry) ? 'overlay' : 'native']));
 }
