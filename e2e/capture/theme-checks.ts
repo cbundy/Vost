@@ -56,5 +56,4 @@ export const OM = {
   railW: 53,
   railRowH: 36,
   favBarH: 35,
-  mobileTriggerH: 32,
 };

@@ -223,7 +223,7 @@ Below the chart: **Backtest**, **Optimizer** and **Results** tabs ([Backtesting]
 
 ## Small screens
 
-At 900px and below the Pine editor is a dialog, dialogs fit phones and the layout shows one chart at a time. Below 600px the chart toolbar has a **Drawing tools** button ([Drawings](drawings.md)).
+At 900px and below the Pine editor is a dialog, dialogs fit phones and the layout shows one chart at a time.
 
 ![Vost on a phone-sized screen](../evidence/responsive/responsive-360x740-desktop.png)
 

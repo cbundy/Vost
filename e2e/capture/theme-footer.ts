@@ -2,7 +2,7 @@ import type { Locator, Page } from 'playwright';
 import type { ScenarioContext } from './scenario.ts';
 import { storedDrawings } from './saved.ts';
 import { expectStyle } from './theme-checks.ts';
-import { clickChevron } from './rail.ts';
+import { pickRailTool } from './rail.ts';
 
 /** One element's rect and the computed values the footer tokens name. */
 const read = (el: Locator) =>
@@ -83,16 +83,7 @@ export async function openMarketFooter(ctx: ScenarioContext, notes: string[]): P
   // Draw one line, so Undo has something to take back.
   const before = (await storedDrawings(ctx)).length;
   const chart = (await page.locator('.chart-container').first().boundingBox())!;
-  if (narrow) {
-    await page.getByRole('button', { name: 'Drawing tools', exact: true }).click();
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-    const line = menu.getByRole('button', { name: 'Trend line', exact: true });
-    if (!(await line.isVisible())) await menu.getByRole('button', { name: 'Lines', exact: true }).click();
-    await line.click();
-  } else {
-    await clickChevron(page.getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Open Lines tools', exact: true }));
-    await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
-  }
+  await pickRailTool(page, 'Lines', 'Trend line');
   const stroke = async (y: number) => {
     await page.mouse.move(chart.x + chart.width * 0.3, chart.y + chart.height * y);
     await page.mouse.down();
@@ -120,15 +111,7 @@ export async function openMarketFooter(ctx: ScenarioContext, notes: string[]): P
   await page.keyboard.press('Control+Shift+Z');
   await countIs(before + 1, 'Ctrl+Shift+Z still redoes');
   // A second line, undone, leaves both Undo and Redo enabled for the tab walk.
-  if (narrow) {
-    await page.getByRole('button', { name: 'Drawing tools', exact: true }).click();
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-    const line = menu.getByRole('button', { name: 'Trend line', exact: true });
-    if (!(await line.isVisible())) await menu.getByRole('button', { name: 'Lines', exact: true }).click();
-    await line.click();
-  } else {
-    await page.getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Trend line', exact: true }).click();
-  }
+  await page.getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Trend line', exact: true }).click();
   await stroke(0.5);
   await countIs(before + 2, 'drawings saved after a second line');
   await page.keyboard.press('Escape');

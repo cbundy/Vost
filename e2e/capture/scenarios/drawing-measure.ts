@@ -1,6 +1,6 @@
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 const FAMILY = 'Forecasting and measurers';
 
@@ -29,19 +29,7 @@ export const drawingMeasure: Scenario = {
       if (!b) throw new Error('chart container has no box');
       return { x: b.x + b.width * fx, y: b.y + b.height * fy };
     };
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
-    const pickTool = async (name: string, family = FAMILY) => {
-      if (narrow) {
-        await page.getByRole('button', { name: 'Drawing tools', exact: true }).tap();
-        const item = menu.getByRole('button', { name, exact: true });
-        if (!(await item.isVisible())) await menu.getByRole('button', { name: family, exact: true }).tap();
-        await item.tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${family} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name, exact: true }).click();
-    };
+    const pickTool = (name: string, family = FAMILY) => pickRailTool(page, family, name, { touch: narrow });
     /** The Light look, without the bar countdown: its ticking changes the price axis, so no two shots would compare. */
     const lightLook = async () => {
       await ctx.settings.put('prefs.v1', { ...((await ctx.settings.get('prefs.v1')) as object), mode: 'light', barCountdown: false });

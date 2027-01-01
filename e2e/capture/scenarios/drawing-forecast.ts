@@ -3,11 +3,10 @@ import { forecastVerdict } from '../../../client/src/lib/geometry/forecast.ts';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
-import { clickChevron } from '../rail.ts';
+import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; style?: Record<string, unknown> };
 
-const GROUP = 'Forecasting and measurers';
 const FAMILY = 'Forecasting and measurers';
 
 export const drawingForecast: Scenario = {
@@ -42,21 +41,8 @@ export const drawingForecast: Scenario = {
       const b = await box();
       return { x: b.x + b.width * f.x, y: b.y + (b.height - 28) * f.y };
     };
-    const rail = page.getByRole('toolbar', { name: 'Drawing tools' });
-    const menuBtn = page.getByRole('button', { name: 'Drawing tools', exact: true });
-    const menu = page.getByRole('group', { name: 'Drawing tools menu' });
     const dialog = page.getByRole('dialog');
-    const pickTool = async (label: string) => {
-      if (narrow) {
-        await menuBtn.tap();
-        const btn = menu.getByRole('button', { name: label, exact: true });
-        if (!(await btn.isVisible())) await menu.getByRole('button', { name: GROUP, exact: true }).tap();
-        await btn.tap();
-        return;
-      }
-      await clickChevron(rail.getByRole('button', { name: `Open ${FAMILY} tools`, exact: true }));
-      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-    };
+    const pickTool = (label: string) => pickRailTool(page, FAMILY, label, { touch: narrow });
     const tap = async (p: { x: number; y: number }) => (narrow ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
 
     await ctx.step('open app', () => page.goto('/'));
