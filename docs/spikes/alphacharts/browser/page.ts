@@ -3,7 +3,16 @@
  * and reads `report`.
  */
 import { createChart } from '@alphacharts/core';
-import { CandlestickSeries, createSeriesMarkers, CrosshairMode, LineSeries, type UTCTimestamp } from 'lightweight-charts';
+import {
+  AreaSeries,
+  CandlestickSeries,
+  createSeriesMarkers,
+  CrosshairMode,
+  LineSeries,
+  LineStyle,
+  LineType,
+  type UTCTimestamp,
+} from 'lightweight-charts';
 import { withOverlay } from '../../../../client/src/engine/adapter/overlay';
 import { alphaChartSurface, createAlphaChart } from '../../../../client/src/engine/alphacharts';
 import { coreOf } from '../../../../client/src/engine/alphacharts/chart';
@@ -20,8 +29,8 @@ const close = (i: number) => 100 + 8 * Math.sin(i / 9) + (i % 5);
 
 const chart = engine.createChart(document.getElementById('chart')!, {
   width: 800,
-  height: 400,
-  timeScale: { timeVisible: true },
+  height: 600,
+  timeScale: { timeVisible: true, barSpacing: 12 },
   crosshair: { mode: CrosshairMode.Normal },
 });
 const candles = chart.addSeries(CandlestickSeries, { upColor: '#26a69a', downColor: '#ef5350' });
@@ -31,6 +40,37 @@ candles.setData(
 const average = chart.addSeries(LineSeries, { color: '#2962ff', title: 'Average' }, 1);
 average.setData(Array.from({ length: 150 }, (_, i) => ({ time: time(i), value: close(i) })));
 candles.createPriceLine({ price: 104, title: 'Overlay price line', axisLabelVisible: true, color: '#ff6d00' });
+
+// The line options alphacharts' own types lack, each in a colour of its own, which the report counts the pixels of.
+const LOOKS = { dashed: '#d500f9', stepped: '#00897b', curved: '#e65100', area: '#5d4037' };
+const wave = (offset: number) =>
+  Array.from({ length: 150 }, (_, i) => ({ time: time(i), value: offset + 6 * Math.sin(i / 3) }));
+const looks = [
+  chart.addSeries(LineSeries, { color: LOOKS.dashed, lineStyle: LineStyle.Dashed, lineWidth: 2 }, 2),
+  chart.addSeries(LineSeries, { color: LOOKS.stepped, lineType: LineType.WithSteps, pointMarkersVisible: true }, 2),
+  chart.addSeries(LineSeries, { color: LOOKS.curved, lineType: LineType.Curved, pointMarkersVisible: true, pointMarkersRadius: 4 }, 2),
+];
+looks.forEach((series, i) => series.setData(wave(130 - 14 * i)));
+const area = chart.addSeries(
+  AreaSeries,
+  { lineColor: LOOKS.area, lineVisible: false, topColor: 'rgba(93,64,55,0.5)', bottomColor: 'rgba(93,64,55,0.1)', pointMarkersVisible: true },
+  2,
+);
+// With whitespace, which breaks the area.
+area.setData(wave(92).map((item) => (item.time >= time(120) && item.time < time(126) ? { time: item.time } : item)));
+
+/** How many pixels of the picture are exactly each look's colour. */
+function inked(canvas: HTMLCanvasElement): Record<string, number> {
+  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+  return Object.fromEntries(
+    Object.entries(LOOKS).map(([name, colour]) => {
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) count++;
+      return [name, count];
+    }),
+  );
+}
 
 const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))));
 
@@ -76,14 +116,16 @@ async function report() {
   await new Promise((done) => setTimeout(done, 500));
   const y = candles.priceToCoordinate(104)!;
   const { chart: native } = coreOf(raw);
-  const panes = [raw.paneSize(0), raw.paneSize(1)];
+  const panes = [0, 1, 2].map((i) => raw.paneSize(i));
   const core = coreOf(raw);
   // The panes' tops as the adapter adds them up, against alphacharts' own hit test just inside each.
-  const regions = [0, 1].map((i) => native.region(10, core.paneTop(i) + 6));
+  const regions = [0, 1, 2].map((i) => native.region(10, core.paneTop(i) + 6));
   return {
     renderer: native.renderer,
     // Taken well after the frame, as the app's screenshot button would.
     screenshotColours: colours(chart.takeScreenshot()),
+    // The series types' WebGL renderers drew these.
+    inked: inked(chart.takeScreenshot()),
     visible: chart.timeScale().getVisibleLogicalRange(),
     timeScaleWidth: chart.timeScale().width(),
     priceAxisWidth: chart.priceScale('right').width(),

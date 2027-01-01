@@ -35,6 +35,8 @@ import { chartLook, defined, NATIVE_KINDS, nativeItem, seriesLook, type NativeKi
 import { Panes, type Pane } from './panes';
 import { LastValueLine } from './priceLine';
 import { Scales } from './scales';
+import { drawCrosshairDots } from './seriesTypes/crosshairDot';
+import { AREA_TYPE, LINE_TYPE } from './seriesTypes/line';
 import { fromMs, toMs } from './time';
 
 type Loose = any;
@@ -58,6 +60,8 @@ interface SeriesState {
   data: SeriesData;
   /** Every item given, whitespace included: alphacharts is sent those with something to draw. */
   items: DataItem[];
+  /** The times, in milliseconds, of the items with nothing to draw. */
+  gaps: Set<number>;
   pane: Pane;
   native: Series<NativeKind>;
   changed: Set<Handler>;
@@ -84,6 +88,8 @@ class Core {
   private stale = false;
   private frameQueued = false;
   private pointer: TouchMouseEventData | undefined;
+  /** The bar the crosshair is on, which the series' dots are drawn at. */
+  private crosshairTime: number | undefined;
   /**
    * alphacharts takes no whitespace, and its time axis has only the times its series hold. This hidden series holds the
    * times no series draws anything at.
@@ -112,7 +118,20 @@ class Core {
       install: (api) => void (this.plugin = api),
       drawPane: () => this.queueFrame(),
     });
-    this.chart.on('crosshairMove', (event) => this.emit(this.moves, event));
+    this.chart.addPlugin({
+      id: 'vost:crosshair-dots',
+      install: () => {},
+      drawPane: (ctx, view) => {
+        const series = this.series.filter((s) => s.pane === this.panes.list[view.pane]);
+        const dots = series.map((s) => ({ kind: s.data.kind, options: s.options, rows: s.data.rows }));
+        const { color } = this.options.layout.background as { color?: string };
+        drawCrosshairDots(ctx, view, dots, this.crosshairTime === undefined ? undefined : fromMs(this.crosshairTime), color ?? '');
+      },
+    });
+    this.chart.on('crosshairMove', (event) => {
+      this.crosshairTime = event.index === undefined ? undefined : event.time;
+      this.emit(this.moves, event);
+    });
     this.chart.on('click', (event) => this.emit(this.clicks, event));
     // A double click on a price axis fits it to the data again, which gives up a range the app held.
     this.element.addEventListener('dblclick', (event) => {
@@ -316,6 +335,7 @@ class Core {
       options,
       data: this.store.createSeries(type),
       items: [] as DataItem[],
+      gaps: new Set<number>(),
       pane,
       changed: new Set<Handler>(),
     } as SeriesState;
@@ -338,7 +358,10 @@ class Core {
   }
 
   private look(state: SeriesState) {
-    return seriesLook(state.kind, state.options, createPriceFormatter(state.options.priceFormat));
+    const look = seriesLook(state.kind, state.options, createPriceFormatter(state.options.priceFormat));
+    if (state.kind !== LINE_TYPE && state.kind !== AREA_TYPE) return look;
+    // alphacharts takes no whitespace: the series type asks which of the times it has no bar at break the line.
+    return { ...look, gap: (index: number) => state.gaps.has(this.chart.timeScale.indexToTime(index)) };
   }
 
   /** The one override alphacharts has on a scale's fit: a range held by hand, else the app's provider over the data's. */
@@ -384,6 +407,7 @@ class Core {
   private send(state: SeriesState): void {
     const drawn = new Set(state.data.rows.map((row) => row.time));
     const items = state.items.filter((item) => drawn.has(item.time as number));
+    state.gaps = new Set(state.items.filter((item) => !drawn.has(item.time as number)).map((item) => toMs(item.time as number)));
     state.native.setData(items.map((item) => nativeItem(state.kind, item)) as Loose);
   }
 
@@ -424,9 +448,17 @@ class Core {
         if (state.items.at(-1)?.time === item.time) state.items[state.items.length - 1] = copy;
         else state.items.push(copy);
         const draws = state.data.rows.at(-1)?.time === item.time;
-        if (draws) state.native.update(nativeItem(state.kind, copy) as Loose);
+        if (draws) {
+          state.gaps.delete(toMs(copy.time as number));
+          state.native.update(nativeItem(state.kind, copy) as Loose);
+        }
         // alphacharts cannot take a bar back.
         else if (drawnBefore) this.send(state);
+        else {
+          state.gaps.add(toMs(copy.time as number));
+          // No data of alphacharts' changed, so this is what has it draw the break.
+          state.native.applyOptions(this.look(state) as Loose);
+        }
         if (!draws || this.blankTimes.has(item.time as number)) this.syncBlank();
         state.priceLine.changed();
         this.changed();

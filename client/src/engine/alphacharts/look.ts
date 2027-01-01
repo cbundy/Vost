@@ -1,9 +1,10 @@
 /** lightweight-charts' options and data as alphacharts takes them. An option with no equivalent is kept, not drawn. */
-import type { ChartOptionsInput, LineDash, OhlcBar, ValuePoint } from '@alphacharts/core';
+import { parseColor, type ChartOptionsInput, type LineDash, type OhlcBar, type ValuePoint } from '@alphacharts/core';
 import { CrosshairMode, LineStyle } from 'lightweight-charts';
 import type { PriceFormatter } from '../webgl/model/priceFormat';
 import type { DataItem, SeriesKind } from '../webgl/model/types';
 import type { ChartState } from '../webgl/options';
+import { AREA_TYPE, LINE_TYPE } from './seriesTypes/line';
 import { toMs } from './time';
 
 const CLEAR = 'rgba(0,0,0,0)';
@@ -85,22 +86,29 @@ export function chartLook(options: ChartState): ChartOptionsInput {
   };
 }
 
-export type NativeKind = 'candles' | 'bars' | 'line' | 'area' | 'histogram';
+export type NativeKind = 'candles' | 'bars' | typeof LINE_TYPE | typeof AREA_TYPE | 'histogram';
 
 /** alphacharts has no baseline series: one is drawn as a line until a series type of its own is registered (#884). */
 export const NATIVE_KINDS: Record<Exclude<SeriesKind, 'Custom'>, NativeKind> = {
   Candlestick: 'candles',
   Bar: 'bars',
-  Line: 'line',
-  Area: 'area',
+  Line: LINE_TYPE,
+  Area: AREA_TYPE,
   Histogram: 'histogram',
-  Baseline: 'line',
+  Baseline: LINE_TYPE,
 };
 
 /** A series' options as those of the alphacharts series drawing it. */
 export function seriesLook(kind: NativeKind, options: Record<string, any>, formatter: PriceFormatter) {
   const color = (value: unknown, shown = true) => (shown ? cssColor(value) : CLEAR);
-  const line = options.lineVisible !== false;
+  const line = () => ({
+    lineWidth: options.lineWidth,
+    lineStyle: options.lineStyle,
+    lineType: options.lineType,
+    lineVisible: options.lineVisible,
+    pointMarkersVisible: options.pointMarkersVisible,
+    pointMarkersRadius: options.pointMarkersRadius,
+  });
   const common = {
     priceScaleId: options.priceScaleId as string,
     visible: options.visible as boolean,
@@ -123,12 +131,12 @@ export function seriesLook(kind: NativeKind, options: Record<string, any>, forma
       wickDownColor: color(options.wickDownColor, options.wickVisible !== false),
     }),
     bars: () => ({ upColor: color(options.upColor), downColor: color(options.downColor) }),
-    line: () => ({ color: color(options.color ?? options.topLineColor, line), lineWidth: options.lineWidth }),
-    area: () => ({
-      lineColor: color(options.lineColor, line),
+    [LINE_TYPE]: () => ({ color: color(options.color ?? options.topLineColor), ...line() }),
+    [AREA_TYPE]: () => ({
+      lineColor: color(options.lineColor),
       topColor: color(options.topColor),
       bottomColor: color(options.bottomColor),
-      lineWidth: options.lineWidth,
+      ...line(),
     }),
     histogram: () => ({ color: color(options.color), base: options.base }),
   }[kind]();
@@ -142,7 +150,9 @@ export function seriesLook(kind: NativeKind, options: Record<string, any>, forma
 export function nativeItem(kind: NativeKind, item: DataItem): OhlcBar | ValuePoint {
   const time = toMs(item.time);
   const color = cssColor(item.color);
-  const own = color === undefined ? {} : { color };
+  // alphacharts packs a colour into a number, where 0 says the item has none: a clear black would be drawn in the
+  // series' colour, so another clear colour stands for it.
+  const own = color === undefined ? {} : { color: parseColor(color) === 0 ? 'rgba(0,0,1,0)' : color };
   if (kind !== 'candles' && kind !== 'bars') return { time, value: item.value as number, ...own };
   const { open, high, low, close } = item as unknown as OhlcBar;
   return { time, open, high: Math.max(open, high, low, close), low: Math.min(open, high, low, close), close, ...own };
