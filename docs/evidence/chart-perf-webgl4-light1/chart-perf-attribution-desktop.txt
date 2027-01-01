@@ -1,0 +1,24 @@
+commit 4a290bf2611d7eaaf17041e167cc5e5affa8ba23
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 115 s
+page: CHART_PERF_PATH=/webgl4
+filtered: CHART_PERF_ONLY=light:1
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 22 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-light-1x-desktop.cpuprofile: busy 391 ms, idle 74 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	5.7 ms	1%
+  react	8.9 ms	2%
+  other	375.9 ms	96%
+  time-to-position	0.6 ms	0.15%
+    189.8 ms	[other] (program)
+    23.8 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    19.9 ms	[other] (garbage collector)
+    11.5 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    11.1 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    9.9 ms	[other] syncBlank client/src/engine/alphacharts/chart.ts:435
+    9.8 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    8.8 ms	[other] a client/src/engine/adapter/overlayCustomSeries.ts:65

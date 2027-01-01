@@ -47,7 +47,7 @@ type Handler = (value: any) => void;
 const notImplemented =
   (member: string) =>
   (..._args: unknown[]): never => {
-    throw new Error(`${member} is not implemented yet in the alphacharts adapter (#884)`);
+    throw new Error(`${member} is not implemented yet in the alphacharts adapter`);
   };
 
 /** The gap alphacharts leaves between two panes. */
@@ -325,7 +325,7 @@ class Core {
   addSeries(definition: Loose, given: Loose = {}, paneIndex = 0): SeriesState {
     this.assertAlive();
     const type = definition.type as Exclude<SeriesKind, 'Custom'>;
-    if (!Object.hasOwn(NATIVE_KINDS, type)) throw new Error(`a ${type} series is not implemented yet in the alphacharts adapter (#884)`);
+    if (!Object.hasOwn(NATIVE_KINDS, type)) throw new Error(`a ${type} series is not implemented yet in the alphacharts adapter`);
     const options = copyOptions({ ...SERIES_DEFAULTS, priceFormat: DEFAULT_PRICE_FORMAT, priceScaleId: 'right' }) as Record<string, any>;
     merge(options, definition.defaultOptions);
     mergeSeries(options, given);

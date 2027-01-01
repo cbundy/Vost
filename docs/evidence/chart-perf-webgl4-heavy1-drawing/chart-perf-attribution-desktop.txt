@@ -1,0 +1,64 @@
+commit 4a290bf2611d7eaaf17041e167cc5e5affa8ba23
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 104 s
+page: CHART_PERF_PATH=/webgl4
+filtered: CHART_PERF_ONLY=heavy:1:idle,idle-countdown-off,draw-trend-line,drag-drawing
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 22 scripts of the source map build equal client/dist
+
+chart-perf-drag-drawing-desktop.cpuprofile: busy 1728 ms, idle 57 ms
+  lightweight-charts	1.1 ms	0%
+  chart code	53.6 ms	3%
+  react	17.5 ms	1%
+  other	1655.7 ms	96%
+  time-to-position	0.6 ms	0.03%
+    1305.2 ms	[other] (program)
+    144.3 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    39.0 ms	[other] (garbage collector)
+    29.8 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    19.0 ms	[other] R client/src/engine/webgl/model/types.ts:116
+    10.6 ms	[other] ct client/src/lib/format.ts:53
+    7.1 ms	[other] data client/src/engine/webgl/model/dataStore.ts:120
+    6.4 ms	[other] paint client/src/engine/adapter/overlayCustomSeries.ts:146
+
+chart-perf-draw-trend-line-desktop.cpuprofile: busy 1335 ms, idle 52 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	34.6 ms	3%
+  react	2.9 ms	0%
+  other	1297.7 ms	97%
+  time-to-position	0.0 ms	0.00%
+    1056.1 ms	[other] (program)
+    50.7 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    25.2 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    24.7 ms	[other] (garbage collector)
+    21.0 ms	[other] timeToCoordinate client/src/engine/alphacharts/chart.ts:609
+    19.3 ms	[other] R client/src/engine/webgl/model/types.ts:116
+    10.5 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    4.7 ms	[other] data client/src/engine/webgl/model/dataStore.ts:120
+
+chart-perf-idle-countdown-off-desktop.cpuprofile: busy 251 ms, idle 3161 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	0.0 ms	0%
+  react	0.0 ms	0%
+  other	250.5 ms	100%
+  time-to-position	0.0 ms	0.00%
+    247.7 ms	[other] (program)
+    1.7 ms	[other] requestAnimationFrame
+    1.2 ms	[other] loop
+
+chart-perf-idle-desktop.cpuprofile: busy 701 ms, idle 2777 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	27.0 ms	4%
+  react	0.0 ms	0%
+  other	673.6 ms	96%
+  time-to-position	0.6 ms	0.08%
+    485.7 ms	[other] (program)
+    64.7 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    26.0 ms	[other] (garbage collector)
+    18.6 ms	[other] logicalToCoordinate client/src/engine/alphacharts/chart.ts:564
+    15.9 ms	[other] R client/src/engine/webgl/model/types.ts:116
+    9.0 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    5.5 ms	[other] requestAnimationFrame
+    4.8 ms	[other] (anonymous) client/src/engine/webgl/model/dataStore.ts:121

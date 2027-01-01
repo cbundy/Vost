@@ -97,3 +97,45 @@ counts the pixels of each look; the Canvas2D path by the tests.
 
 `chart.setCrosshair` and `chart.panes` (a scale's `min`, `max`, `base`, `ranged`, `options`) and `chart.panes[i].stretch`. A test
 in `chart.test.ts` fails if any of them moves, which is why the version is pinned.
+
+## Speed of `/webgl4`
+
+`/webgl4` runs the app on the [alphacharts adapter](../../../client/src/engine/alphacharts/README.md). **On this machine
+a light chart keeps up with the other test pages in most interactions, though behind `/` in pan, drag and the Bars
+change, and a heavy chart is clearly slower than `/`:** in its gestures,
+and above all in switching symbol or timeframe, which at CPU 1x takes about 4 to 5 times as long as on `/` and is the
+slowest of the five pages. In heavy gestures it is mostly ahead of `/webgl2` and `/webgl3`.
+
+The `chart-perf` slices and method of [the WebGL engine's spike](../webgl-engine/README.md#method), with
+`CHART_PERF_PATH=/webgl4` (raw results in `docs/evidence/chart-perf-webgl4-*/`):
+
+```sh
+CHART_PERF_PATH=/webgl4 CHART_PERF_ONLY=<slice> timeout 590 npm run -s e2e:capture -- chart-perf --slug chart-perf-webgl4-<name>
+```
+
+Times in milliseconds as **`/` / `/webgl` / `/webgl2` / `/webgl3` / `/webgl4`**. The first four are
+[the FerroChart spike's table](../ferrochart/README.md#speed-of-webgl3), made earlier on the same shared container
+(software rendering; load average 2 to 7 during the `/webgl4` runs, 4 to 12 during the others), so read only the large
+differences. "Symbol switch" is the switch away.
+
+| Chart, CPU | Interaction | frame p95 | longest task | settle median |
+|---|---|---|---|---|
+| light, 1x | pan | 17 / 100 / 67 / 50 / 50 | 0 / 147 / 94 / 60 / 83 | |
+| light, 1x | drag a drawing | 17 / 50 / 64 / 33 / 50 | 0 / 70 / 126 / 62 / 87 | |
+| light, 1x | symbol switch | | | 136 / 113 / 73 / 98 / 84 |
+| light, 4x | pan | 50 / 100 / 133 / 100 / 100 | 70 / 121 / 217 / 99 / 97 | |
+| light, 4x | symbol switch | | | 122 / 235 / 524 / 487 / 197 |
+| light, 4x | Bars change | | | 482 / 870 / 1522 / 1973 / 885 |
+| heavy, 1x | pan | 33 / 50 / 117 / 167 / 100 | 0 / 128 / 144 / 200 / 117 | |
+| heavy, 1x | zoom | 17 / 50 / 195 / 167 / 83 | 0 / 69 / 385 / 205 / 94 | |
+| heavy, 1x | crosshair | 17 / 67 / 107 / 100 / 33 | 52 / 94 / 146 / 104 / 56 | |
+| heavy, 1x | drag a drawing | 17 / 50 / 226 / 144 / 133 | 0 / 83 / 270 / 171 / 166 | |
+| heavy, 1x | symbol switch | | | 682 / 1245 / 460 / 2575 / 3121 |
+| heavy, 4x | pan | 120 / 317 / 734 / 608 / 300 | 143 / 391 / 744 / 485 / 285 | |
+| heavy, 4x | drag a drawing | 117 / 183 / 433 / 437 / 442 | 135 / 252 / 399 / 514 / 469 | |
+| heavy, 4x | symbol switch | | | 3501 / 3513 / 2582 / 12368 / 7868 |
+
+In the CPU profiles of the heavy chart (`chart-perf-attribution-desktop.txt` in those folders), the switches spend most
+in the overlay walking the main series' bars (`overlayCustomSeries.ts`) and in the adapter's `syncBlank` (`chart.ts`),
+which goes through every series' bars on each `setData` to find the times that only whitespace is at. Those are where to
+look first if the page is to be made faster.

@@ -33,6 +33,14 @@ function stubFerroBrowser({ webgpu, webgl2 }: { webgpu: boolean; webgl2: boolean
   return { loseContext };
 }
 
+/** A browser whose canvases give the contexts named, and no other. */
+function stubAlphaBrowser(contexts: string[]) {
+  const loseContext = vi.fn();
+  const gl = { getExtension: () => ({ loseContext }) };
+  vi.stubGlobal('document', { createElement: () => ({ getContext: (type: string) => (contexts.includes(type) ? gl : null) }) });
+  return { loseContext };
+}
+
 /** Makes a chart and a marker set through the switch and checks that `fake` made both. */
 function expectMadeBy(fake: ReturnType<typeof fakeEngine>) {
   const el = {} as HTMLElement;
@@ -73,9 +81,9 @@ describe('the chosen engine', () => {
   it('is lightweight-charts until one is loaded', () => {
     expect(chartEngine()).toBe('lwc');
   });
-  it('is lightweight-charts for every id but webgl, vela, ferrochart and tapedelta', async () => {
+  it('is lightweight-charts for every id but webgl, vela, ferrochart, alphacharts and tapedelta', async () => {
     expect(Object.keys(CHART_ENGINE_LOADERS)).toEqual(IDS);
-    for (const id of IDS.filter((i) => i !== 'webgl' && i !== 'vela' && i !== 'ferrochart' && i !== 'tapedelta')) {
+    for (const id of IDS.filter((i) => i !== 'webgl' && i !== 'vela' && i !== 'ferrochart' && i !== 'alphacharts' && i !== 'tapedelta')) {
       const loaded = await CHART_ENGINE_LOADERS[id]();
       expect(loaded.createChart).toBe(lwc.createChart);
       expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
@@ -130,6 +138,28 @@ describe('the chosen engine', () => {
     await expect(refused).rejects.toBeInstanceOf(ChartEngineUnavailableError);
     // What the screen in the app's place says.
     await expect(refused).rejects.toMatchObject({ page: '/webgl3', engine: 'FerroChart', needs: 'WebGPU or WebGL2' });
+    expect(chartEngine()).toBe('lwc');
+  });
+  it.each([
+    { has: 'WebGL2', contexts: ['webgl2'], lost: 1 },
+    { has: 'WebGL 1 only', contexts: ['webgl'], lost: 1 },
+    { has: 'a 2D canvas only', contexts: ['2d'], lost: 0 },
+  ])("is alphacharts under the overlay for alphacharts in a browser with $has, with the library's markers", async ({ contexts, lost }) => {
+    const { loseContext } = stubAlphaBrowser(contexts);
+    const folder = await import('../engine/alphacharts');
+    const made = fakeEngine().engine;
+    const alphaEngine = vi.spyOn(folder, 'alphaEngine').mockReturnValue(made);
+    expect(await CHART_ENGINE_LOADERS.alphacharts()).toBe(made);
+    expect(alphaEngine).toHaveBeenCalledExactlyOnceWith(lwc.createSeriesMarkers);
+    // A WebGL context asked for to find out is given back.
+    expect(loseContext).toHaveBeenCalledTimes(lost);
+  });
+  it('says so when the browser gives alphacharts neither WebGL nor a 2D canvas', async () => {
+    stubAlphaBrowser([]);
+    const refused = loadChartEngine('alphacharts');
+    await expect(refused).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    // What the screen in the app's place says.
+    await expect(refused).rejects.toMatchObject({ page: '/webgl4', engine: 'alphacharts', needs: 'WebGL or a 2D canvas' });
     expect(chartEngine()).toBe('lwc');
   });
   it('says so when the browser gives webgl no context', async () => {
