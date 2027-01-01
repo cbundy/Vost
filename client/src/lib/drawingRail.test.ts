@@ -3,7 +3,9 @@ import { TOOLS } from '../components/chart/tools';
 import {
   CURSOR,
   ERASER,
+  GROUP_LABELS,
   GROUP_ORDER,
+  MEASURE_ENTRY,
   allEntries,
   clampBarPos,
   entryPressed,
@@ -20,55 +22,70 @@ import {
 describe('railGroups', () => {
   const groups = railGroups();
 
-  it('gives every registered tool a known group and section, and lists it exactly once', () => {
-    for (const t of TOOLS) {
-      expect(GROUP_ORDER).toContain(t.group);
-      expect(t.section.length).toBeGreaterThan(0);
-    }
-    const keys = allEntries(groups).map((e) => e.key);
+  /* The families as the design lists them: reference rows first, then the tools only Vost has. */
+  const FAMILIES: [string, string, [string, string[]][]][] = [
+    ['cursor', 'Cursor', [['', ['cursor.cross', 'cursor.arrow', 'cursor.dot', 'eraser']]]],
+    ['lines', 'Lines', [
+      ['Lines', ['trendLine', 'ray', 'extendedLine', 'horizontalLine', 'horizontalRay', 'verticalLine', 'crossLine', 'infoLine', 'trendAngle']],
+      ['Channels', ['parallelChannel', 'regressionTrend', 'flatTopBottom', 'disjointChannel']],
+      ['Pitchforks', ['pitchfork', 'schiffPitchfork', 'modifiedSchiffPitchfork', 'insidePitchfork']],
+    ]],
+    ['fib-gann', 'Fibonacci and Gann', [
+      ['Fibonacci', ['fibRetracement', 'fibChannel', 'fibTimeZone', 'fibSpeedFan', 'fibTrendTime', 'fibCircles', 'fibSpiral', 'fibSpeedArcs', 'fibWedge', 'pitchfan', 'fibExtension']],
+      ['Gann', ['gannBox', 'gannSquareFixed', 'gannSquare', 'gannFan']],
+    ]],
+    ['patterns', 'Patterns', [
+      ['Chart patterns', ['xabcdPattern', 'cypherPattern', 'headAndShoulders', 'abcdPattern', 'trianglePattern', 'threeDrives']],
+      ['Elliott waves', ['elliottImpulse', 'elliottCorrection', 'elliottTriangle', 'elliottDoubleCombo', 'elliottTripleCombo']],
+      ['Cycles', ['cyclicLines', 'timeCycles', 'sineLine']],
+    ]],
+    ['forecasting', 'Forecasting', [
+      ['Forecasting', ['longPosition', 'shortPosition', 'forecast', 'ghostFeed', 'barsPattern', 'projection']],
+      ['Volume-based', ['anchoredVwap', 'fixedRangeVolumeProfile', 'anchoredVolumeProfile']],
+      ['Ranges', ['priceRange', 'dateRange', 'datePriceRange']],
+    ]],
+    ['brush', 'Brush', [['', ['brush', 'highlighter', 'path']]]],
+    ['shapes', 'Shapes', [
+      ['Shapes', ['rectangle', 'rotatedRectangle', 'ellipse', 'circle', 'triangle']],
+      ['Curves', ['polyline', 'arc', 'curve', 'doubleCurve']],
+    ]],
+    ['arrows', 'Arrows', [['Arrows', ['arrowMarker', 'arrow', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']]]],
+    ['text', 'Text', [
+      ['Text and notes', ['text', 'anchoredText', 'note', 'anchoredNote', 'callout', 'table']],
+      ['Labels', ['priceLabel', 'priceNote', 'signpost', 'comment']],
+      ['Content', ['image', 'emoji', 'icon', 'sticker']],
+    ]],
+  ];
+
+  it('lists the families, their sections and their rows in the design order', () => {
+    expect(groups.map((g) => [g.id, g.label, g.sections.map((s) => [s.title, s.entries.map((e) => e.key)])])).toEqual(FAMILIES);
+    expect(GROUP_ORDER).toEqual(FAMILIES.map(([id]) => id));
+    for (const g of groups) expect(g.entries).toEqual(g.sections.flatMap((s) => s.entries));
+  });
+
+  it('lists every registered tool but the measure in exactly one family, once', () => {
+    const keys = groups.flatMap((g) => g.entries.map((e) => e.key));
     expect(new Set(keys).size).toBe(keys.length);
-    for (const t of TOOLS) expect(keys.filter((k) => k === t.id)).toHaveLength(1);
+    for (const t of TOOLS) expect([t.id, keys.filter((k) => k === t.id).length]).toEqual([t.id, t.id === 'measure' ? 0 : 1]);
   });
 
-  it('orders families by the fixed order and leaves out empty ones', () => {
-    expect(groups.map((g) => g.id)).toEqual(['cursors', 'lines', 'fib-gann', 'patterns', 'forecast-measure', 'shapes', 'annotations', 'icons']);
+  it('keeps the measure pickable outside the families', () => {
+    const measure = allEntries(groups).filter((e) => e.key === 'measure');
+    expect(measure).toEqual([MEASURE_ENTRY]);
+    expect(MEASURE_ENTRY).toMatchObject({ toolId: 'measure', label: 'Measure', group: 'measure' });
+    expect(GROUP_LABELS[MEASURE_ENTRY.group]).toBe('Measure');
+    expect(allEntries(groups).at(-1)).toBe(MEASURE_ENTRY);
   });
 
-  it('holds Icons, Emojis and Stickers, in that order, in the Icons family', () => {
-    const icons = groups.find((g) => g.id === 'icons')!;
-    expect(icons.entries.map((e) => e.key)).toEqual(['icon', 'emoji', 'sticker']);
-    expect(icons.entries.map((e) => e.label)).toEqual(['Icons', 'Emojis', 'Stickers']);
+  it('names the Icons, Emojis and Stickers rows', () => {
+    const labels = groups.find((g) => g.id === 'text')!.entries.slice(-3).map((e) => e.label);
+    expect(labels).toEqual(['Emojis', 'Icons', 'Stickers']);
   });
 
-  it('holds the positions, Forecast, Projection, Bars pattern and Ghost feed in Forecasting, the volume tools, then the range tools and the measure in the forecasting family', () => {
-    const family = groups.find((g) => g.id === 'forecast-measure')!;
-    expect(family.entries.map((e) => [e.key, e.section])).toEqual([['longPosition', 'Forecasting'], ['shortPosition', 'Forecasting'], ['forecast', 'Forecasting'], ['projection', 'Forecasting'], ['barsPattern', 'Forecasting'], ['ghostFeed', 'Forecasting'], ['anchoredVwap', 'Volume-based'], ['fixedRangeVolumeProfile', 'Volume-based'], ['anchoredVolumeProfile', 'Volume-based'], ['priceRange', 'Measurers'], ['dateRange', 'Measurers'], ['datePriceRange', 'Measurers'], ['measure', 'Measurers']]);
-  });
-
-  it('holds the chart patterns, the Elliott waves, then the cycle tools, in the Patterns family', () => {
-    const patterns = groups.find((g) => g.id === 'patterns')!;
-    expect(patterns.entries.map((e) => e.key)).toEqual(['xabcdPattern', 'cypherPattern', 'abcdPattern', 'headAndShoulders', 'trianglePattern', 'threeDrives', 'elliottImpulse', 'elliottCorrection', 'elliottTriangle', 'elliottDoubleCombo', 'elliottTripleCombo', 'cyclicLines', 'timeCycles', 'sineLine']);
-    expect(patterns.entries.slice(0, 6).every((e) => e.section === 'Chart patterns')).toBe(true);
-    expect(patterns.entries.slice(6, 11).every((e) => e.section === 'Elliott waves')).toBe(true);
-    expect(patterns.entries.slice(11).every((e) => e.section === 'Cycles')).toBe(true);
-  });
-
-  it('opens the Shapes family with a Brushes section, Brush first', () => {
-    const shapes = groups.find((g) => g.id === 'shapes')!;
-    expect(shapes.sections.map((s) => s.title)).toEqual(['Brushes', 'Shapes']);
-    expect(shapes.entries.slice(0, 2).map((e) => e.key)).toEqual(['brush', 'highlighter']);
-  });
-
-  it('holds Cross, Dot, Arrow and Eraser in the cursors family', () => {
-    expect(groups[0].entries.map((e) => e.label)).toEqual(['Cross', 'Dot', 'Arrow', 'Eraser']);
+  it('holds Cross, Arrow, Dot and Eraser in the cursor family', () => {
+    expect(groups[0].entries.map((e) => e.label)).toEqual(['Cross', 'Arrow', 'Dot', 'Eraser']);
     expect(groups[0].entries.at(-1)?.toolId).toBe(ERASER);
     expect(groups[0].entries.filter((e) => e.toolId === CURSOR)).toHaveLength(3);
-  });
-
-  it('keeps registry order within a family and groups it under section headings', () => {
-    const lines = groups.find((g) => g.id === 'lines')!;
-    expect(lines.entries.map((e) => e.key)).toEqual(['trendLine', 'ray', 'infoLine', 'extendedLine', 'trendAngle', 'horizontalLine', 'horizontalRay', 'verticalLine', 'crossLine', 'parallelChannel', 'regressionTrend', 'flatTopBottom', 'disjointChannel', 'pitchfork', 'schiffPitchfork', 'modifiedSchiffPitchfork', 'insidePitchfork']);
-    expect(lines.sections.map((s) => s.title)).toEqual(['Lines', 'Channels', 'Pitchforks']);
   });
 
   it('shows a family by its last tool, else its first', () => {
@@ -84,7 +101,7 @@ describe('railGroups', () => {
     expect(groupPressed(cursors, ERASER)).toBe(true);
     expect(groupPressed(lines, 'ray')).toBe(true);
     expect(groupPressed(lines, CURSOR)).toBe(false);
-    const dot = cursors.entries[1];
+    const dot = cursors.entries[2];
     expect(entryPressed(dot, CURSOR, 'dot')).toBe(true);
     expect(entryPressed(dot, CURSOR, 'cross')).toBe(false);
     expect(entryPressed(cursors.entries[3], ERASER, 'dot')).toBe(true);
@@ -111,9 +128,27 @@ describe('sanitizers', () => {
     expect(sanitizeFavorites(undefined)).toEqual([]);
   });
   it('drops a last tool that is not in its family', () => {
-    expect(sanitizeLastTool({ lines: 'ray', shapes: 'ray', bogus: 'ray', cursors: 'eraser' })).toEqual({ lines: 'ray', cursors: 'eraser' });
+    expect(sanitizeLastTool({ lines: 'ray', patterns: 'ray', bogus: 'ray', cursor: 'eraser' })).toEqual({ lines: 'ray', cursor: 'eraser' });
+    expect(sanitizeLastTool({ lines: 'rectangle' })).toEqual({});
     expect(sanitizeLastTool(null)).toEqual({});
     expect(sanitizeLastTool([1])).toEqual({});
+  });
+  it('moves a last tool stored under an old family to the family that holds it now, dropping the measure', () => {
+    expect(sanitizeLastTool({ shapes: 'brush', annotations: 'priceLabel', cursors: 'eraser', 'forecast-measure': 'measure' })).toEqual({ brush: 'brush', text: 'priceLabel', cursor: 'eraser' });
+    expect(sanitizeLastTool({ 'forecast-measure': 'priceRange', icons: 'emoji' })).toEqual({ forecasting: 'priceRange', text: 'emoji' });
+    expect(sanitizeLastTool({ shapes: 'rectangle' })).toEqual({ shapes: 'rectangle' });
+  });
+  it('prefers a last tool stored under the family that holds it over a moved one', () => {
+    expect(sanitizeLastTool({ text: 'note', icons: 'sticker' })).toEqual({ text: 'note' });
+    expect(sanitizeLastTool({ shapes: 'arrow', arrows: 'flagMark' })).toEqual({ arrows: 'flagMark' });
+  });
+  it('resolves two old families landing in one by the fixed order, whatever the stored order', () => {
+    expect(sanitizeLastTool({ shapes: 'arrow', annotations: 'flagMark' })).toEqual({ arrows: 'arrow' });
+    expect(sanitizeLastTool({ annotations: 'flagMark', shapes: 'arrow' })).toEqual({ arrows: 'arrow' });
+    expect(sanitizeLastTool({ icons: 'sticker', annotations: 'note' })).toEqual({ text: 'note' });
+  });
+  it('keeps every known favourite, the measure included', () => {
+    expect(sanitizeFavorites(['measure', 'icon'])).toEqual(['measure', 'icon']);
   });
   it('falls back to cross for a bad cursor kind', () => {
     expect(sanitizeCursorKind('dot')).toBe('dot');

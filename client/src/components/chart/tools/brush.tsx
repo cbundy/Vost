@@ -26,8 +26,8 @@ function trace(ctx: CanvasRenderingContext2D, pts: Pt[]): void {
 export const brush: DrawingTool = {
   id: 'brush',
   label: 'Brush',
-  group: 'shapes',
-  section: 'Brushes',
+  group: 'brush',
+  section: '',
   icon: (
     <Svg>
       <path d="M19.5 2.5a1.9 1.9 0 0 1 2 2.9l-4 4.1 1 1a1.6 1.6 0 0 1 0 2.3l-1.2 1.2-9.3-9.3 1.2-1.2a1.6 1.6 0 0 1 2.3 0l1 1 4.1-4a1.9 1.9 0 0 1 2.9 2z" />
@@ -76,8 +76,8 @@ export const brush: DrawingTool = {
 export const highlighter: DrawingTool = {
   id: 'highlighter',
   label: 'Highlighter',
-  group: 'shapes',
-  section: 'Brushes',
+  group: 'brush',
+  section: '',
   icon: (
     <Svg>
       <path d="M6 18L18 6" strokeWidth="5" />

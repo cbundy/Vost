@@ -5,7 +5,7 @@ import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
-const GROUP = 'Annotations';
+const GROUP = 'Text';
 const LONG = 'a long comment that has to wrap onto several lines inside its speech bubble so the bubble grows';
 
 export const drawingNotes: Scenario = {

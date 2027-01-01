@@ -5,7 +5,9 @@ import { pickRailTool } from '../rail.ts';
 
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
-const GROUP = 'Annotations';
+const GROUP = 'Text';
+/** Flag mark sits with the arrows; the other markers with the text tools. */
+const familyOf = (label: string) => (label === 'Flag mark' ? 'Arrows' : GROUP);
 
 export const drawingPriceMarkers: Scenario = {
   name: 'drawing-price-markers',
@@ -40,7 +42,7 @@ export const drawingPriceMarkers: Scenario = {
     const narrow = ctx.viewport === 'narrow';
     const dialog = page.getByRole('dialog');
     const click = (p: { x: number; y: number }) => (narrow ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
-    const pickTool = (label: string) => pickRailTool(page, GROUP, label, { touch: narrow });
+    const pickTool = (label: string) => pickRailTool(page, familyOf(label), label, { touch: narrow });
     const drag = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
       await page.mouse.move(a.x, a.y);
       await page.mouse.down();

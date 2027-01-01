@@ -93,8 +93,8 @@ export function rangeTool(kind: RangeKind, id: string, label: string, icon: Reac
   return {
     id,
     label,
-    group: 'forecast-measure',
-    section: 'Measurers',
+    group: 'forecasting',
+    section: 'Ranges',
     icon,
     anchors: 2,
     settings: [

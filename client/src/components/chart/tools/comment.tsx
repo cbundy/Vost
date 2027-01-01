@@ -16,8 +16,8 @@ const BUBBLE_RADIUS = 10;
 export const comment: DrawingTool = {
   id: 'comment',
   label: 'Comment',
-  group: 'annotations',
-  section: 'Notes',
+  group: 'text',
+  section: 'Labels',
   icon: (
     <Svg>
       <path d="M5 5h14v10h-8l-4 4v-4H5z" />

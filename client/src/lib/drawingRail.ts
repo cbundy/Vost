@@ -10,16 +10,18 @@ export type CursorKind = 'cross' | 'dot' | 'arrow';
 export const CURSOR_KINDS: readonly CursorKind[] = ['cross', 'dot', 'arrow'];
 
 /** The rail's families in rail order, with the label on the flyout and the tooltip. */
-export const GROUP_ORDER: readonly DrawingGroup[] = ['cursors', 'lines', 'fib-gann', 'patterns', 'forecast-measure', 'shapes', 'annotations', 'icons'];
+export const GROUP_ORDER: readonly DrawingGroup[] = ['cursor', 'lines', 'fib-gann', 'patterns', 'forecasting', 'brush', 'shapes', 'arrows', 'text'];
 export const GROUP_LABELS: Readonly<Record<DrawingGroup, string>> = {
-  cursors: 'Cursors',
+  cursor: 'Cursor',
   lines: 'Lines',
   'fib-gann': 'Fibonacci and Gann',
   patterns: 'Patterns',
-  'forecast-measure': 'Forecasting and measurers',
+  forecasting: 'Forecasting',
+  brush: 'Brush',
   shapes: 'Shapes',
-  annotations: 'Annotations',
-  icons: 'Icons',
+  arrows: 'Arrows',
+  text: 'Text',
+  measure: 'Measure',
 };
 
 /** One pickable entry of a family: a drawing tool, a cursor kind or the eraser. `key` is what favourites and last-tool prefs store. */
@@ -47,15 +49,18 @@ export interface RailGroup {
 }
 
 export const CURSOR_ENTRIES: readonly RailEntry[] = [
-  { key: 'cursor.cross', toolId: CURSOR, label: 'Cross', group: 'cursors', section: 'Cursors', cursorKind: 'cross' },
-  { key: 'cursor.dot', toolId: CURSOR, label: 'Dot', group: 'cursors', section: 'Cursors', cursorKind: 'dot' },
-  { key: 'cursor.arrow', toolId: CURSOR, label: 'Arrow', group: 'cursors', section: 'Cursors', cursorKind: 'arrow' },
-  { key: ERASER, toolId: ERASER, label: 'Eraser', group: 'cursors', section: 'Cursors' },
+  { key: 'cursor.cross', toolId: CURSOR, label: 'Cross', group: 'cursor', section: '', cursorKind: 'cross' },
+  { key: 'cursor.arrow', toolId: CURSOR, label: 'Arrow', group: 'cursor', section: '', cursorKind: 'arrow' },
+  { key: 'cursor.dot', toolId: CURSOR, label: 'Dot', group: 'cursor', section: '', cursorKind: 'dot' },
+  { key: ERASER, toolId: ERASER, label: 'Eraser', group: 'cursor', section: '' },
 ];
 
 function toEntry(t: DrawingTool): RailEntry {
   return { key: t.id, toolId: t.id, label: t.label, group: t.group, section: t.section };
 }
+
+/** The measure: a rail button of its own, in no family. */
+export const MEASURE_ENTRY: RailEntry = toEntry(TOOLS.find((t) => t.group === 'measure')!);
 
 /** The visible families: the cursor entries and the registry's tools, by family order then registry order; empty families are left out. */
 export function railGroups(tools: readonly DrawingTool[] = TOOLS): RailGroup[] {
@@ -76,8 +81,9 @@ export function railGroups(tools: readonly DrawingTool[] = TOOLS): RailGroup[] {
   return groups;
 }
 
+/** Every pickable entry: the families' entries, then the measure. */
 export function allEntries(groups: readonly RailGroup[] = railGroups()): RailEntry[] {
-  return groups.flatMap((g) => g.entries);
+  return [...groups.flatMap((g) => g.entries), MEASURE_ENTRY];
 }
 
 /** The entry a family's button shows: its last used one, else its first. */
@@ -114,13 +120,23 @@ export function sanitizeFavorites(v: unknown, known: ReadonlySet<string> = new S
   return out;
 }
 
-/** Stored last tool per family: kept only when the entry is in that family. */
+/** The family ids that stored prefs may still use for tools that have moved, in the order they are applied. */
+const OLD_GROUP_IDS = ['cursors', 'forecast-measure', 'shapes', 'annotations', 'icons'];
+
+/**
+ * Stored last tool per family. Each stored key goes to the family that holds it now: one stored under that
+ * family's id wins, else the first old id (in OLD_GROUP_IDS order) with a key of that family. A key in no
+ * family is dropped.
+ */
 export function sanitizeLastTool(v: unknown, groups: readonly RailGroup[] = railGroups()): Record<string, string> {
   const out: Record<string, string> = {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
-  for (const g of groups) {
-    const k = (v as Record<string, unknown>)[g.id];
-    if (typeof k === 'string' && g.entries.some((e) => e.key === k)) out[g.id] = k;
+  const stored = v as Record<string, unknown>;
+  const holds = (g: RailGroup, k: unknown) => g.entries.some((e) => e.key === k);
+  for (const g of groups) if (holds(g, stored[g.id])) out[g.id] = stored[g.id] as string;
+  for (const id of OLD_GROUP_IDS) {
+    const g = groups.find((x) => holds(x, stored[id]));
+    if (g && !(g.id in out)) out[g.id] = stored[id] as string;
   }
   return out;
 }

@@ -26,8 +26,8 @@ function tagOf(view: ToolView) {
 export const priceLabel: DrawingTool = {
   id: 'priceLabel',
   label: 'Price label',
-  group: 'annotations',
-  section: 'Notes',
+  group: 'text',
+  section: 'Labels',
   icon: (
     <Svg>
       <path d="M3 12l5-5h13v10H8zM12 12h6" />

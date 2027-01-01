@@ -1,6 +1,6 @@
 # Volume-based tools
 
-The **Forecasting and measurers** family of the [drawing rail](drawings.md) holds three tools in its **Volume-based** section, ahead of the Measure: **Anchored VWAP**, **Fixed range volume profile** and **Anchored volume profile**. They are worked out from each bar's traded volume, so they follow live bars and a change of timeframe on their own. A bar with no volume counts as zero volume.
+The **Forecasting** family of the [drawing rail](drawings.md) holds three tools in its **Volume-based** section: **Anchored VWAP**, **Fixed range volume profile** and **Anchored volume profile**. They are worked out from each bar's traded volume, so they follow live bars and a change of timeframe on their own. A bar with no volume counts as zero volume.
 
 ![The three volume-based tools drawn together](../evidence/drawing-volume/drawing-volume-redone-anchoredVolumeProfile-desktop.png)
 

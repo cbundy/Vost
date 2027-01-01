@@ -25,14 +25,15 @@ const tools = [priceNote, priceLabel, signpost, flagMark];
 
 describe.each(tools)('$id', (tool) => {
   const pts = tool.anchors === 2 ? two : one;
-  it('is in the Notes section of Annotations with handles at its points', () => {
-    expect(tool.group).toBe('annotations');
-    expect(tool.section).toBe('Notes');
+  const [group, section] = tool === flagMark ? ['arrows', 'Arrows'] : ['text', 'Labels'];
+  it(`is in the ${section} section with handles at its points`, () => {
+    expect(tool.group).toBe(group);
+    expect(tool.section).toBe(section);
     expect(tool.handles(pts, view(tool))).toEqual(pts);
   });
-  it('is registered in rail order after the note tools', () => {
-    const ids = TOOLS.filter((t) => t.section === 'Notes' && t.group === 'annotations').map((t) => t.id);
-    expect(ids).toEqual(['note', 'anchoredNote', 'priceNote', 'callout', 'comment', 'priceLabel', 'signpost', 'flagMark']);
+  it('is registered in rail order in its section', () => {
+    const ids = TOOLS.filter((t) => t.section === section).map((t) => t.id);
+    expect(ids).toEqual(tool === flagMark ? ['arrowMarker', 'arrow', 'arrowMarkUp', 'arrowMarkDown', 'flagMark'] : ['priceLabel', 'priceNote', 'signpost', 'comment']);
   });
   it('labels the axes only while selected', () => {
     const anchors = [{ time: 1, price: 5 }, { time: 2, price: 6 }].slice(0, tool.anchors as number);

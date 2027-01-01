@@ -22,7 +22,7 @@ function curveTool(id: string, label: string, controls: 1 | 2, icon: ReactNode):
     id,
     label,
     group: 'shapes',
-    section: 'Shapes',
+    section: 'Curves',
     icon,
     anchors: 2 + controls,
     placed: 2,

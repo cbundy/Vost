@@ -44,8 +44,8 @@ export interface ToolView {
 /** What a handle drag may know besides the pointer: the Shift key (desktop) and the drawing's effective style. */
 export type DragMods = { shift: boolean; style?: Readonly<Record<string, unknown>>; view?: ToolView };
 
-/** The rail's tool families, in rail order (see lib/drawingRail.ts for labels). */
-export type DrawingGroup = 'cursors' | 'lines' | 'fib-gann' | 'patterns' | 'forecast-measure' | 'shapes' | 'annotations' | 'icons';
+/** The rail's tool families, in rail order (see lib/drawingRail.ts for labels), and `measure`: a rail button of its own, in no family. */
+export type DrawingGroup = 'cursor' | 'lines' | 'fib-gann' | 'patterns' | 'forecasting' | 'brush' | 'shapes' | 'arrows' | 'text' | 'measure';
 
 /** One drawing tool. Geometry is in chart pixels (the anchors are already converted). */
 export interface DrawingTool {
@@ -53,7 +53,7 @@ export interface DrawingTool {
   label: string;
   /** The family the tool belongs to in the rail. */
   group: DrawingGroup;
-  /** The heading inside the family's flyout (for example "Lines", "Fibonacci"). */
+  /** The heading inside the family's flyout (for example "Lines", "Fibonacci"); empty for a section without a heading. */
   section: string;
   /** The rail button's icon. */
   icon: ReactNode;

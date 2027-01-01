@@ -38,11 +38,13 @@ function view(tool: DrawingTool, text = '', style: Record<string, unknown> = {})
 const tabsOf = (t: DrawingTool) => new Set((t.settings ?? []).map((f) => f.tab));
 
 describe('registry', () => {
-  it('lists the new tools after Rectangle in the Shapes family', () => {
-    const shapes = TOOLS.filter((t) => t.group === 'shapes').map((t) => t.id);
-    expect(shapes).toEqual(['brush', 'highlighter', 'rectangle', 'circle', 'arrow', 'arrowMarker', 'arrowMarkUp', 'arrowMarkDown', 'path', 'polyline', 'rotatedRectangle', 'ellipse', 'triangle', 'arc', 'curve', 'doubleCurve']);
+  it('lists the tools of the Brush, Shapes and Arrows families in rail order', () => {
+    const of = (group: string) => TOOLS.filter((t) => t.group === group).map((t) => t.id);
+    expect(of('brush')).toEqual(['brush', 'highlighter', 'path']);
+    expect(of('shapes')).toEqual(['rectangle', 'rotatedRectangle', 'ellipse', 'circle', 'triangle', 'polyline', 'arc', 'curve', 'doubleCurve']);
+    expect(of('arrows')).toEqual(['arrowMarker', 'arrow', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']);
     expect([...CAPTION_TOOLS].sort()).toEqual(['arrowMarkDown', 'arrowMarkUp', 'arrowMarker', 'priceNote', 'signpost']);
-    expect(TOOLS.filter((t) => t.barTime).map((t) => t.id)).toEqual(['arrowMarkUp', 'arrowMarkDown', 'signpost', 'flagMark', 'barsPattern', 'ghostFeed', 'anchoredVwap', 'fixedRangeVolumeProfile', 'anchoredVolumeProfile', 'measure']);
+    expect(TOOLS.filter((t) => t.barTime).map((t) => t.id)).toEqual(['ghostFeed', 'barsPattern', 'anchoredVwap', 'fixedRangeVolumeProfile', 'anchoredVolumeProfile', 'arrowMarkUp', 'arrowMarkDown', 'flagMark', 'signpost', 'measure']);
   });
 });
 
@@ -196,10 +198,10 @@ describe('brush and highlighter', () => {
   const line = [{ x: 100, y: 100 }, { x: 200, y: 100 }];
   const ring = [{ x: 100, y: 100 }, { x: 200, y: 100 }, { x: 200, y: 200 }, { x: 100, y: 200 }, { x: 102, y: 102 }];
   const wave = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i * 2, y: 100 + Math.sin(i / 4) * 30 }));
-  it('are freehand tools in a Brushes section with no handles', () => {
+  it('are freehand tools of the Brush family, with no heading and no handles', () => {
     for (const t of [brush, highlighter]) {
       expect(t.freehand).toBe(true);
-      expect(t.section).toBe('Brushes');
+      expect([t.group, t.section]).toEqual(['brush', '']);
       expect(t.anchors).toEqual({ min: 2, max: 200 });
       expect(t.handles(line, view(t))).toEqual([]);
     }

@@ -31,8 +31,8 @@ function boxOf(at: Pt, view: ToolView) {
 export const priceNote: DrawingTool = {
   id: 'priceNote',
   label: 'Price note',
-  group: 'annotations',
-  section: 'Notes',
+  group: 'text',
+  section: 'Labels',
   icon: (
     <Svg>
       <path d="M5 19h.01M5 19l8-8M11 4h9v7h-9z" />

@@ -22,8 +22,8 @@ const a = { x: 50, y: 60 };
 const b = { x: 150, y: 110 };
 
 describe('image tool', () => {
-  it('is in Annotations, section Content, after Flag mark, with two anchors and no Text tab', () => {
-    expect(image.group).toBe('annotations');
+  it('is in Text, section Content, after the labels, with two anchors and no Text tab', () => {
+    expect(image.group).toBe('text');
     expect(image.section).toBe('Content');
     expect(image.anchors).toBe(2);
     expect(ANCHOR_COUNTS.image).toBe(2);
@@ -32,7 +32,7 @@ describe('image tool', () => {
     expect(TEXT_TOOLS.has('image')).toBe(false);
     expect(image.settings!.every((f) => f.tab === 'style')).toBe(true);
     const ids = TOOLS.map((t) => t.id);
-    expect(ids.indexOf('image')).toBe(ids.indexOf('flagMark') + 1);
+    expect(ids.indexOf('image')).toBe(ids.indexOf('comment') + 1);
   });
 
   it('has the TradingView defaults: full opacity, no border, keep ratio on', () => {

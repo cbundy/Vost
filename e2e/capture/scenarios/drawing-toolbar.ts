@@ -311,7 +311,7 @@ export const drawingToolbar: Scenario = {
       const width = await toolbar('Horizontal line').getByRole('spinbutton', { name: 'Width' }).count();
       check('a horizontal line has its colour, width and line style', names.includes('Add colour') && width === 1 && names.includes('Line style'), names.join(','));
       await ctx.screenshot('horizontal');
-      await pickTool('Annotations', 'Text');
+      await pickTool('Text', 'Text');
       const q = await at({ x: 0.15, y: 0.15 });
       await page.mouse.click(q.x, q.y);
       await page.getByLabel('Note text').waitFor();
@@ -372,7 +372,7 @@ export const drawingToolbar: Scenario = {
     await ctx.step('brush and highlighter strokes and a path, beside stills 1954, 2008, 2022 and 2028', async () => {
       await clearDrawings();
       const stroke = async (label: string, pts: { x: number; y: number }[]) => {
-        await pickTool('Shapes', label);
+        await pickTool('Brush', label);
         const [first, ...rest] = await Promise.all(pts.map(at));
         await page.mouse.move(first.x, first.y);
         await page.mouse.down();
@@ -383,7 +383,7 @@ export const drawingToolbar: Scenario = {
       await stroke('Brush', [{ x: 0.1, y: 0.35 }, { x: 0.2, y: 0.22 }, { x: 0.3, y: 0.3 }, { x: 0.42, y: 0.18 }, { x: 0.5, y: 0.25 }]);
       await stroke('Highlighter', [{ x: 0.55, y: 0.45 }, { x: 0.65, y: 0.3 }, { x: 0.8, y: 0.25 }]);
       const points = [{ x: 0.1, y: 0.75 }, { x: 0.22, y: 0.68 }, { x: 0.38, y: 0.82 }, { x: 0.52, y: 0.62 }, { x: 0.68, y: 0.7 }];
-      await pickTool('Shapes', 'Path');
+      await pickTool('Brush', 'Path');
       for (const f of points) {
         const p = await at(f);
         await page.mouse.click(p.x, p.y);

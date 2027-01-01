@@ -14,10 +14,10 @@ const ctx = () => new Proxy({}, { get: () => () => {}, set: () => true }) as unk
 
 describe.each([note, anchoredNote, callout, comment])('$id', (tool) => {
   const pts = tool.anchors === 2 ? [{ x: 100, y: 100 }, { x: 250, y: 160 }] : [{ x: 100, y: 100 }];
-  it('is a text tool in the Notes section of Annotations with its handles at its points', () => {
+  it('is a text tool in the Text family with its handles at its points', () => {
     expect(tool.text).toBe(true);
-    expect(tool.group).toBe('annotations');
-    expect(tool.section).toBe('Notes');
+    expect(tool.group).toBe('text');
+    expect(tool.section).toBe(tool === comment ? 'Labels' : 'Text and notes');
     expect(tool.handles(pts, view(tool, 'x'))).toEqual(pts);
   });
   it('draws and pops up with empty text, a pane of no size, one point and equal points without throwing', () => {
