@@ -1264,8 +1264,8 @@ export function useDrawings(
       }
       if (draft && draft.phase === 'pressing') {
         // A gesture's drag places whatever Draw by holding says, and a still release leaves nothing behind.
-        const hold = draft.gesture || useStore.getState().drawingDragToPlace;
-        const step = releaseDraft(draft, point(e), getTool(draft.tool)?.placed ?? getTool(draft.tool)?.anchors ?? 2, hold);
+        const dragPlaces = draft.gesture || useStore.getState().drawingDragToPlace;
+        const step = releaseDraft(draft, point(e), getTool(draft.tool)?.placed ?? getTool(draft.tool)?.anchors ?? 2, dragPlaces);
         if (step.done) finish(step.done, draft.tool);
         else {
           draftRef.current = draft.gesture ? null : step.draft;
