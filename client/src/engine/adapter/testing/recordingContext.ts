@@ -15,6 +15,14 @@ export interface Draw {
   transform: number[];
 }
 
+/** A linear gradient a fill took as its style: its ends and colour stops. */
+export interface RecordedGradient {
+  from: [number, number];
+  to: [number, number];
+  stops: [number, string][];
+  addColorStop(offset: number, color: string): void;
+}
+
 export interface ContextCall {
   name: string;
   args: unknown[];
@@ -63,6 +71,10 @@ export function recordingContext() {
     fillRect: (x: number, y: number, width: number, height: number) => record({ op: 'fillRect', path: [[x, y]], width, height }),
     fillText: (text: string, x: number, y: number) => record({ op: 'fillText', path: [[x, y]], text }),
     measureText: (text: string) => ({ width: text.length * 7 }),
+    createLinearGradient(x0: number, y0: number, x1: number, y1: number): RecordedGradient {
+      const stops: [number, string][] = [];
+      return { from: [x0, y0], to: [x1, y1], stops, addColorStop: (offset, color) => void stops.push([offset, color]) };
+    },
   };
   for (const key of Object.keys(initial) as (keyof typeof initial)[]) {
     Object.defineProperty(context, key, { get: () => state[key], set: (value) => void ((state as Record<string, unknown>)[key] = value) });

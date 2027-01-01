@@ -120,6 +120,48 @@ export class ChartSeries implements PaneMember {
     }
   }
 
+  /** The logical index of a bar of its own; null for whitespace and for a time the time scale lacks. */
+  private indexOn(timeline: Market, { bar, whitespace }: Slot): number | null {
+    const index = timeline.firstFrom(bar.time);
+    return !whitespace && timeline.slots[index]?.bar.time === bar.time ? index : null;
+  }
+
+  /**
+   * Its bars from logical index `from` to `to` and the one beyond each side, so that lines reach the edges, each with
+   * its logical index.
+   */
+  visibleSlots({ from, to }: LogicalRange): { slot: Slot; index: number }[] {
+    const timeline = this.context.timeline();
+    if (!timeline?.length) return [];
+    const { slots } = this.market;
+    const start = timeline.slots[Math.max(0, from)];
+    const first = start ? this.market.firstFrom(start.bar.time) : slots.length;
+    const found: { slot: Slot; index: number }[] = [];
+    for (let i = first - 1; i >= 0 && !found.length; i--) {
+      const index = this.indexOn(timeline, slots[i]);
+      if (index !== null) found.push({ slot: slots[i], index });
+    }
+    for (let i = first; i < slots.length; i++) {
+      const index = this.indexOn(timeline, slots[i]);
+      if (index === null) continue;
+      found.push({ slot: slots[i], index });
+      if (index > to) break;
+    }
+    return found;
+  }
+
+  /** The last of its bars at or before logical index `to`. */
+  lastSlotUpTo(to: number): Slot | undefined {
+    const timeline = this.context.timeline();
+    const end = timeline?.slots[Math.min(to, timeline.length - 1)];
+    if (!timeline || !end) return undefined;
+    // Times are whole milliseconds: this is the first bar after `end`.
+    for (let i = this.market.firstFrom(end.bar.time + 1) - 1; i >= 0; i--) {
+      if (this.indexOn(timeline, this.market.slots[i]) !== null) return this.market.slots[i];
+    }
+    return undefined;
+  }
+
   firstValue(): { value: number; time: number } | null {
     const visible = this.context.visibleRange();
     const first = visible && this.between(visible.from, Infinity).next().value;

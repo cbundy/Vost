@@ -11,7 +11,7 @@ import { createSeriesMarkers } from './index';
 
 /** Whole sections of `webgl/API.md`. */
 const SECTIONS = ['Chart options', 'Time scale', 'Price scale', 'Pane'];
-/** Entries of its other sections: all but those of a series' lines, bars and fills, price lines, primitives and markers. */
+/** Entries of its other sections: all but those of custom price lines, primitives, series markers and custom series. */
 const NAMED: Record<string, string[]> = {
   'Module (`lib/chartEngine.ts`)': [
     '`createChart`',
@@ -23,6 +23,8 @@ const NAMED: Record<string, string[]> = {
     '`BaselineSeries`',
     '`MismatchDirection`',
     '`ColorType.Solid`',
+    '`LineStyle`',
+    '`LineType`',
     '`CrosshairMode.Normal`',
     '`PriceScaleMode`',
   ],
@@ -65,6 +67,14 @@ const NAMED: Record<string, string[]> = {
     '`base`',
     '`baseValue`',
     '`lastValueVisible`, `title`',
+    '`color`, `lineColor`, `topColor`, `bottomColor`',
+    '`upColor`, `downColor`, `borderVisible`, `wickVisible`, `borderUpColor`, `borderDownColor`, `wickUpColor`, `wickDownColor`',
+    '`topLineColor`, `topFillColor1`, `topFillColor2`, `bottomLineColor`, `bottomFillColor1`, `bottomFillColor2`',
+    '`lineWidth`, `lineStyle`, `lineType`, `lineVisible`',
+    '`pointMarkersVisible`, `pointMarkersRadius`',
+    'per-bar colours in data items',
+    '`priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle`',
+    '`crosshairMarkerVisible`',
   ],
 };
 /** Its check attaches a primitive to see it go with the chart, which the shared overlay gives the adapter. */
