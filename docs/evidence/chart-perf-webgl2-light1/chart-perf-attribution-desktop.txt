@@ -1,0 +1,24 @@
+commit 4a3072fa1a4772e0c26e9508cf7bb13579beb744 with uncommitted changes
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 131 s
+page: CHART_PERF_PATH=/webgl2
+filtered: CHART_PERF_ONLY=light:1
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 12 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-light-1x-desktop.cpuprofile: busy 302 ms, idle 93 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	4.1 ms	1%
+  react	6.4 ms	2%
+  other	291.5 ms	97%
+  time-to-position	0.6 ms	0.20%
+    170.2 ms	[other] (program)
+    12.2 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    11.5 ms	[other] (garbage collector)
+    8.6 ms	[other] xte client/src/lib/chartTypes.ts:98
+    7.6 ms	[other] Ms shared/market.ts:70
+    5.2 ms	[other] EC client/src/engine/vela/market.ts:26
+    4.5 ms	[other] makeCell node_modules/@luxalgo/vela/dist/chunk-TBQQBXPM.js:2491
+    4.0 ms	[other] paintGroupIcon node_modules/@luxalgo/vela/dist/chunk-TBQQBXPM.js:2855

@@ -1,5 +1,5 @@
 import { candleWidth, matchParity } from './barWidth';
-import { parseColor, type Rgba } from './color';
+import { parseColor } from './color';
 import { MeshBuilder } from './mesh';
 
 export interface Candle {
@@ -30,22 +30,24 @@ export interface CandleInput {
   borderVisible: boolean;
 }
 
+/** Takes a rectangle in device pixels from its top left corner; one with no area is to be left out. */
+export type RectSink = (x: number, y: number, width: number, height: number, color: string) => void;
+
 /** A frame of `border` device pixels inside the rectangle, without overlap. */
-function innerBorder(mesh: MeshBuilder, x: number, y: number, width: number, height: number, border: number, color: Rgba): void {
-  if (width <= border * 2 || height <= border * 2) return mesh.rect(x, y, width, height, color);
-  mesh.rect(x + border, y, width - border * 2, border, color);
-  mesh.rect(x + border, y + height - border, width - border * 2, border, color);
-  mesh.rect(x, y, border, height, color);
-  mesh.rect(x + width - border, y, border, height, color);
+function innerBorder(rect: RectSink, x: number, y: number, width: number, height: number, border: number, color: string): void {
+  if (width <= border * 2 || height <= border * 2) return rect(x, y, width, height, color);
+  rect(x + border, y, width - border * 2, border, color);
+  rect(x + border, y + height - border, width - border * 2, border, color);
+  rect(x, y, border, height, color);
+  rect(x + width - border, y, border, height, color);
 }
 
 /**
  * Wick, border and body of one bar after another, so that a change to the last bar is a change to the end of the mesh.
  * Bars do not overlap sideways unless packed tighter than a pixel apart, so this paints as layer by layer would.
  */
-export function candleGeometry(input: CandleInput): Float32Array {
+export function candleRects(input: CandleInput, rect: RectSink): void {
   const { barSpacing, dpr, wickVisible, borderVisible } = input;
-  const mesh = new MeshBuilder();
   const pixel = Math.max(1, Math.floor(dpr));
   const width = Math.max(1, matchParity(candleWidth(barSpacing, dpr), dpr));
   // Wicks and borders are as wide as the 1px lines.
@@ -60,14 +62,15 @@ export function candleGeometry(input: CandleInput): Float32Array {
     const bottom = Math.round(Math.max(bar.openY, bar.closeY) * dpr);
 
     if (wickVisible) {
-      const color = parseColor(bar.wickColor ?? (bar.up ? input.wickUpColor : input.wickDownColor));
-      const high = Math.round(bar.highY * dpr);
-      const low = Math.round(bar.lowY * dpr);
+      const color = bar.wickColor ?? (bar.up ? input.wickUpColor : input.wickDownColor);
+      // The upper and the lower end of the wick, which an inverted scale swaps.
+      const high = Math.round(Math.min(bar.highY, bar.lowY) * dpr);
+      const low = Math.round(Math.max(bar.highY, bar.lowY) * dpr);
       let left = x - Math.floor(wickWidth * 0.5);
       const right = left + wickWidth - 1;
       left = Math.min(Math.max(wickEdge + 1, left), right);
-      mesh.rect(left, high, right - left + 1, top - high, color);
-      mesh.rect(left, bottom + 1, right - left + 1, low - bottom, color);
+      rect(left, high, right - left + 1, top - high, color);
+      rect(left, bottom + 1, right - left + 1, low - bottom, color);
       wickEdge = right;
     }
 
@@ -75,19 +78,24 @@ export function candleGeometry(input: CandleInput): Float32Array {
     const bodyRight = bodyLeft + width - 1;
 
     if (borderVisible) {
-      const color = parseColor(bar.borderColor ?? (bar.up ? input.borderUpColor : input.borderDownColor));
+      const color = (bar.borderColor ?? (bar.up ? input.borderUpColor : input.borderDownColor));
       const left = Math.min(Math.max(bodyEdge + 1, bodyLeft), bodyRight);
-      if (barSpacing * dpr > 2 * border) innerBorder(mesh, left, top, bodyRight - left + 1, bottom - top + 1, border, color);
-      else mesh.rect(left, top, bodyRight - left + 1, bottom - top + 1, color);
+      if (barSpacing * dpr > 2 * border) innerBorder(rect, left, top, bodyRight - left + 1, bottom - top + 1, border, color);
+      else rect(left, top, bodyRight - left + 1, bottom - top + 1, color);
       bodyEdge = bodyRight;
     }
 
     // With a border too narrow to hold a body, the border is all there is.
     if (!borderVisible || width > border * 2) {
       const inset = borderVisible ? border : 0;
-      const color = parseColor(bar.color ?? (bar.up ? input.upColor : input.downColor));
-      mesh.rect(bodyLeft + inset, top + inset, width - 2 * inset, bottom - top + 1 - 2 * inset, color);
+      const color = bar.color ?? (bar.up ? input.upColor : input.downColor);
+      rect(bodyLeft + inset, top + inset, width - 2 * inset, bottom - top + 1 - 2 * inset, color);
     }
   }
+}
+
+export function candleGeometry(input: CandleInput): Float32Array {
+  const mesh = new MeshBuilder();
+  candleRects(input, (x, y, width, height, color) => mesh.rect(x, y, width, height, parseColor(color)));
   return mesh.toArray();
 }

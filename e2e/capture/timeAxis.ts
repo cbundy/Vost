@@ -10,8 +10,9 @@ export function paintedTimeAxis(height: number): string {
   const cells = document.querySelectorAll<HTMLCanvasElement>('.chart-container tr:last-child canvas');
   if (cells.length) return Array.from(cells, (c) => c.toDataURL()).join();
   return Array.from(document.querySelectorAll<HTMLCanvasElement>('.chart-container canvas'), (canvas) => {
-    // The WebGL canvas gives no 2D context, and nothing of the axis is on it.
-    if (!canvas.getContext('2d')) return '';
+    // The WebGL canvas gives no 2D context, and nothing of the axis is on it. Vela (/webgl2) keeps the canvases of
+    // what it does not show at no size, which cannot be drawn from.
+    if (!canvas.width || !canvas.height || !canvas.getContext('2d')) return '';
     const strip = document.createElement('canvas');
     strip.width = canvas.width;
     strip.height = Math.round(height * window.devicePixelRatio);

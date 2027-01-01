@@ -8,6 +8,10 @@ A candlestick chart with a volume pane, drawn with TradingView's open-source lig
 
 Adding `/webgl` to Vost's address opens a test page: the same app, with its chart drawn by Vost's own WebGL chart engine. Nothing is saved differently there, and your layouts, drawings and settings are the same ones. The main page still draws with lightweight-charts. `/webgl` needs a browser with WebGL, and is slower than the main page on a machine without a graphics card.
 
+Adding `/webgl2` instead opens the same app with its chart drawn by [Vela](https://github.com/LuxAlgo/Vela), an open-source chart library by LuxAlgo (Apache-2.0), whose mark sits on the chart. It is a test page too. On it a chart snapshot leaves out the price bars and your drawings, the price bars have no last price label or line, and a chart with many drawings responds more slowly than on the main page.
+
+![The chart on /webgl2, drawn by Vela](../evidence/engine-pages/engine-pages-webgl2-desktop.png)
+
 ## Chart types
 
 The button beside the timeframe in the toolbar shows the chart type in use and opens the menu of them (on a phone it is in the **More** menu). Each chart of a layout keeps its own type, saved with the layout.

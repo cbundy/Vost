@@ -21,7 +21,7 @@ import type { Area } from '../adapter/paneViews';
 import { DataStore, type SeriesData } from '../webgl/model/dataStore';
 import { createPriceFormatter, DEFAULT_PRICE_FORMAT, mergePriceFormat, priceFormatBase } from '../webgl/model/priceFormat';
 import { barsAutoscaleInfo, DEFAULT_PRICE_SCALE_OPTIONS, type PriceScaleEnv } from '../webgl/model/priceScale';
-import { merge, type DataItem, type LogicalRange, type PriceScaleOptions, type TimeScaleOptions } from '../webgl/model/types';
+import { lowerBound, merge, type DataItem, type LogicalRange, type PriceScaleOptions, type TimeScaleOptions } from '../webgl/model/types';
 import {
   assertSolidBackground,
   copyOptions,
@@ -45,6 +45,15 @@ import {
 } from './look';
 import { createPaneElement, placePaneElement } from '../adapter/paneElement';
 import { PaneScales, type ScaledSeries } from './scales';
+import {
+  crosshairDot,
+  drawnByAdapter,
+  hasOwnColors,
+  priceLine,
+  seriesCommands,
+  showsDot,
+  type PaneView,
+} from './seriesLayers';
 import { fromMs, toMs } from './time';
 
 type Ferro = FerroChart;
@@ -80,6 +89,8 @@ interface SeriesState {
   data: SeriesData;
   /** Every item given, whitespace included, as `setData` must send it again when the time axis is rebuilt. */
   items: DataItem[];
+  /** Whether an item has colours of its own that FerroChart does not draw. */
+  ownColors: boolean;
   pane: PaneState;
   handle: FerroSeries | null;
   changed: Set<Handler>;
@@ -128,6 +139,10 @@ class Core {
   pointed: CrosshairPoint | null = null;
   /** The last bar the series titles were placed at. */
   private titledTo: number | null = null;
+  /** The bar percentages were measured from when the layers were last built. */
+  private builtBase = 0;
+  /** The bar under the pointer, which the crosshair's dots were last drawn for. */
+  private pointedBar: number | null = null;
   readonly frameHandlers = new Set<() => void>();
   readonly logicalRange = { handlers: new Set<Handler>(), last: '' };
   readonly timeRange = { handlers: new Set<Handler>(), last: '' };
@@ -369,7 +384,8 @@ class Core {
     const { kind, items, sent } = state;
     const mapping = state.pane.scales.mapping(state.source);
     const hidden = !state.source.visible() || !mapping;
-    const key = hidden ? 'hidden' : mapping.key;
+    // Whether the adapter draws the series can change with its items, and FerroChart's look with it.
+    const key = `${this.drawnByAdapter(state)} ${hidden ? 'hidden' : mapping.key}`;
     const draw = mapping?.draw;
     if (sent?.key !== key) {
       state.handle!.applyOptions(this.look(state));
@@ -382,20 +398,23 @@ class Core {
     state.sent = { key, length: items.length, last: items.at(-1) };
   }
 
+  private drawnByAdapter({ kind, options, ownColors }: SeriesState): boolean {
+    return drawnByAdapter(kind, options, ownColors);
+  }
+
   /** The series' options as FerroChart's, with the prices among them mapped like its data. */
-  private look({ kind, options, pane, source }: SeriesState) {
+  private look(state: SeriesState) {
+    const { kind, options, pane, source } = state;
+    const own = this.drawnByAdapter(state);
     const mapping = pane.scales.mapping(source);
-    if (!mapping || (mapping.key === '' && !mapping.overlaid)) return seriesLook(kind, options);
+    if (!mapping || (mapping.key === '' && !mapping.overlaid)) return seriesLook(kind, options, own);
     const { base, baseValue } = options;
     const mapped = (price: unknown) => {
       const value = typeof price === 'number' ? mapping.draw(price) : NaN;
       return Number.isFinite(value) ? value : undefined;
     };
-    return seriesLook(kind, {
-      ...options,
-      base: mapped(base),
-      baseValue: baseValue && { ...baseValue, price: mapped(baseValue.price) },
-    });
+    const priced = { ...options, base: mapped(base), baseValue: baseValue && { ...baseValue, price: mapped(baseValue.price) } };
+    return seriesLook(kind, priced, own);
   }
 
   priceScale(id: string, pane: PaneState): IPriceScaleApi {
@@ -477,6 +496,7 @@ class Core {
       options,
       data: this.store.createSeries(kind),
       items: [],
+      ownColors: false,
       pane: this.panes[paneIndex],
       handle: null,
       changed: new Set(),
@@ -489,7 +509,7 @@ class Core {
     state.pane.scales.attach(state.source);
     this.series.push(state);
     this.run((fc) => {
-      state.handle = fc.addSeries(FERRO_KINDS[kind], seriesLook(kind, options), state.pane.id!);
+      state.handle = fc.addSeries(FERRO_KINDS[kind], seriesLook(kind, options, this.drawnByAdapter(state)), state.pane.id!);
       this.sync();
     });
     return state;
@@ -559,6 +579,7 @@ class Core {
         this.assertHeld(state);
         state.data.setData(items);
         state.items = items.map((item) => ({ ...item }));
+        state.ownColors = state.items.some((item) => hasOwnColors(state.kind, item));
         this.pendingRange = null;
         this.held = null;
         state.sent = null;
@@ -569,8 +590,11 @@ class Core {
         this.assertHeld(state);
         state.data.update(item);
         const copy = { ...item };
-        if (state.items.at(-1)?.time === item.time) state.items[state.items.length - 1] = copy;
-        else state.items.push(copy);
+        const replaced = state.items.at(-1)?.time === item.time ? state.items.pop()! : null;
+        // The bar replaced may have been the only one with colours of its own.
+        if (replaced && hasOwnColors(state.kind, replaced)) state.ownColors = state.items.some((i) => hasOwnColors(state.kind, i));
+        state.ownColors ||= hasOwnColors(state.kind, copy);
+        state.items.push(copy);
         this.pendingRange = null;
         this.run(() => this.sync());
         changed('update');
@@ -868,8 +892,11 @@ class Core {
     if (this.removed) return;
     // The frame may show other bars or a pane of another height, which the scales are fitted to.
     this.sync();
-    // The titles were placed while the frame was built, before it was known which bars it shows.
-    if (this.titledTo !== this.lastShown() && this.series.some((s) => s.options.title)) this.invalidate();
+    // The titles were placed while the frame was built, before it was known which bars it shows, and so was everything
+    // on a scale of percentages, which are measured from one of them.
+    const titles = this.titledTo !== this.lastShown() && this.series.some((s) => s.options.title);
+    const percent = this.builtBase !== this.inView.base && this.series.some((s) => s.pane.scales.get(s.options.priceScaleId)?.isPercent());
+    if (titles || percent) this.invalidate();
     this.fitAxes();
     const changed = (range: Core['logicalRange'], now: unknown) => {
       if (!range.handlers.size) return;
@@ -883,12 +910,55 @@ class Core {
     for (const handler of [...this.frameHandlers]) handler();
   }
 
-  /** What FerroChart has no equivalent for, drawn through its layer plugin: series titles and a set crosshair's lines. */
+  /**
+   * What FerroChart has no equivalent for, drawn through its layer plugin: the series looks it lacks, the last value
+   * lines, a set crosshair's lines, the crosshair's dots and the series titles.
+   */
   private drawPane(pane: PaneState, ctx: PluginCtx): PluginCommand[] {
     placePaneElement(pane.element, ctx.rect, pane.rect);
     pane.rect = { ...ctx.rect };
     const { x, y, width, height } = ctx.rect;
-    const commands: PluginCommand[] = [];
+    const view = this.paneView(ctx);
+    const series = this.series.filter((s) => s.pane === pane && s.options.visible !== false);
+    const placed = series.flatMap((state) => {
+      const yIn = pane.scales.yOf(state.source, height);
+      if (!yIn) return [];
+      const yOnCanvas = (price: number) => {
+        const at = yIn(price);
+        return at === null ? null : y + at;
+      };
+      return [{ state, y: yOnCanvas }];
+    });
+    this.builtBase = this.inView.base;
+
+    const commands: PluginCommand[] = placed.flatMap((p) =>
+      seriesCommands(p.state.kind, p.state.options, p.state.data.rows, this.drawnByAdapter(p.state), { ...view, y: p.y }),
+    );
+    for (const p of placed) commands.push(...priceLine(p.state.kind, p.state.options, p.state.data.rows, { ...view, y: p.y }));
+
+    const hidden = this.options.crosshair.mode === CROSSHAIR_MODES.indexOf('hidden');
+    const set = hidden ? null : this.crosshair;
+    if (set) {
+      const { vertLine, horzLine } = this.options.crosshair;
+      const at = ctx.timeToX(toMs(set.time));
+      this.crosshairX = at;
+      if (at !== null && vertLine.visible) {
+        commands.push({ type: 'line', x1: at, y1: y, x2: at, y2: y + height, color: cssColor(vertLine.color) ?? '#9598a1', dash: 'dashed' });
+      }
+      const within = set.series.pane === pane ? pane.scales.priceToY(set.series.source, set.price, height) : null;
+      const level = within === null ? null : y + within;
+      if (level !== null && horzLine.visible) {
+        commands.push({ type: 'line', x1: x, y1: level, x2: x + width, y2: level, color: cssColor(horzLine.color) ?? '#9598a1', dash: 'dashed' });
+      }
+    }
+
+    const time = hidden ? null : this.dotTime(view);
+    if (time !== null) {
+      const background = this.options.layout.background.color;
+      for (const p of placed) {
+        commands.push(...crosshairDot(p.state.kind, p.state.options, p.state.data.rows, time, background, { ...view, y: p.y }));
+      }
+    }
 
     this.titledTo = this.lastShown();
     // At the height of the series' label on the price axis, which is moved clear of the others.
@@ -896,21 +966,29 @@ class Core {
       if (!title) continue;
       commands.push({ type: 'text', x: x + width - 4, y: y + at, text: title, align: 'right', color: '#ffffff', background: cssColor(color) ?? '#2962ff', padding: 3, size: this.options.layout.fontSize });
     }
-
-    const set = this.crosshair;
-    if (!set || this.options.crosshair.mode === CROSSHAIR_MODES.indexOf('hidden')) return commands;
-    const { vertLine, horzLine } = this.options.crosshair;
-    const at = ctx.timeToX(toMs(set.time));
-    this.crosshairX = at;
-    if (at !== null && vertLine.visible) {
-      commands.push({ type: 'line', x1: at, y1: y, x2: at, y2: y + height, color: cssColor(vertLine.color) ?? '#9598a1', dash: 'dashed' });
-    }
-    const within = set.series.pane === pane ? pane.scales.priceToY(set.series.source, set.price, height) : null;
-    const level = within === null ? null : y + within;
-    if (level !== null && horzLine.visible) {
-      commands.push({ type: 'line', x1: x, y1: level, x2: x + width, y2: level, color: cssColor(horzLine.color) ?? '#9598a1', dash: 'dashed' });
-    }
     return commands;
+  }
+
+  /** What the series' builders need of the frame being built. Only FerroChart's context is asked: it forbids more. */
+  private paneView(ctx: PluginCtx): Omit<PaneView, 'y'> {
+    const x = (time: number) => ctx.timeToX(toMs(time));
+    const { times } = this.store;
+    // Neighbouring times are neighbouring bars.
+    const [before, last] = times.length > 1 ? [x(times[times.length - 2]), x(times[times.length - 1])] : [null, null];
+    const barSpacing = before !== null && last !== null ? last - before : (this.options.timeScale as TimeScaleOptions).barSpacing;
+    return { rect: ctx.rect, x, barSpacing, dpr: ctx.dpr };
+  }
+
+  /** The time of the bar the crosshair's dots are at: the set one's, or else that under the pointer. */
+  private dotTime({ x, barSpacing }: Omit<PaneView, 'y'>): number | null {
+    if (this.crosshair) return this.crosshair.time;
+    const at = this.pointed?.x;
+    const { times } = this.store;
+    if (at === undefined || !times.length) return null;
+    // The first bar at or past the pointer, or the one before it where that is nearer.
+    let i = lowerBound(times.length, (k) => x(times[k])! < at);
+    if (i === times.length || (i > 0 && at - x(times[i - 1])! < x(times[i])! - at)) i--;
+    return Math.abs(x(times[i])! - at) <= barSpacing / 2 + 0.01 ? times[i] : null;
   }
 
   // Crosshair and clicks
@@ -957,6 +1035,13 @@ class Core {
     this.pointed = at && at.x !== undefined ? at : null;
     // A move of the crosshair alone makes no frame.
     if (this.plot) this.drawAxes();
+    const bar = this.pointed ? this.coordinateToLogical(this.pointed.x!) : null;
+    if (bar !== this.pointedBar) {
+      this.pointedBar = bar;
+      // The dots are on the pane layers, which follow the pointer only when built again.
+      const hidden = this.options.crosshair.mode === CROSSHAIR_MODES.indexOf('hidden');
+      if (!hidden && this.series.some((s) => showsDot(s.kind, s.options))) this.invalidate();
+    }
     const param: MouseEventParams<Time> = at
       ? this.params(at.logicalIndex, at.time, at.pane, at.x === undefined ? null : { x: at.x, y: at.y! })
       : { seriesData: new Map(), sourceEvent: this.pointer };

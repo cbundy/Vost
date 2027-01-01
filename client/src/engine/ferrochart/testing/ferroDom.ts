@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { FerroChart, initSync, type LayerPluginJs } from '@ferrochart/core';
+import { FerroChart, initSync, type LayerPluginJs, type PluginCommand } from '@ferrochart/core';
 import type { IChartApi } from 'lightweight-charts';
 import { vi } from 'vitest';
 import { setupChartDom } from '../../adapter/testing/chartDom';
@@ -90,6 +90,8 @@ export function setupFerroDom() {
   });
 
   const texts: string[] = [];
+  /** What each pane's layer last handed FerroChart, by pane id. */
+  const built = new Map<number, PluginCommand[]>();
   const addLayer = FerroChart.prototype.addLayer;
   const layers = vi.spyOn(FerroChart.prototype, 'addLayer').mockImplementation(function (this: FerroChart, plugin: LayerPluginJs) {
     return addLayer.call(this, {
@@ -97,6 +99,7 @@ export function setupFerroDom() {
       build(ctx) {
         const commands = plugin.build(ctx);
         for (const command of commands) if (command.type === 'text') texts.push(command.text);
+        if (plugin.pane !== undefined) built.set(plugin.pane, commands);
         return commands;
       },
     });
@@ -124,6 +127,15 @@ export function setupFerroDom() {
       return chart;
     },
     takeText: (): string[] => [...dom.takeText(), ...texts.splice(0)],
+    /**
+     * What each pane layer built last, for the panes built since the last take, by FerroChart's pane id. A layer is
+     * built again only with a frame, so a layer left out had none.
+     */
+    takeCommands(): Map<number, PluginCommand[]> {
+      const taken = new Map(built);
+      built.clear();
+      return taken;
+    },
     restore(): void {
       box.mockRestore();
       layers.mockRestore();
