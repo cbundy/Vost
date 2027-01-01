@@ -45,6 +45,12 @@ const SERIES_OPTIONS = [
   '`base`',
   '`baseValue`',
   '`color`, `lineColor`, `topColor`, `bottomColor`',
+  '`upColor`, `downColor`, `borderVisible`, `wickVisible`, `borderUpColor`, `borderDownColor`, `wickUpColor`, `wickDownColor`',
+  '`lineWidth`, `lineStyle`, `lineType`, `lineVisible`',
+  '`pointMarkersVisible`, `pointMarkersRadius`',
+  'per-bar colours in data items',
+  '`priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle`',
+  '`crosshairMarkerVisible`',
   '`topLineColor`, `topFillColor1`, `topFillColor2`, `bottomLineColor`, `bottomFillColor1`, `bottomFillColor2`',
 ];
 

@@ -221,13 +221,17 @@ export class PaneScales {
    * prices, or percentages in the percent modes.
    */
   drawnValue(series: ScaledSeries, price: number): number | null {
+    return this.valuesOf(series)?.(price) ?? null;
+  }
+
+  /** `drawnValue` of one series, which works out its mapping once for however many prices. */
+  private valuesOf(series: ScaledSeries): ValueMap | null {
     const mapping = this.mapping(series);
     const drawn = this.drawn;
     if (!mapping || !drawn) return null;
-    const value = mapping.draw(price);
-    if (!isPercent(drawn.mode)) return value;
+    if (!isPercent(drawn.mode)) return mapping.draw;
     const first = series.firstValue();
-    return first ? this.right.toUnit(value, first.value) : null;
+    return first ? (price) => this.right.toUnit(mapping.draw(price), first.value) : null;
   }
 
   /** The y at which FerroChart draws one of the values of its scale, in a pane of this height. */
@@ -247,8 +251,13 @@ export class PaneScales {
 
   /** The y of a series' price in a pane of this height, as FerroChart draws it. */
   priceToY(series: ScaledSeries, price: number, height: number): number | null {
-    const value = this.drawnValue(series, price);
-    return value === null ? null : this.valueToY(value, height);
+    return this.yOf(series, height)?.(price) ?? null;
+  }
+
+  /** `priceToY` of one series, for drawing all of it. */
+  yOf(series: ScaledSeries, height: number): ((price: number) => number | null) | null {
+    const value = this.valuesOf(series);
+    return value && ((price) => this.valueToY(value(price), height));
   }
 
   yToPrice(series: ScaledSeries, y: number, height: number): number | null {

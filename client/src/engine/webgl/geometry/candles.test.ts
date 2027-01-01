@@ -40,6 +40,10 @@ describe('candle geometry', () => {
     expect(colors(candleGeometry(input({ bars: [own] })))).toEqual(['1,1,0', '1,1,0', '1,0,1', '1,0,1', '1,0,1', '1,0,1', '1,1,1']);
   });
 
+  it('keeps both wicks on an inverted scale, where the high is below the low', () => {
+    expect(rects(candleGeometry(input({ bars: [{ ...bar, highY: 80, lowY: 40 }] })))).toEqual([...WICKS, ...BORDER, BODY]);
+  });
+
   it('leaves out a hidden wick', () => {
     expect(rects(candleGeometry(input({ wickVisible: false })))).toEqual([...BORDER, BODY]);
   });
