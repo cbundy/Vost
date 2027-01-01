@@ -9,6 +9,7 @@ export type StartupStatus = 'loading' | 'ready' | 'failed' | 'unavailable';
 /** Runs the start-up load and holds its status; `retry()` runs the load again. */
 export function createStartup(load: () => Promise<void>) {
   let status: StartupStatus = 'loading';
+  let unavailable: ChartEngineUnavailableError | null = null;
   const listeners = new Set<() => void>();
   const set = (next: StartupStatus) => {
     status = next;
@@ -18,12 +19,17 @@ export function createStartup(load: () => Promise<void>) {
     set('loading');
     load().then(
       () => set('ready'),
-      (reason) => set(reason instanceof ChartEngineUnavailableError ? 'unavailable' : 'failed'),
+      (reason) => {
+        if (reason instanceof ChartEngineUnavailableError) unavailable = reason;
+        set(unavailable ? 'unavailable' : 'failed');
+      },
     );
   };
   run();
   return {
     status: () => status,
+    /** Why the status is `unavailable`, else null. */
+    unavailable: () => unavailable,
     subscribe: (l: () => void) => {
       listeners.add(l);
       return () => void listeners.delete(l);
@@ -34,13 +40,20 @@ export function createStartup(load: () => Promise<void>) {
   };
 }
 
+interface StartupViewProps {
+  status: StartupStatus;
+  unavailable?: ChartEngineUnavailableError | null;
+  onRetry: () => void;
+  page: () => ReactNode;
+}
+
 /**
- * The page once the settings are loaded, the error page when the server cannot be reached, the WebGL message when the
- * browser cannot run the page's chart engine, nothing while loading.
+ * The page once the settings are loaded, the error page when the server cannot be reached, what the page's chart engine
+ * needs when the browser cannot run it, nothing while loading.
  */
-export function StartupView({ status, onRetry, page }: { status: StartupStatus; onRetry: () => void; page: () => ReactNode }) {
+export function StartupView({ status, unavailable, onRetry, page }: StartupViewProps) {
   if (status === 'ready') return <>{page()}</>;
   if (status === 'failed') return <StartupError onRetry={onRetry} />;
-  if (status === 'unavailable') return <EngineUnavailable />;
+  if (unavailable) return <EngineUnavailable error={unavailable} />;
   return null;
 }

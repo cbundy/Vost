@@ -38,14 +38,15 @@ describe('start-up', () => {
   });
 
   it('an engine the browser cannot run shows the WebGL message with a link to / and no Retry', async () => {
-    const load = vi.fn(() => Promise.reject(new ChartEngineUnavailableError('no context')));
+    const load = vi.fn(() => Promise.reject(new ChartEngineUnavailableError('/webgl', "Vost's own WebGL engine", 'WebGL')));
     const page = vi.fn(() => createElement('main'));
     const startup = createStartup(load);
     await settle();
     expect(startup.status()).toBe('unavailable');
 
-    const html = renderToStaticMarkup(createElement(StartupView, { status: startup.status(), onRetry: startup.retry, page }));
+    const html = renderToStaticMarkup(createElement(StartupView, { status: startup.status(), unavailable: startup.unavailable(), onRetry: startup.retry, page }));
     expect(html).toContain('needs WebGL');
+    expect(html).toContain('/webgl draws the chart with Vost&#x27;s own WebGL engine');
     expect(html).toContain('href="/"');
     expect(html).not.toContain('Retry');
     expect(html).not.toContain('<button');
@@ -53,6 +54,17 @@ describe('start-up', () => {
     expect(page).not.toHaveBeenCalled();
     startup.retry();
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the page, the engine and what it needs of the browser for each engine', async () => {
+    const startup = createStartup(() => Promise.reject(new ChartEngineUnavailableError('/webgl3', 'FerroChart', 'WebGPU or WebGL2')));
+    await settle();
+    const html = renderToStaticMarkup(
+      createElement(StartupView, { status: startup.status(), unavailable: startup.unavailable(), onRetry: startup.retry, page: () => null }),
+    );
+    expect(html).toContain('This page needs WebGPU or WebGL2');
+    expect(html).toContain('/webgl3 draws the chart with FerroChart, and this browser gives it no WebGPU or WebGL2');
+    expect(html).not.toContain('/webgl draws');
   });
 
   it('shows nothing while loading, and Retry does nothing then', async () => {

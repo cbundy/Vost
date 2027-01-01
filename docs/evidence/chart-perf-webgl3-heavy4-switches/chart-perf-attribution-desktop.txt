@@ -1,0 +1,24 @@
+commit 34654b760ec1a315f3b94d776bda3e72af97a0c1
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 378 s
+page: CHART_PERF_PATH=/webgl3
+filtered: CHART_PERF_ONLY=heavy:4:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 16 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-heavy-4x-desktop.cpuprofile: busy 12013 ms, idle 125 ms
+  lightweight-charts	2.3 ms	0%
+  chart code	369.4 ms	3%
+  react	48.6 ms	0%
+  other	11592.3 ms	97%
+  time-to-position	7.0 ms	0.06%
+    2496.6 ms	[other] decode (native) in rr node_modules/@ferrochart/core/ferrochart_wasm.js:5660
+    1362.4 ms	[other] (anonymous) node_modules/@ferrochart/core/ferrochart_wasm.js:4136
+    1353.3 ms	[other] (program)
+    858.2 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    424.3 ms	[other] w client/src/engine/adapter/overlayCustomSeries.ts:100
+    334.0 ms	[other] js-to-wasm:i:iii
+    324.7 ms	[other] (garbage collector)
+    324.5 ms	[other] wasm-to-js

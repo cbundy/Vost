@@ -23,7 +23,7 @@ export function pageFor(pathname: string): ReactNode {
 
 function Startup({ startup, page }: { startup: ReturnType<typeof createStartup>; page: () => ReactNode }) {
   const status = useSyncExternalStore(startup.subscribe, startup.status);
-  return <StartupView status={status} onRetry={startup.retry} page={page} />;
+  return <StartupView status={status} unavailable={startup.unavailable()} onRetry={startup.retry} page={page} />;
 }
 
 /** Loads the saved settings, then applies the saved theme so the first paint already has it. */

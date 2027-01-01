@@ -1,7 +1,8 @@
 # FerroChart as a chart engine
 
 What was learnt building the base of the adapter in `client/src/engine/ferrochart/` on `@ferrochart/core` 0.9.0
-(#877), and how the rest (#878 on) is to be built.
+(#877), and how the rest was to be built. The adapter now has every entry of the chart inventory and runs the app on
+`/webgl3`; what it does is in [its README](../../../client/src/engine/ferrochart/README.md).
 
 | Here | What it is |
 |---|---|
@@ -93,7 +94,7 @@ it, as the shared overlay uses.
 | Series `visible` | Nothing | **Built**: gaps (`NaN`) for a hidden series, so that its times stay and it leaves the fit |
 
 FerroChart's own price lines have `price`, `color`, `lineWidth`, `lineStyle`, `title` and `axisLabelVisible`, but no
-`lineVisible`, `axisLabelColor` or `axisLabelTextColor`: price lines stay the overlay's unless #878 needs them native.
+`lineVisible`, `axisLabelColor` or `axisLabelTextColor`: price lines are the overlay's.
 
 Options kept and read back but not drawn: the pane separator colours, separate vertical grid and crosshair colours,
 crosshair line width and style, `kineticScroll` and single gestures of `handleScroll` / `handleScale` over the plot (pan
@@ -153,29 +154,64 @@ What FerroChart's layer commands do, found on the way:
   2,000 bars in view took 56,000 to 78,000 commands and over half a second a frame under SwiftShader. A GPU was not
   measured.
 
-## Shared checks not yet run
+## Shared checks
 
-The adapter's test runs the entries in `testing/coverage.ts`. Of those #877 was to cover, all are run. Not built, and in
-no shared entry: the left price axis.
-
-Run through the overlay, and so also checked: `addCustomSeries` and `attachPrimitive` (`remove` and
-`customSeriesDefaultOptions` need them).
-
-The pane calls, every Pane entry and every series entry but the price lines, primitives and markers run, and of the
-series options all that the inventory lists as one of these: #892 added the candle colours, the line's width, style, type
-and visibility, point markers, per bar colours, the last value line and the crosshair's dot. Those checks only read
-options and data back; `seriesLayers.test.ts` and `chart.test.ts` check what is drawn.
+`conformance.test.ts` runs every entry of the chart inventory, those the overlay gives through the overlay. Not built,
+and in no shared entry: the left price axis. Many checks for options only read them back; `seriesLayers.test.ts` and
+`chart.test.ts` check what is drawn, and `engine.test.ts` what the overlay draws and hears over FerroChart.
 
 ## Other differences to know
 
 - FerroChart tells no element per pane, as it draws them all in one canvas. The adapter lays an empty one over each
-  pane's plot (`panes.ts`), placed by the pane layer's rectangle, for the pane legends to line up to.
+  pane's plot (`../adapter/paneElement.ts`), placed by the pane layer's rectangle, for the pane legends to line up to.
 - FerroChart removes any pane but the last, its main pane included, so the adapter's pane 0 is removed like any other.
 - FerroChart refuses a whole `setData` for one bar whose high or low does not hold its open and close. The adapter
   widens the bar it hands over; `data()` still gives the app's.
 - A removed series' times stay on FerroChart's axis until a series is given its data again; the adapter does so.
 - Colour names are refused; the adapter has the canvas turn them into a form FerroChart takes.
 - `maxBarSpacing` is a creation option. A later one holds `barSpacing` set by a call, not the user's zoom.
-- The attribution logo is left as FerroChart shows it (canvases of 320 by 160 and up).
-- For the `ferrochart` loader: call `init()` there too, and throw `ChartEngineUnavailableError` where neither WebGPU
-  nor WebGL2 is to be had.
+- The attribution logo is FerroChart's own element (canvases of 320 by 160 and up), placed from the canvas' bottom;
+  the adapter moves it up by the height of its time axis.
+- A drag of a pane separator is FerroChart's own, so `getStretchFactor` asks FerroChart.
+
+## Speed of `/webgl3`
+
+`/webgl3` runs the app on the [FerroChart adapter](../../../client/src/engine/ferrochart/README.md). **On this machine
+a light chart keeps up with the other test pages in most interactions, and a heavy chart is much slower than `/`:** in
+its gestures, and above all in switching symbol or timeframe, which takes 3 to 4 times as long as on `/`. A light chart
+is behind `/` in gestures too, and at CPU 4x its Bars change is the slowest of the four pages.
+
+The `chart-perf` slices and method of [the WebGL engine's spike](../webgl-engine/README.md#method), with
+`CHART_PERF_PATH=/webgl3` (raw results in `docs/evidence/chart-perf-webgl3-*/`):
+
+```sh
+CHART_PERF_PATH=/webgl3 CHART_PERF_ONLY=<slice> timeout 590 npm run -s e2e:capture -- chart-perf --slug chart-perf-webgl3-<name>
+```
+
+Times in milliseconds as **`/` / `/webgl` / `/webgl2` / `/webgl3`**. The first three are the runs of
+[the Vela spike's table](../vela/README.md#speed-of-webgl2), made earlier on the same shared container (software
+rendering, WebGL2 and no WebGPU; load average 4 to 5 during the `/webgl3` runs, up to 12 during theirs), so read only
+the large differences.
+
+| Chart, CPU | Interaction | frame p95 | longest task | settle median |
+|---|---|---|---|---|
+| light, 1x | pan | 17 / 100 / 67 / 50 | 0 / 147 / 94 / 60 | |
+| light, 1x | drag a drawing | 17 / 50 / 64 / 33 | 0 / 70 / 126 / 62 | |
+| light, 1x | symbol switch | | | 136 / 113 / 73 / 98 |
+| light, 4x | pan | 50 / 100 / 133 / 100 | 70 / 121 / 217 / 99 | |
+| light, 4x | symbol switch | | | 122 / 235 / 524 / 487 |
+| light, 4x | Bars change | | | 482 / 870 / 1522 / 1973 |
+| heavy, 1x | pan | 33 / 50 / 117 / 167 | 0 / 128 / 144 / 200 | |
+| heavy, 1x | zoom | 17 / 50 / 195 / 167 | 0 / 69 / 385 / 205 | |
+| heavy, 1x | crosshair | 17 / 67 / 107 / 100 | 52 / 94 / 146 / 104 | |
+| heavy, 1x | drag a drawing | 17 / 50 / 226 / 144 | 0 / 83 / 270 / 171 | |
+| heavy, 1x | symbol switch | | | 682 / 1245 / 460 / 2575 |
+| heavy, 4x | pan | 120 / 317 / 734 / 608 | 143 / 391 / 744 / 485 | |
+| heavy, 4x | drag a drawing | 117 / 183 / 433 / 437 | 135 / 252 / 399 / 514 | |
+| heavy, 4x | symbol switch | | | 3501 / 3513 / 2582 / 12368 |
+
+The CPU profiles of the heavy chart (`chart-perf-attribution-desktop.txt` in those folders) put little of the time in
+the app's own code. Much of it is in crossing into FerroChart (`decode` and the property writes of
+`ferrochart_wasm.js`, as series data and layer commands are handed over), then in the overlay walking the main series'
+bars (`overlayCustomSeries.ts`). Those are where to look first if the page is to be made faster. The download of the
+WASM on first load is not measured by these runs, and the server does not gzip it.
