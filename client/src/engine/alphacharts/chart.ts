@@ -36,6 +36,7 @@ import { Panes, type Pane } from './panes';
 import { LastValueLine } from './priceLine';
 import { Scales } from './scales';
 import { drawCrosshairDots } from './seriesTypes/crosshairDot';
+import { BASELINE_TYPE } from './seriesTypes/baseline';
 import { AREA_TYPE, LINE_TYPE } from './seriesTypes/line';
 import { fromMs, toMs } from './time';
 
@@ -359,7 +360,7 @@ class Core {
 
   private look(state: SeriesState) {
     const look = seriesLook(state.kind, state.options, createPriceFormatter(state.options.priceFormat));
-    if (state.kind !== LINE_TYPE && state.kind !== AREA_TYPE) return look;
+    if (state.kind !== LINE_TYPE && state.kind !== AREA_TYPE && state.kind !== BASELINE_TYPE) return look;
     // alphacharts takes no whitespace: the series type asks which of the times it has no bar at break the line.
     return { ...look, gap: (index: number) => state.gaps.has(this.chart.timeScale.indexToTime(index)) };
   }
