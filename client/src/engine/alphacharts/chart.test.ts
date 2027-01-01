@@ -160,6 +160,41 @@ describe('ranges and events', () => {
     expect(dom.takeText()).toEqual(expect.arrayContaining(['made-tick', `at ${time(70)}`]));
     chart.remove();
   });
+
+  it('formats the time axis and crosshair with formatters set later', async () => {
+    const { chart, series } = candles();
+    await dom.flush();
+    chart.applyOptions({
+      localization: { timeFormatter: (t: Time) => `later ${String(t)}` },
+      timeScale: { tickMarkFormatter: () => 'later-tick' },
+    });
+    await dom.flush();
+    chart.setCrosshairPosition(105, time(70), series);
+    await dom.flush();
+    expect(dom.takeText()).toEqual(expect.arrayContaining(['later-tick', `later ${time(70)}`]));
+    chart.remove();
+  });
+
+  it('writes a series’ own price format on the price axis', async () => {
+    const { chart } = make();
+    const series = chart.addSeries(LineSeries, {
+      priceFormat: { type: 'custom', formatter: (price: number) => `p${price.toFixed(0)}` },
+      lastValueVisible: false,
+    });
+    dom.takeText();
+    series.setData(many(100, (i) => ({ time: time(i), value: 100 + i })));
+    await dom.flush();
+    expect(dom.takeText()).toEqual(expect.arrayContaining([expect.stringMatching(/^p\d+$/)]));
+    chart.remove();
+  });
+
+  it('gives alphacharts the language, at creation and from applyOptions', () => {
+    const { chart } = make({ localization: { locale: 'de-DE' } });
+    expect(native(chart).options().locale).toBe('de-DE');
+    chart.applyOptions({ localization: { locale: 'fr-FR' } });
+    expect(native(chart).options().locale).toBe('fr-FR');
+    chart.remove();
+  });
 });
 
 describe('a price range held by hand', () => {
