@@ -1543,6 +1543,29 @@
   color: var(--rail-selected-ink, var(--accent));
 }
 
+/* icon tiles (toolbar reference, still 0058-05): the box pads 4px here, so the grid takes 2px more at each side */
+:root[data-theme='openmarket'] .drawing-flyout .fly-grid {
+  margin: 0 2px;
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-tile {
+  border: 0;
+  border-radius: 8px;
+  color: var(--rail-row-ink, var(--text));
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-tile:hover:not(:disabled),
+:root[data-theme='openmarket'] .drawing-flyout .fly-tile:focus-visible {
+  background: var(--rail-hover-bg, var(--hover));
+  color: var(--rail-hover-ink, var(--text));
+}
+
+:root[data-theme='openmarket'] .drawing-flyout .fly-tile.active,
+:root[data-theme='openmarket'] .drawing-flyout .fly-tile.active:hover:not(:disabled) {
+  background: var(--rail-selected-bg, var(--active));
+  color: var(--rail-selected-ink, var(--accent));
+}
+
 /* the tool search (toolbar reference, still 0138-25): 296px wide, 28px headings, 36px rows */
 :root[data-theme='openmarket'] .drawing-flyout.tool-search {
   min-width: 0;

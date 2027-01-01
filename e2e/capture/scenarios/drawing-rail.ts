@@ -19,7 +19,7 @@ const FAMILIES: { id: string; label: string; first: string; sections: string[] }
   { id: 'forecasting', label: 'Forecasting', first: 'Long Position', sections: ['Forecasting', 'Volume-based', 'Ranges'] },
   { id: 'brush', label: 'Brush', first: 'Brush', sections: [] },
   { id: 'shapes', label: 'Shapes', first: 'Rectangle', sections: ['Shapes', 'Curves'] },
-  { id: 'arrows', label: 'Arrows', first: 'Arrow Marker', sections: ['Arrows'] },
+  { id: 'arrows', label: 'Arrows', first: 'Arrow Marker', sections: ['Arrows', 'Stylized'] },
   { id: 'text', label: 'Text', first: 'Text', sections: ['Text and notes', 'Labels', 'Content'] },
 ];
 
@@ -96,7 +96,7 @@ export const drawingRail: Scenario = {
             check(`${at}: ${f.label} selected no text`, (await page.evaluate(() => getSelection()!.toString())) === '');
             const scroll = await flyout.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight, overflow: getComputedStyle(el).overflowY }));
             if (scroll.sh > scroll.ch) {
-              const last = flyout.locator('.fly-row').last();
+              const last = flyout.locator('.fly-row, .fly-tile').last();
               await last.scrollIntoViewIfNeeded();
               await inWindow(`${at}: the last row of the scrolled ${f.label} flyout`, last);
               check(`${at}: the taller ${f.label} flyout scrolls`, scroll.overflow === 'auto', JSON.stringify(scroll));
@@ -792,7 +792,10 @@ export const drawingRail: Scenario = {
         for (const s of f.sections) check(`${f.label} has the ${s} heading`, (await menu.getByRole('group', { name: s, exact: true }).count()) === 1);
         const items = await menu.getByRole('menuitemradio').count();
         check(`${f.label} lists tools`, items >= 1, `${items}`);
-        check(`${f.label} items have a star`, (await menu.getByRole('button', { name: /^Favorite / }).count()) === items);
+        // Rows have a star each; the icon tiles (Arrows, Stylized) have none.
+        const tiles = await menu.locator('.fly-tile').count();
+        check(`${f.label} rows have a star`, (await menu.getByRole('button', { name: /^Favorite / }).count()) === items - tiles);
+        check(`${f.label} has its tiles`, tiles === (f.label === 'Arrows' ? 10 : 0), `${tiles}`);
         const mb = await menu.boundingBox();
         const vp = page.viewportSize()!;
         check(`${f.label} flyout is inside the viewport`, !!mb && mb.x >= 0 && mb.y >= 0 && mb.x + mb.width <= vp.width && mb.y + mb.height <= vp.height);

@@ -32,7 +32,7 @@ export function glyphImage(key: string, entry: GlyphEntry): HTMLImageElement | n
 }
 
 /** The Path2D of an icon (all its shapes), or null when the environment has none or the data is unusable. */
-export function iconPath(key: string, entry: GlyphEntry): Path2D | null {
+export function iconPath(key: string, entry: Pick<GlyphEntry, 'data'>): Path2D | null {
   if (paths.has(key)) return paths.get(key) ?? null;
   let p: Path2D | null = null;
   if (typeof Path2D !== 'undefined') {

@@ -52,7 +52,10 @@ describe('railGroups', () => {
       ['Shapes', ['rectangle', 'rotatedRectangle', 'ellipse', 'circle', 'triangle']],
       ['Curves', ['polyline', 'arc', 'curve', 'doubleCurve']],
     ]],
-    ['arrows', 'Arrows', [['Arrows', ['arrowMarker', 'arrow', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']]]],
+    ['arrows', 'Arrows', [
+      ['Arrows', ['arrowMarker', 'arrow', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']],
+      ['Stylized', ['stylizedPulse', 'stylizedWind', 'stylizedFlame', 'stylizedFeather', 'stylizedWaves', 'stylizedFork', 'stylizedRoute', 'stylizedBranch', 'stylizedMerge', 'stylizedTriangle']],
+    ]],
     ['text', 'Text', [
       ['Text and notes', ['text', 'anchoredText', 'note', 'anchoredNote', 'callout', 'table']],
       ['Labels', ['priceLabel', 'priceNote', 'signpost', 'comment']],
@@ -84,6 +87,7 @@ describe('railGroups', () => {
     ['Shapes', ['Rectangle', 'Rotated Rectangle', 'Ellipse', 'Circle', 'Triangle']],
     ['Curves', ['Polyline', 'Arc', 'Curve', 'Double Curve']],
     ['Arrows', ['Arrow Marker', 'Arrow', 'Arrow Mark Left', 'Arrow Mark Right', 'Arrow Mark Top', 'Arrow Mark Bottom', 'Flag Mark']],
+    ['Stylized', ['Pulse', 'Wind', 'Flame', 'Feather', 'Waves', 'Fork', 'Route', 'Branch', 'Merge', 'Triangle']],
     ['Text and notes', ['Text', 'Anchored Text', 'Note', 'Anchored Note', 'Callout', 'Table']],
     ['Labels', ['Price Label', 'Price Note', 'Signpost', 'Comment']],
     ['Content', ['Image', 'Emoji', 'Icons', 'Stickers']],
@@ -93,7 +97,7 @@ describe('railGroups', () => {
     expect(groups.flatMap((g) => g.sections.map((s) => [s.title, s.entries.map((e) => e.label)]))).toEqual(WORDING);
   });
 
-  /* docs/spikes/openmarket-toolbar/README.md, "Flyouts, row by row", without the Stylized icons, which Vost does not have. */
+  /* docs/spikes/openmarket-toolbar/README.md, "Flyouts, row by row". */
   const REFERENCE: [string, string][] = [
     ['', 'Crosshair; Arrow'],
     ['Lines', 'Trend Line; Ray; Extended Line; Horizontal Line; Horizontal Ray; Vertical Line; Cross Line'],
@@ -111,6 +115,7 @@ describe('railGroups', () => {
     ['Shapes', 'Rectangle; Rotated Rectangle; Ellipse; Circle; Triangle'],
     ['Curves', 'Polyline; Arc; Curve; Double Curve'],
     ['Arrows', 'Arrow Marker; Arrow; Arrow Mark Left; Arrow Mark Right; Arrow Mark Top; Arrow Mark Bottom; Flag Mark'],
+    ['Stylized', 'Pulse; Wind; Flame; Feather; Waves; Fork; Route; Branch; Merge; Triangle'],
     ['Text and notes', 'Text; Anchored Text; Note; Anchored Note; Callout'],
     ['Labels', 'Price Label; Price Note; Signpost; Comment'],
     ['Content', 'Image; Emoji'],
@@ -123,6 +128,12 @@ describe('railGroups', () => {
       const rows = REFERENCE[i][1].split('; ');
       expect(s.entries.map((e) => e.label).filter((l) => rows.includes(l))).toEqual(rows);
     });
+  });
+
+  it('carries the tile mark onto the Stylized entries alone', () => {
+    const entries = groups.flatMap((g) => g.entries);
+    expect(entries.filter((e) => e.tile).map((e) => e.key)).toEqual(entries.filter((e) => e.section === 'Stylized').map((e) => e.key));
+    expect(entries.filter((e) => e.tile)).toHaveLength(10);
   });
 
   it('lists every registered tool but the measure in exactly one family, once', () => {

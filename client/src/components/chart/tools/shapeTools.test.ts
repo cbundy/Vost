@@ -42,7 +42,7 @@ describe('registry', () => {
     const of = (group: string) => TOOLS.filter((t) => t.group === group).map((t) => t.id);
     expect(of('brush')).toEqual(['brush', 'highlighter', 'path']);
     expect(of('shapes')).toEqual(['rectangle', 'rotatedRectangle', 'ellipse', 'circle', 'triangle', 'polyline', 'arc', 'curve', 'doubleCurve']);
-    expect(of('arrows')).toEqual(['arrowMarker', 'arrow', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark']);
+    expect(of('arrows')).toEqual(['arrowMarker', 'arrow', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark', 'stylizedPulse', 'stylizedWind', 'stylizedFlame', 'stylizedFeather', 'stylizedWaves', 'stylizedFork', 'stylizedRoute', 'stylizedBranch', 'stylizedMerge', 'stylizedTriangle']);
     expect([...CAPTION_TOOLS].sort()).toEqual(['arrowMarkDown', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarker', 'priceNote', 'signpost']);
     expect(TOOLS.filter((t) => t.barTime).map((t) => t.id)).toEqual(['ghostFeed', 'barsPattern', 'anchoredVwap', 'fixedRangeVolumeProfile', 'anchoredVolumeProfile', 'arrowMarkLeft', 'arrowMarkRight', 'arrowMarkUp', 'arrowMarkDown', 'flagMark', 'signpost', 'measure']);
   });
