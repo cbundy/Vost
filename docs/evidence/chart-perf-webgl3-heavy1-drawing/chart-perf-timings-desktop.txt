@@ -1,0 +1,5 @@
+profile	throttle	interaction	runs	frames	frame_median_ms	frame_p95_ms	frame_max_ms	over_16_7	over_50	longtask_max_ms	loaf_max_ms	input_delay_max_ms	event_max_ms	settle_median_ms	settle_max_ms
+heavy	1x	idle	5	795	16.7	16.8	183.4	344	29	195	193.4	-	-	-	-
+heavy	1x	idle-countdown-off	5	956	16.7	16.7	16.8	333	0	0	0	-	-	-	-
+heavy	1x	draw-trend-line	5	54	116.6	166.6	166.7	51	48	156	138.6	137.6	296	-	-
+heavy	1x	drag-drawing	5	88	83.3	144.1	166.6	68	57	171	168.2	169.1	304	-	-

@@ -12,6 +12,14 @@ Adding `/webgl2` instead opens the same app with its chart drawn by [Vela](https
 
 ![The chart on /webgl2, drawn by Vela](../evidence/engine-pages/engine-pages-webgl2-desktop.png)
 
+Adding `/webgl3` opens it with the chart drawn by [FerroChart](https://ferrochart.com), an open-source chart library (MIT or Apache-2.0), whose logo sits on the chart. It is a test page too, and needs a browser with WebGPU or WebGL2. On it a chart snapshot leaves out the price bars and your drawings, the price bars have no last price label or line, and a chart with many indicators and drawings responds much more slowly than on the main page, most of all when you switch symbol or timeframe.
+
+![The chart on /webgl3, drawn by FerroChart](../evidence/engine-pages/engine-pages-webgl3-desktop.png)
+
+Adding `/webgl6` draws the chart with [TapeDelta](https://tapedelta.io) (free tier, its mark on the chart; indicators and drawings are not shown yet).
+
+![The chart on /webgl6, drawn by TapeDelta](../evidence/engine-pages/engine-pages-webgl6-desktop.png)
+
 ## Chart types
 
 The button beside the timeframe in the toolbar shows the chart type in use and opens the menu of them (on a phone it is in the **More** menu). Each chart of a layout keeps its own type, saved with the layout.

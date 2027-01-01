@@ -1,0 +1,54 @@
+commit 34654b760ec1a315f3b94d776bda3e72af97a0c1
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 68 s
+page: CHART_PERF_PATH=/webgl3
+filtered: CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 16 scripts of the source map build equal client/dist
+
+chart-perf-crosshair-desktop.cpuprofile: busy 1074 ms, idle 219 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	59.9 ms	6%
+  react	4.0 ms	0%
+  other	1010.3 ms	94%
+  time-to-position	5.0 ms	0.47%
+    559.8 ms	[other] (program)
+    98.7 ms	[other] decode (native) in rr node_modules/@ferrochart/core/ferrochart_wasm.js:5660
+    73.7 ms	[other] T client/src/engine/webgl/model/types.ts:116
+    46.8 ms	[other] (anonymous) node_modules/@ferrochart/core/ferrochart_wasm.js:4136
+    24.8 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    16.3 ms	[other] wasm-to-js
+    15.6 ms	[other] y node_modules/@ferrochart/core/ferrochart_wasm.js:5526
+    13.7 ms	[other] (garbage collector)
+
+chart-perf-pan-desktop.cpuprofile: busy 1872 ms, idle 126 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	53.5 ms	3%
+  react	1.9 ms	0%
+  other	1815.9 ms	97%
+  time-to-position	0.0 ms	0.00%
+    744.1 ms	[other] (program)
+    272.5 ms	[other] decode (native) in rr node_modules/@ferrochart/core/ferrochart_wasm.js:5660
+    111.3 ms	[other] (anonymous) node_modules/@ferrochart/core/ferrochart_wasm.js:4136
+    108.5 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    63.8 ms	[other] (garbage collector)
+    48.0 ms	[other] wasm-to-js
+    34.4 ms	[other] js-to-wasm:i:iii
+    31.9 ms	[other] y node_modules/@ferrochart/core/ferrochart_wasm.js:5526
+
+chart-perf-zoom-desktop.cpuprofile: busy 1771 ms, idle 33 ms
+  lightweight-charts	2.1 ms	0%
+  chart code	52.6 ms	3%
+  react	0.0 ms	0%
+  other	1716.1 ms	97%
+  time-to-position	1.8 ms	0.10%
+    610.9 ms	[other] (program)
+    224.8 ms	[other] decode (native) in rr node_modules/@ferrochart/core/ferrochart_wasm.js:5660
+    89.3 ms	[other] (anonymous) node_modules/@ferrochart/core/ferrochart_wasm.js:4136
+    69.5 ms	[other] wasm-to-js
+    66.5 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    54.8 ms	[other] wasm-function[5503]
+    44.6 ms	[other] T client/src/engine/webgl/model/types.ts:116
+    41.8 ms	[other] (garbage collector)

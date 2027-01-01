@@ -31,12 +31,21 @@ const lightweightCharts: ChartEngine = { createChart: lwcCreateChart, createSeri
 /** The browser cannot run the engine of this page: unlike a failed download, trying again cannot help. */
 export class ChartEngineUnavailableError extends Error {
   override name = 'ChartEngineUnavailableError';
+
+  constructor(
+    /** The page that asked for the engine, the engine and what it needs, as the screen in the app's place names them. */
+    readonly page: EnginePage,
+    readonly engine: string,
+    readonly needs: string,
+  ) {
+    super(`This browser gives ${engine} no ${needs}`);
+  }
 }
 
 /** Our own engine. The markers stay the library's plugin, which works on any series with its primitive API. */
 async function ownWebgl(): Promise<ChartEngine> {
   const { createWebglChart, webglSupported } = await import('../engine/webgl');
-  if (!webglSupported(document)) throw new ChartEngineUnavailableError('This browser gives no WebGL context');
+  if (!webglSupported(document)) throw new ChartEngineUnavailableError('/webgl', "Vost's own WebGL engine", 'WebGL');
   return { createChart: createWebglChart, createSeriesMarkers: lwcCreateSeriesMarkers };
 }
 
@@ -44,6 +53,22 @@ async function ownWebgl(): Promise<ChartEngine> {
 async function vela(): Promise<ChartEngine> {
   const { velaEngine } = await import('../engine/vela');
   return velaEngine(lwcCreateSeriesMarkers);
+}
+
+/** TapeDelta draws the price chart; it needs WebGL2, asked before its WebAssembly is fetched. */
+async function tapeDelta(): Promise<ChartEngine> {
+  const { tapeDeltaEngine, webgl2Supported } = await import('../engine/tapedelta');
+  if (!webgl2Supported(document)) throw new ChartEngineUnavailableError('/webgl6', 'TapeDelta', 'WebGL2');
+  return tapeDeltaEngine(lwcCreateSeriesMarkers);
+}
+
+/** FerroChart under the shared overlay, which needs WebGPU or WebGL2. */
+async function ferrochart(): Promise<ChartEngine> {
+  const { ferroEngine, ferroSupported } = await import('../engine/ferrochart');
+  if (!(await ferroSupported(navigator, document))) {
+    throw new ChartEngineUnavailableError('/webgl3', 'FerroChart', 'WebGPU or WebGL2');
+  }
+  return ferroEngine(lwcCreateSeriesMarkers);
 }
 
 /**
@@ -55,10 +80,10 @@ export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngi
   lwc: () => Promise.resolve(lightweightCharts),
   webgl: ownWebgl,
   vela,
-  ferrochart: () => Promise.resolve(lightweightCharts),
+  ferrochart,
   alphacharts: () => Promise.resolve(lightweightCharts),
   tradecanvas: () => Promise.resolve(lightweightCharts),
-  tapedelta: () => Promise.resolve(lightweightCharts),
+  tapedelta: tapeDelta,
 };
 
 const ENGINE_BY_PAGE: Record<'/' | EnginePage, ChartEngineId> = {

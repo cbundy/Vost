@@ -54,6 +54,7 @@ import {
   showsDot,
   type PaneView,
 } from './seriesLayers';
+import { webgpuAdapter } from './support';
 import { fromMs, toMs } from './time';
 
 type Ferro = FerroChart;
@@ -64,7 +65,7 @@ type Handler = (value: any) => void;
 const notImplemented =
   (member: string) =>
   (..._args: unknown[]): never => {
-    throw new Error(`${member} is not implemented yet in the FerroChart adapter (#878)`);
+    throw new Error(`${member} is not implemented yet in the FerroChart adapter`);
   };
 
 interface PaneState {
@@ -202,7 +203,7 @@ class Core {
   private async start(main: PaneState): Promise<void> {
     // Decided here, not by FerroChart, as a WebGL canvas can be read by `takeScreenshot` only if it was made to keep
     // its picture, which has to be asked for before FerroChart takes the context.
-    const webgpu = !!(await (navigator as Loose).gpu?.requestAdapter().catch(() => null));
+    const webgpu = await webgpuAdapter(navigator);
     if (this.removed) return;
     // Loads the WASM, once for the page. The package's own wrapper of `create` would do it, but a production build drops
     // that wrapper: the package says it has no side effects.
@@ -467,7 +468,8 @@ class Core {
     const api = {
       paneIndex: () => this.panes.indexOf(pane),
       getHeight: () => pane.rect?.height ?? 0,
-      getStretchFactor: () => pane.stretch,
+      // FerroChart's once it has the pane: a drag of a separator is its own.
+      getStretchFactor: () => (pane.id === null ? undefined : this.fc?.paneStretch(pane.id)) ?? pane.stretch,
       setStretchFactor: (stretch: number) => {
         pane.stretch = stretch;
         this.runOnPane(pane, (fc) => fc.setPaneStretch(pane.id!, stretch));
@@ -486,7 +488,7 @@ class Core {
   addSeries(definition: Loose, given: Loose = {}, paneIndex = 0): SeriesState {
     this.assertAlive();
     const kind = definition.type as DrawnKind;
-    if (!Object.hasOwn(FERRO_KINDS, kind)) throw new Error(`a ${kind} series is not implemented yet in the FerroChart adapter (#878)`);
+    if (!Object.hasOwn(FERRO_KINDS, kind)) throw new Error(`a ${kind} series is not implemented yet in the FerroChart adapter`);
     while (this.panes.length <= paneIndex) this.addPane();
     const options = copyOptions({ ...SERIES_DEFAULTS, priceFormat: DEFAULT_PRICE_FORMAT, priceScaleId: 'right' }) as Record<string, any>;
     merge(options, definition.defaultOptions);
@@ -807,6 +809,15 @@ class Core {
     this.sync();
   }
 
+  /**
+   * FerroChart puts its logo, an element of its own beside the canvas, a little above the canvas' bottom, which here is
+   * the adapter's time axis: it is moved up to sit as far above the plot's bottom.
+   */
+  private liftLogo(): void {
+    const logo = this.element.querySelector<HTMLElement>('a[aria-label="FerroChart"]');
+    if (logo) logo.style.marginTop = `-${this.room.bottom}px`;
+  }
+
   private axesPane(pane: PaneState, rect: Area): AxesPane {
     return { rect, scales: pane.scales, series: this.series.filter((series) => series.pane === pane) };
   }
@@ -892,6 +903,7 @@ class Core {
     if (this.removed) return;
     // The frame may show other bars or a pane of another height, which the scales are fitted to.
     this.sync();
+    this.liftLogo();
     // The titles were placed while the frame was built, before it was known which bars it shows, and so was everything
     // on a scale of percentages, which are measured from one of them.
     const titles = this.titledTo !== this.lastShown() && this.series.some((s) => s.options.title);
