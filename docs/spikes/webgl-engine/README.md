@@ -136,7 +136,10 @@ line edges:
 - **Text sizes, in normal use.** The library keeps the text sizes it measured before the web font had loaded (a price is
   27.5 px wide to it, 31 px once the font is there; the hidden countdown 42.8 against 48 px). So on the main page the
   price axis can be up to about 6 px narrower than on `/webgl`, which can take one more bar into view at the left edge
-  and with it change the High label and the price range, and some price marks sit 1 px higher. How large the gap is
-  depends on the time of day, through the countdown's digits. The engine measures the font that is drawn; copying this
-  would mean copying a load race. The `webgl` capture therefore starts the app only once its fonts are in, so that both
-  pages measure the same font.
+  and with it change the High label and the price range, and some price marks sit 1 px higher. The engine measures the
+  font that is drawn; copying this would mean copying a load race. The `webgl` capture therefore starts the app only once
+  its fonts are in, so that both pages measure the same font.
+
+The price axis' width also depends on the time of day, on both engines: it can be set by the bar countdown's text, even
+while the countdown is off, and a "1" is narrower than a "0" (45 px for `00:00:10` against 48 px for `00:00:00`). The
+`webgl` capture therefore gives both pages the same fixed clock; by the real clock the two axes could differ by 4 px.

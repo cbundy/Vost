@@ -61,17 +61,21 @@ export const webgl: Scenario = {
     page.on('console', (m) => m.type() === 'error' && !unsaved(m.location().url, m.text()) && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(String(e)));
 
-    // The library keeps the text sizes it first measured (docs/spikes/webgl-engine/), so here the app starts only once
-    // its fonts are in: else the two shots would differ by how soon each page's font arrived.
-    await page.addInitScript(() => {
-      const ask = async () => {
-        const faces = await Promise.all([400, 500, 600, 700].map((weight) => document.fonts.load(`${weight} 11px "Vost Inter"`)));
-        if (faces.some((found) => found.length === 0)) setTimeout(ask, 20); // the style sheet is not in yet
-      };
-      void ask();
-    });
+    // One instant for both pages. The price axis is as wide as its widest text, which can be the countdown's even while it
+    // is off, and digits differ in width: by the real clock the two axes would differ by when each page was opened. Noon
+    // of today, so that the daily bars are the ones `drawings()` reads. Timers still run.
+    await page.clock.setFixedTime(new Date(new Date().setUTCHours(12, 0, 0, 0)));
+
+    // The library keeps the text sizes it first measured (docs/spikes/webgl-engine/), so here the app's script is held
+    // back until the fonts are in: else the two shots would differ by how soon each page's font arrived.
     await page.route('**/assets/index-*.js', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await page.evaluate(async () => {
+        for (;;) {
+          const faces = await Promise.all([400, 500, 600, 700].map((weight) => document.fonts.load(`${weight} 11px "Vost Inter"`)));
+          if (faces.every((found) => found.length > 0)) return;
+          await new Promise((resolve) => setTimeout(resolve, 20)); // the style sheet is not in yet
+        }
+      });
       await route.fallback();
     });
 
