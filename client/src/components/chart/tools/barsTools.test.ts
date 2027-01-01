@@ -32,7 +32,8 @@ describe('registration', () => {
     const ids = TOOLS.map((t) => t.id);
     expect(ids.indexOf('ghostFeed')).toBe(ids.indexOf('forecast') + 1);
     expect(ids.indexOf('barsPattern')).toBe(ids.indexOf('forecast') + 2);
-    expect(ids.indexOf('projection')).toBe(ids.indexOf('forecast') + 3);
+    expect(ids.indexOf('sector')).toBe(ids.indexOf('forecast') + 3);
+    expect(ids.indexOf('projection')).toBe(ids.indexOf('forecast') + 4);
     expect(ids.indexOf('projection')).toBeLessThan(ids.indexOf('anchoredVwap'));
     expect([barsPattern, ghostFeed].map((t) => [t.id, t.label, t.group, t.section, t.barTime])).toEqual([
       ['barsPattern', 'Bar Pattern', 'forecasting', 'Forecasting', true],

@@ -43,7 +43,7 @@ describe('railGroups', () => {
       ['Cycles', ['cyclicLines', 'timeCycles', 'sineLine']],
     ]],
     ['forecasting', 'Forecasting', [
-      ['Forecasting', ['longPosition', 'shortPosition', 'forecast', 'ghostFeed', 'barsPattern', 'projection']],
+      ['Forecasting', ['longPosition', 'shortPosition', 'forecast', 'ghostFeed', 'barsPattern', 'sector', 'projection']],
       ['Volume-based', ['anchoredVwap', 'fixedRangeVolumeProfile', 'anchoredVolumeProfile']],
       ['Ranges', ['priceRange', 'dateRange', 'datePriceRange']],
     ]],
@@ -77,7 +77,7 @@ describe('railGroups', () => {
     ['Chart patterns', ['XABCD Pattern', 'Cypher Pattern', 'Head and Shoulders', 'ABCD Pattern', 'Triangle Pattern', 'Three Drives Pattern']],
     ['Elliott waves', ['Elliott Impulse Wave', 'Elliott Correction Wave', 'Elliott Triangle Wave', 'Elliott Double Combo', 'Elliott Triple Combo']],
     ['Cycles', ['Cyclic Lines', 'Time Cycles', 'Sine Line']],
-    ['Forecasting', ['Long Position', 'Short Position', 'Forecast', 'Ghost Feed', 'Bar Pattern', 'Projection']],
+    ['Forecasting', ['Long Position', 'Short Position', 'Forecast', 'Ghost Feed', 'Bar Pattern', 'Sector', 'Projection']],
     ['Volume-based', ['Anchored VWAP', 'Fixed Range Volume Profile', 'Anchored Volume Profile']],
     ['Ranges', ['Price Range', 'Date Range', 'Date and Price Range']],
     ['', ['Brush', 'Highlighter', 'Path']],
@@ -93,7 +93,7 @@ describe('railGroups', () => {
     expect(groups.flatMap((g) => g.sections.map((s) => [s.title, s.entries.map((e) => e.label)]))).toEqual(WORDING);
   });
 
-  /* docs/spikes/openmarket-toolbar/README.md, "Flyouts, row by row", without Sector and the Stylized icons, which Vost does not have. */
+  /* docs/spikes/openmarket-toolbar/README.md, "Flyouts, row by row", without the Stylized icons, which Vost does not have. */
   const REFERENCE: [string, string][] = [
     ['', 'Crosshair; Arrow'],
     ['Lines', 'Trend Line; Ray; Extended Line; Horizontal Line; Horizontal Ray; Vertical Line; Cross Line'],
@@ -104,7 +104,7 @@ describe('railGroups', () => {
     ['Chart patterns', 'XABCD Pattern; Cypher Pattern; Head and Shoulders; ABCD Pattern; Triangle Pattern; Three Drives Pattern'],
     ['Elliott waves', 'Elliott Impulse Wave; Elliott Correction Wave; Elliott Triangle Wave; Elliott Double Combo; Elliott Triple Combo'],
     ['Cycles', 'Cyclic Lines; Time Cycles; Sine Line'],
-    ['Forecasting', 'Long Position; Short Position; Forecast; Ghost Feed; Bar Pattern'],
+    ['Forecasting', 'Long Position; Short Position; Forecast; Ghost Feed; Bar Pattern; Sector'],
     ['Volume-based', 'Anchored VWAP; Fixed Range Volume Profile'],
     ['Ranges', 'Price Range; Date Range; Date and Price Range'],
     ['', 'Brush; Highlighter; Path'],
