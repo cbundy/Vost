@@ -135,7 +135,8 @@ describe('two scales in a pane', () => {
       const alone = series.priceToCoordinate(price(40))!;
       expect(drawnAt(chart, series, 40)).toBeCloseTo(alone, 3);
 
-      const other = chart.addSeries(LineSeries, { priceScaleId: 'volume' });
+      // Without its label on the price axis, which would widen the axis and so change the percent modes' first bar.
+      const other = chart.addSeries(LineSeries, { priceScaleId: 'volume', lastValueVisible: false });
       other.setData(volumes);
       await dom.flush();
       expect(series.priceToCoordinate(price(40))).toBeCloseTo(alone, 3);

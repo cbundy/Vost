@@ -32,7 +32,13 @@ function dark(color: string | undefined): boolean {
 /** The chart's options with the looks of the scales, which the model's types leave out. */
 export type LookedAt = ChartState & { rightPriceScale: Partial<PriceScaleLook>; timeScale: Partial<TimeScaleLook> };
 
-export function lookOptions(options: LookedAt): ChartLookOptions {
+/** The room the adapter's axes take at the right and the bottom of the canvas. */
+export interface AxisRoom {
+  right: number;
+  bottom: number;
+}
+
+export function lookOptions(options: LookedAt, { right, bottom }: AxisRoom): ChartLookOptions {
   const { layout, grid, crosshair, handleScroll, handleScale } = options;
   const background = cssColor(layout.background.color);
   return {
@@ -46,8 +52,10 @@ export function lookOptions(options: LookedAt): ChartLookOptions {
       crosshair: cssColor(crosshair.vertLine.color),
       crosshairLabelBg: cssColor(crosshair.vertLine.labelBackgroundColor),
     }),
-    priceAxis: (options.rightPriceScale as { visible?: boolean }).visible,
-    timeAxis: options.timeScale.visible !== false,
+    // The axes are the adapter's own (`axes.ts`), which writes with the app's formats; FerroChart keeps their room.
+    priceAxis: false,
+    timeAxis: false,
+    padding: { top: 0, right, bottom, left: 0 },
     grid: { horizontal: grid.horzLines.visible, vertical: grid.vertLines.visible },
     interaction: {
       pan: Object.values(handleScroll).some(Boolean),
@@ -56,7 +64,7 @@ export function lookOptions(options: LookedAt): ChartLookOptions {
     crosshairStyle: {
       vertical: crosshair.vertLine.visible,
       horizontal: crosshair.horzLine.visible,
-      labels: crosshair.vertLine.labelVisible || crosshair.horzLine.labelVisible,
+      labels: false,
     },
   };
 }
@@ -99,7 +107,8 @@ export function seriesLook(kind: DrawnKind, options: Record<string, any>): Serie
     lineStyle: options.lineStyle === undefined ? undefined : lineStyle(options.lineStyle),
     step: options.lineType === undefined ? undefined : options.lineType === LineType.WithSteps,
     baseValue: kind === 'Baseline' ? options.baseValue?.price : kind === 'Histogram' ? options.base : undefined,
-    lastValueVisible: options.lastValueVisible,
+    // The adapter's axis labels the last values, in the series' own formats.
+    lastValueVisible: false,
     priceLineVisible: options.priceLineVisible,
     pricePrecision: format?.type === 'price' ? format.precision : undefined,
   });
