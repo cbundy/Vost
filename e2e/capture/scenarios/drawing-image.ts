@@ -2,6 +2,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
+import { clickChevron } from '../rail.ts';
 
 /** How many pictures the server holds (-1 when it cannot be asked). */
 const SERVER_PICTURES = `fetch('/api/images').then((r) => r.json()).then((j) => j.count, () => -1)`;
@@ -87,7 +88,7 @@ export const drawingImage: Scenario = {
         await btn.tap();
         return;
       }
-      await rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }).click();
+      await clickChevron(rail.getByRole('button', { name: `Open ${GROUP} tools`, exact: true }));
       await page.getByRole('menuitemradio', { name: label, exact: true }).click();
     };
     /** Picks Image; the file chooser it opens is answered with `file`. */

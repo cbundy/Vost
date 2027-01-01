@@ -227,6 +227,35 @@
   --syn-operator: #0a6474;
 }
 
+/*
+ * The drawing toolbar of the OpenMarket look in Light, read from the stills of docs/spikes/openmarket-toolbar. Not the
+ * Flat look's: it keeps its own colours. openmarket.css falls back to the appearance's colours where these are unset.
+ */
+:root[data-theme='openmarket'][data-mode='light'][data-look='openmarket'] {
+  --rail-bg: #ffffff; /* still 0000 */
+  --rail-border: #e4e4e4; /* still 0000 */
+  --rail-ink: #6e6e72; /* still 0000: icon at rest */
+  --rail-hover-bg: #f4f4f4; /* still 0034 */
+  --rail-hover-ink: #222222; /* still 0034 */
+  --rail-selected-bg: #131722; /* still 0028-15 */
+  --rail-selected-ink: #ffffff; /* still 0028-15 */
+  --rail-chevron-bg: #f7f7f7; /* still 0034 */
+  --rail-chevron-hover-bg: #1f2229; /* still 0040 */
+  --rail-chevron-hover-ink: #ffffff; /* still 0040 */
+  --rail-tip-bg: #ffffff; /* still 0026 */
+  --rail-tip-border: #e2e2e2; /* still 0026 */
+  --rail-tip-ink: #1c1c1e; /* still 0026 */
+  --rail-chip-bg: #0a0a0a; /* still 0026 */
+  --rail-chip-ink: #ffffff; /* still 0026 */
+  --rail-panel-bg: #ffffff; /* still 0003-25 */
+  --rail-panel-border: #e4e4e4; /* still 0003-25 */
+  --rail-panel-shadow: 0 4px 16px rgba(0, 0, 0, 0.08); /* still 0003-25 */
+  --rail-rule: #e6e6e6; /* still 0055 */
+  --rail-head-ink: #8b8b8b; /* still 0055 */
+  --rail-row-ink: #6c6c6f; /* still 0132-20 */
+  --rail-row-sub: #8c8c90; /* still 0132-20 */
+}
+
 /* styles.css gives these floating bars a heavy black shadow meant for a dark ground. */
 :root[data-theme='openmarket'][data-mode='light'] .favorites-bar,
 :root[data-theme='openmarket'][data-mode='cream'] .favorites-bar,

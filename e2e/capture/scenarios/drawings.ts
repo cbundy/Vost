@@ -2,6 +2,7 @@ import { generateDemoCandles } from '../../../client/src/lib/providers/demo.ts';
 import type { Scenario } from '../scenario.ts';
 import { storedDrawings } from '../saved.ts';
 import { pickTimeframe } from '../topbar.ts';
+import { clickChevron } from '../rail.ts';
 
 /** Reads the saved drawings of the demo source (waits past the 400 ms debounce first). */
 /** The trend line's anchors as fractions of the chart canvas: near the right end, so a timeframe change keeps it in view. */
@@ -196,7 +197,7 @@ export const drawings: Scenario = {
 
     /** Opens a family's flyout and returns the tool's item in it. */
     const flyoutItem = async (name: string) => {
-      await rail.getByRole('button', { name: `Open ${GROUP_OF[name]} tools`, exact: true }).click();
+      await clickChevron(rail.getByRole('button', { name: `Open ${GROUP_OF[name]} tools`, exact: true }));
       const item = page.getByRole('menuitemradio', { name, exact: true });
       await item.waitFor();
       return item;
@@ -212,7 +213,7 @@ export const drawings: Scenario = {
       const btn = rail.getByRole('button', { name, exact: true });
       if ((await btn.count()) > 0) {
         const pr = await btn.getAttribute('aria-pressed');
-        return { title: await btn.getAttribute('title'), pressed: pr === null ? null : pr === 'true', disabled: await btn.isDisabled() };
+        return { title: await btn.getAttribute('data-tip'), pressed: pr === null ? null : pr === 'true', disabled: await btn.isDisabled() };
       }
       const item = await flyoutItem(name);
       const pr = await item.getAttribute('aria-checked');
@@ -247,7 +248,7 @@ export const drawings: Scenario = {
 
     await ctx.step('the rail extras: magnet, hide all, delete all', async () => {
       for (const name of ['Magnet', 'Hide all drawings', 'Remove']) {
-        check(`${name} button has title`, (await press(name).getAttribute('title')) === name);
+        check(`${name} button has title`, (await press(name).getAttribute('data-tip')) === name);
       }
       check('Magnet off at start', (await pressed('Magnet')) === 'false');
       check('Hide all off at start', (await pressed('Hide all drawings')) === 'false');
@@ -266,12 +267,12 @@ export const drawings: Scenario = {
     await ctx.step('magnet snaps a dragged trend line to a bar', async () => {
       await press('Magnet').click();
       check('Magnet pressed', (await pressed('Magnet')) === 'true');
-      check('the first magnet is the weak one', (await press('Magnet').getAttribute('title')) === 'Magnet: weak');
+      check('the first magnet is the weak one', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: weak');
       // the exact-OHLC checks below are the strong magnet
-      await press('Open Magnet modes').click();
+      await clickChevron(press('Open Magnet modes'));
       await rail.getByRole('menuitemradio', { name: 'Strong magnet', exact: true }).click();
       check('Magnet still pressed', (await pressed('Magnet')) === 'true');
-      check('title names the strong magnet', (await press('Magnet').getAttribute('title')) === 'Magnet: strong');
+      check('title names the strong magnet', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: strong');
       await pickTool('Trend line');
       const a = await aAt(0.5, 0.4);
       const b = await aAt(0.7, 0.3);
@@ -312,7 +313,7 @@ export const drawings: Scenario = {
       await page.reload();
       await ctx.waitForChart();
       check('Magnet still pressed', (await pressed('Magnet')) === 'true');
-      check('Magnet strength still strong', (await press('Magnet').getAttribute('title')) === 'Magnet: strong');
+      check('Magnet strength still strong', (await press('Magnet').getAttribute('data-tip')) === 'Magnet: strong');
       check('Hide all still off', (await pressed('Hide all drawings')) === 'false');
     });
 

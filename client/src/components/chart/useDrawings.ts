@@ -1,4 +1,4 @@
-import type { IChartApi } from 'lightweight-charts';
+import type { IChartApi, TrackingModeExitMode } from 'lightweight-charts';
 import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { MOUSE_HIT, TOUCH_HIT, WEAK_MAGNET_PX, snapToBar, type Pt, timeToLogical } from '../../lib/drawingGeometry';
@@ -55,6 +55,7 @@ import { IMAGE_TOOL, adoptFile, dragHasFiles, droppedFile, getPending, openChoos
 import { TABLE_DEFAULT_COLS, TABLE_DEFAULT_ROWS, emptyCells, stepCell } from '../../lib/geometry/table';
 import { moveMeasure, moveMeasurePoint, type MeasurePress } from '../../lib/geometry/measure';
 import { useDrawingToolbar } from './useDrawingToolbar';
+import { createHoldStroke, type HoldStroke } from './holdStroke';
 import { armedGlyph, hoverGlyph, previewStyleDrag } from './glyphPlacement';
 import { useDrawingActions } from './useDrawingActions';
 import { useDrawingSettings } from './useDrawingSettings';
@@ -92,6 +93,9 @@ function imageSweeper() {
   });
   return sweeper;
 }
+
+/** The library's `TrackingModeExitMode.OnTouchEnd`: only its types are imported here (see chartEngine). */
+const ON_TOUCH_END = 0 as TrackingModeExitMode;
 
 /** Two taps on the same note within this many ms open its editor. */
 const DOUBLE_TAP_MS = 350;
@@ -159,7 +163,8 @@ export function useDrawings(
   const magnetStrength = useStore((s) => s.drawingMagnetStrength);
   const lockAll = useStore((s) => s.drawingsLocked);
   const stayMode = useStore((s) => s.drawingStayMode);
-  const drawByHolding = useStore((s) => s.drawingDrawByHolding);
+  const dragToPlace = useStore((s) => s.drawingDragToPlace);
+  const holdStroke = useStore((s) => s.drawingHoldStroke);
   const toolbarAfter = useStore((s) => s.drawingToolbarAfter);
   const newScope = useStore((s) => s.drawingNewScope);
   const chartId = useChart((s) => s.id);
@@ -186,6 +191,8 @@ export function useDrawings(
   /** Ends the open-ended draft in flight (Enter); set by the pointer effect, which owns finishing a drawing. */
   const endDraftRef = useRef<() => void>(() => {});
   const dragRef = useRef<Drag | null>(null);
+  /** Draw by holding; made by the pointer effect, which owns adding a drawing. */
+  const holdRef = useRef<HoldStroke | null>(null);
   const measureRef = useRef<Drawing | null>(null);
   const editTargetRef = useRef<EditorTarget | null>(null);
   const popupsRef = useRef(new NotePopups());
@@ -306,6 +313,7 @@ export function useDrawings(
   /** The rail's pick: any tool, Cursor too, clears a measure left on the chart. */
   const pickTool = useCallback(
     (id: string) => {
+      holdRef.current?.reset();
       measureRef.current = null;
       setTool(id);
     },
@@ -590,6 +598,7 @@ export function useDrawings(
 
   /* A different source shows its own drawings and drops any selection or draft in flight. */
   useEffect(() => {
+    holdRef.current?.reset();
     selectedRef.current = [];
     draftRef.current = null;
     dragRef.current = null;
@@ -633,6 +642,7 @@ export function useDrawings(
   /* Hide all: nothing is painted or hit, and the selection, any draft and the tool are dropped. */
   useEffect(() => {
     if (hidden) {
+      holdRef.current?.reset();
       selectedRef.current = [];
       draftRef.current = null;
       dragRef.current = null;
@@ -647,7 +657,10 @@ export function useDrawings(
 
   /* No data, no drawing. */
   useEffect(() => {
-    if (!hasData) setTool(CURSOR);
+    if (!hasData) {
+      holdRef.current?.reset();
+      setTool(CURSOR);
+    }
   }, [hasData, setTool]);
 
   /* Flush a pending save when the page goes away. */
@@ -764,7 +777,8 @@ export function useDrawings(
         }
       }
     };
-    const finish = (placed: Anchor[], id: string) => {
+    /** Adds the finished drawing; its id, or null when none was stored here (a measure, a note still to be typed). */
+    const finish = (placed: Anchor[], id: string): string | null => {
       let anchors = placed;
       const settle = getTool(id)?.settle;
       const prim = primRef.current;
@@ -778,7 +792,7 @@ export function useDrawings(
             draftRef.current = null;
             afterDrawing();
             sync();
-            return;
+            return null;
           }
           anchors = mapped as Anchor[];
         }
@@ -788,7 +802,7 @@ export function useDrawings(
         measureRef.current = { id: 'measure', tool: id, anchors };
         draftRef.current = null;
         setTool(CURSOR);
-        return;
+        return null;
       }
       draftEndedAt = performance.now();
       if (getTool(id)?.cells) {
@@ -801,7 +815,7 @@ export function useDrawings(
         selectNew(created.id);
         sync();
         openCell(created.id, 0, 0, true);
-        return;
+        return created.id;
       }
       if (id === IMAGE_TOOL) {
         // The pending picture is placed in the box; it stays pending for the next click while the tool stays picked.
@@ -811,21 +825,21 @@ export function useDrawings(
         if (!picture) {
           afterDrawing();
           sync();
-          return;
+          return null;
         }
         const created = withScope({ id: newDrawingId(), tool: id, anchors, image: { ...picture } }, newDrawingScope());
         setState(add(getState(), created), true);
         afterDrawing();
         selectNew(created.id);
         sync();
-        return;
+        return created.id;
       }
       if (getTool(id)?.text) {
         // A text tool with several anchors (Callout) types its text now that all are placed; the drawing is added on commit.
         draftRef.current = null;
         afterDrawing();
         openEditor(null, id, anchors, '');
-        return;
+        return null;
       }
       const glyph = getTool(id)?.glyph ? armedGlyph(id) : '';
       const created = withScope({ id: newDrawingId(), tool: id, anchors, ...(glyph ? { glyph } : {}) }, newDrawingScope());
@@ -834,6 +848,7 @@ export function useDrawings(
       afterDrawing();
       selectNew(created.id);
       sync();
+      return created.id;
     };
 
     /** The user ends an open-ended draft: it is saved when it has enough points, else dropped (the tool stays picked). */
@@ -851,10 +866,75 @@ export function useDrawings(
       if (draft && draft.phase === 'waiting') endOpen(draft);
     };
 
+    /** Lets go of the pointer and gives the chart its pan and zoom back. */
+    const releasePointer = (pointerId: number) => {
+      try {
+        el.releasePointerCapture(pointerId);
+      } catch {
+        /* not captured */
+      }
+    };
+    /** The chart's exit mode before a touch stroke changed it, to be put back at the next press. */
+    let exitMode: TrackingModeExitMode | null = null;
+    const hold = createHoldStroke({
+      ready: () => useStore.getState().drawingHoldStroke && toolRef.current === CURSOR && !hiddenRef.current && hasDataRef.current,
+      prim: () => primRef.current,
+      paneSize: () => chart.paneSize(0),
+      candles: () => chartStore.getState().candles,
+      getState,
+      setState,
+      selection: () => selectedRef.current,
+      select: (ids) => {
+        selectedRef.current = ids;
+        sync();
+      },
+      place: (id, anchors) => finish(anchors, id),
+      freeze: (pointerId, byTouch) => {
+        if (isEditable(document.activeElement)) (document.activeElement as HTMLElement).blur();
+        scroll(false);
+        if (byTouch) {
+          // The chart's own long press is earlier than ours: it must let go of the crosshair when the finger lifts.
+          exitMode = chart.options().trackingMode.exitMode;
+          chart.applyOptions({ trackingMode: { exitMode: ON_TOUCH_END } });
+        }
+        el.style.cursor = 'crosshair';
+        try {
+          el.setPointerCapture(pointerId);
+        } catch {
+          /* synthetic pointer */
+        }
+      },
+      thaw: (pointerId) => {
+        scroll(true);
+        el.style.cursor = baseCursor(toolRef.current, cursorKindRef.current);
+        releasePointer(pointerId);
+      },
+    });
+    holdRef.current = hold;
+    /** A press that leaves the chart before it has become a stroke is no hold: its release would not be seen here. */
+    const onOutside = (e: PointerEvent) => {
+      if (hold.pending() && !el.contains(e.target as Node)) hold.cancel();
+    };
+    const onAnyDown = () => hold.endWindow();
+    /* A finger's stroke must not scroll the page, and its long press must not open the menu. */
+    const onTouchMove = (e: TouchEvent) => {
+      if (hold.stroking() && e.cancelable) e.preventDefault();
+    };
+    const onContextMenu = (e: Event) => {
+      if (!hold.stroking()) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
+      if (exitMode !== null) {
+        chart.applyOptions({ trackingMode: { exitMode } });
+        exitMode = null;
+      }
       if (!e.isPrimary) {
         // A second finger belongs to the chart (pinch): a draft still being pressed is cancelled.
+        hold.cancel();
         const draft = draftRef.current;
         if (draft?.phase === 'pressing') {
           draftRef.current = secondFinger(draft);
@@ -961,6 +1041,7 @@ export function useDrawings(
           return; // the pointerup ends it
         }
         idle = { p };
+        hold.press({ pointerId: e.pointerId, p, touch, shift: e.shiftKey });
         return;
       }
       const st = getState();
@@ -1024,6 +1105,7 @@ export function useDrawings(
       if (!prim) return;
       if (!e.isPrimary) return;
       const p = point(e);
+      if (hold.move(e.pointerId, p)) return;
       const draft = draftRef.current;
       if (draft) {
         const draftTool = getTool(draft.tool);
@@ -1135,6 +1217,12 @@ export function useDrawings(
 
     const onUp = (e: PointerEvent) => {
       if (!e.isPrimary) return;
+      const held = hold.up(e.pointerId, point(e), e.type === 'pointercancel');
+      if (held === 'stroke') {
+        // A stroke is not a click on empty chart: the selection stays as the stroke left it.
+        idle = null;
+        return;
+      }
       const draft = draftRef.current;
       if (draft && draft.phase === 'pressing' && getTool(draft.tool)?.freehand) {
         const prim = primRef.current;
@@ -1161,7 +1249,7 @@ export function useDrawings(
         return;
       }
       if (draft && draft.phase === 'pressing') {
-        const step = releaseDraft(draft, point(e), getTool(draft.tool)?.placed ?? getTool(draft.tool)?.anchors ?? 2, useStore.getState().drawingDrawByHolding);
+        const step = releaseDraft(draft, point(e), getTool(draft.tool)?.placed ?? getTool(draft.tool)?.anchors ?? 2, useStore.getState().drawingDragToPlace);
         if (step.done) finish(step.done, draft.tool);
         else {
           draftRef.current = step.draft;
@@ -1282,7 +1370,21 @@ export function useDrawings(
     el.addEventListener('pointerleave', onLeave);
     el.addEventListener('mousedown', eat, true);
     el.addEventListener('touchstart', eat, true);
+    el.addEventListener('touchmove', onTouchMove, { capture: true, passive: false });
+    el.addEventListener('contextmenu', onContextMenu, true);
+    window.addEventListener('pointerdown', onAnyDown, true);
+    window.addEventListener('pointermove', onOutside, true);
+    window.addEventListener('pointerup', onOutside, true);
+    window.addEventListener('pointercancel', onOutside, true);
     return () => {
+      hold.reset();
+      holdRef.current = null;
+      el.removeEventListener('touchmove', onTouchMove, true);
+      el.removeEventListener('contextmenu', onContextMenu, true);
+      window.removeEventListener('pointerdown', onAnyDown, true);
+      window.removeEventListener('pointermove', onOutside, true);
+      window.removeEventListener('pointerup', onOutside, true);
+      window.removeEventListener('pointercancel', onOutside, true);
       el.removeEventListener('pointerdown', onDown, true);
       el.removeEventListener('pointermove', onMove, true);
       el.removeEventListener('pointerup', onUp, true);
@@ -1293,7 +1395,7 @@ export function useDrawings(
       el.removeEventListener('touchstart', eat, true);
       el.style.cursor = '';
     };
-  }, [chart, containerRef, getState, setState, setTool, sync, openEditor, openCell, openSettings, selectNew, newDrawingScope]);
+  }, [chart, chartStore, containerRef, getState, setState, setTool, sync, openEditor, openCell, openSettings, selectNew, newDrawingScope]);
 
   /* A new mode or cursor kind shows at once, without waiting for the pointer to move. */
   useEffect(() => {
@@ -1324,6 +1426,7 @@ export function useDrawings(
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (settingsOpenRef.current) return;
+      if (active && !isEditable(e.target) && holdRef.current?.key(e)) return;
       const action = drawingKeyAction(e, {
         active,
         editable: isEditable(e.target),
@@ -1448,8 +1551,10 @@ export function useDrawings(
     toggleLockAll: () => useStore.getState().setDrawingsLocked(!lockAll),
     toggleStayMode: () => useStore.getState().setDrawingStayMode(!stayMode),
     toggleHidden: () => useStore.getState().setDrawingsHidden(!hidden),
-    drawByHolding,
-    toggleDrawByHolding: () => useStore.getState().setDrawingDrawByHolding(!drawByHolding),
+    dragToPlace,
+    toggleDragToPlace: () => useStore.getState().setDrawingDragToPlace(!dragToPlace),
+    holdStroke,
+    toggleHoldStroke: () => useStore.getState().setDrawingHoldStroke(!holdStroke),
     toolbarAfter,
     toggleToolbarAfter: () => useStore.getState().setDrawingToolbarAfter(!toolbarAfter),
     /** Where new drawings show. */

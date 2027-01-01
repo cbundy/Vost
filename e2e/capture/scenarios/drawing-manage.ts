@@ -3,6 +3,7 @@ import type { Scenario } from '../scenario.ts';
 import { addIndicatorFromBrowser } from '../indicator-browser.ts';
 import { showSideSection } from '../side-panel.ts';
 import { storedSources } from '../saved.ts';
+import { clickChevron } from '../rail.ts';
 
 type Anchor = { time: number; price: number };
 type Stored = { id: string; tool: string; anchors: Anchor[]; name?: string; locked?: boolean };
@@ -64,7 +65,7 @@ export const drawingManage: Scenario = {
         await btn.click();
         return;
       }
-      await rail.getByRole('button', { name: `Open ${group} tools`, exact: true }).click();
+      await clickChevron(rail.getByRole('button', { name: `Open ${group} tools`, exact: true }));
       await page.getByRole('menuitemradio', { name: label, exact: true }).click();
     };
     const draw = async (group: string, label: string, pts: { x: number; y: number }[]) => {
@@ -624,7 +625,7 @@ export const drawingManage: Scenario = {
           await page.keyboard.press('Escape');
           return;
         }
-        await rail.getByRole('button', { name: 'Open Magnet modes', exact: true }).click();
+        await clickChevron(rail.getByRole('button', { name: 'Open Magnet modes', exact: true }));
         await page.getByRole('menuitemradio', { name, exact: true }).click();
       };
       const modeChecked = async (name: string) => {
@@ -634,7 +635,7 @@ export const drawingManage: Scenario = {
           await page.keyboard.press('Escape');
           return v === 'true';
         }
-        await rail.getByRole('button', { name: 'Open Magnet modes', exact: true }).click();
+        await clickChevron(rail.getByRole('button', { name: 'Open Magnet modes', exact: true }));
         const v = await page.getByRole('menuitemradio', { name, exact: true }).getAttribute('aria-checked');
         await page.keyboard.press('Escape');
         return v === 'true';
@@ -650,7 +651,7 @@ export const drawingManage: Scenario = {
       const f2 = await at({ x: 0.6, y: 0.9 });
 
       await pickMode('Weak magnet');
-      if (!narrow) check('title says weak', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('title')) === 'Magnet: weak');
+      if (!narrow) check('title says weak', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('data-tip')) === 'Magnet: weak');
       check('Magnet pressed', (await sw('Magnet', 'state')) === 'true');
       const far = await trend(f1, f2);
       for (const [i, a] of far.entries()) {
@@ -673,13 +674,13 @@ export const drawingManage: Scenario = {
       await ctx.screenshot('magnet-weak');
 
       await pickMode('Strong magnet');
-      if (!narrow) check('title says strong', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('title')) === 'Magnet: strong');
+      if (!narrow) check('title says strong', (await rail.getByRole('button', { name: 'Magnet', exact: true }).getAttribute('data-tip')) === 'Magnet: strong');
       const strong = await trend(f1, f2);
       for (const [i, a] of strong.entries()) {
         check(`strong: far point ${i + 1} snaps to an OHLC`, isBarTime(a.time) && ohlc(a.time).some((v) => Math.abs(v - a.price) < 1e-6), JSON.stringify(a));
       }
       if (!narrow) {
-        await rail.getByRole('button', { name: 'Open Magnet modes', exact: true }).click();
+        await clickChevron(rail.getByRole('button', { name: 'Open Magnet modes', exact: true }));
         await ctx.screenshot('magnet-menu');
         await page.keyboard.press('Escape');
         check('Escape closes the menu and refocuses the Magnet button', await rail.getByRole('button', { name: 'Magnet', exact: true }).evaluate((el) => el === document.activeElement));

@@ -1017,7 +1017,8 @@ describe('chart registry and flat prefs', () => {
     drawingMagnetStrength: 'strong',
     drawingsLocked: true,
     drawingStayMode: true,
-    drawingDrawByHolding: false,
+    drawingDragToPlace: false,
+    drawingHoldStroke: false,
     drawingToolbarAfter: false,
     drawingNewScope: 'layout',
     drawingsHidden: true,
@@ -1071,7 +1072,7 @@ describe('chart registry and flat prefs', () => {
     expect(app.timeZone).toBe('Asia/Tehran');
     expect([app.sidebarWidth, app.pineWidth, app.dockHeight]).toEqual([333, 444, 255]);
     expect([app.drawingMagnetStrength, app.drawingsLocked, app.drawingStayMode]).toEqual(['strong', true, true]);
-    expect([app.drawingDrawByHolding, app.drawingToolbarAfter, app.drawingNewScope]).toEqual([false, false, 'layout']);
+    expect([app.drawingDragToPlace, app.drawingHoldStroke, app.drawingToolbarAfter, app.drawingNewScope]).toEqual([false, false, false, 'layout']);
     expect([app.sidePanel, app.sidePanelCollapsed, app.drawingMagnet, app.drawingsHidden, app.buildTimeframes]).toEqual(['data', true, true, true, true]);
   });
 
@@ -1599,24 +1600,35 @@ describe('drawing options prefs', () => {
     useStore.getState().init();
     return useStore;
   };
-  const read = (s: { drawingDrawByHolding: boolean; drawingToolbarAfter: boolean; drawingNewScope: string }) => [s.drawingDrawByHolding, s.drawingToolbarAfter, s.drawingNewScope];
+  const read = (s: { drawingDragToPlace: boolean; drawingHoldStroke: boolean; drawingToolbarAfter: boolean; drawingNewScope: string }) => [s.drawingDragToPlace, s.drawingHoldStroke, s.drawingToolbarAfter, s.drawingNewScope];
 
   // One load per test: each loads the whole store module graph anew.
-  it.each([{}, { drawingDrawByHolding: 'no', drawingToolbarAfter: 0, drawingNewScope: 'everywhere' }])('reads %j as hold, toolbar and this chart only', async (prefs) => {
-    expect(read((await load(prefs)).getState())).toEqual([true, true, 'chart']);
+  it.each([{}, { drawingDragToPlace: 'no', drawingDrawByHolding: false, drawingHoldStroke: 0, drawingToolbarAfter: 0, drawingNewScope: 'everywhere' }])('reads %j as both gestures, toolbar and this chart only', async (prefs) => {
+    expect(read((await load(prefs)).getState())).toEqual([true, true, true, 'chart']);
   });
 
-  it('persists what is set and reads it back', async () => {
-    const first = await load({});
-    first.getState().setDrawingDrawByHolding(false);
+  it('reads the legacy key when the new one is absent, and not as the hold gesture', async () => {
+    expect(read((await load({ drawingDrawByHolding: false })).getState())).toEqual([false, true, true, 'chart']);
+  });
+
+  it('prefers the new key over the legacy one', async () => {
+    expect((await load({ drawingDragToPlace: true, drawingDrawByHolding: false })).getState().drawingDragToPlace).toBe(true);
+    expect((await load({ drawingDragToPlace: false, drawingDrawByHolding: true })).getState().drawingDragToPlace).toBe(false);
+  });
+
+  it('persists what is set and reads it back, without writing the legacy key', async () => {
+    const first = await load({ drawingDrawByHolding: true });
+    first.getState().setDrawingDragToPlace(false);
+    first.getState().setDrawingHoldStroke(false);
     first.getState().setDrawingToolbarAfter(false);
     first.getState().setDrawingNewScope('all');
     first.getState().flushPersist();
-    expect(stored('prefs.v1')).toMatchObject({ drawingDrawByHolding: false, drawingToolbarAfter: false, drawingNewScope: 'all' });
+    expect(stored('prefs.v1')).toMatchObject({ drawingDragToPlace: false, drawingHoldStroke: false, drawingToolbarAfter: false, drawingNewScope: 'all' });
+    expect(stored('prefs.v1')).not.toHaveProperty('drawingDrawByHolding');
     vi.resetModules();
     const { useStore } = await import('./store');
     track(useStore);
     useStore.getState().init();
-    expect(read(useStore.getState())).toEqual([false, false, 'all']);
+    expect(read(useStore.getState())).toEqual([false, false, false, 'all']);
   });
 });

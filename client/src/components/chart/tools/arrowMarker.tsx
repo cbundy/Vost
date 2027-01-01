@@ -15,7 +15,7 @@ export const arrowMarker: DrawingTool = {
   section: 'Shapes',
   icon: (
     <Svg>
-      <path d="M4 20l8-8M12 12V6l8 -2 -2 8h-6z" />
+      <path d="M3 12h17M13 5l7 7-7 7" />
     </Svg>
   ),
   anchors: 2,

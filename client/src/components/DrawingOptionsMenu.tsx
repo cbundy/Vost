@@ -1,11 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { SCOPE_CHOICES, type ScopeKind } from '../lib/drawings';
 import { flyoutStep } from '../lib/drawingRail';
 import { CheckIcon } from './DrawingIcons';
+import { panelProps, useGone, useRailPlacement } from './railPanel';
 
 export type DrawingOptions = {
-  drawByHolding: boolean;
-  onDrawByHolding: () => void;
+  dragToPlace: boolean;
+  onDragToPlace: () => void;
+  holdStroke: boolean;
+  onHoldStroke: () => void;
   toolbarAfter: boolean;
   onToolbarAfter: () => void;
   newScope: ScopeKind;
@@ -22,7 +25,8 @@ export function optionGroups(o: DrawingOptions): Group[] {
       heading: 'Drawing options',
       kind: 'checkbox',
       items: [
-        { key: 'hold', label: 'Draw by holding', checked: o.drawByHolding, pick: o.onDrawByHolding },
+        { key: 'drag', label: 'Drag to place points', checked: o.dragToPlace, pick: o.onDragToPlace },
+        { key: 'hold', label: 'Draw by holding', checked: o.holdStroke, pick: o.onHoldStroke },
         { key: 'toolbar', label: 'Toolbar after drawing', checked: o.toolbarAfter, pick: o.onToolbarAfter },
       ],
     },
@@ -62,24 +66,13 @@ export function PhoneDrawingOptions({ options }: { options: DrawingOptions }) {
   );
 }
 
-const GAP = 4;
-const MARGIN = 8;
 const ITEMS = '[role="menuitemcheckbox"], [role="menuitemradio"]';
 
 /** The rail's Drawing options pop-out, opening upwards from its button; keyboard operable like the family flyouts. */
-export function DrawingOptionsMenu({ anchor, options, onPicked, onClose }: { anchor: DOMRect; options: DrawingOptions; onPicked: () => void; onClose: (restoreFocus: boolean) => void }) {
+export function DrawingOptionsMenu({ anchor, options, onPicked, onClose, closing, onGone }: { anchor: DOMRect; options: DrawingOptions; onPicked: () => void; onClose: (restoreFocus: boolean) => void; closing: boolean; onGone: () => void }) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    let left = anchor.right + GAP;
-    if (left + w > window.innerWidth - MARGIN) left = Math.max(MARGIN, anchor.left - GAP - w);
-    setPos({ left, top: Math.max(MARGIN, Math.min(anchor.bottom - h, window.innerHeight - h - MARGIN)) });
-  }, [anchor]);
+  const pos = useRailPlacement(menuRef, anchor);
+  useGone(menuRef, closing, onGone);
 
   const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>(ITEMS) ?? []);
 
@@ -88,6 +81,7 @@ export function DrawingOptionsMenu({ anchor, options, onPicked, onClose }: { anc
   }, []);
 
   useEffect(() => {
+    if (closing) return;
     const onDown = (ev: PointerEvent) => {
       const t = ev.target as Node;
       if (menuRef.current?.contains(t)) return;
@@ -101,7 +95,7 @@ export function DrawingOptionsMenu({ anchor, options, onPicked, onClose }: { anc
       document.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [onClose]);
+  }, [onClose, closing]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape' || e.key === 'ArrowLeft') {
@@ -125,11 +119,7 @@ export function DrawingOptionsMenu({ anchor, options, onPicked, onClose }: { anc
   return (
     <div
       ref={menuRef}
-      className="drawing-flyout options-menu"
-      role="menu"
-      tabIndex={-1}
-      aria-label="Drawing options"
-      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0 }}
+      {...panelProps('options-menu', pos, closing, 'Drawing options')}
       onKeyDown={onKeyDown}
     >
       {optionGroups(options).map((g) => (

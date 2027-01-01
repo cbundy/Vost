@@ -9,7 +9,7 @@ export const xabcdPattern = patternTool({
   spec: XABCD,
   icon: (
     <Svg>
-      <polyline points="3,18 8,5 12,14 16,7 21,17" />
+      <polyline points="2,19 8,5 12,13 16,5 22,19" />
     </Svg>
   ),
 });

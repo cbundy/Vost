@@ -37,10 +37,9 @@ export const fibRetracement: DrawingTool = {
   section: 'Fibonacci',
   icon: (
     <Svg>
-      <line x1="3" y1="5" x2="21" y2="5" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-      <line x1="3" y1="14" x2="21" y2="14" />
-      <line x1="3" y1="19" x2="21" y2="19" />
+      <path d="M3 5h13M3 10h18M3 14h18M8 19h13" />
+      <circle cx="18.5" cy="5" r="2.5" />
+      <circle cx="5.5" cy="19" r="2.5" />
     </Svg>
   ),
   anchors: 2,

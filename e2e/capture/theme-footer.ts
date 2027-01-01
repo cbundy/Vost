@@ -2,6 +2,7 @@ import type { Locator, Page } from 'playwright';
 import type { ScenarioContext } from './scenario.ts';
 import { storedDrawings } from './saved.ts';
 import { expectStyle } from './theme-checks.ts';
+import { clickChevron } from './rail.ts';
 
 /** One element's rect and the computed values the footer tokens name. */
 const read = (el: Locator) =>
@@ -89,7 +90,7 @@ export async function openMarketFooter(ctx: ScenarioContext, notes: string[]): P
     if (!(await line.isVisible())) await menu.getByRole('button', { name: 'Lines', exact: true }).click();
     await line.click();
   } else {
-    await page.getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Open Lines tools', exact: true }).click();
+    await clickChevron(page.getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Open Lines tools', exact: true }));
     await page.getByRole('menuitemradio', { name: 'Trend line', exact: true }).click();
   }
   const stroke = async (y: number) => {
