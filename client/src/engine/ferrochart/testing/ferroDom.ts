@@ -164,6 +164,11 @@ export function canvasPointer(canvas: () => HTMLElement) {
       send('pointermove', x, y, mouse);
       send('mousemove', x, y);
     },
+    drag(from: { x: number; y: number }, to: { x: number; y: number }): void {
+      send('pointerdown', from.x, from.y, { ...mouse, buttons: 1 });
+      send('pointermove', to.x, to.y, { ...mouse, buttons: 1 });
+      send('pointerup', to.x, to.y, mouse);
+    },
     click(x: number, y: number): void {
       send('pointerdown', x, y, { ...mouse, buttons: 1 });
       send('pointerup', x, y, mouse);

@@ -197,4 +197,22 @@ describe('FerroChart under the overlay', () => {
     expect(chart.timeScale().height()).toBeGreaterThan(height);
     expect(lift()).toBe(`-${chart.timeScale().height()}px`);
   });
+
+  // The app keeps and restores its pane sizes by their stretch factors.
+  it('says what the user’s drag of a separator left each pane with', async () => {
+    const { chart, raw, element } = await mount();
+    chart.addSeries(LineSeries, {}, 1).setData(Array.from({ length: BARS }, (_, i) => ({ time: time(i), value: 7 })));
+    await dom.flush();
+    const [top, bottom] = coreOf(raw).panes.map((pane) => pane.rect!);
+    const factors = () => chart.panes().map((pane) => pane.getStretchFactor());
+    expect(factors()).toEqual([1, 1]);
+    const separator = top.y + top.height;
+    canvasPointer(() => element.querySelector('canvas')!).drag({ x: 300, y: separator }, { x: 300, y: separator - 60 });
+    await dom.flush();
+
+    const after = coreOf(raw).panes.map((pane) => pane.rect!);
+    expect(after[1].height).toBeGreaterThan(bottom.height + 40);
+    const [main, below] = factors();
+    expect(below / main).toBeCloseTo(after[1].height / after[0].height, 1);
+  });
 });

@@ -65,7 +65,7 @@ type Handler = (value: any) => void;
 const notImplemented =
   (member: string) =>
   (..._args: unknown[]): never => {
-    throw new Error(`${member} is not implemented yet in the FerroChart adapter (#878)`);
+    throw new Error(`${member} is not implemented yet in the FerroChart adapter`);
   };
 
 interface PaneState {
@@ -468,7 +468,8 @@ class Core {
     const api = {
       paneIndex: () => this.panes.indexOf(pane),
       getHeight: () => pane.rect?.height ?? 0,
-      getStretchFactor: () => pane.stretch,
+      // FerroChart's once it has the pane: a drag of a separator is its own.
+      getStretchFactor: () => (pane.id === null ? undefined : this.fc?.paneStretch(pane.id)) ?? pane.stretch,
       setStretchFactor: (stretch: number) => {
         pane.stretch = stretch;
         this.runOnPane(pane, (fc) => fc.setPaneStretch(pane.id!, stretch));
@@ -487,7 +488,7 @@ class Core {
   addSeries(definition: Loose, given: Loose = {}, paneIndex = 0): SeriesState {
     this.assertAlive();
     const kind = definition.type as DrawnKind;
-    if (!Object.hasOwn(FERRO_KINDS, kind)) throw new Error(`a ${kind} series is not implemented yet in the FerroChart adapter (#878)`);
+    if (!Object.hasOwn(FERRO_KINDS, kind)) throw new Error(`a ${kind} series is not implemented yet in the FerroChart adapter`);
     while (this.panes.length <= paneIndex) this.addPane();
     const options = copyOptions({ ...SERIES_DEFAULTS, priceFormat: DEFAULT_PRICE_FORMAT, priceScaleId: 'right' }) as Record<string, any>;
     merge(options, definition.defaultOptions);
