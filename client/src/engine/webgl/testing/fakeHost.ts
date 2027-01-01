@@ -42,6 +42,8 @@ function fakeContext() {
   const gradient = () => ({ addColorStop() {} });
   let path: [number, number][] = [];
   let radius: number | undefined;
+  /** The size of the path's rounded box, which its fill keeps. */
+  let box: { width: number; height: number } | undefined;
   let dash: number[] = [];
   const record = (draw: Omit<Draw, 'font' | 'fillStyle' | 'textAlign'>) =>
     draws.push({ ...draw, font: state.font, fillStyle: state.fillStyle, textAlign: state.textAlign });
@@ -60,6 +62,7 @@ function fakeContext() {
     beginPath() {
       path = [];
       radius = undefined;
+      box = undefined;
     },
     closePath() {},
     moveTo: (x: number, y: number) => void path.push([x, y]),
@@ -70,7 +73,7 @@ function fakeContext() {
     },
     setLineDash: (next: number[]) => void (dash = next),
     stroke: () => void draws.push({ op: 'stroke', x: path[0][0], y: path[0][1], path: [...path], lineWidth: Number(state.lineWidth), dash, font: state.font, fillStyle: state.strokeStyle, textAlign: state.textAlign }),
-    fill: () => void record({ op: 'fill', x: path[0][0], y: path[0][1], path: [...path], radius }),
+    fill: () => void record({ op: 'fill', x: path[0][0], y: path[0][1], path: [...path], radius, ...box }),
     bezierCurveTo: (_x1: number, _y1: number, _x2: number, _y2: number, x: number, y: number) => void path.push([x, y]),
     quadraticCurveTo: (_x1: number, _y1: number, x: number, y: number) => void path.push([x, y]),
     arcTo: (_x1: number, _y1: number, x: number, y: number) => void path.push([x, y]),
@@ -81,6 +84,7 @@ function fakeContext() {
     },
     roundRect: (x: number, y: number, width: number, height: number, radii?: unknown) => {
       path.push([x, y]);
+      box = { width, height };
       note('roundRect', x, y, width, height, radii);
     },
     clip: () => note('clip'),

@@ -203,7 +203,7 @@ describe('custom series drawing', () => {
       t.runFrames();
       const draws = sinceClear(t.parts().text.draws);
       expect(draws.map((d) => d.text)).toContain(last.close.toFixed(2));
-      return draws.some((d) => d.op === 'fillRect' && d.fillStyle === contrast(color).background);
+      return draws.some((d) => d.op === 'fill' && d.fillStyle === contrast(color).background);
     };
     expect(last.color).toBe(DOWN);
     expect(line(DOWN)).toBe(true);

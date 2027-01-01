@@ -1,0 +1,23 @@
+commit 566682fd36250ac851d8d4f8592cc812db740764
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 50 s
+filtered: CHART_PERF_ONLY=light:4:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 10 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-light-4x-desktop.cpuprofile: busy 772 ms, idle 118 ms
+  lightweight-charts	217.5 ms	28%
+  chart code	18.3 ms	2%
+  react	25.7 ms	3%
+  other	510.9 ms	66%
+  time-to-position	1.7 ms	0.22%
+    369.3 ms	[other] (program)
+    30.3 ms	[lightweight-charts] (anonymous) node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    29.2 ms	[lightweight-charts] save (native) in t.useBitmapCoordinateSpace node_modules/fancy-canvas/canvas-rendering-target.mjs:32
+    26.3 ms	[other] (garbage collector)
+    15.9 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    15.2 ms	[other] ks shared/market.ts:70
+    15.0 ms	[lightweight-charts] zTe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    12.8 ms	[other] (anonymous) client/src/components/TopBarMore.tsx:65

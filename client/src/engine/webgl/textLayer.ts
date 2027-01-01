@@ -18,12 +18,33 @@ export interface TextFont {
 
 export const fontString = (font: TextFont, bold = false) => `${bold ? 'bold ' : ''}${font.size}px ${font.family}`;
 
+/** The library measures labels with these digits read as 0, so that a box does not change width as its digits do. */
+const DIGITS = /[2-9]/g;
+/** As `DIGITS`, for the labels on the time axis. */
+const TIME_DIGITS = /[1-9]/g;
+
+function metrics(ctx: CanvasRenderingContext2D, text: string, digits: RegExp): TextMetrics {
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  const measured = ctx.measureText(text.replace(digits, '0'));
+  ctx.restore();
+  return measured;
+}
+
+export const textWidth = (ctx: CanvasRenderingContext2D, text: string, digits = DIGITS) => metrics(ctx, text, digits).width;
+
+/** How far below the middle of its row a label is written, so that its glyphs and not its font box are centred. */
+export function midCorrection(ctx: CanvasRenderingContext2D, text: string, digits = DIGITS): number {
+  const { actualBoundingBoxAscent, actualBoundingBoxDescent } = metrics(ctx, text, digits);
+  return ((actualBoundingBoxAscent || 0) - (actualBoundingBoxDescent || 0)) / 2;
+}
+
 const padding = (fontSize: number) => (fontSize / 12) * TICK;
 
 export function priceAxisWidth(ctx: CanvasRenderingContext2D, font: TextFont, labels: readonly string[], minimum = 0): number {
   ctx.font = fontString(font);
   let widest = 0;
-  for (const label of labels) widest = Math.max(widest, ctx.measureText(label).width);
+  for (const label of labels) widest = Math.max(widest, textWidth(ctx, label));
   const width = Math.ceil(BORDER + TICK + 2 * padding(font.size) + LABEL_OFFSET + (widest || EMPTY_LABEL_WIDTH));
   return Math.max(width + (width % 2), minimum);
 }
@@ -66,18 +87,75 @@ export interface TimeAxisLabel {
   tickVisible: boolean;
 }
 
-/** A title beside its axis, kept so that it can be written again over what primitives draw on top. */
-export interface TitleBox {
-  /** The pane it is in, which clips it. */
+/** A label in a box at a price axis: a value on the axis, or a series' title beside it inside the pane. */
+export interface PriceLabel {
+  text: string;
+  textColor: string;
+  backColor: string;
+  side: 'left' | 'right';
+  /** The x of the axis' edge against the panes. */
+  edge: number;
+  /** The middle of the label, from the top of the chart. */
+  y: number;
+  tickVisible?: boolean;
+  /** Above and below the text, for the crosshair's and primitives' labels, which are taller. */
+  extraPadding?: number;
+  /** Set for a title inside the pane: the colour of the line that parts it from the axis. */
+  separator?: string;
+}
+
+/**
+ * Draws a label as the library does, its box snapped to device pixels and rounded on the corners away from the axis'
+ * edge. The context is scaled to the device's pixels and writes with a middle baseline.
+ */
+export function drawPriceLabel(ctx: CanvasRenderingContext2D, dpr: number, font: TextFont, label: PriceLabel): void {
+  const inPane = label.separator !== undefined;
+  // A value's box goes from the edge into its axis, a title's from the edge into the pane.
+  const rightwards = (label.side === 'right') !== inPane;
+  const way = rightwards ? 1 : -1;
+  const space = padding(font.size);
+  const tickSize = inPane ? 0 : TICK;
+  const border = inPane ? BORDER : 0;
+  ctx.font = fontString(font);
+  const width = Math.round((BORDER + 2 * space + tickSize + Math.ceil(textWidth(ctx, label.text))) * dpr);
+  const tickHeight = Math.max(1, Math.floor(dpr));
+  let height = Math.round((font.size + (5 * font.size) / 12 + 2 * (label.extraPadding ?? 0)) * dpr);
+  if (height % 2 !== tickHeight % 2) height += 1;
+  const middle = Math.round(label.y * dpr) - Math.floor(dpr * 0.5);
+  const boxTop = Math.floor(middle + tickHeight / 2 - height / 2);
+  const edge = Math.round(label.edge * dpr);
+  const borderWidth = border && Math.max(1, Math.floor(border * dpr));
+  const inside = edge + way * borderWidth;
+  const radius = 2 * dpr;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = label.backColor;
+  ctx.beginPath();
+  ctx.roundRect(rightwards ? inside : inside - width, boxTop, width, height, rightwards ? [0, radius, radius, 0] : [radius, 0, 0, radius]);
+  ctx.fill();
+  if (label.tickVisible) {
+    ctx.fillStyle = label.textColor;
+    const tick = Math.round(TICK * dpr);
+    ctx.fillRect(rightwards ? inside : inside - tick, middle, tick, tickHeight);
+  }
+  if (label.separator) {
+    ctx.fillStyle = label.separator;
+    ctx.fillRect(Math.min(edge, inside), boxTop, borderWidth, height);
+  }
+  ctx.restore();
+  ctx.fillStyle = label.textColor;
+  ctx.textAlign = rightwards ? 'left' : 'right';
+  // Set here: the overlay writes titles again on a canvas where nothing else may have set it.
+  ctx.textBaseline = 'middle';
+  // A title on the right axis stands one border further off than one on the left, as in the library.
+  const offset = tickSize + space + (inPane ? border * (rightwards ? 1 : 2) : 0);
+  ctx.fillText(label.text, label.edge + way * offset, (boxTop + height / 2) / dpr + midCorrection(ctx, label.text));
+}
+
+/** A title and the pane row that clips it, kept so that it can be written again over what primitives draw on top. */
+export interface TitleBox extends PriceLabel {
   top: number;
   height: number;
-  x: number;
-  y: number;
-  width: number;
-  boxHeight: number;
-  text: string;
-  background: string;
-  color: string;
 }
 
 /** What primitives draw on an axis themselves, under its text (`bottom`) or over its tick marks (`normal`). */
@@ -100,6 +178,8 @@ export interface AxesInput {
   dpr: number;
   font: TextFont;
   textColor: string;
+  /** The chart's background, which parts a title from its axis. */
+  background: string;
   leftAxisWidth: number;
   rightAxisWidth: number;
   paneWidth: number;
@@ -186,47 +266,6 @@ export function fixLabelOverlap(labels: Placed[], center: number, paneHeight: nu
   spread(bottom, -1, paneHeight);
 }
 
-/** A primitive's price label: its box snapped to device pixels as the library snaps it, with the tick into it. */
-function valueLabel(ctx: CanvasRenderingContext2D, input: AxesInput, label: ValueLabel, y: number, right: boolean, edge: number, top: number): void {
-  const { dpr, font } = input;
-  const space = padding(font.size);
-  ctx.font = fontString(font);
-  const width = Math.round((BORDER + 2 * space + TICK + Math.ceil(ctx.measureText(label.text).width)) * dpr);
-  const tickHeight = Math.max(1, Math.floor(dpr));
-  let height = Math.round((font.size + (9 * font.size) / 12) * dpr);
-  if (height % 2 !== tickHeight % 2) height += 1;
-  const middle = Math.round((top + y) * dpr) - Math.floor(dpr * 0.5);
-  const boxTop = Math.floor(middle + tickHeight / 2 - height / 2);
-  const inside = Math.round(edge * dpr);
-  const radius = 2 * dpr;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = label.backColor;
-  ctx.beginPath();
-  // Only the corners away from the pane are round.
-  ctx.roundRect(right ? inside : inside - width, boxTop, width, height, right ? [0, radius, radius, 0] : [radius, 0, 0, radius]);
-  ctx.fill();
-  if (label.tickVisible) {
-    ctx.fillStyle = label.textColor;
-    const tick = Math.round(TICK * dpr);
-    ctx.fillRect(right ? inside : inside - tick, middle, tick, tickHeight);
-  }
-  ctx.restore();
-  ctx.fillStyle = label.textColor;
-  ctx.textAlign = right ? 'left' : 'right';
-  ctx.fillText(label.text, right ? edge + TICK + space : edge - TICK - space, (boxTop + height / 2) / dpr);
-}
-
-export function drawTitle(ctx: CanvasRenderingContext2D, font: TextFont, title: TitleBox): void {
-  ctx.font = fontString(font);
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = title.background;
-  ctx.fillRect(title.x, title.y - title.boxHeight / 2, title.width, title.boxHeight);
-  ctx.fillStyle = title.color;
-  ctx.textAlign = 'center';
-  ctx.fillText(title.text, title.x + title.width / 2, title.y);
-}
-
 function priceAxis(
   ctx: CanvasRenderingContext2D,
   input: AxesInput,
@@ -251,7 +290,9 @@ function priceAxis(
     ctx.font = fontString(input.font);
     ctx.fillStyle = input.textColor;
     ctx.textAlign = right ? 'left' : 'right';
-    for (const mark of axis.marks) ctx.fillText(mark.label, Math.round(right ? edge + inset : edge - inset), top + mark.y);
+    for (const mark of axis.marks) {
+      ctx.fillText(mark.label, Math.round(right ? edge + inset : edge - inset), top + mark.y + midCorrection(ctx, mark.label));
+    }
   });
   axis.views?.('normal', area);
 
@@ -269,40 +310,43 @@ function priceAxis(
       height,
     );
   }
+  const extraPadding = (2 / 12) * input.font.size;
   for (const { label, y } of placed) {
     if ('text' in label) {
-      if (label.text) clipped(ctx, area.x, top, width, height, () => valueLabel(ctx, input, label, y, right, edge, top));
+      if (!label.text) continue;
+      const { text, textColor, backColor, tickVisible } = label;
+      clipped(ctx, area.x, top, width, height, () =>
+        drawPriceLabel(ctx, input.dpr, input.font, { text, textColor, backColor, tickVisible, side, edge, y: top + y, extraPadding }),
+      );
       continue;
     }
     const { background, text } = contrast(label.color);
-    const middle = top + y;
-    const box = (words: string, inAxis: boolean) => {
-      ctx.font = fontString(input.font);
-      const boxWidth = Math.ceil(BORDER + 2 * padding(input.font.size) + (inAxis ? TICK : 0) + ctx.measureText(words).width);
-      // In the axis the box starts at the edge; in the pane it ends there.
-      const x = inAxis === right ? edge : edge - boxWidth;
-      return { top, height, x, y: middle, width: boxWidth, boxHeight, text: words, background, color: label.textColor || text };
-    };
+    const box = { side, edge, y: top + y, backColor: background, textColor: label.textColor || text };
     clipped(ctx, 0, top, input.width, height, () => {
-      if (label.value !== null) drawTitle(ctx, input.font, box(label.value, true));
+      if (label.value !== null) drawPriceLabel(ctx, input.dpr, input.font, { ...box, text: label.value });
       if (label.title) {
-        const title = box(label.title, false);
+        const title = { ...box, text: label.title, separator: input.background, top, height };
         titles.push(title);
-        drawTitle(ctx, input.font, title);
+        drawPriceLabel(ctx, input.dpr, input.font, title);
       }
     });
   }
 }
 
 /** A primitive's label on the time axis, kept within the axis at both ends. */
-function timeAxisLabel(ctx: CanvasRenderingContext2D, input: AxesInput, label: TimeAxisLabel, top: number): void {
+export function drawTimeAxisLabel(
+  ctx: CanvasRenderingContext2D,
+  input: Pick<AxesInput, 'dpr' | 'font' | 'leftAxisWidth' | 'paneWidth'>,
+  label: TimeAxisLabel,
+  top: number,
+): void {
   const { dpr, font, leftAxisWidth, paneWidth } = input;
   ctx.font = fontString(font);
-  const textWidth = Math.round(ctx.measureText(label.text).width);
-  if (textWidth <= 0) return;
+  const measured = Math.round(textWidth(ctx, label.text, TIME_DIGITS));
+  if (measured <= 0) return;
   const unit = font.size / 12;
   const margin = 9 * unit;
-  const width = textWidth + 2 * margin;
+  const width = measured + 2 * margin;
   let at = label.x;
   let left = Math.floor(at - width / 2) + 0.5;
   if (left < 0) {
@@ -330,7 +374,8 @@ function timeAxisLabel(ctx: CanvasRenderingContext2D, input: AxesInput, label: T
   ctx.restore();
   ctx.fillStyle = label.textColor;
   ctx.textAlign = 'left';
-  ctx.fillText(label.text, x + margin, top + BORDER + TICK + 3 * unit + font.size / 2);
+  // One string stands for all, so that the labels keep one baseline.
+  ctx.fillText(label.text, x + margin, top + BORDER + TICK + 3 * unit + font.size / 2 + midCorrection(ctx, 'Apr0'));
 }
 
 /** Draws the axes; returns each pane's titles. */
@@ -347,7 +392,11 @@ export function drawAxes(ctx: CanvasRenderingContext2D, input: AxesInput): Title
   if (!time) return titles;
   if (time.borderVisible) {
     ctx.fillStyle = time.borderColor;
-    ctx.fillRect(0, time.top, input.width, BORDER);
+    // Under the time scale, and one pixel into each corner where a bordered price axis comes down to it.
+    const bordered = (side: 'left' | 'right') => input.panes.some((pane) => pane[side]?.borderVisible);
+    const before = bordered('left') ? BORDER : 0;
+    const after = bordered('right') ? BORDER : 0;
+    ctx.fillRect(input.leftAxisWidth - before, time.top, before + input.paneWidth + after, BORDER);
   }
   const area = { x: input.leftAxisWidth, y: time.top, width: input.paneWidth, height: time.height };
   time.views?.('bottom', area);
@@ -362,7 +411,7 @@ export function drawAxes(ctx: CanvasRenderingContext2D, input: AxesInput): Title
   });
   time.views?.('normal', area);
   clipped(ctx, area.x, area.y, area.width, area.height, () => {
-    for (const label of time.labels ?? []) if (label.text) timeAxisLabel(ctx, input, label, time.top);
+    for (const label of time.labels ?? []) if (label.text) drawTimeAxisLabel(ctx, input, label, time.top);
   });
   return titles;
 }

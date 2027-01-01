@@ -3,7 +3,8 @@ import path from 'node:path';
 import * as lwc from 'lightweight-charts';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHART_ENGINE_LOADERS, chartEngine, createChart, createSeriesMarkers, engineForPath, loadChartEngine, type ChartEngine, type ChartEngineId } from './chartEngine';
+import { createWebglChart } from '../engine/webgl';
+import { CHART_ENGINE_LOADERS, ChartEngineUnavailableError, chartEngine, createChart, createSeriesMarkers, engineForPath, loadChartEngine, type ChartEngine, type ChartEngineId } from './chartEngine';
 
 const IDS: ChartEngineId[] = ['lwc', 'webgl', 'vela', 'ferrochart', 'alphacharts', 'tradecanvas', 'tapedelta'];
 
@@ -15,6 +16,12 @@ function fakeEngine() {
   const makeMarkers = vi.fn(() => markers);
   const engine: ChartEngine = { createChart: makeChart, createSeriesMarkers: makeMarkers as never };
   return { engine, chart, markers, makeChart, makeMarkers };
+}
+
+/** A page whose canvases give a WebGL context, or none. */
+function stubBrowser(webgl: boolean) {
+  const gl = { getExtension: () => null };
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => (webgl ? gl : null) }) });
 }
 
 /** Makes a chart and a marker set through the switch and checks that `fake` made both. */
@@ -30,6 +37,7 @@ function expectMadeBy(fake: ReturnType<typeof fakeEngine>) {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   await loadChartEngine('lwc');
 });
 
@@ -56,13 +64,24 @@ describe('the chosen engine', () => {
   it('is lightweight-charts until one is loaded', () => {
     expect(chartEngine()).toBe('lwc');
   });
-  it('is lightweight-charts for every id today', async () => {
+  it('is lightweight-charts for every id but webgl', async () => {
     expect(Object.keys(CHART_ENGINE_LOADERS)).toEqual(IDS);
-    for (const id of IDS) {
+    for (const id of IDS.filter((i) => i !== 'webgl')) {
       const loaded = await CHART_ENGINE_LOADERS[id]();
       expect(loaded.createChart).toBe(lwc.createChart);
       expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
     }
+  });
+  it("is our own engine for webgl, with the library's markers", async () => {
+    stubBrowser(true);
+    const loaded = await CHART_ENGINE_LOADERS.webgl();
+    expect(loaded.createChart).toBe(createWebglChart);
+    expect(loaded.createSeriesMarkers).toBe(lwc.createSeriesMarkers);
+  });
+  it('says so when the browser gives webgl no context', async () => {
+    stubBrowser(false);
+    await expect(loadChartEngine('webgl')).rejects.toBeInstanceOf(ChartEngineUnavailableError);
+    expect(chartEngine()).toBe('lwc');
   });
   it('makes the charts and the markers once loaded', async () => {
     for (const id of IDS) {

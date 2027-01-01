@@ -73,7 +73,12 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
   /** The series' titles as last drawn, which the overlay writes again over primitives' top views. */
   let titles: ReturnType<ReturnType<typeof createPainter>['paint']> = [];
   let dpr = host.devicePixelRatio();
-  let size: Size = { width: options.width, height: options.height };
+  /** The library draws an even number of pixels each way, whatever it is asked for. */
+  const even = ({ width, height }: Size): Size => {
+    const whole = (v: number) => Math.max(0, Math.floor(v) - (Math.floor(v) % 2));
+    return { width: whole(width), height: whole(height) };
+  };
+  let size: Size = even(options);
 
   /**
    * A primitive asked for its autoscale room may read the chart, while a price scale is half way through fitting: it
@@ -224,8 +229,7 @@ export function createChartOn(host: Host, container: string | HTMLElement, given
   }
 
   function setSize(next: Size): void {
-    const width = Math.max(0, Math.floor(next.width));
-    const height = Math.max(0, Math.floor(next.height));
+    const { width, height } = even(next);
     if (width === size.width && height === size.height) return;
     change(() => {
       size = { width, height };

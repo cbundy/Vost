@@ -1,0 +1,23 @@
+commit 566682fd36250ac851d8d4f8592cc812db740764
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 119 s
+filtered: CHART_PERF_ONLY=heavy:4:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 10 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-heavy-4x-desktop.cpuprofile: busy 2450 ms, idle 59 ms
+  lightweight-charts	914.3 ms	37%
+  chart code	162.5 ms	7%
+  react	39.1 ms	2%
+  other	1334.3 ms	54%
+  time-to-position	3.7 ms	0.15%
+    935.3 ms	[other] (program)
+    262.5 ms	[lightweight-charts] og node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    142.0 ms	[other] (garbage collector)
+    120.6 ms	[lightweight-charts] Hn node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    89.1 ms	[lightweight-charts] _U node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    39.8 ms	[lightweight-charts] Rb node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    39.3 ms	[lightweight-charts] QTe node_modules/lightweight-charts/dist/lightweight-charts.production.mjs:7
+    32.4 ms	[chart code] (anonymous) client/src/components/ChartPanel.tsx:775

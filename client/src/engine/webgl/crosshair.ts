@@ -83,10 +83,18 @@ export function createCrosshair({ model, options, ensureLayout, seriesApi, scene
     if (!same && [previous, next].some(drawsHover)) redraw();
   }
 
-  /** Whether what is drawn for this changes with hovering it: primitives are told, and so is a custom series. */
+  /** Whether the series has another of its pane drawn over it, which hovering it changes. */
+  const covered = (series: Series | undefined) => !!series && model.panes().some((p) => p.series.includes(series) && p.series.at(-1) !== series);
+
+  /**
+   * Whether what is drawn for this changes with hovering it: primitives are told, so is a custom series, and a series is
+   * raised over those above it.
+   */
   function drawsHover(hit: Hovered | null): boolean {
     if (!hit) return false;
-    return scene.host.has(hit.owner) || (hit.isSeries && seriesOf(hit.owner)?.seriesType() === 'Custom');
+    if (scene.host.has(hit.owner)) return true;
+    const series = hit.isSeries ? seriesOf(hit.owner) : undefined;
+    return series?.seriesType() === 'Custom' || covered(series);
   }
 
   /** The price the magnet modes hold the line at: the nearest of the bar's values, in pixels, of any series in view. */

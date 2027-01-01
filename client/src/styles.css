@@ -8338,6 +8338,10 @@ fieldset.settings-row + fieldset.settings-row {
   line-height: 1.5;
   margin: 0 0 20px;
 }
+.startup-error a {
+  color: var(--accent-2);
+  text-decoration: underline;
+}
 
 /* ------------------------- price scale buttons and menu group ------------------------- */
 
