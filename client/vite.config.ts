@@ -7,8 +7,8 @@ const clientRoot = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
   root: clientRoot,
-  // Vela is the chart engine of /webgl2 alone.
-  plugins: [react(), keepOutOfEntry('@luxalgo/vela')],
+  // Vela is the chart engine of /webgl2 alone, and FerroChart of /webgl3.
+  plugins: [react(), keepOutOfEntry('@luxalgo/vela'), keepOutOfEntry('@ferrochart/core')],
   build: {
     outDir: 'dist',
     emptyOutDir: true,
