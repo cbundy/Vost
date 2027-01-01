@@ -115,13 +115,17 @@ export class AdapterSeries implements PaneMember {
   readonly options: Record<string, any>;
   data: SeriesData;
   /** Every time the series draws at, ascending. Of the main series, the position is the logical index. */
-  private readonly store = new DataStore();
+  private store = new DataStore();
+  /** The rows of `placed`, made once for each: a price scale asks for them at every fit. */
+  private placedRows: { of: readonly Placed[]; rows: readonly Row[] } = { of: [], rows: [] };
   readonly changed = new Set<Handler>();
   readonly api: ISeriesApi<SeriesType>;
   ownColours = false;
   untakable = false;
-  /** Changes with every change of the data. */
+  /** Changes with every change of the data or the options, which is when a price scale fits again. */
   version = 0;
+  /** Changes with the data alone, which is all that moves a bar on the time axis. */
+  dataVersion = 0;
 
   constructor(
     private readonly host: SeriesHost,
@@ -197,7 +201,8 @@ export class AdapterSeries implements PaneMember {
   autoscaleInfo(visible: LogicalRange): AutoscaleInfo | null {
     const own = () => {
       const placed = this.host.placed(this);
-      const data = { rows: placed.map((p) => p.row), kind: this.kind, firstRowFrom: (index: number) => this.at(placed, index) };
+      if (this.placedRows.of !== placed) this.placedRows = { of: placed, rows: placed.map((p) => p.row) };
+      const data = { rows: this.placedRows.rows, kind: this.kind, firstRowFrom: (index: number) => this.at(placed, index) };
       return barsAutoscaleInfo(data as unknown as SeriesData, this.options.base ?? 0, visible);
     };
     const provider = this.options.autoscaleInfoProvider;
@@ -216,14 +221,20 @@ export class AdapterSeries implements PaneMember {
 
   private setData(items: DataItem[]): void {
     this.host.assertAlive();
-    // The bars are checked on a copy, so that refused data leaves the series as it was.
-    const next = new DataStore().createSeries(this.kind);
-    next.setData(items);
+    // Built aside and checked before it takes the old data's place, so that refused data leaves the series as it was.
+    const store = new DataStore();
+    const next = store.createSeries(this.kind);
+    // Whitespace is not on TradeCanvas's time axis, but is checked as any item is.
+    const kept = items.filter(drawable);
+    if (kept.length < items.length) new DataStore().createSeries(this.kind).setData(items);
+    next.setData(kept);
     if (this.strict) next.rows.forEach(checkBar);
-    this.data.setData(items.filter(drawable));
+    this.store = store;
+    this.data = next;
     this.ownColours = this.data.rows.some((row) => hasOwnColours(this.kind, row.item));
     this.untakable = this.data.rows.some(untakable);
     this.version++;
+    this.dataVersion++;
     this.host.replaced(this);
     this.emit('full');
   }
@@ -244,6 +255,7 @@ export class AdapterSeries implements PaneMember {
     this.ownColours ||= hasOwnColours(this.kind, item);
     this.untakable ||= untakable(row);
     this.version++;
+    this.dataVersion++;
     this.host.updated(this);
     this.emit('update');
   }

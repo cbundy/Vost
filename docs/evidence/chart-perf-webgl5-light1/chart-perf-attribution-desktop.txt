@@ -1,0 +1,24 @@
+commit 088acceed99ceda4a45d24f9c44558c8e162b628
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 105 s
+page: CHART_PERF_PATH=/webgl5
+filtered: CHART_PERF_ONLY=light:1
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 28 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-light-1x-desktop.cpuprofile: busy 422 ms, idle 81 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	5.8 ms	1%
+  react	6.4 ms	2%
+  other	408.9 ms	97%
+  time-to-position	0.0 ms	0.00%
+    250.8 ms	[other] (program)
+    25.3 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    14.8 ms	[other] (garbage collector)
+    10.6 ms	[other] p client/src/engine/webgl/model/timeTicks.ts:31
+    6.9 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    5.3 ms	[other] row client/src/engine/webgl/model/dataStore.ts:60
+    5.2 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    4.7 ms	[other] l client/src/engine/adapter/overlayCustomSeries.ts:65

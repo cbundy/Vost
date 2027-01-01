@@ -78,6 +78,13 @@ async function alphacharts(): Promise<ChartEngine> {
   return alphaEngine(lwcCreateSeriesMarkers);
 }
 
+/** TradeCanvas under the shared overlay. It draws its text, axes and crosshair on 2D canvases whatever its renderer. */
+async function tradeCanvas(): Promise<ChartEngine> {
+  const { tradeEngine, tradeSupported } = await import('../engine/tradecanvas');
+  if (!tradeSupported(document)) throw new ChartEngineUnavailableError('/webgl5', 'TradeCanvas', 'a 2D canvas');
+  return tradeEngine(lwcCreateSeriesMarkers);
+}
+
 /**
  * How to get the engine behind each id. An engine of its own is fetched here with a dynamic `import()`, so that only its
  * page downloads it; until it has one, its loader gives lightweight-charts. `chartEngine.test.ts` fails on a static
@@ -89,7 +96,7 @@ export const CHART_ENGINE_LOADERS: Record<ChartEngineId, () => Promise<ChartEngi
   vela,
   ferrochart,
   alphacharts,
-  tradecanvas: () => Promise.resolve(lightweightCharts),
+  tradecanvas: tradeCanvas,
   tapedelta: tapeDelta,
 };
 

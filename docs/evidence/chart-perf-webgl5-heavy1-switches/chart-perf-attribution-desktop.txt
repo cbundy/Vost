@@ -1,0 +1,84 @@
+commit 088acceed99ceda4a45d24f9c44558c8e162b628
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 95 s
+page: CHART_PERF_PATH=/webgl5
+filtered: CHART_PERF_ONLY=heavy:1:symbol-switch-away,symbol-switch-back,tf-1d-to-1h,tf-1h-to-1d,bars-1000-to-20000
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 28 scripts of the source map build equal client/dist
+
+chart-perf-bars-1000-to-20000-desktop.cpuprofile: busy 1734 ms, idle 69 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	61.4 ms	4%
+  react	7.0 ms	0%
+  other	1665.8 ms	96%
+  time-to-position	1.2 ms	0.07%
+    902.8 ms	[other] (program)
+    141.0 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    116.0 ms	[other] (garbage collector)
+    56.8 ms	[other] p client/src/engine/webgl/model/timeTicks.ts:31
+    54.3 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    31.7 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    31.7 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    19.4 ms	[other] placed client/src/engine/tradecanvas/chart.ts:365
+
+chart-perf-symbol-switch-away-desktop.cpuprofile: busy 2019 ms, idle 113 ms
+  lightweight-charts	1.2 ms	0%
+  chart code	44.2 ms	2%
+  react	22.8 ms	1%
+  other	1951.0 ms	97%
+  time-to-position	0.6 ms	0.03%
+    968.6 ms	[other] (program)
+    146.2 ms	[other] (garbage collector)
+    99.6 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    54.3 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    52.7 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    46.5 ms	[other] p client/src/engine/webgl/model/timeTicks.ts:31
+    28.9 ms	[other] l client/src/engine/adapter/overlayCustomSeries.ts:65
+    21.5 ms	[other] placed client/src/engine/tradecanvas/chart.ts:365
+
+chart-perf-symbol-switch-back-desktop.cpuprofile: busy 1980 ms, idle 11 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	93.3 ms	5%
+  react	13.0 ms	1%
+  other	1874.1 ms	95%
+  time-to-position	2.3 ms	0.12%
+    886.9 ms	[other] (program)
+    141.6 ms	[other] (garbage collector)
+    130.1 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    59.8 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    50.4 ms	[other] p client/src/engine/webgl/model/timeTicks.ts:31
+    44.2 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    35.7 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    24.0 ms	[other] row client/src/engine/webgl/model/dataStore.ts:60
+
+chart-perf-tf-1d-to-1h-desktop.cpuprofile: busy 2039 ms, idle 131 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	67.7 ms	3%
+  react	9.7 ms	0%
+  other	1961.1 ms	96%
+  time-to-position	1.2 ms	0.06%
+    1120.8 ms	[other] (program)
+    145.4 ms	[other] (garbage collector)
+    123.3 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    56.3 ms	[other] p client/src/engine/webgl/model/timeTicks.ts:31
+    53.1 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    29.8 ms	[other] l client/src/engine/adapter/overlayCustomSeries.ts:65
+    28.2 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    18.3 ms	[other] placed client/src/engine/tradecanvas/chart.ts:365
+
+chart-perf-tf-1h-to-1d-desktop.cpuprofile: busy 1896 ms, idle 134 ms
+  lightweight-charts	0.6 ms	0%
+  chart code	83.1 ms	4%
+  react	9.8 ms	1%
+  other	1802.5 ms	95%
+  time-to-position	0.6 ms	0.03%
+    790.5 ms	[other] (program)
+    185.0 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    132.9 ms	[other] (garbage collector)
+    71.5 ms	[other] replaceTimes client/src/engine/webgl/model/dataStore.ts:188
+    66.9 ms	[other] p client/src/engine/webgl/model/timeTicks.ts:31
+    45.6 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    45.0 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    35.7 ms	[other] row client/src/engine/webgl/model/dataStore.ts:60

@@ -20,6 +20,10 @@ Adding `/webgl4` opens it with the chart drawn by [alphacharts](https://github.c
 
 ![The chart on /webgl4, drawn by alphacharts](../evidence/engine-pages/engine-pages-webgl4-desktop.png)
 
+Adding `/webgl5` opens it with the chart drawn by [TradeCanvas](https://github.com/bonguynvan/tradecanvas), an open-source chart library (MIT). It is a test page too, and needs a browser with a 2D canvas. On it a chart snapshot leaves out the price bars and your drawings, and the price bars have no last price label or line. Lower panes have no grid lines, the crosshair's upright line stays in the pane under the pointer, last value labels of lines at close prices can overlap, and an indicator or compared symbol shows no point at a time the charted symbol has no bar. A chart with many indicators and drawings responds more slowly than on the main page, most of all when you drag, pan or zoom.
+
+![The chart on /webgl5 with a trend line and trade markers over TradeCanvas's candles](../evidence/engine-pages/engine-pages-webgl5-desktop.png)
+
 Adding `/webgl6` opens it with the chart drawn by [TapeDelta](https://tapedelta.io) (commercial, used in its free tier), whose mark sits on the chart. It is a test page too, and needs a browser with WebGL2. Your drawings, trade markers and price lines (alerts among them) show over its price bars and never over the mark. You can pick a replay start by clicking the chart, switch the price scale to log, percent, indexed to 100 or back to auto fit, and the crosshair follows crosshair sync in a layout. Of the indicators only volume is drawn, and there are no lower panes. Panning and zooming stay on where the app turns them off, and a chart snapshot leaves out your drawings.
 
 ![The chart on /webgl6 with a trend line and trade markers over TapeDelta's candles](../evidence/engine-pages/engine-pages-webgl6-desktop.png)

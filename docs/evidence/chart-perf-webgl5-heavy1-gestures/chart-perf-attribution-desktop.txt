@@ -1,0 +1,54 @@
+commit 088acceed99ceda4a45d24f9c44558c8e162b628
+cores 8 (container quota 8 CPUs)
+user agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36
+run took 64 s
+page: CHART_PERF_PATH=/webgl5
+filtered: CHART_PERF_ONLY=heavy:1:pan,zoom,crosshair
+CPU profiles of the slowest run of each interaction on the heavy chart at 1x, and of the Bars change on every chart (main thread only)
+
+byte-identity check passed: 28 scripts of the source map build equal client/dist
+
+chart-perf-crosshair-desktop.cpuprofile: busy 1024 ms, idle 358 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	73.4 ms	7%
+  react	0.6 ms	0%
+  other	949.7 ms	93%
+  time-to-position	4.1 ms	0.40%
+    632.2 ms	[other] (program)
+    119.9 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    34.5 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    25.6 ms	[other] rightSeries client/src/engine/tradecanvas/chart.ts:456
+    16.6 ms	[other] (garbage collector)
+    12.3 ms	[other] Xr client/src/lib/format.ts:6
+    11.0 ms	[chart code] measureText (native) in yM client/src/components/chart/tools/textBox.ts:48
+    10.5 ms	[chart code] yM client/src/components/chart/tools/textBox.ts:48
+
+chart-perf-pan-desktop.cpuprofile: busy 1399 ms, idle 167 ms
+  lightweight-charts	1.7 ms	0%
+  chart code	65.2 ms	5%
+  react	2.9 ms	0%
+  other	1329.3 ms	95%
+  time-to-position	2.4 ms	0.17%
+    796.8 ms	[other] (program)
+    103.9 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100
+    90.4 ms	[other] (garbage collector)
+    50.1 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    20.5 ms	[other] (anonymous) client/src/engine/webgl/paintMesh.ts:77
+    17.4 ms	[other] rightSeries client/src/engine/tradecanvas/chart.ts:456
+    14.1 ms	[other] empty client/src/engine/tradecanvas/scales.ts:235
+    13.0 ms	[other] room client/src/engine/adapter/overlayCustomSeries.ts:131
+
+chart-perf-zoom-desktop.cpuprofile: busy 1297 ms, idle 46 ms
+  lightweight-charts	0.0 ms	0%
+  chart code	43.0 ms	3%
+  react	0.6 ms	0%
+  other	1252.9 ms	97%
+  time-to-position	0.0 ms	0.00%
+    803.6 ms	[other] (program)
+    62.8 ms	[other] (anonymous) client/src/engine/adapter/overlayCustomSeries.ts:107
+    36.8 ms	[other] (garbage collector)
+    28.5 ms	[other] indexOf client/src/engine/webgl/model/dataStore.ts:179
+    27.9 ms	[other] rightSeries client/src/engine/tradecanvas/chart.ts:456
+    21.6 ms	[other] v client/src/engine/webgl/model/types.ts:116
+    20.5 ms	[other] (anonymous) client/src/engine/webgl/paintMesh.ts:77
+    13.9 ms	[other] L client/src/engine/adapter/overlayCustomSeries.ts:100

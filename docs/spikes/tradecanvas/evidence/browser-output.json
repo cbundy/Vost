@@ -1,6 +1,10 @@
 {
   "adapter": {
-    "renderer": "canvas",
+    "renderer": "webgl",
+    "overlay": {
+      "priceLine": true,
+      "marker": true
+    },
     "devicePixelRatio": 1,
     "body": {
       "expected": "#cc0000",
@@ -13,28 +17,38 @@
     "elementsInContainer": [
       "CANVAS",
       "CANVAS",
+      "CANVAS",
       "DIV (hidden)",
       "DIV (hidden)",
       "DIV"
     ],
     "written": [
-      "90.00",
-      "95.00",
-      "105.00",
-      "110.00",
       "99.34",
-      "15",
-      "01:00",
-      "23:30",
-      "00:30",
-      "23:45",
-      "00:15",
-      "00:45",
-      "01:15",
-      "UTC+0",
       "91.93",
       "15 Nov '23   00:44"
     ]
+  },
+  "renderers": {
+    "webgl": {
+      "renderer": "webgl",
+      "body": "#cc0000",
+      "overlay": {
+        "priceLine": true,
+        "marker": true
+      },
+      "histogram": "#880088",
+      "hiddenBody": "#ffffff"
+    },
+    "canvas": {
+      "renderer": "canvas",
+      "body": "#cc0000",
+      "overlay": {
+        "priceLine": true,
+        "marker": true
+      },
+      "histogram": "#880088",
+      "hiddenBody": "#ffffff"
+    }
   },
   "bare": {
     "switchedOnByDefault": [
@@ -121,14 +135,14 @@
   },
   "further": {
     "added": {
-      "over": "tc_over-price_1",
-      "own": "tc_own-pane_2"
+      "over": "tc_over-price_5",
+      "own": "tc_own-pane_6"
     },
     "panes": [
       {
-        "instanceId": "tc_own-pane_2",
+        "instanceId": "tc_own-pane_6",
         "instanceIds": [
-          "tc_own-pane_2"
+          "tc_own-pane_6"
         ],
         "rect": {
           "x": 0,
@@ -162,7 +176,7 @@
   },
   "switchedOff": {
     "addedWhileOff": null,
-    "addedOnceOn": "tc_negative-values_3",
+    "addedOnceOn": "tc_negative-values_7",
     "pane": {
       "x": 0,
       "y": 130,

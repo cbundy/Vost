@@ -1,7 +1,7 @@
 # TradeCanvas as a chart engine
 
 What was learnt building the adapter in `client/src/engine/tradecanvas/` on `@tradecanvas/chart` 3.19.0: its base
-(#915), then the further series, panes and price scales (#916). The probe and its output date from the base.
+(#915), then the further series, panes and price scales (#916), then the overlay and the `/webgl5` page (#917).
 
 | Here | What it is |
 |---|---|
@@ -16,8 +16,12 @@ output are both empty).
 
 ## 1. Running the real TradeCanvas in tests
 
-No stub of the library. Its default renderer is Canvas2D (`renderer: "canvas"` in the output; the adapter never asks
-for WebGL), which draws into the kit's 2D recorder in happy-dom. `testing/tradeDom.ts` adds, on top of the kit's
+No stub of the library. The adapter asks each chart for `setRenderer('auto')`: WebGL 2 where the browser gives it without
+a "major performance caveat", else Canvas2D. happy-dom has no WebGL, so in tests it draws with Canvas2D into the kit's 2D
+recorder. Headless Chromium grants WebGL 2 on its software GPU, also to a plain launch like the capture command's, so
+the browser run (`adapter.renderer` is `"webgl"`) and the speed run below use it. `renderers` in the output has both by
+name: the candle, the overlay's price line and marker, a further series and a hidden main series come out the same.
+`testing/tradeDom.ts` adds, on top of the kit's
 `chartDom.ts` (the recorder and fake timers):
 
 - `clientWidth` / `clientHeight`, as nothing is laid out and TradeCanvas sizes itself from them;
@@ -28,7 +32,7 @@ The viewport, scales, data, events, errors and every text are then the real ones
 - any pixel: what is drawn, in which colour, or whether a screenshot is blank;
 - real layout, text widths and resizing (`ResizeObserver` does nothing);
 - a wheel event's position, which happy-dom drops (the test gives it one);
-- the WebGL renderer, which nothing here runs.
+- the WebGL renderer, which no test runs.
 
 The browser run covers the first in part (a candle's body is in its colour where `priceToCoordinate` and
 `timeToCoordinate` say it is) and a real drag and wheel (`input`).
@@ -99,24 +103,21 @@ How the build went, where it differs from the plan #915 left:
 
 ## 4. Entries of `API.md` with no equivalent
 
-The covered list is `testing/coverage.ts`; `customSeriesDefaultOptions` is checked through the shared overlay, as is
-the primitive the `remove` check attaches. Every entry not on the list is here or in the list under this table.
+`conformance.test.ts` checks every entry, and none is absent. Those TradeCanvas could not give as it is are here.
 "Overlay" is the shared overlay (`engine/adapter/overlay.ts`).
 
 | `API.md` entry | TradeCanvas gives | How it is built, or why not |
 |---|---|---|
 | `localization.timeFormatter`, `localization.locale`, `timeScale.tickMarkFormatter`, `timeScale.timeVisible` / `secondsVisible` | `setTimeFormatter`, `setNumberLocale` | Native |
 | `priceFormat`, `priceFormatter` | `setPriceFormat`, and each pane viewport's `formatPrice` | Native; a series' own labels are written by `decor.ts` |
-| Primitives in the lightweight-charts shape (`attachPrimitive`, `detachPrimitive`, everything under "What a primitive is given and asked for") | Overlay and drawing plugins in its own shape | Overlay (#917) |
-| `createSeriesMarkers`, markers `setMarkers` | Only `setMarks`, event badges at the foot of the pane | Overlay (#917) |
-| `createPriceLine`, `removePriceLine`, price line `applyOptions` | Only its last price and order lines | Overlay (#917) |
+| Primitives in the lightweight-charts shape (`attachPrimitive`, `detachPrimitive`, everything under "What a primitive is given and asked for") | Overlay and drawing plugins in its own shape | Overlay: `withOverlay` keeps the primitives and runs their views, axis labels, autoscale and hit tests on its own canvases, from `surface.ts` |
+| `createSeriesMarkers`, markers `setMarkers` | Only `setMarks`, event badges at the foot of the pane | Overlay: lightweight-charts' own marker plugin, run as one of the overlay's series primitives |
+| `createPriceLine`, `removePriceLine`, price line `applyOptions` | Only its last price and order lines | Overlay: its price line layer draws the line and the axis label |
 | `addCustomSeries`, custom series options | Nothing | Overlay |
 | `layout.panes.separatorHoverColor` | No hover colour | Held and read back, not drawn |
 | `crosshair.vertLine` / `horzLine` label colours apart | One label background | Cannot be built apart; the vertical line's is drawn |
 | `LineStyle` on the crosshair lines | Solid, dashed, dotted | LargeDashed and SparseDotted draw as the nearest of the three. A series' `lineStyle` and its price line take all five |
 | `takeScreenshot` with overlay drawings | `toCanvas()` of its own canvases | Built; the overlay's drawings are not in it |
-
-The entries not on the list are the rows above marked #917.
 
 ## 5. Watermark, credit mark and licence
 
@@ -126,8 +127,9 @@ Made with no options, TradeCanvas shows no watermark or credit mark: no text or 
 ("Copyright (c) 2026 TradeCanvas Contributors") and asks only that its text go with copies, which
 `docs/third-party-notices.md` does. The app adds no mark.
 
-What it draws of its own that no switch removes: the time zone ("UTC+0") in the time axis' corner, and two tooltip
-elements it makes hidden and that stay so.
+What it draws of its own that no switch removes: the time zone ("UTC+0") in the time axis' corner, which the adapter
+leaves out by replacing `timeAxis.render` (`hideZoneName` in `internals.ts`), as the app writes times in the user's zone;
+and two tooltip elements it makes hidden and that stay so.
 
 ## What else differs
 
@@ -142,3 +144,44 @@ elements it makes hidden and that stay so.
 - `handleScroll` / `handleScale` are coarse: wheel, drag and pinch, or the two axes, cannot be told apart. A flick
   always coasts, and dragging up or down can hold the price scale.
 - `minBarSpacing`, `fixLeftEdge`, `fixRightEdge`, `shiftVisibleRangeOnNewBar` and `timeScale.visible` are not applied.
+
+## Speed of `/webgl5`
+
+`/webgl5` runs the app on the [TradeCanvas adapter](../../../client/src/engine/tradecanvas/README.md). **On this machine a
+light chart keeps up with `/` at CPU 1x, and falls behind it in pan, symbol switch and the Bars change at 4x. A heavy
+chart is clearly slower than `/` in its gestures**, and takes about twice as long to switch symbol at 1x. Among the test
+pages it is mostly ahead of `/webgl2`, `/webgl3` and `/webgl4` on the heavy chart.
+
+The `chart-perf` slices and method of [the WebGL engine's spike](../webgl-engine/README.md#method), with
+`CHART_PERF_PATH=/webgl5` (raw results in `docs/evidence/chart-perf-webgl5-*/`):
+
+```sh
+CHART_PERF_PATH=/webgl5 CHART_PERF_ONLY=<slice> timeout 590 npm run -s e2e:capture -- chart-perf --slug chart-perf-webgl5-<name>
+```
+
+Times in milliseconds as **`/` / `/webgl` / `/webgl2` / `/webgl3` / `/webgl4` / `/webgl5`**. The first five are
+[the alphacharts spike's table](../alphacharts/README.md#speed-of-webgl4), made earlier on the same shared container
+(software rendering; 1 minute load average 1 to 4 during the `/webgl5` runs, 2 to 12 during the others), with one run
+per page, so read only the large differences. "Symbol switch" is the switch away.
+
+| Chart, CPU | Interaction | frame p95 | longest task | settle median |
+|---|---|---|---|---|
+| light, 1x | pan | 17 / 100 / 67 / 50 / 50 / 17 | 0 / 147 / 94 / 60 / 83 / 0 | |
+| light, 1x | drag a drawing | 17 / 50 / 64 / 33 / 50 / 17 | 0 / 70 / 126 / 62 / 87 / 0 | |
+| light, 1x | symbol switch | | | 136 / 113 / 73 / 98 / 84 / 64 |
+| light, 4x | pan | 50 / 100 / 133 / 100 / 100 / 83 | 70 / 121 / 217 / 99 / 97 / 80 | |
+| light, 4x | symbol switch | | | 122 / 235 / 524 / 487 / 197 / 196 |
+| light, 4x | Bars change | | | 482 / 870 / 1522 / 1973 / 885 / 733 |
+| heavy, 1x | pan | 33 / 50 / 117 / 167 / 100 / 83 | 0 / 128 / 144 / 200 / 117 / 96 | |
+| heavy, 1x | zoom | 17 / 50 / 195 / 167 / 83 / 83 | 0 / 69 / 385 / 205 / 94 / 105 | |
+| heavy, 1x | crosshair | 17 / 67 / 107 / 100 / 33 / 33 | 52 / 94 / 146 / 104 / 56 / 52 | |
+| heavy, 1x | drag a drawing | 17 / 50 / 226 / 144 / 133 / 85 | 0 / 83 / 270 / 171 / 166 / 114 | |
+| heavy, 1x | symbol switch | | | 682 / 1245 / 460 / 2575 / 3121 / 1371 |
+| heavy, 4x | pan | 120 / 317 / 734 / 608 / 300 / 340 | 143 / 391 / 744 / 485 / 285 / 332 | |
+| heavy, 4x | drag a drawing | 117 / 183 / 433 / 437 / 442 / 288 | 135 / 252 / 399 / 514 / 469 / 248 | |
+| heavy, 4x | symbol switch | | | 3501 / 3513 / 2582 / 12368 / 7868 / 4060 |
+
+In the CPU profiles of the heavy chart (`chart-perf-attribution-desktop.txt` in those folders), pan and the switches
+spend most of their named time in the overlay walking the main series' bars (`overlayCustomSeries.ts`), and the switches
+also in the kit's time scale (`replaceTimes`, `timeTicks.ts`). Those are where to look first if the page is to be made
+faster.

@@ -28,7 +28,7 @@ export interface Axis {
 const MARKED: readonly SeriesKind[] = ['Line', 'Area', 'Baseline'];
 
 /** Black or white, whichever reads on `background`. */
-function ink(background: string): string {
+export function ink(background: string): string {
   const [r, g, b] = parseColor(background);
   return 0.299 * r + 0.587 * g + 0.114 * b > 0.6 ? '#000000' : '#ffffff';
 }

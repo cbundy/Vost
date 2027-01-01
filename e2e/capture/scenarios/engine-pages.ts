@@ -4,14 +4,16 @@ import { storedDrawings } from '../saved.ts';
 
 const PAGES = ['webgl2', 'webgl3', 'webgl4', 'webgl5', 'webgl6', 'webgl7'];
 /** The pages shot with a drawing and trade markers over the engine's candles. */
-const DRAWN = ['webgl4', 'webgl6'];
+const DRAWN = ['webgl4', 'webgl5', 'webgl6'];
 
 /** A trend line drawn with the mouse, and the trade markers of a backtest, over the engine's candles. */
 async function drawOverEngine(ctx: ScenarioContext): Promise<void> {
   const { page } = ctx;
   await ctx.step('run a backtest for its trade markers', async () => {
     await page.locator('.dock-tab', { hasText: 'Backtest' }).click();
-    await page.getByRole('button', { name: /Run backtest/ }).click();
+    // A click waits for the page to be idle again, and these thousands of trades hold it for several seconds on an
+    // engine under the overlay: 7 s on /webgl5 on the machine this was sized on, near the 10 s a step is given.
+    await page.getByRole('button', { name: /Run backtest/ }).click({ timeout: 60_000 });
     await page.getByText(/Backtest finished/).waitFor();
     await page.locator('.toast button').click();
     await page.locator('button[title="Collapse"]').click();
@@ -62,7 +64,7 @@ async function priceAxis({ page }: ScenarioContext): Promise<Buffer> {
 export const enginePages: Scenario = {
   name: 'engine-pages',
   description:
-    'The chart app on each chart engine page, /webgl2 to /webgl7, one desktop screenshot per page; on /webgl4 and /webgl6 with a trend line and trade markers over the candles, and /webgl6 again with the price scale in Logarithmic',
+    'The chart app on each chart engine page, /webgl2 to /webgl7, one desktop screenshot per page; on /webgl4, /webgl5 and /webgl6 with a trend line and trade markers over the candles, and /webgl6 again with the price scale in Logarithmic',
   viewports: ['desktop'],
   async run(ctx) {
     for (const name of PAGES) {

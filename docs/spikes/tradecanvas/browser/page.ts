@@ -7,7 +7,7 @@ import { createSeriesMarkers } from 'lightweight-charts';
 import { withOverlay } from '../../../../client/src/engine/adapter/overlay';
 import { createTradeChart, tradeChartSurface } from '../../../../client/src/engine/tradecanvas';
 import { coreOf } from '../../../../client/src/engine/tradecanvas/chart';
-import { CandlestickSeries } from '../../../../client/src/lib/chartEngine';
+import { CandlestickSeries, HistogramSeries } from '../../../../client/src/lib/chartEngine';
 
 const report: Record<string, unknown> = {};
 const element = (id: string) => document.getElementById(id)!;
@@ -69,6 +69,22 @@ async function switchedOff() {
   holder.remove();
 }
 
+/** Whether a canvas of the overlay has the colour within `reach` CSS pixels of a position on the chart's element. */
+function overlayHas(root: Element, color: string, x: number, y: number, reach: number): boolean {
+  const origin = root.getBoundingClientRect();
+  return [...root.querySelectorAll<HTMLCanvasElement>('canvas[data-overlay]')].some((canvas) => {
+    const box = canvas.getBoundingClientRect();
+    for (let dx = -reach; dx <= reach; dx++) {
+      for (let dy = -reach; dy <= reach; dy++) {
+        const cx = x + dx - (box.left - origin.left);
+        const cy = y + dy - (box.top - origin.top);
+        if (cx >= 0 && cy >= 0 && cx < box.width && cy < box.height && colorAt(canvas, cx, cy) === color) return true;
+      }
+    }
+    return false;
+  });
+}
+
 async function adapter() {
   // The chart under the overlay, whose inside the report reads.
   let raw!: ReturnType<typeof createTradeChart>;
@@ -95,16 +111,50 @@ async function adapter() {
   const x = chart.timeScale().timeToCoordinate(bar.time as never)!;
   const y = series.priceToCoordinate((bar.open + bar.close) / 2)!;
   const above = series.priceToCoordinate(bar.high + 1.5)!;
+  // The price line, dashes and all, and the marker, which sits above its bar's high.
+  const root = coreOf(raw).element;
+  const overlay = () => ({
+    priceLine: Array.from({ length: 20 }, (_, i) => 300 + i).some((at) => overlayHas(root, '#0000ff', at, series.priceToCoordinate(104)!, 2)),
+    marker: overlayHas(root, '#ff8800', chart.timeScale().timeToCoordinate(bars[170].time as never)!, series.priceToCoordinate(bars[170].high)! - 10, 10),
+  });
   report.adapter = {
     renderer: coreOf(raw).chart.getRenderer(),
+    overlay: overlay(),
     devicePixelRatio: window.devicePixelRatio,
-    body: { expected: bar.close > bar.open ? '#009900' : '#cc0000', drawn: colorAt(shot, x, y), aboveTheWick: colorAt(shot, x, above) },
+    // Beside the wick, which the WebGL renderer antialiases over the middle column.
+    body: { expected: bar.close > bar.open ? '#009900' : '#cc0000', drawn: colorAt(shot, x - 1, y), aboveTheWick: colorAt(shot, x, above) },
     plotWidth: chart.timeScale().width(),
     axisWidth: chart.priceScale('right').width(),
     timeAxisHeight: chart.timeScale().height(),
     elementsInContainer: [...coreOf(raw).element.children].map((child) => `${child.tagName}${(child as HTMLElement).style.display === 'none' ? ' (hidden)' : ''}`),
     written: await written(() => coreOf(raw).chart.requestRender()),
   };
+  // Both renderers by name, each with a further series in a pane of its own, and with the main series hidden, as it is
+  // under the overlay's custom series: what TradeCanvas's renderer draws must follow.
+  const histogram = chart.addSeries(HistogramSeries, { color: '#880088' }, 1);
+  histogram.setData(bars.map((b) => ({ time: b.time, value: b.close })) as never);
+  const renderers: Record<string, unknown> = {};
+  for (const mode of ['webgl', 'canvas'] as const) {
+    const renderer = await coreOf(raw).chart.setRenderer(mode);
+    await frames();
+    const at = () => chart.timeScale().timeToCoordinate(bar.time as never)!;
+    const middle = () => series.priceToCoordinate((bar.open + bar.close) / 2)!;
+    const shot = chart.takeScreenshot();
+    const result: Record<string, unknown> = {
+      renderer,
+      // Beside the wick.
+      body: colorAt(shot, at() - 1, middle()),
+      overlay: overlay(),
+      histogram: colorAt(shot, at(), coreOf(raw).body(1).y + coreOf(raw).body(1).height / 2),
+    };
+    series.applyOptions({ visible: false });
+    await frames();
+    result.hiddenBody = colorAt(chart.takeScreenshot(), at() - 1, middle());
+    series.applyOptions({ visible: true });
+    await frames();
+    renderers[mode] = result;
+  }
+  report.renderers = renderers;
 }
 
 /** What `run.mjs` reads before and after it drags and wheels over the adapter's chart. */

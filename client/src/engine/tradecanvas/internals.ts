@@ -81,6 +81,7 @@ export interface Internals {
   interactionManager: PointerHandlers;
   layoutManager: LayoutManager;
   panes: PaneLayout;
+  timeAxis: { render(ctx: CanvasRenderingContext2D, ...rest: unknown[]): void };
   /** The viewport the left price axis is drawn from; null while it is not shown. */
   computeLeftViewport(): (Viewport & Record<string, unknown>) | null;
   priceAxisWidth: number;
@@ -97,7 +98,27 @@ const NEEDED: Record<string, string[]> = {
   interactionManager: ['setAltClickHandler', 'setMeasureHandlers', 'setBoxSelectHandlers'],
   layoutManager: ['setPriceAxisWidth', 'resize', 'resolve', 'getPanels', 'squeezed', 'setPanelHeightOnScreen'],
   panes: ['invalidate', 'resolved', 'panels'],
+  timeAxis: ['render'],
 };
+
+/**
+ * Keeps TradeCanvas from naming its time zone in the time axis' corner: it is told UTC, while the app's formatters write
+ * the times in the zone the user picked. No switch turns the name off; it is the axis' one right-aligned text.
+ */
+export function hideZoneName({ timeAxis }: Internals): void {
+  const render = timeAxis.render.bind(timeAxis);
+  timeAxis.render = (ctx, ...rest) => {
+    const { fillText } = ctx;
+    ctx.fillText = (...args) => {
+      if (ctx.textAlign !== 'right') fillText.apply(ctx, args);
+    };
+    try {
+      render(ctx, ...rest);
+    } finally {
+      ctx.fillText = fillText;
+    }
+  };
+}
 
 /** The chart's inside, checked to be what the adapter was written against. */
 export function connect(chart: Chart): Internals {
