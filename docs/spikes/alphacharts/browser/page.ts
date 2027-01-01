@@ -5,6 +5,7 @@
 import { createChart } from '@alphacharts/core';
 import {
   AreaSeries,
+  BaselineSeries,
   CandlestickSeries,
   createSeriesMarkers,
   CrosshairMode,
@@ -42,7 +43,7 @@ average.setData(Array.from({ length: 150 }, (_, i) => ({ time: time(i), value: c
 candles.createPriceLine({ price: 104, title: 'Overlay price line', axisLabelVisible: true, color: '#ff6d00' });
 
 // The line options alphacharts' own types lack, each in a colour of its own, which the report counts the pixels of.
-const LOOKS = { dashed: '#d500f9', stepped: '#00897b', curved: '#e65100', area: '#5d4037' };
+const LOOKS = { dashed: '#d500f9', stepped: '#00897b', curved: '#e65100', area: '#5d4037', above: '#1b5e20', below: '#880e4f' };
 const wave = (offset: number) =>
   Array.from({ length: 150 }, (_, i) => ({ time: time(i), value: offset + 6 * Math.sin(i / 3) }));
 const looks = [
@@ -58,6 +59,23 @@ const area = chart.addSeries(
 );
 // With whitespace, which breaks the area.
 area.setData(wave(92).map((item) => (item.time >= time(120) && item.time < time(126) ? { time: item.time } : item)));
+
+// A baseline crossing its base, its two line colours counted apart.
+chart
+  .addSeries(
+    BaselineSeries,
+    {
+      baseValue: { type: 'price', price: 60 },
+      topLineColor: LOOKS.above,
+      topFillColor1: 'rgba(27,94,32,0.5)',
+      topFillColor2: 'rgba(27,94,32,0.05)',
+      bottomLineColor: LOOKS.below,
+      bottomFillColor1: 'rgba(136,14,79,0.05)',
+      bottomFillColor2: 'rgba(136,14,79,0.5)',
+    },
+    3,
+  )
+  .setData(wave(60));
 
 /** How many pixels of the picture are exactly each look's colour. */
 function inked(canvas: HTMLCanvasElement): Record<string, number> {
@@ -116,10 +134,10 @@ async function report() {
   await new Promise((done) => setTimeout(done, 500));
   const y = candles.priceToCoordinate(104)!;
   const { chart: native } = coreOf(raw);
-  const panes = [0, 1, 2].map((i) => raw.paneSize(i));
+  const panes = [0, 1, 2, 3].map((i) => raw.paneSize(i));
   const core = coreOf(raw);
   // The panes' tops as the adapter adds them up, against alphacharts' own hit test just inside each.
-  const regions = [0, 1, 2].map((i) => native.region(10, core.paneTop(i) + 6));
+  const regions = [0, 1, 2, 3].map((i) => native.region(10, core.paneTop(i) + 6));
   return {
     renderer: native.renderer,
     // Taken well after the frame, as the app's screenshot button would.

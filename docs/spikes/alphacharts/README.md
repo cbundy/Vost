@@ -57,14 +57,14 @@ Canvas2D path by the tests.
 
 | `API.md` entry | alphacharts gives | How it is built |
 |---|---|---|
-| `BaselineSeries`, `baseValue`, the six baseline colours | No baseline type | #884: a registered series type. Drawn as a line in `topLineColor` today |
+| `BaselineSeries`, `baseValue`, the six baseline colours | No baseline type | **Built**: the adapter's `vost-baseline` series type, both renderers, checks covered |
 | `localization.timeFormatter`, `timeScale.tickMarkFormatter` | `timeLabel(time, "tick" / "crosshair")`, which replaces both texts at once | **Built** (native), checks covered: the adapter writes the other one as lightweight-charts would |
 | `localization.locale` | `locale` | **Built** (native): passed on when the chart is made and on `applyOptions`. The app's formatters get it too |
 | Price formatters (`priceFormat`, `priceFormatter`) | `priceFormat: { type: "custom" }` | **Built** (native): every series is given the app's own formatter |
 | `setCrosshairPosition`, `clearCrosshairPosition` | Nothing public | **Built** (native): `Chart.setCrosshair`, which is not in the public types, with source `sync` so that the magnet leaves the price alone. A time with no bar clears it |
 | Reading and setting a price scale's range | Options only | **Built**: the range is read off `chart.panes[i].scales` (not public); a held range goes back through the series' `autoscale` option |
 | `autoscaleInfoProvider`, a primitive's `autoscaleInfo` | A series' `autoscale` option | **Built** (native). Margins an `autoscaleInfoProvider` returns are not applied |
-| `lineType` Curved | Straight lines only, no steps either | **Built**: the adapter's `vost-line` and `vost-area` series types draw line, area and (until its own type) baseline series, Simple, WithSteps and Curved |
+| `lineType` Curved | Straight lines only, no steps either | **Built**: the adapter's `vost-line` and `vost-area` series types draw line and area series, and `vost-baseline` its line the same way, Simple, WithSteps and Curved |
 | `lineStyle` of a series | Solid only | **Built**: the same series types, all five styles, and `lineVisible` |
 | `pointMarkersVisible` / `pointMarkersRadius`, `crosshairMarkerVisible` | Neither | **Built**: point markers in the series types; crosshair dots, with their radius and colours, through a plugin's `drawPane` |
 | `priceLineColor` / `priceLineWidth` / `priceLineStyle` | `priceLineVisible`: one look, which takes no colour, width or style | **Built**: alphacharts' line is always off, and the adapter's own pane primitive (`priceLine.ts`) on each series draws the line at the last value, every width and style. Its own `createPriceLine` takes 1 or 2 px only, so it is not used |
@@ -85,7 +85,7 @@ Canvas2D path by the tests.
 ## What else differs
 
 - **Whitespace**: alphacharts refuses an item with no value. The adapter keeps the times no series draws at on a hidden
-  series, so that they stay on the time axis. The adapter's line and area types break at their series' own whitespace
+  series, so that they stay on the time axis. The adapter's line, area and baseline types break at their series' own whitespace
   (lightweight-charts and our WebGL engine join over it) and join over times only other series have.
 - **Bars** whose high or low does not hold open and close are refused; the adapter widens what it hands over.
 - **Colours** must be `#hex` or `rgb()`; the adapter converts others through a canvas.
