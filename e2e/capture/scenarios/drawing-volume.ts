@@ -9,8 +9,8 @@ type Pt = { x: number; y: number };
 /** The three volume-based tools: label, stored id and where (canvas fractions) each is placed. */
 const TOOLS = [
   { label: 'Anchored VWAP', id: 'anchoredVwap', how: 'clicks', at: [{ x: 0.2, y: 0.5 }] },
-  { label: 'Fixed range volume profile', id: 'fixedRangeVolumeProfile', how: 'drag', at: [{ x: 0.35, y: 0.3 }, { x: 0.6, y: 0.3 }] },
-  { label: 'Anchored volume profile', id: 'anchoredVolumeProfile', how: 'clicks', at: [{ x: 0.7, y: 0.7 }] },
+  { label: 'Fixed Range Volume Profile', id: 'fixedRangeVolumeProfile', how: 'drag', at: [{ x: 0.35, y: 0.3 }, { x: 0.6, y: 0.3 }] },
+  { label: 'Anchored Volume Profile', id: 'anchoredVolumeProfile', how: 'clicks', at: [{ x: 0.7, y: 0.7 }] },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -21,7 +21,7 @@ export const drawingVolume: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'The volume-based tools (Anchored VWAP, Fixed range volume profile, Anchored volume profile): place each by a click, press-drag-release or taps with a live preview, select with axis labels, drag a handle, restyle (bands, rows, value area), undo and redo, reload, a timeframe change and zoom out',
+    'The volume-based tools (Anchored VWAP, Fixed Range Volume Profile, Anchored Volume Profile): place each by a click, press-drag-release or taps with a live preview, select with axis labels, drag a handle, restyle (bands, rows, value area), undo and redo, reload, a timeframe change and zoom out',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -105,7 +105,7 @@ export const drawingVolume: Scenario = {
         await page.keyboard.press('Escape');
       });
       await ctx.step('the live preview follows the pointer while a profile is placed', async () => {
-        await pickTool('Fixed range volume profile');
+        await pickTool('Fixed Range Volume Profile');
         const [a, b] = await Promise.all(TOOLS[1].at.map(at));
         await page.mouse.move(a.x, a.y, { steps: 6 });
         await page.mouse.click(a.x, a.y);
@@ -115,8 +115,8 @@ export const drawingVolume: Scenario = {
         await page.mouse.click(b.x, b.y);
         check('nothing stored after Escape', (await stored()).length === 0);
       });
-      await ctx.step('the Fixed range volume profile is also placed by two clicks', async () => {
-        await pickTool('Fixed range volume profile');
+      await ctx.step('the Fixed Range Volume Profile is also placed by two clicks', async () => {
+        await pickTool('Fixed Range Volume Profile');
         const [a, b] = await Promise.all(TOOLS[1].at.map(at));
         await page.mouse.move(a.x, a.y, { steps: 6 });
         await page.mouse.click(a.x, a.y);

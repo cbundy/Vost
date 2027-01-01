@@ -5,7 +5,7 @@ import { categoriesOf, loadSet, searchGlyphs, type GlyphEntry, type GlyphKind } 
 import { useStore } from '../state/store';
 import { Modal } from './Modal';
 
-const TITLES: Record<GlyphKind, string> = { icon: 'Icons', emoji: 'Emojis', sticker: 'Stickers' };
+const TITLES: Record<GlyphKind, string> = { icon: 'Icons', emoji: 'Emoji', sticker: 'Stickers' };
 const ALL = 'All';
 
 /** One entry drawn small: an icon as strokes in the current text colour, an emoji or sticker as its full-colour art. */

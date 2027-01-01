@@ -8,7 +8,7 @@ import type { DrawingTool } from './types';
 const line = lineTool(
   {
     id: 'trendAngle',
-    label: 'Trend angle',
+    label: 'Trend Angle',
     group: 'lines',
     section: 'Lines',
     icon: (

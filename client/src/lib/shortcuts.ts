@@ -3,7 +3,8 @@
  * stands for; `shortcuts.test.ts` presses every listed chord on that handler and fails on a handler action that has
  * no row, so the list cannot drift from the code.
  */
-import { DRAWING_TOOL_KEYS, type DrawingKeyAction, type KeyLike, type ShortcutToolId } from './drawingKeys';
+import { getTool } from '../components/chart/tools';
+import { DRAWING_TOOL_KEYS, toolShortcut, type DrawingKeyAction, type KeyLike } from './drawingKeys';
 import type { LayoutKeyAction } from './layoutKeys';
 import type { StrategyKeyAction } from './strategyKeys';
 
@@ -28,18 +29,10 @@ const chart = (label: string, action: NonNullable<DrawingKeyAction>, ...chords: 
 const maker = (label: string, action: NonNullable<StrategyKeyAction>, ...chords: Chord[]): Shortcut =>
   ({ group: 'Strategy maker', label, handler: 'strategy', action, chords });
 
-const TOOL_LABELS: Record<ShortcutToolId, string> = {
-  trendLine: 'Trend line',
-  horizontalLine: 'Horizontal line',
-  horizontalRay: 'Horizontal ray',
-  verticalLine: 'Vertical line',
-  crossLine: 'Cross line',
-};
-
 export const SHORTCUTS: Shortcut[] = [
   { group: 'General', label: 'Open the command palette', handler: 'palette', action: 'toggle', chords: [['Mod', 'k']] },
   { group: 'General', label: 'Type to search symbols', handler: 'symbol', action: 'search', chords: [['a']], caps: ['A-Z', '0-9'] },
-  ...Object.entries(DRAWING_TOOL_KEYS).map(([code, id]) => chart(TOOL_LABELS[id], `tool:${id}`, ['Alt', code.slice('Key'.length).toLowerCase()])),
+  ...DRAWING_TOOL_KEYS.map(({ tool }) => chart(getTool(tool)!.label, `tool:${tool}`, toolShortcut(tool)!.map((key) => (key.length === 1 ? key.toLowerCase() : key)))),
   chart('Cancel or deselect', 'escape', ['Escape']),
   chart('Undo', 'undo', ['Mod', 'z']),
   chart('Redo', 'redo', ['Mod', 'y'], ['Mod', 'Shift', 'z']),

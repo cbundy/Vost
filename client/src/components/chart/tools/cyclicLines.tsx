@@ -10,7 +10,7 @@ const xs = (pts: { x: number }[], view: ToolView) => (pts.length < 2 ? [] : cycl
 /** Full height vertical lines at point 1 and every whole multiple of the bars from point 1 to point 2. */
 export const cyclicLines: DrawingTool = {
   id: 'cyclicLines',
-  label: 'Cyclic lines',
+  label: 'Cyclic Lines',
   group: 'patterns',
   section: 'Cycles',
   icon: (

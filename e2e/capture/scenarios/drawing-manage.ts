@@ -81,7 +81,7 @@ export const drawingManage: Scenario = {
       // A fixed price scale: the demo's live bar would otherwise rescale it and move the drawings off these points.
       await rightClick(await at({ x: 0.1, y: 0.92 }));
       await menu.getByRole('menuitemcheckbox', { name: /^Auto/ }).or(menu.getByRole('menuitemradio', { name: /^Auto/ })).click();
-      await draw('Lines', 'Trend line', LEVEL);
+      await draw('Lines', 'Trend Line', LEVEL);
       await draw('Shapes', 'Rectangle', RECT1);
       await draw('Shapes', 'Rectangle', RECT2);
       check('three drawings', (await stored()).length === 3);
@@ -116,13 +116,13 @@ export const drawingManage: Scenario = {
       const [trendId, rect1Id, rect2Id] = list.map((d) => d.id);
       await page.waitForFunction((n) => document.querySelectorAll('.object-row').length === n, 3);
       check('the list follows the active chart: three rows, top-most first', (await rowIds()).join() === [rect2Id, rect1Id, trendId].join());
-      check('a row shows its name, else its tool label', (await row(trendId).locator('.object-name').textContent()) === (list[0].name ?? 'Trend line'));
+      check('a row shows its name, else its tool label', (await row(trendId).locator('.object-name').textContent()) === (list[0].name ?? 'Trend Line'));
       check('an unnamed row shows the tool label', (await row(rect1Id).locator('.object-name').textContent()) === (list[1].name ?? 'Rectangle'), String(list[1].name));
 
       await row(trendId).locator('.object-name').click();
       check('a click selects it', (await row(trendId).getAttribute('aria-selected')) === 'true');
       await back.waitFor();
-      check('and opens its properties', (await page.locator('.object-props-name').textContent()) === (list[0].name ?? 'Trend line'));
+      check('and opens its properties', (await page.locator('.object-props-name').textContent()) === (list[0].name ?? 'Trend Line'));
       await back.click();
       check('back keeps the selection', (await row(trendId).getAttribute('aria-selected')) === 'true');
       await row(trendId).hover();
@@ -358,7 +358,7 @@ export const drawingManage: Scenario = {
     });
 
     await ctx.step('the Remove menu counts and removes tools, off-chart indicators and everything', async () => {
-      await draw('Lines', 'Trend line', TREND);
+      await draw('Lines', 'Trend Line', TREND);
       const panelWasOpen = (await page.locator('#sidebar').count()) > 0;
       await addIndicatorFromBrowser(page, 'rsi', narrow);
       if (narrow) {
@@ -396,10 +396,10 @@ export const drawingManage: Scenario = {
         await ctx.screenshot('eye-phone-menu');
         await row('Hide all drawings').click();
         await hide.waitFor({ state: 'detached' });
-        check('the drawing tools are off', await rail.getByRole('button', { name: 'Trend line', exact: true }).isDisabled());
+        check('the drawing tools are off', await rail.getByRole('button', { name: 'Trend Line', exact: true }).isDisabled());
         await ctx.screenshot('eye-phone-hidden');
         await reload();
-        check('both hides survive a reload', (await pressed()) && (await dimmed()) === 2 && (await rail.getByRole('button', { name: 'Trend line', exact: true }).isDisabled()));
+        check('both hides survive a reload', (await pressed()) && (await dimmed()) === 2 && (await rail.getByRole('button', { name: 'Trend Line', exact: true }).isDisabled()));
         await eye.click();
         check('a click shows everything', !(await pressed()) && (await dimmed()) === 0);
       } else {
@@ -427,7 +427,7 @@ export const drawingManage: Scenario = {
         await is('a click hides the on-chart indicators', true, 'Show onchart indicators', 'Hide onchart indicators');
         check('the two on-chart rows are dimmed and the RSI pane stays', (await dimmed()) === 2 && (await panes()) === 1);
         check('the chart changed', !(await shot()).equals(drawnBefore));
-        check('the drawing is kept and its tools stay on', (await stored()).length === 1 && (await rail.getByRole('button', { name: 'Trend line', exact: true }).isEnabled()));
+        check('the drawing is kept and its tools stay on', (await stored()).length === 1 && (await rail.getByRole('button', { name: 'Trend Line', exact: true }).isEnabled()));
         await away();
         await ctx.screenshot('eye-indicators-hidden');
 
@@ -452,7 +452,7 @@ export const drawingManage: Scenario = {
         await hide.waitFor({ state: 'detached' });
         check('picking closes the menu and refocuses the eye', await focused(eye));
         await is('both are hidden and drawings are the target', true, 'Show onchart indicators and drawings', 'Hide all drawings');
-        check('the drawing tools are off', await rail.getByRole('button', { name: 'Trend line', exact: true }).isDisabled());
+        check('the drawing tools are off', await rail.getByRole('button', { name: 'Trend Line', exact: true }).isDisabled());
         await away();
         await ctx.screenshot('eye-both-hidden');
 
@@ -584,10 +584,10 @@ export const drawingManage: Scenario = {
     const body = mid(ta, tb);
 
     await ctx.step('draw a trend line and right-click it: the menu has its title and every action', async () => {
-      await draw('Lines', 'Trend line', TREND);
+      await draw('Lines', 'Trend Line', TREND);
       check('one trend line', (await stored()).length === 1);
       await rightClick(body);
-      check('titled by the tool', (await menu.getAttribute('aria-label')) === 'Trend line');
+      check('titled by the tool', (await menu.getAttribute('aria-label')) === 'Trend Line');
       const names = (await menu.getByRole('menuitem').allTextContents()).join(',');
       check('every action listed', names === 'Settings,Rename,Clone,Copy,Lock,Hide,Bring to front,Bring forward,Send backward,Send to back,Delete', names);
       await ctx.screenshot('menu');
@@ -672,22 +672,22 @@ export const drawingManage: Scenario = {
     await ctx.step('Stay in drawing mode: two trend lines in a row, Escape and a Measure return to the cursor', async () => {
       await sw('Stay in drawing mode');
       check('Stay pressed', (await sw('Stay in drawing mode', 'state')) === 'true');
-      await pickTool('Lines', 'Trend line');
+      await pickTool('Lines', 'Trend Line');
       const [a1, a2] = await Promise.all([{ x: 0.1, y: 0.2 }, { x: 0.3, y: 0.3 }].map(at));
       const [b1, b2] = await Promise.all([{ x: 0.1, y: 0.8 }, { x: 0.3, y: 0.7 }].map(at));
       await drag(a1, a2);
       await drag(b1, b2);
       check('two more stored without picking again', await countIs(3));
-      check('Trend line still pressed', (await rail.getByRole('button', { name: 'Trend line', exact: true }).getAttribute('aria-pressed')) === 'true');
+      check('Trend Line still pressed', (await rail.getByRole('button', { name: 'Trend Line', exact: true }).getAttribute('aria-pressed')) === 'true');
       await ctx.screenshot('stay-mode');
       await page.keyboard.press('Escape');
-      check('Escape returns to Cross', (await rail.getByRole('button', { name: 'Cross', exact: true }).getAttribute('aria-pressed')) === 'true');
+      check('Escape returns to Crosshair', (await rail.getByRole('button', { name: 'Crosshair', exact: true }).getAttribute('aria-pressed')) === 'true');
       await undoTo(1);
       await rail.getByRole('button', { name: 'Measure', exact: true }).click();
       await drag(a1, a2);
       await drag(b1, b2);
       check('a Measure stores nothing', await countIs(1));
-      check('the Measure went back to the cursor', (await rail.getByRole('button', { name: 'Cross', exact: true }).getAttribute('aria-pressed')) === 'true');
+      check('the Measure went back to the cursor', (await rail.getByRole('button', { name: 'Crosshair', exact: true }).getAttribute('aria-pressed')) === 'true');
       await sw('Stay in drawing mode');
       check('Stay off', (await sw('Stay in drawing mode', 'state')) === 'false');
       await page.keyboard.press('Escape');
@@ -712,7 +712,7 @@ export const drawingManage: Scenario = {
         return v === 'true';
       };
       const trend = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
-        await pickTool('Lines', 'Trend line');
+        await pickTool('Lines', 'Trend Line');
         await drag(from, to);
         const list = await stored();
         return list[list.length - 1].anchors;

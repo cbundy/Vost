@@ -13,7 +13,7 @@ export const drawingText: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Text and Anchored text: type a three-line note (Enter adds a line, Ctrl+Enter commits) that wraps in the editor, restyle it on the Text tab (bold, centred; one undo step), place Anchored text and check it keeps its spot on the pane through a pan, a zoom and a timeframe change, drag it and read X %/Y % on the Coordinates tab, undo, redo and reload; at 360 px both are typed with touch',
+    'Text and Anchored Text: type a three-line note (Enter adds a line, Ctrl+Enter commits) that wraps in the editor, restyle it on the Text tab (bold, centred; one undo step), place Anchored Text and check it keeps its spot on the pane through a pan, a zoom and a timeframe change, drag it and read X %/Y % on the Coordinates tab, undo, redo and reload; at 360 px both are typed with touch',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -114,8 +114,8 @@ export const drawingText: Scenario = {
     }
 
     const PIN = { x: 0.55, y: 0.45 };
-    await ctx.step('Anchored text: place it, with a line of text', async () => {
-      await place('Anchored text', PIN);
+    await ctx.step('Anchored Text: place it, with a line of text', async () => {
+      await place('Anchored Text', PIN);
       await page.keyboard.type('pinned on the pane');
       await page.keyboard.press('Enter');
       await page.keyboard.type('second line');
@@ -136,7 +136,7 @@ export const drawingText: Scenario = {
         const a = (await stored()).find((x) => x.tool === 'anchoredText')!.anchors[0];
         return { a, x: b.x + b.width * a.time, y: b.y + b.height * a.price };
       };
-      await ctx.step('pan, zoom and a timeframe change leave Anchored text where it was', async () => {
+      await ctx.step('pan, zoom and a timeframe change leave Anchored Text where it was', async () => {
         const first = await spot();
         const b = await box();
         const y = b.y + b.height * 0.9;
@@ -194,7 +194,7 @@ export const drawingText: Scenario = {
       check('both tools and their text survived', list.length === 2 && list[0].text!.split('\n').length === 3 && list[1].text!.split('\n').length === 2);
       const b = await box();
       const a = list[1].anchors[0];
-      check('Anchored text still answers at its spot', (await cursorAt({ x: b.x + b.width * a.time + 15, y: b.y + b.height * a.price + 10 })) === 'pointer');
+      check('Anchored Text still answers at its spot', (await cursorAt({ x: b.x + b.width * a.time + 15, y: b.y + b.height * a.price + 10 })) === 'pointer');
       await ctx.screenshot('reloaded');
     });
 

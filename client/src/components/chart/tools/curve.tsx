@@ -69,7 +69,7 @@ export const curve: DrawingTool = curveTool(
 
 export const doubleCurve: DrawingTool = curveTool(
   'doubleCurve',
-  'Double curve',
+  'Double Curve',
   2,
   <Svg>
     <path d="M4 18C10 18 8 6 14 6S18 12 20 6" />

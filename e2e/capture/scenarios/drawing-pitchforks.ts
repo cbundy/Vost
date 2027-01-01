@@ -9,9 +9,9 @@ type Pt = { x: number; y: number };
 /** The four pitchfork tools: label, stored id, where (canvas fractions) each is placed, clear of the others, and how it is drawn with a mouse. */
 const TOOLS = [
   { label: 'Pitchfork', id: 'pitchfork', how: 'clicks', at: [{ x: 0.05, y: 0.8 }, { x: 0.15, y: 0.5 }, { x: 0.25, y: 0.65 }] },
-  { label: 'Schiff pitchfork', id: 'schiffPitchfork', how: 'drag then click', at: [{ x: 0.3, y: 0.85 }, { x: 0.4, y: 0.55 }, { x: 0.5, y: 0.7 }] },
-  { label: 'Modified Schiff pitchfork', id: 'modifiedSchiffPitchfork', how: 'clicks', at: [{ x: 0.55, y: 0.35 }, { x: 0.65, y: 0.1 }, { x: 0.75, y: 0.25 }] },
-  { label: 'Inside pitchfork', id: 'insidePitchfork', how: 'drag then click', at: [{ x: 0.05, y: 0.35 }, { x: 0.15, y: 0.1 }, { x: 0.27, y: 0.22 }] },
+  { label: 'Schiff Pitchfork', id: 'schiffPitchfork', how: 'drag then click', at: [{ x: 0.3, y: 0.85 }, { x: 0.4, y: 0.55 }, { x: 0.5, y: 0.7 }] },
+  { label: 'Modified Schiff Pitchfork', id: 'modifiedSchiffPitchfork', how: 'clicks', at: [{ x: 0.55, y: 0.35 }, { x: 0.65, y: 0.1 }, { x: 0.75, y: 0.25 }] },
+  { label: 'Inside Pitchfork', id: 'insidePitchfork', how: 'drag then click', at: [{ x: 0.05, y: 0.35 }, { x: 0.15, y: 0.1 }, { x: 0.27, y: 0.22 }] },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 

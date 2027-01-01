@@ -8,11 +8,11 @@ type Pt = { x: number; y: number };
 
 /** The five Fibonacci tools: label, stored id, where (canvas fractions) each is placed, clear of the others, the level to turn off and the setting to change. */
 const TOOLS = [
-  { label: 'Fib time zone', id: 'fibTimeZone', at: [{ x: 0.02, y: 0.6 }, { x: 0.03, y: 0.4 }], level: '2', text: 'Show labels' },
-  { label: 'Fib speed resistance fan', id: 'fibSpeedFan', at: [{ x: 0.18, y: 0.85 }, { x: 0.4, y: 0.6 }], level: '0.382', text: 'Left labels' },
-  { label: 'Fib circles', id: 'fibCircles', at: [{ x: 0.66, y: 0.3 }, { x: 0.7, y: 0.45 }], level: '0.618', text: 'Show labels' },
-  { label: 'Fib spiral', id: 'fibSpiral', at: [{ x: 0.2, y: 0.25 }, { x: 0.26, y: 0.2 }], toggle: 'Counter-clockwise' },
-  { label: 'Fib speed resistance arcs', id: 'fibSpeedArcs', at: [{ x: 0.84, y: 0.85 }, { x: 0.96, y: 0.7 }], level: '0.5', text: 'Show labels' },
+  { label: 'Fib Time Zone', id: 'fibTimeZone', at: [{ x: 0.02, y: 0.6 }, { x: 0.03, y: 0.4 }], level: '2', text: 'Show labels' },
+  { label: 'Fib Speed Resistance Fan', id: 'fibSpeedFan', at: [{ x: 0.18, y: 0.85 }, { x: 0.4, y: 0.6 }], level: '0.382', text: 'Left labels' },
+  { label: 'Fib Circles', id: 'fibCircles', at: [{ x: 0.66, y: 0.3 }, { x: 0.7, y: 0.45 }], level: '0.618', text: 'Show labels' },
+  { label: 'Fib Spiral', id: 'fibSpiral', at: [{ x: 0.2, y: 0.25 }, { x: 0.26, y: 0.2 }], toggle: 'Counter-clockwise' },
+  { label: 'Fib Speed Resistance Arcs', id: 'fibSpeedArcs', at: [{ x: 0.84, y: 0.85 }, { x: 0.96, y: 0.7 }], level: '0.5', text: 'Show labels' },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -72,7 +72,7 @@ export const drawingFib: Scenario = {
 
     if (!narrow) {
       await ctx.step('click-click placement shows a live preview, and Escape cancels', async () => {
-        await pickTool('Fib circles');
+        await pickTool('Fib Circles');
         const [a, b] = await Promise.all(TOOLS[2].at.map(at));
         await page.mouse.click(a.x, a.y);
         await page.mouse.move(b.x, b.y, { steps: 8 });

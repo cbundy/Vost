@@ -101,7 +101,7 @@ describe('ranking', () => {
 
   it('finds commands by what is typed', async () => {
     const { rankCommands, all } = await setup();
-    expect(rankCommands('line', all)[0].label).toBe('Trend line');
+    expect(rankCommands('line', all)[0].label).toBe('Trend Line');
     const charts = rankCommands('charts', all);
     expect(charts[0].id).toBe('page:charts');
     expect(charts.length).toBeGreaterThan(1);

@@ -7,7 +7,7 @@ import type { DrawingTool } from './types';
 /** A golden spiral around point 1 that passes through point 2. */
 export const fibSpiral: DrawingTool = {
   id: 'fibSpiral',
-  label: 'Fib spiral',
+  label: 'Fib Spiral',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

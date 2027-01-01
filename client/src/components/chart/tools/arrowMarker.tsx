@@ -10,7 +10,7 @@ import type { DrawingTool } from './types';
 /** A filled arrow from its tail (first anchor) to its tip (second), with an optional label at the tail. */
 export const arrowMarker: DrawingTool = {
   id: 'arrowMarker',
-  label: 'Arrow marker',
+  label: 'Arrow Marker',
   group: 'arrows',
   section: 'Arrows',
   icon: (

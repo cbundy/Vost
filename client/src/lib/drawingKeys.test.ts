@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRAWING_TOOL_KEYS, drawingKeyAction, toolShortcutLetter, type DrawingKeyContext, type KeyLike } from './drawingKeys';
+import { DRAWING_TOOL_KEYS, drawingKeyAction, toolShortcut, type DrawingKeyContext, type KeyLike } from './drawingKeys';
 
 const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
 const ctx = (over: Partial<DrawingKeyContext> = {}): DrawingKeyContext => ({ active: true, editable: false, dragging: false, hasSelection: true, ...over });
@@ -108,8 +108,40 @@ describe('Alt tool shortcuts', () => {
     expect(drawingKeyAction(key('z', { altKey: true, code: 'KeyZ' }), ctx())).toBeNull();
   });
 
-  it('names the letter of each tool in the table', () => {
-    for (const [code, tool] of Object.entries(DRAWING_TOOL_KEYS)) expect(toolShortcutLetter(tool)).toBe(code.slice(3));
-    expect(toolShortcutLetter('ray')).toBeNull();
+  it('names the chord of each tool in the table', () => {
+    for (const { code, shift, tool } of DRAWING_TOOL_KEYS) expect(toolShortcut(tool)).toEqual(['Alt', ...(shift ? ['Shift'] : []), code.slice(3)]);
+    expect(toolShortcut('rectangle')).toEqual(['Alt', 'Shift', 'R']);
+    expect(toolShortcut('ray')).toBeNull();
+  });
+});
+
+describe('Alt tool shortcuts for Fibonacci, Brush, Note and Rectangle', () => {
+  const tools = [
+    ['f', 'KeyF', 'ƒ', false, 'fibRetracement'],
+    ['b', 'KeyB', '∫', false, 'brush'],
+    ['n', 'KeyN', '˜', false, 'note'],
+    ['R', 'KeyR', '‰', true, 'rectangle'],
+  ] as const;
+
+  it.each(tools)('Alt with %s picks its tool by the physical key', (letter, code, symbol, shiftKey, tool) => {
+    expect(drawingKeyAction(key(letter, { altKey: true, shiftKey, code }), ctx())).toBe(`tool:${tool}`);
+    expect(drawingKeyAction(key(symbol, { altKey: true, shiftKey, code }), ctx({ hasSelection: false }))).toBe(`tool:${tool}`);
+    expect(drawingKeyAction(key(letter, { altKey: true, shiftKey }), ctx())).toBe(`tool:${tool}`); // no code: the key stands in
+    expect(drawingKeyAction(key('t', { altKey: true, shiftKey, code }), ctx())).toBe(`tool:${tool}`); // the code wins over the typed letter
+  });
+
+  it.each(tools)('%s picks nothing with the other Shift state, with Ctrl or Cmd, or where drawing keys are off', (letter, code, _symbol, shiftKey, tool) => {
+    const e = key(letter, { altKey: true, shiftKey, code });
+    expect(drawingKeyAction({ ...e, shiftKey: !shiftKey }, ctx())).toBeNull();
+    expect(drawingKeyAction({ ...e, ctrlKey: true }, ctx())).toBeNull();
+    expect(drawingKeyAction({ ...e, metaKey: true }, ctx())).toBeNull();
+    expect(drawingKeyAction({ ...e, altKey: false }, ctx())).not.toBe(`tool:${tool}`);
+    for (const over of [{ active: false }, { editable: true }, { dragging: true }]) expect(drawingKeyAction(e, ctx(over))).toBeNull();
+  });
+
+  it('gives Alt+Shift with a letter listed without Shift nothing', () => {
+    for (const { code, shift } of DRAWING_TOOL_KEYS) {
+      if (!shift) expect([code, drawingKeyAction(key(code.slice(3), { altKey: true, shiftKey: true, code }), ctx())]).toEqual([code, null]);
+    }
   });
 });

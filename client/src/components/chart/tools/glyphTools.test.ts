@@ -19,9 +19,9 @@ function recorder() {
 const c = { x: 200, y: 150 };
 
 describe('glyph tools', () => {
-  it('are the Emojis, Icons and Stickers tools of the Text family with one anchor each, last before the measure', () => {
+  it('are the Emoji, Icons and Stickers tools of the Text family with one anchor each, last before the measure', () => {
     expect(glyphTools.map((t) => t.id)).toEqual(['emoji', 'icon', 'sticker']);
-    expect(glyphTools.map((t) => t.label)).toEqual(['Emojis', 'Icons', 'Stickers']);
+    expect(glyphTools.map((t) => t.label)).toEqual(['Emoji', 'Icons', 'Stickers']);
     for (const t of glyphTools) {
       expect(t.group).toBe('text');
       expect(t.section).toBe('Content');

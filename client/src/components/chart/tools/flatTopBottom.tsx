@@ -14,7 +14,7 @@ const shape = ([a, b, c]: Pt[]): { sloped: [Pt, Pt]; flat: [Pt, Pt]; poly: Pt[] 
 /** A sloped edge from two anchors and a flat edge at the third anchor's price, filled between. */
 export const flatTopBottom: DrawingTool = {
   id: 'flatTopBottom',
-  label: 'Flat top/bottom',
+  label: 'Flat Top/Bottom',
   group: 'lines',
   section: 'Channels',
   icon: (

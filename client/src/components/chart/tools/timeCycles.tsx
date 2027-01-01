@@ -20,7 +20,7 @@ function arcs(pts: Pt[], view: ToolView): Arc[] {
 /** A row of half arcs, each as wide as the distance between the points, on point 1's price line. */
 export const timeCycles: DrawingTool = {
   id: 'timeCycles',
-  label: 'Time cycles',
+  label: 'Time Cycles',
   group: 'patterns',
   section: 'Cycles',
   icon: (

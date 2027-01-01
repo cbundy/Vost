@@ -8,33 +8,33 @@ ok   360x740: Cursor selected no text
 ok   360x740: the Lines flyout is inside the 360x740 window - {"x":55,"y":19,"width":241,"height":713}
 ok   360x740: Lines picked nothing
 ok   360x740: Lines selected no text
-ok   360x740: the Fibonacci and Gann flyout is inside the 360x740 window - {"x":55,"y":123,"width":253,"height":609}
+ok   360x740: the Fibonacci and Gann flyout is inside the 360x740 window - {"x":55,"y":123,"width":283,"height":609}
 ok   360x740: Fibonacci and Gann picked nothing
 ok   360x740: Fibonacci and Gann selected no text
-ok   360x740: the Patterns flyout is inside the 360x740 window - {"x":55,"y":127,"width":251,"height":605}
+ok   360x740: the Patterns flyout is inside the 360x740 window - {"x":55,"y":127,"width":229,"height":605}
 ok   360x740: Patterns picked nothing
 ok   360x740: Patterns selected no text
-ok   360x740: the Forecasting flyout is inside the 360x740 window - {"x":55,"y":199,"width":255,"height":533}
+ok   360x740: the Forecasting flyout is inside the 360x740 window - {"x":55,"y":199,"width":259,"height":533}
 ok   360x740: Forecasting picked nothing
 ok   360x740: Forecasting selected no text
-ok   360x740: the Brush flyout is inside the 360x740 window - {"x":55,"y":331,"width":160,"height":118}
+ok   360x740: the Brush flyout is inside the 360x740 window - {"x":55,"y":331,"width":180,"height":118}
 ok   360x740: Brush picked nothing
 ok   360x740: Brush selected no text
-ok   360x740: the Shapes flyout is inside the 360x740 window - {"x":55,"y":339,"width":197,"height":393}
+ok   360x740: the Shapes flyout is inside the 360x740 window - {"x":55,"y":339,"width":238,"height":393}
 ok   360x740: Shapes picked nothing
 ok   360x740: Shapes selected no text
-ok   360x740: the Arrows flyout is inside the 360x740 window - {"x":55,"y":419,"width":199,"height":217}
+ok   360x740: the Arrows flyout is inside the 360x740 window - {"x":55,"y":419,"width":209,"height":217}
 ok   360x740: Arrows picked nothing
 ok   360x740: Arrows selected no text
-ok   360x740: the Text flyout is inside the 360x740 window - {"x":55,"y":127,"width":181,"height":605}
+ok   360x740: the Text flyout is inside the 360x740 window - {"x":55,"y":127,"width":183,"height":605}
 ok   360x740: Text picked nothing
 ok   360x740: Text selected no text
 ok   360x740: a long press on a rail button leaves no browser menu
 ok   360x740: Ray is on the Lines button and pressed
-ok   360x740: back to Trend line
+ok   360x740: back to Trend Line
 ok   360x740: Measure is pressed
 ok   360x740: Measure opens no list
-ok   360x740: Escape returns to Cross
+ok   360x740: Escape returns to Crosshair
 ok   360x740: the magnet menu is inside the 360x740 window - {"x":55,"y":564,"width":160,"height":118}
 ok   360x740: the long press did not toggle the magnet
 ok   360x740: the Hide menu is inside the 360x740 window - {"x":55,"y":503,"width":206,"height":82}
@@ -69,33 +69,33 @@ ok   390x844: Cursor selected no text
 ok   390x844: the Lines flyout is inside the 390x844 window - {"x":55,"y":123,"width":241,"height":713}
 ok   390x844: Lines picked nothing
 ok   390x844: Lines selected no text
-ok   390x844: the Fibonacci and Gann flyout is inside the 390x844 window - {"x":55,"y":199,"width":253,"height":609}
+ok   390x844: the Fibonacci and Gann flyout is inside the 390x844 window - {"x":55,"y":199,"width":283,"height":609}
 ok   390x844: Fibonacci and Gann picked nothing
 ok   390x844: Fibonacci and Gann selected no text
-ok   390x844: the Patterns flyout is inside the 390x844 window - {"x":55,"y":231,"width":251,"height":605}
+ok   390x844: the Patterns flyout is inside the 390x844 window - {"x":55,"y":231,"width":229,"height":605}
 ok   390x844: Patterns picked nothing
 ok   390x844: Patterns selected no text
-ok   390x844: the Forecasting flyout is inside the 390x844 window - {"x":55,"y":287,"width":255,"height":533}
+ok   390x844: the Forecasting flyout is inside the 390x844 window - {"x":55,"y":287,"width":259,"height":533}
 ok   390x844: Forecasting picked nothing
 ok   390x844: Forecasting selected no text
-ok   390x844: the Brush flyout is inside the 390x844 window - {"x":55,"y":331,"width":160,"height":118}
+ok   390x844: the Brush flyout is inside the 390x844 window - {"x":55,"y":331,"width":180,"height":118}
 ok   390x844: Brush picked nothing
 ok   390x844: Brush selected no text
-ok   390x844: the Shapes flyout is inside the 390x844 window - {"x":55,"y":375,"width":197,"height":393}
+ok   390x844: the Shapes flyout is inside the 390x844 window - {"x":55,"y":375,"width":238,"height":393}
 ok   390x844: Shapes picked nothing
 ok   390x844: Shapes selected no text
-ok   390x844: the Arrows flyout is inside the 390x844 window - {"x":55,"y":419,"width":199,"height":217}
+ok   390x844: the Arrows flyout is inside the 390x844 window - {"x":55,"y":419,"width":209,"height":217}
 ok   390x844: Arrows picked nothing
 ok   390x844: Arrows selected no text
-ok   390x844: the Text flyout is inside the 390x844 window - {"x":55,"y":231,"width":181,"height":605}
+ok   390x844: the Text flyout is inside the 390x844 window - {"x":55,"y":231,"width":183,"height":605}
 ok   390x844: Text picked nothing
 ok   390x844: Text selected no text
 ok   390x844: a long press on a rail button leaves no browser menu
 ok   390x844: Ray is on the Lines button and pressed
-ok   390x844: back to Trend line
+ok   390x844: back to Trend Line
 ok   390x844: Measure is pressed
 ok   390x844: Measure opens no list
-ok   390x844: Escape returns to Cross
+ok   390x844: Escape returns to Crosshair
 ok   390x844: the magnet menu is inside the 390x844 window - {"x":55,"y":564,"width":160,"height":118}
 ok   390x844: the long press did not toggle the magnet
 ok   390x844: the Hide menu is inside the 390x844 window - {"x":55,"y":696,"width":206,"height":82}

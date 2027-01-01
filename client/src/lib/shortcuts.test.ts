@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { getTool } from '../components/chart/tools';
 import { drawingKeyAction, type KeyLike } from './drawingKeys';
+import { allEntries } from './drawingRail';
 import { helpKeyAction } from './helpKey';
 import { layoutKeyAction } from './layoutKeys';
 import { paletteKeyAction } from './paletteKey';
@@ -65,8 +67,16 @@ describe('keyboard shortcut list', () => {
   it('lists the Alt tool shortcuts under Chart and drawings', () => {
     const alt = SHORTCUTS.filter((s) => s.chords.some((c) => c[0] === 'Alt'));
     expect(alt.map((s) => [s.group, s.label, s.chords[0].join('+')])).toEqual(
-      [['Trend line', 't'], ['Horizontal line', 'h'], ['Horizontal ray', 'j'], ['Vertical line', 'v'], ['Cross line', 'c']].map(([label, k]) => ['Chart and drawings', label, `Alt+${k}`]),
+      [['Trend Line', 't'], ['Horizontal Line', 'h'], ['Horizontal Ray', 'j'], ['Vertical Line', 'v'], ['Cross Line', 'c'], ['Fibonacci Retracement', 'f'], ['Brush', 'b'], ['Rectangle', 'Shift+r'], ['Note', 'n']].map(([label, k]) => ['Chart and drawings', label, `Alt+${k}`]),
     );
+  });
+
+  it('labels each tool row with the tool\u2019s own label, in toolbar order', () => {
+    const toolbar = allEntries();
+    const rows = SHORTCUTS.flatMap((s) => (s.handler === 'drawing' && s.action.startsWith('tool:') ? [{ id: s.action.slice('tool:'.length), label: s.label }] : []));
+    expect(rows.map((r) => r.label)).toEqual(rows.map((r) => getTool(r.id)!.label));
+    const order = rows.map((r) => toolbar.findIndex((e) => e.key === r.id));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it('shows Ctrl as Cmd on a Mac', () => {

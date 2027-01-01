@@ -58,7 +58,7 @@ export const priceScale: Scenario = {
     await ctx.waitForChart();
 
     await ctx.step('draw a trend line', async () => {
-      await pickTool('Lines', 'Trend line');
+      await pickTool('Lines', 'Trend Line');
       const b = await box();
       const a = { x: b.x + b.width * 0.12, y: b.y + b.height * 0.7 };
       const z = { x: b.x + b.width * 0.5, y: b.y + b.height * 0.4 };
@@ -163,7 +163,7 @@ export const priceScale: Scenario = {
           const b = await box();
           const y = b.y + b.height * 0.25;
           const before = (await stored()).length;
-          await pickTool('Lines', 'Horizontal ray');
+          await pickTool('Lines', 'Horizontal Ray');
           await page.mouse.click(b.x + b.width * 0.8, y);
           const list = await stored();
           check(`${id}: ray stored`, list.length === before + 1);

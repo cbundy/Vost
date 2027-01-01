@@ -16,15 +16,15 @@ A button with a small triangle in its corner has a list or menu behind it: point
 
 Each button shows the tool you used last from its family (the first one at first). Click it to pick that tool. The button is pressed while the current tool is in its family. From the top, the families and the headings of their lists are:
 
-- **Cursor**: Cross, Arrow, Dot and Eraser.
+- **Cursor**: Crosshair, Arrow, Dot and Eraser.
 - **Lines**: Lines, Channels and Pitchforks.
 - **Fibonacci and Gann**: Fibonacci and Gann.
 - **Patterns**: Chart patterns, Elliott waves and Cycles.
 - **Forecasting**: Forecasting, Volume-based and Ranges.
 - **Brush**: Brush, Highlighter and Path.
 - **Shapes**: Shapes and Curves.
-- **Arrows**: Arrow marker, Arrow, Arrow mark up, Arrow mark down and Flag mark.
-- **Text**: Text and notes, Labels and Content (Image, Emojis, Icons and Stickers; see [Text and notes](drawing-annotations.md#icons-emojis-and-stickers)).
+- **Arrows**: Arrow Marker, Arrow, Arrow Mark Top, Arrow Mark Bottom and Flag Mark.
+- **Text**: Text and notes, Labels and Content (Image, Emoji, Icons and Stickers; see [Text and notes](drawing-annotations.md#icons-emojis-and-stickers)).
 
 ![Each family's list](../evidence/drawing-rail/drawing-rail-families.png)
 
@@ -40,11 +40,15 @@ These pick a tool on the active chart (the one the top bar acts on). They do not
 
 | Keys | Tool |
 | --- | --- |
-| **Alt+T** | Trend line |
-| **Alt+H** | Horizontal line |
-| **Alt+J** | Horizontal ray |
-| **Alt+V** | Vertical line |
-| **Alt+C** | Cross line |
+| **Alt+T** | Trend Line |
+| **Alt+H** | Horizontal Line |
+| **Alt+J** | Horizontal Ray |
+| **Alt+V** | Vertical Line |
+| **Alt+C** | Cross Line |
+| **Alt+F** | Fibonacci Retracement |
+| **Alt+B** | Brush |
+| **Alt+Shift+R** | Rectangle |
+| **Alt+N** | Note |
 
 From the keyboard: **ArrowUp** and **ArrowDown** move (wrapping), **Home** and **End** jump, **Enter** or **Space** picks, **F** stars or unstars the tool in focus, and **Escape** or **ArrowLeft** closes the list and puts focus back on the family's button.
 
@@ -56,49 +60,49 @@ Click the star beside a tool to favourite it; the list stays open. Favourites sh
 
 ## Tools
 
-- **Cursor**: select, move and resize drawings. **Cross** is the usual crosshair. **Dot** and **Arrow** hide the crosshair lines (the price and time labels stay) and show a small dot or the plain arrow instead. The kind you pick is remembered.
+- **Cursor**: select, move and resize drawings. **Crosshair** draws the usual crosshair lines. **Dot** and **Arrow** hide the crosshair lines (the price and time labels stay) and show a small dot or the plain arrow instead. The kind you pick is remembered.
 - **Eraser**: a press on a drawing deletes it (one undo step), a press on empty chart does nothing, and the pointer over a drawing shows it will be erased. It is off while drawings are hidden. Escape goes back to the cursor.
-- **Trend line**, **Ray**, **Info line**, **Extended line**, **Trend angle**, **Rectangle** and **Fibonacci retracement**: pick a tool, then click two points on the chart (or press, drag and release, while [Drag to place points](#drawing-options) is on). The info line labels its price change, bars, angle and distance, the extended line continues both ways to the edge of the chart, and the trend angle draws an arc with its angle in degrees and a dotted horizontal from the first point.
-- **Fib time zone**, **Fib speed resistance fan**, **Fib circles**, **Fib spiral** and **Fib speed resistance arcs**: two points each, like the retracement. **Trend-based fib extension**, **Fib channel**, **Trend-based fib time**, **Fib wedge** and **Pitchfan** take three points, like the pitchforks (see [Fibonacci tools](drawing-fib-gann.md)).
-- **Gann box**, **Gann square fixed**, **Gann square** and **Gann fan**: two points each, under the Gann heading of the same family (see [Fibonacci and Gann tools](drawing-fib-gann.md#gann-tools)).
-- **XABCD pattern**, **Cypher pattern**, **ABCD pattern**, **Head and shoulders**, **Triangle pattern** and **Three drives**: click four to seven points one by one (see [Chart patterns](drawing-patterns.md)).
-- **Elliott impulse wave** (6 points), **Elliott correction wave** (4), **Elliott triangle wave** (6), **Elliott double combo wave** (4) and **Elliott triple combo wave** (6): click the points one by one (see [Elliott waves](drawing-patterns.md#elliott-waves)).
-- **Cyclic lines**, **Time cycles** and **Sine line**: click two points, like a trend line; the pattern repeats across the chart (see [Cycle tools](drawing-patterns.md#cycle-tools)).
-- **Long position** and **Short position** (the Forecasting section of the Forecasting list): one click places an entry with a target and a stop zone, and the risk, quantity and profit or loss (see [Forecasting and measuring tools](drawing-forecast.md#positions)).
+- **Trend Line**, **Ray**, **Info Line**, **Extended Line**, **Trend Angle**, **Rectangle** and **Fibonacci Retracement**: pick a tool, then click two points on the chart (or press, drag and release, while [Drag to place points](#drawing-options) is on). The info line labels its price change, bars, angle and distance, the extended line continues both ways to the edge of the chart, and the trend angle draws an arc with its angle in degrees and a dotted horizontal from the first point.
+- **Fib Time Zone**, **Fib Speed Resistance Fan**, **Fib Circles**, **Fib Spiral** and **Fib Speed Resistance Arcs**: two points each, like the retracement. **Trend-Based Fib Extension**, **Fib Channel**, **Trend-Based Fib Time**, **Fib Wedge** and **Pitchfan** take three points, like the pitchforks (see [Fibonacci tools](drawing-fib-gann.md)).
+- **Gann Box**, **Gann Square Fixed**, **Gann Square** and **Gann Fan**: two points each, under the Gann heading of the same family (see [Fibonacci and Gann tools](drawing-fib-gann.md#gann-tools)).
+- **XABCD Pattern**, **Cypher Pattern**, **ABCD Pattern**, **Head and Shoulders**, **Triangle Pattern** and **Three Drives Pattern**: click four to seven points one by one (see [Chart patterns](drawing-patterns.md)).
+- **Elliott Impulse Wave** (6 points), **Elliott Correction Wave** (4), **Elliott Triangle Wave** (6), **Elliott Double Combo** (4) and **Elliott Triple Combo** (6): click the points one by one (see [Elliott waves](drawing-patterns.md#elliott-waves)).
+- **Cyclic Lines**, **Time Cycles** and **Sine Line**: click two points, like a trend line; the pattern repeats across the chart (see [Cycle tools](drawing-patterns.md#cycle-tools)).
+- **Long Position** and **Short Position** (the Forecasting section of the Forecasting list): one click places an entry with a target and a stop zone, and the risk, quantity and profit or loss (see [Forecasting and measuring tools](drawing-forecast.md#positions)).
 - **Forecast** and **Projection** (the Forecasting section, after the positions): a forecast is a line from a source to a target that shows Success or Failure once the target time is reached; a projection is a leg and a projection from one point with an arc and the projection as a percent of the leg (see [Forecasting and measuring tools](drawing-forecast.md#forecast)).
-- **Bars pattern** and **Ghost feed** (the Forecasting section, after the projection): a bars pattern copies a run of bars and shows it ahead, normal, mirrored or flipped; a ghost feed is bars drawn by hand into the future (see [Forecasting and measuring tools](drawing-forecast.md#bars-pattern)).
-- **Horizontal line**, **Horizontal ray**, **Vertical line** and **Cross line**: pick a tool and click once. The horizontal ray runs from the point to the right edge, the vertical line spans the full height and the cross line is a horizontal and a vertical line through the point. A vertical line only moves in time: dragging it keeps its price.
-- **Parallel channel**, **Regression trend**, **Flat top/bottom** and **Disjoint channel** (the Channels section of the Lines list):
-  - Parallel channel takes three points. The first two set a line, the third sets how far the second, parallel line is from it. A dashed middle line and a fill sit between them, and both lines can extend left and right. Dragging an end keeps the lines parallel; the handle in the middle of the second line sets the gap.
-  - Regression trend takes two points. It fits a straight line to the chosen price (close, open, high, low, hl2, hlc3 or ohlc4) of the bars between them, and draws a line above and below it at the chosen number of standard deviations (2 to begin with), with a fill. It follows the bars as they change and can extend left and right. With fewer than two bars between the points it draws nothing.
-  - Flat top/bottom takes three points: a sloped edge from the first two and a flat edge at the third point's price, filled between.
-  - Disjoint channel takes three points: a first edge from the first two, and a second edge that starts at the third and mirrors the first edge's rise, so the two edges are not parallel. They are filled between.
+- **Bar Pattern** and **Ghost Feed** (the Forecasting section, after the projection): a bar pattern copies a run of bars and shows it ahead, normal, mirrored or flipped; a ghost feed is bars drawn by hand into the future (see [Forecasting and measuring tools](drawing-forecast.md#bar-pattern)).
+- **Horizontal Line**, **Horizontal Ray**, **Vertical Line** and **Cross Line**: pick a tool and click once. The horizontal ray runs from the point to the right edge, the vertical line spans the full height and the cross line is a horizontal and a vertical line through the point. A vertical line only moves in time: dragging it keeps its price.
+- **Parallel Line**, **Regression Trend**, **Flat Top/Bottom** and **Disjoint Channel** (the Channels section of the Lines list):
+  - Parallel Line takes three points. The first two set a line, the third sets how far the second, parallel line is from it. A dashed middle line and a fill sit between them, and both lines can extend left and right. Dragging an end keeps the lines parallel; the handle in the middle of the second line sets the gap.
+  - Regression Trend takes two points. It fits a straight line to the chosen price (close, open, high, low, hl2, hlc3 or ohlc4) of the bars between them, and draws a line above and below it at the chosen number of standard deviations (2 to begin with), with a fill. It follows the bars as they change and can extend left and right. With fewer than two bars between the points it draws nothing.
+  - Flat Top/Bottom takes three points: a sloped edge from the first two and a flat edge at the third point's price, filled between.
+  - Disjoint Channel takes three points: a first edge from the first two, and a second edge that starts at the third and mirrors the first edge's rise, so the two edges are not parallel. They are filled between.
   - Three-point drawings are placed with three clicks or taps, or press, drag and release for the first two and then a click or tap (with [Drag to place points](#drawing-options) off, clicks or taps only). Each placed point stays, a preview follows the pointer for the next one, and Escape cancels the drawing.
 - **Brush** and **Highlighter** (the Brush list, with Path): press, drag and release to draw a freehand stroke, with a live preview, on a mouse, a pen or one finger (a second finger cancels the stroke and the chart takes the pinch). A stroke that barely moves is not saved and the tool stays picked; Escape cancels one in progress. Strokes are thinned when you let go, to at most 200 points, and follow zoom, pan and timeframe changes.
   - Brush has colour, opacity, width (up to 10), smoothing (0 to 20, 5 to begin with; it only changes how the saved stroke is drawn, so you can change it later) and an optional fill, shown when the stroke ends close to where it started. Highlighter is a wide translucent stroke (yellow, width 20, from 5 to 40) with round ends.
   - A stroke has no point handles: click it to select it, drag it to move the whole stroke, and open Settings with a double-click.
   ![A Brush and a Highlighter stroke, restyled](../evidence/drawing-shapes/drawing-shapes-styled-brushes-desktop.png)
-- **Circle**, **Arrow**, **Arrow marker**, **Arrow mark up**, **Arrow mark down**, **Path**, **Polyline**, **Rotated rectangle**, **Ellipse**, **Triangle**, **Arc**, **Curve** and **Double curve** (the arrows are in the Arrows list, Path is in the Brush list and the others in the Shapes list):
+- **Circle**, **Arrow**, **Arrow Marker**, **Arrow Mark Top**, **Arrow Mark Bottom**, **Path**, **Polyline**, **Rotated Rectangle**, **Ellipse**, **Triangle**, **Arc**, **Curve** and **Double Curve** (the arrows are in the Arrows list, Path is in the Brush list and the others in the Shapes list):
   - Circle takes two points: the centre, then a point on its edge. It stays round at any zoom. Drag the centre handle to move it and the edge handle to change its radius. Its fill is clickable while the fill opacity is above 0.
   - Arrow is a line with an arrow head at its second point (Arrow at end in Settings; the other line settings work too).
-  - Arrow marker takes two points, tail then tip, and draws a filled arrow between them.
-  - Arrow mark up and Arrow mark down take one click. The small arrow always sits on a bar's time, however you place or drag it, and its price is free (the magnet still snaps it to a bar's high, low, open or close).
+  - Arrow Marker takes two points, tail then tip, and draws a filled arrow between them.
+  - Arrow Mark Top and Arrow Mark Bottom take one click. The small arrow always sits on a bar's time, however you place or drag it, and its price is free (the magnet still snaps it to a bar's high, low, open or close).
   - Path and Polyline take any number of points, up to 100. Path is an open line (colour, opacity, width, line style, and an arrow at either end); Polyline is a closed shape with a border and a translucent fill, clickable while the fill opacity is above 0. Click to add each point; a line follows the pointer for the next one. End it with a double-click (double tap on a touch screen), Enter, or a click on the first point (a Polyline closes there). Backspace removes the last point and Escape cancels the whole drawing. Ending with too few points (two for a Path, three for a Polyline) saves nothing. Each point has a handle: drag one to move only it, or drag the line to move them all.
   ![A Path and a Polyline drawn, both selected](../evidence/drawing-shapes/drawing-shapes-selected-both-desktop.png)
-  - **Rotated rectangle**, **Ellipse**, **Triangle**, **Arc**, **Curve** and **Double curve** (after Polyline):
-    - Rotated rectangle takes three points: the first two are one side, the third sets the width. It turns with that side. Drag a side end to move it (the width is kept) or the middle of another side to change only the width, so it stays a rectangle.
+  - **Rotated Rectangle**, **Ellipse**, **Triangle**, **Arc**, **Curve** and **Double Curve** (after Polyline):
+    - Rotated Rectangle takes three points: the first two are one side, the third sets the width. It turns with that side. Drag a side end to move it (the width is kept) or the middle of another side to change only the width, so it stays a rectangle.
     - Ellipse takes three points: the first two are the ends of one axis (it turns with the axis), the third sets the other half-axis. The four axis ends have handles; dragging an end of the first axis keeps the other half-axis.
     - Triangle takes three points, one per corner; each handle moves only its corner.
     - Arc takes three points: the first two are its ends, the third sets how far it bulges, on the third point's side. A fill closes it to its chord. Dragging an end keeps the bulge.
-    - Curve and Double curve take two points, the start and the end. A new curve starts with a bend (an S for the Double curve) and shows handles at its ends and at its control points: drag a control point to reshape it. Curve and Double curve have the Path's line settings, including arrows at either end.
+    - Curve and Double Curve take two points, the start and the end. A new curve starts with a bend (an S for the Double Curve) and shows handles at its ends and at its control points: drag a control point to reshape it. Curve and Double Curve have the Path's line settings, including arrows at either end.
     - The first three and the arc take the Circle's border and fill settings. While you place any of them a preview follows the pointer; Escape cancels.
   ![All the shape tools drawn](../evidence/drawing-shapes/drawing-shapes-all-desktop.png)
   - The arrow marker and the arrow marks carry an optional label: open Settings, Text tab, and type it there (it can be left empty). The label sits at the marker's tail and beyond a mark's tail.
-- **Pitchfork**, **Schiff pitchfork**, **Modified Schiff pitchfork** and **Inside pitchfork** (the Pitchforks section of the Lines list): pick a tool and place three points by clicks or taps, or press, drag and release for the first two and then a click. A median line runs from the first point (Pitchfork), from the middle of the first two points at the first point's time (Schiff), from the middle of the first two points (Modified Schiff) or from the middle of the first two points (Inside, the same origin as Modified Schiff), through the middle of points two and three. Coloured level lines run parallel to the median on both sides, level 1 through points two and three, and a fill sits between neighbouring lines. In the settings, the levels (0.5 and 1 on to begin with) are switched on and off, recoloured, edited, added and removed, the median can be hidden, restyled, the Background turned off, the lines extended backward, and the Style changed to another of the four constructions.
+- **Pitchfork**, **Schiff Pitchfork**, **Modified Schiff Pitchfork** and **Inside Pitchfork** (the Pitchforks section of the Lines list): pick a tool and place three points by clicks or taps, or press, drag and release for the first two and then a click. A median line runs from the first point (Pitchfork), from the middle of the first two points at the first point's time (Schiff), from the middle of the first two points (Modified Schiff) or from the middle of the first two points (Inside, the same origin as Modified Schiff), through the middle of points two and three. Coloured level lines run parallel to the median on both sides, level 1 through points two and three, and a fill sits between neighbouring lines. In the settings, the levels (0.5 and 1 on to begin with) are switched on and off, recoloured, edited, added and removed, the median can be hidden, restyled, the Background turned off, the lines extended backward, and the Style changed to another of the four constructions.
 - A selected line shows its price on the price axis and its time on the time axis.
-- **Text** and **Anchored text**: click the chart and type a note in place. Enter adds a line, Ctrl+Enter (Cmd+Enter) saves, Escape cancels. Double-click a note to edit it. Anchored text keeps its spot on the pane when the chart moves. The same list adds **Note** and **Anchored note** (a pin whose text pops up on hover and stays open after a click), **Callout** (a text box with a pointer to a bar) and **Comment** (a speech bubble). See [Text and notes](drawing-annotations.md).
-- **Anchored VWAP**, **Fixed range volume profile** and **Anchored volume profile** (the Volume-based section of the Forecasting list): the volume-weighted average price with optional bands, and a histogram of traded volume with its point of control and value area. See [Volume-based tools](drawing-volume.md).
-- **Measure**: drag, or click then click, between two points. A pale box (green up, red down) spans the bars from the first to the second, with a dashed line at the start price, a ring at the start and a dot at the end. The card beside the end point shows the price change and percent, then the bars, the elapsed time and the volume traded in them. Both prices and both times are marked on the axes and the rest of the chart is faded. With the Cursor, drag inside the box to move the whole measure, or drag the ring or the dot to change one end. With the Cursor you can also hold **Shift** and drag on empty chart to measure without picking the tool; the measure stays after you let go. It is temporary: never saved and not in undo, and it clears on a press anywhere else on the chart, Escape or a rail pick. To keep a measurement, use **Price range**, **Date range** or **Date and price range**: saved tools in the Ranges section of the Forecasting list (see [Forecasting and measuring tools](drawing-forecast.md#measurers)).
+- **Text** and **Anchored Text**: click the chart and type a note in place. Enter adds a line, Ctrl+Enter (Cmd+Enter) saves, Escape cancels. Double-click a note to edit it. Anchored Text keeps its spot on the pane when the chart moves. The same list adds **Note** and **Anchored Note** (a pin whose text pops up on hover and stays open after a click), **Callout** (a text box with a pointer to a bar) and **Comment** (a speech bubble). See [Text and notes](drawing-annotations.md).
+- **Anchored VWAP**, **Fixed Range Volume Profile** and **Anchored Volume Profile** (the Volume-based section of the Forecasting list): the volume-weighted average price with optional bands, and a histogram of traded volume with its point of control and value area. See [Volume-based tools](drawing-volume.md).
+- **Measure**: drag, or click then click, between two points. A pale box (green up, red down) spans the bars from the first to the second, with a dashed line at the start price, a ring at the start and a dot at the end. The card beside the end point shows the price change and percent, then the bars, the elapsed time and the volume traded in them. Both prices and both times are marked on the axes and the rest of the chart is faded. With the Cursor, drag inside the box to move the whole measure, or drag the ring or the dot to change one end. With the Cursor you can also hold **Shift** and drag on empty chart to measure without picking the tool; the measure stays after you let go. It is temporary: never saved and not in undo, and it clears on a press anywhere else on the chart, Escape or a rail pick. To keep a measurement, use **Price Range**, **Date Range** or **Date and Price Range**: saved tools in the Ranges section of the Forecasting list (see [Forecasting and measuring tools](drawing-forecast.md#measurers)).
 
 ![The line tools](../evidence/drawing-lines/drawing-lines-all-desktop.png)
 
@@ -113,7 +117,7 @@ Click the star beside a tool to favourite it; the list stays open. Favourites sh
 ![An arrow marker with a label, selected](../evidence/drawing-shapes/drawing-shapes-styled-arrowMarker-desktop.png)
 ![The pitchfork tools](../evidence/drawing-pitchforks/drawing-pitchforks-all-desktop.png)
 
-![Fibonacci retracement](../evidence/drawings/drawings-fib-desktop.png)
+![Fibonacci Retracement](../evidence/drawings/drawings-fib-desktop.png)
 
 ![A placed Measure](../evidence/drawing-measure/drawing-measure-up-desktop.png)
 
@@ -179,13 +183,13 @@ With the cursor (no drawing tool picked), press on empty chart, hold still for a
 
 | Draw | You get |
 | --- | --- |
-| A straight line | Trend line |
+| A straight line | Trend Line |
 | A straight line that ends at the right edge | Ray |
-| A level line | Horizontal line, which lands on the high or low of a bar close to it |
-| An upright line | Vertical line |
+| A level line | Horizontal Line, which lands on the high or low of a bar close to it |
+| An upright line | Vertical Line |
 | A box | Rectangle |
 | A loop | Ellipse |
-| A bracket, from one swing to the other | Fibonacci retracement, whose ends land on a swing high or low close to them |
+| A bracket, from one swing to the other | Fibonacci Retracement, whose ends land on a swing high or low close to them |
 | A line with several turns, or a curve | Path |
 | A line with a short hook back at its end | Arrow |
 | A zig-zag over drawings | Nothing: every drawing the zig-zag crosses is deleted, in one undo step |
@@ -202,7 +206,7 @@ With the cursor (no drawing tool picked), press on empty chart, hold still for a
 
 ![A trend line, a rectangle and an ellipse drawn by holding](../evidence/draw-by-holding/draw-by-holding-shapes-desktop.png)
 
-![A bracket read as a Fibonacci retracement](../evidence/draw-by-holding/draw-by-holding-fib-desktop.png)
+![A bracket read as a Fibonacci Retracement](../evidence/draw-by-holding/draw-by-holding-fib-desktop.png)
 
 ![The same stroke after Tab, as a path](../evidence/draw-by-holding/draw-by-holding-tab-desktop.png)
 
@@ -331,24 +335,24 @@ Double-click a drawing (a note opens its text editor instead) to open its settin
 ![The trend line settings](../evidence/drawing-settings/drawing-settings-styled-dialog-desktop.png)
 
 - **Style**: each tool has its own settings, as on TradingView.
-  - Trend line, ray, info line, extended line and trend angle: colour, opacity, width, solid, dashed or dotted, extend left and right, an arrow at either end, and price change, angle, bars and distance (the info line shows them all and the extended line extends both ways to begin with).
-  - Horizontal ray, vertical line and cross line: colour, opacity, width and line style.
-  - Horizontal line: colour, opacity, width, line style, and the price label on the axis with its colour.
-  - Parallel channel, flat top/bottom and disjoint channel: line colour, width and style, fill colour and opacity (parallel channel also a middle line switch and extend left and right).
-  - Regression trend: line colours (base, upper, lower), width and style, fill, extend left and right, the source (close, open, high, low, hl2, hlc3, ohlc4) and the deviation.
+  - Trend Line, Ray, Info Line, Extended Line and Trend Angle: colour, opacity, width, solid, dashed or dotted, extend left and right, an arrow at either end, and price change, angle, bars and distance (the info line shows them all and the extended line extends both ways to begin with).
+  - Horizontal Ray, Vertical Line and Cross Line: colour, opacity, width and line style.
+  - Horizontal Line: colour, opacity, width, line style, and the price label on the axis with its colour.
+  - Parallel Line, Flat Top/Bottom and Disjoint Channel: line colour, width and style, fill colour and opacity (Parallel Line also a middle line switch and extend left and right).
+  - Regression Trend: line colours (base, upper, lower), width and style, fill, extend left and right, the source (close, open, high, low, hl2, hlc3, ohlc4) and the deviation.
   - Rectangle: border colour, width and style, fill colour and opacity, extend left and right.
-  - Fibonacci retracement: edit, add (up to 24), remove, colour and switch off each level, show prices and levels, reverse, extend lines and a background between levels.
-  - Fib time zone, speed resistance fan, circles, spiral, speed resistance arcs, trend-based extension, channel, trend-based time, wedge and pitchfan: their level tables, width, fills and switches, with the level labels on the Text tab (see [Fibonacci tools](drawing-fib-gann.md)).
-  - Gann box, squares and fan: their level, fan and arc tables (each entry on or off, with its own colour), width, fills and the labels on the Text tab (see [Gann tools](drawing-fib-gann.md#gann-tools)).
-  - The chart patterns: line colour, width and style, fill colour and opacity (XABCD, Cypher, Head and shoulders, Triangle pattern; the Triangle pattern also a Background switch), with the label text and the ratio switch (not Head and shoulders or Triangle pattern) on the Text tab (see [Chart patterns](drawing-patterns.md)).
+  - Fibonacci Retracement: edit, add (up to 24), remove, colour and switch off each level, show prices and levels, reverse, extend lines and a background between levels.
+  - Fib Time Zone, Fib Speed Resistance Fan, Fib Circles, Fib Spiral, Fib Speed Resistance Arcs, Trend-Based Fib Extension, Fib Channel, Trend-Based Fib Time, Fib Wedge and Pitchfan: their level tables, width, fills and switches, with the level labels on the Text tab (see [Fibonacci tools](drawing-fib-gann.md)).
+  - Gann Box, Gann Square, Gann Square Fixed and Gann Fan: their level, fan and arc tables (each entry on or off, with its own colour), width, fills and the labels on the Text tab (see [Gann tools](drawing-fib-gann.md#gann-tools)).
+  - The chart patterns: line colour, width and style, fill colour and opacity (XABCD, Cypher, Head and Shoulders, Triangle Pattern; the Triangle Pattern also a Background switch), with the label text and the ratio switch (not Head and Shoulders or Triangle Pattern) on the Text tab (see [Chart patterns](drawing-patterns.md)).
   - The Elliott wave tools: line colour, width and style and the Wave degree that sets the wave labels, with the label text colour and size on the Text tab (see [Elliott waves](drawing-patterns.md#elliott-waves)).
-  - Cyclic lines, Time cycles and Sine line: colour, width and line style; Time cycles also has a background fill with its colour and opacity (see [Cycle tools](drawing-patterns.md#cycle-tools)).
-  - Text, Anchored text, Note, Anchored note, Callout and Comment: background colour and opacity and the border colour (their text settings are on the Text tab); the notes also have a marker colour.
+  - Cyclic Lines, Time Cycles and Sine Line: colour, width and line style; Time Cycles also has a background fill with its colour and opacity (see [Cycle tools](drawing-patterns.md#cycle-tools)).
+  - Text, Anchored Text, Note, Anchored Note, Callout and Comment: background colour and opacity and the border colour (their text settings are on the Text tab); the notes also have a marker colour.
 - **Text**: the text of a note and, for the text tools, its colour, size, bold, italic, alignment and wrapping (see [Text and notes](drawing-annotations.md)). The info line, extended line and trend angle have the text colour and size of their label here; the trend line and ray have no Text tab.
-- **Coordinates**: the price and time (unix seconds) of each point, or for Anchored text and Anchored note their X % and Y % on the pane. A value that is not a number is refused.
+- **Coordinates**: the price and time (unix seconds) of each point, or for Anchored Text and Anchored Note their X % and Y % on the pane. A value that is not a number is refused.
 - **Visibility**: the timeframe kinds (seconds, minutes, hours, days, weeks, months) that show the drawing. A drawing hidden on the current timeframe is neither drawn nor clickable.
 
-![A styled trend line and a Fibonacci retracement with a custom level and a background](../evidence/drawing-settings/drawing-settings-fib-desktop.png)
+![A styled trend line and a Fibonacci Retracement with a custom level and a background](../evidence/drawing-settings/drawing-settings-fib-desktop.png)
 
 **Save as default** keeps the dialog's style as the starting style of that tool for new drawings, and **Reset** returns the drawing to the tool's defaults. A drawing you have not styled looks as it always did and follows the theme.
 

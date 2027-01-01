@@ -29,7 +29,7 @@ function edgeEnds(pts: Pt[], g: { radius: number; end: number }): [Pt, Pt] {
 /** Arcs around A between the edge A-B and the edge towards C, at multiples of the length of A-B. */
 export const fibWedge: DrawingTool = {
   id: 'fibWedge',
-  label: 'Fib wedge',
+  label: 'Fib Wedge',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

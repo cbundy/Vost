@@ -63,6 +63,65 @@ describe('railGroups', () => {
     for (const g of groups) expect(g.entries).toEqual(g.sections.flatMap((s) => s.entries));
   });
 
+  /* Every row's wording, by family and section, in the order of FAMILIES. */
+  const WORDING: [string, string[]][] = [
+    ['', ['Crosshair', 'Arrow', 'Dot', 'Eraser']],
+    ['Lines', ['Trend Line', 'Ray', 'Extended Line', 'Horizontal Line', 'Horizontal Ray', 'Vertical Line', 'Cross Line', 'Info Line', 'Trend Angle']],
+    ['Channels', ['Parallel Line', 'Regression Trend', 'Flat Top/Bottom', 'Disjoint Channel']],
+    ['Pitchforks', ['Pitchfork', 'Schiff Pitchfork', 'Modified Schiff Pitchfork', 'Inside Pitchfork']],
+    ['Fibonacci', ['Fibonacci Retracement', 'Fib Channel', 'Fib Time Zone', 'Fib Speed Resistance Fan', 'Trend-Based Fib Time', 'Fib Circles', 'Fib Spiral', 'Fib Speed Resistance Arcs', 'Fib Wedge', 'Pitchfan', 'Trend-Based Fib Extension']],
+    ['Gann', ['Gann Box', 'Gann Square Fixed', 'Gann Square', 'Gann Fan']],
+    ['Chart patterns', ['XABCD Pattern', 'Cypher Pattern', 'Head and Shoulders', 'ABCD Pattern', 'Triangle Pattern', 'Three Drives Pattern']],
+    ['Elliott waves', ['Elliott Impulse Wave', 'Elliott Correction Wave', 'Elliott Triangle Wave', 'Elliott Double Combo', 'Elliott Triple Combo']],
+    ['Cycles', ['Cyclic Lines', 'Time Cycles', 'Sine Line']],
+    ['Forecasting', ['Long Position', 'Short Position', 'Forecast', 'Ghost Feed', 'Bar Pattern', 'Projection']],
+    ['Volume-based', ['Anchored VWAP', 'Fixed Range Volume Profile', 'Anchored Volume Profile']],
+    ['Ranges', ['Price Range', 'Date Range', 'Date and Price Range']],
+    ['', ['Brush', 'Highlighter', 'Path']],
+    ['Shapes', ['Rectangle', 'Rotated Rectangle', 'Ellipse', 'Circle', 'Triangle']],
+    ['Curves', ['Polyline', 'Arc', 'Curve', 'Double Curve']],
+    ['Arrows', ['Arrow Marker', 'Arrow', 'Arrow Mark Top', 'Arrow Mark Bottom', 'Flag Mark']],
+    ['Text and notes', ['Text', 'Anchored Text', 'Note', 'Anchored Note', 'Callout', 'Table']],
+    ['Labels', ['Price Label', 'Price Note', 'Signpost', 'Comment']],
+    ['Content', ['Image', 'Emoji', 'Icons', 'Stickers']],
+  ];
+
+  it('words every row as the reference does, the rows only Vost has in the same style', () => {
+    expect(groups.flatMap((g) => g.sections.map((s) => [s.title, s.entries.map((e) => e.label)]))).toEqual(WORDING);
+  });
+
+  /* docs/spikes/openmarket-toolbar/README.md, "Flyouts, row by row", without the rows Vost does not have yet. */
+  const REFERENCE: [string, string][] = [
+    ['', 'Crosshair; Arrow'],
+    ['Lines', 'Trend Line; Ray; Extended Line; Horizontal Line; Horizontal Ray; Vertical Line; Cross Line'],
+    ['Channels', 'Parallel Line; Regression Trend; Flat Top/Bottom; Disjoint Channel'],
+    ['Pitchforks', 'Pitchfork'],
+    ['Fibonacci', 'Fibonacci Retracement; Fib Channel; Fib Time Zone; Fib Speed Resistance Fan; Trend-Based Fib Time; Fib Circles; Fib Spiral; Fib Speed Resistance Arcs; Fib Wedge; Pitchfan'],
+    ['Gann', 'Gann Box; Gann Square Fixed; Gann Square; Gann Fan'],
+    ['Chart patterns', 'XABCD Pattern; Cypher Pattern; Head and Shoulders; ABCD Pattern; Triangle Pattern; Three Drives Pattern'],
+    ['Elliott waves', 'Elliott Impulse Wave; Elliott Correction Wave; Elliott Triangle Wave; Elliott Double Combo; Elliott Triple Combo'],
+    ['Cycles', 'Cyclic Lines; Time Cycles; Sine Line'],
+    ['Forecasting', 'Long Position; Short Position; Forecast; Ghost Feed; Bar Pattern'],
+    ['Volume-based', 'Anchored VWAP; Fixed Range Volume Profile'],
+    ['Ranges', 'Price Range; Date Range; Date and Price Range'],
+    ['', 'Brush; Highlighter; Path'],
+    ['Shapes', 'Rectangle; Rotated Rectangle; Ellipse; Circle; Triangle'],
+    ['Curves', 'Polyline; Arc; Curve; Double Curve'],
+    ['Arrows', 'Arrow Marker; Arrow; Arrow Mark Top; Arrow Mark Bottom; Flag Mark'],
+    ['Text and notes', 'Text; Anchored Text; Note; Anchored Note; Callout'],
+    ['Labels', 'Price Label; Price Note; Signpost; Comment'],
+    ['Content', 'Image; Emoji'],
+  ];
+
+  it('holds the reference rows in the reference order within each section', () => {
+    const sections = groups.flatMap((g) => g.sections);
+    expect(sections.map((s) => s.title)).toEqual(REFERENCE.map(([title]) => title));
+    sections.forEach((s, i) => {
+      const rows = REFERENCE[i][1].split('; ');
+      expect(s.entries.map((e) => e.label).filter((l) => rows.includes(l))).toEqual(rows);
+    });
+  });
+
   it('lists every registered tool but the measure in exactly one family, once', () => {
     const keys = groups.flatMap((g) => g.entries.map((e) => e.key));
     expect(new Set(keys).size).toBe(keys.length);
@@ -77,13 +136,13 @@ describe('railGroups', () => {
     expect(allEntries(groups).at(-1)).toBe(MEASURE_ENTRY);
   });
 
-  it('names the Icons, Emojis and Stickers rows', () => {
+  it('names the Icons, Emoji and Stickers rows', () => {
     const labels = groups.find((g) => g.id === 'text')!.entries.slice(-3).map((e) => e.label);
-    expect(labels).toEqual(['Emojis', 'Icons', 'Stickers']);
+    expect(labels).toEqual(['Emoji', 'Icons', 'Stickers']);
   });
 
-  it('holds Cross, Arrow, Dot and Eraser in the cursor family', () => {
-    expect(groups[0].entries.map((e) => e.label)).toEqual(['Cross', 'Arrow', 'Dot', 'Eraser']);
+  it('holds Crosshair, Arrow, Dot and Eraser in the cursor family', () => {
+    expect(groups[0].entries.map((e) => e.label)).toEqual(['Crosshair', 'Arrow', 'Dot', 'Eraser']);
     expect(groups[0].entries.at(-1)?.toolId).toBe(ERASER);
     expect(groups[0].entries.filter((e) => e.toolId === CURSOR)).toHaveLength(3);
   });

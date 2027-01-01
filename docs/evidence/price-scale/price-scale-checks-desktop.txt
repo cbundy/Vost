@@ -26,13 +26,13 @@ ok   Auto is a checkbox, on
 ok   Indexed to 100 saved
 ok   trend line price unchanged in storage
 ok   log: ray stored
-ok   log: stored 65.75 vs alert price 65.77
+ok   log: stored 65.73 vs alert price 65.74
 ok   percent: ray stored
-ok   percent: stored 65.89 vs alert price 65.91
+ok   percent: stored 65.87 vs alert price 65.88
 ok   indexed: ray stored
-ok   indexed: stored 65.89 vs alert price 65.91
+ok   indexed: stored 65.87 vs alert price 65.88
 ok   linear: ray stored
-ok   linear: stored 65.89 vs alert price 65.91
+ok   linear: stored 65.87 vs alert price 65.88
 ok   A dark after Auto off
 ok   A lit after Reset view
 ok   mode kept after Reset view

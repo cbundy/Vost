@@ -14,7 +14,7 @@ export const drawingPositions: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Long position and Short position: the shape follows the pointer before the click, one click places entry, target and stop, select shows four handles and the stats, a target dragged across the entry stops one pixel from it, the Inputs tab (risk unit to amount) and Style change the label, a long whose target is hit and a short whose stop is hit show their dashed path and closed profit or loss (checked against the maths on the same bars), then a reload and a timeframe change; at 390 px a tap places a position and a reload keeps it',
+    'Long Position and Short Position: the shape follows the pointer before the click, one click places entry, target and stop, select shows four handles and the stats, a target dragged across the entry stops one pixel from it, the Inputs tab (risk unit to amount) and Style change the label, a long whose target is hit and a short whose stop is hit show their dashed path and closed profit or loss (checked against the maths on the same bars), then a reload and a timeframe change; at 390 px a tap places a position and a reload keeps it',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -55,8 +55,8 @@ export const drawingPositions: Scenario = {
     await lastYear();
 
     const where = await at({ x: 0.35, y: 0.5 });
-    await ctx.step('Long position: the shape follows the pointer, one click places it', async () => {
-      await pickTool('Long position');
+    await ctx.step('Long Position: the shape follows the pointer, one click places it', async () => {
+      await pickTool('Long Position');
       if (!narrow) {
         await page.mouse.move(where.x - 30, where.y - 20);
         await page.mouse.move(where.x, where.y, { steps: 4 });
@@ -97,7 +97,7 @@ export const drawingPositions: Scenario = {
       await ctx.step('Inputs: the risk unit to amount; Style: always show stats', async () => {
         await page.mouse.dblclick(where.x + 60, where.y + 15);
         await dialog.waitFor();
-        check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Long position settings');
+        check('titled for the tool', (await dialog.getByRole('heading').textContent()) === 'Long Position settings');
         const tabs = await dialog.getByRole('tab').allTextContents();
         check('the Inputs tab follows Style', tabs.join(',') === 'Style,Inputs,Coordinates,Visibility', tabs.join(','));
         await dialog.getByRole('tab', { name: 'Inputs', exact: true }).click();
@@ -177,11 +177,11 @@ export const drawingPositions: Scenario = {
     });
 
     if (!narrow) {
-      await ctx.step('Short position: placed by one click', async () => {
+      await ctx.step('Short Position: placed by one click', async () => {
         await pickTimeframe(page, '1d');
         await page.waitForTimeout(1000);
         const count = (await positions()).length;
-        await pickTool('Short position');
+        await pickTool('Short Position');
         await page.mouse.click(where.x + 200, where.y - 40);
         const list = await positions();
         const s = list[list.length - 1];

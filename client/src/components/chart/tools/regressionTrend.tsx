@@ -42,7 +42,7 @@ const band = (l: Lines): Pt[] => [l.upper[0], l.upper[1], l.lower[1], l.lower[0]
 /** A linear regression of a price source over the bars between two anchors, with deviation lines above and below. */
 export const regressionTrend: DrawingTool = {
   id: 'regressionTrend',
-  label: 'Regression trend',
+  label: 'Regression Trend',
   group: 'lines',
   section: 'Channels',
   icon: (

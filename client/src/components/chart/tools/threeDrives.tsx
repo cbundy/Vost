@@ -5,7 +5,7 @@ import { THREE_DRIVES } from '../../../lib/geometry/patterns';
 /** Three drives: seven points, drives 1 2 3 and retracements A and C, with four ratio lines. */
 export const threeDrives = patternTool({
   id: 'threeDrives',
-  label: 'Three drives',
+  label: 'Three Drives Pattern',
   spec: THREE_DRIVES,
   icon: (
     <Svg>

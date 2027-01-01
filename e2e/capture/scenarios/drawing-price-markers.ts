@@ -6,15 +6,15 @@ import { pickRailTool } from '../rail.ts';
 type Stored = { id: string; tool: string; anchors: { time: number; price: number }[]; text?: string; style?: Record<string, unknown> };
 
 const GROUP = 'Text';
-/** Flag mark sits with the arrows; the other markers with the text tools. */
-const familyOf = (label: string) => (label === 'Flag mark' ? 'Arrows' : GROUP);
+/** Flag Mark sits with the arrows; the other markers with the text tools. */
+const familyOf = (label: string) => (label === 'Flag Mark' ? 'Arrows' : GROUP);
 
 export const drawingPriceMarkers: Scenario = {
   name: 'drawing-price-markers',
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Price markers: Price note (placed by press-drag-release and by two clicks, its price text read before and after its dot is dragged), Price label, Signpost (below, with an emoji) and Flag mark (recoloured), each selected with its axis labels, then undo, redo, a reload and a timeframe change; at 360 px they are placed with touch',
+    'Price markers: Price Note (placed by press-drag-release and by two clicks, its price text read before and after its dot is dragged), Price Label, Signpost (below, with an emoji) and Flag Mark (recoloured), each selected with its axis labels, then undo, redo, a reload and a timeframe change; at 360 px they are placed with touch',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -61,8 +61,8 @@ export const drawingPriceMarkers: Scenario = {
 
     const DOT = { x: 0.15, y: 0.6 };
     const NOTE_AT = { x: 0.35, y: 0.3 };
-    await ctx.step('Price note: placed by press-drag-release', async () => {
-      await pickTool('Price note');
+    await ctx.step('Price Note: placed by press-drag-release', async () => {
+      await pickTool('Price Note');
       const a = await at(DOT);
       const t = await at(NOTE_AT);
       if (narrow) {
@@ -74,15 +74,15 @@ export const drawingPriceMarkers: Scenario = {
       await ctx.screenshot('price-note');
     });
 
-    await ctx.step('Price note: placed by two clicks', async () => {
-      await pickTool('Price note');
+    await ctx.step('Price Note: placed by two clicks', async () => {
+      await pickTool('Price Note');
       await click(await at({ x: 0.5, y: 0.7 }));
       await click(await at({ x: 0.65, y: 0.5 }));
       check('two price notes stored', (await all('priceNote')).length === 2);
     });
 
     if (!narrow) {
-      await ctx.step('Price note: dragging its dot changes the price it shows', async () => {
+      await ctx.step('Price Note: dragging its dot changes the price it shows', async () => {
         const before = await last('priceNote');
         const dot = await at({ x: 0.5, y: 0.7 });
         await drag(dot, { x: dot.x, y: dot.y + 40 });
@@ -97,8 +97,8 @@ export const drawingPriceMarkers: Scenario = {
       });
     }
 
-    await ctx.step('Price label: placed by a click', async () => {
-      await pickTool('Price label');
+    await ctx.step('Price Label: placed by a click', async () => {
+      await pickTool('Price Label');
       await click(await at({ x: 0.1, y: 0.2 }));
       check('stored with one anchor', (await last('priceLabel')).anchors.length === 1);
       await ctx.screenshot('price-label');
@@ -122,8 +122,8 @@ export const drawingPriceMarkers: Scenario = {
       await ctx.screenshot('signpost');
     });
 
-    await ctx.step('Flag mark: placed on a bar', async () => {
-      await pickTool('Flag mark');
+    await ctx.step('Flag Mark: placed on a bar', async () => {
+      await pickTool('Flag Mark');
       const p = await at({ x: 0.8, y: 0.7 });
       await click(p);
       check('stored with one anchor', (await last('flagMark')).anchors.length === 1);

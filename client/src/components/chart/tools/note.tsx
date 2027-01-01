@@ -67,4 +67,4 @@ function noteTool(id: string, label: string, pane: boolean): DrawingTool {
 
 export const note: DrawingTool = noteTool('note', 'Note', false);
 /** A note fixed on the pane, like Anchored text. */
-export const anchoredNote: DrawingTool = noteTool('anchoredNote', 'Anchored note', true);
+export const anchoredNote: DrawingTool = noteTool('anchoredNote', 'Anchored Note', true);

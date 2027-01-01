@@ -52,7 +52,7 @@ export const serverSettings: Scenario = {
       await countdown(page).uncheck();
       await page.keyboard.press('Escape');
       await dialogBox.waitFor({ state: 'detached' });
-      await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend line' }).click();
+      await page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Trend Line' }).click();
       const b = await page.locator('.chart-container').boundingBox();
       if (!b) throw new Error('chart container has no box');
       await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.6);

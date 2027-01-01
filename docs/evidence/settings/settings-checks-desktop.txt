@@ -11,7 +11,7 @@ Charts: dialog 960x660 at 240,120; sideways overflow {"document":0,"dialog":0,"p
 Menu inside viewport at desktop (with Bars menu): true (right 1424 of 1440, scrollWidth 1440)
 prefs.v1 historyLoading: all
 new /api/history requests after the switch: 1
-shortcut groups: Chart and drawings, Layouts, Help, Strategy maker
+shortcut groups: General, Chart and drawings, Layouts, Help, Strategy maker
 Keyboard shortcuts: dialog 960x660 at 240,120; sideways overflow {"document":0,"dialog":0,"page":0}
 Performance: dialog 960x660 at 240,120; sideways overflow {"document":0,"dialog":0,"page":0}
 prefs.v1 jobPlace: server

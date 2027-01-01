@@ -1,0 +1,14 @@
+ok   Drag to place points is on
+ok   Draw by holding is on
+ok   a horizontal line was made
+ok   at the price of the wick (64.318381 vs 64.318381)
+ok   a trend line was made (trendLine)
+ok   a rectangle was made (trendLine,rectangle)
+ok   an ellipse was made (trendLine,rectangle,ellipse)
+ok   a retracement was made (trendLine,rectangle,ellipse,fibRetracement)
+ok   Tab made it a path (trendLine,rectangle,ellipse,path)
+ok   one more drawing
+ok   Escape removed it (trendLine,rectangle,ellipse,path)
+ok   the trend line is gone (rectangle,ellipse,path)
+ok   the chart moved
+ok   nothing added (rectangle,ellipse,path)

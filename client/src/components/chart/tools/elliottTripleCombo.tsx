@@ -4,7 +4,7 @@ import { elliottTool } from './elliottTool';
 /** Elliott triple combo wave: the origin and waves W, X, Y, X and Z. */
 export const elliottTripleCombo = elliottTool({
   id: 'elliottTripleCombo',
-  label: 'Elliott triple combo wave',
+  label: 'Elliott Triple Combo',
   kind: 'tripleCombo',
   icon: (
     <Svg>

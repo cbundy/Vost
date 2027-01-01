@@ -8,10 +8,10 @@ type Pt = { x: number; y: number };
 
 /** The four Gann tools: label, stored id, where (canvas fractions) each is placed, clear of the others, the level to turn off and the setting to change. */
 const TOOLS = [
-  { label: 'Gann box', id: 'gannBox', at: [{ x: 0.03, y: 0.9 }, { x: 0.2, y: 0.6 }], level: '0.382', text: 'Left labels' },
-  { label: 'Gann square fixed', id: 'gannSquareFixed', at: [{ x: 0.3, y: 0.9 }, { x: 0.4, y: 0.62 }], level: '0.5', text: 'Show labels' },
-  { label: 'Gann square', id: 'gannSquare', at: [{ x: 0.52, y: 0.5 }, { x: 0.68, y: 0.2 }], level: '0.5', text: 'Show labels' },
-  { label: 'Gann fan', id: 'gannFan', at: [{ x: 0.74, y: 0.9 }, { x: 0.82, y: 0.7 }], level: '1', text: 'Show labels' },
+  { label: 'Gann Box', id: 'gannBox', at: [{ x: 0.03, y: 0.9 }, { x: 0.2, y: 0.6 }], level: '0.382', text: 'Left labels' },
+  { label: 'Gann Square Fixed', id: 'gannSquareFixed', at: [{ x: 0.3, y: 0.9 }, { x: 0.4, y: 0.62 }], level: '0.5', text: 'Show labels' },
+  { label: 'Gann Square', id: 'gannSquare', at: [{ x: 0.52, y: 0.5 }, { x: 0.68, y: 0.2 }], level: '0.5', text: 'Show labels' },
+  { label: 'Gann Fan', id: 'gannFan', at: [{ x: 0.74, y: 0.9 }, { x: 0.82, y: 0.7 }], level: '1', text: 'Show labels' },
 ] as const;
 type ToolSpec = (typeof TOOLS)[number];
 
@@ -71,7 +71,7 @@ export const drawingGann: Scenario = {
 
     if (!narrow) {
       await ctx.step('click-click placement shows a live preview, and Escape cancels', async () => {
-        await pickTool('Gann square fixed');
+        await pickTool('Gann Square Fixed');
         const [a, b] = await Promise.all(TOOLS[1].at.map(at));
         await page.mouse.click(a.x, a.y);
         await page.mouse.move(b.x, b.y, { steps: 8 });

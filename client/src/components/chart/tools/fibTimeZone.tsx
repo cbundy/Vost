@@ -21,7 +21,7 @@ function lines(pts: { x: number }[], view: ToolView): Line[] {
 /** Vertical lines at the Fibonacci bar counts from point 1, one unit being the bars from point 1 to point 2. */
 export const fibTimeZone: DrawingTool = {
   id: 'fibTimeZone',
-  label: 'Fib time zone',
+  label: 'Fib Time Zone',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

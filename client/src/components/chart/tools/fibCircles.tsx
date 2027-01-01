@@ -23,7 +23,7 @@ const centre = (pts: { x: number; y: number }[]) => ({ x: (pts[0].x + pts[1].x) 
 /** Concentric circles around the midpoint of the two points; level 1 passes through both. */
 export const fibCircles: DrawingTool = {
   id: 'fibCircles',
-  label: 'Fib circles',
+  label: 'Fib Circles',
   group: 'fib-gann',
   section: 'Fibonacci',
   icon: (

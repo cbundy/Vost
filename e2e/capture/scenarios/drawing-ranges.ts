@@ -14,7 +14,7 @@ export const drawingRanges: Scenario = {
   touch: ['narrow'],
   keepPrefs: true,
   description:
-    'Price range, Date range and Date and price range: each is placed by press-drag-release (preview captured mid-drag) or two clicks, selected with handles and axis labels, resized by a handle, restyled (colour, fill off, extend on) through its settings dialog, its figures worked out again on the same bars and written out for comparison with the labels, then a reload and a timeframe change; at 390 px each is placed by taps',
+    'Price Range, Date Range and Date and Price Range: each is placed by press-drag-release (preview captured mid-drag) or two clicks, selected with handles and axis labels, resized by a handle, restyled (colour, fill off, extend on) through its settings dialog, its figures worked out again on the same bars and written out for comparison with the labels, then a reload and a timeframe change; at 390 px each is placed by taps',
   viewports: ['desktop', 'narrow'],
   async run(ctx) {
     const { page } = ctx;
@@ -54,9 +54,9 @@ export const drawingRanges: Scenario = {
     await lastYear();
 
     const specs = [
-      { id: 'priceRange', label: 'Price range', a: { x: 0.15, y: 0.75 }, b: { x: 0.35, y: 0.4 } },
-      { id: 'dateRange', label: 'Date range', a: { x: 0.4, y: 0.35 }, b: { x: 0.58, y: 0.55 } },
-      { id: 'datePriceRange', label: 'Date and price range', a: { x: 0.62, y: 0.3 }, b: { x: 0.8, y: 0.7 } },
+      { id: 'priceRange', label: 'Price Range', a: { x: 0.15, y: 0.75 }, b: { x: 0.35, y: 0.4 } },
+      { id: 'dateRange', label: 'Date Range', a: { x: 0.4, y: 0.35 }, b: { x: 0.58, y: 0.55 } },
+      { id: 'datePriceRange', label: 'Date and Price Range', a: { x: 0.62, y: 0.3 }, b: { x: 0.8, y: 0.7 } },
     ];
     const pts: Record<string, { a: { x: number; y: number }; b: { x: number; y: number } }> = {};
     for (const s of specs) pts[s.id] = { a: await at(s.a), b: await at(s.b) };
@@ -106,8 +106,8 @@ export const drawingRanges: Scenario = {
 
       await ctx.step('settings dialog and a restyle', async () => {
         for (const [id, title, extend] of [
-          ['dateRange', 'Date range', ['Extend top', 'Extend bottom']],
-          ['priceRange', 'Price range', ['Extend left', 'Extend right']],
+          ['dateRange', 'Date Range', ['Extend top', 'Extend bottom']],
+          ['priceRange', 'Price Range', ['Extend left', 'Extend right']],
         ] as const) {
           const { a, b } = pts[id];
           await page.mouse.dblclick((a.x + b.x) / 2, (a.y + b.y) / 2);

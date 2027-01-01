@@ -6,7 +6,7 @@ import type { DrawingTool } from './types';
 /** One anchor and a full-width plus a full-height line; it moves in time and price. */
 export const crossLine: DrawingTool = {
   id: 'crossLine',
-  label: 'Cross line',
+  label: 'Cross Line',
   group: 'lines',
   section: 'Lines',
   icon: (

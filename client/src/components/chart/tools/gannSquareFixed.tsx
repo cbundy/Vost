@@ -5,7 +5,7 @@ import { squareTool } from './gannSquare';
 export const gannSquareFixed = squareTool(
   {
     id: 'gannSquareFixed',
-    label: 'Gann square fixed',
+    label: 'Gann Square Fixed',
     icon: (
       <Svg>
         <rect x="5" y="5" width="14" height="14" />

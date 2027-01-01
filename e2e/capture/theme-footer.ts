@@ -83,7 +83,7 @@ export async function openMarketFooter(ctx: ScenarioContext, notes: string[]): P
   // Draw one line, so Undo has something to take back.
   const before = (await storedDrawings(ctx)).length;
   const chart = (await page.locator('.chart-container').first().boundingBox())!;
-  await pickRailTool(page, 'Lines', 'Trend line');
+  await pickRailTool(page, 'Lines', 'Trend Line');
   const stroke = async (y: number) => {
     await page.mouse.move(chart.x + chart.width * 0.3, chart.y + chart.height * y);
     await page.mouse.down();
@@ -111,7 +111,7 @@ export async function openMarketFooter(ctx: ScenarioContext, notes: string[]): P
   await page.keyboard.press('Control+Shift+Z');
   await countIs(before + 1, 'Ctrl+Shift+Z still redoes');
   // A second line, undone, leaves both Undo and Redo enabled for the tab walk.
-  await page.getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Trend line', exact: true }).click();
+  await page.getByRole('toolbar', { name: 'Drawing tools', exact: true }).getByRole('button', { name: 'Trend Line', exact: true }).click();
   await stroke(0.5);
   await countIs(before + 2, 'drawings saved after a second line');
   await page.keyboard.press('Escape');
