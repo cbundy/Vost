@@ -1413,6 +1413,22 @@
   text-align: center;
 }
 
+/* two 16px lines in a 48px box (still 0026): block, so the label and chips flow as one line above the hint */
+:root[data-theme='openmarket'] .rail-tip.two-line {
+  display: block;
+  padding: 7px 11px;
+}
+
+:root[data-theme='openmarket'] .rail-tip.two-line .rail-tip-keys {
+  display: inline-flex;
+  margin: -1px 0 -1px 4px; /* an 18px chip in the 16px line */
+  vertical-align: top;
+}
+
+:root[data-theme='openmarket'] .rail-tip-hint {
+  display: block;
+}
+
 /* the flyouts and the Magnet, Remove and Drawing options menus: fades only, the box is in place from the first frame */
 :root[data-theme='openmarket'] .drawing-flyout {
   --rail-flyout-gap: 3px; /* 2px clear of the rail's 1px border */

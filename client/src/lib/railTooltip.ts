@@ -1,10 +1,11 @@
 import { toolShortcutLetter } from './drawingKeys';
 import { MESSAGES, IMAGE_TOOL } from './drawingImages';
+import { KEEP_HINT, keepable } from './drawingKeep';
 import { MAGNET_MODES, type MagnetMode, type RailEntry } from './drawingRail';
 import { keyCap } from './shortcuts';
 
-/** What a rail tooltip shows: the label, then one chip per key of the shortcut. */
-export type RailTip = { label: string; keys: string[] };
+/** What a rail tooltip shows: the label, then one chip per key of the shortcut, then the hint on a second line. */
+export type RailTip = { label: string; keys: string[]; hint?: string };
 
 /** An entry's tooltip label: its name, or why the Image tool is off. */
 export function entryTitle(e: RailEntry, c: { imagesOff?: boolean }): string {
@@ -19,7 +20,8 @@ export function shortcutKeys(shortcut: string, mac: boolean): string[] {
 /** The tooltip of a tool's button. */
 export function entryTip(e: RailEntry, c: { imagesOff?: boolean }, mac: boolean): RailTip {
   const letter = toolShortcutLetter(e.toolId);
-  return { label: entryTitle(e, c), keys: letter ? shortcutKeys(`Alt+${letter}`, mac) : [] };
+  const tip: RailTip = { label: entryTitle(e, c), keys: letter ? shortcutKeys(`Alt+${letter}`, mac) : [] };
+  return keepable(e) ? { ...tip, hint: KEEP_HINT } : tip;
 }
 
 /** The measure's tooltip names the gesture that measures without picking it (toolbar reference, still 0050). */

@@ -129,6 +129,7 @@ The rail also has:
 
 - **Magnet**: snaps points to a bar's time and its open, high, low or close (a horizontal line snaps price only and a vertical line snaps time only). The button switches it off or on again with the strength you chose last (weak at first), and shows a W or an S on its icon. The arrow that shows beside it on hover (or a long press, or the right arrow key) opens a menu of **Off**, **Weak magnet** and **Strong magnet**. The strong magnet snaps to the nearest open, high, low or close of the bar under the pointer, however far away. The weak magnet snaps only when the pointer is within about 10 pixels of one of those values and otherwise leaves the point where you put it.
 - **Stay in drawing mode**: after each drawing the tool stays picked, so the next press starts another one. Escape or picking another tool returns to the cursor, and the Measure still goes back to the cursor after one use.
+- **Double-click to keep one tool**: double-click a tool's button to keep only that tool picked after each drawing, until you pick another tool or the cursor, or press Escape. A tool's tooltip says **Double-click to keep active** where this works: the cursor, the Eraser, the Measure and the Image tool have no such line.
 - **Lock**: no drawing can be moved or resized, and none shows handles. You can still select, right-click and delete them. Turning it off restores each drawing's own lock (see the right-click menu).
 - **The eye**: hides what is on the price chart, without deleting anything. At rest it is struck through, and a click hides the indicators drawn on the price chart (**Hide onchart indicators**). While something is hidden the eye is open and pressed, and a click shows everything again. The arrow that shows beside it on hover (or a long press, or the right arrow key) opens a menu of the [two hides](#the-eye-menu).
 - **Drawing options** (the sliders button): opens the [Drawing options](#drawing-options) menu.
@@ -139,6 +140,10 @@ The rail scrolls when the window is short.
 ![The magnet modes menu on the rail](../evidence/drawing-manage/drawing-manage-magnet-menu-desktop.png)
 
 ![Magnet, Stay in drawing mode and Lock switched on](../evidence/drawing-manage/drawing-manage-switches-on-desktop.png)
+
+![The Brush tooltip with its second line, Double-click to keep active](../evidence/drawing-rail/drawing-rail-light-tip-keep-desktop.png)
+
+![A double-clicked Rectangle is still picked after drawing two rectangles](../evidence/drawing-rail/drawing-rail-light-keep-two-rects-desktop.png)
 
 ### The eye menu
 

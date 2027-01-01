@@ -4,7 +4,7 @@ ok   a chevron at rest takes no click from the chart
 ok   the rail is white
 ok   the rest icon colour
 ok   the tooltip is at x 70 - 70
-ok   the tooltip is 30px tall and centred on its button - {"x":70,"y":448,"width":46,"height":30}
+ok   the two-line tooltip is 48px tall and centred on its button - {"x":70,"y":439,"width":167,"height":48}
 ok   the hover fill and ink
 ok   the chevron shows on its hovered row
 ok   no native title is left on the rail
@@ -236,3 +236,28 @@ ok   after Escape a press on the drawing selects it instead of erasing it
 ok   the cursor mode, not the eraser, is current
 ok   Eraser disabled while hidden
 ok   the cursor kinds stay enabled
+ok   the Brush tooltip is 48px tall - 48
+ok   its second line is 16px, under the label and flush with it - {"name":{"x":82,"y":316,"width":31,"height":14},"second":{"x":82,"y":331,"width":143,"height":16}}
+ok   the Measure tooltip is one 30px line - 30
+ok   the Cross tooltip is one 30px line - 30
+ok   a double-clicked Rectangle draws
+ok   and stays picked
+ok   it draws again without a new pick
+ok   and is still picked
+ok   Stay in drawing mode was not switched on
+ok   Escape returns to the cursor
+ok   a single click: it draws
+ok   a single click: then the cursor is back
+ok   a single click on the kept tool ends the keep: it draws
+ok   a single click on the kept tool ends the keep: then the cursor is back
+ok   another pick ends the keep: it draws
+ok   another pick ends the keep: then the cursor is back
+ok   Hide all returns to the cursor
+ok   Hide all ends the keep: it draws
+ok   Hide all ends the keep: then the cursor is back
+ok   a long press on Brush opens its flyout and picks nothing
+ok   a double-click on Icons leaves the picker open
+ok   the chosen icon is placed
+ok   Icons stays picked
+ok   after a single click the icon is placed
+ok   and the cursor is back

@@ -1,6 +1,7 @@
 import type { IChartApi, TrackingModeExitMode } from 'lightweight-charts';
 import { flushSync } from 'react-dom';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { keepable, toolAfterDrawing } from '../../lib/drawingKeep';
 import { MOUSE_HIT, TOUCH_HIT, WEAK_MAGNET_PX, snapToBar, type Pt, timeToLogical } from '../../lib/drawingGeometry';
 import { locateRange } from '../../lib/objectProperties';
 import { flushStorage } from '../../lib/storage';
@@ -206,6 +207,8 @@ export function useDrawings(
   const stayRef = useRef(stayMode);
   const cursorKindRef = useRef(cursorKind);
   cursorKindRef.current = cursorKind;
+  /** The tool a double-click keeps picked after each drawing; in memory only. */
+  const keptRef = useRef<string | null>(null);
   magnetRef.current = magnet;
   hiddenRef.current = hidden;
   strengthRef.current = magnetStrength;
@@ -277,6 +280,7 @@ export function useDrawings(
     (id: string) => {
       if (id !== CURSOR && hiddenRef.current) return;
       if (id !== IMAGE_TOOL) setPending(null);
+      if (id !== keptRef.current) keptRef.current = null;
       toolRef.current = id;
       setToolState(id);
       draftRef.current = null;
@@ -338,9 +342,11 @@ export function useDrawings(
 
   /** The rail's pick of one entry: sets its mode (and cursor kind) and remembers it as its family's last tool. */
   const pickEntry = useCallback(
-    (e: RailEntry) => {
-      if (e.toolId !== CURSOR && (hiddenRef.current || !hasDataRef.current)) return;
-      if (e.toolId === IMAGE_TOOL && !imagesAvailableRef.current) return;
+    (e: RailEntry): boolean => {
+      // Every explicit pick ends a keep, the kept tool's own included.
+      keptRef.current = null;
+      if (e.toolId !== CURSOR && (hiddenRef.current || !hasDataRef.current)) return false;
+      if (e.toolId === IMAGE_TOOL && !imagesAvailableRef.current) return false;
       // A glyph tool is armed by choosing an item in its picker; the picker opens first.
       if (GLYPH_TOOLS.has(e.toolId)) setPicker(e.toolId);
       else pickTool(e.toolId);
@@ -348,8 +354,17 @@ export function useDrawings(
       const app = useStore.getState();
       if (e.cursorKind) app.setCursorKind(e.cursorKind);
       app.setDrawingLastTool(e.group, e.key);
+      return true;
     },
     [pickTool, adoptPicture],
+  );
+
+  /** A double-click's pick: the entry's tool stays picked after each drawing. A glyph tool's picker is still open here. */
+  const keepEntry = useCallback(
+    (e: RailEntry) => {
+      if (pickEntry(e) && keepable(e)) keptRef.current = e.toolId;
+    },
+    [pickEntry],
   );
 
   /* A pick asked for from outside (the command palette). One this panel cannot take (the Tape view) is dropped, not kept for later. */
@@ -650,6 +665,7 @@ export function useDrawings(
       measureRef.current = null;
       editTargetRef.current = null;
       setEditor(null);
+      keptRef.current = null;
       toolRef.current = CURSOR;
       setToolState(CURSOR);
     }
@@ -708,9 +724,10 @@ export function useDrawings(
     /** A drawing that cannot be moved: its own lock or Lock all drawings. */
     const isLocked = (d: Drawing): boolean => lockAllRef.current || !!d.locked;
 
-    /** After a drawing: back to the cursor, unless Stay in drawing mode keeps the tool picked. */
+    /** After a drawing: back to the cursor, unless Stay in drawing mode or a double-click keeps the tool picked. */
     const afterDrawing = () => {
-      if (!stayRef.current) setTool(CURSOR);
+      const next = toolAfterDrawing({ tool: toolRef.current, kept: keptRef.current, stay: stayRef.current });
+      if (next !== toolRef.current) setTool(next);
     };
 
     /** Whether a drawing's tool has a popup (a note). */
@@ -1546,6 +1563,7 @@ export function useDrawings(
     imagesAvailable,
     pickTool,
     pickEntry,
+    keepEntry,
     cursorKind,
     editor,
     hasData,

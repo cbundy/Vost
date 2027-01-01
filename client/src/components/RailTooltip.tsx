@@ -111,7 +111,7 @@ function Bubble({ tip, style, closing, onGone }: { tip: RailTip; style: CSSPrope
   }, []);
   useGone(ref, closing, onGone);
   return (
-    <div ref={ref} className={`rail-tip${shown && !closing ? ' shown' : ''}${closing ? ' closing' : ''}`} role={closing ? undefined : 'tooltip'} aria-hidden={closing || undefined} style={style}>
+    <div ref={ref} className={`rail-tip${tip.hint ? ' two-line' : ''}${shown && !closing ? ' shown' : ''}${closing ? ' closing' : ''}`} role={closing ? undefined : 'tooltip'} aria-hidden={closing || undefined} style={style}>
       <span>{tip.label}</span>
       {tip.keys.length > 0 && (
         <span className="rail-tip-keys">
@@ -120,6 +120,7 @@ function Bubble({ tip, style, closing, onGone }: { tip: RailTip; style: CSSPrope
           ))}
         </span>
       )}
+      {tip.hint && <span className="rail-tip-hint">{tip.hint}</span>}
     </div>
   );
 }
