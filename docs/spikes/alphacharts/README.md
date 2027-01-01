@@ -50,6 +50,11 @@ a read that depends on the layout, so that coordinates and widths answer at once
 "Overlay" is the shared overlay (`engine/adapter/overlay.ts`). "Series type" is one registered with
 `registerSeriesType`, which needs a WebGL renderer and a Canvas2D one.
 
+The library's own series renderers and GL helpers are not public: a type is handed only the context's `GLContext`, whose
+`program()` compiles and caches shaders, and brings its own. The adapter's types (`seriesTypes/`) take our engine's
+shaders and line geometry. The WebGL path is checked by the browser run below, which counts the pixels of each look; the
+Canvas2D path by the tests.
+
 | `API.md` entry | alphacharts gives | How it is built |
 |---|---|---|
 | `BaselineSeries`, `baseValue`, the six baseline colours | No baseline type | #884: a registered series type. Drawn as a line in `topLineColor` today |
@@ -59,9 +64,9 @@ a read that depends on the layout, so that coordinates and widths answer at once
 | `setCrosshairPosition`, `clearCrosshairPosition` | Nothing public | **Built** (native): `Chart.setCrosshair`, which is not in the public types, with source `sync` so that the magnet leaves the price alone. A time with no bar clears it |
 | Reading and setting a price scale's range | Options only | **Built**: the range is read off `chart.panes[i].scales` (not public); a held range goes back through the series' `autoscale` option |
 | `autoscaleInfoProvider`, a primitive's `autoscaleInfo` | A series' `autoscale` option | **Built** (native). Margins an `autoscaleInfoProvider` returns are not applied |
-| `lineType` Curved | Straight lines only, no steps either | #884: a series type, for Curved and WithSteps. Straight today |
-| `lineStyle` of a series | Solid only | #884: the same series type |
-| `pointMarkersVisible` / `pointMarkersRadius`, `crosshairMarkerVisible` | Neither | #884: point markers in the series type; crosshair dots through a plugin's `drawPane` |
+| `lineType` Curved | Straight lines only, no steps either | **Built**: the adapter's `vost-line` and `vost-area` series types draw line, area and (until its own type) baseline series, Simple, WithSteps and Curved |
+| `lineStyle` of a series | Solid only | **Built**: the same series types, all five styles, and `lineVisible` |
+| `pointMarkersVisible` / `pointMarkersRadius`, `crosshairMarkerVisible` | Neither | **Built**: point markers in the series types; crosshair dots, with their radius and colours, through a plugin's `drawPane` |
 | `priceLineColor` / `priceLineWidth` / `priceLineStyle` | `priceLineVisible`: one look, which takes no colour, width or style | **Built**: alphacharts' line is always off, and the adapter's own pane primitive (`priceLine.ts`) on each series draws the line at the last value, every width and style. Its own `createPriceLine` takes 1 or 2 px only, so it is not used |
 | Border colours, per-bar wick and border colours | No borders; a bar's `color` paints the whole candle | #884: a candle series type |
 | `takeScreenshot` | Nothing | **Built** (native): paint, then copy the chart's canvases in one task, while the WebGL buffer still holds. The overlay's drawings are not in it |
@@ -80,7 +85,8 @@ a read that depends on the layout, so that coordinates and widths answer at once
 ## What else differs
 
 - **Whitespace**: alphacharts refuses an item with no value. The adapter keeps the times no series draws at on a hidden
-  series, so that they stay on the time axis. A gap inside a line is joined over, not broken.
+  series, so that they stay on the time axis. The adapter's line and area types break at their series' own whitespace
+  (lightweight-charts and our WebGL engine join over it) and join over times only other series have.
 - **Bars** whose high or low does not hold open and close are refused; the adapter widens what it hands over.
 - **Colours** must be `#hex` or `rgb()`; the adapter converts others through a canvas.
 - `minBarSpacing`, `fixLeftEdge`, `fixRightEdge` and `shiftVisibleRangeOnNewBar` are not applied; a visible range set on

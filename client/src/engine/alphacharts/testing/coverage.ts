@@ -48,6 +48,9 @@ const SERIES_OPTIONS = [
   'per-bar colours in data items',
   '`lastValueVisible`, `title`',
   '`priceLineVisible`, `priceLineColor`, `priceLineWidth`, `priceLineStyle`',
+  '`lineWidth`, `lineStyle`, `lineType`, `lineVisible`',
+  '`pointMarkersVisible`, `pointMarkersRadius`',
+  '`crosshairMarkerVisible`',
 ];
 
 export const COVERED = inventory.filter((entry, i) => {
